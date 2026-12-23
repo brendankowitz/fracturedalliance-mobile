@@ -16,6 +16,7 @@
     "typecheck": "tsc -b && tsc -p tsconfig.game.json",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "screenshots": "playwright test --config playwright.screenshots.config.ts",
     "verify": "npm run lint && npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {
