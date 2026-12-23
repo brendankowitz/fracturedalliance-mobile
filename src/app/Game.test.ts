@@ -55,3 +55,10 @@ describe('the end of a contract', () => {
     expect(parseProfile(JSON.stringify(profile))).toMatchObject({ run: null, contract: 1, plates: [], licences: 2 });
   });
 });
+
+it('clearing the save forgets everything, even on the way out', () => {
+  const { game, store } = playing({ ...nearlyWon(), plates: [1], licences: 1 });
+  game.clear();
+  window.dispatchEvent(new Event('pagehide'));
+  expect(store.saved).toMatchObject({ run: null, contract: 1, plates: [], licences: 3 });
+});

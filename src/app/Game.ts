@@ -35,7 +35,8 @@ export class Game {
 
   constructor(store: ProfileStore) {
     this.#store = store;
-    this.profile = parseProfile(store.read()) ?? newProfile(freshSeed());
+    const seed = freshSeed();
+    this.profile = parseProfile(store.read(), seed) ?? newProfile(seed);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') this.#leave(); else this.#sound.resume();
     });
@@ -82,10 +83,17 @@ export class Game {
     if (session !== null && session.state.result === null) this.profile = { ...this.profile, run: session.state, heard: session.heard };
     this.#store.write(JSON.stringify(this.profile));
   }
-  #leave(): void {
+  /** Pauses and saves. The player starts the clock again. */
+  hold(): void {
     if (this.session !== null && this.session.state.result === null) this.session.setSpeed(0);
     this.#save();
-    this.#sound.suspend();
+  }
+  #leave(): void { this.hold(); this.#sound.suspend(); }
+  /** Forgets everything. Letting go of the contract stops it from being saved again on the way out. */
+  clear(): void {
+    this.session = null;
+    this.profile = newProfile(freshSeed());
+    this.#save();
   }
 
   play(): void {

@@ -2,6 +2,7 @@
 import type { ContractId } from '@game/content';
 import { mixSeed } from '@game/rng';
 import { dayOf, newGame, type GameState } from '@game/state';
+import { isContract, isRecord, isRun, isSeed, isWhole } from './check';
 
 export const LICENCES = 3;
 /** The very first contract is always this gentle rock. */
@@ -48,21 +49,37 @@ export const settle = (profile: Profile, run: GameState): Profile =>
 export const newCharter = (profile: Profile, seed: number): Profile =>
   ({ ...profile, seed, charter: profile.charter + 1, licences: LICENCES, contract: 1, attempts: 0, run: null, heard: [] });
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+/** The days that can be read, for contracts that exist. */
+function bestDays(value: unknown): Profile['best'] {
+  if (!isRecord(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter(([id, day]) => isContract(Number(id)) && isWhole(day, 1)));
+}
 
-/** Reads a save, or null when it is missing, damaged or from some other version. */
-export function parseProfile(text: string | null): Profile | null {
+/**
+ * Reads a save, or null when it is missing, unreadable or from some other version. Whatever is damaged in it is put
+ * right on its own, so that one bad field never costs the plates. `spare` is the seed for when the saved one is lost.
+ */
+export function parseProfile(text: string | null, spare = 1): Profile | null {
   if (text === null) return null;
-  try {
-    const data: unknown = JSON.parse(text);
-    if (!isRecord(data) || data['version'] !== 1 || typeof data['seed'] !== 'number' || typeof data['licences'] !== 'number' || !Array.isArray(data['plates'])) return null;
-    const run = data['run'], sound = isRecord(run) && run['version'] === 1 && Array.isArray(run['buildings']) && isRecord(run['stores']);
-    const profile = { ...newProfile(data['seed']), ...(data as Partial<Profile>), run: sound ? (run as unknown as GameState) : null };
-    // A save can hold a contract that ended and was never banked.
-    return profile.run === null ? profile : settle(profile, profile.run);
-  } catch {
-    return null;
-  }
+  let data: unknown;
+  try { data = JSON.parse(text); } catch { return null; }
+  if (!isRecord(data) || data['version'] !== 1) return null;
+  const { seed, charter, licences, contract, attempts, plates, best, sound, flown, heard, run } = data;
+  const whole = isRun(run) ? run : null, fresh = newProfile(isSeed(seed) ? seed : spare);
+  const found = Array.isArray(plates) ? [...new Set(plates.filter(isContract))] : fresh.plates;
+  const playing = isContract(contract) ? contract : whole?.contract ?? (found.length > 0 ? 2 : 1);
+  const profile: Profile = {
+    ...fresh, contract: playing, plates: found, best: bestDays(best),
+    charter: isWhole(charter, 1) ? charter : fresh.charter,
+    licences: isWhole(licences, 0, LICENCES) ? licences : fresh.licences,
+    attempts: isWhole(attempts) ? attempts : fresh.attempts,
+    sound: typeof sound === 'boolean' ? sound : fresh.sound,
+    flown: typeof flown === 'boolean' ? flown : fresh.flown,
+    heard: Array.isArray(heard) ? heard.filter((id) => typeof id === 'string') : fresh.heard,
+    run: whole?.contract === playing ? whole : null,
+  };
+  // A save can hold a contract that ended and was never banked.
+  return profile.run === null ? profile : settle(profile, profile.run);
 }
 
 /** Where a profile is kept. The web build uses the browser; an app can supply its own. */
