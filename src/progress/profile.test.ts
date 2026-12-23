@@ -63,6 +63,15 @@ describe('a profile', () => {
     expect(deal(newProfile(1)).seed).toBe(deal(newProfile(2)).seed);
     expect(deal(afterLoss(newProfile(1))).seed).not.toBe(deal(newProfile(1)).seed);
   });
+  it('deals a new rock every time, whether the last one was won or lost', () => {
+    const seeds: number[] = [];
+    let profile = newProfile(1);
+    for (const won of [true, true, false, true, true, false, true]) {
+      seeds.push(deal(profile).seed);
+      profile = won ? afterWin(profile, profile.contract, 80) : afterLoss(profile);
+    }
+    expect(new Set(seeds).size).toBe(seeds.length);
+  });
   it('costs a licence to lose, and keeps plates in a new charter', () => {
     const won = afterWin(newProfile(1), 1, 80);
     expect(won).toMatchObject({ contract: 2, plates: [1], best: { 1: 80 } });

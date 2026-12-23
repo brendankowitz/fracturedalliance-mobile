@@ -14,6 +14,7 @@ export interface Profile {
   readonly charter: number;
   readonly licences: number;
   readonly contract: ContractId;
+  /** Contracts finished in this charter, won or lost, so that every deal is a new rock. */
   readonly attempts: number;
   readonly plates: readonly number[];
   readonly best: Readonly<Partial<Record<ContractId, number>>>;
@@ -35,7 +36,7 @@ export function deal(profile: Profile): GameState {
 
 export function afterWin(profile: Profile, contract: ContractId, day: number): Profile {
   return {
-    ...profile, run: null, heard: [], attempts: 0, contract: 2,
+    ...profile, run: null, heard: [], attempts: profile.attempts + 1, contract: 2,
     plates: profile.plates.includes(contract) ? profile.plates : [...profile.plates, contract],
     best: { ...profile.best, [contract]: Math.min(day, profile.best[contract] ?? Infinity) },
   };
