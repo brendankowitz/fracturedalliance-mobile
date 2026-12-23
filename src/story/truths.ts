@@ -40,13 +40,13 @@ export interface Truth {
 export const TRUTHS: readonly Truth[] = [
   {
     id: 'engineer', name: 'The engineer', suspect: 'Marlow',
-    claim: 'Marlow had the stop handle within reach, asked if they might pull it, did as they were told, and was paid to keep quiet.',
+    claim: 'Marlow rang to ask if they might stop the engines. Nobody answered, so they left the handle alone, and were paid to keep quiet.',
     tell: {
       phrase: 'lovely',
       calls: [
         { id: 'engineer-tell-1', who: 'marlow', when: 'Contract 3, day 30 or later', lines: ['One of your pumps is running rough, captain. Third from the left. I can hear it from here.', 'There. Now it is even. Lovely. Even is all one ever wants from a machine.'], replies: [{ text: 'You know pumps?' }] },
         { id: 'engineer-tell-2', who: 'marlow', when: 'Contract 4, day 50 or later', lines: ['If a machine wants stopping, captain, stop it. Do not ring anybody up to ask if you may.', 'Sorry! Lovely numbers this week. Lovely.'], replies: [{ text: 'Are you all right?' }] },
-        { id: 'engineer-tell-3', who: 'marlow', when: 'Contract 5, day 40 or later', lines: ['I had the engine desk on Concord, you know. Overalls. A flask. A big red handle, just by my elbow.', 'Now I have a lovely chair. It goes up and down.'], replies: [{ text: 'What was the handle for?' }] },
+        { id: 'engineer-tell-3', who: 'marlow', when: 'Contract 5, day 40 or later', lines: ['I had a proper trade once, you know. Overalls. A flask. A big red handle, just by my elbow.', 'Now I have a lovely chair. It goes up and down.'], replies: [{ text: 'What was the handle for?' }] },
         { id: 'engineer-tell-4', who: 'marlow', when: 'Contract 6, as soon as a rock engine is built', lines: ['Are those your engines? Do keep them level, captain. I like them level.', 'I am told they look lovely from the outside.'], replies: [{ text: 'I will keep them level' }] },
       ],
     },
@@ -65,8 +65,8 @@ export const TRUTHS: readonly Truth[] = [
       'The plan for the last night, minute by minute. There is no minute marked "Stop".',
     ],
     reveal: [
-      { who: 'marlow', lines: ['Yes. That was me. I asked very politely, and they said carry on.', 'The handle was right there, captain. I have had thirty-one years to notice that.'] },
-      { who: 'marlow', lines: ['They gave me an envelope and a chair and a new job being cheerful.', 'I was good at it. That is the part I mind.'] },
+      { who: 'marlow', lines: ['Yes. That was me. I asked very politely, and nobody answered.', 'The handle was right there, captain. I have had thirty-one years to notice that.'] },
+      { who: 'marlow', lines: ['Afterwards Helion gave me an envelope, and a chair, and a new job being cheerful.', 'I was good at it. That is the part I mind.'] },
     ],
     tribunal: {
       effect: 'helion-codes', note: 'Marlow opens Helion\'s codes: Helion\'s guns and gates at Tribunal answer to you.',
@@ -220,7 +220,7 @@ export const TRUTHS: readonly Truth[] = [
   },
   {
     id: 'family', name: 'The family name', suspect: 'Your own parent',
-    claim: 'The pilot who would not turn back was your parent. Helion hired you for your name.',
+    claim: 'The pilot who would not stop was your parent. Helion hired you for your name.',
     tell: {
       phrase: 'steady as soup',
       calls: [
