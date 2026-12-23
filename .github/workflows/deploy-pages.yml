@@ -5,15 +5,13 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# One deploy at a time. A newer push replaces one that is waiting.
+# One deploy at a time. A newer push replaces one that is waiting, and a run started by hand on another branch replaces nothing.
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 jobs:
   build:
@@ -29,14 +27,18 @@ jobs:
       - run: npm run verify
       # Jekyll would otherwise skip files that begin with an underscore.
       - run: touch dist/.nojekyll
-      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
   deploy:
     needs: build
+    # Started by hand, the workflow can run on any branch. Only main is published.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
