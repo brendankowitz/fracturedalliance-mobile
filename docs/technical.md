@@ -43,7 +43,13 @@ tools/models/forge.py       materials, shapes, light and camera
 tools/models/buildings.py   the 13 buildings and the scaffold
 tools/models/ships.py       hulls, warheads, engine bell
 tools/models/rock.py        terrain, ore seams, loose rocks
+tools/models/hulls.py       the ships of both sides, and the missiles in flight
+tools/models/lands.py       the rivals' rocks and the Tribunal
+tools/models/maprocks.py    rocks as the belt map shows them
 tools/models/faces.py       the three ambassadors
+tools/models/captains.py    the six captains
+tools/models/finds.py       ten scenes that scouts turn up
+tools/models/icons.py       pictures for the buttons
 tools/models/fx.py          fire, smoke, exhaust, sky and console metal
 tools/models/pack.py        trims, adds bloom to lamps, writes the small files
 ```
@@ -52,7 +58,7 @@ tools/models/pack.py        trims, adds bloom to lamps, writes the small files
 
 `bake-all.sh` renders them with Blender's Cycles engine to transparent sprites. The game loads only the images, so **neither the app nor its players need Blender**. Changing a model means editing a few lines and baking again.
 
-All the art for the screens is about 1.2 MB.
+All the art is about 5.9 MB, and the limit is 6. A screen loads only what it shows. `pack.py` refuses a sheet or an icon whose glow or shadow is cut off by its edge.
 
 On the phone a frame is one rock image, about 30 building sprites and some effects. That should be light work, but it has **not yet been measured on a device**.
 
