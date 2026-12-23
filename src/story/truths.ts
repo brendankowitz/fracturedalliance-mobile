@@ -40,19 +40,19 @@ export interface Truth {
 export const TRUTHS: readonly Truth[] = [
   {
     id: 'engineer', name: 'The engineer', suspect: 'Marlow',
-    claim: 'Marlow ran the engine desk, asked them to stop, and was paid to forget it.',
+    claim: 'Marlow had the stop handle within reach, asked if they might pull it, did as they were told, and was paid to keep quiet.',
     tell: {
       phrase: 'lovely',
       calls: [
         { id: 'engineer-tell-1', who: 'marlow', when: 'Contract 3, day 30 or later', lines: ['One of your pumps is running rough, captain. Third from the left. I can hear it from here.', 'There. Now it is even. Lovely. Even is all one ever wants from a machine.'], replies: [{ text: 'You know pumps?' }] },
-        { id: 'engineer-tell-2', who: 'marlow', when: 'Contract 4, day 50 or later', lines: ['If a machine asks you to stop it, captain, do stop it. Do not send a memo.', 'Sorry! Lovely numbers this week. Lovely.'], replies: [{ text: 'Are you all right?' }] },
-        { id: 'engineer-tell-3', who: 'marlow', when: 'Contract 5, day 40 or later', lines: ['I had a proper trade once, you know. Overalls. A flask.', 'Now I have a lovely chair. It goes up and down.'], replies: [{ text: 'What was the trade?' }] },
+        { id: 'engineer-tell-2', who: 'marlow', when: 'Contract 4, day 50 or later', lines: ['If a machine wants stopping, captain, stop it. Do not ring anybody up to ask if you may.', 'Sorry! Lovely numbers this week. Lovely.'], replies: [{ text: 'Are you all right?' }] },
+        { id: 'engineer-tell-3', who: 'marlow', when: 'Contract 5, day 40 or later', lines: ['I had the engine desk on Concord, you know. Overalls. A flask. A big red handle, just by my elbow.', 'Now I have a lovely chair. It goes up and down.'], replies: [{ text: 'What was the handle for?' }] },
         { id: 'engineer-tell-4', who: 'marlow', when: 'Contract 6, as soon as a rock engine is built', lines: ['Are those your engines? Do keep them level, captain. I like them level.', 'I am told they look lovely from the outside.'], replies: [{ text: 'I will keep them level' }] },
       ],
     },
     falseTrail: {
       suspect: 'clerk', phrase: 'one more hour',
-      innocent: 'Vex had the order for an hour, and asked for one more to finish reading it. Nobody gave it. It went ahead with no stamp at all.',
+      innocent: 'Before the engines started, Vex asked for one more hour to read the order. Nobody looked at the note, and it went ahead unstamped.',
       calls: [
         { id: 'engineer-false-1', who: 'vex', when: 'Contract 4, day 30 or later', lines: ['You sign things quickly, captain. This court has seen what comes of quick paper.', 'Take one more hour. Somebody should always be given one more hour.'], replies: [{ text: 'I will take the hour' }] },
         { id: 'engineer-false-2', who: 'vex', when: 'Contract 5, day 60 or later', lines: ['There is a document I think of at night. It had a space for a stamp.', 'I asked for one more hour. That is all this court will say.'], replies: [{ text: 'And did you get it?' }] },
@@ -245,7 +245,7 @@ export const TRUTHS: readonly Truth[] = [
       'A pair of flying gloves, worn through at the palms.',
     ],
     reveal: [
-      { who: 'elder', lines: ['The pilot was your parent. They thought they could hold it.', 'You were asleep below. They would not stop halfway with you there.'] },
+      { who: 'elder', lines: ['The pilot was your parent. They thought they could hold it.', 'You were asleep below. They wanted to stop gently. There was no time to be gentle.'] },
       { who: 'marlow', lines: ['Head office hired you for the name, captain. If the plates came out, there would be somebody to point at.', 'I was meant to tell you at the end. I am so sorry. You were never meant to be good at it.'] },
       { who: 'marlow', lines: ['And the seams I always knew about? I was reading you the last captain\'s notes.', 'You thought I was clever. I had not been thought clever in years. I let it run on.'] },
     ],
