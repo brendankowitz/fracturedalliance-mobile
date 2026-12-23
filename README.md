@@ -6,7 +6,8 @@ A portrait, touch-first asteroid colony game for phones. Dig in, trade, talk, bu
 
 | Where | What |
 |---|---|
-| [`docs/design.md`](docs/design.md) | The game design, what we learned from the desktop version, and the build order |
+| [`docs/functional-design.md`](docs/functional-design.md) | The story, the stages, how it plays and the exact rules |
+| [`docs/technical.md`](docs/technical.md) | What we learned from the desktop version, how the art is made, and the stack |
 | [`tools/models`](tools/models) | Every model in the game, written in Python and rendered with Blender |
 | [`design/art`](design/art) | The rendered sprites |
 | [`design/prototype`](design/prototype) | Ten screens. The colony and the missile barrage can be played |
@@ -32,3 +33,9 @@ This writes the screens as a Claude Design canvas.
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
+
+The functional design also builds into an illustrated page (`pip install markdown` first):
+
+```
+python3 docs/page/build.py out-page docs/page/hero.jpg
+```

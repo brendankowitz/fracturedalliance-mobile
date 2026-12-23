@@ -1,0 +1,87 @@
+"""Renders a model at 24 headings, with the light held still, into one sheet of 6 x 4 frames.
+
+Usage: turn.py <out dir> <name> ...      Frame n points n x 15 degrees clockwise from the right of the screen.
+
+Ships and turret heads turn on the ground plane, so a heading is a direction across the board. Missiles
+climb and dive as well, so theirs is the direction on the screen itself, and the nose always follows the path.
+"""
+import math, os, sys, tempfile
+import bpy
+from mathutils import Quaternion, Vector
+from PIL import Image
+import buildings, forge, ships
+
+FRAMES, COLS = 24, 6
+SHIP_ELEV = math.radians(52)
+# name: (model, frame size in board px, which way the model's nose points, px per unit)
+SHIPS = {'scout': (ships.scout, 64, 180, 1), 'fighter': (ships.fighter, 92, 180, 1), 'bastion': (ships.bastion, 168, 180, 1),
+         'raider': (ships.raider, 92, 0, 1), 'gunship': (ships.gunship, 150, 0, 1), 'hauler': (ships.hauler, 172, 180, 1.3)}
+MISSILES = ('blast', 'scatter', 'burner', 'breaker', 'decoy')
+
+
+def rig():
+    """Hangs every mesh in the scene on one handle."""
+    handle = bpy.data.objects.new('handle', None)
+    bpy.context.collection.objects.link(handle)
+    for o in list(bpy.data.objects):
+        if o is not handle and o.parent is None:
+            o.parent = handle
+    return handle
+
+
+def sheet(out, name, size, pose):
+    scene = bpy.context.scene
+    scene.render.use_persistent_data = True
+    with tempfile.TemporaryDirectory() as tmp:
+        frames = []
+        for n in range(int(os.environ.get('ONLY', FRAMES))):
+            pose(math.tau * n / FRAMES)
+            forge.render(f'{tmp}/{n}.png')
+            frames.append(Image.open(f'{tmp}/{n}.png').convert('RGBA'))
+        w, h = frames[0].size
+        img = Image.new('RGBA', (w * COLS, h * -(-FRAMES // COLS)))
+        for n, f in enumerate(frames):
+            img.paste(f, (n % COLS * w, n // COLS * h))
+        img.save(f'{out}/turn-{name}.png')
+
+
+def turn(out, name):
+    forge.reset()
+    spp = int(os.environ.get('SPP', 40))
+    if name in MISSILES:
+        getattr(ships, name)()
+        handle = rig()
+        for o in handle.children:
+            o.location.z -= .42
+        forge.stage(64, 64, 32, 32, elev=math.radians(8), azim=30, samples=spp, ground=False, px=56, exposure=.4, scale=3)
+        bpy.context.view_layer.update()
+        view = bpy.context.scene.camera.matrix_world.to_quaternion()
+        right, up = view @ Vector((1, 0, 0)), view @ Vector((0, 1, 0))
+        handle.rotation_mode = 'QUATERNION'
+
+        def pose(a):
+            handle.rotation_quaternion = Quaternion(view @ Vector((0, 0, 1)), -a - math.pi / 2) @ Vector((0, 0, 1)).rotation_difference(up)
+        return sheet(out, name, 64, pose)
+    if name == 'turret':
+        buildings.turret_head(0)
+        handle = rig()
+        forge.stage(88, 88, 44, 58, samples=spp, ground=False, exposure=.35, scale=3)
+        azim, nose = 45, 0
+    else:
+        model, size, nose, k = SHIPS[name]
+        model()
+        handle = rig()
+        forge.stage(size, size, size / 2, size / 2 + 4, elev=SHIP_ELEV, azim=0, samples=spp, ground=False, px=forge.PX * k, exposure=.4, scale=3 if size < 120 else 2.5)
+        azim = 0
+
+    def pose(a):
+        handle.rotation_euler = (0, 0, math.radians(90 - azim - nose) - a)
+    sheet(out, name, 0, pose)
+
+
+if __name__ == '__main__':
+    out = sys.argv[1]
+    os.makedirs(out, exist_ok=True)
+    for name in sys.argv[2:]:
+        turn(out, name)
+        print('turned', name, flush=True)

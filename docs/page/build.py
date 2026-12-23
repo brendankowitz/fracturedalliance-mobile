@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Turns docs/functional-design.md into an illustrated page. Usage: build.py <out dir> <hero.jpg>   Needs: pip install markdown"""
+import html, pathlib, re, shutil, sys
+import markdown
+root = pathlib.Path(__file__).parents[2]
+out = pathlib.Path(sys.argv[1]); (out / 'art').mkdir(parents=True, exist_ok=True)
+shutil.copy(sys.argv[2], out / 'hero.jpg'); shutil.copy(root / 'docs/screens.jpg', out)
+PICS = {'Command': 'command', 'Mine': 'icon-mine', 'Solar': 'icon-solar', 'Habitat': 'icon-habitat', 'Life dome': 'icon-life', 'Refinery': 'icon-refinery', 'Vault': 'icon-vault',
+        'Turret': 'icon-turret', 'Shield': 'icon-shield', 'Reactor': 'icon-reactor', 'Silo': 'icon-silo', 'Engine': 'icon-engine', 'Greyline': 'icon-seam-selenium', 'Ember': 'icon-seam-asteros',
+        'Verdite': 'icon-seam-crystalite', 'Nightglass': 'icon-seam-quazinc', 'Scout': 'icon-scout', 'Fighter': 'icon-fighter', 'Bastion': 'icon-bastion', 'Blast': 'icon-blast', 'Scatter': 'icon-scatter',
+        'Burner': 'icon-burner', 'Breaker': 'icon-breaker', 'Decoy': 'icon-decoy'}
+FACES = {'Magistrate Vex': 'kryll', 'Uncle Odo': 'motkaj', 'The Elder': 'brakkat'}
+def art(name): shutil.copy(root / f'design/art/{name}.webp', out / 'art'); return f'art/{name}.webp'
+md = (root / 'docs/functional-design.md').read_text()
+title, rest = md.split('<!-- hero -->', 1); intro, rest = rest.split('\n## ', 1)
+body = markdown.markdown('## ' + rest, extensions=['tables', 'sane_lists'])
+sections = re.findall(r'<h2>(.*?)</h2>', body); slug = lambda t: re.sub(r'[^a-z]+', '-', t.lower()).strip('-')
+body = re.sub(r'<h2>(.*?)</h2>', lambda m: f'</section><section><h2 id="{slug(m[1])}">{m[1]}</h2>', body).replace('</section>', '', 1) + '</section>'
+for word, pic in PICS.items():
+    body = re.sub(rf'<td>{word}</td>', lambda m: f'<td class="pic"><img src="{art(pic)}" alt=""><span>{word}</span></td>', body, count=1)
+for who, pic in FACES.items():
+    body = body.replace(f'<td><strong>{who}</strong>', f'<td class="face"><img src="{art(pic)}" alt=""><strong>{who}</strong>', 1)
+body = body.replace('<table>', '<div class="scroll"><table class="stack">').replace('</table>', '</table></div>')
+body = body.replace('<img alt="The ten screens" src="screens.jpg" />', '<img alt="Ten phone screens: colony, scanner, ship fitting, hauler, contacts, a call, a barrage, a battle, a ramming run and a win" src="screens.jpg">')
+steps = [['First rock'], ['Company'], ['Unclaimed', 'The long haul'], ['The Magistrate'], ['Dry dock', 'Answering fire'], ['Crossfire'], ['Tribunal']]
+route = '<ol class="route">' + ''.join('<li>' + '<i>or</i>'.join(f'<b>{html.escape(n)}</b>' for n in s) + '</li>' for s in steps) + '</ol>'
+body = body.replace('<!-- route -->', route)
+body = re.sub(r'<h3>(\d)\. ', r'<h3 class="stage"><span>\1</span>', body)
+css = (pathlib.Path(__file__).parent / 'page.css').read_text()
+script = "new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})"
+(out / 'index.html').write_text(f'''<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Fractured Alliance design</title>
+<meta name="claude:search" content="Functional design for a portrait asteroid colony game: story, characters, nine contracts, buildings, battles, rules and blueprints. A long illustrated page to read, dark, with rendered asteroids, ships and alien portraits. Also called a game design document or GDD.">
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Chakra+Petch:wght@600;700&display=swap">
+<style>{css}</style><script>{script}</script></head><body>
+<header><div><h1>Fractured Alliance</h1>{markdown.markdown(intro)}</div></header>
+<nav class="scroll">{''.join(f'<a href="#{slug(s)}">{s}</a>' for s in sections)}</nav><main>{body}</main></body></html>''')

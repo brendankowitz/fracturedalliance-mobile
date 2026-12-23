@@ -1,0 +1,72 @@
+# Technical notes
+
+How the game in [the functional design](functional-design.md) is built.
+
+## What the desktop game tells us
+
+Checked on 23 December 2026 against `fracturedalliance-game` at `2b3c1d9`.
+
+**It is in good technical health.** Typecheck and the production build pass, and so do the tests in the six packages checked: web app 134, `fab-sim` 166, `fab-content` 17, `fab-ai` 5, `sim-adapter` 4.
+
+**It does not suit a phone.** At 390 x 844 the build list and side rail cover the asteroid completely. All 104 controls measured after launch were under 44 px tall, and 26 ran off the side.
+
+**Its opponents do not play.** I ran the live simulation with nobody at the controls:
+
+- On three seeds, over 200 game days, no rival claimed a second asteroid.
+- On the seed logged in detail, all five rivals went into debt by day 50, and none owned a ship on day 150.
+- Four of them asked for a ship more than 1,500 times each. No ship was ever built.
+- The untouched player colony was still standing on day 200, with 24,200 of its 25,000 credits.
+
+**Peace treaties do nothing.** The repository's own diplomacy notes found this, and the AI's attack code still never looks at treaties.
+
+**Scenario cards only set the seed and difficulty.** The chosen scenario never reaches the simulation.
+
+**The pace is a desktop pace.** One game day takes one real minute, so a basic mine takes four minutes to build.
+
+### What we carry over
+
+| Keep | Leave |
+|---|---|
+| The world, the rival factions and their temperaments (two renamed) | 45 building types. We start with 12 |
+| Seeded, fixed-step simulation with commands in and snapshots out | The simulation code. It models a long 4X match |
+| The isometric rock with craters and seams | The utility AI, which bankrupts itself |
+| Asteroid engines and ramming | Desktop panels, tabs and function keys |
+
+The mobile game gets a new, smaller simulation. Porting the old one would mean rebalancing and repairing it for a match length it was not built for.
+
+## How the art is made
+
+The 1996 game rendered 3D models to sprites. We do the same, with the models written in Python.
+
+```
+tools/models/forge.py       materials, shapes, light and camera
+tools/models/buildings.py   the 12 buildings and the scaffold
+tools/models/ships.py       hulls, warheads, engine bell
+tools/models/rock.py        terrain, ore seams, loose rocks
+tools/models/faces.py       the three ambassadors
+tools/models/fx.py          fire, smoke, exhaust, sky and console metal
+tools/models/pack.py        trims, adds bloom to lamps, writes the small files
+```
+
+`turn.py` renders everything that aims or flies at 24 headings with the light held still. Turning a finished picture would turn its shadows too.
+
+`bake-all.sh` renders them with Blender's Cycles engine to transparent sprites. The game loads only the images, so **neither the app nor its players need Blender**. Changing a model means editing a few lines and baking again.
+
+All the art for the screens is about 1.2 MB.
+
+On the phone a frame is one rock image, about 30 building sprites and some effects. That should be light work, but it has **not yet been measured on a device**.
+
+## Technology
+
+The same stack as Body Defense: TypeScript, PixiJS 8, React and Capacitor for iOS, with the web build playable from a link.
+
+| Layer | Rule |
+|---|---|
+| `src/game` | The simulation. Pure, seeded, fixed step. No browser access |
+| `src/render` | PixiJS. Reads the simulation, never changes it |
+| `src/app` | The console: React over the canvas |
+| `tools/models` | The art, run by hand. Its output is committed |
+
+Code is copied freely from Body Defense, with its owner's agreement: the fixed-step loop, random numbers, sound engine, layer rules and CI.
+
+A balance sweep, where a scripted player runs hundreds of contracts, runs in CI from the first raid on.

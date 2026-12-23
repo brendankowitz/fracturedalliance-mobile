@@ -89,13 +89,16 @@ def vault():
         for y in (-1, 1): cyl(.05, .42, (x * .34, y * .34, .05), BRONZE(), n=20)
     cyl(.14, .05, (.06, -.345, .22), STEEL(), rot=(math.pi / 2, 0, 0)); torus(.095, .014, (.06, -.41, .22), BRONZE(), (math.pi / 2, 0, 0)); box((.17, .012, .016), (.06, -.412, .212), BRONZE(), bevel=.003); box((.016, .012, .17), (.06, -.412, .135), BRONZE(), bevel=.003)
 
-def turret(aim=-2.0):
-    pad(); lathe([(.36, .05), (.37, .1), (.27, .2), (.22, .21)], (0, 0, 0), BRONZE(), sharp=40); ring(8, .33, lambda x, y, a: box((.06, .05, .1), (x, y, .06), STEEL(), (0, 0, a))); cyl(.2, .08, (0, 0, .2), DARK()); 
+def turret_base():
+    pad(); lathe([(.36, .05), (.37, .1), (.27, .2), (.22, .21)], (0, 0, 0), BRONZE(), sharp=40); ring(8, .33, lambda x, y, a: box((.06, .05, .1), (x, y, .06), STEEL(), (0, 0, a))); cyl(.2, .08, (0, 0, .2), DARK())
+def turret_head(aim=0):
+    """The part that turns. turn.py renders it at every heading, and MUZZLE there must match the barrel tips here."""
     lathe([(.24, .27), (.27, .33), (.27, .43), (.2, .55), (.1, .6), (0, .61)], (0, 0, 0), COPPER(), sharp=50); torus(.272, .015, (0, 0, .38), CREAM()); ca, sa = math.cos(aim), math.sin(aim)
     for s in (-1, 1):
         ox, oy = -sa * .11 * s, ca * .11 * s; f = lambda d, z: (ox + ca * d, oy + sa * d, .44 + z)
         tube([f(.12, 0), f(.62, .26)], .036, STEEL()); tube([f(.12, 0), f(.34, .115)], .055, DARK()); tube([f(.58, .24), f(.68, .29)], .05, DARK()); tube([f(.679, .2895), f(.683, .2915)], .026, lamp('#ff9a4a', 10))
     ball(.075, (ca * .2, sa * .2, .44), lamp('#69f0d8', 4)); cyl(.05, .09, (-ca * .1, -sa * .1, .57), STEEL(), n=16); box((.16, .2, .15), (-ca * .24, -sa * .24, .32), SLATE(), (0, 0, aim))
+def turret(aim=-2.0): turret_base(); turret_head(aim)
 
 def shield():
     pad(); lathe([(.4, .05), (.41, .1), (.33, .17), (.2, .19)], (0, 0, 0), SLATE(), sharp=40); ring(6, .36, lambda x, y, a: box((.02, .07, .03), (x, y, .125), lamp('#3df0dc', 6), (0, 0, a), .003)); lathe([(.16, .18), (.1, .28), (.08, .4), (.12, .43)], (0, 0, 0), BRONZE())
