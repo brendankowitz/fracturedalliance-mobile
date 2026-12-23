@@ -86,7 +86,7 @@ def boulder(loc, s, mat, seed, sub=3, amp=.5):
     for v in bm.verts: n = v.co.normalized(); v.co *= 1 + amp * noise.fractal(n * 1.2 + o, 1, 2, 3) + (amp * .2 * noise.noise(n * 5 + o))
     return _obj(bm, mat, loc, bevel=0, sharp=50)
 
-ORE = {'selenium': ('#aebfe0', .05), 'asteros': ('#e2520f', .12), 'crystalite': ('#0fae9c', .14), 'quazinc': ('#8a1fc4', .2)}
+ORE = {'selenium': ('#aebfe0', .05), 'asteros': ('#e2520f', .12), 'crystalite': ('#0fae9c', .14), 'quazinc': ('#8a1fc4', .2), 'ice': ('#bfeaff', .1)}
 def seam(ore):
     col, g = ORE[ore]; rnd = random.Random(ore); mat = plain(col, .05, .12, Transmission_Weight=.35, IOR=1.5, Coat_Weight=1.0, Emission_Color=_hex(col), Emission_Strength=g); st = stone()
     for _ in range(9): a = rnd.random() * math.tau; boulder((.3 * math.cos(a) * rnd.random() ** .3, .3 * math.sin(a) * rnd.random() ** .3, .02), .07 + rnd.random() * .07, st, rnd.random() * 99)

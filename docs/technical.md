@@ -40,7 +40,7 @@ The 1996 game rendered 3D models to sprites. We do the same, with the models wri
 
 ```
 tools/models/forge.py       materials, shapes, light and camera
-tools/models/buildings.py   the 12 buildings and the scaffold
+tools/models/buildings.py   the 13 buildings and the scaffold
 tools/models/ships.py       hulls, warheads, engine bell
 tools/models/rock.py        terrain, ore seams, loose rocks
 tools/models/faces.py       the three ambassadors

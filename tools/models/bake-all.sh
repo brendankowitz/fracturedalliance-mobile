@@ -2,6 +2,6 @@
 # Bakes every sprite the game loads. Usage: bake-all.sh <python with bpy> <out dir>
 cd "$(dirname "$0")"; PY=$1; OUT=$2; export SPP=${SPP:-96}
 $PY fx.py $OUT &
-$PY bake.py $OUT building:command building:habitat building:life building:solar building:reactor building:mine building:refinery building:vault building:turret building:shield building:silo building:engine building:scaffold ships:scout ships:fighter ships:bastion ships:raider ships:gunship ships:hauler ships:blast ships:scatter ships:burner ships:breaker ships:decoy ships:bell rock:seam-selenium rock:seam-asteros rock:seam-crystalite rock:seam-quazinc rock:pebble-wild rock:pebble-ally rock:pebble-kryll rock:pebble-motkaj &
+$PY bake.py $OUT building:command building:habitat building:life building:water building:solar building:reactor building:mine building:refinery building:vault building:turret building:shield building:silo building:engine building:scaffold ships:scout ships:fighter ships:bastion ships:raider ships:gunship ships:hauler ships:blast ships:scatter ships:burner ships:breaker ships:decoy ships:bell rock:seam-selenium rock:seam-asteros rock:seam-crystalite rock:seam-quazinc rock:seam-ice rock:pebble-wild rock:pebble-ally rock:pebble-kryll rock:pebble-motkaj &
 SPP=64 $PY bake.py $OUT faces:brakkat faces:kryll rock:home rock:rival faces:motkaj &
 wait

@@ -40,6 +40,16 @@ def life():
         a = math.tau * k / 8; tube([(.38 * math.cos(q) * math.cos(a), .38 * math.cos(q) * math.sin(a), .17 + .405 * math.sin(q)) for q in (math.pi * i / 20 for i in range(21))], .01, CREAM())
     torus(.31, .009, (0, 0, .4), CREAM()); cyl(.06, .06, (0, 0, .56), BRONZE(), .045, 20); ring(6, .42, lambda x, y, a: box((.06, .08, .12), (x, y, .05), STEEL(), (0, 0, a)), .3)
 
+def water():
+    pad(); wet = plain('#3fb4e8', 0, .05, Transmission_Weight=.5, IOR=1.33, Coat_Weight=1.0, Emission_Color=(.05, .4, .75, 1), Emission_Strength=.5); ice = plain('#d6f2ff', 0, .15, Transmission_Weight=.4, IOR=1.3, Coat_Weight=1.0)
+    for x, y, r, h in ((-.17, .17, .2, .42), (.22, .2, .13, .3)):
+        cyl(r + .025, .06, (x, y, .05), VERD()); cyl(r - .012, h, (x, y, .11), wet, bev=.004); cyl(r + .02, .04, (x, y, .11 + h), CREAM())
+        dome(r + .005, r * .5, (x, y, .15 + h), VERD()); torus(r + .004, .013, (x, y, .11 + h * .5), BRONZE()); ring(6, r + .004, lambda a, b, t, x=x, y=y, h=h: box((.014, .014, h), (x + a, y + b, .11), BRONZE(), (0, 0, t), .002))
+    box((.34, .26, .16), (-.18, -.24, .13), paint('#2f6f9a', .3, .4)); box((.26, .18, .05), (-.18, -.24, .22), DARK()); rnd = random.Random(7)
+    for _ in range(9): box((.08, .07, .07), (-.18 + rnd.uniform(-.1, .1), -.24 + rnd.uniform(-.06, .06), .26 + rnd.random() * .06), ice, tuple(rnd.random() * 3 for _ in range(3)), .008)
+    cyl(.045, .3, (.2, -.2, .05), STEEL()); cyl(.07, .05, (.2, -.2, .34), BRONZE()); ball(.028, (.2, -.2, .42), lamp('#5ad0ff', 10))
+    pipe((.2, -.2), (.22, .1), .2); pipe((-.05, -.2), (.2, -.2), .12); pipe((-.17, -.1), (-.17, .02), .16)
+
 def solar():
     pad()
     for x, y in ((-.22, 0), (.22, 0)):
@@ -126,4 +136,4 @@ def scaffold():
     for k in range(4): tube([(*q[k], .06), (*q[(k + 1) % 4], .76)], .008, STEEL())
     box((.74, .3, .02), (0, .2, .28), CREAM()); box((.3, .74, .02), (.2, 0, .52), CREAM()); box((.4, .4, .12), (0, 0, .05), STEEL()); tube([(-.1, -.1, .1), (-.1, -.1, 1.0), (.35, .1, 1.0), (.35, .1, .86)], .016, COPPER()); ball(.02, (-.1, -.1, 1.02), lamp('#ff5a3c', 14), n=10)
 
-ALL = {f.__name__: f for f in (command, habitat, life, solar, reactor, mine, refinery, vault, turret, shield, silo, engine, scaffold)}
+ALL = {f.__name__: f for f in (command, habitat, life, water, solar, reactor, mine, refinery, vault, turret, shield, silo, engine, scaffold)}
