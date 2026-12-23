@@ -8,4 +8,5 @@ SPP=40 $PY turn.py $OUT turret raider hauler scout gunship fighter bastion freig
 SPP=96 $PY bake.py $OUT maprocks:map-anvil maprocks:map-tribunal maprocks:map-ice maprocks:map-core maprocks:map-wreck maprocks:map-concord maprocks:map-rock-1 maprocks:map-rock-2 maprocks:map-rock-3 maprocks:map-rock-4 maprocks:map-rock-5 maprocks:map-rock-6 rock:crater-new &
 SPP=64 $PY bake.py $OUT lands:rival-kryll lands:rival-hollum lands:rival-grund lands:tribunal &
 SPP=110 $PY bake.py $OUT captains:captain-racer captains:captain-union captains:captain-smuggler captains:captain-botanist captains:captain-cartographer captains:captain-debtor &
+$PY bake.py $OUT icons:icon-scan icons:icon-fleet icons:icon-comms icons:icon-freighter &
 wait
