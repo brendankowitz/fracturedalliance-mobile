@@ -52,7 +52,7 @@ export const FINDS: readonly Find[] = [
     id: 'ferry-list', title: 'The last stop', art: 'find-ferry', startable: false, quick: false,
     lines: ['The ferry stops where its harbour used to be, opens its doors, waits ten minutes and goes round again.', 'There is a list of everyone it carried that night. It is longer than the ferry.'],
     choices: [
-      { text: 'Send everyone the list', likely: 'Families come looking. 3 people stay.', effects: [{ people: 3 }] },
+      { text: 'Send everyone the list', likely: 'Costs 40 credits in postage. Families come looking, and 3 people stay.', effects: [{ credits: -40 }, { people: 3 }] },
       { text: 'Read it for clues', likely: 'It may say something about that night.', effects: [{ plateHint: true }] },
       { text: 'Keep it running', likely: 'Costs 40 credits in lamps. 3 rocks on its route light up.', effects: [{ credits: -40 }, { scan: 3 }] },
     ],
@@ -63,7 +63,7 @@ export const FINDS: readonly Find[] = [
     id: 'playground', title: 'A playground', art: 'find-playground', startable: true, quick: false,
     lines: ['Swings, a roundabout, and a slide. Under the slide is the best seam on the rock.', 'Nobody has said anything. They have all just stopped working.'],
     choices: [
-      { text: 'Mine under the slide', likely: 'Brings 8 nightglass. 2 people leave.', effects: [{ crates: { ore: 'nightglass', n: 8 } }, { people: -2 }] },
+      { text: 'Mine under the slide', likely: 'Brings 8 nightglass, if there is room for it all. 2 people leave. Costs 1 trust with the Elder.', effects: [{ crates: { ore: 'nightglass', n: 8 } }, { people: -2 }, { trust: { who: 'grund', n: -1 } }] },
       { text: 'Fence it off', likely: 'Costs 30 credits, for the fence and some paint.', effects: [{ credits: -30 }], next: { find: 'playground-swings', days: 12 } },
       { text: 'Move the slide first', likely: 'Brings 3 nightglass. It takes all week and everybody helps.', effects: [{ crates: { ore: 'nightglass', n: 3 } }] },
     ],
@@ -83,17 +83,17 @@ export const FINDS: readonly Find[] = [
     id: 'hum', title: 'A rock that hums', art: 'find-hum', startable: true, quick: true,
     lines: ['The rock hums. One low note. The ore here comes away twice as fast.', 'The canteen spoons have started to hum too.'],
     choices: [
-      { text: 'Dig', likely: 'Our mines dig double. The hum gets louder.', effects: [{ rich: true }], next: { find: 'hum-louder', days: 10 } },
+      { text: 'Dig', likely: 'Costs 60 credits in earplugs. Our mines dig double for 40 days, if we can stand it that long.', effects: [{ credits: -60 }, { rich: true }], next: { find: 'hum-louder', days: 10 } },
       { text: 'Hum back', likely: 'Costs an evening. It might be somebody.', effects: [], next: { find: 'hum-answer', days: 6 } },
-      { text: 'Sell recordings of it', likely: 'Brings 50 credits. It is oddly good to sleep to.', effects: [{ credits: 50 }] },
+      { text: 'Sell recordings of it', likely: 'Brings 80 credits. It is oddly good to sleep to.', effects: [{ credits: 80 }] },
     ],
   },
   {
     id: 'hum-louder', title: 'It hums louder', art: 'find-hum', startable: false, quick: true,
     lines: ['It is two notes now. Cups walk off tables. A wall has cracked, in tune.', 'We could stuff something in the hole. We did look for a better plan.'],
     choices: [
-      { text: 'Keep digging', likely: 'Brings 6 verdite. 2 buildings are damaged.', effects: [{ crates: { ore: 'verdite', n: 6 } }, { hurt: 2 }] },
-      { text: 'Stuff it with bedding', likely: 'Costs 60 credits, for new bedding. It settles down.', effects: [{ credits: -60 }] },
+      { text: 'Keep digging', likely: 'Our mines go on digging double until the 40 days are up. 2 buildings are damaged.', effects: [{ hurt: 2 }] },
+      { text: 'Stuff it with bedding', likely: 'It settles down, and our mines stop digging double. We all sleep on the floor.', effects: [{ rich: false }] },
     ],
   },
   {
@@ -135,7 +135,7 @@ export const FINDS: readonly Find[] = [
   },
   {
     id: 'vault-vex', title: 'The second key', art: 'find-vault', startable: false, quick: false,
-    lines: ['Vex has the Kryll key in a drawer, in an envelope, in another envelope.', 'The deposit is 50 credits. It has never been claimed, because nobody has ever asked.'],
+    lines: ['Vex has the Kryll key in a drawer, in an envelope, in another envelope.', 'The deposit is 50 credits. Nobody has ever paid it. Nobody has ever got that far down the form.'],
     choices: [
       { text: 'Pay the deposit', likely: 'Costs 50 credits.', effects: [{ credits: -50 }], next: { find: 'vault-keys', days: 6 } },
       { text: 'Give Vex our key instead', likely: 'It ends here. Vex will trust us more.', effects: [{ trust: { who: 'kryll', n: 1 } }] },
@@ -154,7 +154,7 @@ export const FINDS: readonly Find[] = [
     lines: ['Four keys, four turns. Inside is a dinner table laid for four, and a very old bottle.', 'There is a card. "For when we are speaking again."'],
     choices: [
       { text: 'Pour four glasses', likely: 'Costs nothing. Vex, Odo and the Elder will trust us more.', effects: [{ trust: { who: 'kryll', n: 1 } }, { trust: { who: 'hollum', n: 1 } }, { trust: { who: 'grund', n: 1 } }] },
-      { text: 'Look under the tablecloth', likely: 'There are papers from the last night, and they are awkward at dinner. Costs 1 trust with Odo.', effects: [{ plateHint: true }, { unlock: 'archive' }, { trust: { who: 'hollum', n: -1 } }] },
+      { text: 'Look under the tablecloth', likely: 'Brings papers from the last night, and the 5 nightglass holding them down. Costs 1 trust with Odo, who saw.', effects: [{ plateHint: true }, { unlock: 'archive' }, { crates: { ore: 'nightglass', n: 5 } }, { trust: { who: 'hollum', n: -1 } }] },
     ],
   },
 
@@ -217,7 +217,7 @@ export const FINDS: readonly Find[] = [
     lines: ['A biscuit tin. Inside: a marble, a tooth, a very good lump of nightglass and a note.', '"Tobias, if you are reading this, put it back."'],
     choices: [
       { text: 'Put it back', likely: 'Costs nothing. The crew talk about it for weeks. 2 people join.', effects: [{ people: 2 }] },
-      { text: 'We are not Tobias', likely: 'Brings 4 nightglass.', effects: [{ crates: { ore: 'nightglass', n: 4 } }] },
+      { text: 'We are not Tobias', likely: 'Brings 3 nightglass. We leave the tooth.', effects: [{ crates: { ore: 'nightglass', n: 3 } }] },
     ],
   },
 
@@ -273,7 +273,7 @@ export const FINDS: readonly Find[] = [
     id: 'claim-landlord', title: 'A good landlord', art: 'find-stranger', startable: false, quick: true,
     lines: ['The man in the deckchair is back. He has mended our airlock and complained about the noise.', 'He says landlords have duties. He has brought a list of his other rocks.'],
     choices: [
-      { text: 'Buy one from him', likely: 'Costs 60 credits. It turns out he does own it. 8 verdite are waiting there.', effects: [{ credits: -60 }, { crates: { ore: 'verdite', n: 8 } }] },
+      { text: 'Buy one from him', likely: 'Costs 60 credits. It turns out he does own it. Brings 8 verdite, if there is room for it all.', effects: [{ credits: -60 }, { crates: { ore: 'verdite', n: 8 } }] },
       { text: 'Just read the list', likely: 'Costs nothing. 3 rocks light up.', effects: [{ scan: 3 }] },
     ],
   },
@@ -293,7 +293,7 @@ export const FINDS: readonly Find[] = [
     choices: [
       { text: 'Ask about the writing', likely: 'They remember a line or two about that night.', effects: [{ plateHint: true }] },
       { text: 'Ask about the rocks', likely: 'They mapped 4 rocks before they quit. All 4 light up.', effects: [{ scan: 4 }] },
-      { text: 'Offer them their job back', likely: 'They laugh, and lend us their old fighter.', effects: [{ ship: 'fighter' }] },
+      { text: 'Offer them their job back', likely: 'They laugh, and sell us their old fighter instead. Costs 80 credits.', effects: [{ credits: -80 }, { ship: 'fighter' }] },
     ],
   },
 
@@ -327,7 +327,7 @@ export const FINDS: readonly Find[] = [
   },
   {
     id: 'dumplings', title: 'Sixty dumplings', art: 'find-signal', startable: false, quick: true,
-    lines: ['It was a Kryll patrol, two weeks from anywhere. They ate all sixty and asked what was in them.', 'We said "love". They wrote it down.'],
+    lines: ['It was a Kryll patrol, two weeks from anywhere. They ate all sixty and asked what was in them.', 'We said "love". They have asked for the exact amount.'],
     choices: [
       { text: 'Send a bill', likely: 'Brings 110 credits, paid in full, in triplicate.', effects: [{ credits: 110 }] },
       { text: 'Say it was a gift', likely: 'Vex will be confused, and trust us more.', effects: [{ trust: { who: 'kryll', n: 1 } }] },
@@ -372,9 +372,9 @@ export const FINDS: readonly Find[] = [
     id: 'goose', title: 'A goose', art: 'find-stranger', startable: true, quick: true,
     lines: ['There is a goose. It is outside. It does not seem to mind.', 'It has looked at the crew one by one, and chosen.'],
     choices: [
-      { text: 'Let it in', likely: '1 building is damaged. 3 people arrive to see it.', effects: [{ hurt: 1 }, { people: 3 }] },
+      { text: 'Let it in', likely: 'Costs 30 credits, for what it does to the canteen. 3 people arrive to see it.', effects: [{ credits: -30 }, { people: 3 }] },
       { text: 'Keep the door shut', likely: 'It lays something hard and violet on the step. Brings 1 nightglass.', effects: [{ crates: { ore: 'nightglass', n: 1 } }] },
-      { text: 'Give it to Odo', likely: 'Odo will be delighted, and trust us more, until about Tuesday.', effects: [{ trust: { who: 'hollum', n: 1 } }] },
+      { text: 'Give it to Odo', likely: 'Odo will be delighted, and trust us more. Odo has not met the goose.', effects: [{ trust: { who: 'hollum', n: 1 } }] },
     ],
   },
   {
@@ -383,7 +383,7 @@ export const FINDS: readonly Find[] = [
     choices: [
       { text: 'Pull him out', likely: 'Costs the 40 credits in the letter. Vex will trust us more.', effects: [{ credits: -40 }, { trust: { who: 'kryll', n: 1 } }] },
       { text: 'Pass him sandwiches', likely: 'He forgets the letter, and tells us where the patrols go. 2 rocks light up.', effects: [{ scan: 2 }] },
-      { text: 'Offer him a job', likely: 'Brings 1 person. Costs 1 trust with Vex.', effects: [{ people: 1 }, { trust: { who: 'kryll', n: -1 } }] },
+      { text: 'Offer him a job', likely: 'Brings 1 person, and 70 credits he had not handed in yet. Costs 1 trust with Vex.', effects: [{ people: 1 }, { credits: 70 }, { trust: { who: 'kryll', n: -1 } }] },
     ],
   },
   {
@@ -400,7 +400,7 @@ export const FINDS: readonly Find[] = [
     lines: ['Full length, frozen solid. Somebody left a towel on the best chair.', 'That is a lot of water. It is also a lot of ice rink.'],
     choices: [
       { text: 'Melt it for the tanks', likely: 'Brings a tank of water. It tastes a little of feet.', effects: [{ tank: 'water' }] },
-      { text: 'Rent out skates', likely: 'Brings 60 credits. 1 building is damaged, by a very keen beginner.', effects: [{ credits: 60 }, { hurt: 1 }] },
+      { text: 'Rent out skates', likely: 'Brings 150 credits. 1 building is damaged, by a very keen beginner.', effects: [{ credits: 150 }, { hurt: 1 }] },
     ],
   },
   {
@@ -416,7 +416,7 @@ export const FINDS: readonly Find[] = [
     lines: ['A sealed court box, dropped by a Kryll ship. The label says "Do not lose".', 'It is about us. It is very thick, and some of it is nearly kind.'],
     choices: [
       { text: 'Hand it back unopened', likely: 'Costs nothing. Vex will trust us more.', effects: [{ trust: { who: 'kryll', n: 1 } }] },
-      { text: 'Read it first', likely: 'It mentions the last night. It also costs 1 trust with Vex.', effects: [{ plateHint: true }, { trust: { who: 'kryll', n: -1 } }] },
+      { text: 'Read it first', likely: 'It mentions the last night. Costs 20 credits in new sealing wax.', effects: [{ plateHint: true }, { credits: -20 }] },
       { text: 'Lose the fines page', likely: 'Brings back 80 credits we had already paid.', effects: [{ credits: 80 }] },
     ],
   },
@@ -433,7 +433,7 @@ export const FINDS: readonly Find[] = [
     id: 'barrel', title: 'A runaway barrel', art: 'find-wreck', startable: true, quick: true,
     lines: ['A fuel barrel is flying round the belt by itself. It leaks a bit, and that is how it steers.', 'It has overtaken Late Fee twice.'],
     choices: [
-      { text: 'Catch it with a net', likely: 'Brings 9 ember. 1 building is damaged.', effects: [{ crates: { ore: 'ember', n: 9 } }, { hurt: 1 }] },
+      { text: 'Catch it with a net', likely: 'Brings 14 ember, if there is room for it all. 1 building is damaged.', effects: [{ crates: { ore: 'ember', n: 14 } }, { hurt: 1 }] },
       { text: 'Take bets on it', likely: 'Brings 60 credits.', effects: [{ credits: 60 }] },
       { text: 'Follow it round', likely: 'Costs nothing. 2 rocks light up.', effects: [{ scan: 2 }] },
     ],
@@ -443,7 +443,7 @@ export const FINDS: readonly Find[] = [
     lines: ['A clock tower, stopped at the minute Concord broke. Somebody has been winding it anyway.', 'There is a key in it, still warm.'],
     choices: [
       { text: 'Set it going', likely: 'Costs 30 credits. The Elder will trust us more.', effects: [{ credits: -30 }, { trust: { who: 'grund', n: 1 } }] },
-      { text: 'Look inside', likely: 'There are notes from that night. 1 building is damaged when it strikes.', effects: [{ plateHint: true }, { hurt: 1 }] },
+      { text: 'Look inside', likely: 'There are notes from that night. Costs 20 credits, to put the cogs back.', effects: [{ plateHint: true }, { credits: -20 }] },
       { text: 'Take the bell', likely: 'Brings 6 greyline. Whoever was winding it stops coming.', effects: [{ crates: { ore: 'greyline', n: 6 } }] },
     ],
   },
@@ -459,7 +459,7 @@ export const FINDS: readonly Find[] = [
     id: 'bakery', title: 'The bakery', art: 'find-cache', startable: true, quick: true,
     lines: ['A jar of bread dough, alive, in a locked bakery. It has been growing for thirty-one years.', 'It has opened the oven from the inside.'],
     choices: [
-      { text: 'Bake with it', likely: 'Brings 3 people, who can smell it from here. 1 building is damaged when it rises.', effects: [{ people: 3 }, { hurt: 1 }] },
+      { text: 'Bake with it', likely: 'Costs 20 credits in flour. Brings 3 people, who can smell it from here.', effects: [{ credits: -20 }, { people: 3 }] },
       { text: 'Sell slices of it', likely: 'Brings 80 credits. It does not seem any smaller.', effects: [{ credits: 80 }] },
     ],
   },
@@ -467,7 +467,7 @@ export const FINDS: readonly Find[] = [
     id: 'sentry', title: 'A turret, still on guard', art: 'find-wreck', startable: true, quick: true,
     lines: ['An old turret is guarding an empty field. It salutes when we go by, which is hard for a turret.', 'It wants a password. It gives hints.'],
     choices: [
-      { text: 'Guess the password', likely: 'It is "password". Inside its shed is a fighter. 1 building is damaged in the salute.', effects: [{ ship: 'fighter' }, { hurt: 1 }] },
+      { text: 'Guess the password', likely: 'It is "password". There is a fighter in the shed. Costs 80 credits to make it fly.', effects: [{ credits: -80 }, { ship: 'fighter' }] },
       { text: 'Tell it to stand down', likely: 'Brings 90 credits in parts. It thanks us.', effects: [{ credits: 90 }] },
       { text: 'Ask what it is guarding', likely: 'It had not thought about it. We dig, and find 5 verdite.', effects: [{ crates: { ore: 'verdite', n: 5 } }] },
     ],
@@ -477,7 +477,7 @@ export const FINDS: readonly Find[] = [
     lines: ['A hired raider, out of fuel. The pilot says Odo did not send him. We had not asked.', 'He is very cold and nineteen.'],
     choices: [
       { text: 'Tow him home', likely: 'Costs 30 credits. Odo, who did not send him, will trust us more.', effects: [{ credits: -30 }, { trust: { who: 'hollum', n: 1 } }] },
-      { text: 'Keep the ship', likely: 'Brings a fighter. Costs 1 trust with Odo.', effects: [{ ship: 'fighter' }, { trust: { who: 'hollum', n: -1 } }] },
+      { text: 'Keep the ship', likely: 'Costs 20 credits in fuel, and 1 trust with Odo. Brings a fighter.', effects: [{ credits: -20 }, { ship: 'fighter' }, { trust: { who: 'hollum', n: -1 } }] },
       { text: 'Offer him supper and a bunk', likely: 'Brings 1 person. The ship drifts off.', effects: [{ people: 1 }] },
     ],
   },
@@ -520,7 +520,7 @@ export const FINDS: readonly Find[] = [
     id: 'cashmachine', title: 'A cash machine', art: 'find-vault', startable: true, quick: true,
     lines: ['A bank machine, alone on the plain. It has not heard about the end of the bank.', 'It will let us take out 100. It asks us to consider a savings account.'],
     choices: [
-      { text: 'Take the 100', likely: 'Brings 100 credits. An alarm goes off, and brings a raid of 2 Kryll ships.', effects: [{ credits: 100 }, { raid: { who: 'kryll', ships: 2 } }] },
+      { text: 'Take the 100', likely: 'Brings 100 credits. An alarm goes off somewhere: a raid of 2 hired ships.', effects: [{ credits: 100 }, { raid: { who: 'hollum', ships: 2 } }] },
       { text: 'Open an account', likely: 'Brings a free pen, and 30 credits for joining.', effects: [{ credits: 30 }] },
       { text: 'Mine underneath it', likely: 'Brings 4 greyline. It asks how we would rate today.', effects: [{ crates: { ore: 'greyline', n: 4 } }] },
     ],
@@ -538,7 +538,7 @@ export const FINDS: readonly Find[] = [
     id: 'founder', title: 'The founder', art: 'find-ruin', startable: true, quick: true,
     lines: ['A solid greyline statue of the man who started Helion, pointing at the stars.', 'Somebody has turned him round. He is pointing at the bins.'],
     choices: [
-      { text: 'Melt him down', likely: 'Brings 12 greyline.', effects: [{ crates: { ore: 'greyline', n: 12 } }] },
+      { text: 'Melt him down', likely: 'Brings 12 greyline, if there is room for it all.', effects: [{ crates: { ore: 'greyline', n: 12 } }] },
       { text: 'Send him to head office', likely: 'Brings 70 credits, and a certificate.', effects: [{ credits: 70 }] },
       { text: 'Leave him with the bins', likely: 'Costs nothing. People come a long way to see it. 1 person stays.', effects: [{ people: 1 }] },
     ],
@@ -548,7 +548,7 @@ export const FINDS: readonly Find[] = [
     lines: ['A Helion hauler from nine years ago, still full. The clipboard says "On time".', 'Helion will want it back. Helion does not know we have it.'],
     choices: [
       { text: 'Give it back', likely: 'Brings a 90 credit reward, less paperwork.', effects: [{ credits: 90 }] },
-      { text: 'Empty it first', likely: 'Brings 8 ember. Pirates have been watching it: a raid of 2 hired ships.', effects: [{ crates: { ore: 'ember', n: 8 } }, { raid: { who: 'hollum', ships: 2 } }] },
+      { text: 'Empty it first', likely: 'Brings 16 ember, if there is room for it all. Pirates have been watching: a raid of 2 hired ships.', effects: [{ crates: { ore: 'ember', n: 16 } }, { raid: { who: 'hollum', ships: 2 } }] },
     ],
   },
   {
@@ -556,23 +556,23 @@ export const FINDS: readonly Find[] = [
     lines: ['A tunnel, nicely lit, with arrows. The arrows say "Not This Way" and point the right way.', 'There is a guest book. Odo has signed it nine times.'],
     choices: [
       { text: 'Sign the guest book', likely: 'Costs nothing. Odo will trust us more.', effects: [{ trust: { who: 'hollum', n: 1 } }] },
-      { text: 'See what they left', likely: 'Brings 4 nightglass. The owners return: a raid of 3 hired ships.', effects: [{ crates: { ore: 'nightglass', n: 4 } }, { raid: { who: 'hollum', ships: 3 } }] },
-      { text: 'Show it to Vex', likely: 'Brings a 60 credit reward. Costs 1 trust with Odo.', effects: [{ credits: 60 }, { trust: { who: 'hollum', n: -1 } }] },
+      { text: 'See what they left', likely: 'Brings 6 nightglass. The owners return: a raid of 3 hired ships.', effects: [{ crates: { ore: 'nightglass', n: 6 } }, { raid: { who: 'hollum', ships: 3 } }] },
+      { text: 'Show it to Vex', likely: 'Brings a 120 credit reward. Costs 1 trust with Odo.', effects: [{ credits: 120 }, { trust: { who: 'hollum', n: -1 } }] },
     ],
   },
   {
     id: 'deepseam', title: 'A seam that goes down', art: 'find-hum', startable: true, quick: true,
     lines: ['There is a crack behind the canteen. We dropped a spoon down it an hour ago.', 'We can still hear the spoon. There is a great deal of ore on the way.'],
     choices: [
-      { text: 'Widen it', likely: 'Our mines dig double. 2 buildings are damaged.', effects: [{ rich: true }, { hurt: 2 }] },
-      { text: 'Lower a bucket', likely: 'Brings 5 verdite, and the spoon.', effects: [{ crates: { ore: 'verdite', n: 5 } }] },
+      { text: 'Widen it', likely: 'Costs 100 credits, and 2 buildings are damaged. Our mines dig double for 40 days, then the seam rests.', effects: [{ credits: -100 }, { rich: true }, { hurt: 2 }] },
+      { text: 'Lower a bucket', likely: 'Brings 7 verdite, and the spoon.', effects: [{ crates: { ore: 'verdite', n: 7 } }] },
     ],
   },
   {
     id: 'frozen-wave', title: 'A frozen wave', art: 'find-ruin', startable: true, quick: false,
     lines: ['A wave from Concord\'s sea, frozen as it was about to land. There is a small boat on top.', 'The boat is empty. The oars have been put away tidily.'],
     choices: [
-      { text: 'Cut it for water', likely: 'Brings a tank of water. Costs 1 trust with the Elder.', effects: [{ tank: 'water' }, { trust: { who: 'grund', n: -1 } }] },
+      { text: 'Cut it for water', likely: 'Brings a tank of water, and 70 credits for the rest. Costs 1 trust with the Elder.', effects: [{ tank: 'water' }, { credits: 70 }, { trust: { who: 'grund', n: -1 } }] },
       { text: 'Fetch the boat down', likely: 'Costs 20 credits in rope. The logbook mentions that night.', effects: [{ credits: -20 }, { plateHint: true }] },
       { text: 'Leave it as it is', likely: 'Costs nothing. The Elder will trust us more.', effects: [{ trust: { who: 'grund', n: 1 } }] },
     ],
@@ -590,8 +590,8 @@ export const FINDS: readonly Find[] = [
     id: 'pilgrims', title: 'A very small pilgrimage', art: 'find-stranger', startable: true, quick: true,
     lines: ['Five Grund are walking to where their street used to be. It is under our solar panels.', 'They are happy to wait. They have brought a hundred years of sandwiches.'],
     choices: [
-      { text: 'Move the panels', likely: '1 building is damaged in the move. The Elder will trust us more.', effects: [{ hurt: 1 }, { trust: { who: 'grund', n: 1 } }] },
-      { text: 'Offer them rooms on it', likely: 'Brings 3 people. They pick the corner where the bakery was.', effects: [{ people: 3 }] },
+      { text: 'Move the panels', likely: 'Costs 30 credits in cable. The Elder will trust us more.', effects: [{ credits: -30 }, { trust: { who: 'grund', n: 1 } }] },
+      { text: 'Offer them rooms on it', likely: 'Costs 50 credits in beds. Brings 3 people. They pick the corner where the bakery was.', effects: [{ credits: -50 }, { people: 3 }] },
       { text: 'Accept a sandwich', likely: 'Brings 1 nightglass. That is what the Grund put in sandwiches.', effects: [{ crates: { ore: 'nightglass', n: 1 } }] },
     ],
   },
