@@ -56,6 +56,6 @@ function atan(slope: number): number {
 /** The heading of a step of x across and y down, from -PI to PI. */
 export function headingOf(y: number, x: number): number {
   if (y === 0) return x < 0 ? Math.PI : 0;
-  const first = x === 0 ? HALF : atan(Math.abs(y / x)), turned = x < 0 ? Math.PI - (first - 1.2246467991473531772e-16) : first;
+  const first = x === 0 ? HALF : atan(Math.abs(y / x)), turned = x < 0 ? Math.PI - (first - 1.2246467991473532e-16) : first;
   return y < 0 ? -turned : turned;
 }
