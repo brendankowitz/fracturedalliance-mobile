@@ -1,0 +1,126 @@
+"""The colony's buildings, each on one cell with its origin at the middle of the ground."""
+from forge import *
+from forge import _hex
+
+def pad(mat=None):
+    p = .47; k = .10
+    prism([(-p + k, -p), (p - k, -p), (p, -p + k), (p, p - k), (p - k, p), (-p + k, p), (-p, p - k), (-p, -p + k)], .05, (0, 0, 0), mat or paint('#6f665b', .35, .6))
+    for x in (-1, 1):
+        for y in (-1, 1): cyl(.028, .018, (x * .37, y * .37, .05), STEEL(), n=12)
+
+def pipe(a, b, z, r=.022, m=None): tube([(*a, .05), (*a, z), (*b, z), (*b, .05)], r, m or BRONZE())
+
+def command():
+    pad(); lathe([(.44, .05), (.45, .11), (.41, .2), (.36, .23), (.0, .23)], (0, 0, 0), CREAM(), sharp=40); torus(.425, .022, (0, 0, .16), VERD()); windows(.446, .09, 20, 0, .045, .03)
+    cyl(.29, .13, (0, 0, .23), VERD(), .26); ring(12, .275, lambda x, y, a: box((.04, .022, .12), (x, y, .235), BRONZE(), (0, 0, a), .005)); torus(.255, .02, (0, 0, .37), BRONZE())
+    dome(.235, .25, (0, 0, .37), plain('#2f7fae', .2, .06, Coat_Weight=1.0, Emission_Color=(.05, .25, .45, 1), Emission_Strength=.6))
+    for k in range(4):
+        a = math.tau * k / 8; tube([(.24 * math.cos(q) * math.cos(a), .24 * math.cos(q) * math.sin(a), .37 + .255 * math.sin(q)) for q in (math.pi * i / 16 for i in range(17))], .009, BRONZE())
+    cyl(.03, .04, (0, 0, .62), BRONZE(), n=16); tube([(0, 0, .64), (0, 0, .92)], .009, STEEL()); ball(.022, (0, 0, .93), lamp('#ff5a3c', 14)); 
+    ring(4, .35, lambda x, y, a: (box((.1, .12, .1), (x, y, .23), STEEL(), (0, 0, a)), box((.05, .07, .05), (x, y, .33), DARK(), (0, 0, a))), math.pi / 4)
+
+def habitat():
+    pad()
+    def tower(x, y, r, n, cap):
+        z = .05
+        for i in range(n):
+            lathe([(r * .82, 0), (r, .035), (r, .1), (r * .82, .135)], (x, y, z), BRONZE() if i % 2 == 0 else CREAM(), sharp=40); windows(r * .985, z + .05, 9, i * .35, .03, .035); 
+            for o in bpy.context.collection.objects[-9:]: o.location.x += x; o.location.y += y
+            z += .13
+        dome(r * .85, r * .62, (x, y, z), cap); cyl(.03, .05, (x, y, z + r * .6), STEEL(), n=12); tube([(x, y, z + r * .62), (x, y, z + r * .62 + .13)], .007, STEEL())
+    tower(-.13, .15, .215, 4, COPPER()); tower(.2, -.14, .165, 3, COPPER()); tower(-.24, -.24, .12, 1, VERD()); tube([(-.05, .0, .3), (.1, -.06, .3)], .045, STEEL())
+
+def life():
+    pad(); lathe([(.43, .05), (.44, .13), (.4, .17), (.35, .17)], (0, 0, 0), VERD(), sharp=40); cyl(.36, .02, (0, 0, .15), plain('#2b1d12', 0, .9)); rnd = random.Random(4)
+    for _ in range(34):
+        a, r = rnd.random() * math.tau, .28 * math.sqrt(rnd.random()); s = .05 + rnd.random() * .05; ball(s, (r * math.cos(a), r * math.sin(a), .2 + rnd.random() * .09 + (.3 - r) * .28), plain(rnd.choice(['#3f8f2e', '#69b03a', '#2f6f2c', '#8cc24a']), 0, .55, Subsurface_Weight=.3), (1, 1, .8), 14)
+    for _ in range(8): a = rnd.random() * math.tau; ball(.02, (.25 * math.cos(a), .25 * math.sin(a), .3), lamp('#ff7a3a', 3), n=10)
+    g = dome(.375, .4, (0, 0, .17), glass('#dff7ff')); g.visible_shadow = False
+    for k in range(4):
+        a = math.tau * k / 8; tube([(.38 * math.cos(q) * math.cos(a), .38 * math.cos(q) * math.sin(a), .17 + .405 * math.sin(q)) for q in (math.pi * i / 20 for i in range(21))], .01, CREAM())
+    torus(.31, .009, (0, 0, .4), CREAM()); cyl(.06, .06, (0, 0, .56), BRONZE(), .045, 20); ring(6, .42, lambda x, y, a: box((.06, .08, .12), (x, y, .05), STEEL(), (0, 0, a)), .3)
+
+def solar():
+    pad()
+    for x, y in ((-.22, 0), (.22, 0)):
+        cyl(.05, .16, (x, y, .05), STEEL(), n=20); cyl(.075, .04, (x, y, .05), BRONZE(), n=20); t = (math.radians(-24), 0, 0)
+        def on(u, v, s, h, m): 
+            z = .25; c, q = math.cos(t[0]), math.sin(t[0]); box((s[0], s[1], h), (x + u, y + v * c, z + v * q + .0), m, t, .005)
+        on(0, 0, (.41, .84), .03, CREAM()); 
+        for i in range(3):
+            for j in range(6): 
+                o = box((.112, .118, .036), (0, 0, 0), plain('#0f2f86', .5, .1, Coat_Weight=1.0, Emission_Color=(.01, .05, .3, 1), Emission_Strength=.5), t, .004); v = (j - 2.5) * .131; o.location = (x + (i - 1) * .125, y + v * math.cos(t[0]), .25 + v * math.sin(t[0]))
+    box((.14, .12, .1), (0, -.38, .05), STEEL()); ball(.016, (0, -.38, .16), lamp('#7dffb0', 8), n=10)
+
+def reactor():
+    pad(); lathe([(.43, .05), (.44, .12), (.36, .2), (.24, .22), (.24, .05)], (0, 0, 0), STEEL(), sharp=40); torus(.395, .02, (0, 0, .17), lamp('#a56bff', 5)); cyl(.2, .1, (0, 0, .14), DARK(), .15)
+    ball(.17, (0, 0, .47), lamp('#a070ff', 5)); ball(.1, (0, 0, .47), lamp('#ffffff', 10))
+    ring(3, .33, lambda x, y, a: (tube([(x, y, .12), (x * 1.12, y * 1.12, .45), (x * .72, y * .72, .72), (x * .25, y * .25, .8)], .042, SLATE(), True), box((.13, .13, .2), (x * 1.05, y * 1.05, .14), BRONZE(), (0, 0, a), taper=.8)), .5)
+    cyl(.12, .07, (0, 0, .76), BRONZE(), .08); torus(.24, .014, (0, 0, .47), BRONZE(), (.5, .3, 0)); cyl(.03, .1, (0, 0, .82), STEEL(), n=14)
+
+def mine():
+    pad(DARK()); cyl(.3, .06, (0, 0, .05), STEEL()); cyl(.25, .012, (0, 0, .105), plain('#0a0806', 0, 1)); top = (0, 0, .98)
+    ring(4, .33, lambda x, y, a: tube([(x, y, .06), (x * .25, y * .25, .9)], .026, BRONZE()), math.pi / 4)
+    for z in (.3, .52, .72):
+        r = .33 * (1 - .75 * (z - .06) / .84); q = [(r * math.cos(math.pi / 4 + k * math.pi / 2), r * math.sin(math.pi / 4 + k * math.pi / 2)) for k in range(4)]
+        for k in range(4): tube([(*q[k], z), (*q[(k + 1) % 4], z)], .014, BRONZE()); tube([(*q[k], z), (q[(k + 1) % 4][0] * .82, q[(k + 1) % 4][1] * .82, z + .19)], .008, STEEL())
+    box((.24, .24, .12), (0, 0, .88), COPPER()); cyl(.07, .06, (0, 0, 1.0), STEEL(), n=20); box((.1, .16, .09), (.12, 0, .93), DARK())
+    cyl(.035, .5, (0, 0, .38), STEEL(), n=20)
+    for i in range(7): lathe([(.1 - i * .011, 0), (.1 - i * .011, .02), (.045, .045)], (0, 0, .38 - i * .045), STEEL(), 24)
+    box((.2, .15, .1), (.34, -.34, .05), VERD(), (0, 0, .4), taper=1.2); rnd = random.Random(2)
+    for _ in range(8): ball(.035, (.34 + rnd.uniform(-.07, .07), -.34 + rnd.uniform(-.05, .05), .17), plain('#c0662c', .2, .5), n=8)
+
+def refinery():
+    pad(); 
+    for x, y, r, h in ((-.2, .15, .19, .42), (-.2, -.24, .14, .3)):
+        cyl(r, h, (x, y, .05), VERD()); dome(r * .98, r * .55, (x, y, .05 + h), VERD()); 
+        for z in (.14, h * .6, h): torus(r, .012, (x, y, .03 + z), BRONZE())
+        cyl(.03, .06, (x, y, .05 + h + r * .5), BRONZE(), n=14)
+    lathe([(.13, 0), (.12, .1), (.075, .2), (.06, .75), (.075, .78), (.075, .84), (.05, .84)], (.24, .24, .05), COPPER(), sharp=40); torus(.066, .012, (.24, .24, .55), CREAM()); torus(.063, .012, (.24, .24, .68), CREAM()); cyl(.05, .01, (.24, .24, .885), lamp('#ff8a3a', 9), n=20)
+    box((.34, .32, .24), (.2, -.2, .05), CREAM(), taper=.92); box((.2, .02, .12), (.2, -.365, .1), lamp('#ff8020', 7), bevel=.004); box((.02, .18, .12), (.375, -.2, .1), lamp('#ff8020', 7), bevel=.004)
+    for i in range(4): box((.02, .03, .14), (.13 + i * .047, -.372, .09), DARK(), bevel=.003); box((.03, .02, .14), (.38, -.265 + i * .044, .09), DARK(), bevel=.003)
+    tube([(-.2, .15, .6), (-.05, .2, .66), (.2, -.1, .5), (.2, -.2, .27)], .025, BRONZE(), True); tube([(-.2, -.24, .42), (0, -.24, .4), (.1, -.24, .25)], .02, BRONZE(), True)
+
+def vault():
+    pad(); box((.72, .72, .36), (0, 0, .05), SLATE(), taper=.92, bevel=.03); box((.6, .6, .07), (0, 0, .41), BRONZE(), taper=.9); box((.44, .44, .02), (0, 0, .48), DARK()); rnd = random.Random(5)
+    for _ in range(26): 
+        c = rnd.choice(['#d8732c', '#2fc4b0', '#c9d2e2']); s = .05 + rnd.random() * .05; lathe([(s * .7, 0), (s, s * .8), (0, s * 2.4)], (rnd.uniform(-.17, .17), rnd.uniform(-.17, .17), .47), plain(c, .1, .15, Emission_Color=_hex(c), Emission_Strength=.4), 6, (rnd.uniform(-.7, .7), rnd.uniform(-.7, .7), 0), sharp=10)
+    for x in (-1, 1):
+        for y in (-1, 1): cyl(.05, .42, (x * .34, y * .34, .05), BRONZE(), n=20)
+    cyl(.14, .05, (.06, -.345, .22), STEEL(), rot=(math.pi / 2, 0, 0)); torus(.095, .014, (.06, -.41, .22), BRONZE(), (math.pi / 2, 0, 0)); box((.17, .012, .016), (.06, -.412, .212), BRONZE(), bevel=.003); box((.016, .012, .17), (.06, -.412, .135), BRONZE(), bevel=.003)
+
+def turret(aim=-2.0):
+    pad(); lathe([(.36, .05), (.37, .1), (.27, .2), (.22, .21)], (0, 0, 0), BRONZE(), sharp=40); ring(8, .33, lambda x, y, a: box((.06, .05, .1), (x, y, .06), STEEL(), (0, 0, a))); cyl(.2, .08, (0, 0, .2), DARK()); 
+    lathe([(.24, .27), (.27, .33), (.27, .43), (.2, .55), (.1, .6), (0, .61)], (0, 0, 0), COPPER(), sharp=50); torus(.272, .015, (0, 0, .38), CREAM()); ca, sa = math.cos(aim), math.sin(aim)
+    for s in (-1, 1):
+        ox, oy = -sa * .11 * s, ca * .11 * s; f = lambda d, z: (ox + ca * d, oy + sa * d, .44 + z)
+        tube([f(.12, 0), f(.62, .26)], .036, STEEL()); tube([f(.12, 0), f(.34, .115)], .055, DARK()); tube([f(.58, .24), f(.68, .29)], .05, DARK()); tube([f(.679, .2895), f(.683, .2915)], .026, lamp('#ff9a4a', 10))
+    ball(.075, (ca * .2, sa * .2, .44), lamp('#69f0d8', 4)); cyl(.05, .09, (-ca * .1, -sa * .1, .57), STEEL(), n=16); box((.16, .2, .15), (-ca * .24, -sa * .24, .32), SLATE(), (0, 0, aim))
+
+def shield():
+    pad(); lathe([(.4, .05), (.41, .1), (.33, .17), (.2, .19)], (0, 0, 0), SLATE(), sharp=40); ring(6, .36, lambda x, y, a: box((.02, .07, .03), (x, y, .125), lamp('#3df0dc', 6), (0, 0, a), .003)); lathe([(.16, .18), (.1, .28), (.08, .4), (.12, .43)], (0, 0, 0), BRONZE())
+    ring(3, .3, lambda x, y, a: tube([(x, y, .14), (x * 1.2, y * 1.2, .4), (x * .95, y * .95, .7), (x * .55, y * .55, .84)], .034, CREAM(), True), .5); ball(.13, (0, 0, .6), lamp('#36e6d6', 4)); ball(.07, (0, 0, .6), lamp('#fff', 9)); torus(.2, .013, (0, 0, .6), BRONZE(), (.4, .25, 0)); torus(.24, .009, (0, 0, .6), BRONZE(), (-.5, .5, 0))
+
+def silo():
+    pad(); lathe([(.43, .05), (.43, .15), (.38, .2), (.27, .2), (.27, .06)], (0, 0, 0), STEEL(), sharp=40); cyl(.27, .01, (0, 0, .06), plain('#07080a', 0, 1)); ring(16, .405, lambda x, y, a: box((.05, .045, .012), (x, y, .19), BRONZE(), (0, .5, a), .003))
+    lathe([(.13, .06), (.13, .62), (.12, .68), (.075, .8), (0, .88)], (0, 0, 0), CREAM(), sharp=50); lathe([(.126, .66), (.08, .79), (0, .885)], (0, 0, .004), COPPER(), sharp=50); torus(.13, .012, (0, 0, .5), COPPER()); torus(.13, .008, (0, 0, .34), DARK())
+    ring(4, .13, lambda x, y, a: box((.1, .014, .16), (x * 1.3, y * 1.3, .2), COPPER(), (0, 0, a), .004), .4)
+    for s in (0, 2.6): 
+        c, q = math.cos(s), math.sin(s); prism([(-.05, -.19), (.13, -.12), (.13, .12), (-.05, .19)], .05, (c * .36, q * .36, .22), VERD(), (0, -1.0, s)); 
+    tube([(.33, .28, .05), (.33, .28, .7)], .018, BRONZE()); tube([(.25, .33, .05), (.25, .33, .7)], .018, BRONZE())
+    for i in range(6): tube([(.33, .28, .15 + i * .1), (.25, .33, .15 + i * .1)], .01, BRONZE())
+    tube([(.29, .305, .62), (.1, .1, .6)], .016, STEEL())
+
+def engine():
+    pad(DARK()); lathe([(.4, .05), (.41, .14), (.36, .28), (.3, .3)], (0, 0, 0), STEEL(), sharp=40); ring(10, .385, lambda x, y, a: box((.05, .05, .2), (x, y, .07), BRONZE(), (0, 0, a))); lathe([(.29, .29), (.3, .36), (.2, .47), (.12, .49)], (0, 0, 0), COPPER(), sharp=40); torus(.255, .018, (0, 0, .41), CREAM())
+    ball(.12, (0, 0, .5), lamp('#ff8a2a', 6)); ring(4, .3, lambda x, y, a: tube([(x * .5, y * .5, .5), (x, y, .56), (x * 1.3, y * 1.3, .34), (x * 1.3, y * 1.3, .06)], .034, VERD(), True), .3); cyl(.07, .05, (0, 0, .59), DARK(), .05, 20)
+
+def scaffold():
+    pad(DARK()); m = BRONZE(); q = [(-.36, -.36), (.36, -.36), (.36, .36), (-.36, .36)]
+    for x, y in q: tube([(x, y, .05), (x, y, .78)], .018, m)
+    for z in (.28, .52, .76):
+        for k in range(4): tube([(*q[k], z), (*q[(k + 1) % 4], z)], .013, m)
+    for k in range(4): tube([(*q[k], .06), (*q[(k + 1) % 4], .76)], .008, STEEL())
+    box((.74, .3, .02), (0, .2, .28), CREAM()); box((.3, .74, .02), (.2, 0, .52), CREAM()); box((.4, .4, .12), (0, 0, .05), STEEL()); tube([(-.1, -.1, .1), (-.1, -.1, 1.0), (.35, .1, 1.0), (.35, .1, .86)], .016, COPPER()); ball(.02, (-.1, -.1, 1.02), lamp('#ff5a3c', 14), n=10)
+
+ALL = {f.__name__: f for f in (command, habitat, life, solar, reactor, mine, refinery, vault, turret, shield, silo, engine, scaffold)}
