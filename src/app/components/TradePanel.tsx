@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import { hauler, stored, storeSize } from '@game/colony';
 import { DAY, HAULER, LOAN, ORE, ORES, TANK, type Ore } from '@game/content';
 import { canBorrow, priceOf } from '@game/step';
 import { seamArt, urlOf } from '@render/pictures';
 import type { Session } from '../Session';
+import { useSure } from './useSure';
 
 const EVERY_MS = 85;
 
@@ -47,14 +48,11 @@ type Deal = 'air' | 'water' | 'loan';
 export function TradePanel({ session }: { readonly session: Session }): ReactElement {
   const { state } = session, clock = hauler(state), here = clock.docked, owed = state.loan.owed;
   // Money is never spent, nor crates promised, on the first tap. An offer that ends takes its question with it.
-  const [sure, setSure] = useState<Deal | null>(null), tanks = here && state.credits >= TANK.cost, lends = canBorrow(state);
-  if (sure !== null && !(sure === 'loan' ? lends : tanks)) setSure(null);
-  const ask = (deal: Deal): void => {
-    if (sure === deal) session.send(deal === 'loan' ? { type: 'loan' } : { type: 'tank', of: deal });
-    setSure(sure === deal ? null : deal);
-  };
+  const { asked: sure, ask, forget } = useSure<Deal>(), tanks = here && state.credits >= TANK.cost, lends = canBorrow(state);
+  if (sure !== null && !(sure === 'loan' ? lends : tanks)) forget();
+  const offer = (deal: Deal): void => { ask(deal, () => { session.send(deal === 'loan' ? { type: 'loan' } : { type: 'tank', of: deal }); }); };
   const tank = (of: 'air' | 'water', name: string): ReactElement => (
-    <button type="button" className={`go ${sure === of ? 'hot' : 'dim'}`} disabled={!tanks} onClick={() => { ask(of); }}>
+    <button type="button" className={`go ${sure === of ? 'hot' : 'dim'}`} disabled={!tanks} onClick={() => { offer(of); }}>
       {sure === of ? <>Pay {TANK.cost} cr?<small>{name} for {TANK.people} people, {TANK.days} days</small></> : <>{name} tank<small>{TANK.cost} cr, {TANK.days} days</small></>}
     </button>
   );
@@ -78,7 +76,7 @@ export function TradePanel({ session }: { readonly session: Session }): ReactEle
         <button type="button" className="go" data-testid="load-all" disabled={!here || stored(state) === 0} onClick={() => { for (const ore of ORES) session.send({ type: 'load', ore, crates: state.stores[ore] }); }}>Load all<small>{stored(state)} crates</small></button>
       </div>
       {lends && (
-        <button type="button" className={`go whole ${sure === 'loan' ? 'hot' : 'dim'}`} onClick={() => { ask('loan'); }}>
+        <button type="button" className={`go whole ${sure === 'loan' ? 'hot' : 'dim'}`} onClick={() => { offer('loan'); }}>
           {sure === 'loan' ? `Really borrow ${LOAN.credits}?` : `Borrow ${LOAN.credits} from Marlow`}
           <small>{sure === 'loan' ? `Your next ${LOAN.crates} crates will earn nothing` : `Once only. Costs your next ${LOAN.crates} crates`}</small>
         </button>

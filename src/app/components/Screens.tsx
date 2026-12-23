@@ -1,17 +1,18 @@
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { CONTRACTS } from '@game/content';
 import { LICENCES } from '@progress/profile';
 import type { Game } from '../Game';
 import type { Session } from '../Session';
 import { PLATES } from '../story';
 import { Icon } from './icons';
+import { useSure } from './useSure';
 
 function Licences({ left }: { readonly left: number }): ReactElement {
   return <div className="licences" role="img" aria-label={`${left} of ${LICENCES} licences left`}>{Array.from({ length: LICENCES }, (_, n) => <span key={n} className={n < left ? 'amber' : 'gone'}><Icon name="licence" /></span>)}</div>;
 }
 
 export function MenuSheet({ game, session }: { readonly game: Game; readonly session: Session }): ReactElement {
-  const [sure, setSure] = useState(false), contract = CONTRACTS[session.state.contract];
+  const { asked: sure, ask } = useSure<'give up'>(), contract = CONTRACTS[session.state.contract];
   return (
     <div className="over" role="dialog" aria-modal="true" aria-label="Menu">
       <div className="metal sheet">
@@ -19,7 +20,7 @@ export function MenuSheet({ game, session }: { readonly game: Game; readonly ses
         <button type="button" className="go whole" autoFocus onClick={() => { session.setMenu(false); }}>Back to the rock</button>
         <button type="button" className="go dim whole" onClick={() => { game.setSound(!game.profile.sound); }}>Sound: {game.profile.sound ? 'on' : 'off'}</button>
         <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Save and leave</button>
-        <button type="button" className={`go whole ${sure ? 'hot' : 'dim'}`} onClick={() => { if (sure) game.giveUp(); else setSure(true); }}>{sure ? 'Lose a licence and give up?' : 'Give up this contract'}</button>
+        <button type="button" className={`go whole ${sure !== null ? 'hot' : 'dim'}`} onClick={() => { ask('give up', () => { game.giveUp(); }); }}>{sure !== null ? 'Lose a licence and give up?' : 'Give up this contract'}</button>
       </div>
     </div>
   );

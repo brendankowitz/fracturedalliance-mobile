@@ -105,6 +105,8 @@ test('giving up costs a licence, and the last one ends the charter', async ({ pa
   await page.getByTestId('start').tap();
   await page.getByRole('button', { name: 'Menu' }).tap();
   await page.getByRole('button', { name: 'Give up' }).tap();
+  // Sooner than this it would be a double tap, which only asks.
+  await page.waitForTimeout(350);
   await page.getByRole('button', { name: 'Lose a licence' }).tap();
   await expect(page.getByText('Your charter is over')).toBeVisible();
   await page.getByTestId('again').tap();

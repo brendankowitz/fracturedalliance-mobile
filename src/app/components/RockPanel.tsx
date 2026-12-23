@@ -1,9 +1,10 @@
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { digging, doubledMines, effectHere, fits, isNoisy, lacking, oreUnder } from '@game/colony';
 import { BUILDINGS, ORE, REPAIR, type Kind } from '@game/content';
 import { at, contractOf, finished, type Building, type GameState } from '@game/state';
 import { urlOf } from '@render/pictures';
 import type { Session } from '../Session';
+import { useSure } from './useSure';
 
 export const picture = (kind: Kind): string => urlOf(kind === 'command' ? 'command' : `icon-${kind}`);
 
@@ -19,7 +20,7 @@ function describe(state: GameState, b: Building): string {
 }
 
 function Standing({ session, building: b }: { readonly session: Session; readonly building: Building }): ReactElement {
-  const [sure, setSure] = useState(false), { state } = session, half = BUILDINGS[b.kind].cost / 2;
+  const { asked: sure, ask } = useSure<'scrap'>(), { state } = session, half = BUILDINGS[b.kind].cost / 2;
   return (
     <section className="detail" aria-label={BUILDINGS[b.kind].name}>
       <img src={picture(b.kind)} alt="" />
@@ -27,8 +28,8 @@ function Standing({ session, building: b }: { readonly session: Session; readonl
       <div className="actions">
         <button type="button" className="go dim" onClick={() => { session.clear(); }}>Close</button>
         {b.kind !== 'command' && (
-          <button type="button" className={`go ${sure ? 'hot' : 'dim'}`} onClick={() => { if (sure) { session.send({ type: 'scrap', cell: b.cell }); session.clear(); } else setSure(true); }}>
-            {sure ? 'Really scrap it?' : `Scrap for ${half}`}
+          <button type="button" className={`go ${sure !== null ? 'hot' : 'dim'}`} onClick={() => { ask('scrap', () => { session.send({ type: 'scrap', cell: b.cell }); session.clear(); }); }}>
+            {sure !== null ? 'Really scrap it?' : `Scrap for ${half}`}
           </button>
         )}
         {b.hurt && <button type="button" className="go" disabled={state.credits < REPAIR} onClick={() => { session.send({ type: 'repair', cell: b.cell }); }}>Repair, {REPAIR}</button>}
