@@ -84,6 +84,7 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/app/Game.ts` | Screens, saves and sound |
 | `src/app/story.ts` | Every call, plate and line of advice |
 | `src/progress/profile.ts` | Licences, plates and saves. An app can pass in its own store |
+| `src/progress/check.ts` | Checks every field of a save, repairs what it can and drops a run it cannot trust |
 
 A day is 180 ticks of a thirtieth of a second. The game saves every day, and when it is put away.
 
