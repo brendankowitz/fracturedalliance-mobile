@@ -15,6 +15,11 @@ export interface Outcome { readonly contract: ContractId; readonly day: number; 
 
 const freshSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
 const ENDING_SECONDS = 1.8;
+/**
+ * A phone on its side. A computer's short window has a fine pointer, and a keyboard only ever takes height
+ * from an upright phone, which stays narrower than this.
+ */
+const SIDEWAYS = '(pointer: coarse) and (orientation: landscape) and (min-width: 540px) and (max-height: 500px)';
 
 export class Game {
   screen: Screen = 'loading';
@@ -24,6 +29,7 @@ export class Game {
   profile: Profile;
   session: Session | null = null;
   outcome: Outcome | null = null;
+  sideways = false;
   version = 0;
   readonly #store: ProfileStore;
   readonly #sound = new SoundEngine();
@@ -41,6 +47,9 @@ export class Game {
       if (document.visibilityState === 'hidden') this.#leave(); else this.#sound.resume();
     });
     window.addEventListener('pagehide', () => { this.#leave(); });
+    const turned = window.matchMedia(SIDEWAYS);
+    this.sideways = turned.matches;
+    turned.addEventListener('change', () => { this.sideways = turned.matches; this.hold(); this.#changed(); });
     // A browser only lets sound start inside a tap.
     window.addEventListener('pointerup', () => { if (this.profile.sound) this.#sound.unlock(); });
   }
@@ -129,7 +138,7 @@ export class Game {
 
   #frame(dt: number): void {
     const stage = this.#stage;
-    if (stage === null) return;
+    if (stage === null || this.sideways) return;
     if (stage.flight !== null) {
       const flown = stage.flight.update(dt);
       if (flown.passed || flown.missed) {

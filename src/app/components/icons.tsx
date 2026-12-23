@@ -13,6 +13,7 @@ const SHAPES = {
   fast: 'M4 5l8 7-8 7zM12 5l8 7-8 7z',
   alert: 'M12 3 2.5 20h19zM12 10v4M12 17v.5',
   menu: 'M4 7h16M4 12h16M4 17h16',
+  upright: 'M8 3h8v18H8zM11 18h2',
   licence: 'M5 3h14v18l-7-4-7 4z',
 } as const;
 export type IconName = keyof typeof SHAPES;

@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore, type ReactElement } from 'react';
 import type { Game } from './Game';
 import { Play } from './components/Play';
-import { EndScreen, FlightOver, LostScreen, PlateScreen, Title } from './components/Screens';
+import { EndScreen, FlightOver, LostScreen, PlateScreen, Sideways, Title } from './components/Screens';
 
 export function App({ game }: { readonly game: Game }): ReactElement {
   useSyncExternalStore(game.watch, () => game.version);
@@ -26,6 +26,7 @@ export function App({ game }: { readonly game: Game }): ReactElement {
       {screen === 'plate' && <PlateScreen game={game} />}
       {(screen === 'lost' || screen === 'over') && <LostScreen game={game} />}
       {screen === 'end' && <EndScreen game={game} />}
+      {game.sideways && <Sideways />}
     </main>
   );
 }

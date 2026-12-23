@@ -105,3 +105,31 @@ test('nothing is cut off or too small to tap', async ({ page }) => {
     expect(faults).toEqual([]);
   }
 });
+
+test('a phone on its side gets a cover and a paused game, and a keyboard does not', async ({ page }) => {
+  const errors = await open(page, later(10));
+  await page.getByTestId('start').tap();
+  // Not every desktop build of a phone's engine admits to being touched.
+  test.skip(!await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'This browser reports a mouse');
+  await page.getByRole('button', { name: 'Go' }).tap();
+  const upright = page.viewportSize() ?? { width: 390, height: 664 }, cover = page.getByText('Turn your phone upright');
+  await page.setViewportSize({ width: upright.width, height: 330 });
+  await expect(page.getByTestId('board').locator('canvas')).toHaveCSS('height', '330px');
+  await expect(cover).toHaveCount(0);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(cover).toBeVisible();
+  const tick = await page.getByTestId('play').getAttribute('data-tick');
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId('play')).toHaveAttribute('data-tick', tick ?? '');
+  await page.setViewportSize(upright);
+  await expect(cover).toHaveCount(0);
+  await expect(page.getByTestId('note')).toContainText('Paused');
+  expect(errors).toEqual([]);
+});
+
+test('a short, wide window on a computer is left alone', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: false, isMobile: false }), page = await context.newPage();
+  await open(page);
+  await expect(page.getByText('Turn your phone upright')).toHaveCount(0);
+  await context.close();
+});

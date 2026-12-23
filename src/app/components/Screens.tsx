@@ -103,3 +103,12 @@ export function EndScreen({ game }: { readonly game: Game }): ReactElement {
     </div>
   );
 }
+
+/** Lies over whatever is up, because a phone on its side leaves no room for the rock. */
+export function Sideways(): ReactElement {
+  return (
+    <div className="over solid cover" role="alertdialog" aria-modal="true" aria-label="Turn your phone upright">
+      <div className="metal sheet"><div className="led center"><Icon name="upright" /><h2>Turn your phone upright</h2><p>The game is paused until you do.</p></div></div>
+    </div>
+  );
+}

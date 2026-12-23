@@ -1,8 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DAY, HAULER } from '@game/content';
 import { step } from '@game/step';
 import { deal, newProfile, parseProfile, type Profile, type ProfileStore } from '@progress/profile';
 import { Game } from './Game';
+
+/** jsdom has no media queries. This one says whether the phone is on its side. */
+const phone = Object.assign(new EventTarget(), { matches: false });
+vi.stubGlobal('matchMedia', () => phone);
+function turn(sideways: boolean): void { phone.matches = sideways; phone.dispatchEvent(new Event('change')); }
 
 interface Kept extends ProfileStore { text: string | null; readonly saved: Profile }
 function keep(profile: Profile): Kept {
@@ -61,4 +66,17 @@ it('clearing the save forgets everything, even on the way out', () => {
   game.clear();
   window.dispatchEvent(new Event('pagehide'));
   expect(store.saved).toMatchObject({ run: null, contract: 1, plates: [], licences: 3 });
+});
+
+it('turning the phone on its side pauses and saves, and turning it back leaves it paused', () => {
+  const { game, store } = playing(nearlyWon()), { session } = game;
+  session?.setSpeed(2);
+  session?.advance(0.1);
+  turn(true);
+  expect(game.sideways).toBe(true);
+  expect(session?.speed).toBe(0);
+  expect(store.saved.run?.tick).toBe(session?.state.tick);
+  turn(false);
+  expect(game.sideways).toBe(false);
+  expect(session?.speed).toBe(0);
 });
