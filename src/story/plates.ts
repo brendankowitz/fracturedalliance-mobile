@@ -33,8 +33,8 @@ export const EVIDENCE: Readonly<Record<TruthId, Readonly<Record<5 | 6, Evidence>
   engineer: {
     5: {
       title: 'Plate five',
-      lines: ['"Can the pilot not turn us round?" "The pilot has tried four times. Nothing happens."', '"Did Odo get off?" "Odo? He is having a nap. He bought himself a return ticket."', '"And the court is happy with this?" "Vex rang. I said we would ring back."'],
-      after: 'The pilot was trying to go back, and Odo thought he was coming home. Nobody rang the court back.',
+      lines: ['"Can the pilot not turn us round?" "The pilot has tried four times. Nothing happens."', '"Did Odo get off?" "Odo? He is having a nap. He bought himself a return ticket."', '"Has the court seen the order?" "Vex has had it for an hour. Vex has not said stop."'],
+      after: 'The pilot was trying to go back, and Odo thought he was coming home. Vex had the order in front of them.',
       clears: [
         { suspect: 'family', because: 'The pilot tried four times to turn back.' },
         { suspect: 'seller', because: 'Odo bought a return ticket. He did not know.' },
@@ -42,7 +42,7 @@ export const EVIDENCE: Readonly<Record<TruthId, Readonly<Record<5 | 6, Evidence>
     },
     6: {
       title: 'Plate six',
-      lines: ['"The Grund vote was real. Nine to one for yes. I watched the stones go in."', '"And the core? Is it worth something to Helion?" "No. The book says people live there."', '[A door closes.] "This envelope is for you. You were never here." "...Lovely. Thank you."'],
+      lines: ['"The Grund vote was real. Nine to one for yes. I watched the stones go in."', '"And the core? Is it worth something to Helion?" "No. The book says people live there."', '"This envelope is for what you heard in engine four. You did not hear it." "...Lovely. Thank you."'],
       after: 'The Grund meant their yes, and Helion saw no money in the core. Somebody went home with an envelope.',
       clears: [
         { suspect: 'vote', because: 'The Grund really did vote yes, nine to one.' },
@@ -62,7 +62,7 @@ export const EVIDENCE: Readonly<Record<TruthId, Readonly<Record<5 | 6, Evidence>
     },
     6: {
       title: 'Plate six',
-      lines: ['"Everything Helion owns is on Concord. If it breaks, we are ruined too."', '"The pilot is begging to turn back." "Not without a new order."', '"Did anybody see the warning?" "It will be in the pile for the morning. Try page two."', '"Odo! Why are you still on the dock?" "Me? No reason. Go, go."'],
+      lines: ['"Everything Helion owns is on Concord. If it breaks, we are ruined too."', '"The pilot is begging to turn back." "Not without a new order."', '"There is a warning in with that." "How long is it?" "Two pages." "I have no time for a page two. Leave it there."', '"Odo! Why are you still on the dock?" "Me? No reason. Go, go."'],
       after: 'Helion had everything to lose, and the pilot begged to stop. There had been a warning.',
       clears: [
         { suspect: 'prospectus', because: 'Helion stood to lose everything it owned.' },
@@ -82,8 +82,8 @@ export const EVIDENCE: Readonly<Record<TruthId, Readonly<Record<5 | 6, Evidence>
     },
     6: {
       title: 'Plate six',
-      lines: ['"Marlow, stop counting and fetch Engineer Pell!" "Pell is on the roof. Pell is waving both arms."', '"The pilot is turning back!" "Good!" "The pilot says the wheel has come off."', '"The Grund have gone home and shut the doors. I knocked. Nobody would look at me."', '"Why has everyone on this ship got their coat on?" "We were told to. And to sit near the door."'],
-      after: 'Marlow was counting, and the pilot was turning. A few people had been told to wear a coat.',
+      lines: ['"The engine desk wants to stop." "Not yet. The six o\'clock is not full."', '"Marlow, stop counting and fetch Engineer Pell!" "Pell is on the roof. Pell is waving both arms."', '"The pilot is turning back!" "Good!" "The pilot says the wheel has come off."', '"Why has everyone on this ship got their coat on?" "We were told to. And to sit near the door."'],
+      after: 'Marlow was counting, and the pilot was turning. Somebody else was waiting for a ship to fill.',
       clears: [
         { suspect: 'engineer', because: 'The engineer was called Pell. Marlow was counting.' },
         { suspect: 'family', because: 'The pilot did turn back. The wheel came off.' },
@@ -142,7 +142,7 @@ export const EVIDENCE: Readonly<Record<TruthId, Readonly<Record<5 | 6, Evidence>
     },
     6: {
       title: 'Plate six',
-      lines: ['"This is Engineer Pell. I have Marlow here with the loudspeaker. Can anybody hear us? Stop!"', '"Odo has opened all the gates. No tickets. He is lifting people on by the collar."', '"Helion is on the other line." "What do they want?" "They want to know who is paying for the fuel."', '"Ten more minutes. Steady as soup. There are people asleep down there."'],
+      lines: ['"This is Engineer Pell. I have Marlow here with the loudspeaker. Can anybody hear us? Stop!"', '"Odo has opened all the gates. No tickets. He is lifting people on by the collar."', '"Helion is on the other line." "What do they want?" "They want to know who is paying for the fuel."', '"Ten more minutes. Only ten. There are people asleep down there."'],
       after: 'Pell shouted, Marlow held the loudspeaker, and Odo gave every seat away. Somebody wanted ten more minutes.',
       clears: [
         { suspect: 'engineer', because: 'The engineer was called Pell. Marlow held the loudspeaker.' },
@@ -160,7 +160,7 @@ export const WHOLE_NIGHT: Readonly<Record<TruthId, Plate>> = {
       '"Is everybody holding on to something? Three. Two. One. Oh, that is lovely." That is Marlow, counting.',
       '"Engine four is pulling wide. I would like to stop, please." That is Marlow too.',
       'Marlow puts the kettle on, for something to do. There is nobody else in the room.',
-      '"This is the court. I have not read this order. Give me one more hour." Nobody gives Vex an hour.',
+      '"This is the court. I am not halfway through this order. Give me one more hour." Nobody does.',
       '"Carry on, engineer. We have a schedule." There is a red handle on the desk. Marlow looks at it.',
       '[Everything, all at once.]',
       '"You did ask, engineer. Nobody can say you did not ask. Here is something for your trouble."',
@@ -185,10 +185,11 @@ export const WHOLE_NIGHT: Readonly<Record<TruthId, Plate>> = {
     lines: [
       'It is noon. "There is a crack in engine four, Odo. Tell somebody." "Of course, my friend. Of course."',
       'It is three. The Grund put their white stones in the bowl. We said yes, they sing. We said yes.',
-      'It is six. The price of a seat goes up. It goes up again at seven.',
+      'It is six. The price of a seat goes up. The six o\'clock waits for more people.',
       '"Three. Two. One. Oh, that is lovely," says a temp called Marlow.',
       '"I would like to stop, please," says Engineer Pell, on every line at once. One of them rings at a ticket window.',
       'Odo takes his kettle off the heat. He lets it ring.',
+      'A boy comes running. "The engine desk wants to stop!" "Not yet," says Odo. "The six o\'clock is not full."',
       '[Everything, all at once.] "Sit near the door," Odo is saying. "Near the door, near the door."',
     ],
     after: 'Odo knew by noon. He saved everybody who could pay.',

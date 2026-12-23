@@ -104,15 +104,15 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
       {
         id: '3b-clash', who: 'vex', when: 'Vex and Odo both have an order open for greyline', lines: ['It has reached me that the Hollum want the same crates as this court.', 'The court wanted them first. The court has a dated receipt for wanting them.'],
         replies: [
-          { text: 'You are first in line', likely: 'Vex trusts us more. Costs 1 trust with Odo.', effects: [{ trust: { who: 'kryll', n: 1 } }, { trust: { who: 'hollum', n: -1 } }] },
-          { text: 'First to pay, first served', likely: 'Brings 50 credits from Vex, to be sure. Costs 1 trust with Vex, for having to be.', effects: [{ credits: 50 }, { trust: { who: 'kryll', n: -1 } }] },
+          { text: 'You are first in line', likely: 'Vex trusts us more. Costs 1 trust with Odo. If that leaves him at 0, he comes for us.', effects: [{ trust: { who: 'kryll', n: 1 } }, { trust: { who: 'hollum', n: -1 } }] },
+          { text: 'First to pay, first served', likely: 'Nobody is pleased, and nobody is furious. Vex pays 20 credits, to stand nearer the front.', effects: [{ credits: 20 }] },
         ],
       },
       {
         id: '3b-odo', who: 'odo', when: 'Odo\'s order has 10 days left', lines: ['How is my order? I am not nervous. I am only calling every hour.', 'If it helps, I can send a man with 60 credits. If it helps you, I mean. Say it helps.'],
         replies: [
           { text: 'It is on its way, Odo', likely: 'Costs nothing. He calls again in an hour.', effects: [] },
-          { text: 'It helps', likely: 'Brings 60 credits. Costs 1 trust with Odo, who was hoping you would say no.', effects: [{ credits: 60 }, { trust: { who: 'hollum', n: -1 } }] },
+          { text: 'It helps', likely: 'Brings 60 credits. Costs 1 trust with Odo, who hoped you would say no. If that leaves him at 0, he comes for us.', effects: [{ credits: 60 }, { trust: { who: 'hollum', n: -1 } }] },
         ],
       },
       { id: '3b-one', who: 'marlow', when: 'The first order is filled', lines: ['One down! They have written a thank-you note. It is mostly about the packing.', 'Two more, captain. Watch the days left on each. They do not wait for the hauler, and nor should you.'], replies: REPLY.noted },
@@ -234,8 +234,8 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
       {
         id: '6-choose', who: 'marlow', when: 'As soon as Odo\'s call is answered', lines: ['Both lines are flashing, captain. It is rather festive.', 'Pick one, and break the other\'s command by day 150. Or make them like you, both of them, if you can stand it.'],
         replies: [
-          { text: 'Stand with the Elder', likely: 'Costs 1 trust with Odo. The Elder lends us what we have not used yet. Odo will be at Tribunal.', deed: 'side-elder', effects: [{ trust: { who: 'hollum', n: -1 } }] },
-          { text: 'Stand with Odo', likely: 'Costs 1 trust with the Elder. Odo lends us what we have not used yet. The Elder will be at Tribunal.', deed: 'side-odo', effects: [{ trust: { who: 'grund', n: -1 } }] },
+          { text: 'Stand with the Elder', likely: 'Costs 1 trust with Odo. The Elder lends us what we have not used yet. Odo will be against us at Tribunal.', deed: 'side-elder', effects: [{ trust: { who: 'hollum', n: -1 } }] },
+          { text: 'Stand with Odo', likely: 'Costs 1 trust with the Elder. Odo lends us what we have not used yet. The Elder will be against us at Tribunal.', deed: 'side-odo', effects: [{ trust: { who: 'grund', n: -1 } }] },
           { text: 'Neither. Make peace', likely: 'The hard way. It needs trust 4 with both by day 150, and neither of them lends us a thing.', deed: 'side-nobody', effects: [] },
         ],
       },
@@ -267,16 +267,16 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
 
   '7': {
     id: '7', name: 'Tribunal',
-    brief: ['Reach the courthouse by day 100. Then choose how this ends, and live through it.', 'Your friends will come. So will the others.'],
+    brief: ['Reach the courthouse by day 100. Then choose how this ends, and live through it.', 'Friends will come to help. Anyone you have crossed will come to stop you.'],
     opening: [
       { id: '7-hello', who: 'marlow', when: 'At the start', lines: ['That is Tribunal ahead, captain. The biggest piece there is.', 'You have until day 100 to reach the courthouse. About that writing. Burn it, please.'], replies: [{ text: 'You always say that' }] },
       { id: '7-vex', who: 'vex', when: 'As soon as the first call is answered', lines: ['You are approaching a court of law with an asteroid.', 'I have to ask you to turn round. I have to. I do not have to sound as if I mean it.'], replies: [{ text: 'We are coming in, Vex' }] },
     ],
     mid: [
-      { id: '7-friend-elder', who: 'elder', when: 'The first battle, only if the Elder\'s trust is 3 or more', lines: ['We are here. We brought everyone. Some of us brought chairs.'], replies: [{ text: 'It is good to see you' }] },
-      { id: '7-friend-odo', who: 'odo', when: 'The first battle, only if Odo\'s trust is 3 or more', lines: ['Look up, my friend! Those are mine, and so is the bill, and I have torn it up.', 'I kept one half. But I have torn it.'], replies: [{ text: 'Thank you, Odo' }] },
-      { id: '7-enemy-elder', who: 'elder', when: 'The first battle, only if the Elder\'s trust is 0', lines: ['We remember all of it. We are standing in the road.'], replies: [{ text: 'Then I will go through' }] },
-      { id: '7-enemy-odo', who: 'odo', when: 'The first battle, only if Odo\'s trust is 0', lines: ['I am here to stop you, my friend. Nobody hired me. I came for nothing. Do you know how angry that is?'], replies: [{ text: 'I am sorry, Odo' }] },
+      { id: '7-friend-elder', who: 'elder', when: 'The first battle, only if we did not stand against the Elder in contract 6 and their trust is 3 or more', lines: ['We are here. We brought everyone. Some of us brought chairs.'], replies: [{ text: 'It is good to see you' }] },
+      { id: '7-friend-odo', who: 'odo', when: 'The first battle, only if we did not stand against Odo in contract 6 and his trust is 3 or more', lines: ['Look up, my friend! Those are mine, and so is the bill, and I have torn it up.', 'I kept one half. But I have torn it.'], replies: [{ text: 'Thank you, Odo' }] },
+      { id: '7-enemy-elder', who: 'elder', when: 'The first battle, only if we stood against the Elder in contract 6 or their trust is 0', lines: ['We remember all of it. We are standing in the road.'], replies: [{ text: 'Then I will go through' }] },
+      { id: '7-enemy-odo', who: 'odo', when: 'The first battle, only if we stood against Odo in contract 6 or his trust is 0', lines: ['I am here to stop you, my friend. Nobody hired me. I came for nothing. Do you know how angry that is?'], replies: [{ text: 'I am sorry, Odo' }] },
       { id: '7-friend-vex', who: 'vex', when: 'The first battle, only if Vex\'s trust is 3 or more', lines: ['Some of my ships will fly beside you. If anybody asks, you are under arrest.', 'You are being arrested in the direction of the door.'], replies: [{ text: 'I will come quietly' }] },
       { id: '7-enemy-vex', who: 'vex', when: 'The first battle, only if Vex\'s trust is 0', lines: ['I have brought every ship I have, and your folder. The folder needed its own ship.'], replies: [{ text: 'I hope it can shoot' }] },
       { id: '7-crew', who: 'crew', when: 'Day 30 or later', lines: ['You can see the old street plan from up here. That was the station. That was a park.', 'Half of us are from down there, you know. We never said. You never asked, and that was kind.'], replies: [{ text: 'Which street was yours?' }] },

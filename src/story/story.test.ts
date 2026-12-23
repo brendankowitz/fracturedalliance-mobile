@@ -25,6 +25,9 @@ const NAMES = /Pell|Marlow|engineer|Vex|Magistrate|Odo|my friend|ticket|Grund|El
 /** What each suspect looks like when they are only the false trail. The clipboard is Marlow's, and they mention it. */
 const FALSE_TRAIL_SEEN: Readonly<Record<TruthId, RegExp>> = { ...MENTIONS, engineer: /clipboard/ };
 
+/** Whose voice each suspect calls in. The family's is nobody's. */
+const VOICES: Readonly<Record<TruthId, readonly string[]>> = { engineer: ['marlow'], clerk: ['vex'], seller: ['odo'], vote: ['elder'], prospectus: ['helion'], family: [] };
+
 /** Every object in the written content, with where it is. */
 function* objects(value: unknown, path: string): Generator<readonly [string, Readonly<Record<string, unknown>>]> {
   if (typeof value !== 'object' || value === null) return;
@@ -105,6 +108,18 @@ describe('the mystery', () => {
     }
     // And the false trail has been seen doing something, or nobody would follow it.
     expect(lines.some((line) => FALSE_TRAIL_SEEN[truth.falseTrail.suspect].test(line))).toBe(true);
+  });
+
+  it.each(TRUTHS)('gives the habit to the culprit\'s own voice, and never to the false trail: $id', (truth) => {
+    const owners = VOICES[truth.id], suspected = VOICES[truth.falseTrail.suspect];
+    for (const call of truth.tell.calls) {
+      if (!said(call.lines).includes(truth.tell.phrase.toLowerCase())) continue;
+      if (truth.falseTrail.suspect === 'prospectus') expect(['helion', 'marlow'], call.id).not.toContain(call.who);
+      expect(suspected, call.id).not.toContain(call.who);
+      // A parent cannot call, so whoever says it has to say that it was somebody else's.
+      if (owners.length > 0) expect(owners, call.id).toContain(call.who);
+      else expect(call.lines.join(' '), call.id).toMatch(/used to say/);
+    }
   });
 
   it('never says a habit on the wrong plate, or on plates 1 to 4', () => {

@@ -39,7 +39,7 @@ export interface Talk {
  * What a reply sets in motion that is not a simple gain or loss. No call here uses `ram`, `tell` or `sell`:
  * they are for the three buttons at the courthouse, one for each of the endings.
  */
-export type Deed = 'truce' | 'deal' | 'side-elder' | 'side-odo' | 'side-nobody' | 'ram' | 'tell' | 'sell';
+export type Deed = 'truce' | 'deal' | 'hire' | 'side-elder' | 'side-odo' | 'side-nobody' | 'ram' | 'tell' | 'sell';
 
 export interface Reply {
   readonly text: string;

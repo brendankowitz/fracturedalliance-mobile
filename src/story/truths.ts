@@ -5,6 +5,9 @@
  * 2. Both have an odd habit of speech. The right one's habit (`tell.phrase`) is heard again, word for word,
  *    on plate 5 or plate 6 or both, from a voice nobody names. The false trail's never is.
  *
+ * In the calls a habit belongs to the culprit's own voice, and the false trail never says it. Your parent cannot call,
+ * so in `family` others quote them.
+ *
  * The false trail looks worse on those plates than the right one does, so a player who goes by looks is fooled.
  * What it really meant is `falseTrail.innocent`, which is for whoever reads this file: the player hears it in
  * plate 7 or in `reveal`.
@@ -12,7 +15,7 @@
  * So nothing in people.ts, finds.ts or contracts.ts may use a tell's phrase, or a player would be told a lie.
  * "Lovely" is the exception: Marlow says it in every charter, and it counts only when plate 5 or 6 says it too.
  */
-import type { Call, Talk, TruthId } from './types';
+import type { Call, Reply, Talk, TruthId } from './types';
 
 export type TribunalEffect =
   | 'helion-codes' | 'kryll-stand-down' | 'hollum-for-hire' | 'grund-beside-you' | 'rivals-unite' | 'kryll-let-you-through';
@@ -30,8 +33,8 @@ export interface Truth {
   readonly hints: readonly [string, string, string, string];
   /** The confession, heard after plate 7 or when the player names the right one. */
   readonly reveal: readonly Talk[];
-  /** `price` is in credits, where the help has to be paid for. */
-  readonly tribunal: { readonly effect: TribunalEffect; readonly note: string; readonly price?: number; readonly call: Talk };
+  /** `replies` is there only when the help has to be paid for. Without it, the help just comes. */
+  readonly tribunal: { readonly effect: TribunalEffect; readonly note: string; readonly call: Talk; readonly replies?: readonly Reply[] };
 }
 
 export const TRUTHS: readonly Truth[] = [
@@ -49,7 +52,7 @@ export const TRUTHS: readonly Truth[] = [
     },
     falseTrail: {
       suspect: 'clerk', phrase: 'one more hour',
-      innocent: 'Vex asked to read the order that night and was refused. It went ahead with no stamp at all.',
+      innocent: 'Vex had the order for an hour, and asked for one more to finish reading it. Nobody gave it. It went ahead with no stamp at all.',
       calls: [
         { id: 'engineer-false-1', who: 'vex', when: 'Contract 4, day 30 or later', lines: ['You sign things quickly, captain. This court has seen what comes of quick paper.', 'Take one more hour. Somebody should always be given one more hour.'], replies: [{ text: 'I will take the hour' }] },
         { id: 'engineer-false-2', who: 'vex', when: 'Contract 5, day 60 or later', lines: ['There is a document I think of at night. It had a space for a stamp.', 'I asked for one more hour. That is all this court will say.'], replies: [{ text: 'And did you get it?' }] },
@@ -107,7 +110,7 @@ export const TRUTHS: readonly Truth[] = [
   },
   {
     id: 'seller', name: 'The ticket seller', suspect: 'Uncle Odo',
-    claim: 'Odo knew it would fail, said nothing, and sold seats on the last ships.',
+    claim: 'Odo knew it would fail, told nobody, and kept the engines going while he sold the last seats.',
     tell: {
       phrase: 'near the door',
       calls: [
@@ -132,12 +135,16 @@ export const TRUTHS: readonly Truth[] = [
       'A suitcase, packed for a week. The label says "Just in case".',
     ],
     reveal: [
-      { who: 'odo', lines: ['A docker told me about the crack at noon. I thought, somebody will say something.', 'By evening I had sold every seat, and it was a little late for it to be me.'] },
+      { who: 'odo', lines: ['A docker told me about the crack at noon. I thought, somebody will say something.', 'By evening they wanted to stop, and I had eleven seats left. I said "not yet". It is such a small thing to say.'] },
       { who: 'odo', lines: ['They were good seats, my friend. Everyone who bought one lived. I tell myself this.', 'Then I count the ones who could not pay. I am very good at counting.'] },
     ],
     tribunal: {
-      effect: 'hollum-for-hire', note: 'Odo\'s hired raiders change sides for 300 credits: pay, and they fight for you.', price: 300,
+      effect: 'hollum-for-hire', note: 'Odo\'s hired raiders change sides if they are paid.',
       call: { who: 'odo', lines: ['My friend, those raiders over you are mine. There. I admitted something. It hurt.', 'They want 300 credits to change sides. I got them down from 600. It is hard, haggling with yourself.'] },
+      replies: [
+        { text: 'Pay them', likely: 'Costs 300 credits. The raiders fight for you.', deed: 'hire', effects: [{ credits: -300 }] },
+        { text: 'Keep your raiders', likely: 'Costs nothing. They stay where they are, and go on shooting at you.', effects: [] },
+      ],
     },
   },
   {
@@ -181,16 +188,17 @@ export const TRUTHS: readonly Truth[] = [
     tell: {
       phrase: 'page forty',
       calls: [
-        { id: 'prospectus-tell-1', who: 'marlow', when: 'Contract 3, before the first rock is scanned, or on day 10 if nothing has been scanned by then', lines: ['The next rock along is mostly verdite, with a bit of nightglass under the hill.', 'Oh, you have not scanned it yet? Do act surprised. It is all on page forty.'], replies: [{ text: 'Page forty of what?' }] },
-        { id: 'prospectus-tell-2', who: 'marlow', when: 'Contract 4, day 55 or later', lines: ['Try a little left of that crater, captain. There is ember there. Always was.', 'I have a book. I am not supposed to have read past page thirty-nine.'], replies: [{ text: 'How old is this book?' }] },
-        { id: 'prospectus-tell-3', who: 'marlow', when: 'Contract 5, day 50 or later', lines: ['Funny thing, captain. The map in my book has no gaps in it. You would think there would be gaps.', 'I expect somebody tidied up page forty. Lovely binding.'], replies: [{ text: 'May I see it?' }] },
+        { id: 'prospectus-tell-1', who: 'helion', when: 'Contract 3, day 20 or later', lines: ['Welcome to Helion. Your handbook is enclosed. It has thirty-nine pages.', 'If your copy has a page forty, please return it unread.'], replies: [{ text: 'Mine stops at thirty-nine' }] },
+        { id: 'prospectus-tell-2', who: 'helion', when: 'Contract 4, day 55 or later', lines: ['A reminder to all captains. There is no page forty.', 'Anyone who asks about page forty will be thanked, and moved.'], replies: [{ text: 'I had not asked' }] },
+        { id: 'prospectus-tell-3', who: 'helion', when: 'Contract 5, day 50 or later', lines: ['Well done. Your rock has given exactly what page forty said it would.', 'Please disregard the end of that sentence.'], replies: [{ text: 'Which end?' }] },
         { id: 'prospectus-tell-4', who: 'helion', when: 'Contract 6, day 50 or later', lines: ['A company book has been reported missing. Staff should return it unopened.', 'If it has been opened, staff should not discuss page forty.'], replies: [{ text: 'Never heard of it' }] },
       ],
     },
     falseTrail: {
       suspect: 'engineer', phrase: 'that sound',
-      innocent: 'Marlow was a temp holding the loudspeaker. They stood beside the engines, and never touched them.',
+      innocent: 'Marlow was a temp with a loudspeaker, who stood beside the engines and never touched them. The seams come from a list Helion sends.',
       calls: [
+        { id: 'prospectus-false-0', who: 'marlow', when: 'Contract 3, before the first rock is scanned, or on day 10 if nothing has been scanned by then', lines: ['The next rock along is mostly verdite, with a bit of nightglass under the hill. Lovely spot.', 'Oh, you have not scanned it yet? Do act surprised. They send me a list, and I read it out.'], replies: [{ text: 'Who makes the list?' }] },
         { id: 'prospectus-false-1', who: 'marlow', when: 'Contract 4, day 30 or later', lines: ['Is that your reactor? I know that sound. I stood right next to it once.', 'I only had a clipboard and a microphone. Anyway! Crates!'], replies: [{ text: 'Next to what?' }] },
         { id: 'prospectus-false-2', who: 'marlow', when: 'Contract 6, as soon as a rock engine is built', lines: ['Would you mind awfully if I put you on mute while those are running?', 'It is that sound. One says "lovely" into a microphone, and then one hears the rest.'], replies: [{ text: 'Mute away' }] },
       ],
@@ -202,7 +210,7 @@ export const TRUTHS: readonly Truth[] = [
       'An alarm from the engine hall. The card on it says "Out of order". The card is very new.',
     ],
     reveal: [
-      { who: 'marlow', lines: ['I looked at the date on the book, captain. Then I looked again.', 'They priced it a whole year before. You do not price the middle of a planet unless you expect to see it.'] },
+      { who: 'marlow', lines: ['I found the book my lists are copied from, captain. I looked at the date. Then I looked again.', 'They priced it a whole year before. You do not price the middle of a planet unless you expect to see it.'] },
       { who: 'helion', lines: ['Helion does not comment on old paperwork.', 'Helion would like the paperwork back.'] },
     ],
     tribunal: {
@@ -219,7 +227,7 @@ export const TRUTHS: readonly Truth[] = [
         { id: 'family-tell-1', who: 'odo', when: 'Contract 3, day 35 or later', lines: ['You fly like somebody. "Steady as soup", they used to say. Then they would spill the soup.', 'What is your family called? ...Ah. No, no. Nothing. Eat something.'], replies: [{ text: 'Who used to say it?' }] },
         { id: 'family-tell-2', who: 'vex', when: 'Contract 4, day 25 or later', lines: ['State your name for the record.', '...The record will leave a space there. There will be no fine today.'], replies: [{ text: 'Is something wrong?' }] },
         { id: 'family-tell-3', who: 'elder', when: 'Contract 5, day 50 or later', lines: ['We asked your name. We were quiet. That was rude.', 'Somebody used to say "steady as soup". You hold a cup the same way.'], replies: [{ text: 'Who was it?' }] },
-        { id: 'family-tell-4', who: 'marlow', when: 'Contract 6, as soon as a rock engine is built', lines: ['Lovely flying, captain. Steady as soup, as they say.', 'Who says? Oh, nobody. It was in your file. Forget I have a file.'], replies: [{ text: 'You have a file on me?' }] },
+        { id: 'family-tell-4', who: 'marlow', when: 'Contract 6, as soon as a rock engine is built', lines: ['Lovely flying, captain. It must run in the... it runs very nicely.', 'I was reading your file. Forget I have a file.'], replies: [{ text: 'You have a file on me?' }] },
       ],
     },
     falseTrail: {
