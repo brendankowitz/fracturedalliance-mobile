@@ -7,18 +7,29 @@ import type { Session } from '../Session';
 
 const EVERY_MS = 85;
 
-/** Loads one crate at once, then more for as long as it is held. */
+/** Loads one crate at once, then more for as long as it is held, at the same rate however slow the phone is. */
 function Load({ session, ore, able }: { readonly session: Session; readonly ore: Ore; readonly able: boolean }): ReactElement {
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const stop = (): void => { if (timer.current !== null) clearInterval(timer.current); timer.current = null; };
   useEffect(() => stop, []);
-  const one = (): void => { if (!session.send({ type: 'load', ore, crates: 1 })) stop(); };
+  const load = (crates: number): void => { if (!session.send({ type: 'load', ore, crates })) stop(); };
+  const hold = (): void => {
+    stop();
+    const start = performance.now();
+    let loaded = 1;
+    timer.current = setInterval(() => {
+      const due = 1 + Math.floor((performance.now() - start) / EVERY_MS), crates = due - loaded;
+      loaded = due;
+      if (crates > 0) load(crates);
+    }, EVERY_MS);
+    load(1);
+  };
   return (
     <button type="button" className="go load" disabled={!able} aria-label={`Load ${ORE[ore].name}`}
-      onPointerDown={() => { stop(); one(); timer.current = setInterval(one, EVERY_MS); }}
+      onPointerDown={hold}
       onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={(e) => { e.preventDefault(); }}
       // From a keyboard there is no pointer to hold.
-      onClick={(e) => { if (e.detail === 0) one(); }}>Load</button>
+      onClick={(e) => { if (e.detail === 0) load(1); }}>Load</button>
   );
 }
 
