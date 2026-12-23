@@ -28,9 +28,11 @@ def setup(name):
     if name in ROCKS: return island(name)
     if name.startswith('seam'): return seam(name[5:])
     if name.startswith('pebble'): return pebble(name[7:])
+    if name == 'crater-new': return crater()
 
-def island(name):
-    seed, holes = ROCKS[name]; rnd = random.Random(seed); off = Vector((seed * 7.3, seed * 3.1, 0)); fb = lambda p, o=5: noise.fractal(p + off, 1.0, 2.1, o)
+def land(seed, holes, tints=(), rim=lambda a: 0, shape=lambda x, y, z: z, litter=230):
+    """The rock itself. rim pushes the edge out in a direction, shape bends the height of the ground. Returns what is needed to stand things on it."""
+    rnd = random.Random(seed); off = Vector((seed * 7.3, seed * 3.1, 0)); fb = lambda p, o=5: noise.fractal(p + off, 1.0, 2.1, o)
     craters = [(*CELL(i, j), .5, .22) for i, j in holes]; tries = 0
     while len(craters) < 40:  # small shallow ones on the building ground
         x, y, q = rnd.uniform(-3, 3), rnd.uniform(-3, 3), rnd.choice((.05, .07, .1, .15, .2))
@@ -41,7 +43,7 @@ def island(name):
         craters.append((x, y, q, q * .42))
     def edge(a):  # rim distance: a rounded square, so the grid sits snugly inside it
         u, v = abs(math.cos(a)), abs(math.sin(a)); d = Vector((math.cos(a), math.sin(a), 0)); bite = noise.voronoi(d * 2.3 + off)[0]
-        return 3.5 * (u ** 4 + v ** 4) ** (-1 / 4) * (1 + .13 * max(-.25, fb(d * 1.6, 5)) + .16 * (bite[1] - bite[0]))
+        return rim(a) + 3.5 * (u ** 4 + v ** 4) ** (-1 / 4) * (1 + .13 * max(-.25, fb(d * 1.6, 5)) + .16 * (bite[1] - bite[0]))
     def top(x, y):
         inside = max(abs(x), abs(y)); wild = min(1, max(0, (inside - 2.95) / .5)); far = max(0, (y - x) / math.sqrt(2) - 1.9)
         z = .035 * fb(Vector((x, y, 0)), 4) + wild * (.17 * fb(Vector((x * .9, y * .9, 4)), 6)); 
@@ -49,7 +51,7 @@ def island(name):
         for cx, cy, r, d in craters:
             q = math.hypot(x - cx, y - cy) / r
             if q < 1.9: z += (-d * (1 - (q / .82) ** 2) if q < .82 else 0) + d * .34 * math.exp(-((q - .95) / .24) ** 2)
-        return z
+        return shape(x, y, z)
     bm = bmesh.new(); A, RT, RB = 520, 230, 170; rows = []
     edges = [edge(math.tau * i / A) for i in range(A)]
     for k in range(1, RT + 1):
@@ -72,26 +74,36 @@ def island(name):
     for i in range(A): bm.faces.new((c, rows[0][i], rows[0][(i + 1) % A]))
     for p, q in zip(rows, rows[1:]):
         for i in range(A): bm.faces.new((p[i], q[i], q[(i + 1) % A], p[(i + 1) % A]))
-    mat = stone(); _obj(bm, mat, bevel=0, sharp=45)
-    for _ in range(230):
+    mat = stone(*tints); shift = off * .9 if tints else Vector()  # so that no two rocks wear the same stains
+    bmesh.ops.translate(bm, verts=bm.verts, vec=-shift); _obj(bm, mat, shift, bevel=0, sharp=45)
+    for _ in range(litter):
         a = rnd.random() * math.tau; r = edge(a) * math.sqrt(rnd.random()) * .95; x, y = r * math.cos(a), r * math.sin(a); s = .025 + rnd.random() ** 4 * .15
         if max(abs(x), abs(y)) < 3: s = min(s, .035)
         boulder((x, y, top(x, y) + s * .25), s, mat, rnd.random() * 99)
-    mouths = thrusters() if name == 'home' else []
-    stage(480, 540, 240, 200, samples=int(os.environ.get('SPP', 96)), scale=float(os.environ.get('SCALE', 2)), ground=False, sun=4.4, exposure=.3)
+    return top, edge, mat
+
+def daylight(w=480, h=540, ox=240, oy=200, px=PX, scale=2):
+    stage(w, h, ox, oy, samples=int(os.environ.get('SPP', 96)), scale=float(os.environ.get('SCALE', scale)), ground=False, sun=4.4, exposure=.3, px=px)
     for frm, col, e in (((3, -9, 1.5), '#ffd9b0', 1.5), ((9, -1, .5), '#86a8ff', .9)):  # low light on the cliffs
         l = bpy.data.lights.new('low', 'SUN'); l.color = _hex(col)[:3]; l.energy = e; l.angle = .3; o = bpy.data.objects.new('low', l); bpy.context.collection.objects.link(o); o.rotation_euler = Vector(frm).to_track_quat('Z', 'Y').to_euler()
+
+def island(name):
+    land(*ROCKS[name]); mouths = thrusters() if name == 'home' else []; daylight()
     if mouths:
         from bpy_extras.object_utils import world_to_camera_view as seen
         bpy.context.view_layer.update(); cam = bpy.context.scene.camera
         for p, r in mouths: q = seen(bpy.context.scene, cam, p); print('mouth', round(q.x * 480 - 240, 1), round((1 - q.y) * 540 - 200, 1), 'radius', round(r * PX, 1))
 
-def thrusters():
-    """Three engines sunk into the keel. Each hangs where a ray finds the cliff, so the rock really does hold it. Prints where the mouths are."""
+def surveyor():
+    """Measures the rock as it stands now: how far out the cliff is, in a direction and at a height."""
     bpy.context.view_layer.update(); deps = bpy.context.evaluated_depsgraph_get(); scene = bpy.context.scene
     def cliff(a, z):
         d = Vector((math.cos(a), math.sin(a), 0)); hit, p, *_ = scene.ray_cast(deps, d * 9 + Vector((0, 0, z)), -d); return (p.x * d.x + p.y * d.y) if hit else 0
-    spots = []
+    return cliff
+
+def thrusters():
+    """Three engines sunk into the keel. Each hangs where a ray finds the cliff, so the rock really does hold it. Prints where the mouths are."""
+    cliff = surveyor(); spots = []
     for turn, z, k in ((0, -3.35, 1.5), (-.82, -2.7, 1.2), (.82, -2.7, 1.2)):
         a = -math.pi / 4 + turn; d = Vector((math.cos(a), math.sin(a), 0)); side = Vector((-d.y, d.x, 0))
         # Far enough in that the housing is half buried, and never so far that the bell is.
@@ -132,3 +144,23 @@ def seam(ore):
 
 def pebble(k):
     col = {'wild': '#a8957a', 'ally': '#4f9a86', 'kryll': '#b8404f', 'motkaj': '#c77f2e'}[k]; m = stone(col, '#3b302c', col, 2.6); boulder((0, 0, 0), .52, m, len(k) * 3.3, 6, .26); stage(80, 80, 40, 40, samples=96, ground=False, exposure=.4)
+
+def crater():
+    """A fresh hole, still hot. Its edge fades out, so it can be laid on any rock's ground."""
+    bm = bmesh.new(); A, K = 220, 120; rows = []; o = Vector((3, 8, 1))
+    for k in range(1, K + 1):
+        row = []
+        for i in range(A):
+            a = math.tau * i / A; d = Vector((math.cos(a), math.sin(a), 0)); r = .82 * k / K; w = .37 * (1 + .16 * noise.fractal(d * 1.4 + o, 1, 2, 4)); q = r / w; v = noise.voronoi(d * r * 9 + o)[0]
+            z = (-.24 * (1 - (q / .9) ** 2) if q < .9 else 0) + .115 * math.exp(-((q - 1.04) / .22) ** 2) + (.05 * noise.fractal(d * r * 5 + o, 1, 2, 5) + .045 * (v[1] - v[0] - .25)) * min(1, q * 1.5) * max(0, 1 - r / .8); row.append(bm.verts.new((r * d.x, r * d.y, z)))
+        rows.append(row)
+    c = bm.verts.new((0, 0, -.24))
+    for i in range(A): bm.faces.new((c, rows[0][i], rows[0][(i + 1) % A]))
+    for p, q in zip(rows, rows[1:]):
+        for i in range(A): bm.faces.new((p[i], q[i], q[(i + 1) % A], p[(i + 1) % A]))
+    m = stone('#6f645c', '#2a2422', '#a39686', 4.0); t = m.node_tree; b = t.nodes['Principled BSDF']; L = t.links.new; co = t.nodes.new('ShaderNodeTexCoord'); flat = t.nodes.new('ShaderNodeVectorMath'); flat.operation = 'MULTIPLY'; flat.inputs[1].default_value = (1, 1, 0); L(co.outputs['Object'], flat.inputs[0]); far = t.nodes.new('ShaderNodeVectorMath'); far.operation = 'LENGTH'; L(flat.outputs[0], far.inputs[0]); R = far.outputs['Value']
+    ragged = t.nodes.new('ShaderNodeMath'); ragged.operation = 'MULTIPLY_ADD'; L(_noise(t, 7, 6), ragged.inputs[0]); ragged.inputs[1].default_value = .42; L(R, ragged.inputs[2]); base = b.inputs['Base Color'].links[0].from_socket; L(_mix(t, _hex('#130f0e'), base, _ramp(t, ragged.outputs[0], .34, .72)), b.inputs['Base Color']); L(_ramp(t, ragged.outputs[0], .98, .74), b.inputs['Alpha'])
+    v = t.nodes.new('ShaderNodeTexVoronoi'); v.feature = 'DISTANCE_TO_EDGE'; v.inputs['Scale'].default_value = 7; L(co.outputs['Object'], v.inputs['Vector']); k = t.nodes.new('ShaderNodeMath'); k.operation = 'MULTIPLY'; L(_ramp(t, v.outputs['Distance'], .07, .0), k.inputs[0]); L(_ramp(t, ragged.outputs[0], .44, .2), k.inputs[1]); L(_mix(t, (0, 0, 0, 1), _hex('#ff5a14'), k.outputs[0]), b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 2.6
+    _obj(bm, m, bevel=0, sharp=48); rnd = random.Random(4); s = stone('#6f645c', '#2a2422', '#a39686', 4.0)
+    for _ in range(26): a = rnd.random() * math.tau; r = rnd.uniform(.36, .66); boulder((r * math.cos(a), r * math.sin(a), .03), rnd.uniform(.012, .05), s, rnd.random() * 99, 3, .45)
+    stage(80, 80, 40, 40, samples=int(os.environ.get('SPP', 96)), ground=False, exposure=.35)

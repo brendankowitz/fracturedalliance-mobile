@@ -43,7 +43,7 @@ def sky(name, seed, a, b, planet, w=780, h=1688, after=None):
     img += big; px, py, pr, pc = planet; nx, ny = (xx - px) / pr, (yy - py) / pr; q = nx ** 2 + ny ** 2; nz = np.sqrt(np.clip(1 - q, 0, 1)); lit = np.clip(-nx * .72 - ny * .5 + nz * .28, 0, 1) ** .8; bands = fbm(w, h, 2, seed + 9, 6); st = .5 + .5 * np.sin(ny * 17 + (bands - .5) * 9); surf = (np.array(pc) * (.55 + .4 * st + .5 * (bands - .5))[..., None]) * lit[..., None] + 3; mask = np.clip((1 - np.sqrt(q)) * pr / 2, 0, 1)[..., None]; img = img * (1 - mask) + surf * mask
     rim = np.exp(-np.abs(np.sqrt(q) - 1) * pr / 16) * np.clip(-nx * .8 - ny * .55 + .12, 0, 1); img += rim[..., None] * np.array(pc) * .85
     if after: img = after(img, xx, yy)
-    Image.fromarray(img.clip(0, 255).astype('uint8')).save(f'{out}/{name}.jpg', quality=88)
+    Image.fromarray(img.clip(0, 255).astype('uint8')).save(f'{out}/{name}.jpg', quality=88 if name in ('sky-home', 'sky-war') else 80)
 def lit(field, k=14): gy, gx = np.gradient(field); return np.clip(.62 + (gx * .75 + gy * .66) * k, 0, 1.25)  # relief, lit from the upper left like everything else
 def over(img, col, a): return img * (1 - a[..., None]) + col * a[..., None]
 def broken(img, xx, yy):

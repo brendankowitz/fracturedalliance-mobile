@@ -5,7 +5,10 @@ from PIL import Image, ImageFilter
 
 EFFECTS = {'boom', 'smoke', 'flame', 'trail', 'fire'}
 # Px in the file for each board px. The larger ships are drawn smaller on the phone, and a sheet must stay under 400 kB.
-DENSITY = {'turn-fighter': 2, 'turn-odo': 2, 'turn-bastion': 1.7, 'turn-freighter': 1.7, 'turn-grund': 1.7, 'turn-contempt': 1.6, 'turn-helion': 2}
+DENSITY = {'turn-fighter': 2, 'turn-odo': 2, 'turn-bastion': 1.7, 'turn-freighter': 1.7, 'turn-grund': 1.7, 'turn-contempt': 1.6, 'turn-helion': 2,
+           'turn-blast': 2, 'turn-scatter': 2, 'turn-burner': 2, 'turn-breaker': 2, 'turn-decoy': 2}
+# Pictures as large as the board. They keep their detail at a lower quality, and the game must stay small.
+LARGE = ('rival-', 'tribunal')
 
 
 def clean(img):
@@ -58,6 +61,22 @@ def turning(sheet, cols=6, rows=4, density=2.2):
     return out
 
 
+# Which sky each find lies under, and the corner of it that shows.
+OVERHEAD = {'find-ferry': ('sky-home', 100, 900), 'find-playground': ('sky-home', 60, 480), 'find-hum': ('sky-tribunal', 80, 1000), 'find-garden': ('sky-home', 120, 60), 'find-signal': ('sky-frost', 60, 420),
+            'find-wreck': ('sky-dust', 20, 60), 'find-stranger': ('sky-frost', 20, 1250), 'find-ruin': ('sky-tribunal', 140, 20), 'find-vault': ('sky-home', 0, 900), 'find-cache': ('sky-dust', 0, 500)}
+
+
+def scene(img, name):
+    """Lays a find over its sky, with lamps glowing and the corners a little darker."""
+    sky, x, y = OVERHEAD[name]
+    folder = src if (src / f'{sky}.jpg').exists() else dst
+    back = Image.open(folder / f'{sky}.jpg').convert('RGBA').crop((x, y, x + 640, y + 400))
+    back.alpha_composite(bloom(img))
+    v, u = np.mgrid[-1:1:400j, -1:1:640j]
+    shade = 1 - .38 * np.clip(np.hypot(u, v) - .62, 0, 1) ** 1.3
+    return Image.fromarray((np.asarray(back.convert('RGB')) * shade[..., None]).round().astype('uint8'))
+
+
 NOT_PICKED = ('turret_base', 'home', 'rival', 'pebble', 'kryll', 'motkaj', 'brakkat', 'bell', 'scaffold', 'command', 'captain', 'map', 'tribunal', 'crater')
 UNLIT = ('home', 'rival', 'kryll', 'motkaj', 'brakkat')  # packed before lamps had halos
 
@@ -69,13 +88,17 @@ for f in sorted(src.iterdir()):
             if f.stem in DENSITY:
                 small = {'quality': 82, 'alpha_quality': 85, 'method': 6}
         elif f.stem.startswith('find-'):
-            img, small = img.convert('RGB'), {'quality': 84, 'method': 6}
+            img, small = scene(img, f.stem), {'quality': 80, 'method': 6}
         elif f.stem.startswith('icon-'):
             img = icon(bloom(clean(img)))
+        elif f.stem in ('trail', 'fire'):
+            small = {'quality': 80, 'method': 6}
         elif f.stem not in EFFECTS:
             img = clean(img)
             if f.stem not in UNLIT:
                 img = bloom(img)
+            if f.stem.startswith(LARGE):
+                small = {'quality': 80, 'alpha_quality': 80, 'method': 6}
             if not f.stem.startswith(NOT_PICKED):
                 icon(img).save(dst / f'icon-{f.stem}.webp', quality=88, method=6)
         img.save(dst / (f.stem + '.webp'), **small)
