@@ -48,14 +48,22 @@ const CELLS_ALL = Array.from({ length: CELLS }, (_, cell) => cell);
 const somewhere = (state: GameState, kind: Kind): boolean => CELLS_ALL.some((cell) => fits(state, kind, cell));
 const canAdd = (state: GameState, kind: Kind): boolean => CELLS_ALL.some((cell) => canBuild(state, kind, cell));
 
+export interface RaidWatch { readonly text: string; readonly near: boolean }
+/** What the header says of raids, all through a contract that has any. Nothing else may take its place. */
+export function raidWatch(state: GameState): RaidWatch | null {
+  if (contractOf(state).raids.length === 0) return null;
+  if (state.ships.some((s) => s.side === 'kryll')) return { text: 'Raiders here', near: true };
+  const raid = nextRaid(state);
+  return raid === null ? { text: 'No more raids', near: false } : { text: `Raid ${state.raids + 1} in ${days(raid)}`, near: raid < RAID_WARNING_DAYS * DAY };
+}
+
 /** The one line of advice that matters most just now. */
 export function advice(state: GameState): string {
-  const raid = nextRaid(state), clock = hauler(state), now = supply(state), plan = supply(state, true);
+  const clock = hauler(state), now = supply(state), plan = supply(state, true);
   if (state.ships.some((s) => s.side === 'kryll')) return state.alert ? 'Red alert: turrets fire twice as fast, mines stop.' : 'Kryll raiders! Tap one and every turret goes for it.';
   if (state.alert) return 'Mines are stopped. End the red alert to dig again.';
   if (state.buildings.some((b) => b.hurt) && state.credits < REPAIR) return canBorrow(state) ? 'No money for repairs. Marlow will lend you some: open Trade.' : 'No money for repairs. Scrap something you can spare.';
   if (state.buildings.some((b) => b.hurt)) return 'Tap whatever is smoking to repair it.';
-  if (raid !== null && raid < RAID_WARNING_DAYS * DAY) return `Raiders on the way: ${days(raid)}.`;
   if (state.people > Math.min(now.air, now.water)) return `Not enough ${now.air < now.water ? 'air' : 'water'}. People will leave on the next hauler.`;
   if (state.buildings.some((b) => b.built >= DAY && !b.hurt && !b.on)) return now.powerUsed + 1 > now.power ? 'Some buildings have no power. Add solar.' : 'Some buildings have no workers. Make room for more people.';
   if (clock.docked && stored(state) > 0) return `Hauler here for ${days(5 * DAY - clock.ticks)}. Open Trade to load it.`;
