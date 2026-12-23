@@ -1,0 +1,180 @@
+/** Runs everything outside the interface: which screen is up, what is saved, and what is on the canvas. */
+import { step } from '@game/step';
+import { dayOf, type GameState } from '@game/state';
+import type { ContractId } from '@game/content';
+import { afterLoss, afterWin, deal, newCharter, newProfile, parseProfile, type Profile, type ProfileStore } from '@progress/profile';
+import type { Stage } from '@render/Stage';
+import { cuesFor, type CueName } from './audio/cues';
+import { SoundEngine } from './audio/SoundEngine';
+import { Session } from './Session';
+import { showcase, SHOWCASE_DAYS } from './showcase';
+
+export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'lost' | 'over' | 'end';
+/** What the last contract came to, for the screens after it. */
+export interface Outcome { readonly contract: ContractId; readonly day: number; readonly shipped: number; readonly reason: 'late' | 'command' }
+
+const freshSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
+const ENDING_SECONDS = 1.8;
+
+export class Game {
+  screen: Screen = 'loading';
+  loaded = 0;
+  lit = 0;
+  flightNote = '';
+  profile: Profile;
+  session: Session | null = null;
+  outcome: Outcome | null = null;
+  version = 0;
+  readonly #store: ProfileStore;
+  readonly #sound = new SoundEngine();
+  readonly #watchers = new Set<() => void>();
+  #stage: Stage | null = null;
+  #host: HTMLElement | null = null;
+  #demo: GameState | null = null;
+  #ending = 0;
+
+  constructor(store: ProfileStore) {
+    this.#store = store;
+    this.profile = parseProfile(store.read()) ?? newProfile(freshSeed());
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') this.#leave(); else this.#sound.resume();
+    });
+    window.addEventListener('pagehide', () => { this.#leave(); });
+    // A browser only lets sound start inside a tap.
+    window.addEventListener('pointerup', () => { if (this.profile.sound) this.#sound.unlock(); });
+  }
+
+  readonly watch = (watcher: () => void): (() => void) => { this.#watchers.add(watcher); return () => { this.#watchers.delete(watcher); }; };
+  #changed(): void { this.version += 1; for (const watcher of this.#watchers) watcher(); }
+  #go(screen: Screen): void { this.screen = screen; this.#changed(); }
+
+  attach(host: HTMLElement): void {
+    if (this.#host !== null) return;
+    this.#host = host;
+    void this.start();
+  }
+  async start(): Promise<void> {
+    if (this.#host === null) return;
+    this.#go('loading');
+    try {
+      // The renderer is the biggest part of the download, so the loading screen does not wait for it.
+      const { Stage: Canvas } = await import('@render/Stage');
+      const stage = await Canvas.create(this.#host, (done) => { this.loaded = done; this.#changed(); });
+      this.#stage = stage;
+      stage.onFrame((dt) => { this.#frame(dt); });
+      this.title();
+    } catch (error) {
+      console.error(error);
+      this.#go('failed');
+    }
+  }
+
+  title(): void {
+    this.#save();
+    this.session = null;
+    this.#demo = showcase();
+    this.#stage?.showBoard();
+    this.#go('title');
+  }
+
+  #save(): void {
+    const { session } = this;
+    if (session !== null && session.state.result === null) this.profile = { ...this.profile, run: session.state, heard: session.heard };
+    this.#store.write(JSON.stringify(this.profile));
+  }
+  #leave(): void {
+    if (this.session !== null && this.session.state.result === null) this.session.setSpeed(0);
+    this.#save();
+    this.#sound.suspend();
+  }
+
+  play(): void {
+    if (this.profile.licences <= 0) { this.#go('over'); return; }
+    if (this.profile.run === null && this.profile.contract === 1 && !this.profile.flown) this.#fly(); else this.#begin();
+  }
+  #fly(): void {
+    this.#demo = null;
+    this.lit = 0;
+    this.flightNote = 'Drag to steer through the beacons';
+    this.#stage?.showFlight();
+    this.#go('flight');
+  }
+  steer(across: number): void { this.#stage?.flight?.steer(across); }
+  landed(): void { this.profile = { ...this.profile, flown: true }; this.#begin(); }
+
+  #begin(): void {
+    const { run } = this.profile, session = new Session(run ?? deal(this.profile), run === null ? [] : this.profile.heard, run !== null);
+    this.#demo = null;
+    this.session = session;
+    this.#ending = 0;
+    const board = this.#stage?.showBoard();
+    session.listen((events) => {
+      board?.events(session.state, events);
+      this.#sound.play(cuesFor(events));
+      if (events.some((e) => e.type === 'day')) this.#save();
+      if (events.some((e) => e.type === 'won' || e.type === 'lost')) this.#ending = ENDING_SECONDS;
+    });
+    this.#save();
+    this.#go('play');
+  }
+
+  #frame(dt: number): void {
+    const stage = this.#stage;
+    if (stage === null) return;
+    if (stage.flight !== null) {
+      const flown = stage.flight.update(dt);
+      if (flown.passed || flown.missed) {
+        this.lit = flown.lit;
+        this.flightNote = flown.passed ? ['Lined up', 'Lovely', 'Perfect. Hold it there'][flown.lit - 1] ?? '' : 'Missed one. Nobody saw';
+        this.cue(flown.passed ? 'gate' : 'refuse');
+        this.#changed();
+      }
+      if (flown.done) this.landed();
+      return;
+    }
+    const { session } = this;
+    if (session !== null) {
+      session.advance(dt);
+      stage.board?.draw(session.state, session.look, session.part, dt);
+      if (this.#ending > 0) { this.#ending -= dt; if (this.#ending <= 0) this.#finish(session.state); }
+    } else if (this.#demo !== null) {
+      stage.board?.events(this.#demo, step(this.#demo));
+      stage.board?.draw(this.#demo, { kind: null, cell: null }, 0, dt);
+      if (dayOf(this.#demo) > SHOWCASE_DAYS || this.#demo.result !== null) this.#demo = showcase();
+    }
+  }
+
+  #finish(state: GameState): void {
+    const day = dayOf(state);
+    this.outcome = { contract: state.contract, day, shipped: state.shipped, reason: state.buildings.some((b) => b.kind === 'command') ? 'late' : 'command' };
+    this.profile = state.result === 'won' ? afterWin(this.profile, state.contract, day) : afterLoss(this.profile);
+    this.#save();
+    this.#go(state.result === 'won' ? 'plate' : this.profile.licences > 0 ? 'lost' : 'over');
+  }
+  afterPlate(): void { if (this.outcome?.contract === 2) this.#go('end'); else this.play(); }
+  giveUp(): void {
+    const state = this.session?.state;
+    if (state === undefined || state.result !== null) return;
+    state.result = 'lost';
+    this.#finish(state);
+  }
+  startAgain(): void { this.profile = newCharter(this.profile, freshSeed()); this.session = null; this.#save(); this.play(); }
+
+  tap(x: number, y: number): void {
+    const { session } = this, board = this.#stage?.board;
+    if (session === null || board === null || board === undefined || session.call !== null || session.menu) return;
+    const what = board.tap(x, y, session.state);
+    if (what.type === 'ship') { session.send({ type: 'focus', ship: what.ship }); this.cue('tap'); }
+    else if (what.type === 'cell') this.cue(session.pick(what.cell) ? 'tap' : 'refuse');
+    else if (session.look.cell !== null || session.look.kind !== null) session.clear();
+  }
+ 
+  leave(top: number, bottom: number): void { this.#stage?.leave(top, bottom); }
+  cue(name: CueName): void { this.#sound.play([{ name }]); }
+  setSound(on: boolean): void {
+    this.profile = { ...this.profile, sound: on };
+    if (on) this.#sound.unlock(); else this.#sound.close();
+    this.#save();
+    this.#changed();
+  }
+}

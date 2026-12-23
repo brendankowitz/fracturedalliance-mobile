@@ -44,12 +44,26 @@ def icon(img, size=160):
     return square
 
 
-NOT_PICKED = ('home', 'rival', 'pebble', 'kryll', 'motkaj', 'brakkat', 'bell', 'scaffold', 'command')
+def turning(sheet, cols=6, rows=4, density=2.2):
+    """A sheet of headings: every frame gets its own glow, at the detail a phone can show."""
+    w, h = sheet.width // cols, sheet.height // rows
+    small = (round(w * density / 3) // 2 * 2, round(h * density / 3) // 2 * 2)
+    out = Image.new('RGBA', (small[0] * cols, small[1] * rows))
+    for n in range(cols * rows):
+        x, y = n % cols, n // cols
+        frame = bloom(clean(sheet.crop((x * w, y * h, (x + 1) * w, (y + 1) * h))))
+        out.paste(frame.resize(small, Image.LANCZOS), (x * small[0], y * small[1]))
+    return out
+
+
+NOT_PICKED = ('turret_base', 'home', 'rival', 'pebble', 'kryll', 'motkaj', 'brakkat', 'bell', 'scaffold', 'command')
 
 for f in sorted(src.iterdir()):
     if f.suffix == '.png':
         img = Image.open(f).convert('RGBA')
-        if f.stem not in EFFECTS:
+        if f.stem.startswith('turn-'):
+            img = turning(img)
+        elif f.stem not in EFFECTS:
             img = clean(img)
             if f.stem not in ('home', 'rival', 'kryll', 'motkaj', 'brakkat'):
                 img = bloom(img)

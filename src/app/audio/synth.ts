@@ -1,0 +1,166 @@
+/**
+ * Every sound in the game, made on the spot. A recipe is a few layers — a swept oscillator or a
+ * swept band of noise, each with its own quick envelope — written as data so the whole set can be
+ * read side by side and rendered offline to check the levels against each other.
+ */
+import type { Cue, CueName } from './cues';
+
+interface Sweep {
+  /** Seconds after the cue starts. */
+  readonly at?: number;
+  readonly seconds: number;
+  readonly from: number;
+  readonly to: number;
+  readonly level: number;
+  /** Seconds to reach the level. Short is a click or a knock, long is a breath. */
+  readonly attack?: number;
+}
+
+/** For a tone `from`/`to` are its pitch; for noise they are the pitch of the filter over it. */
+export type Layer =
+  | (Sweep & { readonly wave: OscillatorType })
+  | (Sweep & { readonly wave: 'noise'; readonly filter: BiquadFilterType; readonly q: number });
+
+export const RECIPES: Readonly<Record<CueName, readonly Layer[]>> = {
+  tap: [{ wave: 'triangle', from: 520, to: 640, seconds: 0.05, level: 0.16 }],
+  refuse: [
+    { wave: 'square', from: 190, to: 170, seconds: 0.07, level: 0.1 },
+    { wave: 'square', at: 0.09, from: 150, to: 130, seconds: 0.1, level: 0.1 },
+  ],
+  // A slab set down, then the drill bolts.
+  place: [
+    { wave: 'sine', from: 150, to: 52, seconds: 0.2, level: 0.4 },
+    { wave: 'noise', filter: 'lowpass', q: 1, from: 1400, to: 300, seconds: 0.14, level: 0.3 },
+    { wave: 'square', at: 0.14, from: 900, to: 1200, seconds: 0.05, level: 0.06 },
+    { wave: 'square', at: 0.22, from: 900, to: 1200, seconds: 0.05, level: 0.06 },
+  ],
+  built: [
+    { wave: 'triangle', from: 440, to: 440, seconds: 0.1, level: 0.16 },
+    { wave: 'triangle', at: 0.08, from: 660, to: 660, seconds: 0.24, level: 0.16 },
+  ],
+  dig: [
+    { wave: 'noise', filter: 'bandpass', q: 3, from: 900, to: 500, seconds: 0.06, level: 0.16 },
+    { wave: 'triangle', from: 240, to: 180, seconds: 0.06, level: 0.08 },
+  ],
+  // A crate lifting off, with a coin inside it.
+  sell: [
+    { wave: 'sine', from: 380, to: 760, seconds: 0.12, level: 0.15 },
+    { wave: 'triangle', at: 0.05, from: 1320, to: 1320, seconds: 0.12, level: 0.09 },
+  ],
+  dock: [
+    { wave: 'sawtooth', from: 74, to: 98, seconds: 0.9, attack: 0.2, level: 0.13 },
+    { wave: 'sawtooth', from: 111, to: 147, seconds: 0.9, attack: 0.25, level: 0.09 },
+    { wave: 'noise', filter: 'lowpass', q: 1, from: 500, to: 160, seconds: 1.1, attack: 0.3, level: 0.2 },
+  ],
+  call: [
+    { wave: 'sine', from: 880, to: 880, seconds: 0.09, level: 0.13 },
+    { wave: 'sine', at: 0.12, from: 1175, to: 1175, seconds: 0.09, level: 0.13 },
+    { wave: 'sine', at: 0.24, from: 880, to: 880, seconds: 0.12, level: 0.13 },
+  ],
+  siren: [
+    { wave: 'sawtooth', from: 330, to: 560, seconds: 0.42, attack: 0.05, level: 0.13 },
+    { wave: 'sawtooth', at: 0.42, from: 560, to: 330, seconds: 0.42, attack: 0.02, level: 0.13 },
+  ],
+  gun: [
+    { wave: 'square', from: 520, to: 110, seconds: 0.07, level: 0.14 },
+    { wave: 'noise', filter: 'bandpass', q: 1, from: 2600, to: 900, seconds: 0.06, level: 0.3 },
+  ],
+  zap: [{ wave: 'sawtooth', from: 1500, to: 260, seconds: 0.16, level: 0.2 }],
+  boom: [
+    { wave: 'sine', from: 130, to: 34, seconds: 0.55, level: 0.5 },
+    { wave: 'noise', filter: 'lowpass', q: 0.8, from: 2600, to: 120, seconds: 0.6, attack: 0.004, level: 0.55 },
+  ],
+  shield: [
+    { wave: 'sine', from: 300, to: 1100, seconds: 0.2, level: 0.16 },
+    { wave: 'triangle', from: 600, to: 420, seconds: 0.34, level: 0.12 },
+  ],
+  gate: [
+    { wave: 'triangle', from: 660, to: 660, seconds: 0.1, level: 0.16 },
+    { wave: 'triangle', at: 0.09, from: 990, to: 990, seconds: 0.3, level: 0.16 },
+  ],
+  powerCut: [{ wave: 'sawtooth', from: 260, to: 40, seconds: 0.6, level: 0.16 }],
+  won: [
+    { wave: 'triangle', from: 392, to: 392, seconds: 0.16, level: 0.15 },
+    { wave: 'triangle', at: 0.15, from: 523, to: 523, seconds: 0.16, level: 0.15 },
+    { wave: 'triangle', at: 0.3, from: 659, to: 659, seconds: 0.16, level: 0.15 },
+    { wave: 'triangle', at: 0.48, from: 784, to: 784, seconds: 0.8, level: 0.15 },
+    { wave: 'sine', at: 0.48, from: 196, to: 196, seconds: 0.8, level: 0.14 },
+  ],
+  lost: [
+    { wave: 'triangle', from: 330, to: 311, seconds: 0.3, level: 0.15 },
+    { wave: 'triangle', at: 0.3, from: 262, to: 247, seconds: 0.3, level: 0.15 },
+    { wave: 'triangle', at: 0.6, from: 196, to: 98, seconds: 0.8, level: 0.16 },
+  ],
+};
+
+/** How long a cue lasts: to the end of its last layer. */
+export function cueSeconds(name: CueName): number {
+  return Math.max(...RECIPES[name].map((layer) => (layer.at ?? 0) + layer.seconds));
+}
+
+const SILENT = 0.0001;
+const noiseByContext = new WeakMap<BaseAudioContext, AudioBuffer>();
+
+/** A second of white noise, made once per context and shared by every layer that wants some. */
+function noiseOf(context: BaseAudioContext): AudioBuffer {
+  let buffer = noiseByContext.get(context);
+  if (buffer === undefined) {
+    buffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i += 1) samples[i] = Math.random() * 2 - 1;
+    noiseByContext.set(context, buffer);
+  }
+  return buffer;
+}
+
+/** The last stage everything passes through, so that several cues at once squash rather than clip. */
+export function createOutput(context: BaseAudioContext): AudioNode {
+  const compressor = context.createDynamicsCompressor();
+  compressor.threshold.value = -14;
+  compressor.knee.value = 8;
+  compressor.ratio.value = 8;
+  compressor.attack.value = 0.003;
+  compressor.release.value = 0.2;
+  compressor.connect(context.destination);
+  return compressor;
+}
+
+export function playCue(context: BaseAudioContext, output: AudioNode, cue: Cue, when: number): void {
+  const bend = 2 ** ((cue.pitch ?? 0) / 12);
+
+  for (const layer of RECIPES[cue.name]) {
+    const start = when + (layer.at ?? 0);
+    const end = start + layer.seconds;
+
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(SILENT, start);
+    gain.gain.exponentialRampToValueAtTime(layer.level * (cue.strength ?? 1), start + (layer.attack ?? 0.008));
+    gain.gain.exponentialRampToValueAtTime(SILENT, end);
+    gain.connect(output);
+
+    let source: AudioScheduledSourceNode;
+    let frequency: AudioParam;
+    if (layer.wave === 'noise') {
+      const noise = context.createBufferSource();
+      noise.buffer = noiseOf(context);
+      noise.loop = true;
+      const filter = context.createBiquadFilter();
+      filter.type = layer.filter;
+      filter.Q.value = layer.q;
+      noise.connect(filter).connect(gain);
+      source = noise;
+      frequency = filter.frequency;
+    } else {
+      const oscillator = context.createOscillator();
+      oscillator.type = layer.wave;
+      oscillator.connect(gain);
+      source = oscillator;
+      frequency = oscillator.frequency;
+    }
+
+    frequency.setValueAtTime(layer.from * bend, start);
+    frequency.exponentialRampToValueAtTime(layer.to * bend, end);
+    source.start(start);
+    source.stop(end);
+  }
+}

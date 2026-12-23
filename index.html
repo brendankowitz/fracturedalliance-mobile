@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Fractured Alliance</title>
+    <meta name="description" content="Run a mining colony on an asteroid. Dig, trade, and keep the roof on." />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="icon" type="image/png" href="./icon-192.png" />
+    <meta name="apple-mobile-web-app-title" content="Fractured" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#05060d" />
+    <!-- Shows #entry-failed when the game's own code or styles do not arrive, which nothing inside the game can report. -->
+    <script>
+      addEventListener('error', function (event) {
+        var file = event.target, root = document.getElementById('root');
+        if (file.tagName !== 'SCRIPT' && !(file.tagName === 'LINK' && file.rel === 'stylesheet')) return;
+        if (root && root.firstChild) return;
+        if (document.readyState !== 'loading') show(); else addEventListener('DOMContentLoaded', show);
+      }, true);
+      function show() { document.getElementById('entry-failed').hidden = false; }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="entry-failed" role="alert" hidden>
+      <div style="position: fixed; inset: 0; padding: 24px; display: flex; flex-direction: column; justify-content: center; gap: 12px; font-family: system-ui, sans-serif; background: #05060d; color: #f4ead2">
+        <h2 style="margin: 0; font-size: 28px">Could not load.</h2>
+        <p style="margin: 0">Try again, and the game picks up from your last save.</p>
+        <button type="button" onclick="location.reload()" style="height: 54px; border: 0; border-radius: 10px; font: 700 17px system-ui, sans-serif; background: #e79a36; color: #1d0f04">Try again</button>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

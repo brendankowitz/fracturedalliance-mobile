@@ -136,4 +136,4 @@ def scaffold():
     for k in range(4): tube([(*q[k], .06), (*q[(k + 1) % 4], .76)], .008, STEEL())
     box((.74, .3, .02), (0, .2, .28), CREAM()); box((.3, .74, .02), (.2, 0, .52), CREAM()); box((.4, .4, .12), (0, 0, .05), STEEL()); tube([(-.1, -.1, .1), (-.1, -.1, 1.0), (.35, .1, 1.0), (.35, .1, .86)], .016, COPPER()); ball(.02, (-.1, -.1, 1.02), lamp('#ff5a3c', 14), n=10)
 
-ALL = {f.__name__: f for f in (command, habitat, life, water, solar, reactor, mine, refinery, vault, turret, shield, silo, engine, scaffold)}
+ALL = {f.__name__: f for f in (command, habitat, life, water, solar, reactor, mine, refinery, vault, turret, turret_base, shield, silo, engine, scaffold)}

@@ -187,7 +187,7 @@ There are nine contracts. You play seven, because twice you choose between two. 
 
 *Vex has filed a complaint about your existence.*
 
-- **Goal:** ship 200 crates by day 120, with three raids on the way.
+- **Goal:** ship 240 crates by day 120, with three raids on the way.
 - **New:** turrets, shields, red alert, repairs.
 - **The catch:** red alert doubles your guns and stops your mines. You cannot hide behind it. A hit on the waterworks hurts more than a hit on a mine.
 - **Plate:** the count reaches zero, and engines start under the ground.
@@ -336,7 +336,7 @@ These words mean the same thing everywhere in the game.
 | **Power cut** | Too little power. The newest buildings switch off until you fix it |
 | **Store** | Space for crates. When full, mines stop and say so. If a vault is destroyed, crates that no longer fit are lost |
 | **Touching** | Any of the 8 surrounding cells |
-| **Damaged** | Smoking and switched off. One tap repairs it for 60 credits |
+| **Damaged** | Smoking and switched off. It costs nothing to run, and one tap repairs it for 90 credits |
 | **Destroyed** | A damaged building that is hit again. The ground is free to use |
 | **Shielded** | The shield takes the hit instead. After three hits it rests for 5 days |
 | **Red alert** | Turrets fire twice as fast and mines stop. On until you switch it off |

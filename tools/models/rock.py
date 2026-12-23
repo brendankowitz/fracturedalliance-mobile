@@ -77,9 +77,44 @@ def island(name):
         a = rnd.random() * math.tau; r = edge(a) * math.sqrt(rnd.random()) * .95; x, y = r * math.cos(a), r * math.sin(a); s = .025 + rnd.random() ** 4 * .15
         if max(abs(x), abs(y)) < 3: s = min(s, .035)
         boulder((x, y, top(x, y) + s * .25), s, mat, rnd.random() * 99)
+    mouths = thrusters() if name == 'home' else []
     stage(480, 540, 240, 200, samples=int(os.environ.get('SPP', 96)), scale=float(os.environ.get('SCALE', 2)), ground=False, sun=4.4, exposure=.3)
     for frm, col, e in (((3, -9, 1.5), '#ffd9b0', 1.5), ((9, -1, .5), '#86a8ff', .9)):  # low light on the cliffs
         l = bpy.data.lights.new('low', 'SUN'); l.color = _hex(col)[:3]; l.energy = e; l.angle = .3; o = bpy.data.objects.new('low', l); bpy.context.collection.objects.link(o); o.rotation_euler = Vector(frm).to_track_quat('Z', 'Y').to_euler()
+    if mouths:
+        from bpy_extras.object_utils import world_to_camera_view as seen
+        bpy.context.view_layer.update(); cam = bpy.context.scene.camera
+        for p, r in mouths: q = seen(bpy.context.scene, cam, p); print('mouth', round(q.x * 480 - 240, 1), round((1 - q.y) * 540 - 200, 1), 'radius', round(r * PX, 1))
+
+def thrusters():
+    """Three engines sunk into the keel. Each hangs where a ray finds the cliff, so the rock really does hold it. Prints where the mouths are."""
+    bpy.context.view_layer.update(); deps = bpy.context.evaluated_depsgraph_get(); scene = bpy.context.scene
+    def cliff(a, z):
+        d = Vector((math.cos(a), math.sin(a), 0)); hit, p, *_ = scene.ray_cast(deps, d * 9 + Vector((0, 0, z)), -d); return (p.x * d.x + p.y * d.y) if hit else 0
+    spots = []
+    for turn, z, k in ((0, -3.35, 1.5), (-.82, -2.7, 1.2), (.82, -2.7, 1.2)):
+        a = -math.pi / 4 + turn; d = Vector((math.cos(a), math.sin(a), 0)); side = Vector((-d.y, d.x, 0))
+        # Far enough in that the housing is half buried, and never so far that the bell is.
+        r = max(cliff(a, z + .9 * k) - .1 * k, cliff(a, z + .3 * k) + .12 * k); spots.append((d, side, r, z, k))
+    for d, side, r, z, k in spots:
+        at = lambda out, across, up: tuple(d * (r + out * k) + side * (across * k) + Vector((0, 0, z + up * k)))
+        turned = math.atan2(d.y, d.x)
+        lathe([(.17 * k, .66 * k), (.2 * k, .54 * k), (.15 * k, .45 * k), (.21 * k, .32 * k), (.3 * k, .13 * k), (.35 * k, 0), (.31 * k, 0), (.15 * k, .3 * k)], at(0, 0, 0), STEEL(), sharp=40)
+        for h, q in ((.06, .335), (.2, .272)): torus(q * k, .016 * k, at(0, 0, h), BRONZE())
+        ball(.22 * k, at(0, 0, .03), lamp('#ff7a1a', .5), (1, 1, .3))
+        lathe([(.2 * k, 0), (.34 * k, .06 * k), (.36 * k, .16 * k), (.36 * k, .82 * k), (.3 * k, .94 * k), (0, .98 * k)], at(0, 0, .6), COPPER(), 40)  # the housing
+        for h in (.74, 1.3): torus(.37 * k, .035 * k, at(0, 0, h), SLATE())
+        box((.5 * k, 1.0 * k, .16 * k), at(-.12, 0, 1.02), SLATE(), (0, 0, turned))  # the clamp, bolted back into the rock
+        for s in (-1, 1):
+            box((.34 * k, .2 * k, .34 * k), at(-.2, s * .5, 1.02), STEEL(), (0, 0, turned)); ball(.05 * k, at(-.0, s * .5, 1.02), BRONZE())
+            foot = cliff(math.atan2(*(at(0, s * .62, 0)[i] for i in (1, 0))), z + 1.75 * k)
+            q = Vector(at(0, s * .62, 0)); q.z = 0; q = q.normalized() * (foot + .02); up = z + 1.75 * k
+            tube([at(.22, s * .26, .8), (q.x, q.y, up)], .045 * k, STEEL()); ball(.1 * k, (q.x, q.y, up), SLATE())  # a brace, up to its own anchor
+            tube([at(.3, s * .12, 1.36), at(.36, s * .14, 1.7), (*(d * (cliff(math.atan2(d.y, d.x), z + 2.2 * k) + .05) + side * (s * .14 * k)).to_2d(), z + 2.2 * k)], .04 * k, BRONZE(), True)
+        for i in range(9):  # broken rock pushed up round the housing
+            b = math.tau * i / 9; m = stone('#5d5149', '#211a18', '#8a7a6a') if i == 0 else m; boulder(at(-.1 + .4 * math.cos(b) - .14, .46 * math.sin(b), 1.36 + .06 * math.sin(i * 5)), .14 * k * (1 + .4 * math.sin(i * 3)), m, i * 7.7 + k)
+        l = bpy.data.lights.new('burn', 'POINT'); l.color = _hex('#ff8a3a')[:3]; l.energy = 12 * k; l.shadow_soft_size = .3; o = bpy.data.objects.new('burn', l); bpy.context.collection.objects.link(o); o.location = at(.25, 0, -.4)
+    return [(d * r + Vector((0, 0, z)), .35 * k) for d, side, r, z, k in spots]
 
 def boulder(loc, s, mat, seed, sub=3, amp=.5):
     bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=s); o = Vector((seed, seed * .7, 0))

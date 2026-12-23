@@ -56,6 +56,8 @@ All the art for the screens is about 1.2 MB.
 
 On the phone a frame is one rock image, about 30 building sprites and some effects. That should be light work, but it has **not yet been measured on a device**.
 
+The engines on the home rock are part of its model, so the cliff holds them and the light agrees. `rock.py` prints where their nozzles are, and `src/render/Flight.ts` puts the flames there.
+
 ## Technology
 
 The same stack as Body Defense: TypeScript, PixiJS 8, React and Capacitor for iOS, with the web build playable from a link.
@@ -69,4 +71,32 @@ The same stack as Body Defense: TypeScript, PixiJS 8, React and Capacitor for iO
 
 Code is copied freely from Body Defense, with its owner's agreement: the fixed-step loop, random numbers, sound engine, layer rules and CI.
 
-A balance sweep, where a scripted player runs hundreds of contracts, runs in CI from the first raid on.
+### How the game code is laid out
+
+| File | Job |
+|---|---|
+| `src/game/content.ts` | Every cost, need and date. Balance changes happen here and nowhere else |
+| `src/game/step.ts` | The only two ways the game moves on: a command, or one tick |
+| `src/game/raid.ts` | Raiders, turrets and rounds in the air |
+| `src/render/Board.ts` | Draws the rock from the state |
+| `src/render/paths.ts` | How the hauler and the gunship come and go, always nose first |
+| `src/app/Session.ts` | One contract: the clock, and what the player is holding |
+| `src/app/Game.ts` | Screens, saves and sound |
+| `src/app/story.ts` | Every call, plate and line of advice |
+| `src/progress/profile.ts` | Licences, plates and saves. An app can pass in its own store |
+
+A day is 180 ticks of a thirtieth of a second. The game saves every day, and when it is put away.
+
+### Balance
+
+`tests/balance` plays whole contracts with a scripted player on six different rocks:
+
+| Player | Contract 1 | Contract 2 |
+|---|---|---|
+| Only builds mines | Loses all | – |
+| Grows a colony, no turrets | Wins all, around day 80 | Loses all |
+| Grows a colony, with turrets | – | Wins all, around day 107 |
+
+### Publishing
+
+`vite build` writes a site with relative links, so one build runs from GitHub Pages, a preview or inside an app. `deploy-pages.yml` publishes every push to `main`. It needs **Settings, Pages, Source: GitHub Actions** turned on once.
