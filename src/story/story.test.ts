@@ -46,19 +46,27 @@ function weigh(effect: Effect): readonly [string, number] {
   if ('scan' in effect) return ['scan', effect.scan];
   if ('hurt' in effect) return ['hurt', -effect.hurt];
   if ('raid' in effect) return ['raid', -effect.raid.ships];
-  if ('rich' in effect) return ['rich', 1];
+  if ('rich' in effect) return ['rich', effect.rich ? 1 : -1];
   if ('plateHint' in effect) return ['plateHint', 1];
   return ['unlock', 1];
 }
+/** Roughly what one of each is worth in credits, to notice a choice that is far better than its neighbours. */
+const WORTH: Readonly<Record<string, number>> = {
+  credits: 1, greyline: 9, ember: 13, verdite: 18, nightglass: 35, people: 30, kryll: 70, hollum: 70, grund: 70,
+  'air tank': 60, 'water tank': 60, scout: 80, fighter: 150, bastion: 320, scan: 20, hurt: 90, raid: 40, rich: 300, plateHint: 60, unlock: 40,
+};
+const worth = (effects: readonly Effect[]): number => effects.map(weigh).reduce((sum, [what, n]) => sum + n * (WORTH[what] ?? NaN), 0);
+const spread = (values: readonly number[]): number => Math.max(...values) - Math.min(...values);
 /** Words the player must see before paying this cost. */
 function owns(effect: Effect, likely: string): boolean {
   const [what, amount] = weigh(effect), n = String(Math.abs(amount));
   if (amount >= 0) return true;
   const word = { credits: 'credits?', people: '(people|person)', hurt: 'buildings? (is|are) damaged', raid: 'raid of' }[what];
+  if (what === 'rich') return likely.includes('stop digging double');
   if (what === 'raid') return new RegExp(`raid of ${n}\\b`).test(likely);
   if (word !== undefined) return new RegExp(`\\b${n} ${word}`).test(likely);
   const name = { kryll: 'Vex', hollum: 'Odo', grund: 'the Elder' }[what];
-  if (name !== undefined) return likely.includes(`${n} trust with ${name}`) || new RegExp(`${n} trust with .*${name}`).test(likely);
+  if (name !== undefined) return new RegExp(`\\b${n} trust with [^.]*${name}`).test(likely);
   return likely.includes(`${n} ${what}`);
 }
 
@@ -183,6 +191,31 @@ describe('finds', () => {
   });
 });
 
+describe('choices', () => {
+  it('are never far better than each other, counted in credits', () => {
+    const value = (choice: finds.Choice): number => {
+      const later = FINDS.find((f) => f.id === choice.next?.find);
+      return worth(choice.effects) + (later === undefined ? 0 : Math.max(...later.choices.map(value)));
+    };
+    for (const find of FINDS) expect(spread(find.choices.map(value)), find.id).toBeLessThanOrEqual(130);
+    for (const { opening, mid } of Object.values(contracts.CONTRACT_STORY)) for (const call of [...opening, ...mid]) {
+      if (call.replies.some((r) => r.deed !== undefined)) continue;
+      expect(spread(call.replies.map((r) => worth(r.effects ?? []))), call.id).toBeLessThanOrEqual(130);
+    }
+  });
+
+  it('say so when a load may not fit in the store, and how long double digging lasts', () => {
+    for (const [at, object] of objects(EVERYTHING, 'story')) if (Array.isArray(object['effects'])) for (const effect of object['effects'] as readonly Effect[]) {
+      if ('crates' in effect && effect.crates.n >= 8) expect(object['likely'], at).toContain('if there is room');
+      if ('rich' in effect && effect.rich) expect(object['likely'], at).toContain('40 days');
+    }
+  });
+
+  it('bring only hired raiders from a find', () => {
+    for (const find of FINDS) for (const { effects } of find.choices) for (const effect of effects) if ('raid' in effect) expect(effect.raid.who, find.id).toBe('hollum');
+  });
+});
+
 describe('people', () => {
   it('has at least three ways to say everything', () => {
     for (const person of Object.values(PEOPLE)) {
@@ -192,6 +225,11 @@ describe('people', () => {
       }
       expect(person.demands.length).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it('has Vex order nothing but greyline', () => {
+    expect(said(PEOPLE.kryll.says.orderOffer)).not.toContain('{ore}');
+    for (const offer of PEOPLE.kryll.says.orderOffer) expect(said(offer)).toContain('greyline');
   });
 
   it('makes each demand from Vex cost more than the last, and moves trust by one', () => {
