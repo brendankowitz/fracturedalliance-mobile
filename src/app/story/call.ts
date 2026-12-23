@@ -7,7 +7,7 @@ export interface Reply {
   readonly text: string;
   /** What it will probably cost or bring, shown under it. */
   readonly likely?: string;
-  /** Credits or crates to pay. A reply with a cost asks to be tapped twice, and cannot be given without the means. */
+  /** Credits, crates or people to give up. A reply with a cost asks to be tapped twice, and cannot be given without the means. */
   readonly cost?: readonly Effect[];
   /** What it sets in motion, once it is paid for. */
   readonly then: readonly Command[];
@@ -25,7 +25,7 @@ export interface ContractCalls {
   readonly deeds?: Readonly<Partial<Record<Deed, readonly Command[]>>>;
 }
 
-const isCost = (effect: Effect): boolean => ('credits' in effect && effect.credits < 0) || ('crates' in effect && effect.crates.n < 0);
+const isCost = (effect: Effect): boolean => ('credits' in effect && effect.credits < 0) || ('crates' in effect && effect.crates.n < 0) || ('people' in effect && effect.people < 0);
 
 /** Everything a reply brings lands on Anvil. */
 export function toCall({ id, who, lines, replies }: Written, deeds: ContractCalls['deeds'] = {}): Call {

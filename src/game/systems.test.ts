@@ -95,6 +95,8 @@ describe('effects', () => {
     apply(state, { type: 'effect', rock: 0, effect: { crates: { ore: 'ember', n: 3 } } });
     apply(state, { type: 'effect', rock: 0, effect: { crates: { ore: 'ember', n: -4 } } });
     expect(anvil.stores.ember).toBe(3);
+    expect(apply(state, { type: 'effect', rock: 0, effect: { people: -99 } })).toEqual([]);
+    expect(anvil.people).toBe(4);
     apply(state, { type: 'effect', rock: 0, effect: { tank: 'air' } });
     expect(anvil.tanks.air).toBeGreaterThan(state.tick);
   });

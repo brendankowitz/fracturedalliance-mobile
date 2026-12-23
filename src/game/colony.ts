@@ -154,6 +154,7 @@ export function share(state: GameState, colony: Colony): boolean {
 export function affords(state: GameState, colony: Colony, effect: Effect): boolean {
   if ('credits' in effect) return state.credits + effect.credits >= 0;
   if ('crates' in effect) return colony.stores[effect.crates.ore] + effect.crates.n >= 0;
+  if ('people' in effect) return colony.people + effect.people >= 0;
   return true;
 }
 
