@@ -34,8 +34,9 @@ export class Stage {
     return new Stage(app, art);
   }
 
-  onFrame(frame: (dt: number) => void): void {
-    this.#app.ticker.add((ticker) => { frame(Math.min(0.1, ticker.deltaMS / 1000)); });
+  /** Passes on the real seconds since the last frame, however many. Pixi's own delta stops at a tenth of one. */
+  onFrame(frame: (seconds: number) => void): void {
+    this.#app.ticker.add((ticker) => { frame(ticker.elapsedMS / 1000); });
   }
   /** Says when the phone takes the graphics away, and when they are back. Pixi has rebuilt the picture by then. */
   onGraphics(change: (lost: boolean) => void): void {

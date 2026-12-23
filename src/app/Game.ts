@@ -1,7 +1,7 @@
 /** Runs everything outside the interface: which screen is up, what is saved, and what is on the canvas. */
 import { step } from '@game/step';
 import { dayOf, type GameState } from '@game/state';
-import type { ContractId } from '@game/content';
+import { TICKS_PER_SECOND, type ContractId } from '@game/content';
 import { deal, newCharter, newProfile, parseProfile, settle, type Profile, type ProfileStore } from '@progress/profile';
 import type { Stage } from '@render/Stage';
 import { cuesFor, type CueName } from './audio/cues';
@@ -15,6 +15,8 @@ export interface Outcome { readonly contract: ContractId; readonly day: number; 
 
 const freshSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
 const ENDING_SECONDS = 1.8;
+/** The colony behind the title plays at double speed. */
+const DEMO_TICKS = TICKS_PER_SECOND * 2;
 /**
  * A phone on its side. A computer's short window has a fine pointer, and a keyboard only ever takes height
  * from an upright phone, which stays narrower than this.
@@ -39,6 +41,8 @@ export class Game {
   #stage: Stage | null = null;
   #host: HTMLElement | null = null;
   #demo: GameState | null = null;
+  /** Part of a tick owed to the colony behind the title. */
+  #owed = 0;
   #ending = 0;
 
   constructor(store: ProfileStore) {
@@ -73,7 +77,7 @@ export class Game {
       const { Stage: Canvas } = await import('@render/Stage');
       const stage = await Canvas.create(this.#host, (done) => { this.loaded = done; this.#changed(); });
       this.#stage = stage;
-      stage.onFrame((dt) => { this.#frame(dt); });
+      stage.onFrame((seconds) => { this.#frame(seconds); });
       stage.onGraphics((lost) => { this.graphics = lost ? 'lost' : 'back'; this.hold(); this.#changed(); });
       this.title();
     } catch (error) {
@@ -140,8 +144,9 @@ export class Game {
     this.#go('play');
   }
 
-  #frame(dt: number): void {
-    const stage = this.#stage;
+  /** What moves is held to a tenth of a second a frame. What only waits, such as the ending and notes, goes by the clock. */
+  #frame(seconds: number): void {
+    const stage = this.#stage, dt = Math.min(0.1, seconds);
     if (stage === null || this.sideways || this.graphics !== 'fine') return;
     if (stage.flight !== null) {
       const flown = stage.flight.update(dt);
@@ -156,12 +161,12 @@ export class Game {
     }
     const { session } = this;
     if (session !== null) {
-      session.advance(dt);
+      session.advance(seconds);
       stage.board?.draw(session.state, session.look, session.part, dt);
-      if (this.#ending > 0) { this.#ending -= dt; if (this.#ending <= 0) this.#finish(session.state); }
+      if (this.#ending > 0) { this.#ending -= seconds; if (this.#ending <= 0) this.#finish(session.state); }
     } else if (this.#demo !== null) {
-      stage.board?.events(this.#demo, step(this.#demo));
-      stage.board?.draw(this.#demo, { kind: null, cell: null }, 0, dt);
+      for (this.#owed += dt * DEMO_TICKS; this.#owed >= 1; this.#owed -= 1) stage.board?.events(this.#demo, step(this.#demo));
+      stage.board?.draw(this.#demo, { kind: null, cell: null }, this.#owed, dt);
       if (dayOf(this.#demo) > SHOWCASE_DAYS || this.#demo.result !== null) this.#demo = showcase();
     }
   }
