@@ -229,8 +229,8 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
     id: '6', name: 'Crossfire',
     brief: ['By day 150, break one side\'s command, or reach trust 4 with both and make peace.', 'Whoever you refuse will be waiting at Tribunal.'],
     opening: [
-      { id: '6-elder', who: 'elder', when: 'At the start', lines: ['Odo sold the seats that night. He was at a desk, with a cash box, while the ground moved.', 'We have been patient for thirty-one years. That was enough. Stand with us.'], replies: [{ text: 'I have another call, hold on' }] },
-      { id: '6-odo', who: 'odo', when: 'As soon as the Elder\'s call is answered', lines: ['Is that stone on the other line? Do not listen! The Grund had engine four on their land. Their land!', 'I sold seats, yes. It was a ferry office. What did they do? Stand with me, my friend.'], replies: [{ text: 'Both of you, hold on' }] },
+      { id: '6-elder', who: 'elder', when: 'At the start', lines: ['The Hollum ran the only way out that night. There was a price on it. Few of ours could pay.', 'We have been patient for thirty-one years. That was enough. Stand with us.'], replies: [{ text: 'I have another call, hold on' }] },
+      { id: '6-odo', who: 'odo', when: 'As soon as the Elder\'s call is answered', lines: ['Is that stone on the other line? Do not listen! The Grund had engine four on their land. Their land!', 'We ran a ferry office. Ferries cost money! We did not break the sky. Stand with me, my friend.'], replies: [{ text: 'Both of you, hold on' }] },
       {
         id: '6-choose', who: 'marlow', when: 'As soon as Odo\'s call is answered', lines: ['Both lines are flashing, captain. It is rather festive.', 'Pick one, and break the other\'s command by day 150. Or make them like you, both of them, if you can stand it.'],
         replies: [

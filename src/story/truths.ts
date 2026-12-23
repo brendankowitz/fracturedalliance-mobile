@@ -3,10 +3,14 @@
  *
  * 1. Plates 5 and 6 clear four of the five wrong suspects. Two are left: the right one, and the false trail.
  * 2. Both have an odd habit of speech. The right one's habit (`tell.phrase`) is heard again, word for word,
- *    on plates 5 and 6. The false trail's never is, and `falseTrail.innocent` says what it really meant.
+ *    on plate 5 or plate 6 or both, from a voice nobody names. The false trail's never is.
+ *
+ * The false trail looks worse on those plates than the right one does, so a player who goes by looks is fooled.
+ * What it really meant is `falseTrail.innocent`, which is for whoever reads this file: the player hears it in
+ * plate 7 or in `reveal`.
  *
  * So nothing in people.ts, finds.ts or contracts.ts may use a tell's phrase, or a player would be told a lie.
- * "Lovely" is the exception: Marlow says it in every charter, and it counts only when the engineer says it too.
+ * "Lovely" is the exception: Marlow says it in every charter, and it counts only when plate 5 or 6 says it too.
  */
 import type { Call, Talk, TruthId } from './types';
 
@@ -22,11 +26,12 @@ export interface Truth {
   readonly claim: string;
   readonly tell: { readonly phrase: string; readonly calls: readonly Call[] };
   readonly falseTrail: { readonly suspect: TruthId; readonly phrase: string; readonly calls: readonly Call[]; readonly innocent: string };
-  /** Shown by the effect `plateHint`, one at a time. */
-  readonly hints: readonly string[];
+  /** Shown by the effect `plateHint`, one at a time. They describe the night, and never settle anything. After the fourth, it gives 40 credits instead. */
+  readonly hints: readonly [string, string, string, string];
   /** The confession, heard after plate 7 or when the player names the right one. */
   readonly reveal: readonly Talk[];
-  readonly tribunal: { readonly effect: TribunalEffect; readonly note: string; readonly call: Talk };
+  /** `price` is in credits, where the help has to be paid for. */
+  readonly tribunal: { readonly effect: TribunalEffect; readonly note: string; readonly price?: number; readonly call: Talk };
 }
 
 export const TRUTHS: readonly Truth[] = [
@@ -38,8 +43,8 @@ export const TRUTHS: readonly Truth[] = [
       calls: [
         { id: 'engineer-tell-1', who: 'marlow', when: 'Contract 3, day 30 or later', lines: ['One of your pumps is running rough, captain. Third from the left. I can hear it from here.', 'There. Now it is even. Lovely. Even is all one ever wants from a machine.'], replies: [{ text: 'You know pumps?' }] },
         { id: 'engineer-tell-2', who: 'marlow', when: 'Contract 4, day 50 or later', lines: ['If a machine asks you to stop it, captain, do stop it. Do not send a memo.', 'Sorry! Lovely numbers this week. Lovely.'], replies: [{ text: 'Are you all right?' }] },
-        { id: 'engineer-tell-3', who: 'marlow', when: 'Contract 5, day 40 or later', lines: ['I had a proper trade once. Overalls. A desk with a big red handle.', 'Now I have a lovely chair. It goes up and down.'], replies: [{ text: 'What did the handle do?' }] },
-        { id: 'engineer-tell-4', who: 'marlow', when: 'Contract 6, as soon as a rock engine is built', lines: ['Those are your engines? Keep them level. If one pulls wide, shut it down. Do not ask anybody first.', 'I am told they look lovely from the outside.'], replies: [{ text: 'I will keep them level' }] },
+        { id: 'engineer-tell-3', who: 'marlow', when: 'Contract 5, day 40 or later', lines: ['I had a proper trade once, you know. Overalls. A flask.', 'Now I have a lovely chair. It goes up and down.'], replies: [{ text: 'What was the trade?' }] },
+        { id: 'engineer-tell-4', who: 'marlow', when: 'Contract 6, as soon as a rock engine is built', lines: ['Are those your engines? Do keep them level, captain. I like them level.', 'I am told they look lovely from the outside.'], replies: [{ text: 'I will keep them level' }] },
       ],
     },
     falseTrail: {
@@ -51,9 +56,10 @@ export const TRUTHS: readonly Truth[] = [
       ],
     },
     hints: [
-      'A page from the engine desk. In the margin, in small neat letters: "Lovely idea. Will not work."',
-      'A mug from the engine room. It says "Have a lovely shift". Somebody has crossed out "lovely".',
-      'A court receipt from the last night. Under "stamped by", there is nothing at all.',
+      'The engine room rota for the last night. One desk, one name. Tea has been spilled on the name.',
+      'A list of calls to the courthouse. The last one is marked "Ring back". There is no tick beside it.',
+      'A Helion envelope. It was a thick one. It is empty now.',
+      'The plan for the last night, minute by minute. There is no minute marked "Stop".',
     ],
     reveal: [
       { who: 'marlow', lines: ['Yes. That was me. I asked very politely, and they said carry on.', 'The handle was right there, captain. I have had thirty-one years to notice that.'] },
@@ -72,8 +78,8 @@ export const TRUTHS: readonly Truth[] = [
       calls: [
         { id: 'clerk-tell-1', who: 'vex', when: 'Contract 4, with the truce document', lines: ['You have reached the end of page one. Good. Now read page two.', 'I will wait. I will always wait for page two.'], replies: [{ text: 'Reading it' }] },
         { id: 'clerk-tell-2', who: 'vex', when: 'Contract 4, day 70 or later', lines: ['Your last form was in order. I read it twice. Then I had it read to me.', 'Page two was blank. I checked behind it.'], replies: [{ text: 'It was only a receipt' }] },
-        { id: 'clerk-tell-3', who: 'vex', when: 'Contract 5, day 50 or later', lines: ['A young clerk stamped something in front of me today without turning it over.', 'I have sent the clerk home. I have sent myself home. Read page two, captain.'], replies: [{ text: 'What was on it?' }] },
-        { id: 'clerk-tell-4', who: 'vex', when: 'Contract 6, day 40 or later', lines: ['People think a stamp is a small thing. It weighs two hundred grams.', 'You can lift it before you have turned to page two.'], replies: [{ text: 'You sound tired' }] },
+        { id: 'clerk-tell-3', who: 'vex', when: 'Contract 5, day 50 or later', lines: ['A young clerk brought me a form today and said it was only one page.', 'It is never only one page. There was a page two. I made us both read it aloud.'], replies: [{ text: 'What was on it?' }] },
+        { id: 'clerk-tell-4', who: 'vex', when: 'Contract 6, day 40 or later', lines: ['People think a stamp is a small thing. It weighs two hundred grams.', 'I weighed it last night. I was awake.'], replies: [{ text: 'You sound tired' }] },
       ],
     },
     falseTrail: {
@@ -85,9 +91,10 @@ export const TRUTHS: readonly Truth[] = [
       ],
     },
     hints: [
-      'A stamp pad from the old court. Beside it, a note: "Always turn it over. ALWAYS."',
-      'A court form with a perfect stamp on the front. The other side was never unfolded.',
-      'A photograph of the last ship leaving. A large figure with a monocle is standing on the dock, waving.',
+      'A stack of forms from the last night, still tied with string. Nobody came back for them.',
+      'A slip of paper, folded in four. It says "Urgent". So do the forty under it.',
+      'A photograph of the last ship leaving. Everybody is waving. One corner has been cut off.',
+      'A tea bill from the last night. Eleven pots, one table.',
     ],
     reveal: [
       { who: 'vex', lines: ['It was late. It was forty pages. There was a queue.', 'I stamped it. The engineer\'s warning was on page two.'] },
@@ -95,7 +102,7 @@ export const TRUTHS: readonly Truth[] = [
     ],
     tribunal: {
       effect: 'kryll-stand-down', note: 'Vex\'s guard stands down halfway: half the Kryll ships leave the battle.',
-      call: { who: 'vex', lines: ['Guard, this is your magistrate. Lower your weapons and go home.', 'The order is one page long. I have read it. It is correct.'] },
+      call: { who: 'vex', lines: ['Guard, this is your magistrate. The left half of you may go home.', 'The order is one page long. I have read it. The right half is still thinking about it.'] },
     },
   },
   {
@@ -119,17 +126,18 @@ export const TRUTHS: readonly Truth[] = [
       ],
     },
     hints: [
-      'A roll of tickets for the last night. The price goes up every hour, all evening.',
-      'A docker\'s note: "Told the man at the ticket window about the crack. He thanked me, and put his prices up."',
-      'A stone bowl from a Grund hall, full of white pebbles. White was for yes. There is not one black.',
+      'A docker\'s note: "Told somebody about the crack. They said they would pass it on."',
+      'A Grund voting bowl, empty, scrubbed very clean.',
+      'A dock timetable for the last night. Three of the ships have been added in pencil.',
+      'A suitcase, packed for a week. The label says "Just in case".',
     ],
     reveal: [
       { who: 'odo', lines: ['A docker told me about the crack at noon. I thought, somebody will say something.', 'By evening I had sold every seat, and it was a little late for it to be me.'] },
       { who: 'odo', lines: ['They were good seats, my friend. Everyone who bought one lived. I tell myself this.', 'Then I count the ones who could not pay. I am very good at counting.'] },
     ],
     tribunal: {
-      effect: 'hollum-for-hire', note: 'Odo\'s hired raiders change sides for a price: pay, and they fight for you.',
-      call: { who: 'odo', lines: ['My friend, those raiders over you are mine. There. I admitted something. It hurt.', 'They will change sides for a fee. I have already paid half. Do not tell anyone.'] },
+      effect: 'hollum-for-hire', note: 'Odo\'s hired raiders change sides for 300 credits: pay, and they fight for you.', price: 300,
+      call: { who: 'odo', lines: ['My friend, those raiders over you are mine. There. I admitted something. It hurt.', 'They want 300 credits to change sides. I got them down from 600. It is hard, haggling with yourself.'] },
     },
   },
   {
@@ -138,24 +146,25 @@ export const TRUTHS: readonly Truth[] = [
     tell: {
       phrase: 'I counted',
       calls: [
-        { id: 'vote-tell-1', who: 'elder', when: 'Contract 3, day 45 or later', lines: ['We cut the stone. We raised the hall. We held the vote there.', 'I counted.'], replies: [{ text: 'Only you?' }] },
-        { id: 'vote-tell-2', who: 'elder', when: 'Contract 4, day 45 or later', lines: ['We remember every name on Concord. We say them in winter.', 'Do not ask about the vote. I counted it. We did not.'], replies: [{ text: 'I did not ask' }] },
+        { id: 'vote-tell-1', who: 'elder', when: 'Contract 3, day 45 or later', lines: ['We cut the stone. We raised the hall. We held the vote there.', 'I counted.'], replies: [{ text: 'It must have been a fine hall' }] },
+        { id: 'vote-tell-2', who: 'elder', when: 'Contract 4, day 45 or later', lines: ['We remember every name on Concord. We say them in winter.', 'Do not ask about the vote. I counted. That is all there is.'], replies: [{ text: 'I did not ask' }] },
         { id: 'vote-tell-3', who: 'elder', when: 'Contract 5, day 55 or later', lines: ['We do not lie. It is known. We are proud of it.', 'I am proud of other things.'], replies: [{ text: 'Such as?' }] },
-        { id: 'vote-tell-4', who: 'elder', when: 'Contract 6, day 45 or later', lines: ['There were white stones and black stones. I counted them after everyone had gone.', 'I kept the bowl. We do not know I have it.'], replies: [{ text: 'Why keep it?' }] },
+        { id: 'vote-tell-4', who: 'elder', when: 'Contract 6, day 45 or later', lines: ['There were white stones and black stones. It was late. I counted.', 'I still have the bowl. I do not keep fruit in it.'], replies: [{ text: 'What do you keep in it?' }] },
       ],
     },
     falseTrail: {
       suspect: 'family', phrase: 'that name',
-      innocent: 'Your parent carried forty people out on foot that night. Nobody ever thanked them, so nobody can look at you.',
+      innocent: 'Your parent was the pilot. When the wheel died they left it, and carried forty people out. Nobody ever thanked them.',
       calls: [
         { id: 'vote-false-1', who: 'vex', when: 'Contract 4, day 25 or later', lines: ['State your name for the record.', 'I see. That name is known here. The court will take a short recess.'], replies: [{ text: 'Known for what?' }] },
         { id: 'vote-false-2', who: 'odo', when: 'Contract 5, day 65 or later', lines: ['You did not tell me you had that name. I would have charged you less.', 'Never mind why. Some bills nobody sends.'], replies: [{ text: 'Send me the bill' }] },
       ],
     },
     hints: [
-      'A stone bowl from a Grund hall. There are eleven white pebbles in it, and more black ones than you can hold.',
-      'A Grund song about the vote. Every verse says "we", except the last one.',
-      'A thank-you card, never sent. It has forty signatures, and it is addressed to somebody with your name.',
+      'A Grund song about the last day, carved on a wall. The third verse has been chipped off.',
+      'A bag of pebbles, black and white, all mixed up. Nobody could tell you now which were which.',
+      'The pilot\'s coat, still on its hook. It was a cold night to go out without one.',
+      'A note, pushed under a stone door: "Are you certain? Please say if you are not certain."',
     ],
     reveal: [
       { who: 'elder', lines: ['We voted no. I said yes.', 'The others were leaving with us or without us. I would not have my people left behind.'] },
@@ -172,9 +181,9 @@ export const TRUTHS: readonly Truth[] = [
     tell: {
       phrase: 'page forty',
       calls: [
-        { id: 'prospectus-tell-1', who: 'marlow', when: 'Contract 3, before the first rock is scanned', lines: ['The next rock along is mostly verdite, with a bit of nightglass under the hill.', 'Oh, you have not scanned it yet? Do act surprised. It is all on page forty.'], replies: [{ text: 'Page forty of what?' }] },
+        { id: 'prospectus-tell-1', who: 'marlow', when: 'Contract 3, before the first rock is scanned, or on day 10 if nothing has been scanned by then', lines: ['The next rock along is mostly verdite, with a bit of nightglass under the hill.', 'Oh, you have not scanned it yet? Do act surprised. It is all on page forty.'], replies: [{ text: 'Page forty of what?' }] },
         { id: 'prospectus-tell-2', who: 'marlow', when: 'Contract 4, day 55 or later', lines: ['Try a little left of that crater, captain. There is ember there. Always was.', 'I have a book. I am not supposed to have read past page thirty-nine.'], replies: [{ text: 'How old is this book?' }] },
-        { id: 'prospectus-tell-3', who: 'marlow', when: 'Contract 5, day 50 or later', lines: ['Funny thing. The map of the belt in my book is round.', 'One big round thing, with prices on it. That will be page forty. Lovely binding.'], replies: [{ text: 'Marlow, what is the date on it?' }] },
+        { id: 'prospectus-tell-3', who: 'marlow', when: 'Contract 5, day 50 or later', lines: ['Funny thing, captain. The map in my book has no gaps in it. You would think there would be gaps.', 'I expect somebody tidied up page forty. Lovely binding.'], replies: [{ text: 'May I see it?' }] },
         { id: 'prospectus-tell-4', who: 'helion', when: 'Contract 6, day 50 or later', lines: ['A company book has been reported missing. Staff should return it unopened.', 'If it has been opened, staff should not discuss page forty.'], replies: [{ text: 'Never heard of it' }] },
       ],
     },
@@ -187,9 +196,10 @@ export const TRUTHS: readonly Truth[] = [
       ],
     },
     hints: [
-      'A torn price list, a year older than the night Concord broke. "Core, assorted. Buyer collects."',
-      'A Helion memo: "Please stop calling it a disaster in the plan. It has not happened yet."',
-      'An old staff pass for the last night. "Marlow. Temp. Loudspeaker only. Do not touch anything."',
+      'A Helion supper order for the last night. Somebody asked for cake, and candles.',
+      'A microphone on a bent stand. Whoever held it left in a hurry.',
+      'A measuring tape, four thousand miles long. It has been used once.',
+      'An alarm from the engine hall. The card on it says "Out of order". The card is very new.',
     ],
     reveal: [
       { who: 'marlow', lines: ['I looked at the date on the book, captain. Then I looked again.', 'They priced it a whole year before. You do not price the middle of a planet unless you expect to see it.'] },
@@ -208,7 +218,7 @@ export const TRUTHS: readonly Truth[] = [
       calls: [
         { id: 'family-tell-1', who: 'odo', when: 'Contract 3, day 35 or later', lines: ['You fly like somebody. "Steady as soup", they used to say. Then they would spill the soup.', 'What is your family called? ...Ah. No, no. Nothing. Eat something.'], replies: [{ text: 'Who used to say it?' }] },
         { id: 'family-tell-2', who: 'vex', when: 'Contract 4, day 25 or later', lines: ['State your name for the record.', '...The record will leave a space there. There will be no fine today.'], replies: [{ text: 'Is something wrong?' }] },
-        { id: 'family-tell-3', who: 'elder', when: 'Contract 5, day 50 or later', lines: ['We asked your name. We were quiet. That was rude.', 'There was a pilot. "Steady as soup." You have the same hands.'], replies: [{ text: 'I never met them' }] },
+        { id: 'family-tell-3', who: 'elder', when: 'Contract 5, day 50 or later', lines: ['We asked your name. We were quiet. That was rude.', 'Somebody used to say "steady as soup". You hold a cup the same way.'], replies: [{ text: 'Who was it?' }] },
         { id: 'family-tell-4', who: 'marlow', when: 'Contract 6, as soon as a rock engine is built', lines: ['Lovely flying, captain. Steady as soup, as they say.', 'Who says? Oh, nobody. It was in your file. Forget I have a file.'], replies: [{ text: 'You have a file on me?' }] },
       ],
     },
@@ -216,18 +226,20 @@ export const TRUTHS: readonly Truth[] = [
       suspect: 'prospectus', phrase: 'the last captain',
       innocent: 'Marlow reads you the notes of the captain who had the job before you. They quit.',
       calls: [
-        { id: 'family-false-1', who: 'marlow', when: 'Contract 3, before the first rock is scanned', lines: ['There should be nightglass on the far side. Call it a feeling.', 'All right, call it the last captain. They left very tidy notes, and very quickly.'], replies: [{ text: 'Why did they leave?' }] },
+        { id: 'family-false-1', who: 'marlow', when: 'Contract 3, before the first rock is scanned, or on day 10 if nothing has been scanned by then', lines: ['There should be nightglass on the far side. Call it a feeling.', 'All right, call it the last captain. They left very tidy notes, and very quickly.'], replies: [{ text: 'Why did they leave?' }] },
         { id: 'family-false-2', who: 'marlow', when: 'Contract 5, day 60 or later', lines: ['Dig to the left of that crater. You will find ember, a boot and half a sandwich.', 'I do seem to know things, do I not? The last captain was a very careful eater.'], replies: [{ text: 'I found the boot' }] },
       ],
     },
     hints: [
-      'A lunch tin from the pilot\'s cabin. A child has painted it. The name on the lid is yours.',
-      'A postcard: "Tell the little one I will be home by breakfast. Steady as soup."',
-      'A Helion price book for Concord. The page for the core says only: "Ask again when we have a very long ladder."',
+      'A child\'s lunch tin, from the pilot\'s cabin. The name has been scratched off.',
+      'A postcard, never sent. "Home by breakfast. Keep my egg warm."',
+      'A Helion adding machine, jammed. It is still showing a very long number.',
+      'A pair of flying gloves, worn through at the palms.',
     ],
     reveal: [
       { who: 'elder', lines: ['The pilot was your parent. They thought they could hold it.', 'You were asleep below. They would not stop halfway with you there.'] },
       { who: 'marlow', lines: ['Head office hired you for the name, captain. If the plates came out, there would be somebody to point at.', 'I was meant to tell you at the end. I am so sorry. You were never meant to be good at it.'] },
+      { who: 'marlow', lines: ['And the seams I always knew about? I was reading you the last captain\'s notes.', 'You thought I was clever. I had not been thought clever in years. I let it run on.'] },
     ],
     tribunal: {
       effect: 'kryll-let-you-through', note: 'Vex\'s guard lets you through, out of pity.',

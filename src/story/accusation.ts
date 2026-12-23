@@ -2,8 +2,8 @@
 import type { Effect, Talk, TruthId } from './types';
 
 export const OPENING: readonly Talk[] = [
-  { who: 'crew', lines: ['We have cleared the big table and laid the plates out in order. Six of them. Mind your tea.', 'Four names are crossed out. It is one of the two that are left.'] },
-  { who: 'crew', lines: ['Everybody has a habit. Listen for the one the plates say back to you.', 'Get it wrong, and somebody will be hurt. You can also just drink your tea.'] },
+  { who: 'crew', lines: ['We have cleared the big table and laid the plates out in order. Six of them. Mind your tea.', 'Four names are crossed out. You can still say any of the six. It is your table.'] },
+  { who: 'crew', lines: ['Never mind who looks bad. Think how they talk. One of them is on these plates, and forgot to give a name.', 'Get it wrong, and somebody will take it badly. You can also just drink your tea.'] },
 ];
 
 export interface Accusation {

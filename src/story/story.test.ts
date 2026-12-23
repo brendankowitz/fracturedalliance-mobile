@@ -20,6 +20,11 @@ const MENTIONS: Readonly<Record<TruthId, RegExp>> = {
   engineer: /Pell|Marlow/, clerk: /Vex|Magistrate|court/, seller: /Odo|ticket/, vote: /Grund/, prospectus: /Helion|the core/, family: /pilot/i,
 };
 
+/** Anything that would say who is speaking. */
+const NAMES = /Pell|Marlow|engineer|Vex|Magistrate|Odo|my friend|ticket|Grund|Elder|vote|Helion|the core|pilot|cabin|wheel/i;
+/** What each suspect looks like when they are only the false trail. The clipboard is Marlow's, and they mention it. */
+const FALSE_TRAIL_SEEN: Readonly<Record<TruthId, RegExp>> = { ...MENTIONS, engineer: /clipboard/ };
+
 /** Every object in the written content, with where it is. */
 function* objects(value: unknown, path: string): Generator<readonly [string, Readonly<Record<string, unknown>>]> {
   if (typeof value !== 'object' || value === null) return;
@@ -70,27 +75,43 @@ describe('the mystery', () => {
     expect(SUSPECTS.filter((s) => !cleared.includes(s)).sort()).toEqual([truth.id, truth.falseTrail.suspect].sort());
   });
 
-  it.each(TRUTHS)('says on the plate itself why each is cleared, and never mentions the false trail: $id', (truth) => {
-    for (const n of [5, 6] as const) {
-      const plate = EVIDENCE[truth.id][n], recording = plate.lines.join('\n');
-      for (const { suspect } of plate.clears) expect(recording).toMatch(MENTIONS[suspect]);
-      expect(`${recording}\n${plate.after}`).not.toMatch(MENTIONS[truth.falseTrail.suspect]);
+  it.each(TRUTHS)('says on the plate itself why each is cleared: $id', (truth) => {
+    for (const n of [5, 6] as const) for (const { suspect } of EVIDENCE[truth.id][n].clears) expect(EVIDENCE[truth.id][n].lines.join('\n')).toMatch(MENTIONS[suspect]);
+  });
+
+  it.each(TRUTHS)('can be solved by listening, and only by listening: $id', (truth) => {
+    // What a careful player knows: who is left, the odd habit each of them has, and the two plates.
+    const both = [EVIDENCE[truth.id][5], EVIDENCE[truth.id][6]], cleared = both.flatMap((p) => p.clears.map((c) => c.suspect));
+    const habits = [{ suspect: truth.id, ...truth.tell }, truth.falseTrail];
+    for (const habit of habits) expect(habit.calls.filter((c) => said(c.lines).includes(habit.phrase.toLowerCase())).length).toBeGreaterThanOrEqual(2);
+    const lines = both.flatMap((p) => p.lines);
+    const accused = SUSPECTS.filter((s) => !cleared.includes(s))
+      .filter((s) => habits.some((h) => h.suspect === s && said(lines).includes(h.phrase.toLowerCase())));
+    expect(accused).toEqual([truth.id]);
+    // The voice with the habit is never named, by the line or by the words underneath.
+    for (const line of lines) if (line.toLowerCase().includes(truth.tell.phrase.toLowerCase())) expect(line).not.toMatch(NAMES);
+    for (const plate of both) {
+      expect(said(plate.after)).not.toContain(truth.tell.phrase.toLowerCase());
+      // Somebody who goes only by who the plates talk about has not been told which of the two it is.
+      if (MENTIONS[truth.id].test(plate.after)) expect(plate.after).toMatch(MENTIONS[truth.falseTrail.suspect]);
+    }
+    // And the false trail has been seen doing something, or nobody would follow it.
+    expect(lines.some((line) => FALSE_TRAIL_SEEN[truth.falseTrail.suspect].test(line))).toBe(true);
+  });
+
+  it('never says a habit on the wrong plate, or on plates 1 to 4', () => {
+    for (const truth of TRUTHS) {
+      for (const other of TRUTHS) if (other.id !== truth.id) expect(said(EVIDENCE[other.id])).not.toContain(truth.tell.phrase.toLowerCase());
+      for (const phrase of [truth.tell.phrase, truth.falseTrail.phrase]) if (phrase !== 'lovely') expect(said(plates.PLATES)).not.toContain(phrase.toLowerCase());
     }
   });
 
-  it.each(TRUTHS)('can be solved by listening: $id', (truth) => {
-    // What a careful player knows: who is left, the odd habit each of them has, and the two plates.
-    const cleared = ([5, 6] as const).flatMap((n) => EVIDENCE[truth.id][n].clears.map((c) => c.suspect));
-    const habits = [{ suspect: truth.id, ...truth.tell }, truth.falseTrail];
-    for (const habit of habits) expect(habit.calls.filter((c) => said(c.lines).includes(habit.phrase.toLowerCase())).length).toBeGreaterThanOrEqual(2);
-    const recording = said([EVIDENCE[truth.id][5].lines, EVIDENCE[truth.id][6].lines]);
-    const accused = SUSPECTS.filter((s) => !cleared.includes(s))
-      .filter((s) => habits.some((h) => h.suspect === s && recording.includes(h.phrase.toLowerCase())));
-    expect(accused).toEqual([truth.id]);
-  });
-
-  it('never repeats a habit on the plates of another truth', () => {
-    for (const truth of TRUTHS) for (const other of TRUTHS) if (other.id !== truth.id) expect(said(EVIDENCE[other.id])).not.toContain(truth.tell.phrase.toLowerCase());
+  it('keeps each habit to its own calls, and out of the hints', () => {
+    for (const { tell, falseTrail, hints } of TRUTHS) {
+      expect(said(tell.calls)).not.toContain(falseTrail.phrase.toLowerCase());
+      if (tell.phrase !== 'lovely') expect(said(falseTrail.calls)).not.toContain(tell.phrase.toLowerCase());
+      for (const phrase of [tell.phrase, falseTrail.phrase]) expect(said(hints)).not.toContain(phrase.toLowerCase());
+    }
   });
 
   it('keeps every habit out of what is said in all charters, except "lovely"', () => {
@@ -98,11 +119,15 @@ describe('the mystery', () => {
     for (const truth of TRUTHS) for (const phrase of [truth.tell.phrase, truth.falseTrail.phrase]) if (phrase !== 'lovely') expect(always).not.toContain(phrase.toLowerCase());
   });
 
+  it('explains every false trail in the end', () => {
+    for (const truth of TRUTHS) expect(said([WHOLE_NIGHT[truth.id], truth.reveal])).toContain(truth.falseTrail.phrase.toLowerCase());
+  });
+
   it('has a whole night, hints, a confession and an accusation for each', () => {
     for (const truth of TRUTHS) {
       expect(WHOLE_NIGHT[truth.id].lines.length).toBeGreaterThanOrEqual(6);
       expect(said(WHOLE_NIGHT[truth.id])).toContain('kettle');
-      expect(truth.hints.length).toBeGreaterThanOrEqual(3);
+      expect(new Set(truth.hints).size).toBe(4);
       expect(truth.reveal.length).toBeGreaterThan(0);
       expect(accusation.ACCUSATIONS[truth.id].wrong.length).toBeGreaterThan(0);
     }
