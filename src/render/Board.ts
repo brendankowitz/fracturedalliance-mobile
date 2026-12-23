@@ -1,7 +1,7 @@
 /** Draws the rock and everything on and above it. It reads the game's state and never changes it. */
 import { Application, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { CELLS, FLAT, cellAt, ground, type Point } from '@game/board';
-import { effectHere, fits, oreUnder } from '@game/colony';
+import { effectHere, fits } from '@game/colony';
 import { BUILD_TICKS, type Kind } from '@game/content';
 import { ALTITUDE, inPicture, TURRET } from '@game/raid';
 import { finished, type Building, type GameEvent, type GameState, type Ship } from '@game/state';
@@ -295,7 +295,12 @@ export class Board {
         stood.head.position.set(-Math.cos(b.aim) * 3.5 * stood.recoil, -Math.sin(b.aim) * 3.5 * FLAT * stood.recoil);
       }
       if (b.kind === 'shield' && b.on && b.restUntil <= state.tick && Math.random() < dt * 1.6) { const p = this.#top(b.cell); this.#effects.flash(p.x, p.y - 14, 34, 0x59d8ff, 0.5); }
-      if (b.kind === 'mine' && b.on && !state.alert && oreUnder(state, b.cell) !== null) stood.body.y = Math.sin(this.#time * 22 + b.id) * 0.35;
+      // The tower stands still. Only the point of the drill is busy.
+      if (b.kind === 'mine' && b.on && !state.alert && !this.#still) {
+        const pit = inPicture(ground(b.cell), 3);
+        if (Math.random() < dt * 0.7) { this.#effects.ember(pit.x, pit.y, 28, 0xffa844, 1.8); this.#effects.sparks(pit.x, pit.y, 2, 11, 0xffc46a); }
+        if (Math.random() < dt * 0.3) this.#effects.puff(pit.x + 5, pit.y, 13, 1.5);
+      }
     }
   }
 

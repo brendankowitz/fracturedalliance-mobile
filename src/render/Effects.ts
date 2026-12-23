@@ -31,6 +31,12 @@ export class Effects {
     this.#add(s, life, (p) => { s.alpha = 1 - p; });
   }
 
+  /** A light that swells and fades, for work going on. */
+  ember(x: number, y: number, size: number, tint: number, life: number): void {
+    const s = this.#sprite(this.#art.glow, x, y, size, tint);
+    this.#add(s, life, (p) => { s.alpha = 0.5 * Math.sin(p * Math.PI); });
+  }
+
   boom(x: number, y: number, radius: number): void {
     this.flash(x, y, radius * 5, 0xff8a3a, 0.5);
     const fire = this.#sprite(this.#art.boom[0] ?? this.#art.glow, x, y, radius * 3.2, 0xffffff, false);
