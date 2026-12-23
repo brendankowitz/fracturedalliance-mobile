@@ -445,7 +445,7 @@ A game you can start with one tap and finish in 10 to 15 minutes, in the spirit 
 
 That kind of game wears thin when every round asks the same question. So each round here changes the question, not only the map:
 
-- **A twist on the rules.** Every round has a captain, a belt shape and often a local condition, and they pull against each other. A dusty belt with no ice is a different game from an ore rush beside Odo.
+- **A twist on the rules.** Every round has a captain, a belt shape and often a local condition, and they pull against each other. A dusty belt with little ice is a different game from an ore rush beside Odo.
 - **A middle and an end.** Finds and rivals arrive partway through, and a crisis arrives around the tenth hauler. It never becomes only faster.
 - **More than one way to win.** Fill the hauler by mining, by trading, by freight from a second rock, or by taking crates from somebody else.
 - **Something to discover.** Quick games can turn up finds that add to your archive.
