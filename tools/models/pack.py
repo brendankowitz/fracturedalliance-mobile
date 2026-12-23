@@ -121,7 +121,7 @@ for f in sorted(src.iterdir()):
                 img = bloom(img)
             if f.stem.startswith(LARGE):
                 small = {'quality': 80, 'alpha_quality': 80, 'method': 6}
-            if not f.stem.startswith(NOT_PICKED):
+            if not f.stem.startswith(NOT_PICKED) and not (src / f'icon-{f.stem}.png').exists():
                 icon(img).save(dst / f'icon-{f.stem}.webp', quality=88, method=6)
         img.save(dst / (f.stem + '.webp'), **small)
     elif f.suffix == '.jpg':

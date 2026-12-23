@@ -134,16 +134,16 @@ def boulder(loc, s, mat, seed, sub=3, amp=.5):
     return _obj(bm, mat, loc, bevel=0, sharp=50)
 
 ORE = {'selenium': ('#aebfe0', .05), 'asteros': ('#e2520f', .12), 'crystalite': ('#0fae9c', .14), 'quazinc': ('#8a1fc4', .2), 'ice': ('#bfeaff', .1)}
-def seam(ore):
+def seam(ore, scale=3):
     col, g = ORE[ore]; rnd = random.Random(ore); mat = plain(col, .05, .12, Transmission_Weight=.35, IOR=1.5, Coat_Weight=1.0, Emission_Color=_hex(col), Emission_Strength=g); st = stone()
     for _ in range(9): a = rnd.random() * math.tau; boulder((.3 * math.cos(a) * rnd.random() ** .3, .3 * math.sin(a) * rnd.random() ** .3, .02), .07 + rnd.random() * .07, st, rnd.random() * 99)
     for k in range(17):
         a = rnd.random() * math.tau; r = .3 * rnd.random(); s = (.055 + rnd.random() * .035) * (1.25 - r * 2); h = (.5 - r) * rnd.uniform(.8, 1.35)
         lathe([(s * .8, -.05), (s, h * .68), (s * .15, h), (0, h * 1.01)], (r * math.cos(a), r * math.sin(a), 0), mat, 6, (-math.sin(a) * r * 1.6, math.cos(a) * r * 1.6, a), sharp=8, bevel=.004)
-    stage(80, 80, 40, 52, samples=128, exposure=.35)
+    stage(80, 80, 40, 52, scale=scale, samples=int(os.environ.get('SPP', 128)), exposure=.35)
 
 def pebble(k):
-    col = {'wild': '#a8957a', 'ally': '#4f9a86', 'kryll': '#b8404f', 'motkaj': '#c77f2e'}[k]; m = stone(col, '#3b302c', col, 2.6); boulder((0, 0, 0), .52, m, len(k) * 3.3, 6, .26); stage(80, 80, 40, 40, samples=96, ground=False, exposure=.4)
+    col = {'wild': '#a8957a', 'ally': '#4f9a86', 'kryll': '#b8404f', 'motkaj': '#c77f2e'}[k]; m = stone(col, '#3b302c', col, 2.6); boulder((0, 0, 0), .52, m, len(k) * 3.3, 6, .26); stage(80, 80, 40, 40, samples=int(os.environ.get('SPP', 96)), ground=False, exposure=.4)
 
 def crater():
     """A fresh hole, still hot. Its edge fades out, so it can be laid on any rock's ground."""

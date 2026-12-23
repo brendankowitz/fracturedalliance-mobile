@@ -1,6 +1,6 @@
 """Palette icons for things that are not built on the board. Same view and light as the buildings."""
 from ships import *
-from maprocks import boulder, shards, gem, stone
+from maprocks import boulder, shards, gem, stone, seam
 import hulls
 
 def scan():
@@ -31,6 +31,8 @@ def comms():
 def freighter(): hulls.freighter()
 
 def setup(name):
-    q = int(os.environ.get('SPP', 128)); kind = name.removeprefix('icon-'); globals()[kind]()
+    q = int(os.environ.get('SPP', 128)); kind = name.removeprefix('icon-')
+    if kind.startswith('seam-'): return seam(kind[5:], 6)  # the sprite is too small to fill a button
+    globals()[kind]()
     if kind in ('fleet', 'freighter'): return stage(200, 170, 100, 90, samples=q, ground=False, px=PX * 1.15, azim=62, exposure=.35)
     stage(104, 128, 52, 94, samples=q, ground=False, exposure=.35)  # no shadow: the button would cut it
