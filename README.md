@@ -1,51 +1,113 @@
-# Fractured Alliance Mobile
+<div align="center">
 
-A portrait, touch-first asteroid colony game for phones. Dig in, trade, talk, build a fleet, rain missiles on your rivals, or bolt engines to your rock and ram them.
+# Fractured Alliance
 
-**Status: playable.** The first two contracts are in: the opening flight, building, people, trade and raids. The other five, the open belt and fleets are designed but not built.
+**Run a mining colony on an asteroid, in the wreck of a broken world.**
+Dig, trade, keep everyone breathing, and keep the roof on when the Kryll come.
 
-```sh
-npm install
-npm run dev        # play it, also from a phone on the same network
-npm run verify     # lint, types, tests and build
-npm run test:e2e   # plays it in a phone-sized browser
-```
+[**▶ Play it**](https://brendankowitz.github.io/fracturedalliance-mobile/) · TypeScript · React · PixiJS
+
+</div>
+
+---
+
+<div align="center">
+<img src="docs/screenshots/title.jpg" width="24%" alt="The title: a busy colony on an asteroid, with a cargo hauler docked above it" />
+<img src="docs/screenshots/build.jpg" width="24%" alt="Placing a habitat: every spot it could stand on is outlined in gold" />
+<img src="docs/screenshots/raid.jpg" width="24%" alt="A raid: red Kryll ships dive at the colony while the turrets and the scout ship fire back" />
+<img src="docs/screenshots/trade.jpg" width="24%" alt="Trading: ember crates stream up into the hauler, with prices and stock for four ores below" />
+</div>
+
+---
+
+## The game
+
+You are the newest captain of Helion, the last big company still working the belt. You get a rock called
+Anvil, a battered scout called *Late Fee*, 1,000 credits and three licences. It is played upright, on a
+phone, with one thumb.
+
+**Where you build is the puzzle.** Mines stand on ore, waterworks on ice. A refinery doubles the two
+mines it touches, but nobody sleeps well beside one. Tap a building and the ground it can use lights up.
+
+**A colony is as big as its smallest need.** People want housing, air, water and power. Leave room to
+spare and they pay double rent. Run short of air or water and they leave on the next hauler.
+
+**The hauler comes every 12 days.** Hold an ore to stream crates into its hold. Prices drift, and every
+crate you sell pushes its price down, so it pays to wait, and to sell a mix. Waiting needs vaults, and raiders love vaults.
+
+**Red alert doubles your guns and stops your mines.** Hide behind it for too long and you miss the deadline.
+
+<div align="center">
+<img src="docs/screenshots/flight.jpg" width="24%" alt="The opening: steering the asteroid through beacons with three engines burning underneath" />
+<img src="docs/screenshots/call.jpg" width="24%" alt="A call from Magistrate Vex, a red crab in a collar, who says your existence was not applied for" />
+<img src="docs/screenshots/alert.jpg" width="24%" alt="Red alert: the edges glow red, turrets fire twice as fast and the mines have stopped" />
+<img src="docs/screenshots/plate.jpg" width="24%" alt="Contract complete, and a scorched plate from an old flight recorder with a few words on it" />
+</div>
+
+And every contract turns up a **plate**: a few seconds from the last night of the planet this belt used to be.
+
+## How far along it is
+
+| | |
+|---|---|
+| **1. First rock** | Playable. Fly the rock in, build a colony and ship 240 crates |
+| **2. Company** | Playable. The same, with three raids on the way |
+| **Open belt** | In the works. A quick game with a belt of the day |
+| **Contracts 3 to 7** | In the works. More rocks, rivals to talk to, fleets, missiles, ramming, and who broke the world |
+
+The whole design is in [`docs/functional-design.md`](docs/functional-design.md).
+
+## Running it
 
 Needs Node 22.12 or later.
 
+```bash
+npm ci
+npm run dev          # play it, also from a phone on the same network
+npm run verify       # lint, types, unit tests and the production build
+npm run test:e2e     # plays the built game in Chromium and WebKit
+npm run screenshots  # takes the pictures on this page again
+```
+
+## How it is built
+
+**The simulation is pure TypeScript.** It runs at a fixed 30 steps a second from a seed, with no browser,
+no clock and no `Math.random`, and lint stops anyone adding them. The same seed and the same taps give the same game.
+
+**React stops at the canvas.** PixiJS draws the rock and everything on it. React draws the panels.
+
+**Every picture is ours, and made in code.** Buildings, ships, rocks and faces are modelled in Python and
+rendered with Blender. Ships and turrets are rendered at 24 headings under one light, so they always face what they are doing.
+
+**So is every sound.** Web Audio makes them as they play.
+
+**Balance is played, not guessed.** A scripted player runs whole contracts on six rocks. Only building
+mines loses. Growing a colony wins. In contract 2, a colony without turrets loses every time.
+
 | Where | What |
 |---|---|
-| [`docs/functional-design.md`](docs/functional-design.md) | The story, the stages, how it plays and the exact rules |
-| [`docs/technical.md`](docs/technical.md) | What we learned from the desktop version, how the art is made, and the stack |
-| [`src`](src) | The game |
-| [`tools/models`](tools/models) | Every model in the game, written in Python and rendered with Blender |
-| [`design/art`](design/art) | The rendered sprites |
-| [`design/prototype`](design/prototype) | Ten screens. The colony and the missile barrage can be played |
+| [`src/game`](src/game) | The simulation. Every cost and date is in `content.ts` |
+| [`src/render`](src/render) | What is on the canvas |
+| [`src/app`](src/app) | Panels, screens, story and sound |
+| [`src/progress`](src/progress) | Licences, plates and saves |
+| [`tools/models`](tools/models) | Every model in the game |
+| [`design/art`](design/art) | The rendered pictures |
+| [`docs/technical.md`](docs/technical.md) | More on all of this |
 
-## Rendering the art
+### Rendering the art
 
-You only need this to change a model.
+Only needed to change a model.
 
-```sh
+```bash
 python3.13 -m venv .venv && .venv/bin/pip install bpy numpy pillow
 tools/models/bake-all.sh "$PWD/.venv/bin/python" "$PWD/bake"
 .venv/bin/python tools/models/pack.py bake design/art
 ```
 
-## Building the screens
+### Putting it online
 
-```sh
-python3 design/prototype/build.py out design/art
-```
-
-This writes the screens as a Claude Design canvas.
+Every push to `main` is tested, built and put on GitHub Pages by `.github/workflows/deploy-pages.yml`.
 
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
-
-The functional design also builds into an illustrated page (`pip install markdown` first):
-
-```
-python3 docs/page/build.py out-page docs/page/hero.jpg
-```

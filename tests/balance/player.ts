@@ -23,11 +23,11 @@ function worth(state: GameState, kind: Kind, cell: number): number {
 
 export interface Played { readonly state: GameState; readonly day: number; readonly hits: number }
 
-/** Plays to the end. `pause` is how many days the player takes to notice that something can be built. */
-export function play(state: GameState, list: readonly Kind[], pause = 0.5, alert = true): Played {
+/** Plays to the end, or to a tick. `pause` is how many days the player takes to notice that something can be built. */
+export function play(state: GameState, list: readonly Kind[], pause = 0.5, alert = true, until = Infinity): Played {
   const queue = [...list];
   let hits = 0, ready = 0;
-  while (state.result === null) {
+  while (state.result === null && state.tick < until) {
     for (const event of step(state)) if (event.type === 'hit') hits += 1;
     if (state.tick % 15 !== 0) continue;
     if (hauler(state).docked) for (const ore of ORES) apply(state, { type: 'load', ore, crates: 5 });
