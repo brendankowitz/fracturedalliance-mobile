@@ -3,7 +3,9 @@ import pathlib, shutil, sys
 import numpy as np
 from PIL import Image, ImageFilter
 
-EFFECTS = {'boom', 'smoke', 'flame'}
+EFFECTS = {'boom', 'smoke', 'flame', 'trail', 'fire'}
+# Px in the file for each board px. The larger ships are drawn smaller on the phone, and a sheet must stay under 400 kB.
+DENSITY = {'turn-fighter': 2, 'turn-odo': 2, 'turn-bastion': 1.7, 'turn-freighter': 1.7, 'turn-grund': 1.7, 'turn-contempt': 1.6, 'turn-helion': 2}
 
 
 def clean(img):
@@ -56,20 +58,27 @@ def turning(sheet, cols=6, rows=4, density=2.2):
     return out
 
 
-NOT_PICKED = ('turret_base', 'home', 'rival', 'pebble', 'kryll', 'motkaj', 'brakkat', 'bell', 'scaffold', 'command')
+NOT_PICKED = ('turret_base', 'home', 'rival', 'pebble', 'kryll', 'motkaj', 'brakkat', 'bell', 'scaffold', 'command', 'captain', 'map', 'tribunal', 'crater')
+UNLIT = ('home', 'rival', 'kryll', 'motkaj', 'brakkat')  # packed before lamps had halos
 
 for f in sorted(src.iterdir()):
     if f.suffix == '.png':
-        img = Image.open(f).convert('RGBA')
+        img, small = Image.open(f).convert('RGBA'), {'quality': 88, 'method': 6}
         if f.stem.startswith('turn-'):
-            img = turning(img)
+            img = turning(img, density=DENSITY.get(f.stem, 2.2))
+            if f.stem in DENSITY:
+                small = {'quality': 82, 'alpha_quality': 85, 'method': 6}
+        elif f.stem.startswith('find-'):
+            img, small = img.convert('RGB'), {'quality': 84, 'method': 6}
+        elif f.stem.startswith('icon-'):
+            img = icon(bloom(clean(img)))
         elif f.stem not in EFFECTS:
             img = clean(img)
-            if f.stem not in ('home', 'rival', 'kryll', 'motkaj', 'brakkat'):
+            if f.stem not in UNLIT:
                 img = bloom(img)
             if not f.stem.startswith(NOT_PICKED):
                 icon(img).save(dst / f'icon-{f.stem}.webp', quality=88, method=6)
-        img.save(dst / (f.stem + '.webp'), quality=88, method=6)
+        img.save(dst / (f.stem + '.webp'), **small)
     elif f.suffix == '.jpg':
         shutil.copy(f, dst)
 print(len(list(dst.iterdir())), 'files,', sum(f.stat().st_size for f in dst.iterdir()) // 1024, 'kB')
