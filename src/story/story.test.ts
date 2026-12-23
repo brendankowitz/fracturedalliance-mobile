@@ -1,0 +1,219 @@
+import { describe, expect, it } from 'vitest';
+import * as accusation from './accusation';
+import * as captains from './captains';
+import * as contracts from './contracts';
+import * as crises from './crises';
+import * as endings from './endings';
+import * as finds from './finds';
+import * as people from './people';
+import * as plates from './plates';
+import * as truths from './truths';
+import type { Effect, TruthId } from './types';
+
+const { FINDS } = finds, { PEOPLE } = people, { EVIDENCE, WHOLE_NIGHT } = plates, { TRUTHS } = truths;
+const EVERYTHING = { accusation, captains, contracts, crises, endings, finds, people, plates, truths };
+const SPEAKERS = ['marlow', 'vex', 'odo', 'elder', 'crew', 'helion'];
+const ART = ['find-ferry', 'find-playground', 'find-hum', 'find-garden', 'find-vault', 'find-signal', 'find-wreck', 'find-cache', 'find-stranger', 'find-ruin'];
+const SUSPECTS: readonly TruthId[] = ['engineer', 'clerk', 'seller', 'vote', 'prospectus', 'family'];
+/** How a plate has to refer to each suspect, so that what it says about them can be followed. */
+const MENTIONS: Readonly<Record<TruthId, RegExp>> = {
+  engineer: /Pell|Marlow/, clerk: /Vex|Magistrate|court/, seller: /Odo|ticket/, vote: /Grund/, prospectus: /Helion|the core/, family: /pilot/i,
+};
+
+/** Every object in the written content, with where it is. */
+function* objects(value: unknown, path: string): Generator<readonly [string, Readonly<Record<string, unknown>>]> {
+  if (typeof value !== 'object' || value === null) return;
+  yield [path, value as Readonly<Record<string, unknown>>];
+  for (const [key, inner] of Object.entries(value)) yield* objects(inner, `${path}.${key}`);
+}
+const texts = (value: unknown, path = ''): (readonly [string, string])[] =>
+  [...objects(value, path)].flatMap(([at, object]) => Object.entries(object).flatMap(([key, inner]) => (typeof inner === 'string' ? [[`${at}.${key}`, inner] as const] : [])));
+const said = (value: unknown): string => texts(value).map(([, text]) => text).join('\n').toLowerCase();
+
+/** An effect as an amount of one thing, so that a gain is above nought and a cost is below it. */
+function weigh(effect: Effect): readonly [string, number] {
+  if ('credits' in effect) return ['credits', effect.credits];
+  if ('crates' in effect) return [effect.crates.ore, effect.crates.n];
+  if ('people' in effect) return ['people', effect.people];
+  if ('trust' in effect) return [effect.trust.who, effect.trust.n];
+  if ('tank' in effect) return [`${effect.tank} tank`, 1];
+  if ('ship' in effect) return [effect.ship, 1];
+  if ('scan' in effect) return ['scan', effect.scan];
+  if ('hurt' in effect) return ['hurt', -effect.hurt];
+  if ('raid' in effect) return ['raid', -effect.raid.ships];
+  if ('rich' in effect) return ['rich', 1];
+  if ('plateHint' in effect) return ['plateHint', 1];
+  return ['unlock', 1];
+}
+/** Words the player must see before paying this cost. */
+function owns(effect: Effect, likely: string): boolean {
+  const [what, amount] = weigh(effect), n = String(Math.abs(amount));
+  if (amount >= 0) return true;
+  const word = { credits: 'credits?', people: '(people|person)', hurt: 'buildings? (is|are) damaged', raid: 'raid of' }[what];
+  if (what === 'raid') return new RegExp(`raid of ${n}\\b`).test(likely);
+  if (word !== undefined) return new RegExp(`\\b${n} ${word}`).test(likely);
+  const name = { kryll: 'Vex', hollum: 'Odo', grund: 'the Elder' }[what];
+  if (name !== undefined) return likely.includes(`${n} trust with ${name}`) || new RegExp(`${n} trust with .*${name}`).test(likely);
+  return likely.includes(`${n} ${what}`);
+}
+
+describe('the mystery', () => {
+  it('has each truth once, and each suspect as a false trail once', () => {
+    expect(TRUTHS.map((t) => t.id)).toEqual(SUSPECTS);
+    expect(TRUTHS.map((t) => t.falseTrail.suspect).sort()).toEqual([...SUSPECTS].sort());
+  });
+
+  it.each(TRUTHS)('clears two wrong suspects on plate 5 and two more on plate 6: $id', (truth) => {
+    const cleared = ([5, 6] as const).flatMap((n) => EVIDENCE[truth.id][n].clears.map((c) => c.suspect));
+    expect(new Set(cleared).size).toBe(4);
+    expect(cleared).not.toContain(truth.id);
+    expect(SUSPECTS.filter((s) => !cleared.includes(s)).sort()).toEqual([truth.id, truth.falseTrail.suspect].sort());
+  });
+
+  it.each(TRUTHS)('says on the plate itself why each is cleared, and never mentions the false trail: $id', (truth) => {
+    for (const n of [5, 6] as const) {
+      const plate = EVIDENCE[truth.id][n], recording = plate.lines.join('\n');
+      for (const { suspect } of plate.clears) expect(recording).toMatch(MENTIONS[suspect]);
+      expect(`${recording}\n${plate.after}`).not.toMatch(MENTIONS[truth.falseTrail.suspect]);
+    }
+  });
+
+  it.each(TRUTHS)('can be solved by listening: $id', (truth) => {
+    // What a careful player knows: who is left, the odd habit each of them has, and the two plates.
+    const cleared = ([5, 6] as const).flatMap((n) => EVIDENCE[truth.id][n].clears.map((c) => c.suspect));
+    const habits = [{ suspect: truth.id, ...truth.tell }, truth.falseTrail];
+    for (const habit of habits) expect(habit.calls.filter((c) => said(c.lines).includes(habit.phrase.toLowerCase())).length).toBeGreaterThanOrEqual(2);
+    const recording = said([EVIDENCE[truth.id][5].lines, EVIDENCE[truth.id][6].lines]);
+    const accused = SUSPECTS.filter((s) => !cleared.includes(s))
+      .filter((s) => habits.some((h) => h.suspect === s && recording.includes(h.phrase.toLowerCase())));
+    expect(accused).toEqual([truth.id]);
+  });
+
+  it('never repeats a habit on the plates of another truth', () => {
+    for (const truth of TRUTHS) for (const other of TRUTHS) if (other.id !== truth.id) expect(said(EVIDENCE[other.id])).not.toContain(truth.tell.phrase.toLowerCase());
+  });
+
+  it('keeps every habit out of what is said in all charters, except "lovely"', () => {
+    const always = said({ finds, people, contracts, captains, crises });
+    for (const truth of TRUTHS) for (const phrase of [truth.tell.phrase, truth.falseTrail.phrase]) if (phrase !== 'lovely') expect(always).not.toContain(phrase.toLowerCase());
+  });
+
+  it('has a whole night, hints, a confession and an accusation for each', () => {
+    for (const truth of TRUTHS) {
+      expect(WHOLE_NIGHT[truth.id].lines.length).toBeGreaterThanOrEqual(6);
+      expect(said(WHOLE_NIGHT[truth.id])).toContain('kettle');
+      expect(truth.hints.length).toBeGreaterThanOrEqual(3);
+      expect(truth.reveal.length).toBeGreaterThan(0);
+      expect(accusation.ACCUSATIONS[truth.id].wrong.length).toBeGreaterThan(0);
+    }
+    expect(new Set(TRUTHS.map((t) => t.tribunal.effect)).size).toBe(6);
+  });
+});
+
+describe('finds', () => {
+  const byId = new Map(FINDS.map((f) => [f.id, f]));
+
+  it('has at least 40 that can turn up by themselves, using all ten pictures', () => {
+    expect(byId.size).toBe(FINDS.length);
+    expect(FINDS.filter((f) => f.startable).length).toBeGreaterThanOrEqual(40);
+    expect([...new Set(FINDS.map((f) => f.art))].sort()).toEqual([...ART].sort());
+  });
+
+  it('follows every chain to an end, with no missing step and no loop', () => {
+    const reached = new Set<string>();
+    const follow = (id: string, before: readonly string[]): void => {
+      expect(before).not.toContain(id);
+      const find = byId.get(id);
+      if (find === undefined) throw new Error(`${before.at(-1) ?? 'start'} leads to ${id}, which does not exist`);
+      reached.add(id);
+      expect(find.choices.length).toBeGreaterThanOrEqual(2);
+      if (before.length > 0) expect(find.startable).toBe(false);
+      for (const { next } of find.choices) if (next !== undefined) {
+        expect(next.days).toBeGreaterThan(0);
+        if (find.quick) expect(byId.get(next.find)?.quick).toBe(true);
+        follow(next.find, [...before, id]);
+      }
+    };
+    for (const find of FINDS) if (find.startable) follow(find.id, []);
+    expect(FINDS.filter((f) => !reached.has(f.id))).toEqual([]);
+  });
+
+  it('gives no hints about the truth in a quick game, which has none', () => {
+    for (const find of FINDS) if (find.quick) for (const choice of find.choices) expect(choice.effects.some((e) => 'plateHint' in e)).toBe(false);
+  });
+
+  it('never offers a choice that is better than another in every way', () => {
+    for (const find of FINDS) {
+      const amounts = find.choices.map((choice) => {
+        const total = new Map<string, number>(choice.next === undefined ? [] : [[choice.next.find, 1]]);
+        for (const effect of choice.effects) { const [what, n] = weigh(effect); total.set(what, (total.get(what) ?? 0) + n); }
+        return total;
+      });
+      for (const [i, a] of amounts.entries()) for (const [j, b] of amounts.entries()) {
+        if (i === j) continue;
+        const worse = [...new Set([...a.keys(), ...b.keys()])].some((k) => (a.get(k) ?? 0) < (b.get(k) ?? 0));
+        expect(worse, `${find.id}: "${find.choices[i]?.text ?? ''}" beats "${find.choices[j]?.text ?? ''}"`).toBe(true);
+      }
+    }
+  });
+});
+
+describe('people', () => {
+  it('has at least three ways to say everything', () => {
+    for (const person of Object.values(PEOPLE)) {
+      for (const [situation, variants] of Object.entries(person.says)) {
+        expect(variants.length, situation).toBeGreaterThanOrEqual(3);
+        expect(new Set(variants.map((v) => v.join())).size).toBe(variants.length);
+      }
+      expect(person.demands.length).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('makes each demand from Vex cost more than the last, and moves trust by one', () => {
+    const price = { greyline: 9, credits: 1, hurt: 90 } as const;
+    const costs = PEOPLE.kryll.demands.map((d) => (d.meet.effects ?? []).map(weigh).reduce((sum, [what, n]) => sum - (what in price ? price[what as keyof typeof price] * n : 0), 0));
+    expect(costs.length).toBeGreaterThanOrEqual(6);
+    expect(costs).toEqual([...costs].sort((a, b) => a - b));
+    expect(new Set(costs).size).toBe(costs.length);
+    for (const [who, person] of Object.entries(PEOPLE)) for (const demand of person.demands) {
+      expect(demand.meet.effects).toContainEqual({ trust: { who, n: 1 } });
+      expect(demand.refuse.effects).toContainEqual({ trust: { who, n: -1 } });
+    }
+  });
+});
+
+describe('everything written', () => {
+  it('fits on a phone', () => {
+    for (const [at, text] of texts(EVERYTHING, 'story')) expect(text.length, `${at}: ${text}`).toBeLessThanOrEqual(140);
+    for (const [at, object] of objects(EVERYTHING, 'story')) if ('who' in object && Array.isArray(object['lines'])) {
+      expect(object['lines'].length, at).toBeGreaterThanOrEqual(1);
+      expect(object['lines'].length, at).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('is said only by people we have', () => {
+    for (const [at, object] of objects(EVERYTHING, 'story')) {
+      if ('lines' in object && 'who' in object) expect(SPEAKERS, at).toContain(object['who']);
+      if ('speaker' in object) expect(SPEAKERS, at).toContain(object['speaker']);
+    }
+  });
+
+  it('gives every call and demand its own id, and every call a reply', () => {
+    const calls = [...objects({ truths, contracts, people }, 'story')].map(([, object]) => object).filter((object) => 'lines' in object && 'id' in object);
+    expect(calls.length).toBeGreaterThan(80);
+    expect(new Set(calls.map((c) => c['id'])).size).toBe(calls.length);
+    for (const call of calls) if ('when' in call) expect(call['replies'], String(call['id'])).not.toHaveLength(0);
+  });
+
+  it('names every cost before it is paid', () => {
+    for (const [at, object] of objects(EVERYTHING, 'story')) for (const key of ['effects', 'cost']) {
+      if (!Array.isArray(object[key])) continue;
+      const likely = typeof object['likely'] === 'string' ? object['likely'] : '';
+      for (const effect of object[key] as readonly Effect[]) expect(owns(effect, likely), `${at}: "${likely}" hides ${JSON.stringify(effect)}`).toBe(true);
+    }
+  });
+
+  it('never says "publish" or "unlock"', () => {
+    for (const [at, text] of texts(EVERYTHING, 'story')) expect(text, at).not.toMatch(/publish|unlock/i);
+  });
+});
