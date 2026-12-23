@@ -112,3 +112,19 @@ export function Sideways(): ReactElement {
     </div>
   );
 }
+
+export function GraphicsLost({ game }: { readonly game: Game }): ReactElement {
+  const back = game.graphics === 'back';
+  return (
+    <div className="over solid notice" role="alertdialog" aria-modal="true" aria-label="The picture went out">
+      <div className="metal sheet">
+        <div className="led center" role="status">
+          <h2 className={back ? 'green' : ''}>{back ? 'The picture is back' : 'The picture went out'}</h2>
+          <p>{back ? 'The game was paused and saved.' : 'Your phone has taken its graphics back for now. The game is paused and saved.'}</p>
+        </div>
+        <button type="button" className="go whole" disabled={!back} onClick={() => { game.carryOn(); }}>{back ? 'Carry on' : 'Waiting for the picture'}</button>
+        <button type="button" className="go dim whole" onClick={() => { location.reload(); }}>Reload the game</button>
+      </div>
+    </div>
+  );
+}

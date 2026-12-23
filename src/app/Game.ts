@@ -30,6 +30,8 @@ export class Game {
   session: Session | null = null;
   outcome: Outcome | null = null;
   sideways = false;
+  /** Whether the phone has taken its graphics away, or has given them back and the player has yet to go on. */
+  graphics: 'fine' | 'lost' | 'back' = 'fine';
   version = 0;
   readonly #store: ProfileStore;
   readonly #sound = new SoundEngine();
@@ -72,6 +74,7 @@ export class Game {
       const stage = await Canvas.create(this.#host, (done) => { this.loaded = done; this.#changed(); });
       this.#stage = stage;
       stage.onFrame((dt) => { this.#frame(dt); });
+      stage.onGraphics((lost) => { this.graphics = lost ? 'lost' : 'back'; this.hold(); this.#changed(); });
       this.title();
     } catch (error) {
       console.error(error);
@@ -97,6 +100,7 @@ export class Game {
     if (this.session !== null && this.session.state.result === null) this.session.setSpeed(0);
     this.#save();
   }
+  carryOn(): void { this.graphics = 'fine'; this.#changed(); }
   #leave(): void { this.hold(); this.#sound.suspend(); }
   /** Forgets everything. Letting go of the contract stops it from being saved again on the way out. */
   clear(): void {
@@ -138,7 +142,7 @@ export class Game {
 
   #frame(dt: number): void {
     const stage = this.#stage;
-    if (stage === null || this.sideways) return;
+    if (stage === null || this.sideways || this.graphics !== 'fine') return;
     if (stage.flight !== null) {
       const flown = stage.flight.update(dt);
       if (flown.passed || flown.missed) {

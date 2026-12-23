@@ -133,3 +133,28 @@ test('a short, wide window on a computer is left alone', async ({ browser }) => 
   await expect(page.getByText('Turn your phone upright')).toHaveCount(0);
   await context.close();
 });
+
+test('losing the graphics pauses and saves, and the game goes on when they return', async ({ page }) => {
+  const errors = await open(page, later(10)), play = page.getByTestId('play');
+  await page.getByTestId('start').tap();
+  await page.getByRole('button', { name: 'Go' }).tap();
+  await expect(play).not.toHaveAttribute('data-tick', '10');
+  await page.getByTestId('board').locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+    const lose = canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context');
+    lose?.loseContext();
+    addEventListener('restore-graphics', () => { lose?.restoreContext(); });
+  });
+  await expect(page.getByText('The picture went out')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reload the game' })).toBeEnabled();
+  const tick = await play.getAttribute('data-tick') ?? '';
+  expect(await page.evaluate((key) => (JSON.parse(localStorage.getItem(key) ?? '{}') as Profile).run?.tick, KEY)).toBe(Number(tick));
+  await page.waitForTimeout(500);
+  await expect(play).toHaveAttribute('data-tick', tick);
+
+  await page.evaluate(() => { dispatchEvent(new Event('restore-graphics')); });
+  await page.getByRole('button', { name: 'Carry on' }).tap();
+  await expect(page.getByTestId('note')).toContainText('Paused');
+  await page.getByRole('button', { name: 'Go' }).tap();
+  await expect(play).not.toHaveAttribute('data-tick', tick);
+  expect(errors).toEqual([]);
+});

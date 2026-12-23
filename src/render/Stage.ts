@@ -37,6 +37,11 @@ export class Stage {
   onFrame(frame: (dt: number) => void): void {
     this.#app.ticker.add((ticker) => { frame(Math.min(0.1, ticker.deltaMS / 1000)); });
   }
+  /** Says when the phone takes the graphics away, and when they are back. Pixi has rebuilt the picture by then. */
+  onGraphics(change: (lost: boolean) => void): void {
+    this.#app.canvas.addEventListener('webglcontextlost', () => { change(true); });
+    this.#app.canvas.addEventListener('webglcontextrestored', () => { change(false); });
+  }
   showBoard(): Board {
     this.clear();
     this.board = new Board(this.#app, this.#art);
