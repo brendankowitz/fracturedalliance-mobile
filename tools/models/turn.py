@@ -21,6 +21,9 @@ SHIPS = {'scout': (ships.scout, 64, 180, 1), 'fighter': (ships.fighter, 92, 180,
 MISSILES = ('blast', 'scatter', 'burner', 'breaker', 'decoy')
 
 
+def iron(): return forge.paint('#3a4252', .25, .68, .3, '#8b93a0')  # fins in flight: bright steel flashes white at some headings
+
+
 def rig():
     """Hangs every mesh in the scene on one handle."""
     handle = bpy.data.objects.new('handle', None)
@@ -51,7 +54,7 @@ def turn(out, name):
     forge.reset()
     spp = int(os.environ.get('SPP', 40))
     if name in MISSILES:
-        getattr(ships, name)()
+        getattr(ships, name)(*[iron] * (name in ('scatter', 'breaker')))
         forge.ball(.085, (0, 0, -.045), forge.lamp('#ffb060', 5), (1, 1, .55), 20)  # burning
         handle = rig()
         for o in handle.children:

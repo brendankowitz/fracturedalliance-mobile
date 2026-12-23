@@ -3,7 +3,7 @@
 The ground is one piece that runs out past the frame. pack.py lays the finished scene over one of the skies.
 """
 from maprocks import *
-from captains import leaf, weave, cloth
+from captains import leaf, cloth
 from forge import _hex, _mix, _ramp, _noise, _new, _obj
 import ships
 
@@ -215,7 +215,11 @@ def cache():
         G.append(row)
     for u, v in zip(G, G[1:]):
         for j in range(B): bm.faces.new((u[j], u[j + 1], v[j + 1], v[j]))
-    tarp = _obj(bm, weave('#5d6a4a', '#6d7a52', 26), bevel=0, sharp=80); k = tarp.modifiers.new('s', 'SOLIDIFY'); k.thickness = .02
+    tarp = _obj(bm, plain('#5f6d4a', 0, .62, Sheen_Weight=.35), bevel=0, sharp=80); k = tarp.modifiers.new('s', 'SOLIDIFY'); k.thickness = .02
+    seam = plain('#48543a', 0, .75)
+    G = [[v.co.copy() for v in tarp.data.vertices[i * (B + 1):(i + 1) * (B + 1)]] for i in range(A + 1)]; lift = Vector((.014, 0, .014))
+    for j in (24, 47): tube([tuple(row[j] + lift) for row in G], .011, seam, True)   # three widths sewn together
+    tube([tuple(p + lift) for p in G[A - 5]], .011, seam, True); [torus(.03, .009, tuple(G[A - 3][j] + lift), g, (0, 1.2, 0), 20) for j in range(5, B - 3, 10)]
     for v in (.05, .3, .55): x, y = .4, -1.75 + 2.35 * v; tube([(x, y, top(x, y) + .04), (x + .3, y + .02, top(x + .3, y) + .0)], .014, plain('#d8c08a', 0, .9)); tube([(x + .3, y, top(x + .3, y) - .05), (x + .36, y, top(x + .3, y) + .14)], .022, STEEL())
     # One box is open.
     x, y = .75, 1.15; z = Z(x, y); a = -.25; [box(s, (x + dx, y + dy, z), wood, bevel=.012) for s, dx, dy in (((.62, .06, .42), 0, -.42), ((.62, .06, .42), 0, .42), ((.06, .9, .42), -.29, 0), ((.06, .9, .42), .29, 0))]; box((.62, .9, .05), (x - .55, y + .1, z + .28), wood, (0, -.9, 0), .012); shards((x, y, z + .3), (0, 0, 1), 16, .3, gem('#e2520f', .5), 5, .7); shards((x, y + .15, z + .3), (0, .3, 1), 7, .24, gem('#0fae9c', .4), 7, .7); glow((x, y, z + .75), '#ff8a3a', 12, .2); [ball(.05, (x + .55 + q.uniform(-.1, .2), y + q.uniform(-.5, .4), top(x + .55, y) + .04), plain('#c0662c', .2, .4), n=8) for _ in range(5)]

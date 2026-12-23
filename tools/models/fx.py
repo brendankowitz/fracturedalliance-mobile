@@ -28,11 +28,11 @@ def flame(n=8, w=128, h=288):
         width = .2 + .26 * np.sin(np.pi * np.clip(v * 1.15 + .14, 0, 1)) ** .8
         body = np.clip(1 - np.abs(u) / width, 0, 1)
         heat = np.clip(body * (1.5 - 1.3 * v) + (f - .5) * .7 * v, 0, 1)
-        alpha = np.clip(body * 2.4, 0, 1) * np.clip((1 - v) * 2.2 + (f - .8) * 1.5 * v ** .7, 0, 1) * np.clip((1 - v) * 6, 0, 1) * np.clip(y / 6, 0, 1)
+        alpha = np.clip(body * 2.4, 0, 1) * np.clip((1 - v) * 2.2 + (f - .8) * 1.5 * v ** .7, 0, 1) * np.clip((h - 1 - y) / h * 6, 0, 1) * np.clip(y / 6, 0, 1)
         col = ramp(heat, FIRE); col = col + np.exp(-((v - .02) / .1) ** 2)[..., None] * body[..., None] * np.array((40, 90, 200))
         sheet.paste(Image.fromarray(np.dstack([col, alpha * 255]).clip(0, 255).astype('uint8')), (i * w, 0))
     sheet.save(f'{out}/flame.png')
-def smoke(s=96): yy, xx = (np.mgrid[0:s, 0:s] - s / 2) / (s / 2); f = warp(fbm(s, s, 4, 7, 5), fbm(s, s, 3, 8, 3), fbm(s, s, 3, 9, 3), 26); a = np.clip((1 - np.hypot(xx, yy)) * 1.5 + (f - .5) * 1.5, 0, 1) * .8; v = 120 + 110 * np.clip(f + (-xx - yy) * .22, 0, 1); Image.fromarray(np.dstack([v * 1.02, v * .97, v * .92, a * 255]).clip(0, 255).astype('uint8')).save(f'{out}/smoke.png')
+def smoke(s=96): yy, xx = (np.mgrid[0:s, 0:s] - s / 2) / (s / 2); f = warp(fbm(s, s, 4, 7, 5), fbm(s, s, 3, 8, 3), fbm(s, s, 3, 9, 3), 26); a = np.clip((1 - np.hypot(xx, yy)) * 1.5 + (f - .5) * 1.5, 0, 1) * .8 * np.clip((s / 2 - .5 - np.maximum(np.abs(xx + 1 / s), np.abs(yy + 1 / s)) * s / 2) / 12, 0, 1); v = 120 + 110 * np.clip(f + (-xx - yy) * .22, 0, 1); Image.fromarray(np.dstack([v * 1.02, v * .97, v * .92, a * 255]).clip(0, 255).astype('uint8')).save(f'{out}/smoke.png')
 def sky(name, seed, a, b, planet, w=780, h=1688, after=None):
     r = np.random.default_rng(seed); n1 = warp(fbm(w, h, 3, seed, 7), fbm(w, h, 2, seed + 1, 5), fbm(w, h, 2, seed + 2, 5), 420); n2 = warp(fbm(w, h, 4, seed + 3, 7), fbm(w, h, 3, seed + 4, 4), fbm(w, h, 3, seed + 5, 4), 300); dust = np.clip((fbm(w, h, 5, seed + 6, 7) - .47) * 3.4, 0, 1)
     img = np.ones((h, w, 3)) * np.array((5, 6, 13.)); k1 = np.clip((n1 - .46) * 3.6, 0, 1) ** 1.5 * (1 - .75 * dust); k2 = np.clip((n2 - .5) * 3.6, 0, 1) ** 1.6 * (1 - .85 * dust); img += k1[..., None] * np.array(a) + k2[..., None] * np.array(b)
@@ -87,7 +87,7 @@ SKIES = {'sky-home': (11, (28, 52, 110), (70, 36, 84), (700, 330, 300, (120, 160
 def rolling(noise, h, i, n, up): return np.clip((np.roll(noise, (-1 if up else 1) * int(2 * h * i / n), 0)[:h] - .28) / .44, 0, 1)
 def looped(w, h, cells, seed, oct): f = fbm(w, h, cells, seed, oct); return np.concatenate([f, f[::-1]])
 def stack(front, a, back, b): k = np.clip(a + b * (1 - a), 1e-4, 1); return (front * a[..., None] + back * (b * (1 - a))[..., None]) / k[..., None], k
-def side_fade(x, w): return np.clip((w / 2 - np.abs(x - w / 2)) / 10, 0, 1)
+def side_fade(x, w): return np.clip(np.minimum(x, w - 1 - x) / 10, 0, 1)
 def trail(n=8, w=96, h=256):
     """What a missile leaves behind it: a white-hot spike that turns to rolling smoke. Lies like flame does, with the nozzle at the top."""
     fine, soft = looped(w, h, 4, 70, 4), looped(w, h, 3, 73, 2); curl = fbm(w, h, 2, 71, 3); y, x = np.mgrid[0:h, 0:w]; v = y / h; sheet = Image.new('RGBA', (w * n, h))
