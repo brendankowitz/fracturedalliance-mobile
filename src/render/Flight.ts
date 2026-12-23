@@ -16,6 +16,7 @@ export class Flight {
   readonly #app: Application;
   readonly #art: Art;
   readonly #view = new Container();
+  readonly #sky: Sprite;
   readonly #world = new Container();
   readonly #streaks = new Graphics();
   readonly #rock = new Container();
@@ -30,11 +31,7 @@ export class Flight {
   constructor(app: Application, art: Art) {
     this.#app = app;
     this.#art = art;
-    const sky = new Sprite(art.still('sky-war'));
-    const cover = Math.max(app.screen.width / 390, app.screen.height / 844);
-    sky.width = 390 * cover; sky.height = 844 * cover; sky.x = (app.screen.width - sky.width) / 2;
-    this.#world.scale.set(app.screen.width / 390);
-    this.#world.position.set(app.screen.width / 2, app.screen.height * 0.6);
+    this.#sky = new Sprite(art.still('sky-war'));
     for (let n = 0; n < 12; n += 1) {
       const sprite = new Sprite(art.still('pebble-wild')), side = n % 2 === 0 ? -1 : 1;
       sprite.anchor.set(0.5);
@@ -57,8 +54,16 @@ export class Flight {
     this.#rock.addChild(this.#still('command'));
     this.#rock.scale.set(0.62);
     this.#world.addChild(this.#streaks, ...this.#drift.map((d) => d.sprite), ...this.#gates, this.#rock);
-    this.#view.addChild(sky, this.#world);
+    this.#view.addChild(this.#sky, this.#world);
     app.stage.addChild(this.#view);
+    this.resize();
+  }
+  /** Fits the flight to the screen. */
+  resize(): void {
+    const { width, height } = this.#app.screen, cover = Math.max(width / 390, height / 844);
+    this.#sky.width = 390 * cover; this.#sky.height = 844 * cover; this.#sky.x = (width - this.#sky.width) / 2;
+    this.#world.scale.set(width / 390);
+    this.#world.position.set(width / 2, height * 0.6);
   }
   #still(name: string): Sprite {
     const size = sizeOf(name), sprite = new Sprite(this.#art.still(name));

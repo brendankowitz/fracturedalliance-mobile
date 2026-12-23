@@ -63,5 +63,5 @@ export class Stage {
     this.#room = { top, bottom };
     this.#fit();
   }
-  #fit(): void { this.board?.resize(this.#room.top, this.#room.bottom); }
+  #fit(): void { this.board?.resize(this.#room.top, this.#room.bottom); this.flight?.resize(); }
 }
