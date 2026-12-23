@@ -190,7 +190,7 @@ export const WHOLE_NIGHT: Readonly<Record<TruthId, Plate>> = {
       '"I would like to stop, please," says Engineer Pell, on every line there is. Nobody answers. The last one is a ticket window.',
       'Odo takes his kettle off the heat. He lets it ring.',
       'A boy comes running. "The engine desk wants to stop! Nobody else will answer!"',
-      '"Not yet," says Odo. "The six o\'clock is not full. Tell them we are shut."',
+      '"Not yet," says Odo. "The six o\'clock is not full. We are shut."',
       '[Everything, all at once.] "Sit near the door," Odo is saying. "Near the door, near the door."',
     ],
     after: 'Odo knew by noon. He saved everybody who could pay.',

@@ -36,12 +36,12 @@ The game picks one in secret when a charter begins, and you do not get the same 
 
 | Truth | What really happened | The clue in how they talk | At Tribunal |
 |---|---|---|---|
-| **The engineer** | Marlow begged them to stop, was overruled, and took Helion's money to keep quiet | "Lovely" is their word for everything. The engineer says it too | Marlow opens Helion's codes to you |
+| **The engineer** | Marlow rang to ask if they might stop the engines. Nobody answered, so they left the stop handle alone, and took Helion's money to keep quiet | "Lovely" is their word for everything. The engineer says it too | Marlow opens Helion's codes to you |
 | **The clerk** | Vex stamped the order to carry on without reading it | Vex makes you read every document twice | Vex's guard stands down halfway |
-| **The ticket seller** | Odo knew it would fail, said nothing, and sold seats on the last ships | Odo always knows when the next ship leaves | Odo's hired raiders change sides for a price |
+| **The ticket seller** | Odo knew it would fail, told nobody, and kept the engines going while the last seats sold | "Sit near the door" | Odo's hired raiders change sides for a price |
 | **The false vote** | The Grund voted no. The Elder told the others yes | The Elder says "we" about everything except the vote | The Grund come to fight beside you |
-| **The prospectus** | Helion priced the ore in Concord's core a year before it broke | Marlow knows what is in a seam before you scan it | Helion's fleet arrives, and your rivals turn on it together |
-| **The family name** | The pilot who would not turn back was your parent. Helion hired you for your name | Everyone goes quiet when you introduce yourself | Vex's guard lets you through, out of pity |
+| **The prospectus** | Helion priced the ore in Concord's core a year before it broke | Helion's own messages keep mentioning page forty. Marlow knowing what is in a seam is the false trail | Helion's fleet arrives, and your rivals turn on it together |
+| **The family name** | The pilot who would not stop was your parent. Helion hired you for your name | Everyone goes quiet when you introduce yourself | Vex's guard lets you through, out of pity |
 
 **Everyone was there, and everyone kept quiet.** That stays true whichever truth you get. Nobody is simply the villain, and each has a reason you can understand.
 
@@ -50,7 +50,8 @@ The game picks one in secret when a charter begins, and you do not get the same 
 - Plates 1 to 4 set the scene. **Plates 5 and 6 are evidence**, and each one clears two suspects.
 - What people say is a clue too. Every charter also has one false trail, so a clue in how someone talks is never proof alone.
 - Before the last contract you lay the plates out and **name who you think it was**. You can also say nothing.
-- Name the right one and the last column happens at the start of the battle, not near the end. Name the wrong one and they lose 2 trust in you.
+- Name the right one and the last column happens at the start of the battle, not near the end. Name the wrong one and they lose 2 trust in you. Marlow and Helion keep no trust score, so a wrong name costs 200 credits.
+- Nobody ever answers the engine desk that night, whichever truth you get.
 - You can always finish without solving it. The last plate tells you everything.
 
 The whole record lies under Vex's courthouse on **Tribunal**, the largest piece of Concord left. Vex could have destroyed it years ago, but a magistrate does not destroy evidence, even against themselves.
