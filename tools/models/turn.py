@@ -57,6 +57,9 @@ def turn(out, name):
         for o in handle.children:
             o.location.z -= .42
         forge.stage(64, 64, 32, 32, elev=math.radians(8), azim=30, samples=spp, ground=False, px=56, exposure=.4, scale=3, sun=3.3)
+        for light in bpy.data.lights:
+            if light.type == 'SUN':
+                light.angle = .5  # flat fins would flash white at the one heading that mirrors a small sun
         bpy.context.view_layer.update()
         view = bpy.context.scene.camera.matrix_world.to_quaternion()
         right, up = view @ Vector((1, 0, 0)), view @ Vector((0, 1, 0))
