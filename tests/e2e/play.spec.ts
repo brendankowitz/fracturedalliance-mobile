@@ -158,3 +158,15 @@ test('losing the graphics pauses and saves, and the game goes on when they retur
   await expect(play).not.toHaveAttribute('data-tick', tick);
   expect(errors).toEqual([]);
 });
+
+test('the whole trade sheet fits a small phone, even with a question open', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open(page, later((HAULER.first - 1) * DAY + 30, (p) => { if (p.run !== null) p.run.credits = 80; }));
+  await page.getByTestId('start').tap();
+  await page.getByRole('button', { name: 'Trade' }).tap();
+  await page.getByRole('button', { name: 'Air tank' }).tap();
+  await expect(page.getByRole('button', { name: 'Pay 60 cr' })).toBeVisible();
+  await expect(page.getByTestId('credits')).toHaveText('80');
+  const nav = await page.locator('.nav').boundingBox();
+  expect((nav?.y ?? 0) + (nav?.height ?? 999)).toBeLessThanOrEqual(640);
+});

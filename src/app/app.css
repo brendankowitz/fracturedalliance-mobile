@@ -131,5 +131,7 @@ html, body, #root { margin: 0; height: 100%; background: #05060d; overflow: hidd
 .flight { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; touch-action: none; padding: calc(18px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); }
 .flight .go { min-width: 120px; }
 .loading { width: 200px; margin: auto; text-align: center; display: grid; gap: 12px; }
-@media (max-height: 700px) { .title h1 { font-size: 42px; } .face { width: 76px; height: 76px; } .goal { height: 19px; } .bottom { gap: 8px; } }
+@media (max-height: 700px) { .title h1 { font-size: 42px; } .face { width: 76px; height: 76px; } .goal { height: 19px; } .bottom { gap: 8px; }
+  /* The whole trade sheet has to fit, with a question open and Marlow lending. */
+  .bottom.tall { gap: 6px; padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); } .tall .trade { gap: 5px; } .tall .note { min-height: 34px; } }
 @media (prefers-reduced-motion: reduce) { .call-me, .play > .alarm-glow { animation: none; } }
