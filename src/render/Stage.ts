@@ -28,7 +28,9 @@ export class Stage {
       // Past 2 the eye gains nothing and the phone gets hot.
       resolution: Math.min(2, window.devicePixelRatio),
     });
-    const art = await loadArt(progress);
+    let art: Art;
+    // Every try makes a canvas of its own, and a phone has only a few to give.
+    try { art = await loadArt(progress); } catch (error) { app.destroy(); throw error; }
     app.canvas.setAttribute('aria-hidden', 'true');
     host.appendChild(app.canvas);
     return new Stage(app, art);
