@@ -60,7 +60,7 @@ export const ACCUSATIONS: Readonly<Record<TruthId, Accusation>> = {
       { who: 'elder', lines: ['You worked it out. We hoped you would not. We hoped you would.'] },
       { who: 'odo', lines: ['Nobody knew how to say it. Nobody! You know how much I like to talk.'] },
     ],
-    wrong: [{ who: 'vex', lines: ['You have come to my court to accuse your own family, and you are mistaken.', 'Go and find out what they did that night. Then come back and apologise to them. And to me.'] }],
+    wrong: [{ who: 'vex', lines: ['You have come to my court to accuse your own family, and you are mistaken.', 'Go and find out what they did that night. Then come back and say sorry. To the court will do.'] }],
     cost: [{ trust: { who: 'kryll', n: -2 } }], likely: 'If you are wrong, it costs 2 trust with Vex.',
   },
 };

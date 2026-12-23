@@ -71,8 +71,8 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
       {
         id: '3a-wave', who: 'odo', when: 'Day 16 or later, when his scout first passes ours', lines: ['My friend! That was me, waving. We are looking for the same rock. How funny.', 'I have a map, you have a map. For 40 credits, we both have a better map.'],
         replies: [
-          { text: 'Share maps', likely: 'Costs 40 credits. 2 rocks light up.', effects: [{ credits: -40 }, { scan: 2 }] },
-          { text: 'Just wave back', likely: 'Costs nothing. Odo likes a wave, and trusts us more.', effects: [{ trust: { who: 'hollum', n: 1 } }] },
+          { text: 'Share maps', likely: 'Costs 40 credits. 2 rocks light up, and Odo trusts us more.', effects: [{ credits: -40 }, { scan: 2 }, { trust: { who: 'hollum', n: 1 } }] },
+          { text: 'Just wave back', likely: 'Costs nothing. He waves again. This may go on for some time.', effects: [] },
         ],
       },
       { id: '3a-found', who: 'crew', when: 'Nightglass is first seen on the map', lines: ['Found it, captain. Violet, all along one side. It is very pretty and there is no air.', 'Send settlers over. They will want housing, air, water and power, same as here.'], replies: REPLY.onIt },
@@ -97,15 +97,15 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
     id: '3b', name: 'The long haul',
     brief: ['Fill three special orders before they run out.', 'Every buyer wants the same ore, and the losers remember.'],
     opening: [
-      { id: '3b-hello', who: 'marlow', when: 'At the start', lines: ['You have customers, captain! Real ones, with names and tempers.', 'Fill three orders before they run out. They pay better than the hauler, and shout more.'], replies: [{ text: 'Show me the orders' }] },
-      { id: '3b-how', who: 'marlow', when: 'The first order arrives', lines: ['Each order wants so many crates of one ore by a certain day. Crates you give one buyer, no other buyer gets.', 'So do please somebody, and do disappoint somebody. That is all business is.'], replies: REPLY.understood },
+      { id: '3b-hello', who: 'marlow', when: 'At the start', lines: ['You have customers, captain! Real ones, with names and tempers.', 'Fill three orders before they run out. They pay better than the hauler. The hauler never shouts.'], replies: [{ text: 'Show me the orders' }] },
+      { id: '3b-how', who: 'marlow', when: 'The first order arrives', lines: ['Each order wants so many crates of one ore by a certain day. Crates you give one buyer, no other buyer gets.', 'I find it helps to decide early who you are going to upset.'], replies: REPLY.understood },
     ],
     mid: [
       {
-        id: '3b-clash', who: 'vex', when: 'Two rivals have orders open for the same ore', lines: ['It has reached me that the Hollum want the same crates as this court.', 'The court wanted them first. The court has a dated receipt for wanting them.'],
+        id: '3b-clash', who: 'vex', when: 'Vex and Odo both have an order open for greyline', lines: ['It has reached me that the Hollum want the same crates as this court.', 'The court wanted them first. The court has a dated receipt for wanting them.'],
         replies: [
           { text: 'You are first in line', likely: 'Vex trusts us more. Costs 1 trust with Odo.', effects: [{ trust: { who: 'kryll', n: 1 } }, { trust: { who: 'hollum', n: -1 } }] },
-          { text: 'First to pay, first served', likely: 'Vex and Odo are both a little cross. Vex pays 50 credits to be sure.', effects: [{ credits: 50 }] },
+          { text: 'First to pay, first served', likely: 'Brings 50 credits from Vex, to be sure. Costs 1 trust with Vex, for having to be.', effects: [{ credits: 50 }, { trust: { who: 'kryll', n: -1 } }] },
         ],
       },
       {
@@ -119,7 +119,7 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
       { id: '3b-elder', who: 'elder', when: 'The Elder\'s order is open and another buyer\'s was filled first', lines: ['You filled another order before ours. We saw it go by.', 'We are not in a hurry. But we did see it go by.'], replies: [{ text: 'Yours is next' }] },
       { id: '3b-last', who: 'crew', when: 'Two orders are filled', lines: ['One order left. We have lined the crates up by the door, with bows on.', 'The bows were the cook\'s idea. So was the singing.'], replies: [{ text: 'Keep the bows' }] },
     ],
-    won: { who: 'marlow', lines: ['Three orders, three happy customers! Well. Three customers.', 'You have a talent for this. Do try not to get one for the other thing.'] },
+    won: { who: 'marlow', lines: ['Three orders, three happy customers! Well. Three customers.', 'You have a talent for this. Do be careful. Head office promotes people for less.'] },
     lost: {
       deadline: { who: 'marlow', lines: ['The orders have run out, captain, and so have the buyers. That is one licence.', 'Vex has sent back an empty box, to make a point. It is quite a good box.'] },
       command: { who: 'odo', lines: ['Your command is rubble, and my order was in it! I am heartbroken for us both. Mostly for the order.'] },
@@ -133,7 +133,7 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
       { id: '4-hello', who: 'marlow', when: 'At the start', lines: ['The crab would like to talk, captain. At you, mostly. You will find it all under Comms.', '250 crates by day 140, please. Try not to agree to anything over 40 credits before lunch.'], replies: REPLY.noted },
       {
         id: '4-truce', who: 'vex', when: 'Day 5 or later, only if Vex\'s trust is below 3', lines: ['The court offers a truce, captain. It is a very long document. It begins with a definition of "long".', 'I need trust of 3 to sign it. You have not got that. Meet my demands, and you might.'],
-        replies: [{ text: 'What do you want?', likely: 'A demand comes every 20 days. Each one met makes Vex trust us more.', effects: [] }, { text: 'I will wait for the film', likely: 'Costs nothing. Vex does not know what a film is, and is looking it up.', effects: [] }],
+        replies: [{ text: 'What do you want?', likely: 'A demand comes every 20 days. Each one met makes Vex trust us more.', effects: [] }, { text: 'Is there a short version?', likely: 'Costs nothing. That was the short version.', effects: [] }],
       },
       { id: '4-orders', who: 'marlow', when: 'Day 8 or later, only if contract 3b was skipped', lines: ['One more thing. Your neighbours may send you orders: so many crates, by such a day, for a good price.', 'Fill one and they will trust you more. Miss one and they will talk about you at dinner.'], replies: REPLY.understood },
       { id: '4-freight', who: 'marlow', when: 'Day 8 or later, only if contract 3a was skipped', lines: ['Head office is lending you a freighter, and a small second rock to send it to.', 'It carries ore, water or air between the two. Raiders are very fond of it, so do keep an eye out.'], replies: REPLY.understood },
@@ -157,7 +157,7 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
       {
         id: '4-odo', who: 'odo', when: 'Day 65 or later', lines: ['I hear the crab is squeezing you. I know somebody in the office who loses things. Folders. Whole folders.', '80 credits, my friend, and tomorrow the court is very confused.'],
         replies: [
-          { text: 'Lose my folder', likely: 'Costs 80 credits, and 1 trust with Vex, who notices. Brings back 12 greyline in fines.', effects: [{ credits: -80 }, { trust: { who: 'kryll', n: -1 } }, { crates: { ore: 'greyline', n: 12 } }] },
+          { text: 'Lose my folder', likely: 'Costs 80 credits, and 1 trust with Vex, who notices. Brings back 20 greyline in fines, if there is room for it all.', effects: [{ credits: -80 }, { trust: { who: 'kryll', n: -1 } }, { crates: { ore: 'greyline', n: 20 } }] },
           { text: 'Leave my folder alone', likely: 'Costs nothing. Odo respects a clean folder.', effects: [] },
         ],
       },
@@ -189,11 +189,11 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
         ],
       },
       { id: '5a-racks', who: 'crew', when: 'Our fleet reaches four ships', lines: ['Four ships! It is starting to look like we mean it.', 'The missile racks only fire once a battle, so shout when. And shout early. Dave is a bit deaf.'], replies: [{ text: 'I will shout for Dave' }] },
-      { id: '5a-half', who: 'vex', when: 'The gunship first leaves a battle damaged', lines: ['You have dented it. Nobody has dented it before. It has gone home to look at itself.', 'I should be furious. I find I have opened a window.'], replies: REPLY.noted },
+      { id: '5a-half', who: 'vex', when: 'The gunship first leaves a battle damaged', lines: ['You have dented it. Nobody has dented it before. It has gone home to look at itself.', 'I should be furious. I find that I am whistling. Please do not record it.'], replies: REPLY.noted },
     ],
     won: { who: 'vex', lines: ['The Contempt of Court is destroyed. I had to sign for the pieces.', 'It was the only ship I ever named. I shall name the next one something quieter.'] },
     lost: {
-      deadline: { who: 'marlow', lines: ['Day 150, and it is still out there. The haulers have stopped coming. That is one licence.', 'I am told it has started leaving reviews.'] },
+      deadline: { who: 'marlow', lines: ['Day 150, and it is still out there. The haulers have stopped coming. That is one licence.', 'It still circles the landing pad every evening. I think it misses them.'] },
       command: { who: 'crew', lines: ['It came for command in the end. We got everyone out. It waited until we had, I will give it that.'] },
     },
   },
@@ -208,7 +208,7 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
     ],
     mid: [
       { id: '5b-first', who: 'crew', when: 'Their first missiles land', lines: ['That was them. They have hit the canteen. It was fish day, so opinion is divided.', 'A shield takes three hits before it needs a rest. We would like one over the bunks.'], replies: REPLY.onIt },
-      { id: '5b-decoy', who: 'crew', when: 'Our first barrage is mostly shot down', lines: ['Their turrets got nearly all of it. Send decoys in the next one. Turrets shoot at those instead.', 'The decoys do no damage. We have painted faces on them, so they feel included.'], replies: [{ text: 'Good faces' }] },
+      { id: '5b-decoy', who: 'crew', when: 'Our first barrage is mostly shot down', lines: ['Their turrets got nearly all of it. Send decoys in the next one. Turrets shoot at those instead.', 'They do no damage at all. We have named them after our brothers-in-law.'], replies: [{ text: 'Send them all' }] },
       {
         id: '5b-elder', who: 'elder', when: 'Day 60 or later', lines: ['There is a library under their rock. It is ours. It was ours.', 'Do not use burners. Fire does not read.'],
         replies: [
@@ -236,7 +236,7 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
         replies: [
           { text: 'Stand with the Elder', likely: 'Costs 1 trust with Odo. The Elder lends us what we have not used yet. Odo will be at Tribunal.', deed: 'side-elder', effects: [{ trust: { who: 'hollum', n: -1 } }] },
           { text: 'Stand with Odo', likely: 'Costs 1 trust with the Elder. Odo lends us what we have not used yet. The Elder will be at Tribunal.', deed: 'side-odo', effects: [{ trust: { who: 'grund', n: -1 } }] },
-          { text: 'Neither. Make peace', likely: 'The hard way. It needs trust 4 with both by day 150, and nobody lends us anything.', deed: 'side-nobody', effects: [] },
+          { text: 'Neither. Make peace', likely: 'The hard way. It needs trust 4 with both by day 150, and neither of them lends us a thing.', deed: 'side-nobody', effects: [] },
         ],
       },
     ],
@@ -246,10 +246,12 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
       { id: '6-ships-odo', who: 'odo', when: 'Sided with Odo, and contract 5a was skipped', lines: ['I lend you ships! My best ships. Open Fleet, drag on some guns, do not ask about the stains.', 'They are only a loan. The ships. The stains you can keep.'], replies: [{ text: 'I am not asking' }] },
       { id: '6-missiles-elder', who: 'elder', when: 'Sided with the Elder, and contract 5b was skipped', lines: ['Here is a silo, and what goes in it. We do not like it. We have not thrown it away.', 'Draw the line short to hit hard. Draw it long to hit wide. Then stop.'], replies: [{ text: 'We will be careful' }] },
       { id: '6-missiles-odo', who: 'odo', when: 'Sided with Odo, and contract 5b was skipped', lines: ['A silo, full of missiles, for you! Draw a line on their rock. Short hits hard, long hits wide.', 'They fell off a ship. Not onto anything. This time.'], replies: [{ text: 'Very comforting' }] },
+      { id: '6-ships-crew', who: 'crew', when: 'Stood with neither side, and contract 5a was skipped', lines: ['Nobody will lend us ships, so we asked the cook\'s sister. She has two. One is mostly a bakery.', 'Open Fleet, captain, and drag some guns on. Leave the ovens in. The pilots insist.'], replies: [{ text: 'The ovens can stay' }] },
+      { id: '6-missiles-crew', who: 'crew', when: 'Stood with neither side, and contract 5b was skipped', lines: ['We found an old silo under the laundry. It is full, and it has been very well ironed round.', 'Draw a line on their rock. Short hits hard, long hits wide. Or do not. We are trying to make friends.'], replies: [{ text: 'Only if we have to' }] },
       {
         id: '6-supper', who: 'crew', when: 'Trying for peace, day 50 or later', lines: ['We had an idea. We ask them both to supper, and do not tell either about the other.', 'The cook says it has to be dumplings. The cook says nobody has ever started a war during dumplings.'],
         replies: [
-          { text: 'Send the invitations', likely: 'Costs 120 credits. Odo and the Elder both trust us more, and 1 building is damaged when they see each other.', effects: [{ credits: -120 }, { hurt: 1 }, { trust: { who: 'hollum', n: 1 } }, { trust: { who: 'grund', n: 1 } }] },
+          { text: 'Send the invitations', likely: 'Costs 120 credits. That covers the plates they will throw. Odo and the Elder both trust us more.', effects: [{ credits: -120 }, { trust: { who: 'hollum', n: 1 } }, { trust: { who: 'grund', n: 1 } }] },
           { text: 'Not while they are armed', likely: 'Costs nothing. The crew eat all the dumplings.', effects: [] },
         ],
       },
@@ -271,10 +273,12 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
       { id: '7-vex', who: 'vex', when: 'As soon as the first call is answered', lines: ['You are approaching a court of law with an asteroid.', 'I have to ask you to turn round. I have to. I do not have to sound as if I mean it.'], replies: [{ text: 'We are coming in, Vex' }] },
     ],
     mid: [
-      { id: '7-friend-elder', who: 'elder', when: 'The first battle, only if the Elder is a friend', lines: ['We are here. We brought everyone. Some of us brought chairs.'], replies: [{ text: 'It is good to see you' }] },
-      { id: '7-friend-odo', who: 'odo', when: 'The first battle, only if Odo is a friend', lines: ['Look up, my friend! Those are mine, and so is the bill, and I have torn it up.', 'I kept one half. But I have torn it.'], replies: [{ text: 'Thank you, Odo' }] },
-      { id: '7-enemy-elder', who: 'elder', when: 'The first battle, only if we stood against the Elder', lines: ['You chose. We remember. We are standing in the road.'], replies: [{ text: 'Then I will go through' }] },
-      { id: '7-enemy-odo', who: 'odo', when: 'The first battle, only if we stood against Odo', lines: ['I am here to stop you, my friend. Nobody hired me. I came for nothing. Do you know how angry that is?'], replies: [{ text: 'I am sorry, Odo' }] },
+      { id: '7-friend-elder', who: 'elder', when: 'The first battle, only if the Elder\'s trust is 3 or more', lines: ['We are here. We brought everyone. Some of us brought chairs.'], replies: [{ text: 'It is good to see you' }] },
+      { id: '7-friend-odo', who: 'odo', when: 'The first battle, only if Odo\'s trust is 3 or more', lines: ['Look up, my friend! Those are mine, and so is the bill, and I have torn it up.', 'I kept one half. But I have torn it.'], replies: [{ text: 'Thank you, Odo' }] },
+      { id: '7-enemy-elder', who: 'elder', when: 'The first battle, only if the Elder\'s trust is 0', lines: ['We remember all of it. We are standing in the road.'], replies: [{ text: 'Then I will go through' }] },
+      { id: '7-enemy-odo', who: 'odo', when: 'The first battle, only if Odo\'s trust is 0', lines: ['I am here to stop you, my friend. Nobody hired me. I came for nothing. Do you know how angry that is?'], replies: [{ text: 'I am sorry, Odo' }] },
+      { id: '7-friend-vex', who: 'vex', when: 'The first battle, only if Vex\'s trust is 3 or more', lines: ['Some of my ships will fly beside you. If anybody asks, you are under arrest.', 'You are being arrested in the direction of the door.'], replies: [{ text: 'I will come quietly' }] },
+      { id: '7-enemy-vex', who: 'vex', when: 'The first battle, only if Vex\'s trust is 0', lines: ['I have brought every ship I have, and your folder. The folder needed its own ship.'], replies: [{ text: 'I hope it can shoot' }] },
       { id: '7-crew', who: 'crew', when: 'Day 30 or later', lines: ['You can see the old street plan from up here. That was the station. That was a park.', 'Half of us are from down there, you know. We never said. You never asked, and that was kind.'], replies: [{ text: 'Which street was yours?' }] },
       { id: '7-helion', who: 'helion', when: 'Day 45 or later', lines: ['Helion reminds you that anything found on company time belongs to the company.', 'This includes rocks, ore, writing, and any feelings about the writing.'], replies: [{ text: 'My feelings are my own' }] },
       { id: '7-late', who: 'marlow', when: 'Day 75 or later, before the courthouse is reached', lines: ['Day 100 is not far off, captain. I could tell head office that you got lost.', 'I would be quite happy to. I would be rather relieved. No? No. On you go, then.'], replies: [{ text: 'On I go' }] },
@@ -291,7 +295,7 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
 /** Where the road divides: what is said before the choice, and one line under each path. */
 export const FORKS: Readonly<Record<'3' | '5', { readonly talk: Talk; readonly paths: readonly { readonly to: StoryContractId; readonly line: string }[] }>> = {
   '3': {
-    talk: { who: 'marlow', lines: ['Two jobs on my desk, captain, and I can only send you to one.', 'One is lonely and one is loud.'] },
+    talk: { who: 'marlow', lines: ['Two jobs on my desk, captain, and I can only send you to one.', 'One has nobody in it. One has everybody.'] },
     paths: [
       { to: '3a', line: 'Unclaimed. Explore the dark, and settle a second rock.' },
       { to: '3b', line: 'The long haul. Three buyers, one kind of ore, and a lot of shouting.' },

@@ -93,7 +93,7 @@ export const CRISES: Readonly<Record<CrisisId, Crisis>> = {
       { who: 'elder', lines: ['We have been moved once. We will not be moved again. Stand here, beside us.'] },
     ],
     middle: [
-      { who: 'marlow', lines: ['They have asked me to talk you into leaving. So: do leave, captain. There. I have done my job.', 'Their left side is weaker. I am not doing my job now.'] },
+      { who: 'marlow', lines: ['They have asked me to talk you into leaving. Do leave, captain. There, job done.', 'I am off duty now. Their left side is weaker.'] },
       { who: 'helion', lines: ['Your call is important to us. You are currently being shot at in the order in which you called.'] },
     ],
     end: {

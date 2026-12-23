@@ -2,6 +2,7 @@
  * What rivals say, by situation. Lines repeat across a charter, so there are always several to choose from.
  *
  * Words in {braces} are filled in by the game: {n} crates, {ore}, {days} left, {pay} credits.
+ * Vex only ever orders greyline.
  * No line here may use a tell from truths.ts, and none of them talks about the vote.
  */
 import type { Reply, Rival, Speaker } from './types';
@@ -56,7 +57,7 @@ export const PEOPLE: Readonly<Record<Rival, Person>> = {
         refuse: { text: 'Intend harder', likely: 'Costs 1 trust with Vex, and brings a raid of 3.', effects: [{ trust: { who: 'kryll', n: -1 } }, { raid: { who: 'kryll', ships: 3 } }] },
       },
       {
-        id: 'vex-5', lines: ['An inspector will visit. The inspector will remove something, to see if it was holding anything up.', 'There is a fee of 60 credits for finding out.'],
+        id: 'vex-5', lines: ['An inspector will visit. The inspector will remove something, to see if it was holding anything up.', 'Finding out costs 60 credits. Not finding out is not offered.'],
         meet: { text: 'Let the inspector in', likely: 'Costs 60 credits. 2 buildings are damaged. Vex trusts us more.', effects: [{ credits: -60 }, { hurt: 2 }, { trust: { who: 'kryll', n: 1 } }] },
         refuse: { text: 'Bolt the airlock', likely: 'Costs 1 trust with Vex, and brings a raid of 4.', effects: [{ trust: { who: 'kryll', n: -1 } }, { raid: { who: 'kryll', ships: 4 } }] },
       },
@@ -119,9 +120,9 @@ export const PEOPLE: Readonly<Record<Rival, Person>> = {
         ['I do not know what this is, and I have had to write that down. In ink.'],
       ],
       orderOffer: [
-        ['The court wishes to buy {n} crates of {ore} within {days} days. It will pay {pay}, and it will count them.'],
-        ['An order: {n} {ore}, {days} days, {pay} credits. Please deliver it to the side entrance, in silence.'],
-        ['We require {n} crates of {ore}. The price is {pay}. The deadline is {days} days. The reason is private.'],
+        ['The court wishes to buy {n} crates of greyline within {days} days. It will pay {pay}, and it will count them.'],
+        ['An order: {n} greyline, {days} days, {pay} credits. Please deliver it to the side entrance, in silence.'],
+        ['We require {n} crates of greyline. The price is {pay}. The deadline is {days} days. The reason is private.'],
       ],
       orderFilled: [
         ['All present. We checked them all, hoping for trouble. There was none.'],
@@ -136,7 +137,7 @@ export const PEOPLE: Readonly<Record<Rival, Person>> = {
       trustUp: [
         ['I have moved you from the red folder to the brown folder. Do not celebrate. It is still a folder.'],
         ['The court thinks slightly better of you. It has asked me not to say so.'],
-        ['You were mentioned at lunch. Not badly.'],
+        ['Your last form had a mistake in it. I put it right. I have told nobody, and I would like it to stay that way.'],
       ],
       trustDown: [
         ['I have underlined your name.'],
@@ -188,7 +189,7 @@ export const PEOPLE: Readonly<Record<Rival, Person>> = {
     says: {
       greeting: [
         ['My friend! You look thin. How is business? Do not tell me. I already know, and I am sorry.'],
-        ['There you are! I was saying to someone, where is my favourite customer? He was very hurt.'],
+        ['There you are! I was saying to someone, where is my favourite customer? They had not heard of you. I was so hurt.'],
         ['Come in, come in. Mind the boxes. They are not boxes.'],
         ['Captain! I have been thinking about you all day. Some of it was even about money.'],
       ],
@@ -235,7 +236,7 @@ export const PEOPLE: Readonly<Record<Rival, Person>> = {
       orderOffer: [
         ['I need {n} {ore} in {days} days. I will pay {pay}. I would pay more, but then you would know I am worried.'],
         ['A favour! Bring me {n} crates of {ore} in {days} days, and I give you {pay}. Do not ask what I am getting.'],
-        ['I have sold {n} crates of {ore} that I do not have. It is a gift I have. {pay} credits, {days} days?'],
+        ['I have sold {n} crates of {ore} that I do not have. It is a talent. {pay} credits, {days} days. Save me.'],
       ],
       orderFilled: [
         ['Every crate! I said you would come through. I said it out loud, in front of a man with a hammer.'],
@@ -324,7 +325,7 @@ export const PEOPLE: Readonly<Record<Rival, Person>> = {
       breakingWarning: [
         ['Hello, captain, hello! What fine weather, yes? How are the family, how is the dog? Do write. Well! Goodbye!'],
         ['We called to talk about nothing in particular. We have been talking for an hour. We cannot seem to stop.'],
-        ['We forget why we called. We forget a great deal lately. Good night.'],
+        ['We have forgotten why we called. We forget nothing. No. We mean, what a nice day!'],
       ],
       attack: [
         ['You hit us. It hurt. It will be twice.'],
@@ -379,7 +380,7 @@ export const PEOPLE: Readonly<Record<Rival, Person>> = {
       help: [
         ['You are in trouble. We were passing. We have been passing for two days.'],
         ['Stand behind us. No. Further behind.'],
-        ['You swept the crates. So.'],
+        ['You swept the crates. We do not forget that either.'],
       ],
     },
   },
