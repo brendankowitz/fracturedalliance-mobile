@@ -36,8 +36,8 @@ export const cos = (angle: number): number => sineOf(angle, 1);
 
 /** Slopes whose angle is known, and the digits of it that do not fit in one number. */
 const KNOWN = [
-  { angle: 4.63647609000806093515e-1, rest: 2.26987774529616870924e-17 }, { angle: 7.85398163397448278999e-1, rest: 3.06161699786838301793e-17 },
-  { angle: 9.82793723247329054082e-1, rest: 1.39033110312309984516e-17 }, { angle: HALF, rest: 6.12323399573676603587e-17 },
+  { angle: 0.4636476090008061, rest: 2.26987774529616870924e-17 }, { angle: 0.7853981633974483, rest: 3.06161699786838301793e-17 },
+  { angle: 0.982793723247329, rest: 1.39033110312309984516e-17 }, { angle: HALF, rest: 6.12323399573676603587e-17 },
 ] as const;
 function bend(x: number): number {
   const z = x * x, w = z * z;
