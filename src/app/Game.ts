@@ -2,7 +2,7 @@
 import { step } from '@game/step';
 import { dayOf, type GameState } from '@game/state';
 import type { ContractId } from '@game/content';
-import { afterLoss, afterWin, deal, newCharter, newProfile, parseProfile, type Profile, type ProfileStore } from '@progress/profile';
+import { deal, newCharter, newProfile, parseProfile, settle, type Profile, type ProfileStore } from '@progress/profile';
 import type { Stage } from '@render/Stage';
 import { cuesFor, type CueName } from './audio/cues';
 import { SoundEngine } from './audio/SoundEngine';
@@ -111,8 +111,9 @@ export class Game {
     session.listen((events) => {
       board?.events(session.state, events);
       this.#sound.play(cuesFor(events));
-      if (events.some((e) => e.type === 'day')) this.#save();
-      if (events.some((e) => e.type === 'won' || e.type === 'lost')) this.#ending = ENDING_SECONDS;
+      // What was won or lost is kept at once. Only the next screen waits for the last explosion.
+      if (events.some((e) => e.type === 'won' || e.type === 'lost')) { this.#settle(session.state); this.#ending = ENDING_SECONDS; }
+      else if (events.some((e) => e.type === 'day')) this.#save();
     });
     this.#save();
     this.#go('play');
@@ -144,18 +145,18 @@ export class Game {
     }
   }
 
-  #finish(state: GameState): void {
-    const day = dayOf(state);
-    this.outcome = { contract: state.contract, day, shipped: state.shipped, reason: state.buildings.some((b) => b.kind === 'command') ? 'late' : 'command' };
-    this.profile = state.result === 'won' ? afterWin(this.profile, state.contract, day) : afterLoss(this.profile);
+  #settle(state: GameState): void {
+    this.outcome = { contract: state.contract, day: dayOf(state), shipped: state.shipped, reason: state.buildings.some((b) => b.kind === 'command') ? 'late' : 'command' };
+    this.profile = settle(this.profile, state);
     this.#save();
-    this.#go(state.result === 'won' ? 'plate' : this.profile.licences > 0 ? 'lost' : 'over');
   }
+  #finish(state: GameState): void { this.#go(state.result === 'won' ? 'plate' : this.profile.licences > 0 ? 'lost' : 'over'); }
   afterPlate(): void { if (this.outcome?.contract === 2) this.#go('end'); else this.play(); }
   giveUp(): void {
     const state = this.session?.state;
     if (state === undefined || state.result !== null) return;
     state.result = 'lost';
+    this.#settle(state);
     this.#finish(state);
   }
   startAgain(): void { this.profile = newCharter(this.profile, freshSeed()); this.session = null; this.#save(); this.play(); }

@@ -1,7 +1,7 @@
 /** What is kept between visits: licences, plates, best days, and the contract being played. */
 import type { ContractId } from '@game/content';
 import { mixSeed } from '@game/rng';
-import { newGame, type GameState } from '@game/state';
+import { dayOf, newGame, type GameState } from '@game/state';
 
 export const LICENCES = 3;
 /** The very first contract is always this gentle rock. */
@@ -41,6 +41,9 @@ export function afterWin(profile: Profile, contract: ContractId, day: number): P
 }
 export const afterLoss = (profile: Profile): Profile =>
   ({ ...profile, run: null, heard: [], attempts: profile.attempts + 1, licences: profile.licences - 1 });
+/** Banks a contract that has ended. One that has not is left alone. */
+export const settle = (profile: Profile, run: GameState): Profile =>
+  run.result === 'won' ? afterWin(profile, run.contract, dayOf(run)) : run.result === 'lost' ? afterLoss(profile) : profile;
 /** Plates and best days are kept. The rocks are dealt afresh. */
 export const newCharter = (profile: Profile, seed: number): Profile =>
   ({ ...profile, seed, charter: profile.charter + 1, licences: LICENCES, contract: 1, attempts: 0, run: null, heard: [] });
@@ -54,7 +57,9 @@ export function parseProfile(text: string | null): Profile | null {
     const data: unknown = JSON.parse(text);
     if (!isRecord(data) || data['version'] !== 1 || typeof data['seed'] !== 'number' || typeof data['licences'] !== 'number' || !Array.isArray(data['plates'])) return null;
     const run = data['run'], sound = isRecord(run) && run['version'] === 1 && Array.isArray(run['buildings']) && isRecord(run['stores']);
-    return { ...newProfile(data['seed']), ...(data as Partial<Profile>), run: sound ? (run as unknown as GameState) : null };
+    const profile = { ...newProfile(data['seed']), ...(data as Partial<Profile>), run: sound ? (run as unknown as GameState) : null };
+    // A save can hold a contract that ended and was never banked.
+    return profile.run === null ? profile : settle(profile, profile.run);
   } catch {
     return null;
   }
