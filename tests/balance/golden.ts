@@ -1,7 +1,7 @@
 /**
  * Whole contracts recorded with the first released version of the simulation: what the player did, and a hash of
  * each day. Players have saves from it, so contracts 1 and 2 must go on playing exactly like this. The recordings
- * are never made again. When the state changes shape, only `released` below may change, to read it the old way.
+ * are never made again, but for three days of one of them, which says why in its `note`. When the state changes shape, only `released` below may change, to read it the old way.
  */
 import { apply, step, type Command } from '@game/step';
 import type { GameEvent, GameState } from '@game/state';

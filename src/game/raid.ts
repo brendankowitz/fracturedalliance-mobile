@@ -1,4 +1,5 @@
 /** Raiders, turrets and rounds in the air. Nothing fires until it is pointing at what it means to hit. */
+import { cos, headingOf, sin } from './angle';
 import { CELL, FLAT, ground, TAU, touches, turnBetween, distance, type Point } from './board';
 import { DAY, ORES, SHIELD, TICKS_PER_SECOND } from './content';
 import { createRng } from './rng';
@@ -19,10 +20,10 @@ const APART = 170;
 
 export const inPicture = (p: Point, high = 0): Point => ({ x: p.x, y: p.y * FLAT - high });
 /** The heading whose picture points from one place on screen to another. */
-const headingTo = (a: Point, b: Point): number => Math.atan2((b.y - a.y) / FLAT, b.x - a.x);
+const headingTo = (a: Point, b: Point): number => headingOf((b.y - a.y) / FLAT, b.x - a.x);
 
 function steer(ship: Ship, to: Point, rate: number): number {
-  const off = turnBetween(ship.heading, Math.atan2(to.y - ship.y, to.x - ship.x));
+  const off = turnBetween(ship.heading, headingOf(to.y - ship.y, to.x - ship.x));
   ship.heading += Math.max(-rate, Math.min(rate, off));
   return Math.abs(off);
 }
@@ -99,7 +100,7 @@ function flyRaider(state: GameState, ship: Ship, events: GameEvent[]): void {
   if (ship.target === null) { ship.mode = 'leave'; return; }
   const goal = ground(ship.target), off = steer(ship, goal, RAIDER.turn), far = distance(ship, goal);
   if (off < RAIDER.aim && far < RAIDER.range) {
-    const nose = inPicture({ x: ship.x + Math.cos(ship.heading) * 30, y: ship.y + Math.sin(ship.heading) * 30 }, ALTITUDE);
+    const nose = inPicture({ x: ship.x + cos(ship.heading) * 30, y: ship.y + sin(ship.heading) * 30 }, ALTITUDE);
     state.shots.push({ side: 'kryll', from: nose, to: inPicture(goal, 14), target: ship.target, life: 10, age: 0 });
     events.push({ type: 'fired', side: 'kryll', at: nose, building: null });
     ship.volleys -= 1;
@@ -119,14 +120,14 @@ function flyScout(state: GameState, ship: Ship, events: GameEvent[]): void {
     const over = !state.ships.some((s) => s.side === 'kryll');
     if (over) ship.mode = 'leave';
     // Waiting: circle the rock. Going home: straight out to the side.
-    steer(ship, over ? { x: -EDGE * 3, y: 300 } : { x: Math.cos(state.tick / 45) * 200, y: Math.sin(state.tick / 45) * 200 }, SCOUT.turn);
+    steer(ship, over ? { x: -EDGE * 3, y: 300 } : { x: cos(state.tick / 45) * 200, y: sin(state.tick / 45) * 200 }, SCOUT.turn);
     return;
   }
   const off = steer(ship, prey, SCOUT.turn);
   ship.cool = Math.max(0, ship.cool - 1);
   if (off < SCOUT.aim && distance(ship, prey) < SCOUT.range && ship.cool === 0) {
     ship.cool = SCOUT.every;
-    const nose = inPicture({ x: ship.x + Math.cos(ship.heading) * 24, y: ship.y + Math.sin(ship.heading) * 24 }, ALTITUDE);
+    const nose = inPicture({ x: ship.x + cos(ship.heading) * 24, y: ship.y + sin(ship.heading) * 24 }, ALTITUDE);
     state.shots.push({ side: 'ours', from: nose, to: inPicture(prey, ALTITUDE), target: prey.id, life: 5, age: 0 });
     events.push({ type: 'fired', side: 'ours', at: nose, building: null });
   }
@@ -136,8 +137,8 @@ function flyScout(state: GameState, ship: Ship, events: GameEvent[]): void {
 export function muzzle(turret: Building, left: boolean): Point {
   const base = inPicture(ground(turret.cell), BARREL.high), side = left ? BARREL.apart : -BARREL.apart;
   return {
-    x: base.x + Math.cos(turret.aim) * BARREL.reach - Math.sin(turret.aim) * side,
-    y: base.y + (Math.sin(turret.aim) * BARREL.reach + Math.cos(turret.aim) * side) * FLAT,
+    x: base.x + cos(turret.aim) * BARREL.reach - sin(turret.aim) * side,
+    y: base.y + (sin(turret.aim) * BARREL.reach + cos(turret.aim) * side) * FLAT,
   };
 }
 
@@ -181,8 +182,8 @@ export function stepRaid(state: GameState, events: GameEvent[]): void {
   const before = state.ships.some((s) => s.side === 'kryll');
   for (const ship of state.ships) {
     if (ship.side === 'kryll') flyRaider(state, ship, events); else flyScout(state, ship, events);
-    ship.x += Math.cos(ship.heading) * ship.speed * PER_TICK;
-    ship.y += Math.sin(ship.heading) * ship.speed * PER_TICK;
+    ship.x += cos(ship.heading) * ship.speed * PER_TICK;
+    ship.y += sin(ship.heading) * ship.speed * PER_TICK;
   }
   for (const b of state.buildings) if (b.kind === 'turret') runTurret(state, b, events);
   land(state, events);

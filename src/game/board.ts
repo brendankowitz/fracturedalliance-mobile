@@ -42,7 +42,8 @@ export function neighbours(cell: number): number[] {
 }
 
 export function distance(a: Point, b: Point): number {
-  return Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
+  const x = a.x - b.x, y = a.y - b.y;
+  return Math.sqrt(x * x + y * y);
 }
 
 /** The short way round from one heading to another, from -PI to PI. */
