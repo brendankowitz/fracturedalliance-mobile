@@ -26,7 +26,11 @@ function Load({ session, ore, able }: { readonly session: Session; readonly ore:
   };
   return (
     <button type="button" className="go load" disabled={!able} aria-label={`Load ${ORE[ore].name}`}
-      onPointerDown={hold}
+      onPointerDown={(e) => {
+        // A touch belongs to the button it began on, so it would never be seen to leave.
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+        hold();
+      }}
       onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={(e) => { e.preventDefault(); }}
       // From a keyboard there is no pointer to hold.
       onClick={(e) => { if (e.detail === 0) load(1); }}>Load</button>

@@ -71,6 +71,25 @@ test('trade: holding Load ships crate after crate', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('sliding the finger off Load stops the loading', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium can be given a finger that moves');
+  await open(page, later((HAULER.first - 1) * DAY + 30, (p) => { if (p.run !== null) p.run.stores.ember = 90; }));
+  await page.getByTestId('start').tap();
+  await page.getByRole('button', { name: 'Trade' }).tap();
+  const box = await page.getByRole('button', { name: 'Load Ember' }).boundingBox(), stock = page.getByTestId('stock-ember');
+  if (box === null) throw new Error('There is no Load button');
+  const finger = await page.context().newCDPSession(page), y = box.y + box.height / 2;
+  await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y }] });
+  await expect(stock).not.toHaveText(/^(90|89)$/);
+  await finger.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: box.x - 90, y }] });
+  await page.waitForTimeout(200);
+  const left = await stock.textContent() ?? '';
+  expect(Number(left)).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  await expect(stock).toHaveText(left);
+  await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+});
+
 test('winning brings up the plate, and then the next contract', async ({ page }) => {
   await open(page, later((HAULER.first - 1) * DAY + 30, (p) => { if (p.run !== null) { p.run.stores.ember = 5; p.run.shipped = 236; } }));
   await page.getByTestId('start').tap();
