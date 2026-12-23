@@ -9,9 +9,9 @@ export function App({ game }: { readonly game: Game }): ReactElement {
   const { screen, session } = game;
   return (
     <main className="fa" data-screen={screen}>
-      <div className="canvas" ref={host} data-testid="board" onPointerUp={(event) => {
+      <div className="canvas" ref={host} data-testid="board" onPointerDown={(event) => { game.press(event.pointerId); }} onPointerUp={(event) => {
         const box = event.currentTarget.getBoundingClientRect();
-        game.tap(event.clientX - box.left, event.clientY - box.top);
+        game.lift(event.pointerId, event.clientX - box.left, event.clientY - box.top);
       }} />
       {screen === 'loading' && <div className="over solid"><div className="loading"><p>Loading</p><div className="goal"><div style={{ width: `${game.loaded * 100}%` }} /></div></div></div>}
       {screen === 'failed' && (

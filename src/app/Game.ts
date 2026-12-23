@@ -44,6 +44,8 @@ export class Game {
   /** Part of a tick owed to the colony behind the title. */
   #owed = 0;
   #ending = 0;
+  /** The finger that went down on the picture. Only the same one, lifted there, is a tap. */
+  #finger: number | null = null;
 
   constructor(store: ProfileStore) {
     this.#store = store;
@@ -56,6 +58,8 @@ export class Game {
     const turned = window.matchMedia(SIDEWAYS);
     this.sideways = turned.matches;
     turned.addEventListener('change', () => { this.sideways = turned.matches; this.hold(); this.#changed(); });
+    // Heard before the picture hears it, so that a finger that goes down on a button is not a tap on the rock later.
+    window.addEventListener('pointerdown', (event) => { if (event.pointerId === this.#finger) this.#finger = null; }, true);
     // A browser only lets sound start inside a tap.
     window.addEventListener('pointerup', () => { if (this.profile.sound) this.#sound.unlock(); });
   }
@@ -187,7 +191,13 @@ export class Game {
   }
   startAgain(): void { this.profile = newCharter(this.profile, freshSeed()); this.session = null; this.#save(); this.play(); }
 
-  tap(x: number, y: number): void {
+  press(finger: number): void { this.#finger = finger; }
+  lift(finger: number, x: number, y: number): void {
+    if (finger !== this.#finger) return;
+    this.#finger = null;
+    this.#tap(x, y);
+  }
+  #tap(x: number, y: number): void {
     const { session } = this, board = this.#stage?.board;
     if (session === null || board === null || board === undefined || session.call !== null || session.menu) return;
     const what = board.tap(x, y, session.state);
@@ -195,7 +205,7 @@ export class Game {
     else if (what.type === 'cell') this.cue(session.pick(what.cell) ? 'tap' : 'refuse');
     else if (session.look.cell !== null || session.look.kind !== null) session.clear();
   }
- 
+
   leave(top: number, bottom: number): void { this.#stage?.leave(top, bottom); }
   cue(name: CueName): void { this.#sound.play([{ name }]); }
   setSound(on: boolean): void {
