@@ -2,15 +2,15 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DAY, HAULER, LOAN, TANK } from '@game/content';
-import { newGame } from '@game/state';
+import { newGame } from '@game/newGame';
 import { Session } from '../Session';
-import { useSession } from './Play';
-import { TradePanel } from './TradePanel';
+import { useSession } from '../components/Play';
+import { tradeView } from './TradeView';
 
-function Panel({ session }: { readonly session: Session }): ReactElement { useSession(session); return <TradePanel session={session} />; }
+function Panel({ session }: { readonly session: Session }): ReactElement { useSession(session); return <tradeView.Panel session={session} />; }
 /** The hauler has just docked, and nobody is calling. */
 function trading(credits: number): Session {
-  const state = newGame(1, 26);
+  const state = newGame('1', 26);
   state.tick = (HAULER.first - 1) * DAY + 10;
   state.credits = credits;
   const session = new Session(state, ['hello', 'hauler', 'grow', 'picture'], false);
@@ -31,7 +31,7 @@ it.each([['Air', 'air'], ['Water', 'water']] as const)('hires the %s tank on the
   expect(sure.textContent).toContain(`${name} for ${TANK.people} people, ${TANK.days} days`);
   press(/^Pay/);
   expect(state.credits).toBe(500 - TANK.cost);
-  expect(state.tanks[of]).toBeGreaterThan(state.tick);
+  expect(state.rocks[0].tanks[of]).toBeGreaterThan(state.tick);
   screen.getByRole('button', { name: new RegExp(`${name} tank`) });
 });
 

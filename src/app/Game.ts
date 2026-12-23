@@ -1,20 +1,27 @@
 /** Runs everything outside the interface: which screen is up, what is saved, and what is on the canvas. */
-import { step } from '@game/step';
+import type { Point } from '@game/board';
+import { TICKS_PER_SECOND } from '@game/content';
+import { nextContracts, type ContractId } from '@game/contracts';
+import { goalOf, type Progress } from '@game/goal';
 import { dayOf, type GameState } from '@game/state';
-import { TICKS_PER_SECOND, type ContractId } from '@game/content';
+import { step } from '@game/step';
 import { deal, newCharter, newProfile, parseProfile, settle, type Profile, type ProfileStore } from '@progress/profile';
-import type { Stage } from '@render/Stage';
+import type { SceneName, Scenes, Stage } from '@render/Stage';
 import { cuesFor, type CueName } from './audio/cues';
 import { SoundEngine } from './audio/SoundEngine';
 import { Session } from './Session';
 import { showcase, SHOWCASE_DAYS } from './showcase';
+import { VIEWS } from './views';
+import type { Drag } from './views/view';
 
 export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'lost' | 'over' | 'end';
 /** What the last contract came to, for the screens after it. */
-export interface Outcome { readonly contract: ContractId; readonly day: number; readonly shipped: number; readonly reason: 'late' | 'command' }
+export interface Outcome { readonly contract: ContractId; readonly day: number; readonly goal: Progress; readonly reason: 'late' | 'command' }
 
 const freshSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
 const ENDING_SECONDS = 1.8;
+/** A finger that moves less than this has only trembled. */
+const DRAG_PIXELS = 12;
 /** The colony behind the title plays at double speed. */
 const DEMO_TICKS = TICKS_PER_SECOND * 2;
 /**
@@ -44,8 +51,8 @@ export class Game {
   /** Part of a tick owed to the colony behind the title. */
   #owed = 0;
   #ending = 0;
-  /** The finger that went down on the picture. Only the same one, lifted there, is a tap. */
-  #finger: number | null = null;
+  /** The finger that went down on the picture, and where. Only the same one, lifted there, is a tap. */
+  #finger: { readonly id: number; readonly from: Point; dragging: boolean } | null = null;
 
   constructor(store: ProfileStore) {
     this.#store = store;
@@ -59,9 +66,9 @@ export class Game {
     this.sideways = turned.matches;
     turned.addEventListener('change', () => { this.sideways = turned.matches; this.hold(); this.#changed(); });
     // Heard before the picture hears it, so that a finger that goes down on a button is not a tap on the rock later.
-    window.addEventListener('pointerdown', (event) => { if (event.pointerId === this.#finger) this.#finger = null; }, true);
+    window.addEventListener('pointerdown', (event) => { if (event.pointerId === this.#finger?.id) this.#finger = null; }, true);
     // A browser only lets sound start inside a tap.
-    window.addEventListener('pointerup', () => { if (this.profile.sound) this.#sound.unlock(); });
+    window.addEventListener('pointerup', () => { if (this.profile.settings.sound) this.#sound.unlock(); });
   }
 
   readonly watch = (watcher: () => void): (() => void) => { this.#watchers.add(watcher); return () => { this.#watchers.delete(watcher); }; };
@@ -94,7 +101,7 @@ export class Game {
     this.#save();
     this.session = null;
     this.#demo = showcase();
-    this.#stage?.showBoard();
+    this.#stage?.show('board');
     this.#go('title');
   }
 
@@ -119,7 +126,7 @@ export class Game {
 
   play(): void {
     if (this.profile.licences <= 0) { this.#go('over'); return; }
-    if (this.profile.run === null && this.profile.contract === 1 && !this.profile.flown) this.#fly(); else this.#begin();
+    if (this.profile.run === null && this.profile.contract === '1' && !this.profile.flown) this.#fly(); else this.#begin();
   }
   #fly(): void {
     this.#demo = null;
@@ -136,9 +143,9 @@ export class Game {
     this.#demo = null;
     this.session = session;
     this.#ending = 0;
-    const board = this.#stage?.showBoard();
+    this.#stage?.show(VIEWS[session.view].scene);
     session.listen((events) => {
-      board?.events(session.state, events);
+      this.#stage?.scene?.events(session.state, session.rock, events);
       this.#sound.play(cuesFor(events));
       // What was won or lost is kept at once. Only the next screen waits for the last explosion.
       if (events.some((e) => e.type === 'won' || e.type === 'lost')) { this.#settle(session.state); this.#ending = ENDING_SECONDS; }
@@ -166,22 +173,24 @@ export class Game {
     const { session } = this;
     if (session !== null) {
       session.advance(seconds);
-      stage.board?.draw(session.state, session.look, session.part, dt);
+      const { scene } = VIEWS[session.view];
+      if (stage.shown !== scene) stage.show(scene);
+      stage.scene?.draw(session.state, session.rock, session.looks[scene], session.part, dt);
       if (this.#ending > 0) { this.#ending -= seconds; if (this.#ending <= 0) this.#finish(session.state); }
     } else if (this.#demo !== null) {
-      for (this.#owed += dt * DEMO_TICKS; this.#owed >= 1; this.#owed -= 1) stage.board?.events(this.#demo, step(this.#demo));
-      stage.board?.draw(this.#demo, { kind: null, cell: null }, this.#owed, dt);
+      for (this.#owed += dt * DEMO_TICKS; this.#owed >= 1; this.#owed -= 1) stage.scene?.events(this.#demo, 0, step(this.#demo));
+      stage.scene?.draw(this.#demo, 0, { kind: null, cell: null }, this.#owed, dt);
       if (dayOf(this.#demo) > SHOWCASE_DAYS || this.#demo.result !== null) this.#demo = showcase();
     }
   }
 
   #settle(state: GameState): void {
-    this.outcome = { contract: state.contract, day: dayOf(state), shipped: state.shipped, reason: state.buildings.some((b) => b.kind === 'command') ? 'late' : 'command' };
+    this.outcome = { contract: state.contract, day: dayOf(state), goal: goalOf(state), reason: state.rocks[0].buildings.some((b) => b.kind === 'command') ? 'late' : 'command' };
     this.profile = settle(this.profile, state);
     this.#save();
   }
   #finish(state: GameState): void { this.#go(state.result === 'won' ? 'plate' : this.profile.licences > 0 ? 'lost' : 'over'); }
-  afterPlate(): void { if (this.outcome?.contract === 2) this.#go('end'); else this.play(); }
+  afterPlate(): void { if (this.outcome !== null && nextContracts(this.outcome.contract).length === 0) this.#go('end'); else this.play(); }
   giveUp(): void {
     const state = this.session?.state;
     if (state === undefined || state.result !== null) return;
@@ -191,25 +200,47 @@ export class Game {
   }
   startAgain(): void { this.profile = newCharter(this.profile, freshSeed()); this.session = null; this.#save(); this.play(); }
 
-  press(finger: number): void { this.#finger = finger; }
-  lift(finger: number, x: number, y: number): void {
-    if (finger !== this.#finger) return;
-    this.#finger = null;
-    this.#tap(x, y);
+  press(id: number, at: Point): void { this.#finger = { id, from: at, dragging: false }; }
+  move(id: number, at: Point): void {
+    const finger = this.#finger;
+    if (finger?.id !== id) return;
+    finger.dragging ||= Math.abs(at.x - finger.from.x) + Math.abs(at.y - finger.from.y) > DRAG_PIXELS;
+    if (finger.dragging) this.#drag(finger.from, at, 'move');
   }
-  #tap(x: number, y: number): void {
-    const { session } = this, board = this.#stage?.board;
-    if (session === null || board === null || board === undefined || session.call !== null || session.menu) return;
-    const what = board.tap(x, y, session.state);
-    if (what.type === 'ship') { session.send({ type: 'focus', ship: what.ship }); this.cue('tap'); }
-    else if (what.type === 'cell') this.cue(session.pick(what.cell) ? 'tap' : 'refuse');
-    else if (session.look.cell !== null || session.look.kind !== null) session.clear();
+  lift(id: number, at: Point): void {
+    const finger = this.#finger;
+    if (finger?.id !== id) return;
+    this.#finger = null;
+    if (!finger.dragging || !this.#drag(finger.from, at, 'drop')) this.#tap(at);
+  }
+  cancel(id: number, at: Point): void {
+    const finger = this.#finger;
+    if (finger?.id !== id) return;
+    this.#finger = null;
+    if (finger.dragging) this.#drag(finger.from, at, 'cancel');
+  }
+  /** The contract, while nothing lies over its picture. */
+  get #open(): Session | null { return this.session === null || this.session.call !== null || this.session.menu ? null : this.session; }
+  /** Returns false when the view up now knows nothing of dragging. */
+  #drag(from: Point, to: Point, phase: Drag['phase']): boolean {
+    const session = this.#open, scene = this.#stage?.scene;
+    if (session === null || scene === null || scene === undefined) return false;
+    const view = VIEWS[session.view];
+    if (view.drag === undefined) return false;
+    view.drag(session, scene as Scenes[SceneName], { from, to, phase });
+    return true;
+  }
+  #tap(at: Point): void {
+    const session = this.#open, scene = this.#stage?.scene;
+    if (session === null || scene === null || scene === undefined) return;
+    const cue = VIEWS[session.view].tap?.(session, scene as Scenes[SceneName], at) ?? null;
+    if (cue !== null) this.cue(cue);
   }
 
   leave(top: number, bottom: number): void { this.#stage?.leave(top, bottom); }
   cue(name: CueName): void { this.#sound.play([{ name }]); }
   setSound(on: boolean): void {
-    this.profile = { ...this.profile, sound: on };
+    this.profile = { ...this.profile, settings: { ...this.profile.settings, sound: on } };
     if (on) this.#sound.unlock(); else this.#sound.close();
     this.#save();
     this.#changed();

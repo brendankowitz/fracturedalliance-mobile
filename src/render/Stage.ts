@@ -2,16 +2,29 @@
 import 'pixi.js/unsafe-eval';
 import { Application, loadTextures } from 'pixi.js';
 import { loadArt, type Art } from './art';
-import { Board } from './Board';
+import { Barrage, type BarrageLook } from './Barrage';
+import { Board, type Look } from './Board';
+import { Burn, type BurnLook } from './Burn';
 import { Flight } from './Flight';
+import { BeltMap, type MapLook } from './Map';
+import type { Scene } from './scene';
 
 // Plain image elements load everywhere, whatever a page's security policy says about workers and fetches.
 if (loadTextures.config !== undefined) { loadTextures.config.preferWorkers = false; loadTextures.config.preferCreateImageBitmap = false; }
 
+/** One class to a scene, each in its own file. The opening flight stands apart, because no contract is running. */
+const SCENES = { board: Board, map: BeltMap, barrage: Barrage, burn: Burn } as const;
+export type SceneName = keyof typeof SCENES;
+export type Scenes = { readonly [Name in SceneName]: InstanceType<(typeof SCENES)[Name]> };
+/** What the player holds over each scene. */
+export interface Looks { board: Look; map: MapLook; barrage: BarrageLook; burn: BurnLook }
+
 export class Stage {
   readonly #app: Application;
   readonly #art: Art;
-  board: Board | null = null;
+  /** Which scene is up, for whoever asks to change it. */
+  shown: SceneName | null = null;
+  scene: Scene<Looks[SceneName]> | null = null;
   flight: Flight | null = null;
   #room = { top: 0, bottom: 0 };
 
@@ -45,17 +58,18 @@ export class Stage {
     this.#app.canvas.addEventListener('webglcontextlost', () => { change(true); });
     this.#app.canvas.addEventListener('webglcontextrestored', () => { change(false); });
   }
-  showBoard(): Board {
+  /** Always starts the scene afresh. */
+  show(name: SceneName): void {
     this.clear();
-    this.board = new Board(this.#app, this.#art);
+    this.shown = name;
+    this.scene = new SCENES[name](this.#app, this.#art);
     this.#fit();
-    return this.board;
   }
   showFlight(): Flight { this.clear(); this.flight = new Flight(this.#app, this.#art); return this.flight; }
   clear(): void {
     this.flight?.destroy();
-    this.board?.destroy();
-    this.flight = this.board = null;
+    this.scene?.destroy();
+    this.flight = this.scene = this.shown = null;
   }
   /** How much of the top and bottom the panels cover. */
   leave(top: number, bottom: number): void {
@@ -63,5 +77,5 @@ export class Stage {
     this.#room = { top, bottom };
     this.#fit();
   }
-  #fit(): void { this.board?.resize(this.#room.top, this.#room.bottom); this.flight?.resize(); }
+  #fit(): void { this.scene?.resize(this.#room.top, this.#room.bottom); this.flight?.resize(); }
 }

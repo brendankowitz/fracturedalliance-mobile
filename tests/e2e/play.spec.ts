@@ -47,7 +47,7 @@ test('the opening: fly, answer the call, build a mine, and find it again after a
 
   await page.getByRole('button', { name: /^Mine/ }).tap();
   await expect(page.getByTestId('note')).toHaveText('Tap a lit spot.');
-  const seam = deal(newProfile(1)).site.seams.findIndex((s) => s !== null && s !== 'ice');
+  const seam = deal(newProfile(1)).rocks[0].site.seams.findIndex((s) => s !== null && s !== 'ice');
   await tapCell(page, seam);
   await page.getByTestId('build').tap();
   await expect(page.getByTestId('credits')).toHaveText('740');
@@ -60,7 +60,7 @@ test('the opening: fly, answer the call, build a mine, and find it again after a
 });
 
 test('trade: holding Load ships crate after crate', async ({ page }) => {
-  const errors = await open(page, later((HAULER.first - 1) * DAY + 30, (p) => { if (p.run !== null) p.run.stores.ember = 9; }));
+  const errors = await open(page, later((HAULER.first - 1) * DAY + 30, (p) => { if (p.run !== null) p.run.rocks[0].stores.ember = 9; }));
   await page.getByTestId('start').tap();
   await page.getByRole('button', { name: 'Trade' }).tap();
   const load = page.getByRole('button', { name: 'Load Ember' });
@@ -73,7 +73,7 @@ test('trade: holding Load ships crate after crate', async ({ page }) => {
 
 test('sliding the finger off Load stops the loading', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Only Chromium can be given a finger that moves');
-  await open(page, later((HAULER.first - 1) * DAY + 30, (p) => { if (p.run !== null) p.run.stores.ember = 90; }));
+  await open(page, later((HAULER.first - 1) * DAY + 30, (p) => { if (p.run !== null) p.run.rocks[0].stores.ember = 90; }));
   await page.getByTestId('start').tap();
   await page.getByRole('button', { name: 'Trade' }).tap();
   const box = await page.getByRole('button', { name: 'Load Ember' }).boundingBox(), stock = page.getByTestId('stock-ember');
@@ -91,7 +91,7 @@ test('sliding the finger off Load stops the loading', async ({ page, browserName
 });
 
 test('winning brings up the plate, and then the next contract', async ({ page }) => {
-  await open(page, later((HAULER.first - 1) * DAY + 30, (p) => { if (p.run !== null) { p.run.stores.ember = 5; p.run.shipped = 236; } }));
+  await open(page, later((HAULER.first - 1) * DAY + 30, (p) => { if (p.run !== null) { p.run.rocks[0].stores.ember = 5; p.run.shipped = 236; } }));
   await page.getByTestId('start').tap();
   await page.getByRole('button', { name: 'Trade' }).tap();
   await page.getByTestId('load-all').tap();

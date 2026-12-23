@@ -74,13 +74,13 @@ export function goodCorners(seams: readonly (Seam | null)[]): number[] {
 }
 
 /** Deals a rock. Every one has ice, two seams of most ores, and at least three good refinery corners. */
-export function dealSite(seed: number): Site {
-  const rng = createRng(seed);
+export function dealSite(seed: number, moreIce = 0): Site {
+  const rng = createRng(seed), deposits = [...DEPOSITS, ...new Array<Seam>(moreIce).fill('ice')];
   for (;;) {
     const free = Array.from({ length: CELLS }, (_, cell) => cell)
       .filter((cell) => !CRATERS.includes(cell) && cell !== COMMAND_CELL);
     const seams = new Array<Seam | null>(CELLS).fill(null);
-    for (const seam of DEPOSITS) {
+    for (const seam of deposits) {
       const [cell] = free.splice(Math.floor(rng.next() * free.length), 1);
       if (cell !== undefined) seams[cell] = seam;
     }

@@ -4,10 +4,12 @@ import { CELLS, FLAT, cellAt, ground, type Point } from '@game/board';
 import { effectHere, fits } from '@game/colony';
 import { BUILD_TICKS, type Kind } from '@game/content';
 import { ALTITUDE, inPicture, TURRET } from '@game/raid';
-import { finished, type Building, type GameEvent, type GameState, type Ship } from '@game/state';
+import { colonyAt, finished, isEnemy, type Building, type Colony, type GameState, type Ship } from '@game/state';
+import type { GameEvent } from '@game/systems';
 import { frameFor, seamArt, sizeOf, TURNING, type Art, type Turning } from './art';
 import { Effects } from './Effects';
 import { DOCK, flybyPose, haulerPose } from './paths';
+import type { Scene } from './scene';
 
 export interface Look {
   /** The building being placed, and where. */
@@ -66,7 +68,8 @@ class Turned {
 
 interface Stood { readonly view: Container; readonly body: Sprite; readonly head: Sprite | null; readonly scaffold: Sprite; readonly mask: Graphics; readonly mark: Graphics; recoil: number; smoke: number }
 
-export class Board {
+/** One rock from above, and the sky over it. */
+export class Board implements Scene<Look> {
   readonly #app: Application;
   readonly #art: Art;
   readonly #sky: Sprite;
@@ -84,7 +87,8 @@ export class Board {
   readonly #beam = new Graphics();
   readonly #visitor: Turned;
   readonly #ghost: Sprite;
-  #seed: number | null = null;
+  /** Which rock of which game is laid out. */
+  #laid = '';
   #look = '';
   #time = 0;
   #flashed = false;
@@ -122,9 +126,9 @@ export class Board {
     this.#sky.x = (width - this.#sky.width) / 2;
   }
 
-  tap(x: number, y: number, state: GameState): Tapped {
+  tap(x: number, y: number, colony: Colony): Tapped {
     const p = { x: (x - this.#world.x) / this.#world.scale.x, y: (y - this.#world.y) / this.#world.scale.y };
-    const ship = state.ships.filter((s) => s.side === 'kryll').map((s) => ({ s, at: inPicture(s, ALTITUDE) }))
+    const ship = colony.ships.filter((s) => isEnemy(colony, s)).map((s) => ({ s, at: inPicture(s, ALTITUDE) }))
       .find(({ at }) => (at.x - p.x) ** 2 + (at.y - p.y) ** 2 < 32 ** 2);
     if (ship !== undefined) return { type: 'ship', ship: ship.s.id };
     // A little below the finger's point, because buildings stand up from their cell.
@@ -132,20 +136,23 @@ export class Board {
     return cell === null ? { type: 'away' } : { type: 'cell', cell };
   }
 
-  events(state: GameState, events: readonly GameEvent[]): void {
+  events(state: GameState, rock: number, events: readonly GameEvent[]): void {
+    const colony = colonyAt(state, rock);
+    if (colony === undefined) return;
     for (const event of events) {
+      if (!('rock' in event) || event.rock !== rock) continue;
       switch (event.type) {
         case 'placed': case 'scrapped': { const p = this.#top(event.cell); this.#effects.puff(p.x, p.y + 10, 46, 0.9); break; }
         case 'built': case 'repaired': { const p = this.#top(event.cell); this.#effects.sparks(p.x, p.y, 10, 34, 0x8fe8ff); this.#effects.flash(p.x, p.y, 90, 0x8fe8ff, 0.3); break; }
         case 'dug': { const p = this.#top(event.cell); this.#effects.sparks(p.x, p.y + 12, 4, 20, 0xffd98a); break; }
         case 'sold': {
-          const vaults = state.buildings.filter((b) => b.kind === 'vault' || b.kind === 'command'), store = vaults[state.shipped % vaults.length];
+          const vaults = colony.buildings.filter((b) => b.kind === 'vault' || b.kind === 'command'), store = vaults[state.shipped % vaults.length];
           const from = this.#top(store?.cell ?? 14);
           this.#effects.crate(this.#art.still(seamArt(event.ore)), from, { x: DOCK.x - 14 + (state.shipped % 4) * 10, y: DOCK.y + 6 });
           break;
         }
         case 'fired': {
-          this.#effects.flash(event.at.x, event.at.y, event.side === 'ours' ? 30 : 40, event.side === 'ours' ? 0xffc36a : 0xff4050, 0.1);
+          this.#effects.flash(event.at.x, event.at.y, event.side === colony.owner ? 30 : 40, event.side === colony.owner ? 0xffc36a : 0xff4050, 0.1);
           const stood = event.building === null ? undefined : this.#stood.get(event.building);
           if (stood !== undefined) stood.recoil = 1;
           break;
@@ -166,28 +173,30 @@ export class Board {
   }
   #top(cell: number): Point { return inPicture(ground(cell), 18); }
 
-  /** `part` is how far it is to the next tick, from 0 to 1. `dt` is real seconds. */
-  draw(state: GameState, look: Look, part: number, dt: number): void {
+  draw(state: GameState, rock: number, look: Look, part: number, dt: number): void {
+    const colony = colonyAt(state, rock);
+    if (colony === undefined) return;
     this.#time += dt;
-    this.#layRock(state);
-    this.#layTiles(state, look);
-    this.#stand(state, dt);
-    this.#fly(state, part);
-    this.#visit(state, part);
-    this.#shoot(state, part);
+    this.#layRock(state, colony);
+    this.#layTiles(state, colony, look);
+    this.#stand(state, colony, dt);
+    this.#fly(colony, part);
+    this.#visit(state, colony, part);
+    this.#shoot(colony, part);
     this.#effects.update(dt);
     this.#shake = Math.max(0, this.#shake - dt * 3);
     this.#world.y = this.#middle + Math.sin(this.#time * 60) * (this.#still ? 0 : this.#shake * 4);
   }
 
-  #layRock(state: GameState): void {
-    if (this.#seed === state.seed && this.#seams.size > 0) return;
-    this.#seed = state.seed;
+  #layRock(state: GameState, colony: Colony): void {
+    const laid = `${state.seed}|${colony.rock}`;
+    if (this.#laid === laid) return;
+    this.#laid = laid;
     for (const sprite of this.#seams.values()) sprite.destroy();
     for (const stood of this.#stood.values()) stood.view.destroy({ children: true });
     this.#seams.clear();
     this.#stood.clear();
-    state.site.seams.forEach((seam, cell) => {
+    colony.site.seams.forEach((seam, cell) => {
       if (seam === null) return;
       const name = seamArt(seam), sprite = place(new Sprite(this.#art.still(name)), name), p = inPicture(ground(cell));
       sprite.position.set(p.x, p.y);
@@ -202,8 +211,8 @@ export class Board {
     return this.#tiles.poly([p.x, p.y - h, p.x + w, p.y, p.x, p.y + h, p.x - w, p.y]);
   }
 
-  #layTiles(state: GameState, look: Look): void {
-    const key = `${look.kind ?? ''}|${look.cell ?? ''}|${state.buildings.length}|${state.seed}`;
+  #layTiles(state: GameState, colony: Colony, look: Look): void {
+    const key = `${look.kind ?? ''}|${look.cell ?? ''}|${colony.buildings.length}|${this.#laid}`;
     const p = look.cell === null ? null : inPicture(ground(look.cell));
     this.#ghost.visible = look.kind !== null && p !== null;
     if (p !== null) this.#ghost.y = p.y - 5 - 2 * Math.sin(this.#time * 4);
@@ -212,11 +221,11 @@ export class Board {
     this.#tiles.clear();
     if (look.kind !== null) {
       for (let cell = 0; cell < CELLS; cell += 1) {
-        if (fits(state, look.kind, cell)) this.#dish(cell, 0.45).fill({ color: 0xffc460, alpha: 0.2 }).stroke({ color: 0xffd68c, width: 1.8, alpha: 0.95 });
+        if (fits(state, colony, look.kind, cell)) this.#dish(cell, 0.45).fill({ color: 0xffc460, alpha: 0.2 }).stroke({ color: 0xffd68c, width: 1.8, alpha: 0.95 });
       }
     }
     if (look.cell === null || p === null) return;
-    const kind = look.kind ?? state.buildings.find((b) => b.cell === look.cell)?.kind;
+    const kind = look.kind ?? colony.buildings.find((b) => b.cell === look.cell)?.kind;
     if (kind === 'turret') this.#tiles.ellipse(p.x, p.y, TURRET.range, TURRET.range * FLAT).fill({ color: 0x78f0dc, alpha: 0.08 }).stroke({ color: 0x96fae6, width: 1.6, alpha: 0.7 });
     if (kind === 'refinery' || kind === 'shield' || kind === 'habitat') this.#dish(look.cell, 1.48).fill({ color: 0x78f0dc, alpha: 0.07 }).stroke({ color: 0x96fae6, width: 1.6, alpha: 0.6 });
     this.#dish(look.cell, 0.49).fill({ color: 0x82f5e1, alpha: 0.28 }).stroke({ color: 0xb9fff0, width: 2.4 });
@@ -225,7 +234,7 @@ export class Board {
       place(this.#ghost, look.kind);
       this.#ghost.x = p.x;
       this.#ghost.zIndex = p.y * 10 + 2;
-      this.#ghost.alpha = effectHere(state, look.kind, look.cell).startsWith('Touches no') ? 0.6 : 0.88;
+      this.#ghost.alpha = effectHere(state, colony, look.kind, look.cell).startsWith('Touches no') ? 0.6 : 0.88;
       this.#things.addChild(this.#ghost);
     }
   }
@@ -255,20 +264,20 @@ export class Board {
     return { view, body, head, scaffold, mask, mark, recoil: 0, smoke: Math.random() };
   }
 
-  #stand(state: GameState, dt: number): void {
-    const alive = new Set(state.buildings.map((b) => b.id));
+  #stand(state: GameState, colony: Colony, dt: number): void {
+    const alive = new Set(colony.buildings.map((b) => b.id));
     for (const [id, stood] of this.#stood) {
       if (alive.has(id)) continue;
       stood.view.destroy({ children: true });
       this.#stood.delete(id);
     }
     for (const [cell, seam] of this.#seams) {
-      const worked = state.buildings.some((b) => b.cell === cell), p = inPicture(ground(cell)), size = sizeOf(seamArt('ember'));
+      const worked = colony.buildings.some((b) => b.cell === cell), p = inPicture(ground(cell)), size = sizeOf(seamArt('ember'));
       seam.position.set(p.x + (worked ? 17 : 0), p.y - (worked ? 5 : 0));
       seam.width = size.width * (worked ? 0.55 : 1.02);
       seam.height = size.height * (worked ? 0.55 : 1.02);
     }
-    for (const b of state.buildings) {
+    for (const b of colony.buildings) {
       let stood = this.#stood.get(b.id);
       if (stood === undefined) { stood = this.#raise(b); this.#stood.set(b.id, stood); }
       const done = Math.min(1, b.built / BUILD_TICKS), ready = finished(b);
@@ -296,7 +305,7 @@ export class Board {
       }
       if (b.kind === 'shield' && b.on && b.restUntil <= state.tick && Math.random() < dt * 1.6) { const p = this.#top(b.cell); this.#effects.flash(p.x, p.y - 14, 34, 0x59d8ff, 0.5); }
       // The tower stands still. Only the point of the drill is busy.
-      if (b.kind === 'mine' && b.on && !state.alert && !this.#still) {
+      if (b.kind === 'mine' && b.on && !colony.alert && !this.#still) {
         const pit = inPicture(ground(b.cell), 3);
         if (Math.random() < dt * 0.7) { this.#effects.ember(pit.x, pit.y, 28, 0xffa844, 1.8); this.#effects.sparks(pit.x, pit.y, 2, 11, 0xffc46a); }
         if (Math.random() < dt * 0.3) this.#effects.puff(pit.x + 5, pit.y, 13, 1.5);
@@ -304,8 +313,8 @@ export class Board {
     }
   }
 
-  #fly(state: GameState, part: number): void {
-    const alive = new Set(state.ships.map((s) => s.id));
+  #fly(colony: Colony, part: number): void {
+    const alive = new Set(colony.ships.map((s) => s.id));
     for (const [id, ship] of this.#ships) {
       if (alive.has(id)) continue;
       ship.turned.view.destroy({ children: true });
@@ -313,15 +322,15 @@ export class Board {
       ship.bar.destroy();
       this.#ships.delete(id);
     }
-    for (const ship of state.ships) {
+    for (const ship of colony.ships) {
       let shown = this.#ships.get(ship.id);
       if (shown === undefined) {
-        shown = { turned: new Turned(this.#art, ship.side === 'kryll' ? 'raider' : 'scout', ship.side === 'kryll' ? 0.86 : 0.8), bar: new Graphics(), hp: ship.hp };
+        shown = { turned: new Turned(this.#art, ship.side === 'us' ? 'scout' : 'raider', ship.side === 'us' ? 0.8 : 0.86), bar: new Graphics(), hp: ship.hp };
         this.#shadows.addChild(shown.turned.shadow);
         this.#air.addChild(shown.turned.view, shown.bar);
         this.#ships.set(ship.id, shown);
       }
-      this.#poseShip(ship, shown, part, state.focus === ship.id);
+      this.#poseShip(ship, shown, part, colony.focus === ship.id);
     }
   }
   #poseShip(ship: Ship, shown: { turned: Turned; bar: Graphics; hp: number }, part: number, marked: boolean): void {
@@ -330,14 +339,15 @@ export class Board {
     // The shadow only falls on the rock, not on space.
     shown.turned.shadow.position.set(x, y);
     shown.turned.shadow.alpha = Math.max(0, 0.5 - Math.max(0, Math.abs(ship.x) + Math.abs(ship.y) - 170) / 70);
-    if (ship.side === 'ours') return;
+    if (ship.side === 'us') return;
     shown.bar.position.set(x, y - ALTITUDE - 40);
     shown.bar.clear().rect(-17, 0, 34, 5).fill({ color: 0, alpha: 0.7 }).rect(-16, 1, 32 * Math.max(0, ship.hp / shown.hp), 3).fill(0xff6a50);
     if (marked) shown.bar.circle(0, 40, 34).stroke({ color: 0xffb347, width: 2.4 });
   }
 
-  #visit(state: GameState, part: number): void {
-    const pose = haulerPose(state, part);
+  #visit(state: GameState, colony: Colony, part: number): void {
+    // Only Anvil has visitors.
+    const home = colony.rock === 0, pose = home ? haulerPose(state, part) : null;
     this.#hauler.view.visible = pose !== null;
     this.#beam.clear();
     if (pose !== null) {
@@ -349,7 +359,7 @@ export class Board {
         }
       }
     }
-    const visitor = flybyPose(state, part);
+    const visitor = home ? flybyPose(state, part) : null;
     this.#visitor.view.visible = visitor !== null;
     if (visitor === null) { this.#flashed = false; return; }
     this.#visitor.pose(visitor.x, visitor.y, visitor.heading, visitor.thrust);
@@ -359,12 +369,12 @@ export class Board {
     }
   }
 
-  #shoot(state: GameState, part: number): void {
+  #shoot(colony: Colony, part: number): void {
     this.#rounds.clear();
-    for (const shot of state.shots) {
+    for (const shot of colony.shots) {
       const p = Math.min(1, (shot.age + part) / shot.life), back = Math.max(0, p - 0.34);
       const at = (q: number): Point => ({ x: shot.from.x + (shot.to.x - shot.from.x) * q, y: shot.from.y + (shot.to.y - shot.from.y) * q });
-      const a = at(back), b = at(p), color = shot.side === 'ours' ? 0xffa64a : 0xff3a50;
+      const a = at(back), b = at(p), color = shot.side === colony.owner ? 0xffa64a : 0xff3a50;
       this.#rounds.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ color, width: 6, alpha: 0.35, cap: 'round' });
       this.#rounds.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ color: 0xfff3d6, width: 2, cap: 'round' });
     }

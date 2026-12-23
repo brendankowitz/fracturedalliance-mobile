@@ -1,0 +1,103 @@
+/** The nine contracts as data. What people say in them is in src/story, and when they say it in src/app/story. */
+import type { Kind, Ore } from './content';
+
+export type ContractId = '1' | '2' | '3a' | '3b' | '4' | '5a' | '5b' | '6' | '7';
+/** The five buttons under the thumb. */
+export type NavView = 'scan' | 'rock' | 'fleet' | 'trade' | 'comms';
+
+export type Goal =
+  | { readonly kind: 'ship'; readonly crates: number }
+  | { readonly kind: 'shipOre'; readonly ore: Ore; readonly crates: number }
+  | { readonly kind: 'orders'; readonly orders: number }
+  | { readonly kind: 'survive'; readonly days: number }
+  | { readonly kind: 'destroyShip'; readonly ship: string }
+  /** So many buildings flattened by one barrage. */
+  | { readonly kind: 'barrage'; readonly buildings: number }
+  /** Break the command of either of the two, or reach this much trust with both. */
+  | { readonly kind: 'breakOrPeace'; readonly trust: number }
+  | { readonly kind: 'reach'; readonly place: string };
+
+export interface Raid {
+  readonly day: number;
+  readonly ships: number;
+  /** How many buildings each raider fires on before it goes home. */
+  readonly volleys: number;
+}
+
+export interface ContractDef {
+  readonly name: string;
+  readonly goal: Goal;
+  readonly deadline: number;
+  readonly views: readonly NavView[];
+  readonly buildings: readonly Kind[];
+  /** Kryll raids on Anvil, on days that never change. */
+  readonly raids: readonly Raid[];
+  /** The day a Kryll ship comes to look, and only looks. */
+  readonly flyby?: number;
+  /** The piece of the recorder that winning it turns up. */
+  readonly plate: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  /** What can be played after it. Two means a choice. */
+  readonly next: readonly ContractId[];
+  /** Whether it can be played. The game never offers, nor loads, one that is not. */
+  readonly ready: boolean;
+}
+
+const COLONY: readonly Kind[] = ['mine', 'solar', 'habitat', 'life', 'water', 'refinery', 'vault'];
+const ARMED: readonly Kind[] = [...COLONY, 'turret', 'shield'];
+
+export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
+  '1': {
+    name: 'First rock', goal: { kind: 'ship', crates: 240 }, deadline: 100, plate: 1, next: ['2'], ready: true,
+    views: ['rock', 'trade'], buildings: COLONY, raids: [], flyby: 70,
+  },
+
+  '2': {
+    name: 'Company', goal: { kind: 'ship', crates: 240 }, deadline: 120, plate: 2, next: ['3a', '3b'], ready: true,
+    views: ['rock', 'trade'], buildings: ARMED,
+    raids: [{ day: 22, ships: 2, volleys: 2 }, { day: 45, ships: 4, volleys: 3 }, { day: 68, ships: 5, volleys: 4 }],
+  },
+
+  '3a': {
+    name: 'Unclaimed', goal: { kind: 'shipOre', ore: 'nightglass', crates: 20 }, deadline: 130, plate: 3, next: ['4'], ready: false,
+    views: ['scan', 'rock', 'trade'], buildings: ARMED, raids: [],
+  },
+
+  '3b': {
+    name: 'The long haul', goal: { kind: 'orders', orders: 3 }, deadline: 130, plate: 3, next: ['4'], ready: false,
+    views: ['rock', 'trade', 'comms'], buildings: ARMED, raids: [],
+  },
+
+  '4': {
+    name: 'The Magistrate', goal: { kind: 'ship', crates: 250 }, deadline: 140, plate: 4, next: ['5a', '5b'], ready: false,
+    views: ['scan', 'rock', 'trade', 'comms'], buildings: ARMED, raids: [],
+  },
+
+  '5a': {
+    name: 'Dry dock', goal: { kind: 'destroyShip', ship: 'Contempt of Court' }, deadline: 150, plate: 5, next: ['6'], ready: false,
+    views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: ARMED, raids: [],
+  },
+
+  '5b': {
+    name: 'Answering fire', goal: { kind: 'barrage', buildings: 6 }, deadline: 150, plate: 5, next: ['6'], ready: false,
+    views: ['scan', 'rock', 'trade', 'comms'], buildings: ARMED, raids: [],
+  },
+
+  '6': {
+    name: 'Crossfire', goal: { kind: 'breakOrPeace', trust: 4 }, deadline: 150, plate: 6, next: ['7'], ready: false,
+    views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: ARMED, raids: [],
+  },
+
+  '7': {
+    name: 'Tribunal', goal: { kind: 'reach', place: 'courthouse' }, deadline: 100, plate: 7, next: [], ready: false,
+    views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: ARMED, raids: [],
+  },
+};
+
+/** The open belt. It has no end of its own: src/game/quick.ts says when it is over. */
+export const OPEN_BELT: ContractDef = {
+  name: 'Open belt', goal: { kind: 'survive', days: Infinity }, deadline: Infinity, plate: 1, next: [], ready: false,
+  views: ['rock', 'trade'], buildings: ARMED, raids: [],
+};
+
+/** What can really be played after a contract. */
+export const nextContracts = (id: ContractId): readonly ContractId[] => CONTRACTS[id].next.filter((next) => CONTRACTS[next].ready);

@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DAY } from '@game/content';
-import { newGame } from '@game/state';
+import type { ContractId } from '@game/contracts';
+import { newGame } from '@game/newGame';
 import { parseProfile } from '@progress/profile';
 import { hashOf, replay, type Recording } from './golden';
 
@@ -16,13 +17,13 @@ function same(played: readonly string[], recorded: readonly string[]): void {
 
 describe('contracts 1 and 2 play as they did when they were released', () => {
   it.each(read('golden') as readonly (readonly [string, Recording])[])('%s', (_, recording) => {
-    const state = newGame(recording.contract, recording.seed);
+    const state = newGame(String(recording.contract) as ContractId, recording.seed);
     same(replay(state, recording.commands, DAY), recording.days);
     expect(state).toMatchObject(recording.end);
   });
 
   it('would notice a single credit', () => {
-    const state = newGame(1, 26), before = hashOf(state, []);
+    const state = newGame('1', 26), before = hashOf(state, []);
     state.credits += 1;
     expect(hashOf(state, [])).not.toBe(before);
   });

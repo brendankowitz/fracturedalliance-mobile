@@ -70,33 +70,3 @@ export const PRICE_RETURN = 0.08;
 
 export const SHIELD = { hits: 3, restDays: 5 } as const;
 export const RAID_WARNING_DAYS = 3.4;
-
-export interface Raid {
-  readonly day: number;
-  readonly ships: number;
-  /** How many buildings each raider fires on before it goes home. */
-  readonly volleys: number;
-}
-export interface ContractDef {
-  readonly id: ContractId;
-  readonly name: string;
-  readonly goal: number;
-  readonly deadline: number;
-  readonly buildings: readonly Kind[];
-  readonly raids: readonly Raid[];
-  /** The day a Kryll ship comes to look, and only looks. */
-  readonly flyby?: number;
-}
-export type ContractId = 1 | 2;
-
-export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
-  1: {
-    id: 1, name: 'First rock', goal: 240, deadline: 100, flyby: 70, raids: [],
-    buildings: ['mine', 'solar', 'habitat', 'life', 'water', 'refinery', 'vault'],
-  },
-  2: {
-    id: 2, name: 'Company', goal: 240, deadline: 120,
-    buildings: ['mine', 'solar', 'habitat', 'life', 'water', 'refinery', 'vault', 'turret', 'shield'],
-    raids: [{ day: 22, ships: 2, volleys: 2 }, { day: 45, ships: 4, volleys: 3 }, { day: 68, ships: 5, volleys: 4 }],
-  },
-};

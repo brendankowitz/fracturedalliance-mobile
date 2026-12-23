@@ -1,5 +1,5 @@
 /** Which moments make a sound. */
-import type { GameEvent } from '@game/state';
+import type { GameEvent } from '@game/systems';
 
 export type CueName = 'tap' | 'refuse' | 'place' | 'built' | 'dig' | 'sell' | 'dock' | 'call' | 'siren' | 'gun' | 'zap' | 'boom' | 'shield' | 'gate' | 'powerCut' | 'won' | 'lost';
 export interface Cue { readonly name: CueName; readonly pitch?: number; readonly strength?: number }
@@ -12,7 +12,7 @@ const FOR: Partial<Record<GameEvent['type'], Cue>> = {
 };
 export function cuesFor(events: readonly GameEvent[]): Cue[] {
   return events.flatMap((event) => {
-    if (event.type === 'fired') return [{ name: event.side === 'ours' ? 'gun' : 'zap' } satisfies Cue];
+    if (event.type === 'fired') return [{ name: event.side === 'us' ? 'gun' : 'zap' } satisfies Cue];
     const cue = FOR[event.type];
     return cue === undefined ? [] : [cue];
   });

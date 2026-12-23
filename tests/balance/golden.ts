@@ -3,31 +3,41 @@
  * each day. Players have saves from it, so contracts 1 and 2 must go on playing exactly like this. The recordings
  * are never made again, but for three days of one of them, which says why in its `note`. When the state changes shape, only `released` below may change, to read it the old way.
  */
-import { apply, step, type Command } from '@game/step';
-import type { GameEvent, GameState } from '@game/state';
+import type { GameState } from '@game/state';
+import { apply, step } from '@game/step';
+import type { Command, GameEvent } from '@game/systems';
 
 export interface Recording {
   readonly name: string;
   readonly contract: 1 | 2;
   readonly seed: number;
   /** What the player did, and after which tick. */
-  readonly commands: readonly (readonly [number, unknown])[];
+  readonly commands: readonly (readonly [number, object])[];
   /** One hash for each day: its events, and the state at its end. */
   readonly days: readonly string[];
   readonly end: { readonly result: string | null; readonly tick: number; readonly shipped: number };
 }
 
-/** The state as the released version kept it. */
-const released = (state: GameState): unknown => state;
-const releasedEvent = (event: GameEvent): unknown => event;
-export const commandNow = (command: unknown): Command => command as Command;
+/** What was "ours" is now "us", and everything said nothing of which rock it was on. */
+const releasedSide = (thing: object): object => ('side' in thing && thing.side === 'us' ? { ...thing, side: 'ours' } : thing);
+/** The state as the released version kept it: one rock, and everything in one place. */
+function released(state: GameState): unknown {
+  const { seed, rng, tick, nextId, credits, shipped, prices, loan, result } = state, [{ site, people, stores, buildings, short, tanks, alert, focus, ships, shots }] = state.rocks;
+  return {
+    version: 1, contract: Number(state.contract), seed, site, rng, tick, nextId, credits, people, shipped, stores, prices, buildings, short, tanks, loan, alert, focus,
+    raids: state.raid.sent, ships: ships.map(releasedSide), shots: shots.map(releasedSide), result,
+  };
+}
+const releasedEvent = (event: GameEvent): unknown => ({ ...releasedSide(event), rock: undefined });
+/** A command of the released version, as it is given now. */
+export const commandNow = (command: object): Command => ({ ...command, rock: 0 }) as Command;
 
 /** Keys in order, and numbers to a millionth, so that a last digit cannot matter. */
 function plain(value: unknown): unknown {
   if (typeof value === 'number') return Number.isInteger(value) ? value : Number(value.toFixed(6));
   if (Array.isArray(value)) return value.map(plain);
   if (typeof value !== 'object' || value === null) return value;
-  return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, inner]) => [key, plain(inner)]));
+  return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)).filter(([, inner]) => inner !== undefined).map(([key, inner]) => [key, plain(inner)]));
 }
 /** FNV-1a. */
 export function hashOf(state: GameState, events: readonly GameEvent[]): string {
