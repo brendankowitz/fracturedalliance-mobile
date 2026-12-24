@@ -3,7 +3,7 @@ import { PEOPLE } from '../story/people';
 import { DAY } from './content';
 import { newGame } from './newGame';
 import { planRaid, strike, warning } from './raid';
-import { agentDays, AGENTS, atPeace, canSend, DEMAND, dealWith, GIFT, giftFor, homeOf, isRaiding, provoke, relations, RIVALS, TRUCE, truceLeft } from './relations';
+import { agentDays, AGENTS, atPeace, canSend, DEMAND, dealWith, GIFT, giftFor, homeOf, ifMet, isRaiding, provoke, relations, RIVALS, shipsIfMet, TRUCE, truceLeft } from './relations';
 import { newBuilding, type GameState, type Rival } from './state';
 import { apply, step } from './step';
 import type { GameEvent } from './systems';
@@ -168,6 +168,36 @@ describe('demands', () => {
     expect(6 * DAY).toBeGreaterThan(warning(refused));
     // A second answer to the same demand changes nothing.
     expect(apply(refused, { type: 'answer', met: true })).toEqual([]);
+  });
+  /** Waits for the next demand, and answers it. */
+  const answer = (state: GameState, met: boolean): void => {
+    while (state.relations.demands.due === null) { step(state); mend(state); }
+    apply(state, { type: 'answer', met });
+  };
+  it('bring trust and a raid when a second one in a row is met, and then the count starts again', () => {
+    const state = newGame('4', 8);
+    answer(state, true);
+    expect([ifMet(state), state.raid.coming]).toEqual(['raid', []]);
+    while (state.relations.demands.due === null) step(state);
+    const ships = shipsIfMet(state);
+    apply(state, { type: 'answer', met: true });
+    expect(state.relations.trust.kryll).toBe(3);
+    expect(state.raid.coming).toMatchObject([{ who: 'kryll', ships, due: state.tick + 6 * DAY }]);
+    expect(ships).toBe(DEMAND.ships[1]! + 1);
+    expect(ifMet(state)).toBe('warning');
+  });
+  it('are safe to meet again after a refusal, and while a truce holds', () => {
+    const state = newGame('4', 8);
+    answer(state, true);
+    answer(state, false);
+    expect(ifMet(state)).toBe('warning');
+    const signed = newGame('4', 8);
+    answer(signed, true);
+    signed.relations.trust.kryll = 3;
+    apply(signed, { type: 'truce', who: 'kryll' });
+    expect(ifMet(signed)).toBe('nothing');
+    answer(signed, true);
+    expect([signed.raid.coming, signed.relations.demands.row]).toEqual([[], 0]);
   });
 });
 

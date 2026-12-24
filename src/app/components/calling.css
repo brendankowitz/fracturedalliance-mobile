@@ -16,7 +16,7 @@
 .fa .key.rings { position: relative; }
 /* Dark on a dimmed button could not be read, and this is the one thing there that matters. */
 .lacks { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 5px; background: rgba(6, 8, 13, .86); color: #ff9d8c; font-size: 13px; line-height: 20px; }
-.said { display: grid; grid-template-columns: 76px 1fr; gap: 11px; align-items: center; text-shadow: none; } .said p { font-size: 14px; line-height: 1.25; }
+.said { display: grid; grid-template-columns: 76px 1fr; gap: 11px; align-items: center; text-shadow: none; } .said p { font-size: 14px; line-height: 1.25; } .said p + p { margin-top: 5px; }
 .said > .portrait, .said > .face { width: 76px; height: 84px; border-radius: 6px; } .said > .face { height: 76px; }
 @media (max-height: 700px) {
   .said { padding-block: 6px; } .said p { font-size: 13px; line-height: 1.2; } .on-screen .speech { font-size: 15px; line-height: 1.28; } .fa .over.on-screen .sheet.call { gap: 9px; padding-top: 11px; } }

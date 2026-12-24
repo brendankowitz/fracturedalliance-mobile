@@ -43,6 +43,29 @@ describe('a demand', () => {
     expect(state.relations.trust.kryll).toBe(trust + 1);
     expect(waitingCall(state, 'kryll')).toBeNull();
   });
+  it('warns as soon as one is met, and says what meeting the next one too would bring', () => {
+    const state = on('4', 10), session = new Session(state, ['4-hello', '4-truce', '4-orders'], false), first = waitingCall(state, 'kryll');
+    if (first === null) throw new Error('Vex is not calling');
+    expect(first.replies[0]?.likely).not.toContain('raid');
+    session.take(first);
+    session.answer(first.replies[0]);
+    expect(session.call?.lines.join(' ')).toMatch(/pay the next one/i);
+    expect(session.stopped).toBe(true);
+    session.answer();
+    expect(session.call).toBeNull();
+    while (state.relations.demands.due === null) step(state);
+    const second = waitingCall(state, 'kryll');
+    expect(second?.replies[0]?.likely).toBe('Costs 8 greyline, which will not count towards the goal, and brings a raid of 3. Vex trusts us more.');
+    expect(second?.replies[0]?.after).toBeUndefined();
+  });
+  it('says what a second payment brings in every demand that can be the second', () => {
+    const state = on('4', 10);
+    state.relations.demands.row = 1;
+    for (let made = 2; made <= PEOPLE.kryll.demands.length; made += 1) {
+      state.relations.demands.made = made;
+      expect(waitingCall(state, 'kryll')?.replies[0]?.likely).toMatch(/^Costs .*, and brings a raid of \d\. .*Vex trusts us more\.$/);
+    }
+  });
   it('says that a refusal ends a truce', () => {
     const state = on('4', 10);
     expect(waitingCall(state, 'kryll')?.replies[1]?.likely).not.toContain('truce');

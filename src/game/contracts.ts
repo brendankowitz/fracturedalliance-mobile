@@ -77,14 +77,15 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   '3b': {
     name: 'The long haul', goal: { kind: 'orders', orders: 3 }, deadline: 130, plate: 3, next: ['4'], ready: true,
     views: ['rock', 'trade', 'comms'], buildings: ARMED, raids: [],
-    // Two rounds of all three buyers. Nobody can fill every one, so somebody is always let down.
+    // Two rounds of all three buyers, each after the ore they like best. Nobody can fill every one, so somebody is always
+    // let down. The first is there from the start, because it decides what to dig.
     orders: [
-      { day: 6, who: 'kryll', ore: 'greyline', crates: 36, days: 30 },
-      { day: 14, who: 'hollum', ore: 'greyline', crates: 44, days: 34 },
-      { day: 22, who: 'grund', ore: 'greyline', crates: 56, days: 38 },
-      { day: 56, who: 'kryll', ore: 'greyline', crates: 80, days: 32 },
-      { day: 60, who: 'hollum', ore: 'greyline', crates: 90, days: 34 },
-      { day: 66, who: 'grund', ore: 'greyline', crates: 112, days: 36 },
+      { day: 1, who: 'kryll', ore: 'greyline', crates: 20, days: 40 },
+      { day: 12, who: 'hollum', ore: 'ember', crates: 24, days: 46 },
+      { day: 20, who: 'grund', ore: 'verdite', crates: 24, days: 54 },
+      { day: 62, who: 'kryll', ore: 'greyline', crates: 100, days: 44 },
+      { day: 66, who: 'hollum', ore: 'ember', crates: 100, days: 44 },
+      { day: 70, who: 'grund', ore: 'verdite', crates: 100, days: 44 },
     ],
   },
 

@@ -92,7 +92,7 @@ export interface RelationsState {
   /** Who has had the trust that a gift brings. */
   gifted: Rival[];
   /** Demands made and refused, and the tick by which the one that is open must be answered. */
-  demands: { made: number; refused: number; due: number | null };
+  demands: { made: number; refused: number; due: number | null; /** Met one after another, with no truce between us. */ row: number };
   /** Truces about to be broken: when the raid comes, and how big it is. */
   breaking: Record<Rival, { readonly due: number; readonly ships: number } | null>;
   /** Raids each has sent over what they think of us, and when the last one lands. */
@@ -215,14 +215,27 @@ function angers(state: GameState, who: Rival, events: GameEvent[]): void {
   comeFor(state, who, 2 + Math.min(3, sent), events);
 }
 
+/** Whoever pays twice in a row has more to give, so they come and look. A refusal, a raid for it or a truce puts an end to that. */
+const TOO_WILLING = 2;
+/** What meeting the demand that is open would lead to: a raid at once, a word of warning, or neither. */
+export function ifMet(state: GameState): 'raid' | 'warning' | 'nothing' {
+  const { who } = contractOf(state).demands ?? {}, { row } = state.relations.demands;
+  return who === undefined || atPeace(state, who) ? 'nothing' : row + 1 >= TOO_WILLING ? 'raid' : 'warning';
+}
+/** How many ships the last demand is worth. */
+const shipsFor = ({ relations: { demands } }: GameState): number => DEMAND.ships[Math.min(demands.made, DEMAND.ships.length) - 1] ?? 2;
+/** One more comes for whoever has paid twice: they expect to have something to carry home. */
+export const shipsIfMet = (state: GameState): number => shipsFor(state) + 1;
+
 function refuse(state: GameState, who: Rival, events: GameEvent[]): void {
   const { demands } = state.relations;
   demands.due = null;
   demands.refused += 1;
+  demands.row = 0;
   forgetCalls(state, who, 'demand');
   speak(state, who, 'refused');
   changeTrust(state, who, -1, events);
-  comeFor(state, who, DEMAND.ships[Math.min(demands.made, DEMAND.ships.length) - 1] ?? 2, events);
+  comeFor(state, who, shipsFor(state), events);
 }
 
 function demand(state: GameState, events: GameEvent[]): void {
@@ -279,6 +292,7 @@ function takeBack(state: GameState): void {
 function sign(state: GameState, who: Rival, events: GameEvent[]): void {
   if (!canSign(state, who)) return;
   state.relations.truce[who] = state.tick;
+  if (contractOf(state).demands?.who === who) state.relations.demands.row = 0;
   forgetCalls(state, who, 'attack');
   speak(state, who, 'truceSigned');
   events.push({ type: 'truceSigned', who });
@@ -409,10 +423,13 @@ function obey(state: GameState, command: Parameters<System['apply']>[1], events:
       const who = contractOf(state).demands?.who;
       if (who === undefined || relations.demands.due === null) return true;
       if (!command.met) { refuse(state, who, events); return true; }
+      const then = ifMet(state);
       relations.demands.due = null;
+      relations.demands.row = then === 'warning' ? relations.demands.row + 1 : 0;
       forgetCalls(state, who, 'demand');
       speak(state, who, 'accepted');
       changeTrust(state, who, 1, events);
+      if (then === 'raid') comeFor(state, who, shipsIfMet(state), events);
       return true;
     }
     case 'truce': sign(state, command.who, events); return true;
@@ -483,7 +500,7 @@ export const relations: System = {
       trust: everyRival(upTo(MOST_TRUST)), grudge: everyRival(count), halfway: everyRival(flag), truce: everyRival(orNull(count)), broken: list(rival),
       calls: list(shape<Waiting>({ id: count, who: rival, about: one('demand', 'truceOffer', 'breakingWarning', 'attack', 'orderOffer', 'agentCaught'), line: count })),
       said: everyRival(orNull(shape<{ about: Situation; line: number }>({ about: text, line: count }))), lines: count, gifted: list(rival), offered: list(rival), known: list(rival),
-      demands: shape<RelationsState['demands']>({ made: upTo(DEMAND.ships.length), refused: count, due: orNull(count) }),
+      demands: shape<RelationsState['demands']>({ made: upTo(DEMAND.ships.length), refused: count, due: orNull(count), row: count }),
       breaking: everyRival(orNull(shape<{ due: number; ships: number }>({ due: count, ships: count }))),
       raids: everyRival(shape<{ sent: number; last: number | null }>({ sent: count, last: orNull(count) })),
       deals: list(shape<StandingDeal>({ who: rival, sent: count, kept: count, missed: count, fresh: flag })),
@@ -494,7 +511,7 @@ export const relations: System = {
     const { trustKryll, trustHollum, trustGrund } = state.rules;
     state.relations = {
       trust: { kryll: trustKryll, hollum: trustHollum, grund: trustGrund }, grudge: perRival(() => 0), halfway: perRival(() => false), truce: perRival(() => null), broken: [],
-      calls: [], said: perRival(() => null), lines: state.seed % 7, gifted: [], offered: [], known: [], demands: { made: 0, refused: 0, due: null },
+      calls: [], said: perRival(() => null), lines: state.seed % 7, gifted: [], offered: [], known: [], demands: { made: 0, refused: 0, due: null, row: 0 },
       breaking: perRival(() => null), raids: perRival(() => ({ sent: 0, last: null })), deals: [], blame: null, owed: 0, helper: null,
     };
   },

@@ -1,7 +1,8 @@
 /** Players who fill orders and answer calls as the app puts them, for contracts 3b and 4. */
-import { affords, oreUnder } from '@game/colony';
+import { affords, doubledMines, oreUnder } from '@game/colony';
 import { DAY, ORES, type Kind, type Ore } from '@game/content';
-import { GIFT, RIVALS } from '@game/relations';
+import type { Order } from '@game/orders';
+import { GIFT, ifMet, RIVALS } from '@game/relations';
 import { apply } from '@game/step';
 import type { GameState } from '@game/state';
 import { hauler } from '@game/trade';
@@ -16,9 +17,9 @@ function give(state: GameState, reply: Reply): void {
   for (const command of reply.then) apply(state, command);
 }
 /** Opens every call. Of the demands, those with these numbers are met, or refused on their last day when they cannot be. */
-function answerCalls(state: GameState, meets: readonly number[]): void {
+function answerCalls(state: GameState, meets: readonly number[], careful = false): void {
   for (const who of RIVALS) {
-    const call = waitingCall(state, who), { due, made } = state.relations.demands, meet = meets.includes(made);
+    const call = waitingCall(state, who), { due, made } = state.relations.demands, meet = meets.includes(made) && !(careful && ifMet(state) === 'raid');
     if (call === null) continue;
     const [first, second] = call.replies;
     if (call.until === undefined || second === undefined) { if (first !== undefined) give(state, first); continue; }
@@ -35,18 +36,33 @@ function makeUp(state: GameState): Ore | null {
   return ore;
 }
 
-/** Sends greyline to whoever's order can still be filled soonest, and sells the rest. */
+/** The orders worth filling: the most urgent that can still be, and no more than are needed. The others are let down. */
+const byDue = ({ orders, tick, rocks: [{ stores }] }: GameState): Order[] => orders.open.filter((o) => o.crates - o.sent <= ((o.due - tick) / DAY) * 3 + stores[o.ore])
+  .sort((a, b) => a.due - b.due).slice(0, Math.max(1, NEEDED - orders.filled));
+/** Crates of an ore a day. */
+const dug = ({ rocks: [anvil] }: GameState, ore: Ore): number => {
+  const doubled = doubledMines(anvil);
+  return anvil.buildings.reduce((sum, b) => sum + (b.kind === 'mine' && b.on && oreUnder(anvil, b.cell) === ore ? (doubled.has(b.id) ? 2 : 1) : 0), 0);
+};
+const SLACK = 0.7, NEEDED = 3;
+/** Sees to the most urgent order that can still be filled, then to the others, and sells the rest. */
 export const FILLER: Manner = {
   sensible: true,
-  want: () => 'greyline',
+  // Two mines for the order that comes first, and then for the next.
+  want(state) {
+    return byDue(state).find(({ ore }) => state.rocks[0].buildings.filter(({ kind, cell }) => kind === 'mine' && oreUnder(state.rocks[0], cell) === ore).length < 2)?.ore;
+  },
   manage(state) {
-    const [anvil] = state.rocks;
     answerCalls(state, []);
     const saved = makeUp(state);
-    const [order] = [...state.orders.open].filter((o) => o.crates - o.sent <= ((o.due - state.tick) / DAY) * 3 + anvil.stores[o.ore]).sort((a, b) => a.due - b.due);
-    if (order !== undefined) apply(state, { type: 'deliver', rock: 0, order: order.id, crates: 5 });
+    // While there is time, what sells for building comes first, and then the order.
+    const served = byDue(state).filter((order) => {
+      const days = (order.due - state.tick) / DAY, needs = order.crates - order.sent;
+      return state.credits > 300 || needs > SLACK * days * dug(state, order.ore);
+    });
+    for (const { id } of served) apply(state, { type: 'deliver', rock: 0, order: id, crates: 5 });
     if (!hauler(state).docked) return;
-    for (const ore of ORES) if (ore !== order?.ore && ore !== saved) apply(state, { type: 'load', rock: 0, ore, crates: 5 });
+    for (const ore of ORES) if (!served.some((order) => order.ore === ore) && ore !== saved) apply(state, { type: 'load', rock: 0, ore, crates: 5 });
   },
 };
 /** Sends a crate to everybody in turn, and so fills nobody's. */
@@ -63,7 +79,7 @@ const asks = (made: number, what: 'credits' | 'greyline'): number => (PEOPLE.kry
  * Contract 4: ships what it can, and meets the demands with these numbers, first to seventh, when it can afford them.
  * With `truce` it signs one whenever Vex will, and a deal with it. Whoever means to give greyline digs it in time.
  */
-export const talker = (meets: readonly number[], truce: boolean): Manner => ({
+export const talker = (meets: readonly number[], truce: boolean, careful = false): Manner => ({
   sensible: true,
   want(state) {
     const [anvil] = state.rocks, mines = anvil.buildings.filter(({ kind }) => kind === 'mine');
@@ -72,7 +88,7 @@ export const talker = (meets: readonly number[], truce: boolean): Manner => ({
   keeps({ relations: { demands } }) { return demands.due !== null && meets.includes(demands.made) ? asks(demands.made, 'credits') : 0; },
   manage(state) {
     const { demands } = state.relations;
-    answerCalls(state, meets);
+    answerCalls(state, meets, careful);
     const saved = makeUp(state);
     if (truce) { apply(state, { type: 'truce', who: 'kryll' }); apply(state, { type: 'deal', who: 'kryll' }); }
     for (const { id } of [...state.orders.open]) apply(state, { type: 'deliver', rock: 0, order: id, crates: 5 });

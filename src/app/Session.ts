@@ -93,7 +93,7 @@ export class Session {
     if (this.call === null || reply === undefined || !this.canGive(reply)) return;
     // One that waits leaves the state when it is answered, and may come again.
     if (this.call.waits !== true) this.heard = [...this.heard, this.call.id];
-    this.call = null;
+    this.call = reply.after ?? null;
     for (const effect of reply.cost ?? []) this.send({ type: 'effect', rock: 0, effect });
     for (const command of reply.then) this.send(command);
     this.#ring();

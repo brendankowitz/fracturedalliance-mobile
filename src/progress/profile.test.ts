@@ -86,7 +86,7 @@ describe('a profile', () => {
     // Without these there is no telling which thing it was, or where.
     const itself = ['id', 'kind', 'cell', 'side', 'target', 'x', 'y', 'from', 'to', 'rock', 'owner', 'buildings', 'site'];
     const levels: [string, (copy: GameState) => object | undefined][] = [
-      ['run', (s) => s], ['rules', (s) => s.rules], ['belt', (s) => s.belt], ['relations.trust', (s) => s.relations.trust], ['fleet.flagship', (s) => s.fleet.flagship], ['loan', (s) => s.loan], ['prices.ember', (s) => s.prices.ember],
+      ['run', (s) => s], ['rules', (s) => s.rules], ['belt', (s) => s.belt], ['relations.trust', (s) => s.relations.trust], ['relations.demands', (s) => s.relations.demands], ['fleet.flagship', (s) => s.fleet.flagship], ['loan', (s) => s.loan], ['prices.ember', (s) => s.prices.ember],
       ['colony', (s) => s.rocks[0]], ['tanks', (s) => s.rocks[0].tanks], ['building', (s) => s.rocks[0].buildings[1]], ['ship', (s) => s.rocks[0].ships[0]], ['shot', (s) => s.rocks[0].shots[0]], ['missile', (s) => s.rocks[0].missiles[0]],
     ];
     for (const [name, find] of levels) for (const key of Object.keys(find(run) ?? {}).filter((k) => !itself.includes(k) && !(name === 'run' && ['contract', 'seed', 'rocks', 'nextId', 'raid'].includes(k)))) {

@@ -43,9 +43,9 @@ describe('contract 4', () => {
     expect(wins(runs('4', GOOD_TURRETS, SILENT))).toBeLessThanOrEqual(seeds.length / 4);
     expect(wins(runs('4', NO_TURRETS, SILENT))).toBe(0);
   });
-  // What is left to rule on: one greyline mine dug early pays for most of it, and that is no harder than the mix.
-  it('is also won by whoever means to meet everything', () => {
-    expect(wins(runs('4', SOME_TURRETS, talker(EVERY, true)))).toBeGreaterThanOrEqual(0.85 * seeds.length);
+  it('is lost more often than not by paying whatever is asked, because that brings ships as well', () => {
+    expect(wins(runs('4', GOOD_TURRETS, talker(EVERY, true)))).toBeLessThan(seeds.length / 2);
+    expect(wins(runs('4', SOME_TURRETS, talker(EVERY, true)))).toBeLessThan(seeds.length / 2);
   });
 });
 

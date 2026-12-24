@@ -12,6 +12,8 @@ export interface Reply {
   readonly cost?: readonly Effect[];
   /** What it sets in motion, once it is paid for. */
   readonly then: readonly Command[];
+  /** What they say to that, at once. */
+  readonly after?: Call;
 }
 export interface Call {
   readonly id: string;

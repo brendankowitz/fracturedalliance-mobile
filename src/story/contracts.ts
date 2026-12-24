@@ -128,18 +128,18 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
 
   '4': {
     id: '4', name: 'The Magistrate',
-    brief: ['Ship 250 crates by day 140.', 'Vex will send a demand every 20 days, and each is worse than the last.'],
+    brief: ['Ship 320 crates by day 140.', 'Vex will send a demand every 14 days, and each is worse than the last.'],
     opening: [
-      { id: '4-hello', who: 'marlow', when: 'At the start', lines: ['The crab would like to talk, captain. At you, mostly. You will find it all under Comms.', '250 crates by day 140, please. Try not to agree to anything over 40 credits before lunch.'], replies: REPLY.noted },
+      { id: '4-hello', who: 'marlow', when: 'At the start', lines: ['The crab would like to talk, captain. At you, mostly. You will find it all under Comms.', '320 crates by day 140, please. Try not to agree to anything over 40 credits before lunch.'], replies: REPLY.noted },
       {
         id: '4-truce', who: 'vex', when: 'Day 5 or later, only if Vex\'s trust is below 3', lines: ['The court offers a truce, captain. It is a very long document. It begins with a definition of "long".', 'I need trust of 3 to sign it. You have not got that. Meet my demands, and you might.'],
-        replies: [{ text: 'What do you want?', likely: 'A demand comes every 20 days. Each one met makes Vex trust us more.', effects: [] }, { text: 'Is there a short version?', likely: 'Costs nothing. That was the short version.', effects: [] }],
+        replies: [{ text: 'What do you want?', likely: 'A demand comes every 14 days. Each one met makes Vex trust us more.', effects: [] }, { text: 'Is there a short version?', likely: 'Costs nothing. That was the short version.', effects: [] }],
       },
       { id: '4-orders', who: 'marlow', when: 'Day 8 or later, only if contract 3b was skipped', lines: ['One more thing. Your neighbours may send you orders: so many crates, by such a day, for a good price.', 'Fill one and they will trust you more. Miss one and they will talk about you at dinner.'], replies: REPLY.understood },
       { id: '4-freight', who: 'marlow', when: 'Day 8 or later, only if contract 3a was skipped', lines: ['Head office is lending you a freighter, and a small second rock to send it to.', 'It carries ore, water or air between the two. Raiders are very fond of it, so do keep an eye out.'], replies: REPLY.understood },
     ],
     mid: [
-      { id: '4-why', who: 'marlow', when: 'After the second demand', lines: ['You can pay the crab, and be late. You can refuse the crab, and be raided.', 'I have a chart of which is cheaper. It is on fire. I should build a turret.'], replies: REPLY.onIt },
+      { id: '4-why', who: 'marlow', when: 'After the second demand', lines: ['You can refuse the crab, and be raided. You can pay the crab twice in a row, and be raided for looking rich.', 'I have a chart of which is cheaper. It is on fire. I should build a turret.'], replies: REPLY.onIt },
       {
         id: '4-sign', who: 'vex', when: 'Vex\'s trust reaches 3', lines: ['You have behaved so well that I had to check it was you. Here is the truce.', 'I will not attack without a warning. If you attack me, everyone will hear of it. In writing.'],
         replies: [
@@ -164,7 +164,7 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
       { id: '4-agent', who: 'odo', when: 'Day 80 or later', lines: ['A tip, for free. You can hire one agent and send them to look, to meddle or to frame somebody.', 'If they are caught, it costs you 2 trust. So hire a short one.'], replies: REPLY.noted },
       { id: '4-elder', who: 'elder', when: 'Vex has raided twice', lines: ['Vex shouts at you. Vex shouted at us for eleven years.', 'Then one day, nothing. We miss it a little. Do not say so.'], replies: [{ text: 'I will not say a word' }] },
     ],
-    won: { who: 'vex', lines: ['250 crates, on time, under my nose. The court has nothing to say.', 'It has said that in writing, at some length.'] },
+    won: { who: 'vex', lines: ['320 crates, on time, under my nose. The court has nothing to say.', 'It has said that in writing, at some length.'] },
     lost: {
       deadline: { who: 'marlow', lines: ['Day 140, captain, and the crates are mostly at the courthouse. That is one licence.', 'It is hard to say no to somebody with that many forms.'] },
       command: { who: 'vex', lines: ['Your command building has been closed by the court. And by the ships. It was mainly the ships.'] },

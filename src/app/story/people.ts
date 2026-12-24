@@ -4,7 +4,7 @@
  */
 import { DAY, ORE } from '@game/content';
 import { haulerPays, orderOf } from '@game/orders';
-import { atPeace, firstCall, MOST_TRUST, TRUCE, type Waiting } from '@game/relations';
+import { atPeace, firstCall, ifMet, MOST_TRUST, shipsIfMet, TRUCE, type Waiting } from '@game/relations';
 import { dayOf, type GameState, type Rival } from '@game/state';
 import { PEOPLE, type Situation } from '../../story/people';
 import type { Reply as Written } from '../../story/types';
@@ -27,17 +27,25 @@ export function linesFor(state: GameState, who: Rival, about: Situation, line: n
 function demandReply({ effects = [], ...reply }: Written, extra = ''): Written {
   return { ...reply, likely: `${reply.likely ?? ''}${extra}`, effects: effects.filter((effect) => !('trust' in effect) && !('raid' in effect)) };
 }
+/** In the same words as a refusal that brings one. */
+const withRaid = (likely: string, ships: number): string => likely.replace('. ', `, and brings a raid of ${ships}. `);
+/** What Vex says as soon as a demand is met, when meeting the next one too would bring ships. */
+const TOO_WILLING: readonly (readonly string[])[] = [
+  ['Paid, and promptly. So there is more.', 'If you pay the next one too, I shall come and look for it.'],
+  ['You did not even argue. I have made a note of that.', 'Pay the next one as nicely, and I shall come and see what else you have.'],
+];
 function demandCall(state: GameState, { id, who }: Waiting): Call | null {
-  const { made, due } = state.relations.demands, asked = PEOPLE[who].demands[made - 1];
+  const { made, due } = state.relations.demands, asked = PEOPLE[who].demands[made - 1], then = ifMet(state);
   if (asked === undefined || due === null) return null;
   const { replies, ...call } = toCall({
     id: `people-${id}`, who: PEOPLE[who].speaker, when: '', lines: asked.lines,
-    replies: [demandReply(asked.meet), demandReply(asked.refuse, atPeace(state, who) ? ' It ends our truce.' : '')],
+    replies: [demandReply(then === 'raid' ? { ...asked.meet, likely: withRaid(asked.meet.likely ?? '', shipsIfMet(state)) } : asked.meet), demandReply(asked.refuse, atPeace(state, who) ? ' It ends our truce.' : '')],
   });
+  const after: Call = { id: `people-${id}-met`, who: call.who, lines: TOO_WILLING[Math.floor(made / 2) % TOO_WILLING.length] ?? [], waits: true, replies: [{ text: 'I see', then: [] }] };
   return {
     ...call, waits: true, until: `Answer within ${days(due - state.tick)}. No answer is a no.`,
     // Yes comes first, in the order they are written.
-    replies: replies.map((reply, n) => ({ ...reply, then: [...reply.then, { type: 'answer', met: n === 0 }] })),
+    replies: replies.map((reply, n) => ({ ...reply, then: [...reply.then, { type: 'answer', met: n === 0 }], ...(n === 0 && then === 'warning' ? { after } : {}) })),
   };
 }
 
