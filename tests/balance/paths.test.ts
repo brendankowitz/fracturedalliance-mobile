@@ -4,7 +4,7 @@ import { goToWar, untilWar } from './paths';
 
 const SEEDS = Array.from({ length: 20 }, (_, n) => n + 1);
 
-/** Fewer seeds than this tell luck rather than balance. When the war opened, 5a was won 18 and 19 times, and 5b 16 and 15 times. */
+/** Fewer seeds than this tell luck rather than balance. When the war opened, 5a was won 19 times either way, and 5b 16 and 15 times. */
 it.each(['3a', '3b'] as const)('is won, at the first try and by way of %s, seven times out of ten', (third) => {
   const ready = SEEDS.flatMap((seed) => { const profile = untilWar(seed, third); return profile === null ? [] : [profile]; });
   expect(ready).toHaveLength(SEEDS.length);
