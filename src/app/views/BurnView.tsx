@@ -4,6 +4,7 @@ import { ENGINE_CELLS } from '@game/board';
 import { TICKS_PER_SECOND } from '@game/content';
 import { canVeer, CRASH_TICKS, likelyNow, secondsLeft, WAY, type Failing, type Run } from '@game/ram';
 import { urlOf } from '@render/pictures';
+import { Icon } from '../components/icons';
 import type { Session } from '../Session';
 import { nameOf } from '../tells/belt';
 import './burn.css';
@@ -20,9 +21,9 @@ function steer(session: Session, from: number, by: number): void {
 const burnHard = (session: Session, on: boolean): void => { if ((session.state.burn.run?.overburn ?? on) !== on) session.send({ type: 'overburn', on }); };
 /** Flies with keys: left and right steer for as long as they are down, and up burns too hard. */
 function useKeys(session: Session): void {
-  const stopped = session.speed === 0;
+  const { stopped } = session;
   useEffect(() => {
-    // Nothing is held any more once the game has been left, whatever was held then.
+    // Nothing is held any more once the game has stopped, whatever was held then.
     if (stopped) { burnHard(session, false); return undefined; }
     const down = new Set<string>();
     const fly = (event: KeyboardEvent): void => {
@@ -110,7 +111,8 @@ function BurnPanel({ session }: { readonly session: Session }): ReactElement | n
 function BurnTop({ session }: { readonly session: Session }): ReactElement | null {
   const { run } = session.state.burn;
   if (run === null) return null;
-  return <header className="metal ram-top"><span className="led blue">{run.phase === 'crash' && run.since >= CRASH_TICKS ? 'Anvil, lying still' : 'Anvil, under way'}</span><span className="led red">{run.phase === 'flying' ? `Impact ${Math.ceil(secondsLeft(run))} s` : run.phase === 'crash' ? 'Impact' : 'Missed them'}</span></header>;
+  return <header className="metal ram-top"><span className="led blue">{run.phase === 'crash' && run.since >= CRASH_TICKS ? 'Anvil, lying still' : 'Anvil, under way'}</span><span className="led red">{run.phase === 'flying' ? `Impact ${Math.ceil(secondsLeft(run))} s` : run.phase === 'crash' ? 'Impact' : 'Missed them'}</span>
+    <button type="button" className="key small" aria-label="Menu" onClick={() => { session.setMenu(true); }}><Icon name="menu" /></button></header>;
 }
 
 export const burnView: View<'burn'> = {

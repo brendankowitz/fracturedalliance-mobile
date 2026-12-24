@@ -59,6 +59,9 @@ export class Session {
   get part(): number { return this.stopped ? 0 : this.#owed; }
   get stopped(): boolean { return this.speed === 0 || this.call !== null || this.menu || this.state.result !== null; }
 
+  /** A run is flown by hand, so Fast has to wait until it is over. */
+  get #pace(): number { return this.state.burn.run === null ? this.speed : Math.min(1, this.speed); }
+
   send(command: Command): boolean {
     const events = apply(this.state, command);
     this.#tell(events);
@@ -69,7 +72,7 @@ export class Session {
   /** Moves on by real seconds. */
   advance(seconds: number): void {
     if (!this.stopped) {
-      this.#owed += Math.min(seconds, 0.1) * TICKS_PER_SECOND * this.speed;
+      this.#owed += Math.min(seconds, 0.1) * TICKS_PER_SECOND * this.#pace;
       const events: GameEvent[] = [];
       while (this.#owed >= 1) { this.#owed -= 1; events.push(...step(this.state)); }
       if (events.length > 0) this.#tell(events);

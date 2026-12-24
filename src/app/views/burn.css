@@ -3,5 +3,5 @@
 .heat { display: flex; gap: 6px; font-size: 13px; }
 .heat i { position: relative; width: 30px; height: 26px; border-radius: 6px; overflow: hidden; background: linear-gradient(to top, #ff4a1acc calc(var(--hot) * 100%), #0a0e1a calc(var(--hot) * 100%)); box-shadow: inset 0 0 0 1px #ffb34755; }
 .heat img { position: absolute; inset: -3px 0; width: 30px; height: 32px; object-fit: contain; } .heat .dead { filter: grayscale(1) brightness(.45); } .heat .dead::after { content: ''; position: absolute; left: 3px; right: 3px; top: 12px; height: 2px; background: #ff7a5a; transform: rotate(-38deg); } .heat .glowing { box-shadow: inset 0 0 0 2px #ff6a3a, 0 0 10px #ff4a1a; }
-.ram-top { display: flex; gap: 8px; justify-content: space-between; padding: calc(10px + env(safe-area-inset-top)) 12px 12px; } .ram-top .led { padding: 9px 12px; } .ram-top .led:first-child { flex: 1; }
+.ram-top { display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: calc(10px + env(safe-area-inset-top)) 12px 12px; } .ram-top .led { padding: 9px 12px; } .ram-top .led:first-child { flex: 1; }
 @media (max-height: 700px) { .ram { gap: 6px; } .ram .led { min-height: 76px; padding: 7px 12px; } .ram .go { min-height: 48px; } .ram-top { padding-block: calc(6px + env(safe-area-inset-top)) 8px; } }
