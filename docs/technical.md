@@ -102,6 +102,9 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/app/Session.ts` | One contract: the clock, and what the player is holding |
 | `src/app/Game.ts` | Screens, saves and sound |
 | `src/app/flight.ts`, `src/render/Flight.ts` | The way to each new place: its beacons, who goes by, and what is said |
+| `src/app/offline.ts`, `src/offline` | The page's side of the service worker, and the worker |
+| `src/app/install.ts` | Whether the game can go on the home screen, and how |
+| `src/render/pace.ts` | How finely a slow phone draws |
 | `src/app/views` | One file for each button under the thumb |
 | `src/app/tells` | What each system says, sounds like and advises |
 | `src/app/story` | When each call in `src/story` comes, and what a reply does |
@@ -135,6 +138,67 @@ The open belt is played by people with different habits, on 36 belts each. Round
 | Lets rooms, and buys from Odo | 7.7 | 11.2 |
 | Buys all that Odo has | 7.1 | 10.6 |
 | Never repairs or looks after anyone | 5.3 | 8.2 |
+
+### Without a net
+
+`src/offline/worker.ts` is the service worker. The build writes it to `sw.js` and puts in the list of every file of the release, each with its hash. There is none in `vite dev`, nor in an app wrapped with Capacitor.
+
+- **Once the title is up**, it fetches the whole game, three files at a time and at low priority. Only when every file is there and matches its hash does it go to work.
+- **Each release has its own cache**, and a page only gets files of one release. `index.html` comes from the cache too. One fetched from the net could belong to a later release, and an older game would then find a newer save the next time there is no net.
+- **A new release** is looked for at every start, and each hour in a game that stays open. Only what has changed is fetched. It takes over when the game has been closed everywhere, or when the player taps "A new version is ready" on the title. It never reloads a game being played.
+- **The page knows its release** from a tag that the build writes, and a waiting worker is asked for its own. So nothing is announced when they are the same, as after a release was taken back.
+- **While it takes over**, the screen is covered. If the browser has not let go of the old worker after ten seconds, the new release is fetched from the net, as "Try again" does.
+- **Old caches go** at the next start, unless another window is open or another release is waiting or arriving. A file that the phone has lost is fetched again then.
+- **A net that goes away** leaves what has arrived, and the next visit fetches the rest. A full phone keeps nothing. Without a worker, as in some private windows, the game loads as any page does. If the phone's storage has not answered after three seconds, the net is asked as well.
+
+`sw.js` must never vanish from the site. A phone that finds none keeps the worker it has, and with it the old game. So whoever goes back to a build from before there was a worker must publish a `RETIRED` `sw.js` beside it.
+
+If a published worker is ever broken:
+
+1. Set `RETIRED` in `worker.ts` to `true` and publish. Every phone looks for a new worker when the game starts. This one deletes the caches and takes itself away, and the start after that comes from the net.
+2. Somebody who cannot wait can open the game's address with `?fresh` at the end.
+
+Neither touches the save, which is not in the cache.
+
+If a published release breaks, "Try again" gets past it. It asks the net for the page, and only if that answers does it drop the worker and the caches and load the newest release. The code is in `index.html`, so it also works when the game's own code fails before it shows anything. Only when the newest release has broken too does the game offer to clear the save.
+
+`?fresh` cannot help:
+
+- without a net, or behind a wifi's sign-in page. Then it changes nothing, and the kept game starts;
+- when the worker is so broken that it fails or hangs on every request. The page with `?fresh` then never arrives. Publish a `RETIRED` worker, or clear the site's data in the browser, which also clears the save;
+- when the save is what breaks the game;
+- in another browser, or the game on the home screen of an iPhone, which keeps its own copy. "Try again" works there.
+
+### On the phone
+
+| What happens | What the game does |
+|---|---|
+| A call, a locked screen, another app | Pauses, saves, stops drawing and stops the sound |
+| Back again, also hours later | Stays paused. After a minute away the sound is made anew at the first touch, because an iPhone's old one may stay silent |
+| Headphones plugged in or pulled out | Pauses, saves and is silent until the next touch |
+| The switch on the side of an iPhone | Silences the game, as it does any other |
+| Paused, or a menu open | Draws 30 times a second |
+| Too slow for 45 frames a second | Draws the picture coarser, at 80% and then 65%. The panels stay sharp. If that is no help it goes back and tries once more later, and it never changes more than a few times (`src/render/pace.ts`) |
+
+### Speed
+
+`npx playwright test -c tools/measure.config.ts` builds the game and plays nine recorded scenes with the processor slowed four and six times. It prints the work in each frame (the middle one and the 95th of a hundred), the orders to the graphics chip, and the memory for textures and for JavaScript, also after ten minutes. `SCENES='raid|map'` picks some, `MINUTES=1` is quicker, and `PORT` moves the server.
+
+It measures the processor only. A browser without a screen draws in software, so what the graphics chip needs has to be seen on a phone. The times also swing by half on a busy machine. Compare two versions one after the other, and trust the draws and the memory first.
+
+| | Budget | Title | Rock | Raid of 6 | Map | Late belt | Trade | Battle, 6 to 6 | 18 missiles leave | They land |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 95th frame at 4x, ms | 16 | 7 | 4 | 9 | 15 | 9 | 11 | 8 | 15 | 10 |
+| 95th frame at 6x, ms | 33 | 7 | 5 | 14 | 19 | 10 | 17 | 13 | 18 | 15 |
+| Draws, 95th frame | 30 | 14 | 4 | 4 | 25 | 8 | 8 | 4 | 8 | 4 |
+| Textures, MB | 50 | 36 | 34 | 29 | 43 | 44 | 34 | 46 | 43 | 53 |
+| JavaScript, MB | 12 | 7 | 7 | 9 | 9 | 8 | 8 | 9 | 9 | 10 |
+
+The raid and the three scenes of the war were measured later than the rest, and their times are the best of a few runs on a busy machine.
+
+The sheets for a fight are fetched long before one, but the hauler, the gunship and the warheads are only given to the graphics chip when they are due (`src/render/needed.ts`). For up to a minute after a barrage has landed, both rocks and the hauler are held at once, which is the 53 MB.
+
+Ten minutes of play add up to 2 MB of JavaScript. Pixi takes a texture off the graphics chip when nothing has shown it for a minute, so the rock's are still there just after the map opens. The largest are the hauler (9.5 MB), a sky (5.3), the rock (4.1) and the raiders (3.9). Smoothing the edges of lines costs roughly another 30 MB on top, by reckoning and not by measuring. Without it the beacons and the dotted ways have visible steps.
 
 ### Publishing
 

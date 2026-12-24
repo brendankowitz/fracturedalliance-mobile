@@ -12,24 +12,54 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#05060d" />
-    <!-- Shows #entry-failed when the game's own code or styles do not arrive, which nothing inside the game can report. -->
+    <!-- Shows #entry-failed when the game's own code or styles do not arrive, or fail before there is anything to see. Nothing inside the game can report that. -->
     <script>
       addEventListener('error', function (event) {
-        var file = event.target, root = document.getElementById('root');
-        if (file.tagName !== 'SCRIPT' && !(file.tagName === 'LINK' && file.rel === 'stylesheet')) return;
-        if (root && root.firstChild) return;
-        if (document.readyState !== 'loading') show(); else addEventListener('DOMContentLoaded', show);
+        var file = event.target;
+        if (file === window || file.tagName === 'SCRIPT' || (file.tagName === 'LINK' && file.rel === 'stylesheet')) failed();
       }, true);
+      addEventListener('unhandledrejection', failed);
+      function failed() {
+        if (document.readyState !== 'loading') show(); else addEventListener('DOMContentLoaded', show);
+      }
+      // Once the game does show, the styles below hide this again.
       function show() { document.getElementById('entry-failed').hidden = false; }
+      // Drops what this phone has kept of the game, in case that is what does not work, but not the save. First the net has to
+      // answer with this very page, or a phone without one would lose a game that it can still play.
+      function drop(then) {
+        var home = new URL('./', location.href), mine = 'fractured-alliance ' + home.pathname + ' ', left = false, newest = null;
+        function leave() { if (!left) { left = true; then(newest); } }
+        // Neither a net nor a phone's storage may keep the player waiting for good.
+        setTimeout(leave, 10000);
+        fetch(home, { cache: 'reload' }).then(function (answer) { return answer.text(); }).then(function (page) {
+          if (page.indexOf('id="entry-failed"') < 0) return;
+          newest = (/<meta name="release" content="(\w*)"/.exec(page) || ['', ''])[1];
+          return Promise.all([
+            navigator.serviceWorker && navigator.serviceWorker.getRegistration().then(function (worker) { return worker && worker.unregister(); }),
+            window.caches && caches.keys().then(function (names) { return Promise.all(names.map(function (name) { return name.indexOf(mine) === 0 && caches.delete(name); })); })
+          ]);
+        }).then(leave, leave);
+      }
+      // Every "Try again" that starts the page anew, also those inside the game. A plain reload would bring back the same kept release.
+      // After something `broke`, it leaves word of which release it fetched. If that one breaks as well, the game offers to clear the save.
+      function again(broke) {
+        drop(function (newest) {
+          try { if (broke && newest !== null) sessionStorage.setItem('fractured-alliance.afresh', newest); } catch (error) { /* Then it is not remembered. */ }
+          location.reload();
+        });
+      }
+      // A link that somebody whose game no longer starts can be sent. The worker lets it through to the net.
+      if (location.search === '?fresh') drop(function () { location.replace('./'); });
     </script>
+    <style>#root:not(:empty) ~ #entry-failed { display: none; }</style>
   </head>
   <body>
     <div id="root"></div>
     <div id="entry-failed" role="alert" hidden>
-      <div style="position: fixed; inset: 0; padding: 24px; display: flex; flex-direction: column; justify-content: center; gap: 12px; font-family: system-ui, sans-serif; background: #05060d; color: #f4ead2">
+      <div style="position: fixed; inset: 0 0 auto; height: var(--screen, 100%); box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; justify-content: center; gap: 12px; font-family: system-ui, sans-serif; background: #05060d; color: #f4ead2">
         <h2 style="margin: 0; font-size: 28px">Could not load.</h2>
         <p style="margin: 0">Try again, and the game picks up from your last save.</p>
-        <button type="button" onclick="location.reload()" style="height: 54px; border: 0; border-radius: 10px; font: 700 17px system-ui, sans-serif; background: #e79a36; color: #1d0f04">Try again</button>
+        <button type="button" onclick="this.disabled = true; this.textContent = 'One moment'; again(true)" style="height: 54px; border: 0; border-radius: 10px; font: 700 17px system-ui, sans-serif; background: #e79a36; color: #1d0f04">Try again</button>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
