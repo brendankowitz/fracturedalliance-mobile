@@ -1,7 +1,7 @@
 /** Silos, warheads and strikes. A barrage is drawn as a line, crosses the map, and comes down where the line said. */
 import { CELLS, distance, FLAT, ground, touches, type Point } from './board';
 import { count, list, number, one, orNull, shape } from './check';
-import { belt } from './belt';
+import { belt, inPieces } from './belt';
 import { addCrater, colony as colonies } from './colony';
 import { BUILD_TICKS, BUILDINGS, DAY, type Kind } from './content';
 import { sendOff } from './journeys';
@@ -187,7 +187,7 @@ function launchSalvo(state: GameState, side: Side, from: number, to: number, sho
 /** Why nothing can be launched at a rock, in words for the player. Null when it can. */
 export function grounded(state: GameState, rock: number): string | null {
   const target = colonyAt(state, rock);
-  if (target === undefined || target.owner === 'us') return 'Nothing to fire at';
+  if (target === undefined || target.owner === 'us' || inPieces(state, rock)) return 'Nothing to fire at';
   if (!state.rocks.some((colony) => colony.owner === 'us' && silos(colony) > 0)) return 'Needs a working silo';
   if (loadedNow(state) === 0) return 'The silos are empty';
   return greatShield(state, rock) === Infinity ? 'Nothing gets in until they fire' : null;

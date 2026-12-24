@@ -38,8 +38,9 @@ export function goalOf(state: GameState): Progress {
     case 'barrage': return { done: state.barrage.best, of: goal.buildings, text: `Best barrage: ${state.barrage.best} of ${goal.buildings} buildings` };
     case 'breakOrPeace': {
       const sides = ['hollum', 'grund'] as const, least = Math.min(...sides.map((who) => relations.trust[who]));
-      const done = sides.some((who) => relations.broken.includes(who)) ? goal.trust : least;
-      return { done, of: goal.trust, text: `Trust with both: ${least} of ${goal.trust}` };
+      const broken = sides.filter((who) => relations.broken.includes(who));
+      if (broken.length > 0) return { done: goal.trust, of: goal.trust, text: broken.length > 1 ? 'Both commands are broken' : `${broken[0] === 'hollum' ? 'Odo' : 'The Elder'}’s command is broken` };
+      return { done: least, of: goal.trust, text: `Trust with both: ${least} of ${goal.trust}` };
     }
     case 'reach': {
       const done = state.belt.reached.includes(goal.place) ? 1 : 0;

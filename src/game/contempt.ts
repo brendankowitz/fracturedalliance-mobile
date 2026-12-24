@@ -202,6 +202,10 @@ function vent(state: GameState, colony: Colony, ship: Ship, events: GameEvent[])
 function retreat(state: GameState, ship: Ship): void {
   ship.mode = 'leave';
   ship.charge = 0;
+  goHome(state);
+}
+/** Back at its berth, it rests before it comes again. */
+export function goHome(state: GameState): void {
   const it = state.fleet.contempt;
   if (it !== null) it.next = nextHunt(state, state.tick + REST);
 }
