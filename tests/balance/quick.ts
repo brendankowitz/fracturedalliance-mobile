@@ -8,8 +8,9 @@ import type { Setup } from '@game/rules';
 import { dayOf, finished, underAttack, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { askedFor, canBuy, hauler } from '@game/trade';
+import { hasPlans, isTurret } from '@game/turrets';
 import { nextCall, NO_CHARTER } from '../../src/app/story';
-import { worth } from './player';
+import { planner, worth } from './player';
 
 export interface Habit {
   readonly name: string;
@@ -24,6 +25,8 @@ export interface Habit {
   /** Whether it refuses Vex, to be raided. */
   readonly dares: boolean;
   readonly likes: (gift: Gift) => number;
+  /** The hauler from which it buys the plans for twin turrets, and puts them where its pop guns are. Until then it has two pop guns for each. */
+  readonly plans: number;
   /** Whether it repairs, answers alarms and looks after its people. */
   readonly careful: boolean;
 }
@@ -35,32 +38,32 @@ const capped = (n: number, most: number): number => Math.max(0, Math.min(most, M
 
 export const HABITS: readonly Habit[] = [
   {
-    name: 'digger', spare: 0, buys: 12, drills: 1500, dares: false, careful: true,
+    name: 'digger', plans: Infinity, spare: 0, buys: 12, drills: 1500, dares: false, careful: true,
     wants: (n) => ({ mine: capped(3 + n * 0.6, 9), refinery: capped(n / 2.5, 4), vault: capped(n / 3, 5), turret: capped((n - 1) / 3, 2), shield: capped(n / 7, 1) }),
     likes: likes('drills', 'refinery', 'people', 'veins', 'habitat', 'life', 'buried', 'insured', 'wells', 'turret', 'loud', 'shield', 'hull', 'salvage'),
   },
   {
-    name: 'landlord', spare: 3, buys: 60, drills: 1000, dares: false, careful: true,
+    name: 'landlord', plans: Infinity, spare: 3, buys: 60, drills: 1000, dares: false, careful: true,
     wants: (n) => ({ mine: capped(3 + n * 0.35, 6), habitat: capped(1 + n * 0.55, 8), refinery: capped(n / 5, 2), vault: capped(n / 4, 3), turret: capped((n - 1) / 3, 2), shield: capped(n / 7, 1) }),
     likes: likes('loud', 'people', 'drills', 'habitat', 'life', 'wells', 'refinery', 'insured', 'shield', 'turret', 'hull', 'salvage', 'buried'),
   },
   {
-    name: 'fighter', spare: 0, buys: 25, drills: 700, dares: true, careful: true,
+    name: 'fighter', plans: 2, spare: 0, buys: 25, drills: 700, dares: true, careful: true,
     wants: (n) => ({ mine: capped(3 + n * 0.45, 7), refinery: capped(n / 3.5, 3), vault: capped(n / 3, 4), turret: capped(n * 0.5, 6), shield: capped(n / 5, 2) }),
     likes: likes('salvage', 'hull', 'drills', 'turret', 'shield', 'refinery', 'people', 'habitat', 'life', 'insured', 'buried', 'wells'),
   },
   {
-    name: 'bit of each', spare: 1, buys: 25, drills: 1000, dares: false, careful: true,
+    name: 'bit of each', plans: 6, spare: 1, buys: 25, drills: 1000, dares: false, careful: true,
     wants: (n) => ({ mine: capped(3 + n * 0.45, 7), refinery: capped(n / 3, 3), vault: capped(n / 3, 4), turret: capped(n / 3, 4), shield: capped(n / 6, 1) }),
     likes: likes('refinery', 'drills', 'people', 'turret', 'habitat', 'life', 'hull', 'shield', 'salvage', 'insured', 'wells', 'loud', 'buried'),
   },
   {
     // Buys everything Odo will sell, whether or not it is needed.
-    name: 'buyer', spare: 1, buys: Infinity, drills: 700, dares: false, careful: true,
+    name: 'buyer', plans: Infinity, spare: 1, buys: Infinity, drills: 700, dares: false, careful: true,
     wants: (n) => ({ mine: capped(3 + n * 0.45, 7), refinery: capped(n / 3, 3), vault: capped(n / 3, 5), turret: capped(n / 3, 4), shield: capped(n / 6, 1) }),
     likes: likes('refinery', 'people', 'drills', 'turret', 'habitat', 'life', 'hull', 'shield', 'salvage', 'insured', 'wells', 'loud', 'buried'),
   },
-  { name: 'careless', spare: 0, buys: 0, drills: 0, dares: true, careful: false, wants: (n) => ({ mine: capped(3 + n, 9) }), likes: () => 0 },
+  { name: 'careless', plans: Infinity, spare: 0, buys: 0, drills: 0, dares: true, careful: false, wants: (n) => ({ mine: capped(3 + n, 9) }), likes: () => 0 },
 ];
 
 const EVERY = Array.from({ length: CELLS }, (_, cell) => cell);
@@ -73,8 +76,9 @@ function next(state: GameState, habit: Habit): Kind | null {
     return room(kind) ? kind : null;
   };
   if (habit.careful && Math.min(plan.air, plan.water) < anvil.people + habit.spare) { const kind: Kind = plan.air <= plan.water ? 'life' : 'water'; if (room(kind)) return powered(kind); }
-  for (const kind of ['mine', 'turret', 'refinery', 'vault', 'shield', 'habitat'] as const) {
-    if (have(kind) >= Math.max((wants[kind] ?? 0) + (kind === 'mine' && habit.careful ? Math.floor(state.credits / 800) : 0), state.quick.free.includes(kind) ? have(kind) + 1 : 0) || !room(kind)) continue;
+  for (const wish of ['mine', 'turret', 'refinery', 'vault', 'shield', 'habitat'] as const) {
+    const kind = wish === 'turret' && !hasPlans(state, wish) ? 'popgun' : wish, enough = wish !== 'turret' ? wants[wish] ?? 0 : kind === 'turret' ? (wants.turret ?? 0) - Math.floor(have('popgun') / 2) : 2 * ((wants.turret ?? 0) - have('turret'));
+    if (have(kind) >= Math.max(enough + (kind === 'mine' && habit.careful ? Math.floor(state.credits / 800) : 0), state.quick.free.includes(kind) ? have(kind) + 1 : 0) || !room(kind)) continue;
     const why = lacking(state, anvil, kind);
     if (why?.includes('worker') === true) { if (roomIn(plan) > anvil.people + habit.spare) continue; const more = grow(); if (more !== null) return powered(more); continue; }
     return powered(kind);
@@ -127,6 +131,7 @@ export function playBelt(seed: number, habit: Habit, change: Partial<Setup> = {}
   /** Raiders shot down. Counted as ships and not as salvage, because a full store takes none. */
   const downed = new Set<number>();
   let hits = 0, bought = 0, most = 0;
+  const twins = planner();
   while (state.result === null && dayOf(state) < 400) {
     const raiders = new Set(anvil.ships.filter((ship) => ship.side !== 'us').map(({ id }) => id));
     for (const event of step(state)) { if (event.type === 'hit' || event.type === 'destroyed') hits += 1; if (event.type === 'shipDown' && raiders.has(event.ship)) downed.add(event.ship); }
@@ -142,10 +147,11 @@ export function playBelt(seed: number, habit: Habit, change: Partial<Setup> = {}
     if (!habit.careful && state.tick % (DAY * 3) !== 0) continue;
     if (habit.careful && anvil.buildings.some((b) => b.hurt) && state.credits < state.rules.repairCost) apply(state, { type: 'loan' });
     for (const b of anvil.buildings) if (b.hurt) apply(state, { type: 'repair', rock: 0, cell: b.cell });
-    if (habit.careful && underAttack(anvil) !== anvil.alert && anvil.buildings.some((b) => b.kind === 'turret' && finished(b))) apply(state, { type: 'alert', rock: 0 });
+    if (habit.careful && underAttack(anvil) !== anvil.alert && anvil.buildings.some((b) => isTurret(b) && finished(b))) apply(state, { type: 'alert', rock: 0 });
     for (const b of anvil.buildings) if (b.kind === 'mine' && finished(b) && anvil.site.seams[b.cell] === null) apply(state, { type: 'scrap', rock: 0, cell: b.cell });
     const cost = drillCost(state), shallow = anvil.buildings.find((b) => canDeepen(state, anvil, b) && b.on);
     if (shallow !== undefined && cost <= Math.max(habit.drills, state.credits / 2) && state.credits >= cost + (cost > 0 ? 150 : 0) && (cost === 0 || state.quick.hauler > 3) && apply(state, { type: 'drill', rock: 0, cell: shallow.cell }).length > 0) { decided.push(state.quick.hauler); continue; }
+    if (state.quick.hauler >= habit.plans) twins(state);
     const kind = next(state, habit);
     if (kind === null || lacking(state, anvil, kind) !== null || (costToBuild(state, kind) > 0 && state.credits - costToBuild(state, kind) < 60)) continue;
     const cell = EVERY.filter((c) => canBuild(state, anvil, kind, c)).sort((a, b) => worth(anvil, kind, b) - worth(anvil, kind, a))[0];

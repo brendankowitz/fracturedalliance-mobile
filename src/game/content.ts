@@ -4,7 +4,7 @@ export const ORES = ['greyline', 'ember', 'verdite', 'nightglass'] as const;
 export type Ore = (typeof ORES)[number];
 export type Seam = Ore | 'ice';
 
-export const KINDS = ['command', 'mine', 'solar', 'habitat', 'life', 'water', 'refinery', 'vault', 'turret', 'shield', 'silo', 'engine'] as const;
+export const KINDS = ['command', 'mine', 'solar', 'habitat', 'life', 'water', 'refinery', 'vault', 'popgun', 'turret', 'catcher', 'shield', 'silo', 'engine'] as const;
 export type Kind = (typeof KINDS)[number];
 
 export interface BuildingDef {
@@ -24,7 +24,9 @@ export const BUILDINGS: Readonly<Record<Kind, BuildingDef>> = {
   water: { name: 'Waterworks', cost: 240, power: 1, workers: 0, rule: 'Makes water for 12 people. Needs ice.' },
   refinery: { name: 'Refinery', cost: 420, power: 3, workers: 2, rule: 'Doubles up to 2 mines that it touches.' },
   vault: { name: 'Vault', cost: 180, power: 0, workers: 0, rule: 'Stores 20 more crates. Raiders go for it first.' },
-  turret: { name: 'Turret', cost: 300, power: 2, workers: 1, rule: 'Shoots any raider in the sky.' },
+  popgun: { name: 'Pop gun', cost: 150, power: 1, workers: 1, rule: 'Shoots ships and missiles, slowly.' },
+  turret: { name: 'Twin turret', cost: 300, power: 2, workers: 1, rule: 'Shoots ships and missiles, twice as fast as a pop gun.' },
+  catcher: { name: 'Missile catcher', cost: 260, power: 2, workers: 1, rule: 'Shoots down missiles, very fast. No use against ships.' },
   shield: { name: 'Shield', cost: 450, power: 3, workers: 0, rule: 'Takes hits for the 8 cells around it.' },
   engine: { name: 'Engine', cost: 600, power: 2, workers: 1, rule: 'Moves the rock. Burns 1 ember a day.' },
   silo: { name: 'Silo', cost: 420, power: 2, workers: 1, rule: 'Holds 6 warheads.' },

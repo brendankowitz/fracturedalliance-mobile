@@ -105,6 +105,8 @@ html, body, #root { margin: 0; height: 100%; background: #05060d; overflow: hidd
 }
 .card img { width: 68px; height: 60px; object-fit: contain; margin: 4px 0 2px; } .card span { font-size: 12px; margin-top: 1px; }
 .card.off img { opacity: .5; }
+/* Two lines of price, and often two of name. */
+.card.locked img { height: 46px; }
 .fa .card.on { background: radial-gradient(ellipse at 50% 34%, #8a5420, #1c0f05 74%); box-shadow: inset 0 0 0 2px #ffb347, 0 0 0 2px #15181f, 0 0 14px rgba(255, 170, 60, .45); }
 .detail { height: 124px; display: grid; grid-template: 66px 48px / 66px 1fr; gap: 8px 10px; }
 .detail > img { width: 66px; height: 66px; object-fit: contain; border-radius: 8px; background: radial-gradient(ellipse at 50% 40%, #2a3654, #0c1019 75%); box-shadow: inset 0 0 0 1.5px #3c4966; }
@@ -112,6 +114,8 @@ html, body, #root { margin: 0; height: 100%; background: #05060d; overflow: hidd
 .detail .words { padding: 0 10px; border-radius: 8px; background: rgba(6, 8, 13, .82); font-size: 14px; line-height: 1.2; }
 .detail h2 { font-size: 17px; }
 .actions { grid-column: 1 / 3; display: flex; gap: 11px; padding: 0 3px; } .actions .go { flex: 1; padding: 4px 6px; }
+/* Three buttons, one of which has a lot to say. */
+.actions.snug { gap: 9px; } .actions.snug .go { flex: 1 1 auto; padding: 4px; font-size: 14.5px; white-space: nowrap; }
 .trade { display: flex; flex-direction: column; gap: 8px; }
 .ore { display: grid; grid-template-columns: 42px 1fr 60px 30px 74px; align-items: center; gap: 8px; padding: 3px 6px 3px 4px; border-radius: 8px; background: rgba(6, 8, 13, .84); box-shadow: inset 0 0 0 1px #353d50; }
 .ore img { width: 42px; height: 42px; object-fit: contain; } .ore .words { font-size: 14px; line-height: 1.2; } .ore .words b { color: #fff; } .ore .words span { font-size: 13px; }

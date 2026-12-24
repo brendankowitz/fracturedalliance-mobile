@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ground, TAU, turnBetween, type Point } from '@game/board';
 import { inPicture, muzzle } from '@game/raid';
 import { newBuilding } from '@game/state';
+import { TURRETS, type TurretKind } from '@game/turrets';
 import { seenAt } from './art';
 import { gunOf, muzzlesOf, pictureFor, type Gun } from './guns';
 
@@ -23,23 +24,27 @@ describe('A turret, baked from 24 sides', () => {
   });
 });
 
-const gun = (kind: string): Gun => { const known = gunOf(kind); if (known === undefined) throw new Error(kind); return known; };
+const gun = (kind: TurretKind): Gun => { const known = gunOf(kind); if (known === undefined) throw new Error(kind); return known; };
 const apart = (a: Point | undefined, b: Point | undefined): number => (a === undefined || b === undefined ? Infinity : Math.hypot(a.x - b.x, a.y - b.y));
 
+const KINDS = Object.keys(TURRETS) as TurretKind[];
+
 describe('The barrels', () => {
-  it('of the twin turret end where its rounds start, at every heading', () => {
+  it('end where the rounds start, at every heading', () => {
     const cell = 8, at = inPicture(ground(cell));
-    for (let n = 0; n < 720; n += 1) {
-      const turret = { ...newBuilding(1, 'turret', cell, 0), aim: (n / 720) * TAU }, ends = muzzlesOf(gun('turret'), turret.aim);
-      for (const [end, left] of [[0, true], [1, false]] as const) {
-        const from = muzzle(turret, left);
+    for (const kind of KINDS) for (let n = 0; n < 720; n += 1) {
+      const turret = { ...newBuilding(1, kind, cell, 0), aim: (n / 720) * TAU }, ends = muzzlesOf(gun(kind), turret.aim);
+      for (const end of ends) {
+        // It alternates by the parity of this.
+        turret.hits = 1 - turret.hits;
+        const from = muzzle(turret, TURRETS[kind]);
         // Where the picture was baked they are the same. In between, tilting cannot put both barrels right.
-        expect(apart(ends[end], { x: from.x - at.x, y: from.y - at.y })).toBeLessThan(n % 30 === 0 ? 1 : 4);
+        expect(apart(end, { x: from.x - at.x, y: from.y - at.y }), `${kind} at ${n / 2}`).toBeLessThan(n % 30 === 0 ? 1e-6 : 4);
       }
     }
   });
   it('jump by a few pixels at most when the next picture takes over', () => {
-    for (const kind of ['popgun', 'turret', 'catcher']) {
+    for (const kind of KINDS) {
       let before = muzzlesOf(gun(kind), 0);
       for (let n = 1; n <= 7200; n += 1) {
         const now = muzzlesOf(gun(kind), (n / 7200) * TAU);

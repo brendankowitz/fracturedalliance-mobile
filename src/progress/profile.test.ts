@@ -138,6 +138,19 @@ it('keeps the best days of contracts that only a later version can play', () => 
   expect(parseProfile(JSON.stringify({ ...newProfile(5), best: { 1: 80, '5a': 120, nonsense: 3 } }))?.best).toEqual({ 1: 80, '5a': 120 });
 });
 
+it('gives the plans for the twin turret to whoever could already build one before there were plans', () => {
+  /** A save as it was then. */
+  const old = (profile: Profile): Profile | null => parseProfile(JSON.stringify(profile, (key, value: unknown) => (key === 'plans' ? undefined : value)));
+  const run = raided(), [anvil] = run.rocks;
+  anvil.buildings.push(newBuilding((run.nextId += 1) - 1, 'turret', 20, DAY));
+  const kept = old({ ...newProfile(4), contract: '2', path: ['1'], run });
+  expect(kept?.run?.plans.owned).toEqual(['turret']);
+  expect(kept?.run?.rocks[0].buildings).toEqual(anvil.buildings);
+  // Between two contracts, and in the first, where nobody had a turret yet.
+  expect(old({ ...newProfile(4), contract: '3a', path: ['1', '2'] })?.plans).toEqual(['turret']);
+  expect(old({ ...newProfile(4), contract: '2', path: ['1'] })?.plans).toEqual([]);
+  expect(old(newProfile(4))?.plans).toEqual([]);
+});
 describe('where a profile is kept', () => {
   const store = (now: string | null, old: string | null): ProfileStore => ({ read: () => now, readOld: () => old, write: () => undefined });
   const version1 = JSON.stringify({ version: 1, seed: 77, charter: 1, licences: 2, contract: 2, attempts: 1, plates: [1], best: {}, sound: true, flown: true, heard: [], run: null });

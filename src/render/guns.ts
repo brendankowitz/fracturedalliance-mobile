@@ -1,16 +1,15 @@
 /** The turrets as they are drawn: a base, and a head that turns on it. What they do is in the rules. */
 import { Sprite, Texture } from 'pixi.js';
 import { FLAT, TAU, turnBetween, type Point } from '@game/board';
+import type { Kind } from '@game/content';
+import { turretStats, type Muzzle, type TurretKind } from '@game/turrets';
 import { frameFor, seenAt, TURNING, type Art } from './art';
 
-/** The end of a barrel: how far ahead of the middle, how far to its right, and how high above the ground, in board pixels. */
-interface Muzzle { readonly ahead: number; readonly side: number; readonly high: number }
 export interface Gun {
-  readonly head: 'turret' | 'popgun' | 'catcher';
+  readonly head: TurretKind;
   readonly base: string;
   /** How far above the ground the head is tilted about. Anywhere else it would slide about on its base. */
   readonly pivot: number;
-  /** As far as tools/models/buildings.py has them. */
   readonly muzzles: readonly Muzzle[];
   /** How far a shot pushes the head back. */
   readonly recoil: number;
@@ -20,14 +19,17 @@ export interface Gun {
   readonly wide: boolean;
 }
 
-const GUNS: Readonly<Record<string, Gun>> = {
-  popgun: { head: 'popgun', base: 'popgun_base', pivot: 15, muzzles: [{ ahead: 24.4, side: 0, high: 23.6 }], recoil: 5, pace: 0.8, wide: false },
-  turret: { head: 'turret', base: 'turret_base', pivot: 14, muzzles: [{ ahead: 30.9, side: 5, high: 25.8 }, { ahead: 30.9, side: -5, high: 25.8 }], recoil: 3.5, pace: 1, wide: false },
+const GUNS: Readonly<Record<TurretKind, Omit<Gun, 'muzzles'>>> = {
+  popgun: { head: 'popgun', base: 'popgun_base', pivot: 15, recoil: 5, pace: 0.8, wide: false },
+  turret: { head: 'turret', base: 'turret_base', pivot: 14, recoil: 3.5, pace: 1, wide: false },
   // It fires so often that a recoil would make it tremble.
-  catcher: { head: 'catcher', base: 'catcher_base', pivot: 15, muzzles: [{ ahead: 8.2, side: 17.4, high: 17.8 }, { ahead: 8.2, side: -17.4, high: 17.8 }], recoil: 0, pace: 1.8, wide: true },
+  catcher: { head: 'catcher', base: 'catcher_base', pivot: 15, recoil: 0, pace: 1.8, wide: true },
 };
 /** How a kind of building is drawn if it is a turret. */
-export const gunOf = (kind: string): Gun | undefined => GUNS[kind];
+export function gunOf(kind: Kind): Gun | undefined {
+  const stats = turretStats(kind);
+  return stats === undefined ? undefined : { ...GUNS[kind as TurretKind], muzzles: stats.muzzles };
+}
 
 /** Which of the 24 pictures shows a heading, and how far it has to be tilted to do so exactly. A turret was taken from where the board is seen, unlike the ships. */
 export function pictureFor(heading: number, wide = false): { readonly frame: number; readonly tilt: number } {

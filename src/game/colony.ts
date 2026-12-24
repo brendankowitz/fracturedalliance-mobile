@@ -6,6 +6,7 @@ import { isRich } from './finds';
 import { createRng } from './rng';
 import { at, colonyAt, contractOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
 import type { Command, GameEvent, System } from './systems';
+import { hasPlans, isTurret } from './turrets';
 
 const NOISY: ReadonlySet<Kind> = new Set<Kind>(['mine', 'refinery']);
 
@@ -38,7 +39,7 @@ export const costToBuild = (state: GameState, kind: Kind): number => (coldOne(st
 /** What scrapping one pays, damaged or not. What was free pays nothing, or it could be built and scrapped for ever. */
 export const refundOf = (state: GameState, b: Building): number => (b.gift === true ? 0 : costOf(state, b.kind) / 2);
 export const powerOf = (state: GameState, kind: Kind): number =>
-  kind === 'habitat' ? state.rules.habitatPower : kind === 'turret' ? state.rules.turretPower : BUILDINGS[kind].power;
+  kind === 'habitat' ? state.rules.habitatPower : state.rules.turretsNeedAlert && isTurret({ kind }) ? 0 : BUILDINGS[kind].power;
 /** What one building houses here. */
 export const housesHere = (state: GameState, colony: Colony, cell: number): number => (isNoisy(colony, cell) ? state.rules.noisyHousing : HOUSING);
 
@@ -129,6 +130,7 @@ export function fits(state: GameState, colony: Colony, kind: Kind, cell: number)
 export function lacking(state: GameState, colony: Colony, kind: Kind): string | null {
   const needs = powerOf(state, kind), hands = BUILDINGS[kind].workers, cost = costToBuild(state, kind), plan = supply(state, colony, true);
   const power = needs - (plan.power - plan.powerUsed), workers = hands - (colony.people - plan.workersUsed);
+  if (!hasPlans(state, kind)) return 'Needs the plans';
   if (needs > 0 && power > 0) return `Needs ${power} more power`;
   if (hands > 0 && workers > 0) return `Needs ${workers} more ${workers === 1 ? 'worker' : 'workers'}`;
   if (cost > state.credits) return `Short ${Math.ceil(cost - state.credits)} cr`;
@@ -147,9 +149,8 @@ export function ruleOf({ rules }: GameState, kind: Kind): string {
     case 'life': return `Makes air for ${rules.airSupply} people.`;
     case 'water': return `Makes water for ${rules.waterSupply} people.${rules.waterAnywhere ? '' : ' Needs ice.'}`;
     case 'vault': return `Stores ${VAULT_STORE} more crates.${rules.vaultsHidden ? ' Raiders cannot find it.' : ' Raiders go for it first.'}`;
-    case 'turret': return rules.turretsNeedAlert ? 'Shoots any raider in the sky, but only on red alert.' : BUILDINGS.turret.rule;
     case 'silo': return `Holds ${rules.siloHolds} warheads.`;
-    default: return BUILDINGS[kind].rule;
+    default: return `${BUILDINGS[kind].rule}${rules.turretsNeedAlert && isTurret({ kind }) ? ' Only on red alert.' : ''}`;
   }
 }
 

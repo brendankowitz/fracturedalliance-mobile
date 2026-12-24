@@ -2,9 +2,11 @@ import type { Texture } from 'pixi.js';
 import { LAUNCH, WARHEADS } from '@game/barrage';
 import { DAY } from '@game/content';
 import { isWar } from '@game/raid';
-import type { GameState } from '@game/state';
+import { contractOf, type GameState } from '@game/state';
 import { hauler } from '@game/trade';
+import { hasPlans } from '@game/turrets';
 import type { Art, Turning } from './art';
+import { gunOf } from './guns';
 import { ARRIVE, DEPART } from './paths';
 
 /** The biggest sheets come and go. These may be seen within the next day or so, and the graphics chip needs them only then. */
@@ -29,6 +31,8 @@ export function neededFor(state: GameState, art: Pick<Art, 'turning' | 'strip'>)
   for (const { hull } of fleet.ships) sheets.add(hull);
   for (const { owner } of belt.map) if (owner === 'hollum') sheets.add('odo'); else if (owner === 'grund') sheets.add('grund');
   if (fleet.contempt !== null) sheets.add('contempt');
+  // What stands on any rock, and what could soon stand on ours.
+  for (const kind of [...rocks.flatMap(({ buildings }) => buildings.map((b) => b.kind)), ...contractOf(state).buildings.filter((able) => hasPlans(state, able))]) { const gun = gunOf(kind); if (gun !== undefined) sheets.add(gun.head); }
   const silos = barrage.annex !== null || rocks.some(({ buildings }) => buildings.some(({ kind }) => kind === 'silo'));
   if (silos) for (const warhead of WARHEADS) sheets.add(warhead);
   const soon = soonIn(state), waits = (name: Turning): boolean => name === 'hauler' || name === 'contempt' || (name !== 'blast' && WARHEADS.some((warhead) => warhead === name));

@@ -9,6 +9,7 @@ import { at, dayOf, newBuilding, type Building, type Colony, type GameState } fr
 import { apply, step } from './step';
 import type { GameEvent } from './systems';
 import { hauler, priceOf } from './trade';
+import { TURRETS, type TurretKind } from './turrets';
 
 const anvilOf = (state: GameState): Colony => state.rocks[0];
 /** A bare rock with chosen seams, so that a test says exactly what stands where. */
@@ -76,8 +77,8 @@ describe('building', () => {
     expect(supply(state, anvilOf(state)).power).toBe(8);
   });
   it('refuses what the contract does not offer', () => {
-    expect(apply(bare('1'), { type: 'build', rock: 0, kind: 'turret', cell: 0 })).toEqual([]);
-    expect(apply(bare('2'), { type: 'build', rock: 0, kind: 'turret', cell: 0 })).toHaveLength(1);
+    expect(apply(bare('1'), { type: 'build', rock: 0, kind: 'popgun', cell: 0 })).toEqual([]);
+    expect(apply(bare('2'), { type: 'build', rock: 0, kind: 'popgun', cell: 0 })).toHaveLength(1);
   });
   it('gives back half when scrapped, and never scraps command', () => {
     const state = bare();
@@ -190,7 +191,7 @@ describe('a raid', () => {
   });
   it('only ever fires a turret that points at its target', () => {
     const state = raided();
-    const turrets = [7, 10, 28].map((cell) => put(state, 'turret', cell));
+    const turrets = ([['turret', 7], ['popgun', 10], ['popgun', 28]] as const).map(([kind, cell]) => put(state, kind, cell));
     for (const cell of [0, 5, 30, 34]) put(state, 'solar', cell);
     let fired = 0;
     for (let n = 0; n < DAY * 6; n += 1) {
@@ -202,7 +203,7 @@ describe('a raid', () => {
         const base = inPicture(ground(turret.cell), 26);
         const heading = Math.atan2((shot.to.y - base.y) / FLAT, shot.to.x - base.x);
         expect(Math.abs(turnBetween(turret.aim, heading))).toBeLessThan(0.27);
-        expect([muzzle(turret, true), muzzle(turret, false)]).toContainEqual(event.at);
+        expect(muzzle(turret, TURRETS[turret.kind as TurretKind])).toEqual(event.at);
       }
     }
     expect(fired).toBeGreaterThan(5);

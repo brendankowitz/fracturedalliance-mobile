@@ -16,7 +16,7 @@ import type { CueName } from '../audio/cues';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
 import { hasWhat, nameOf } from '../tells/belt';
-import { days as inDays } from '../tells/words';
+import { days as inDays, guns } from '../tells/words';
 import { Card } from './Card';
 import { MoveButton, MoveCard, RamButton, RamWords, UnderWay, canMove, planMove } from './moving';
 import type { Drag, View } from './view';
@@ -35,7 +35,7 @@ function fleetTrip(state: GameState, from: number, to: number): Trip {
 }
 /** What is known to wait there for whoever comes to fight. Nobody can count turrets on a rock that no one has seen. The card has room for one line of it on a small phone. */
 function waits(state: GameState, to: number, owner: Owner, known: boolean): string {
-  const { contempt } = state.fleet, count = colonyAt(state, to)?.buildings.filter(({ kind }) => kind === 'turret').length ?? 0, turrets = count === 0 ? 'no turrets' : count === 1 ? '1 turret' : `${count} turrets`;
+  const { contempt } = state.fleet, colony = colonyAt(state, to), turrets = colony === undefined ? 'no turrets' : guns(colony);
   if (contempt === null || contempt.lair !== to || contempt.hp <= 0) return known ? `${LIVES[owner]} It has ${turrets}.` : LIVES[owner];
   if (!isHome(state, to)) return known ? `The gunship is out. It left ${turrets}.` : 'The gunship is out hunting.';
   return known ? `The gunship is here, behind ${turrets}.` : 'The gunship sleeps here.';

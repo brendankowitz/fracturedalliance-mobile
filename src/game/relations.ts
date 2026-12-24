@@ -14,6 +14,7 @@ import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState
 import type { Command, GameEvent, System } from './systems';
 import { newShip, newWarship } from './hulls';
 import { hauler, priceOf, shipOne } from './trade';
+import { isTurret } from './turrets';
 
 export const RIVALS: readonly Rival[] = ['kryll', 'hollum', 'grund'];
 export const MOST_TRUST = 5;
@@ -443,7 +444,7 @@ function agentArrives(state: GameState, to: number, task: Task, events: GameEven
     changeTrust(state, who, -CAUGHT_TRUST, events);
   } else if (task === 'look') see(state, who);
   else if (task === 'frame') relations.blame = { who, on: scapegoat(state, who), until: null };
-  else for (const b of colony.buildings) if (b.kind === 'turret') b.restUntil = state.tick + SLEEP_DAYS * DAY;
+  else for (const b of colony.buildings) if (isTurret(b)) b.restUntil = state.tick + SLEEP_DAYS * DAY;
   events.push({ type: 'agentDone', who, task, caught });
 }
 

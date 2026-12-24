@@ -3,12 +3,14 @@ import { promise } from '@game/belt';
 import { carryFrom, type Carry } from '@game/carry';
 import { isRecord, isWhole } from '@game/check';
 import { beltOfDay, CODES } from '@game/code';
+import type { Kind } from '@game/content';
 import { CONTRACTS, nextContracts, type ContractId } from '@game/contracts';
 import { PLAIN_FLAGSHIP } from '@game/fleet';
 import { newGame } from '@game/newGame';
 import { mixSeed } from '@game/rng';
 import { BLUEPRINT_IDS, CAPTAIN_IDS, type BlueprintId, type ConditionId } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
+import { PLANNED } from '@game/turrets';
 import type { CaptainId } from '../story/captains';
 import type { EndingId } from '../story/endings';
 import type { TruthId } from '../story/types';
@@ -81,10 +83,10 @@ export function unseenFrom(seed: number, { truthsSeen }: Profile): number {
   return from;
 }
 
-type Charter = Pick<Profile, 'licences' | 'contract' | 'path' | 'attempts' | 'heard' | 'run' | 'flown' | 'truth' | 'captain' | 'blueprints' | 'picks' | 'friend' | 'trust' | 'grudge' | 'flagship' | 'craters' | 'hints'>;
+type Charter = Pick<Profile, 'licences' | 'contract' | 'path' | 'attempts' | 'heard' | 'run' | 'flown' | 'truth' | 'captain' | 'blueprints' | 'picks' | 'friend' | 'trust' | 'grudge' | 'flagship' | 'craters' | 'plans' | 'hints'>;
 const freshCharter = (seed: number): Charter => ({
   licences: LICENCES, contract: '1', path: [], attempts: 0, heard: [], run: null, flown: false, truth: truthOf(seed), captain: null, blueprints: [], picks: 0, friend: null,
-  trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: PLAIN_FLAGSHIP, craters: [], hints: 0,
+  trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: PLAIN_FLAGSHIP, craters: [], plans: [], hints: 0,
 });
 export const newProfile = (seed: number): Profile => ({
   version: 2, seed, charter: 1, ...freshCharter(seed), plates: [], truthsSeen: [], endings: [], unlocks: [], best: {}, quickBest: {}, quickRun: null, quickDay: null,
@@ -97,7 +99,7 @@ const SKIES_WITH_MAP: typeof SKIES = [...SKIES, null, 'minefield'];
 /** Under demands every 12 days a crowd that has to be housed cannot be paid for, and trying again would bring the same sky. */
 const NO_FESTIVAL: readonly ContractId[] = ['4'];
 
-const carryOf = ({ trust, grudge, flagship, craters, unlocks, hints }: Profile): Carry => ({ trust, grudge, flagship, craters, unlocks, hints });
+const carryOf = ({ trust, grudge, flagship, craters, plans, unlocks, hints }: Profile): Carry => ({ trust, grudge, flagship, craters, plans, unlocks, hints });
 
 /** Where the ore is found again after a loss, and what the sky is like, come from the charter's own number. */
 function siteOf(profile: Profile): { readonly seed: number; readonly condition: ConditionId | null } {
@@ -164,7 +166,7 @@ export function afterWin(profile: Profile, contract: ContractId, day: number): P
 }
 export const afterLoss = (profile: Profile): Profile =>
   ({ ...profile, run: null, heard: lasting(profile.heard), attempts: profile.attempts + 1, licences: profile.licences - 1 });
-/** Banks a contract that has ended. One that has not is left alone. A lost one starts again from what the last one won left, but for unlocks and hints: what we have learned stays learned. */
+/** Banks a contract that has ended. One that has not is left alone. A lost one starts again from what the last one won left, but for unlocks, hints and plans: what we have learned stays learned. */
 export function settle(profile: Profile, run: GameState): Profile {
   if (run.result === null) return profile;
   if (run.mode === 'quick') {
@@ -176,14 +178,14 @@ export function settle(profile: Profile, run: GameState): Profile {
   }
   // A quick round played in the meantime may have turned up things that this contract knows nothing of.
   const carry = carryFrom(run, carryOf(profile)), unlocks = [...new Set([...profile.unlocks, ...carry.unlocks])];
-  return run.result === 'won' ? { ...afterWin(profile, run.contract, dayOf(run)), ...carry, unlocks } : { ...afterLoss(profile), unlocks, hints: carry.hints };
+  return run.result === 'won' ? { ...afterWin(profile, run.contract, dayOf(run)), ...carry, unlocks } : { ...afterLoss(profile), unlocks, hints: carry.hints, plans: carry.plans };
 }
 /** Whether nothing has been done in this charter yet, not even a captain chosen. */
 export const isUntouched = ({ captain, contract, attempts, run, path }: Profile): boolean => captain === null && contract === '1' && attempts === 0 && run === null && path.length === 0;
 /** A charter that got as far as contract 4 lets the next one start there, with two blueprints. */
 export const canSkipAhead = ({ contract }: Profile): boolean => matters('4') && Number.parseInt(contract) >= 4;
-/** As if by way of 3b, so that head office still lends the rock and the freighter that 3a would have shown them. */
-const HEAD_START = { contract: '4', path: ['1', '2', '3b'], picks: 2 } as const;
+/** As if by way of 3b, so that head office still lends the rock and the freighter that 3a would have shown them. Whoever comes this far has plans for the twin turret. */
+const HEAD_START = { contract: '4', path: ['1', '2', '3b'], picks: 2, plans: ['turret'] } as const;
 /** What was found and unlocked is kept. The rocks, and the truth, are dealt afresh. */
 export const newCharter = (profile: Profile, seed: number, captain: CaptainId | null = null, ahead = false): Profile => ({
   ...profile, seed, charter: profile.charter + (isUntouched(profile) ? 0 : 1), ...freshCharter(seed), captain, ...(ahead && canSkipAhead(profile) ? HEAD_START : {}),
@@ -200,7 +202,7 @@ function numbers(value: unknown, key: (key: string) => boolean, least: number): 
 }
 const oneOf = <T extends string>(...all: readonly T[]) => (value: unknown): value is T => (all as readonly unknown[]).includes(value);
 const isTruth = oneOf(...TRUTHS), isEnding = oneOf<EndingId>('ram', 'tell', 'sell');
-const isCaptain = oneOf(...CAPTAIN_IDS), isBlueprint = oneOf(...BLUEPRINT_IDS);
+const isPlan = oneOf<Kind>(...PLANNED), isCaptain = oneOf(...CAPTAIN_IDS), isBlueprint = oneOf(...BLUEPRINT_IDS);
 const isText = (value: unknown): value is string => typeof value === 'string';
 const isPlate = (value: unknown): value is number => isWhole(value, 1, 7);
 const isCell = (value: unknown): value is number => isWhole(value, 0, 35);
@@ -241,6 +243,8 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
     craters: those(data['craters'], isCell),
     flown: typeof flown === 'boolean' ? flown : fresh.flown,
     endings: Array.isArray(data['endings']) ? data['endings'].flatMap((e: unknown) => (isRecord(e) && isTruth(e['truth']) && isEnding(e['ending']) ? [{ truth: e['truth'], ending: e['ending'] }] : [])) : [],
+    // Before there were plans anybody could build the twin turret from contract 2 on.
+    plans: data['plans'] === undefined && path.some((id) => id !== '1') ? ['turret'] : those(data['plans'], isPlan),
     unlocks: those(data['unlocks'], isText),
     hints: amount(data, 'hints', 0, 4),
     // Also of contracts that only a later version can play, so that going back to this one loses nothing.

@@ -24,7 +24,8 @@ it('asks for a hull as soon as it is on order, and for the gunship long before i
 });
 it('asks for every warhead where there are silos, and for little where there is no war', () => {
   expect(asked(newGame('5b', 4))).toEqual(expect.arrayContaining(['blast', 'scatter', 'burner', 'breaker', 'decoy', 'fire']));
-  expect(asked(newGame('2', 4)).sort()).toEqual(['blast', 'hauler', 'raider', 'scout']);
+  expect(asked(newGame('5b', 4))).toEqual(expect.arrayContaining(['popgun', 'turret', 'catcher']));
+  expect(asked(newGame('2', 4)).sort()).toEqual(['blast', 'hauler', 'popgun', 'raider', 'scout']);
 });
 it('keeps the big ones off the graphics chip until they are due', () => {
   const state = newGame('5b', 4), hunted = newGame('5a', 4);

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from
 import { stored } from '@game/colony';
 import { contractOf, underAttack } from '@game/state';
 import { canLoad } from '@game/trade';
+import { hasPlans } from '@game/turrets';
 import { advice } from '../advice';
 import type { Game } from '../Game';
 import type { Session } from '../Session';
@@ -25,10 +26,10 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
     fit();
     return () => { watcher.disconnect(); };
   }, [game]);
-  const { views, buildings } = contractOf(state), armed = buildings.includes('turret'), danger = underAttack(colony), holding = session.looks.board;
+  const { views, buildings } = contractOf(state), armed = buildings.includes('popgun'), danger = underAttack(colony), holding = session.looks.board;
   const loading = session.view === 'trade' && state.mode === 'contract' && canLoad(state, colony) && stored(colony) > 0 && !danger;
   // What a view asks for is worth more than being told of the pause, which the lit button shows as well.
-  const tell = session.note !== '' ? session.note : holding.kind !== null && holding.cell === null ? 'Tap a lit spot.' : view.hint?.(session) ?? (session.speed === 0 ? 'Paused. You can still build and trade.' : loading ? 'Hold Load to keep the crates coming.' : advice(state, colony));
+  const tell = session.note !== '' ? session.note : holding.kind !== null && holding.cell === null ? (hasPlans(session.state, holding.kind) ? 'Tap a lit spot.' : 'First the plans, and then a lit spot.') : view.hint?.(session) ?? (session.speed === 0 ? 'Paused. You can still build and trade.' : loading ? 'Hold Load to keep the crates coming.' : advice(state, colony));
   // With only the rock and the trade sheet, everything fits one row. After that the clock gets a row of its own.
   const crowded = views.length > 2;
   const buttons = views.map((id) => {
