@@ -20,7 +20,7 @@ import { MoveButton, MoveCard, RamButton, RamWords, UnderWay, canMove, planMove 
 import type { Drag, View } from './view';
 import './scan.css';
 
-const LIVES: Readonly<Record<Owner, string>> = { us: 'Ours', kryll: 'The Kryll live here.', hollum: 'Uncle Odo lives here.', grund: 'The Elder lives here.' };
+const LIVES: Readonly<Record<Owner, string>> = { us: 'Ours', kryll: 'Vex lives here.', hollum: 'Uncle Odo lives here.', grund: 'The Elder lives here.' };
 const away = (days: number): string => `${days} ${days === 1 ? 'day' : 'days'}`;
 const price = (credits: number): string => (credits === 0 ? 'free' : `${credits} cr`);
 
@@ -241,7 +241,7 @@ function Theirs({ session, rock, owner }: { readonly session: Session; readonly 
   if (spot === undefined) return <div />;
   const comms = owner !== 'us' && !spot.broken && contractOf(state).views.includes('comms');
   return (
-    <Card tall={asked !== null} look={spot.look} title={spot.name} actions={
+    <Card tall={asked !== null || (comms && engines && lacks !== null)} look={spot.look} title={spot.name} actions={
       <>
         <Close session={session} />
         {(owner === 'us' || spot.broken || canVisit(state, owner)) && <button type="button" className="go dim" onClick={() => { session.visit(rock); }}>Have a look</button>}

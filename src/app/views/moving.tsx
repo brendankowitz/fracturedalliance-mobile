@@ -89,6 +89,6 @@ export function RamWords({ state, rock }: { readonly state: GameState; readonly 
   const { least, most, breaks } = forecast(state, target);
   return [
     <p key="cost" className="amber">{a === 0 ? '' : `Costs ${a} ember. `}We keep {least === most ? most : `${least} to ${most}`}% of Anvil. Their command {breaks === 'easily' ? 'breaks' : breaks === 'overburning' ? 'breaks if we overburn' : 'is too strong for us'}.</p>,
-    <p key="trust" className="red">{grief(state, target)}</p>,
+    <p key="trust" className={ramCosts(state, rock).blamed === null ? 'red' : 'green'}>{grief(state, target)}</p>,
   ];
 }

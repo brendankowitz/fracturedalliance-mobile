@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { planRaid } from '../../src/game/raid';
 import type { GameState } from '../../src/game/state';
 import { newProfile } from '../../src/progress/profile';
 import { boxFor, onMap } from '../../src/render/mapLayout';
@@ -11,7 +12,7 @@ async function open(page: Page, run: GameState): Promise<string[]> {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.setViewportSize({ width: 360, height: 640 });
-  const profile = { ...newProfile(3), flown: true, contract: '3a', heard: ['3a-hello', '3a-scout', '3a-wave', '3a-found', '3a-settled', '3a-offer', '3a-late'], run };
+  const profile = { ...newProfile(3), flown: true, contract: run.contract, heard: ['3a-hello', '3a-scout', '3a-wave', '3a-found', '3a-settled', '3a-offer', '3a-late', '4-hello', '4-truce', '4-orders', '4-freight', '4-sign'], run };
   await page.addInitScript(([key, save]) => { if (localStorage.getItem(key) === null) localStorage.setItem(key, save); }, [KEY, JSON.stringify(profile)] as const);
   await page.goto('/');
   await page.getByRole('button', { name: 'Carry on' }).tap({ timeout: 30_000 });
@@ -66,6 +67,22 @@ test('a line from Anvil into empty space moves the rock, after it has said what 
   await page.reload();
   await page.getByRole('button', { name: 'Carry on' }).tap({ timeout: 30_000 });
   expect((await saved(page)).burn.flight).not.toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test('the card of a rival has room for the trust, for why we cannot ram and for a raid', async ({ page }) => {
+  const state = ready(3, { strength: 4, engines: 2, who: 'kryll' }), [anvil] = state.belt.map;
+  Object.assign(state, { contract: '4' });
+  Object.assign(anvil ?? {}, { x: 50, y: 134 });
+  state.relations.known = ['kryll'];
+  planRaid(state, { who: 'kryll', rock: 0, ships: 2 }, []);
+  const errors = await open(page, state);
+  await page.getByRole('button', { name: 'Scan' }).tap();
+  await page.getByRole('navigation', { name: 'Rocks' }).getByRole('button').nth(1).focus();
+  await page.keyboard.press('Enter');
+  for (const words of ['Vex lives here. Trust 1 of 5.', 'Too far away to ram', 'Their raid lands in']) await expect(page.getByTestId('card')).toContainText(words);
+  await whole(page);
+  await expect(page.getByTestId('ram')).toBeDisabled();
   expect(errors).toEqual([]);
 });
 

@@ -56,3 +56,14 @@ describe('the raid watch', () => {
     expect(raidWatch(newGame('1', 4))).toBeNull();
   });
 });
+
+it('calls raiders by the name of whoever sent them, once that is somebody we can talk to', () => {
+  const said = (contract: '2' | '4'): string => {
+    const state = newGame(contract, 4), [anvil] = state.rocks;
+    planRaid(state, { who: 'kryll', rock: 0, ships: 1 }, []);
+    while (anvil.ships.length === 0) step(state);
+    return advice(state, anvil);
+  };
+  expect(said('2')).toContain('Kryll raiders!');
+  expect(said('4')).toContain('Vex’s raiders!');
+});
