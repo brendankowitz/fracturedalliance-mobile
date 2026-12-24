@@ -54,6 +54,14 @@ test.setTimeout(150_000);
 const title = async (page: Page): Promise<void> => { await expect(page.getByTestId('start')).toBeVisible({ timeout: 60_000 }); };
 /** Until this page is served by a worker that has everything. */
 const kept = async (page: Page): Promise<void> => { await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated', null, { timeout: 60_000 }); };
+/** Taps on the new version until it is there. A busy machine can take longer over it than the game covers the screen, and then it asks for another tap. */
+const takeOver = async (page: Page, to: Release): Promise<void> => {
+  await expect(page.getByTestId('fresh')).toBeVisible({ timeout: 60_000 });
+  await expect(async () => {
+    if (await release(page) !== to) await page.getByTestId('fresh').tap({ timeout: 1000 });
+    await expect(page.locator('body')).toHaveAttribute('data-release', to, { timeout: 15_000 });
+  }).toPass({ timeout: 90_000 });
+};
 const release = (page: Page): Promise<string | null> => page.locator('body').getAttribute('data-release');
 
 test('after one visit the whole game starts and plays without a net', async ({ page, site, context }) => {
@@ -116,8 +124,7 @@ test('a new version waits until the player taps, and keeps the save', async ({ p
   await title(page);
   expect(await release(page)).toBeNull();
 
-  await fresh.tap();
-  await expect(page.locator('body')).toHaveAttribute('data-release', 'second', { timeout: 60_000 });
+  await takeOver(page, 'second');
   await title(page);
   await expect(page.getByTestId('fresh')).toHaveCount(0);
   await expect(page.getByTestId('start')).toHaveText('Carry on');
@@ -154,7 +161,7 @@ for (const [broken, says] of [['breaking', 'Something broke'], ['blind', 'The ga
     await page.evaluate(() => { localStorage.setItem('mark', 'kept'); });
     site.release = broken;
     await page.reload();
-    await page.getByTestId('fresh').tap({ timeout: 60_000 });
+    await takeOver(page, broken);
     await expect(page.getByText(says)).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText('Clear the save')).toHaveCount(0);
 
@@ -185,7 +192,7 @@ test('the save is only blamed once the newest release has broken too, and not fo
   await kept(page);
   site.release = 'breaking';
   await page.reload();
-  await page.getByTestId('fresh').tap({ timeout: 60_000 });
+  await takeOver(page, 'breaking');
   await expect(again).toBeVisible({ timeout: 60_000 });
   site.release = 'second';
   await again.tap();
@@ -194,7 +201,7 @@ test('the save is only blamed once the newest release has broken too, and not fo
 
   site.release = 'worse';
   await page.reload();
-  await page.getByTestId('fresh').tap({ timeout: 60_000 });
+  await takeOver(page, 'worse');
   await expect(again).toBeVisible({ timeout: 60_000 });
   expect(await release(page)).toBe('worse');
   await expect(clear).toHaveCount(0);
@@ -210,8 +217,7 @@ test('going back to an earlier release finds all its files, also after two windo
   await other.goto(site.url);
   site.release = 'second';
   await page.reload();
-  await page.getByTestId('fresh').tap({ timeout: 60_000 });
-  await expect(page.locator('body')).toHaveAttribute('data-release', 'second', { timeout: 60_000 });
+  await takeOver(page, 'second');
   await title(page);
   site.release = 'first';
   await page.reload();

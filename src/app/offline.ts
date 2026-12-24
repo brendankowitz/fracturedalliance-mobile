@@ -62,10 +62,16 @@ export class Offline {
   async #see(): Promise<void> {
     // Beside a worker at work, one that waits is another release. The first one never waits. But a page that came from the net
     // can be that release already, and one that was taken back can leave this very release waiting.
-    const waiting = this.#registration?.active == null ? null : this.#registration.waiting;
-    const ready = waiting !== null && await versionOf(waiting) !== ownVersion();
-    if ((this.#registration?.waiting ?? null) === waiting) this.#tell({ ready });
+    const other = (): ServiceWorker | null => {
+      const { active, waiting } = this.#registration ?? { active: null, waiting: null };
+      // One that took over too late for the cover is at work already, and only needs the page to start afresh.
+      return active === null ? null : waiting ?? (this.#sent ? active : null);
+    };
+    const one = other(), ready = one !== null && await versionOf(one) !== ownVersion();
+    if (other() === one) this.#tell({ ready });
   }
+  /** Whether a release has been told to take over. */
+  #sent = false;
   #tell(now: { readonly ready?: boolean; readonly leaving?: boolean }): void {
     const { ready = this.ready, leaving = this.leaving } = now;
     if (ready === this.ready && leaving === this.leaving) return;
@@ -85,8 +91,9 @@ export class Offline {
   /** Lets the new release take over, and starts it. */
   takeOver(): void {
     const waiting = this.#registration?.waiting ?? null;
-    // Another window was quicker.
+    // It has taken over already, from another window or late.
     if (waiting === null) { location.reload(); return; }
+    this.#sent = true;
     this.#tell({ leaving: true });
     waiting.postMessage('take over');
     // The old worker may be busy for long. Then the player can go on, and nothing starts the page afresh any more.

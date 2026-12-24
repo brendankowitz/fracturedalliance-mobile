@@ -99,8 +99,16 @@ describe('a new version', () => {
     expect(reload).toHaveBeenCalledOnce();
     vi.advanceTimersByTime(10_000);
     expect(offline.leaving).toBe(false);
+    // It took over late. Then there is still a tap to start it.
+    vi.useRealTimers();
+    registration.active = registration.waiting;
+    registration.waiting = null;
     navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
+    await new Promise((later) => { setTimeout(later, 100); });
+    expect(offline.ready).toBe(true);
     expect(reload).toHaveBeenCalledOnce();
+    offline.takeOver();
+    expect(reload).toHaveBeenCalledTimes(2);
   });
   it('is told of when it was already waiting', async () => {
     registration.arrive();
