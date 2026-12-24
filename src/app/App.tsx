@@ -1,5 +1,6 @@
-import { useCallback, useSyncExternalStore, type PointerEvent, type ReactElement } from 'react';
+import { useCallback, useState, useSyncExternalStore, type PointerEvent, type ReactElement } from 'react';
 import type { Point } from '@game/board';
+import { startAfresh } from './afresh';
 import type { Game } from './Game';
 import { ArchiveScreen } from './components/Archive';
 import { BeltLobby, BeltOver } from './components/Belt';
@@ -22,7 +23,7 @@ const onPicture = (event: PointerEvent): boolean => event.currentTarget.contains
 export function App({ game }: { readonly game: Game }): ReactElement {
   useSyncExternalStore(game.watch, () => game.version);
   const host = useCallback((element: HTMLDivElement | null) => { if (element !== null) game.attach(element); }, [game]);
-  const { screen, session } = game;
+  const { screen, session } = game, [failed, setFailed] = useState(false);
   return (
     // A key held down is one press, and must not answer the question it has just asked.
     <main className={`fa ${game.profile.settings.leftHanded ? 'lefty' : ''} ${game.calm ? 'calm' : 'lively'}`} data-screen={screen}
@@ -34,7 +35,8 @@ export function App({ game }: { readonly game: Game }): ReactElement {
       {screen === 'failed' && (
         <div className="over solid" role="alert"><div className="metal sheet">
           <div className="led center"><h2 className="red">The game could not start</h2><p>Check your connection and try again. It also needs a browser with 3D graphics turned on.</p></div>
-          <button type="button" className="go whole" onClick={() => { void game.start(); }}>Try again</button>
+          {/* What fails twice may be the release that is kept. */}
+          <button type="button" className="go whole" onClick={() => { if (failed) startAfresh(); else { setFailed(true); void game.start(); } }}>Try again</button>
         </div></div>
       )}
       {screen === 'title' && <Title game={game} />}

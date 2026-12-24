@@ -145,15 +145,26 @@ The open belt is played by people with different habits, on 36 belts each. Round
 - **Once the title is up**, it fetches the whole game, three files at a time and at low priority. Only when every file is there and matches its hash does it go to work.
 - **Each release has its own cache**, and a page only gets files of one release. `index.html` comes from the cache too. One fetched from the net could belong to a later release, and an older game would then find a newer save the next time there is no net.
 - **A new release** is looked for at every start, and each hour in a game that stays open. Only what has changed is fetched. It takes over when the game has been closed everywhere, or when the player taps "A new version is ready" on the title. It never reloads a game being played.
-- **Old caches go** at the next start, unless another window still has the old release open.
-- **A net that goes away** leaves what has arrived, and the next visit fetches the rest. A full phone keeps nothing. Without a worker, as in some private windows, the game loads as any page does.
+- **The page knows its release** from a tag that the build writes, and a waiting worker is asked for its own. So nothing is announced when they are the same, as after a release was taken back.
+- **While it takes over**, the screen is covered. If the old worker is still busy after ten seconds, the player goes on and the page is not reloaded.
+- **Old caches go** at the next start, unless another window is open or another release is waiting or arriving. A file that the phone has lost is fetched again then.
+- **A net that goes away** leaves what has arrived, and the next visit fetches the rest. A full phone keeps nothing. Without a worker, as in some private windows, the game loads as any page does. If the phone's storage has not answered after three seconds, the net is asked as well.
 
 If a published worker is ever broken:
 
 1. Set `RETIRED` in `worker.ts` to `true` and publish. Every phone looks for a new worker when the game starts. This one deletes the caches and takes itself away, and the start after that comes from the net.
-2. Somebody who cannot wait can open the game's address with `?fresh` at the end. "Try again" on the page that says "Could not load" does the same.
+2. Somebody who cannot wait can open the game's address with `?fresh` at the end.
 
 Neither touches the save, which is not in the cache.
+
+If a published release breaks, "Try again" gets past it. It asks the net for the page, and only if that answers does it drop the worker and the caches and load the newest release. The code is in `index.html`, so it also works when the game's own code fails before it shows anything. Only when the newest release has broken too does the game offer to clear the save.
+
+`?fresh` cannot help:
+
+- without a net, or behind a wifi's sign-in page. Then it changes nothing, and the kept game starts;
+- when the worker is so broken that it fails or hangs on every request. The page with `?fresh` then never arrives. Publish a `RETIRED` worker, or clear the site's data in the browser, which also clears the save;
+- when the save is what breaks the game;
+- in another browser, or the game on the home screen of an iPhone, which keeps its own copy. "Try again" works there.
 
 ### On the phone
 
@@ -164,7 +175,7 @@ Neither touches the save, which is not in the cache.
 | Headphones plugged in or pulled out | Pauses, saves and is silent until the next touch |
 | The switch on the side of an iPhone | Silences the game, as it does any other |
 | Paused, or a menu open | Draws 30 times a second |
-| Too slow for 45 frames a second | Draws the picture coarser, at 80% and then 65%. The panels stay sharp. If that is no help it goes back, and it never changes more than a few times (`src/render/pace.ts`) |
+| Too slow for 45 frames a second | Draws the picture coarser, at 80% and then 65%. The panels stay sharp. If that is no help it goes back and tries once more later, and it never changes more than a few times (`src/render/pace.ts`) |
 
 ### Speed
 

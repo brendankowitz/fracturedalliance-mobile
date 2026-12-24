@@ -1,12 +1,25 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Boundary } from './Boundary';
 
-afterEach(() => { vi.restoreAllMocks(); });
+const again = vi.fn();
+beforeEach(() => { vi.stubGlobal('again', again); sessionStorage.clear(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 function Bad(): ReactElement { throw new Error('A bad save'); }
 
-it('offers another try, and clears the save only when asked twice', () => {
+it('starts afresh from the net, and says nothing of clearing the save before that has been tried', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  render(<Boundary broke={vi.fn()} clear={vi.fn()}><Bad /></Boundary>);
+  expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Try again']);
+  expect(screen.queryByText(/damaged/)).toBeNull();
+  fireEvent.click(screen.getByText('Try again'));
+  expect(again).toHaveBeenCalledOnce();
+  // It can take a while on a slow line.
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'One moment' }).disabled).toBe(true);
+});
+it('then offers to clear the save, and does so only when asked twice', () => {
+  sessionStorage.setItem('fractured-alliance.afresh', 'yes');
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   let now = 0;
   vi.spyOn(performance, 'now').mockImplementation(() => now);

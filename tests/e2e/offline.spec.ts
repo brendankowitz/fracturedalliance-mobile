@@ -8,19 +8,30 @@ import { expect, test as base, type Page } from '@playwright/test';
 const HOME = '/fracturedalliance-mobile/', TYPES: Readonly<Record<string, string>> = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png', woff2: 'font/woff2', webmanifest: 'application/manifest+json' };
 const sha = (text: string): string => `sha256-${createHash('sha256').update(text).digest('base64')}`;
 
-interface Site { readonly url: string; readonly asked: string[]; down: boolean; release: number }
-/** The built game. Its second release differs in its page, as every release does. */
+/** What is served: the game as built, or with something added to its page. */
+const RELEASES = {
+  first: '',
+  second: '<body data-release="second">',
+  /** Breaks while the interface is drawn. */
+  breaking: '<body data-release="breaking"><script>Number.parseInt = null</script>',
+  /** Never gets its picture up. */
+  blind: '<body data-release="blind"><script>HTMLCanvasElement.prototype.getContext = () => null</script>',
+  /** Breaks before there is an interface. */
+  dead: '<body data-release="dead"><script>matchMedia = null</script>',
+} as const;
+type Release = keyof typeof RELEASES;
+interface Site { readonly url: string; readonly asked: string[]; down: boolean; release: Release }
 function fileOf(site: Site, name: string): Buffer | string {
   const file = readFileSync(`dist/${name}`);
-  if (site.release === 1 || (name !== 'index.html' && name !== 'sw.js')) return file;
-  const page = readFileSync('dist/index.html', 'utf8'), next = page.replace('<body>', '<body data-release="2">');
-  if (name === 'index.html') return next;
-  return file.toString().replace(sha(page), sha(next)).replace(/version:"?|"version":"/, (found) => `${found}2`);
+  if (site.release === 'first' || (name !== 'index.html' && name !== 'sw.js')) return file;
+  const page = readFileSync('dist/index.html', 'utf8'), version = /name="release" content="(\w+)"/.exec(page)?.[1] ?? '';
+  const next = page.replace('<body>', RELEASES[site.release]).replace(version, version + site.release);
+  return name === 'index.html' ? next : file.toString().replace(sha(page), sha(next)).replace(version, version + site.release);
 }
 const test = base.extend<{ site: Site }>({
   site: async ({ browserName }, give) => {
     test.skip(browserName !== 'chromium', 'Only Chromium lets a test see its service workers');
-    const site: Site = { url: '', asked: [], down: false, release: 1 };
+    const site: Site = { url: '', asked: [], down: false, release: 'first' };
     const server = createServer((request, response) => {
       const { pathname } = new URL(request.url ?? '/', 'http://site'), name = pathname.slice(HOME.length) || 'index.html';
       if (site.down) { request.socket.destroy(); return; }
@@ -88,7 +99,7 @@ test('a new version waits until the player taps, and keeps the save', async ({ p
   await page.getByTestId('skip').tap();
   const save = await page.evaluate(() => (JSON.parse(localStorage.getItem('fractured-alliance.profile.2') ?? '{}') as { seed: number }).seed);
 
-  site.release = 2;
+  site.release = 'second';
   site.asked.length = 0;
   await page.reload();
   await title(page);
@@ -105,7 +116,7 @@ test('a new version waits until the player taps, and keeps the save', async ({ p
   expect(await release(page)).toBeNull();
 
   await fresh.tap();
-  await expect(page.locator('body')).toHaveAttribute('data-release', '2', { timeout: 60_000 });
+  await expect(page.locator('body')).toHaveAttribute('data-release', 'second', { timeout: 60_000 });
   await title(page);
   await expect(page.getByTestId('fresh')).toHaveCount(0);
   await expect(page.getByTestId('start')).toHaveText('Carry on');
@@ -118,14 +129,76 @@ test('a new version takes over by itself once the game has been closed', async (
   await page.goto(site.url);
   await title(page);
   await kept(page);
-  site.release = 2;
+  site.release = 'second';
   await page.reload();
   await expect(page.getByTestId('fresh')).toBeVisible({ timeout: 60_000 });
   await page.close();
   site.down = true;
-  const again = await context.newPage();
-  await expect(async () => { await again.goto(site.url); expect(await release(again)).toBe('2'); }).toPass();
-  await title(again);
+  // Chromium takes a moment to see that the page is gone. A page that is open on the old release keeps it, so each try has a page of its own.
+  await expect(async () => {
+    const again = await context.newPage();
+    try {
+      await again.goto(site.url);
+      expect(await release(again)).toBe('second');
+      await title(again);
+    } finally { await again.close(); }
+  }).toPass();
+});
+
+for (const [broken, says] of [['breaking', 'Something broke'], ['blind', 'The game could not start'], ['dead', 'Could not load.']] as const) {
+  test(`"Try again" gets away from a release that is ${broken}, and keeps the save`, async ({ page, site }) => {
+    await page.goto(site.url);
+    await title(page);
+    await kept(page);
+    await page.evaluate(() => { localStorage.setItem('mark', 'kept'); });
+    site.release = broken;
+    await page.reload();
+    await page.getByTestId('fresh').tap({ timeout: 60_000 });
+    await expect(page.getByText(says)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText('Clear the save')).toHaveCount(0);
+
+    // Without a net the kept game stays, broken or not: there is nothing to put in its place.
+    site.down = true;
+    await page.getByRole('button', { name: 'Try again' }).tap();
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeEnabled({ timeout: 60_000 });
+    await expect(page.getByText(says)).toBeVisible();
+    await expect(page.getByText('Clear the save')).toHaveCount(0);
+
+    site.down = false;
+    site.release = 'second';
+    await expect(async () => {
+      // The first tap on the one that is blind only starts the same game again.
+      await page.getByRole('button', { name: 'Try again' }).tap({ timeout: 2000 }).catch(() => undefined);
+      expect(await release(page)).toBe('second');
+    }).toPass();
+    await title(page);
+    expect(await page.evaluate(() => localStorage.getItem('mark'))).toBe('kept');
+    await kept(page);
+  });
+}
+
+test('going back to an earlier release finds all its files, also after two windows', async ({ page, site, context }) => {
+  await page.goto(site.url);
+  await title(page);
+  await kept(page);
+  const other = await context.newPage();
+  await other.goto(site.url);
+  site.release = 'second';
+  await page.reload();
+  await page.getByTestId('fresh').tap({ timeout: 60_000 });
+  await expect(page.locator('body')).toHaveAttribute('data-release', 'second', { timeout: 60_000 });
+  await title(page);
+  site.release = 'first';
+  await page.reload();
+  await expect(page.getByTestId('fresh')).toBeVisible({ timeout: 60_000 });
+  await other.close();
+  await page.reload();
+  await title(page);
+  const sizes = (): Promise<number[]> => page.evaluate(async () => Promise.all((await caches.keys()).map(async (name) => (await (await caches.open(name)).keys()).length)));
+  await page.waitForTimeout(1000);
+  const [first, second] = await sizes();
+  expect(first).toBeGreaterThan(5);
+  expect(first).toBe(second);
 });
 
 test('the link that starts afresh drops what was kept, and not the save', async ({ page, site }) => {
@@ -133,10 +206,10 @@ test('the link that starts afresh drops what was kept, and not the save', async 
   await title(page);
   await kept(page);
   await page.evaluate(() => { localStorage.setItem('mark', 'kept'); });
-  site.release = 2;
+  site.release = 'second';
   await page.goto(`${site.url}?fresh`);
   await page.waitForURL(site.url);
   await title(page);
-  expect(await release(page)).toBe('2');
+  expect(await release(page)).toBe('second');
   expect(await page.evaluate(() => localStorage.getItem('mark'))).toBe('kept');
 });
