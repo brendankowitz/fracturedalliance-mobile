@@ -186,6 +186,8 @@ export class Game {
       session.advance(seconds);
       const { scene } = VIEWS[session.view];
       if (stage.shown !== scene) stage.show(scene);
+      // The picture may have moved under a finger that keeps still.
+      if (this.#finger?.dragging === true) this.#drag(this.#finger, 'move');
       stage.scene?.draw(session.state, session.rock, session.looks[scene], session.part, dt);
       if (this.#ending > 0) { this.#ending -= seconds; if (this.#ending <= 0) this.#finish(session.state); }
     } else if (this.#demo !== null) {
@@ -246,8 +248,11 @@ export class Game {
     if (finger?.dragging !== true || session === null || scene === null || scene === undefined) return;
     VIEWS[finger.view].drag?.(session, scene as Scenes[SceneName], { from: finger.from, to: finger.at, held: finger.held, phase: 'cancel' });
   }
-  /** The contract, while nothing lies over its picture. */
-  get #open(): Session | null { return this.session === null || this.session.call !== null || this.session.menu ? null : this.session; }
+  /** The contract, while nothing lies over its picture, and that picture is up. A new view gets its own with the next frame. */
+  get #open(): Session | null {
+    const { session } = this;
+    return session === null || session.call !== null || session.menu || this.#stage?.shown !== VIEWS[session.view].scene ? null : session;
+  }
   /** Returns false when the view up now knows nothing of dragging. */
   #drag({ from, at: to, held }: Pick<Drag, 'from' | 'held'> & { readonly at: Point }, phase: Drag['phase']): boolean {
     const session = this.#open, scene = this.#stage?.scene;

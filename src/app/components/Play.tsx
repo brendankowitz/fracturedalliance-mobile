@@ -91,7 +91,7 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
     </>
   );
   return (
-    <div className={`play on-${session.view} ${crowded ? 'crowded' : ''}`} data-tick={state.tick} data-testid="play">
+    <div className={`play on-${session.view} ${crowded ? 'crowded' : ''}`} data-tick={state.tick} data-target={session.looks.map.pull?.to ?? undefined} data-testid="play">
       {colony.alert && <div className="alarm-glow" aria-hidden="true" />}
       <div ref={top}><Header session={session} /></div>
       <div className="spacer">{view.Over !== undefined && <view.Over session={session} />}</div>

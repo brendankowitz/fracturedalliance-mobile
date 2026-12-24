@@ -47,9 +47,10 @@ function pull(session: Session, map: BeltMap, { held: from, to: finger, phase }:
     hold(session, null);
     return null;
   }
-  const near = map.rockAt(finger, 60), to = near === from ? null : near, offer = to === null ? null : offerOf(state, from, to);
+  // Whatever the line last said is what goes, even if the map has moved since.
+  const near = phase === 'drop' ? session.looks.map.pull?.to ?? null : map.rockAt(finger, 60), to = near === from ? null : near, offer = to === null ? null : offerOf(state, from, to);
   if (phase === 'move') {
-    const more = offer === null ? (to === null ? 'Pull it to a rock' : LIVES[beltRock(state, to)?.owner ?? 'us']) : offer.trip.trouble ?? `${away(offer.trip.days)}, ${price(offer.trip.credits)}${offer.trip.risk === null ? '' : ', mines'}`;
+    const more = offer === null ? (to === null ? 'Pull it to a rock' : LIVES[beltRock(state, to)?.owner ?? 'us']) : offer.trip.trouble ?? `${away(offer.trip.days)}, ${price(offer.trip.credits)}${offer.trip.risk === null ? '' : state.belt.shape === 'orbit' ? ', maybe mines' : ', mines'}`;
     // While it is pulled, no card covers the map.
     session.looks.map = { rock: null, from: null, pull: { from, to, finger, says: offer?.says ?? (to === null ? nameOf(state, from) : nameOf(state, to)), more: to !== null && offer === null && beltRock(state, to)?.owner === null ? 'Nothing left to do there' : more, able: offer !== null && offer.trip.trouble === null } };
     session.changed();
@@ -168,6 +169,13 @@ function doing(state: GameState, route: Route): string {
   const crates = ORES.filter((ore) => flight.load.crates[ore] > 0).map((ore) => `${flight.load.crates[ore]} ${ORE[ore].name.toLowerCase()}`).join(', ');
   return `${flight.to === route.from ? 'On its way back' : crates === '' ? `Carrying ${flight.load.tank ?? 'nothing'}` : `Carrying ${crates}`}, ${away(Math.max(1, Math.ceil((flight.due - state.tick) / DAY)))} to go.`;
 }
+/** The same in a few words, for beside a warning. */
+function whereabouts(state: GameState, route: Route): string {
+  const flight = flightOf(state, route);
+  if (route.aboard !== null) return `It waits to unload at ${nameOf(state, route.aboard.rock)}.`;
+  if (flight === undefined) return route.held ? 'It stays at home until you let it go.' : 'It has not left yet.';
+  return route.held ? 'It stays at home after this trip.' : flight.to === route.from ? 'It is on its way back.' : 'It is on its way.';
+}
 /** The freighters that call at a rock, one at a time. */
 function Freighters({ session, routes, back, more }: { readonly session: Session; readonly routes: readonly Route[]; readonly back: () => void; readonly more: () => void }): ReactElement {
   const { state } = session, [n, setN] = useState(0), { asked, ask, forget } = useSure<'sell'>(), route = routes[n % routes.length], hunted = route !== undefined && state.belt.ambush?.route === route.id;
@@ -182,7 +190,7 @@ function Freighters({ session, routes, back, more }: { readonly session: Session
         <button type="button" className={`go ${asked === null ? 'dim' : 'hot'}`} disabled={route.sold} onClick={() => { ask('sell', () => { session.send({ type: 'sell', route: route.id }); }); }}>{asked === null ? 'Sell' : `For ${FREIGHTER.cost / 2}?`}</button>
       </>
     }>
-      {hunted ? <p className="red">Raiders are waiting for it. {route.held ? 'It stays at home until you let it go.' : flightOf(state, route) === undefined ? 'It has not left yet.' : 'It is on its way.'}</p> : <p>{doing(state, route)}</p>}
+      {hunted ? <p className="red">Raiders are after it. {whereabouts(state, route)}</p> : <p>{doing(state, route)}</p>}
     </Card>
   );
 }

@@ -17,7 +17,7 @@ function live(state: GameState, id: number): void {
 }
 /** Pulls a line from one rock to another, on a map where a finger's `x` is the rock it is over. */
 function pull(session: Session, from: number, to: number): void {
-  scanView.drag?.(session, { rockAt: ({ x }: { x: number }) => x } as unknown as BeltMap, { from: { x: from, y: 0 }, to: { x: to, y: 0 }, held: from, phase: 'drop' });
+  for (const phase of ['move', 'drop'] as const) scanView.drag?.(session, { rockAt: ({ x }: { x: number }) => x } as unknown as BeltMap, { from: { x: from, y: 0 }, to: { x: to, y: 0 }, held: from, phase });
 }
 function panel(session: Session, rock: number, from: number | null = null): ReturnType<typeof render> { session.looks.map = { rock, from, pull: null }; return render(<scanView.Panel session={session} />); }
 
@@ -60,4 +60,32 @@ it('asks which of our rocks a freighter goes to, when there are three', () => {
   fireEvent.click(screen.getByTestId('freight'));
   fireEvent.click(screen.getByTestId(`to-${last}`));
   expect(session.looks.map).toMatchObject({ rock: last, from: 0 });
+});
+
+it('says of a hunted freighter only what is true', () => {
+  const state = newGame('3a', 6), session = new Session(state, HEARD, true), { id: far } = violet(state), crates = { greyline: 0, ember: 0, verdite: 0, nightglass: 5 };
+  state.belt.mines = []; state.credits = 5000;
+  live(state, far);
+  session.send({ type: 'freight', rock: far, to: 0, cargo: 'ore' });
+  const [route] = state.belt.routes;
+  if (route === undefined) throw new Error('No freighter');
+  state.belt.ambush = { route: route.id, seen: 0, due: 99, until: 999 };
+  const flies = (from: number, to: number): void => { state.belt.journeys = [{ id: 9999, kind: 'freighter', side: 'us', from, to, left: 0, due: 999, load: { route: route.id, crates, tank: null, struck: false } }]; };
+  const says = (held: boolean, what: string): void => {
+    route.held = held;
+    const { unmount } = panel(session, far);
+    fireEvent.click(screen.getByTestId('freight'));
+    expect(screen.getByTestId('card').textContent).toContain(`Raiders are after it. ${what}`);
+    unmount();
+  };
+  says(false, 'It has not left yet.');
+  says(true, 'It stays at home until you let it go.');
+  flies(far, 0);
+  says(false, 'It is on its way.');
+  says(true, 'It stays at home after this trip.');
+  flies(0, far);
+  says(false, 'It is on its way back.');
+  state.belt.journeys = [];
+  route.aboard = { rock: 0, crates };
+  says(false, 'It waits to unload at Anvil.');
 });

@@ -5,10 +5,10 @@ import { Game } from './Game';
 
 vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: false }));
 /** A picture on which a finger is always over Anvil. */
-const over = { rock: 0 };
-const scene = { rockAt: () => over.rock, events: () => undefined, draw: () => undefined };
+const over: { rock: number; shown: string; frame: (seconds: number) => void } = { rock: 0, shown: 'map', frame: () => undefined };
+const scene = { rockAt: () => { if (over.shown !== 'map') throw new Error('Not the map'); return over.rock; }, events: () => undefined, draw: () => undefined };
 vi.mock('@render/Stage', () => ({
-  Stage: { create: () => Promise.resolve({ scene, flight: null, shown: 'map', show: () => undefined, onFrame: () => undefined, onGraphics: () => undefined, leave: () => undefined }) },
+  Stage: { create: () => Promise.resolve({ scene, flight: null, get shown() { return over.shown; }, show: (name: string) => { over.shown = name; }, onFrame: (frame: (seconds: number) => void) => { over.frame = frame; }, onGraphics: () => undefined, leave: () => undefined }) },
 }));
 
 let game: Game;
@@ -20,6 +20,7 @@ beforeEach(async () => {
   await vi.waitFor(() => { expect(game.screen).toBe('title'); });
   game.play();
   game.session?.open('scan');
+  over.frame(0.016);
   game.press(1, { x: 100, y: 100 });
   game.move(1, { x: 160, y: 160 });
   expect(game.session?.looks.map.pull).not.toBeNull();
@@ -80,4 +81,25 @@ it('starts a line where the finger went down, however the map moves under it', (
   over.rock = 4;
   game.move(1, { x: 160, y: 160 });
   expect(game.session?.looks.map.pull?.from).toBe(0);
+});
+it('sends to the rock that the line last said, and says another when the map moves under a still finger', () => {
+  const { session } = game;
+  if (session === null) throw new Error('No session');
+  session.state.belt.mines = [];
+  const [one = 0, other = 0] = session.state.belt.map.filter(({ seen }) => !seen).map(({ id }) => id);
+  over.rock = one;
+  over.frame(0.016);
+  expect(session.looks.map.pull?.to).toBe(one);
+  // It moves once more after the last picture, and just before the finger is lifted.
+  over.rock = other;
+  game.lift(1, { x: 160, y: 160 });
+  expect(session.state.belt.journeys.map(({ to }) => to)).toEqual([one]);
+});
+it('takes a finger that comes down before the new picture is up for no harm', () => {
+  const { session } = game;
+  game.cancel(1, { x: 0, y: 0 });
+  session?.open('rock');
+  over.frame(0.016);
+  session?.open('scan');
+  expect(() => { game.press(1, { x: 100, y: 100 }); game.lift(1, { x: 100, y: 100 }); }).not.toThrow();
 });

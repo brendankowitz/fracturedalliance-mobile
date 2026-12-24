@@ -345,7 +345,8 @@ describe('what the review found', () => {
       for (const rock of state.belt.map) {
         if (settleTrip(state, 0, rock.id).trouble === 'Send Late Fee to look first') rock.seen = true;
         const trip = settleTrip(state, 0, rock.id);
-        if (trip.trouble !== null || trip.risk === null) continue;
+        if (trip.trouble !== null) continue;
+        expect(trip.risk).toBe('There may be mines on the way');
         const copy = JSON.parse(JSON.stringify(state)) as GameState;
         apply(copy, { type: 'settle', rock: 0, to: rock.id });
         const bangs = types(days(copy, trip.days)).filter((type) => type === 'mined').length;

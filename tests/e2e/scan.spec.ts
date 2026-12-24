@@ -115,7 +115,7 @@ test('shows the longest finds whole on a small phone', async ({ browser }) => {
 });
 
 interface Finger { readonly id: number; readonly x: number; readonly y: number }
-/** Real fingers, as the browser itself hears them. Whoever is not in the list has been lifted. */
+/** Real fingers, as the browser itself hears them. With no points, `touchEnd` lifts them all. */
 async function touching(page: Page): Promise<(type: 'touchStart' | 'touchMove' | 'touchEnd', fingers: readonly Finger[]) => Promise<void>> {
   const wire = await page.context().newCDPSession(page);
   return async (type, fingers) => { await wire.send('Input.dispatchTouchEvent', { type, touchPoints: [...fingers] }); };
@@ -137,20 +137,53 @@ for (const [pace, wait] of [['quick', 0], ['slow', 70]] as const) test(`a ${pace
   await expect(page.getByTestId('note')).toContainText('Late Fee into the dark', { timeout: 2000 });
 });
 
-test('a second finger does not leave the line behind', async ({ page }) => {
+for (const [seed, x] of [[6, 250], [11, 140]] as const) test(`what a line at the top edge says is what is sent, though the map comes down under a still finger (seed ${seed})`, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const state = newGame('3a', seed);
+  state.belt.seeker = null;
+  await openMap(page, state);
+  const touch = await touching(page), anvil = await spot(page, state, 0), top = await page.locator('.top').boundingBox();
+  await page.touchscreen.tap(anvil.x, anvil.y);
+  await expect(page.getByTestId('card')).toContainText('Anvil');
+  await page.waitForTimeout(900);
+  const from = await spot(page, state, 0, [0]), to = { x, y: (top?.height ?? 0) + 26 };
+  await touch('touchStart', [{ id: 1, ...from }]);
+  for (let n = 1; n <= 8; n += 1) await touch('touchMove', [{ id: 1, ...between(from, to, n / 8) }]);
+  await page.waitForTimeout(500);
+  const shown = await page.getByTestId('play').getAttribute('data-target');
+  await touch('touchEnd', []);
+  const sent = await page.evaluate(() => {
+    dispatchEvent(new Event('pagehide'));
+    const { run } = JSON.parse(localStorage.getItem('fractured-alliance.profile.2') ?? '{}') as { run: GameState };
+    return run.belt.journeys.map((trip) => String(trip.to));
+  });
+  expect(shown).not.toBeNull();
+  expect(sent).toEqual([shown]);
+});
+
+for (const order of ['second', 'first'] as const) test(`a second finger does not leave the line behind, when the ${order} is lifted first`, async ({ page }) => {
   const state = newGame('3a', 6), dark = [...state.belt.map].filter(({ seen }) => !seen).sort((a, b) => b.y - a.y)[0]?.id ?? 0;
   await openMap(page, state);
-  const touch = await touching(page), from = await spot(page, state, 0), to = await spot(page, state, dark);
+  const touch = await touching(page), from = await spot(page, state, 0), to = await spot(page, state, dark), play = page.getByTestId('play');
   const first = (part: number): Finger => ({ id: 1, ...between(from, to, part) }), second = { id: 2, x: 60, y: 200 };
   await touch('touchStart', [first(0)]);
   await touch('touchMove', [first(0.5)]);
-  // The other finger comes and goes. The first goes on, and still sends Late Fee.
   await touch('touchStart', [first(0.5), second]);
-  await touch('touchMove', [first(0.6), { ...second, x: 100 }]);
-  await touch('touchEnd', [first(0.6)]);
-  await touch('touchMove', [first(1)]);
-  await touch('touchEnd', []);
+  await touch('touchMove', [first(1), { ...second, x: 100 }]);
+  await expect(play).toHaveAttribute('data-target', String(dark));
+  // The points of a `touchEnd` are the ones that are lifted.
+  if (order === 'second') {
+    await touch('touchEnd', [{ ...second, x: 100 }]);
+    await expect(play).toHaveAttribute('data-target', String(dark));
+    await touch('touchEnd', [first(1)]);
+  } else {
+    await touch('touchEnd', [first(1)]);
+    await expect(play).not.toHaveAttribute('data-target');
+    await touch('touchMove', [{ ...second, x: 140 }]);
+    await touch('touchEnd', [{ ...second, x: 140 }]);
+  }
   await expect(page.getByTestId('note')).toContainText('Late Fee into the dark', { timeout: 2000 });
+  await expect(play).not.toHaveAttribute('data-target');
 });
 
 test('the whole trade sheet fits a small phone under two rows of buttons, with Marlow lending', async ({ page }) => {
@@ -173,7 +206,7 @@ test('the whole trade sheet fits a small phone under two rows of buttons, with M
   }
 });
 
-for (const trouble of ['Raiders are waiting', 'is full', 'Carrying'] as const) test(`the card of a freighter has room for everything on a small phone: ${trouble}`, async ({ page }) => {
+for (const trouble of ['Raiders are after it', 'is full', 'Carrying'] as const) test(`the card of a freighter has room for everything on a small phone: ${trouble}`, async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   const state = newGame('3a', 6), to = violet(state), crates = { greyline: 3, ember: 3, verdite: 3, nightglass: 3 };
   // One of the longest names there are.
@@ -186,7 +219,7 @@ for (const trouble of ['Raiders are waiting', 'is full', 'Carrying'] as const) t
   apply(state, { type: 'freight', rock: 0, to, cargo: 'water' });
   const [ore] = state.belt.routes;
   if (ore === undefined) throw new Error('No freighter');
-  if (trouble === 'Raiders are waiting') { state.belt.ambush = { route: ore.id, seen: state.tick, due: state.tick + 300, until: state.tick + 900 }; ore.held = true; }
+  if (trouble === 'Raiders are after it') { state.belt.ambush = { route: ore.id, seen: state.tick, due: state.tick + 300, until: state.tick + 900 }; ore.held = true; }
   else if (trouble === 'is full') { ore.sold = true; ore.aboard = { rock: 0, crates }; }
   else { state.belt.journeys = [{ id: state.nextId, kind: 'freighter', side: 'us', from: to, to: 0, left: state.tick - 100, due: state.tick + 2000, load: { route: ore.id, crates, tank: null, struck: false } }]; state.nextId += 1; }
   await openMap(page, state);

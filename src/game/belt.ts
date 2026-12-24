@@ -138,6 +138,10 @@ export function minesBetween(state: GameState, from: number, to: number): Point[
   });
 }
 
+/** What to say of mines on the way. On a slow orbit the way moves while a ship is on it, so nobody can be sure. */
+export const mineRisk = (state: GameState, from: number, to: number, cost: string): string | null =>
+  state.belt.mines.length === 0 ? null : state.belt.shape === 'orbit' ? 'There may be mines on the way' : minesBetween(state, from, to).length > 0 ? `Mines on the way: ${cost}` : null;
+
 /** The rock in the middle of a long drift, when it is somebody's and lies between these two. */
 function gate(state: GameState, from: number, to: number): BeltRock | null {
   const { shape: kind, map } = state.belt, a = beltRock(state, from), b = beltRock(state, to);
@@ -195,14 +199,14 @@ export function settleTrip(state: GameState, from: number, to: number): Trip {
     : rock.owner !== null ? 'Somebody lives there'
     : coming(state, to) > 0 ? 'Settlers are on their way'
     : home.people < people + stay ? `Needs ${people + stay - home.people} more people here first` : short(state, credits);
-  return { days: inDays(ticksTo(state, from, to, SETTLERS.speed)), credits, people, trouble, risk: minesBetween(state, from, to).length > 0 ? 'Mines on the way: we will lose 1' : null };
+  return { days: inDays(ticksTo(state, from, to, SETTLERS.speed)), credits, people, trouble, risk: mineRisk(state, from, to, 'we will lose 1') };
 }
 /** Moving people between two rocks of ours: as many as there is room for, up to a shipload. */
 export function moveTrip(state: GameState, from: number, to: number): Trip {
   const home = colonyAt(state, from), there = colonyAt(state, to), toll = tollFor(state, from, to);
   const spare = Math.max(0, (home?.people ?? 0) - SETTLERS.stay), room = there === undefined ? 0 : Math.max(0, roomIn(supply(state, there)) - there.people - coming(state, to));
   return {
-    days: inDays(ticksTo(state, from, to, SETTLERS.speed)), credits: toll, people: Math.min(SETTLERS.people, spare, room), risk: minesBetween(state, from, to).length > 0 ? 'Mines on the way: we will lose 1' : null,
+    days: inDays(ticksTo(state, from, to, SETTLERS.speed)), credits: toll, people: Math.min(SETTLERS.people, spare, room), risk: mineRisk(state, from, to, 'we will lose 1'),
     trouble: there?.owner !== 'us' || home?.owner !== 'us' ? 'Not our rock' : room === 0 ? 'No room for more people there' : spare === 0 ? 'Too few people here to spare any' : short(state, toll),
   };
 }

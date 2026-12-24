@@ -3,7 +3,7 @@
  * now and then some lie in wait on the way. They are seen well before they get there, and take nothing from a freighter
  * that stays at home, or that left within a day of the warning.
  */
-import { beltRock, minesBetween, payToll, ticksTo, tollFor, type Trip } from './belt';
+import { beltRock, mineRisk, payToll, ticksTo, tollFor, type Trip } from './belt';
 import { storeSize, stored, supply } from './colony';
 import { count, flag, one, orNull, shape, type Check, type Checks } from './check';
 import { DAY, ORE, ORES, TANK, type Ore } from './content';
@@ -65,7 +65,7 @@ export function freightTrip(state: GameState, from: number, to: number, cargo: C
     : (credits > state.credits ? `Short ${Math.ceil(credits - state.credits)} cr` : null);
   return {
     days: Math.max(1, Math.ceil(ticksTo(state, from, to, FREIGHTER.speed) / DAY)), credits, people: 0, trouble,
-    risk: minesBetween(state, from, to).length > 0 ? 'Mines on the way: half the load is lost' : toll > 0 ? `Pays a toll of ${toll} cr each way` : null,
+    risk: mineRisk(state, from, to, 'half the load is lost') ?? (toll > 0 ? `Pays a toll of ${toll} cr each way` : null),
   };
 }
 
