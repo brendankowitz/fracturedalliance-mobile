@@ -37,6 +37,21 @@ export function adrift(n: number, age: number, apart: number): Point & { readonl
   return { x: out.x * far, y: out.y * far, turn: spin * apart * (0.035 + 0.008 * sway) };
 }
 
+/** Cuts something out of its surroundings for good. Drawing one small picture is far cheaper than masking a whole rock in every frame. */
+export function cutOut(renderer: Renderer, target: Container, shape: readonly Point[]): Sprite {
+  const xs = shape.map(({ x }) => x), ys = shape.map(({ y }) => y), left = Math.max(FRAME.x, Math.min(...xs)), top = Math.max(FRAME.y, Math.min(...ys));
+  const box = new Rectangle(left, top, Math.min(FRAME.x + FRAME.wide, Math.max(...xs)) - left, Math.min(FRAME.y + FRAME.high, Math.max(...ys)) - top);
+  const mask = new Graphics().poly([...shape]).fill(0xffffff), both = new Container();
+  both.addChild(target, mask);
+  target.mask = mask;
+  const sprite = new Sprite(renderer.generateTexture({ target: both, frame: box, resolution: 2, antialias: true }));
+  sprite.position.set(left, top);
+  target.mask = null;
+  both.removeChild(target);
+  both.destroy({ children: true });
+  return sprite;
+}
+
 /** Light along some cracks, as wide as they are deep, on the rock itself and not on the space around it. */
 export function crackLight(renderer: Renderer, rock: Texture, cracks: readonly { readonly way: readonly Point[]; readonly wide: number }[]): Texture {
   const lines = new Graphics(), skin = place(new Sprite(rock), 'home'), both = new Container();
@@ -55,17 +70,19 @@ export function crackLight(renderer: Renderer, rock: Texture, cracks: readonly {
 export class Shards {
   readonly view = new Container();
   readonly #art: Art;
+  readonly #renderer: Renderer;
+  readonly #rock: Texture;
   readonly #still: boolean;
   readonly #core: readonly Sprite[];
-  readonly #pieces: readonly { readonly view: Container; readonly holes: Container; readonly edge: Sprite }[];
-  readonly #light: Texture;
+  readonly #pieces: readonly { readonly view: Container; readonly ground: Sprite; readonly edge: Sprite }[];
   #age = 0;
   #apart = 1;
 
   constructor(art: Art, renderer: Renderer, rock: Texture, still: boolean) {
     this.#art = art;
+    this.#renderer = renderer;
+    this.#rock = rock;
     this.#still = still;
-    this.#light = crackLight(renderer, rock, CRACKS.map((way) => ({ way, wide: 3 })));
     // Its inside glows between the pieces, most in the middle. Further out there is only space between them.
     this.#core = [[430, 0xff3a08], [230, 0xffa040]].map(([wide = 0, tint = 0]) => {
       const sprite = new Sprite(art.glow);
@@ -78,28 +95,38 @@ export class Shards {
       return sprite;
     });
     this.view.addChild(...this.#core);
+    const light = crackLight(renderer, rock, CRACKS.map((way) => ({ way, wide: 3 }))), glow = new Sprite(light);
+    glow.position.set(FRAME.x, FRAME.y);
     this.#pieces = SHARDS.map(({ shape, middle }) => {
-      const view = new Container(), stuff = new Container(), holes = new Container(), mask = new Graphics().poly([...shape]).fill(0xffffff), edge = new Sprite(this.#light);
-      edge.position.set(FRAME.x, FRAME.y);
+      const view = new Container(), ground = this.#cut(shape, []), edge = cutOut(renderer, glow, shape);
       edge.blendMode = 'add';
-      stuff.addChild(place(new Sprite(rock), 'home'), holes, edge);
-      stuff.mask = mask;
       view.pivot.set(middle.x, middle.y);
-      view.addChild(mask, stuff);
+      view.addChild(ground, edge);
       this.view.addChild(view);
-      return { view, holes, edge };
+      return { view, ground, edge };
     });
+    glow.destroy();
+    light.destroy(true);
     this.pose(1, 0);
   }
 
+  #cut(shape: readonly Point[], holes: readonly Sprite[]): Sprite {
+    const whole = new Container();
+    whole.addChild(place(new Sprite(this.#rock), 'home'), ...holes);
+    const piece = cutOut(this.#renderer, whole, shape);
+    whole.destroy({ children: true });
+    return piece;
+  }
   /** Craters, which the cracks go through like everything else. */
   dig(holes: readonly Point[]): void {
     this.#art.later('crater-new').then((texture) => {
-      for (const piece of this.#pieces) {
-        if (piece.holes.destroyed) return;
-        for (const old of piece.holes.removeChildren()) old.destroy();
-        for (const { x, y } of holes) { const hole = place(new Sprite(texture), 'crater-new'); hole.position.set(x, y); piece.holes.addChild(hole); }
-      }
+      if (this.view.destroyed) return;
+      this.#pieces.forEach(({ ground }, n) => {
+        const piece = this.#cut(SHARDS[n]?.shape ?? [], holes.map(({ x, y }) => { const hole = place(new Sprite(texture), 'crater-new'); hole.position.set(x, y); return hole; })), old = ground.texture;
+        ground.texture = piece.texture;
+        piece.destroy();
+        old.destroy(true);
+      });
     }, () => undefined);
   }
 
@@ -108,12 +135,13 @@ export class Shards {
     this.#age += this.#still ? 0 : dt;
     this.#apart = apart;
     const ember = 0.8 + 0.14 * Math.sin(this.#age * 1.7);
-    this.#core.forEach((core, n) => { core.alpha = Math.min(1, heat * ember * (n === 0 ? 0.9 : 0.45)); core.visible = apart > 0; });
+    this.#core.forEach((core, n) => { core.alpha = Math.min(1, heat * ember * (n === 0 ? 0.9 : 0.45)); core.visible = apart > 0 && heat > 0; });
     this.#pieces.forEach(({ view, edge }, n) => {
       const { x, y, turn } = adrift(n, this.#age, apart);
       view.position.set(view.pivot.x + x, view.pivot.y + y);
       view.rotation = turn;
       edge.alpha = Math.min(1, 0.8 * heat * ember);
+      edge.visible = heat > 0;
     });
   }
 
@@ -123,5 +151,9 @@ export class Shards {
     return { x: middle.x + x + dx * c - dy * s, y: middle.y + y + dx * s + dy * c, turn };
   }
 
-  destroy(): void { this.view.destroy({ children: true }); this.#light.destroy(true); }
+  /** The pictures that were made for it go with it. */
+  destroy(): void {
+    for (const { ground, edge } of this.#pieces) for (const { texture } of [ground, edge]) texture.destroy(true);
+    this.view.destroy({ children: true });
+  }
 }
