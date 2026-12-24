@@ -1,11 +1,11 @@
 /** A whole rock with what stands on it, small enough to fly past or into. Board.ts draws the one that is played on. */
-import { Container, Sprite, Texture } from 'pixi.js';
+import { Container, Sprite, Texture, type Renderer } from 'pixi.js';
 import { CRATERS, ground, type Point } from '@game/board';
 import { inPicture } from '@game/raid';
 import type { Building, Colony } from '@game/state';
-import { place } from './Board';
-import { frameFor, seamArt, TURNING, type Art } from './art';
+import { frameFor, place, seamArt, TURNING, type Art } from './art';
 import { Bells, firesOf } from './Bells';
+import { Shards } from './Shards';
 
 interface Stood { readonly view: Container; readonly body: Sprite; readonly head: Sprite | null; readonly at: Point }
 
@@ -16,7 +16,11 @@ export class RockPicture {
   readonly #bells: Bells;
   readonly #things = new Container({ sortableChildren: true });
   readonly #holes = new Map<number, Sprite>();
+  #dug = -1;
   readonly #stood = new Map<number, Stood>();
+  readonly #seams: { readonly sprite: Sprite; readonly at: Point }[] = [];
+  /** Its pieces, once it has been broken. */
+  shards: Shards | null = null;
 
   constructor(art: Art, colony: Colony, look: string) {
     this.#art = art;
@@ -32,8 +36,21 @@ export class RockPicture {
       sprite.position.set(p.x, p.y);
       sprite.zIndex = p.y * 10;
       this.#things.addChild(sprite);
+      this.#seams.push({ sprite, at: p });
     });
   }
+
+  /** Takes it apart. It looks the same until its pieces are told to go. */
+  shatter(renderer: Renderer, still: boolean): void {
+    this.shards = new Shards(this.#art, renderer, this.#ground.texture, still);
+    this.shards.pose(0, 0, 0);
+    this.view.addChildAt(this.shards.view, 0);
+    this.#ground.visible = false;
+    for (const hole of this.#holes.values()) hole.destroy();
+    this.#holes.clear();
+  }
+  /** The ground alone, for whoever wants to draw on it. */
+  get ground(): Texture { return this.#ground.texture; }
 
   #later(sprite: Sprite, name: string, size = name): void {
     this.#art.later(name).then((texture) => { if (!sprite.destroyed) { sprite.texture = texture; place(sprite, size); } }, () => undefined);
@@ -66,27 +83,38 @@ export class RockPicture {
       stood.view.destroy({ children: true });
       this.#stood.delete(id);
     }
-    for (const cell of colony.site.craters) {
-      if (CRATERS.includes(cell) || this.#holes.has(cell)) continue;
+    const craters = colony.site.craters.filter((cell) => !CRATERS.includes(cell)), { shards } = this;
+    if (shards !== null && craters.length !== this.#dug) { this.#dug = craters.length; shards.dig(craters.map((cell) => inPicture(ground(cell)))); }
+    for (const cell of shards === null ? craters : []) {
+      if (this.#holes.has(cell)) continue;
       const hole = new Sprite(), p = inPicture(ground(cell));
       hole.position.set(p.x, p.y);
       this.view.addChildAt(hole, this.view.children.length - 1);
       this.#later(hole, 'crater-new');
       this.#holes.set(cell, hole);
     }
+    const put = (view: Container, at: Point): Point => {
+      if (shards === null) return at;
+      const p = shards.carry(at);
+      view.position.set(p.x, p.y);
+      view.rotation = p.turn;
+      return p;
+    };
+    for (const { sprite, at } of this.#seams) put(sprite, at);
     const smoking = colony.rock === 0 ? this.#bells.burn(firesOf(colony, push, heat), dt) : [];
     for (const b of colony.buildings) {
       const stood = this.#stood.get(b.id) ?? this.#raise(b);
       this.#stood.set(b.id, stood);
+      const p = put(stood.view, stood.at);
       stood.body.tint = b.hurt ? 0x8d7468 : b.on ? 0xffffff : 0x8f94a6;
       if (stood.head !== null) {
         stood.head.texture = this.#art.turning('turret')[frameFor(b.aim)] ?? stood.head.texture;
         stood.head.tint = stood.body.tint;
       }
-      if (b.hurt) smoking.push({ x: stood.at.x, y: stood.at.y - 18 });
+      if (b.hurt) smoking.push({ x: p.x, y: p.y - 18 });
     }
     return smoking;
   }
-  /** Where everything on it stands. */
-  get spots(): Point[] { return [...this.#stood.values()].map(({ at }) => at); }
+  /** Where everything on it stands now. */
+  get spots(): ReadonlyMap<number, Point> { return new Map([...this.#stood].map(([id, { view: { x, y } }]) => [id, { x, y }])); }
 }

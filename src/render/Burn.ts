@@ -4,7 +4,7 @@ import { FLAT, TAU, ground, type Point } from '@game/board';
 import { TICKS_PER_SECOND } from '@game/content';
 import { inPicture } from '@game/raid';
 import { ABOVE, CRASH_TICKS, SIZES, WAY, seen, type Run, type Seen, type Threat } from '@game/ram';
-import { colonyAt, type Colony, type GameState } from '@game/state';
+import { colonyAt, type Building, type Colony, type GameState } from '@game/state';
 import type { GameEvent } from '@game/systems';
 import type { Art } from './art';
 import { mouthOf } from './Bells';
@@ -43,11 +43,16 @@ export class Burn implements Scene<BurnLook> {
   #ours: RockPicture | null = null;
   #theirs: RockPicture | null = null;
   #breaking: Breaking | null = null;
+  /** What stood on each rock when they met. What the crash takes away goes one after another, and not all at once. */
+  readonly #stood = new Map<number, readonly Building[]>();
+  readonly #holes = new Map<number, readonly number[]>();
+  readonly #gone = new Set<number>();
   #tracers: { readonly from: { x: number; y: number }; readonly to: { x: number; y: number }; age: number }[] = [];
   /** Where Anvil was last seen being steered, from -1 to 1. */
   aim = 0;
   #age = 0;
-  #gone = 0;
+  /** How far it has flown, for what goes by. */
+  #way = 0;
   #shake = 0;
   #middle = 0;
   #scale = 1;
@@ -103,6 +108,7 @@ export class Burn implements Scene<BurnLook> {
         case 'engineBroke': {
           const at = { x: x + mouthOf(event.cell).x * SIZES.ours, y: (mouthOf(event.cell).y - 20) * SIZES.ours };
           this.#effects.boom(at.x, at.y, 40);
+          this.#effects.sparks(at.x, at.y, 26, 90, 0xffb060);
           for (let n = 0; n < 12; n += 1) this.#leave(at, n % 2 === 0 ? 'pebble-wild' : 'smoke', n % 2 === 0 ? 8 + Math.random() * 10 : 40, 2, n % 2 === 0 ? 0.1 : 1.6, 90);
           this.#shake = 1.3;
           break;
@@ -146,11 +152,12 @@ export class Burn implements Scene<BurnLook> {
     this.#age += flow;
     this.#from = run.x;
     const engines = anvil.buildings.filter((b) => b.kind === 'engine' && b.on).length, pace = run.speed / 32;
-    this.#gone += flow * (crash ? 0.03 : pace);
+    this.#way += flow * (crash ? 0.03 : pace);
     this.#pass(crash ? 0.05 : pace);
+    if (!crash) for (const rock of [anvil, target]) if (rock !== undefined) { this.#stood.set(rock.rock, rock.buildings); this.#holes.set(rock.rock, rock.site.craters); }
     this.#ours ??= this.#raise(anvil, 'home', this.#near);
     if (target !== undefined) this.#theirs ??= this.#raise(target, `rival-${target.owner}`, this.#far);
-    const push = engines === 0 || crash ? 0 : run.overburn ? 1.6 : 1, x = seen(run.x, run.x, 0).x, smoking = this.#ours.update(anvil, dt, push, heat), shiver = this.#still ? 0 : push * 0.8;
+    const push = engines === 0 || crash ? 0 : run.overburn ? 1.6 : 1, x = seen(run.x, run.x, 0).x, smoking = this.#ours.update(crash ? this.#falling(anvil, since, { x, y: 0 }, SIZES.ours) : anvil, dt, push, heat), shiver = this.#still ? 0 : push * 0.8;
     // Thrown back when they touch, and again when it breaks.
     const back = crash ? 30 * Math.min(1, since * 3) * Math.exp(-since * 0.5) + (since > BREAKS ? 34 * Math.exp(-(since - BREAKS) * 1.1) * Math.min(1, (since - BREAKS) * 6) + 62 * (1 - Math.exp(-(since - BREAKS) * 0.6)) : 0) : 0;
     this.#ours.view.position.set(x + Math.sin(this.#age * 31) * shiver, Math.sin(this.#age * 1.3) * 3 + (this.#still ? 0 : back));
@@ -182,12 +189,12 @@ export class Burn implements Scene<BurnLook> {
   #pass(pace: number): void {
     this.#streaks.clear();
     for (let n = 0; n < 46; n += 1) {
-      const z = 900 - ((n * 137 + this.#gone * 210) % 1000), side = (n * 2.399) % TAU, wide = 150 + ((n * 61) % 200);
+      const z = 900 - ((n * 137 + this.#way * 210) % 1000), side = (n * 2.399) % TAU, wide = 150 + ((n * 61) % 200);
       const a = seen(this.#from, Math.cos(side) * wide * 2, z, Math.sin(side) * wide * 1.7), b = seen(this.#from, Math.cos(side) * wide * 2, z + 26 * pace + 6, Math.sin(side) * wide * 1.7);
       this.#streaks.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ color: 0xffeedd, width: 0.6 + 1.5 * a.size, alpha: Math.min(0.7, a.size * 0.75) });
     }
     this.#drift.forEach((pebble, n) => {
-      const z = 1100 - ((n * 211 + this.#gone * 120) % 1220), side = n % 2 === 0 ? -1 : 1, at = seen(this.#from, side * (250 + ((n * 53) % 160)), z, -90 + ((n * 97) % 260));
+      const z = 1100 - ((n * 211 + this.#way * 120) % 1220), side = n % 2 === 0 ? -1 : 1, at = seen(this.#from, side * (250 + ((n * 53) % 160)), z, -90 + ((n * 97) % 260));
       pebble.position.set(at.x, at.y);
       pebble.width = pebble.height = (22 + ((n * 37) % 50)) * at.size;
       pebble.rotation = n + this.#age * 0.2;
@@ -201,18 +208,30 @@ export class Burn implements Scene<BurnLook> {
     const at = seen(run.x, veer * 2.4, far, ABOVE);
     this.#far.position.set(at.x, at.y);
     this.#far.scale.set(at.size * SIZES.theirs);
-    // It breaks as it stood. What the crash took away only shows once the dust is thick.
-    if (run.phase !== 'crash' || (this.#breaking !== null && since > 3)) for (const p of rock.update(target, dt)) if (run.phase !== 'crash' && Math.random() < dt * 3) this.#effects.puff(at.x + p.x * SIZES.theirs * at.size, at.y + p.y * SIZES.theirs * at.size, 30 * at.size, 1);
+    const crash = run.phase === 'crash';
+    for (const p of rock.update(crash ? this.#falling(target, since, at, at.size * SIZES.theirs) : target, dt)) if (!crash && Math.random() < dt * 3) this.#effects.puff(at.x + p.x * SIZES.theirs * at.size, at.y + p.y * SIZES.theirs * at.size, 30 * at.size, 1);
+  }
+  /** A rock during the crash, with whatever has not gone yet. */
+  #falling(colony: Colony, since: number, at: Point, size: number): Colony {
+    const left = new Set(colony.buildings.map(({ id }) => id)), lost = (this.#stood.get(colony.rock) ?? []).filter(({ id }) => !left.has(id)), still = lost.filter((_, n) => since < BREAKS + 0.05 + (n / lost.length) * 1.9);
+    for (const b of lost) {
+      if (still.includes(b) || this.#gone.has(b.id)) continue;
+      this.#gone.add(b.id);
+      const p = inPicture(ground(b.cell), 14);
+      this.#effects.boom(at.x + p.x * size, at.y + p.y * size, b.kind === 'command' ? 46 : 26 * size + 6);
+    }
+    // Before the blow has gone through it, its new craters are not there yet.
+    return { ...colony, buildings: [...colony.buildings, ...still], site: since < BREAKS ? { ...colony.site, craters: this.#holes.get(colony.rock) ?? colony.site.craters } : colony.site };
   }
   #crash(run: Run, rock: RockPicture, since: number, flow: number): void {
     const here = seen(run.x, run.x, 0), at = { x: here.x * 0.55 + this.#far.x * 0.45, y: -72 };
     if (this.#breaking === null) {
       const blow = { x: Math.max(-110, Math.min(110, (at.x - this.#far.x) / SIZES.theirs)), y: (at.y - this.#far.y) / SIZES.theirs };
-      this.#breaking = new Breaking(this.#art, this.#app.renderer, rock, blow, this.#still);
-      this.#far.addChild(this.#breaking.plates);
+      this.#breaking = new Breaking(this.#art, this.#app.renderer, rock, blow, run.kept?.breaks === true, this.#still);
+      this.#far.addChild(this.#breaking.skin);
       this.#world.addChild(this.#breaking.front);
     }
-    this.#breaking.draw(since, flow, at, run.kept?.breaks === true ? 1 : 0, this.#effects);
+    this.#breaking.draw(since, flow, at, this.#effects);
   }
 
   #threats(run: Run, target: Colony | undefined, part: number, dt: number): void {
@@ -266,6 +285,8 @@ export class Burn implements Scene<BurnLook> {
   }
 
   destroy(): void {
+    this.#breaking?.destroy();
+    this.#theirs?.shards?.destroy();
     for (const view of [this.#sky, this.#world]) { this.#app.stage.removeChild(view); view.destroy({ children: true }); }
   }
 }

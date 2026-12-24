@@ -1,5 +1,5 @@
 /** The belt from above: rocks, the ways between them, and whatever crosses the dark. It reads the game's state and never changes it. */
-import { Container, Graphics, Sprite, Text, type Application } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, Texture, type Application } from 'pixi.js';
 import { FLAT, TAU, type Point } from '@game/board';
 import type { BeltRock } from '@game/belt';
 import { DAY } from '@game/content';
@@ -14,6 +14,7 @@ import { RAIDERS, Turned } from './Board';
 import { Effects } from './Effects';
 import { boxFor, boxOver, layWords, lurkAt, gapTo, offMap, onMap, scaleOf, sizeOf, SOLID, wordRoom, type Area, type Box, type Wish } from './mapLayout';
 import type { Scene } from './scene';
+import { SHARDS, adrift } from './Shards';
 
 /** What the player holds over it: a rock that was tapped, and a line that is being pulled from one of ours. */
 export interface MapLook {
@@ -78,6 +79,8 @@ interface Drawn {
   built: number;
   plain: number;
   readonly size: number;
+  /** Once somebody has broken it. */
+  pieces: readonly Sprite[] | null;
 }
 /** The room that the picture of an ore takes beside a name. */
 const ICON = 19;
@@ -324,14 +327,36 @@ export class BeltMap implements Scene<MapLook> {
     const size = sizeOf(rock.look);
     if (rock.look === 'map-anvil') body.anchor.set(0.5, 0.44); else body.anchor.set(0.5);
     this.#art.later(rock.look).then((picture) => { if (!body.destroyed) { body.texture = picture; body.scale.set(size / picture.width); } }, () => undefined);
-    const made: Drawn = { view, body, light, name, query, seams, home, size, lit: rock.seen ? 1 : 0, built: rock.owner === 'us' ? 1 : 0, plain: 1 };
+    const made: Drawn = { view, body, light, name, query, seams, home, size, lit: rock.seen ? 1 : 0, built: rock.owner === 'us' ? 1 : 0, plain: 1, pieces: null };
     this.#drawn.set(rock.id, made);
     return made;
+  }
+
+  /** The four pieces of a broken rock, with its fire between them. They wait for the picture of the whole one. */
+  #breakUp(drawn: Drawn): void {
+    const { body, view, size } = drawn, small = size / 540, fire = new Sprite(this.#art.glow);
+    if (body.texture === Texture.EMPTY) return;
+    fire.anchor.set(0.5);
+    fire.tint = 0xff5a18;
+    fire.width = fire.height = size * 0.8;
+    view.addChild(fire);
+    body.visible = false;
+    drawn.pieces = SHARDS.map(({ shape }) => {
+      const piece = new Sprite(body.texture), mask = new Graphics().poly(shape.map(({ x, y }) => ({ x: x / body.scale.x * small, y: ((y - 65) / body.scale.x) * small }))).fill(0xffffff);
+      piece.anchor.set(0.5);
+      piece.scale.copyFrom(body.scale);
+      piece.addChild(mask);
+      piece.mask = mask;
+      view.addChild(piece);
+      return piece;
+    });
   }
 
   #drawRock(state: GameState, rock: BeltRock, look: MapLook, dt: number): void {
     const drawn = this.#drawn.get(rock.id) ?? this.#make(rock), p = this.#at(rock), { owner } = rock, scale = this.#scale, held = look.rock === rock.id || look.from === rock.id || look.pull?.from === rock.id, faint = look.rock !== null && !held, step = this.#still ? 1 : dt * 4;
     drawn.lit = this.#still ? Number(rock.seen) : Math.max(0, Math.min(1, drawn.lit + (rock.seen ? dt * 1.4 : -dt)));
+    if (rock.broken && drawn.pieces === null) this.#breakUp(drawn);
+    drawn.pieces?.forEach((piece, n) => { const { x, y, turn } = adrift(n, this.#still ? 0 : this.#time, 1); piece.position.set(x * 0.16, y * 0.16); piece.rotation = turn * 3; });
     const { lit, view, body, light, name, query, seams, home } = drawn, shade = (dark: number, full: number): number => Math.round(mix(dark, full, lit));
     view.position.set(p.x, p.y);
     view.scale.set(scale);

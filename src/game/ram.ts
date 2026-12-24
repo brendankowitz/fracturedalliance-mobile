@@ -4,10 +4,12 @@
  * nothing here fires before it is pointing at what it means to hit.
  */
 import { cos, headingOf, sin } from './angle';
+import { beltRock } from './belt';
 import { CELLS, COMMAND_CELL, FLAT, TAU, column, ground, row, turnBetween, type Point } from './board';
 import { count, flag, list, number, one, orNull, shape } from './check';
 import { BUILDINGS, TICKS_PER_SECOND } from './content';
 import { BARREL, TURRET, inPicture, strike } from './raid';
+import { provoke } from './relations';
 import { createRng } from './rng';
 import { colonyAt, type Building, type Colony, type GameState } from './state';
 import type { GameEvent } from './systems';
@@ -31,6 +33,12 @@ export interface Threat {
   age: number;
   cool: number;
 }
+/** Their command centre goes, or stays, or ours goes. */
+type Verdict = (typeof VERDICTS)[number];
+const VERDICTS = ['breaks', 'holds', 'deadly'] as const;
+/** What went wrong, for whoever wants to do better next time. */
+export type Failing = (typeof FAILINGS)[number];
+const FAILINGS = ['slow', 'side', 'burned'] as const;
 export interface Run {
   readonly target: number;
   /** How far it is to their rock, and how much of that goes by in a second. */
@@ -41,21 +49,25 @@ export interface Run {
   aim: number;
   overburn: boolean;
   phase: 'flying' | 'veered' | 'crash';
-  /** Whether the panel said, while there was still time to veer off, that our command centre would not live through it. */
-  told: boolean;
+  /** What the panel says will come of it. It follows what is likely, but not every twitch of the wheel. */
+  says: Verdict;
+  /** For how many ticks something else has been likely. */
+  doubt: number;
+  /** The engine that broke last, and how old the run was then. */
+  lost: { readonly cell: number; readonly at: number } | null;
   /** Ticks since the run began, and since its last phase did. */
   age: number;
   since: number;
   threats: Threat[];
   /** What is left of each rock, in hundredths, once they have met. */
-  kept: { readonly ours: number; readonly theirs: number; readonly breaks: boolean } | null;
+  kept: { readonly ours: number; readonly theirs: number; readonly breaks: boolean; readonly why: Failing | null } | null;
 }
 const threat = shape<Threat>({
   id: count, kind: one('round', 'missile', 'ship'), x: number, z: number, up: number, drift: number, to: number, hp: number, age: count, cool: count,
 });
 export const wholeRun = orNull(shape<Run>({
-  target: count, far: number, speed: number, x: number, aim: number, overburn: flag, told: flag, phase: one('flying', 'veered', 'crash'), age: count, since: count, threats: list(threat),
-  kept: orNull(shape<NonNullable<Run['kept']>>({ ours: count, theirs: count, breaks: flag })),
+  target: count, far: number, speed: number, x: number, aim: number, overburn: flag, says: one(...VERDICTS), doubt: count, lost: orNull(shape<NonNullable<Run['lost']>>({ cell: count, at: count })), phase: one('flying', 'veered', 'crash'), age: count, since: count, threats: list(threat),
+  kept: orNull(shape<NonNullable<Run['kept']>>({ ours: count, theirs: count, breaks: flag, why: one(null, ...FAILINGS) })),
 }));
 
 export type RamCommand =
@@ -67,9 +79,11 @@ export type RamCommand =
   | { readonly type: 'veer' | 'hurry' | 'home' };
 export type RamEvent =
   | { readonly type: 'ramBegan' | 'veered' | 'ramOver' }
+  /** The engines can be heard. This comes over and over, for as long as they burn. */
+  | { readonly type: 'roar' | 'overRoar' }
   | { readonly type: 'rammed'; readonly rock: number }
   /** Somebody's gun went off. Points are across the way, as `seen` gives them. */
-  | { readonly type: 'ramShot'; readonly ours: boolean; readonly from: Point; readonly to: Point; readonly building: number | null }
+  | { readonly type: 'ramShot'; readonly from: Point; readonly to: Point; readonly building: number | null }
   | { readonly type: 'ramDown'; readonly what: Threat['kind']; readonly at: Point }
   | { readonly type: 'ramMissed'; readonly at: Point }
   | { readonly type: 'engineBroke'; readonly rock: number; readonly cell: number };
@@ -96,8 +110,8 @@ const theirs = (run: Run, cell: number): { x: number; z: number; up: number } =>
   return { x: p.x * SIZES.theirs, z: run.far, up: ABOVE - p.y * SIZES.theirs };
 };
 
-/** Seconds of holding before the first engine breaks, and how many more each of the others can take. */
-const HEAT = { first: 7, next: 5, cools: 0.3 } as const;
+/** Seconds of holding that each engine can take, the oldest first. With three, the last one lasts long enough for a beginner to see it work once. */
+const HEAT = { lasts: [7, 22, 45], cools: 0.3 } as const;
 const enginesOf = (colony: Colony): Building[] => colony.buildings.filter((b) => b.kind === 'engine' && b.on);
 /** What none, one, two and three engines can keep up. With none left the rock drifts on, so every run comes to an end. */
 const SPEEDS = [29, 32.5, 36.5, 39.5] as const;
@@ -138,8 +152,9 @@ export function beginRun(state: GameState, target: number, events: GameEvent[]):
   const colony = colonyAt(state, target), engines = enginesOf(state.rocks[0]).length;
   if (state.burn.run !== null || colony === undefined || colony.owner === 'us' || engines === 0) return false;
   state.burn.run = {
-    target, far: WAY.long, speed: topSpeed(state, engines, false) * 0.4, x: 0, aim: 0, overburn: false, told: false, phase: 'flying', age: 0, since: 0, threats: [], kept: null,
+    target, far: WAY.long, speed: topSpeed(state, engines, false) * 0.4, x: 0, aim: 0, overburn: false, says: 'holds', doubt: 0, lost: null, phase: 'flying', age: 0, since: 0, threats: [], kept: null,
   };
+  provoke(state, colony.owner, events);
   events.push({ type: 'ramBegan' });
   return true;
 }
@@ -164,16 +179,20 @@ function endRun(state: GameState, events: GameEvent[]): void {
   if (!state.rocks[0].buildings.some((b) => b.kind === 'command')) { state.result = 'lost'; events.push({ type: 'lost' }); }
 }
 
+/** Ticks between two breaths of the engines. */
+const ROAR = 22;
 /** Heats the engines that are burning too hard. The oldest goes first, and none of them comes back. */
 function burnEngines(state: GameState, run: Run, events: GameEvent[]): void {
-  const [anvil] = state.rocks, engines = enginesOf(anvil), { heat } = state.burn;
+  const [anvil] = state.rocks, engines = enginesOf(anvil), { heat } = state.burn, gone = Object.values(heat).filter((hot) => hot >= 1).length;
   for (const [n, engine] of engines.entries()) {
-    const was = heat[engine.id] ?? 0, now = Math.max(0, was + (run.overburn ? PER_TICK / (HEAT.first + n * HEAT.next) : -PER_TICK * HEAT.cools));
+    const was = heat[engine.id] ?? 0, now = Math.max(0, was + (run.overburn ? PER_TICK / (HEAT.lasts[n + gone] ?? HEAT.lasts[2]) : -PER_TICK * HEAT.cools));
     heat[engine.id] = now;
     if (now < 1) continue;
     anvil.buildings = anvil.buildings.filter((b) => b !== engine);
+    run.lost = { cell: engine.cell, at: run.age };
     events.push({ type: 'engineBroke', rock: 0, cell: engine.cell });
   }
+  if (run.age % ROAR === 0 && enginesOf(anvil).length > 0) events.push({ type: run.overburn ? 'overRoar' : 'roar' });
   const top = topSpeed(state, enginesOf(anvil).length, run.overburn), off = top - run.speed;
   // Nothing slows a rock down out here but its own engines, so what is lost goes slowly.
   run.speed += off > 0 ? Math.min(off, 9 * PER_TICK) : Math.max(off, -0.45 * PER_TICK);
@@ -258,7 +277,7 @@ function defend(state: GameState, run: Run, target: Colony, events: GameEvent[])
     turret.cool = 14;
     turret.hits = 1 - turret.hits;
     const side = (turret.hits === 1 ? BARREL.apart : -BARREL.apart) * SIZES.ours, long = BARREL.reach * SIZES.ours;
-    events.push({ type: 'ramShot', ours: true, from: { x: from.x + cos(turret.aim) * long - sin(turret.aim) * side, y: from.y + (sin(turret.aim) * long + cos(turret.aim) * side) * FLAT }, to, building: turret.id });
+    events.push({ type: 'ramShot', from: { x: from.x + cos(turret.aim) * long - sin(turret.aim) * side, y: from.y + (sin(turret.aim) * long + cos(turret.aim) * side) * FLAT }, to, building: turret.id });
     // Far away, most of it goes wide.
     const rng = createRng(state.rng), luck = rng.next();
     state.rng = rng.state;
@@ -281,22 +300,43 @@ function shatter(colony: Colony, kept: number, fromBack: boolean, holes: number,
   for (const b of gone) events.push({ type: 'destroyed', rock: colony.rock, cell: b.cell, at: inPicture(ground(b.cell)) });
 }
 
+/** Why their command centre held. What would have been enough by itself comes first. */
+function whyNot(state: GameState, run: Run, target: Colony): Failing {
+  if (likely(state, target, run.speed).breaks) return 'side';
+  const left = enginesOf(state.rocks[0]).length, broken = Object.values(state.burn.heat).filter((hot) => hot >= 1).length;
+  return broken > 0 && run.speed < topSpeed(state, left + broken, false) ? 'burned' : 'slow';
+}
+
 function meet(state: GameState, run: Run, target: Colony, events: GameEvent[]): void {
   const { ours, theirs: left, breaks, deadly } = likelyNow(state, run);
   run.phase = 'crash';
   run.since = 0;
   run.overburn = false;
   run.threats = [];
-  run.kept = { ours, theirs: left, breaks };
+  run.kept = { ours, theirs: left, breaks, why: breaks ? null : whyNot(state, run, target) };
   shatter(state.rocks[0], ours, true, 3, events);
   shatter(target, left, false, 5, events);
   if (breaks) {
+    const spot = beltRock(state, target.rock);
     target.buildings = target.buildings.filter((b) => b.kind !== 'command');
+    if (spot !== undefined) spot.broken = true;
+    if (target.owner !== 'us' && !state.relations.broken.includes(target.owner)) state.relations.broken.push(target.owner);
     events.push({ type: 'fallen', rock: target.rock, owner: target.owner });
   }
   events.push({ type: 'rammed', rock: target.rock });
-  if (!deadly || !run.told) return;
+  if (!deadly || run.says !== 'deadly') return;
   state.rocks[0].buildings = state.rocks[0].buildings.filter((b) => b.kind !== 'command');
+}
+
+/** Ticks for which something has to be likely before the panel says so, so that its words do not flicker as the rock is steered. */
+const SURE = TICKS_PER_SECOND / 2;
+function look(state: GameState, run: Run): void {
+  const { breaks, deadly } = likelyNow(state, run), now = deadly ? 'deadly' : breaks ? 'breaks' : 'holds';
+  run.doubt = now === run.says ? 0 : run.doubt + 1;
+  // That our command centre is lost is only ever said while there is time to turn away.
+  if (run.doubt < SURE || (now === 'deadly' && !canVeer(run))) return;
+  run.says = now;
+  run.doubt = 0;
 }
 
 export function stepRun(state: GameState, run: Run, events: GameEvent[]): void {
@@ -312,7 +352,7 @@ export function stepRun(state: GameState, run: Run, events: GameEvent[]): void {
   send(state, run, target);
   run.threats = [...run.threats].filter((thing) => fly(state, run, thing, events)).concat(run.threats.filter((t) => t.age === 0));
   defend(state, run, target, events);
-  if (canVeer(run)) run.told = likelyNow(state, run).deadly;
+  look(state, run);
   if (run.far <= 0) meet(state, run, target, events);
 }
 /** What a run needs, in words for the player. Null when it can begin. */

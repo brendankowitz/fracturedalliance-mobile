@@ -1,5 +1,5 @@
 /** The baked sprites: where they are, how big they are on the board, and how to load them. */
-import { Assets, Rectangle, Texture } from 'pixi.js';
+import { Assets, Rectangle, Texture, type Sprite } from 'pixi.js';
 import { TAU } from '@game/board';
 import { ORE_FILE, seamArt, urlOf } from './pictures';
 
@@ -17,6 +17,14 @@ export function sizeOf(name: string): Placed {
   if (name.startsWith('seam-')) return { width: 80, height: 80, x: 40, y: 52 };
   if (name.startsWith('pebble-')) return { width: 80, height: 80, x: 40, y: 40 };
   return sizes[name] ?? BUILDING;
+}
+/** Gives a sprite its size, and puts its origin where the picture has it. */
+export function place(sprite: Sprite, name: string): Sprite {
+  const size = sizeOf(name);
+  sprite.anchor.set(size.x / size.width, size.y / size.height);
+  sprite.width = size.width;
+  sprite.height = size.height;
+  return sprite;
 }
 
 const HEADINGS = 24, COLUMNS = 6, ROWS = 4;

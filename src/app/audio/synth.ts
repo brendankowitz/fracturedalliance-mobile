@@ -79,6 +79,28 @@ export const RECIPES: Readonly<Record<CueName, readonly Layer[]>> = {
     { wave: 'triangle', at: 0.09, from: 990, to: 990, seconds: 0.3, level: 0.16 },
   ],
   powerCut: [{ wave: 'sawtooth', from: 260, to: 40, seconds: 0.6, level: 0.16 }],
+  // One breath of rock engines. They come one over the other, so that it never stops.
+  roar: [
+    { wave: 'noise', filter: 'lowpass', q: 0.7, from: 210, to: 170, seconds: 1.5, attack: 0.5, level: 0.34 },
+    { wave: 'sawtooth', from: 46, to: 43, seconds: 1.5, attack: 0.5, level: 0.09 },
+  ],
+  // An engine chokes twice, and bursts.
+  cough: [
+    { wave: 'noise', filter: 'lowpass', q: 1, from: 700, to: 160, seconds: 0.11, level: 0.4 },
+    { wave: 'noise', filter: 'lowpass', q: 1, at: 0.17, from: 600, to: 130, seconds: 0.13, level: 0.4 },
+    { wave: 'sine', at: 0.36, from: 150, to: 30, seconds: 0.7, level: 0.5 },
+    { wave: 'noise', filter: 'lowpass', q: 0.8, at: 0.36, from: 3200, to: 110, seconds: 0.8, attack: 0.004, level: 0.55 },
+    { wave: 'sawtooth', at: 0.45, from: 210, to: 34, seconds: 1.1, level: 0.12 },
+  ],
+  whoosh: [{ wave: 'noise', filter: 'bandpass', q: 1.4, from: 1500, to: 260, seconds: 0.34, attack: 0.08, level: 0.24 }],
+  // Two rocks: a knock that is felt, a second of grinding, and then it all gives way.
+  impact: [
+    { wave: 'sine', from: 95, to: 26, seconds: 1.1, level: 0.6 },
+    { wave: 'noise', filter: 'bandpass', q: 2, from: 260, to: 900, seconds: 1.05, attack: 0.7, level: 0.4 },
+    { wave: 'sine', at: 1.05, from: 120, to: 20, seconds: 2.4, level: 0.7 },
+    { wave: 'noise', filter: 'lowpass', q: 0.7, at: 1.05, from: 4200, to: 90, seconds: 3.4, attack: 0.004, level: 0.7 },
+    { wave: 'noise', filter: 'lowpass', q: 0.7, at: 1.9, from: 420, to: 60, seconds: 4, attack: 0.6, level: 0.4 },
+  ],
   won: [
     { wave: 'triangle', from: 392, to: 392, seconds: 0.16, level: 0.15 },
     { wave: 'triangle', at: 0.15, from: 523, to: 523, seconds: 0.16, level: 0.15 },

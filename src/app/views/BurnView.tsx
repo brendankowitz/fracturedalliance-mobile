@@ -1,6 +1,8 @@
 /** Flying the rock into another: steer, overburn, veer off, and brace. One thumb does all of it. */
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent as ReactKeys, type ReactElement } from 'react';
-import { canVeer, CRASH_TICKS, likelyNow, secondsLeft, WAY, type Run } from '@game/ram';
+import { ENGINE_CELLS } from '@game/board';
+import { TICKS_PER_SECOND } from '@game/content';
+import { canVeer, CRASH_TICKS, likelyNow, secondsLeft, WAY, type Failing, type Run } from '@game/ram';
 import { urlOf } from '@render/pictures';
 import type { Session } from '../Session';
 import { nameOf } from '../tells/belt';
@@ -41,26 +43,34 @@ function useKeys(session: Session): void {
   }, [session, stopped]);
 }
 
-/** Each engine with its heat rising in it. */
+/** For how long it says that an engine has broken. */
+const NEWS = 3 * TICKS_PER_SECOND;
+const SIDES = ['left', 'middle', 'right'];
+/** Each engine with its heat rising in it, and those that have burned out, dark. */
 function Engines({ session: { state } }: { readonly session: Session }): ReactElement {
-  const engines = state.rocks[0].buildings.filter((b) => b.kind === 'engine' && b.on), hottest = Math.max(0, ...engines.map(({ id }) => state.burn.heat[id] ?? 0));
+  const engines = state.rocks[0].buildings.filter((b) => b.kind === 'engine' && b.on), hottest = Math.max(0, ...engines.map(({ id }) => state.burn.heat[id] ?? 0)), broken = Object.entries(state.burn.heat).filter(([, hot]) => hot >= 1);
   return (
-    <span className="heat" role="img" aria-label={`${engines.length} ${engines.length === 1 ? 'engine' : 'engines'}${hottest > 0.6 ? ', about to break' : ''}`}>
+    <span className="heat" role="img" aria-label={`${engines.length} ${engines.length === 1 ? 'engine' : 'engines'}${broken.length > 0 ? `, ${broken.length} burned out` : ''}${hottest > 0.6 ? ', about to break' : ''}`}>
       {engines.map(({ id }) => { const hot = state.burn.heat[id] ?? 0; return <i key={id} className={hot > 0.6 ? 'glowing' : ''} style={{ '--hot': hot } as CSSProperties}><img src={urlOf('icon-engine')} alt="" /></i>; })}
-      {engines.length === 0 && <b className="red">No engine works</b>}
+      {broken.map(([id]) => <i key={id} className="dead"><img src={urlOf('icon-engine')} alt="" /></i>)}
     </span>
   );
 }
 
+const WHY: Readonly<Record<Failing, { readonly what: string; readonly next: string }>> = {
+  slow: { what: 'Too slow.', next: 'Next time, overburn in the last seconds, or bring another engine.' },
+  side: { what: 'Off to one side.', next: 'Next time, come back to the middle before we hit.' },
+  burned: { what: 'We burned out our engines.', next: 'Next time, let them cool between bursts, and save one for the end.' },
+};
 const count = (n: number, of: string): string => (n === 0 ? `no ${of}s` : `${n} ${of}${n === 1 ? '' : 's'}`);
 /** What became of both, once the dust has settled. */
 function After({ session, run }: { readonly session: Session; readonly run: Run }): ReactElement {
-  const { state } = session, [anvil] = state.rocks, name = nameOf(state, run.target), kept = run.kept ?? { ours: 0, theirs: 0, breaks: false }, dead = !anvil.buildings.some((b) => b.kind === 'command');
+  const { state } = session, [anvil] = state.rocks, name = nameOf(state, run.target), { breaks = false, why = null } = run.kept ?? {}, dead = !anvil.buildings.some((b) => b.kind === 'command');
   return (
     <div className="ram">
       <div className="led" role="status" data-testid="after">
-        <h2>{dead ? 'Our command is gone' : kept.breaks ? `${name} is broken` : `${name} held`}</h2>
-        <p>{dead ? 'We were too slow, or had too little left to hit them with.' : kept.breaks ? 'Their command centre is gone.' : 'We needed more speed, or more of Anvil left.'}</p>
+        <h2>{dead ? 'Our command is gone' : breaks ? `${name} is broken` : `${name} held`}</h2>
+        {why === null ? <p>Their command centre is gone.</p> : <p><b className="red">{WHY[why].what}</b> {WHY[why].next}</p>}
         <p>We have <b className="amber">{count(anvil.buildings.length, 'building')}</b> and <b className="amber">{count(anvil.buildings.filter((b) => b.kind === 'engine').length, 'engine')}</b>.</p>
       </div>
       <button type="button" className="go whole" data-testid="home" onClick={() => { session.send({ type: 'home' }); }}>Go on</button>
@@ -73,14 +83,14 @@ function BurnPanel({ session }: { readonly session: Session }): ReactElement | n
   useKeys(session);
   if (run === null) return null;
   if (run.phase === 'crash' && run.since >= CRASH_TICKS) return <After session={session} run={run} />;
-  const { ours, breaks, deadly } = run.kept === null ? likelyNow(state, run) : { ...run.kept, deadly: false };
+  const { ours } = run.kept ?? likelyNow(state, run), breaks = run.kept?.breaks ?? run.says === 'breaks', out = run.lost !== null && run.age - run.lost.at < NEWS ? SIDES[ENGINE_CELLS.indexOf(run.lost.cell)] : undefined;
   const flying = run.phase === 'flying', name = nameOf(state, run.target), engines = state.rocks[0].buildings.some((b) => b.kind === 'engine' && b.on);
   const hold = (on: boolean): void => { burnHard(session, on); }, key = (event: ReactKeys, on: boolean): void => { if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); hold(on); } };
   return (
     <div className="ram">
       <div className="led">
-        <div className="row"><h2>{run.phase === 'crash' ? `Into ${name}` : run.phase === 'veered' ? 'Veering off' : `Brace for ${name}`}</h2><Engines session={session} /></div>
-        {deadly && flying && (canVeer(run) || run.told) ? <p className="red" role="alert">Too slow. Our command centre would not live through it.{canVeer(run) ? ' Speed up, or veer off.' : ''}</p>
+        <div className="row">{out !== undefined && flying ? <p className="amber" role="status">The {out} engine has burned out.</p> : <h2>{run.phase === 'crash' ? `Into ${name}` : run.phase === 'veered' ? 'Veering off' : `Brace for ${name}`}</h2>}<Engines session={session} /></div>
+        {run.says === 'deadly' && flying ? <p className="red" role="alert">Too slow. Our command centre would not live through it.{canVeer(run) ? ' Speed up, or veer off.' : ''}</p>
           : <div className="row"><p>We keep about <b className={ours >= 50 ? 'green' : 'amber'}>{ours}%</b></p><p>Their command <b className={breaks ? 'green' : 'red'}>{breaks ? 'breaks' : 'holds'}</b></p></div>}
       </div>
       {session.speed === 0 ? <button type="button" className="go whole" data-testid="go-on" onClick={() => { session.setSpeed(1); }}>Carry on</button> : (

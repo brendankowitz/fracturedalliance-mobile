@@ -4,11 +4,13 @@ import { CELLS, CRATERS, FLAT, cellAt, ground, type Point } from '@game/board';
 import { effectHere, fits } from '@game/colony';
 import { BUILD_TICKS, type Kind } from '@game/content';
 import { ALTITUDE, inPicture, targetsOver, TURRET } from '@game/raid';
+import { beltRock } from '@game/belt';
 import { colonyAt, finished, isEnemy, type Building, type Colony, type GameState, type Ship, type Side } from '@game/state';
 import type { GameEvent } from '@game/systems';
-import { frameFor, seamArt, sizeOf, TURNING, type Art, type Turning } from './art';
+import { frameFor, place, seamArt, sizeOf, TURNING, type Art, type Turning } from './art';
 import { Bells, firesOf } from './Bells';
 import { Effects } from './Effects';
+import { Shards } from './Shards';
 import { DOCK, flybyPose, haulerPose } from './paths';
 import type { Scene } from './scene';
 
@@ -22,14 +24,6 @@ export type Tapped = { readonly type: 'cell'; readonly cell: number } | { readon
 const WIDE = 390;
 /** What must stay in sight above the middle of the rock, for the hauler, and below it, for the nearest cell. */
 const OVERHEAD = 246, BELOW = 118;
-
-export function place(sprite: Sprite, name: string): Sprite {
-  const size = sizeOf(name);
-  sprite.anchor.set(size.x / size.width, size.y / size.height);
-  sprite.width = size.width;
-  sprite.height = size.height;
-  return sprite;
-}
 
 /** Ships whose engines burn orange. */
 const WARM: readonly Turning[] = ['raider', 'gunship', 'odo', 'contempt'];
@@ -89,6 +83,8 @@ export class Board implements Scene<Look> {
   readonly #effects: Effects;
   readonly #rock: Sprite;
   readonly #craters = new Container();
+  /** The pieces of a broken rock, and whatever stands on them. */
+  #shards: Shards | null = null;
   readonly #bells: Bells;
   readonly #seams = new Map<number, Sprite>();
   readonly #stood = new Map<number, Stood>();
@@ -143,7 +139,8 @@ export class Board implements Scene<Look> {
       .find(({ at }) => (at.x - p.x) ** 2 + (at.y - p.y) ** 2 < 32 ** 2);
     if (ship !== undefined) return { type: 'ship', ship: ship.s.id };
     // A little below the finger's point, because buildings stand up from their cell.
-    const cell = cellAt(p.x, p.y + 5);
+    const low = { x: p.x, y: p.y + 5 }, off = (n: number): number => { const at = this.#spot(n); return Math.max(Math.abs(at.x - low.x), Math.abs(at.y - low.y) / FLAT); };
+    const cell = this.#shards === null ? cellAt(low.x, low.y) : Array.from({ length: CELLS }, (_, n) => n).filter((n) => off(n) < 30).sort((a, b) => off(a) - off(b))[0] ?? null;
     return cell === null ? { type: 'away' } : { type: 'cell', cell };
   }
 
@@ -183,13 +180,19 @@ export class Board implements Scene<Look> {
       }
     }
   }
-  #top(cell: number): Point { return inPicture(ground(cell), 18); }
+  /** Where a cell is drawn. On a broken rock its piece has taken it along. */
+  #spot(cell: number, high = 0): Point {
+    const p = inPicture(ground(cell)), { x, y } = this.#shards?.carry(p) ?? p;
+    return { x, y: y - high };
+  }
+  #top(cell: number): Point { return this.#spot(cell, 18); }
 
   draw(state: GameState, rock: number, look: Look, part: number, dt: number): void {
     const colony = colonyAt(state, rock);
     if (colony === undefined) return;
     this.#time += dt;
     this.#layRock(state, colony);
+    this.#shards?.pose(1, dt);
     this.#layTiles(state, colony, look);
     this.#stand(state, colony, dt);
     this.#fly(colony, part);
@@ -201,24 +204,34 @@ export class Board implements Scene<Look> {
   }
 
   #layRock(state: GameState, colony: Colony): void {
-    const laid = `${state.seed}|${colony.rock}|${colony.owner}|${colony.site.craters.length}`;
+    const broken = beltRock(state, colony.rock)?.broken === true, laid = `${state.seed}|${colony.rock}|${colony.owner}|${colony.site.craters.length}|${String(broken)}`;
     if (this.#laid === laid) return;
     this.#laid = laid;
     for (const sprite of this.#seams.values()) sprite.destroy();
     for (const stood of this.#stood.values()) stood.view.destroy({ children: true });
     this.#seams.clear();
     this.#stood.clear();
-    this.#show(this.#rock, colony.owner === 'us' ? 'home' : `rival-${colony.owner}`, 'home', laid);
+    const look = colony.owner === 'us' ? 'home' : `rival-${colony.owner}`, holes = colony.site.craters.filter((c) => !CRATERS.includes(c));
+    this.#show(this.#rock, look, 'home', laid);
     for (const old of this.#craters.removeChildren()) old.destroy();
-    for (const cell of colony.site.craters.filter((c) => !CRATERS.includes(c))) {
-      const hole = new Sprite(), p = inPicture(ground(cell));
+    this.#shards?.destroy();
+    this.#shards = null;
+    this.#rock.visible = !broken;
+    if (broken) this.#art.later(look).then((texture) => {
+      if (this.#laid !== laid || this.#world.destroyed) return;
+      this.#shards = new Shards(this.#art, this.#app.renderer, texture, this.#still);
+      this.#shards.dig(holes.map((cell) => inPicture(ground(cell))));
+      this.#world.addChildAt(this.#shards.view, 0);
+    }, () => undefined);
+    for (const cell of broken ? [] : holes) {
+      const hole = new Sprite(), p = this.#spot(cell);
       hole.position.set(p.x, p.y);
       this.#craters.addChild(hole);
       this.#show(hole, 'crater-new', 'crater-new', laid);
     }
     colony.site.seams.forEach((seam, cell) => {
       if (seam === null) return;
-      const name = seamArt(seam), sprite = place(new Sprite(this.#art.still(name)), name), p = inPicture(ground(cell));
+      const name = seamArt(seam), sprite = place(new Sprite(this.#art.still(name)), name), p = this.#spot(cell);
       sprite.position.set(p.x, p.y);
       sprite.zIndex = p.y * 10;
       this.#things.addChild(sprite);
@@ -233,13 +246,13 @@ export class Board implements Scene<Look> {
   }
 
   #dish(cell: number, reach: number): Graphics {
-    const p = inPicture(ground(cell)), w = 32 * 2 * reach, h = w * FLAT;
+    const p = this.#spot(cell), w = 32 * 2 * reach, h = w * FLAT;
     return this.#tiles.poly([p.x, p.y - h, p.x + w, p.y, p.x, p.y + h, p.x - w, p.y]);
   }
 
   #layTiles(state: GameState, colony: Colony, look: Look): void {
     const key = `${look.kind ?? ''}|${look.cell ?? ''}|${colony.buildings.length}|${this.#laid}`;
-    const p = look.cell === null ? null : inPicture(ground(look.cell));
+    const p = look.cell === null ? null : this.#spot(look.cell);
     this.#ghost.visible = look.kind !== null && p !== null;
     if (p !== null) this.#ghost.y = p.y - 5 - 2 * Math.sin(this.#time * 4);
     if (key === this.#look) return;
@@ -266,7 +279,7 @@ export class Board implements Scene<Look> {
   }
 
   #raise(b: Building): Stood {
-    const view = new Container(), p = inPicture(ground(b.cell)), name = b.kind === 'turret' ? 'turret_base' : b.kind;
+    const view = new Container(), p = this.#spot(b.cell), name = b.kind === 'turret' ? 'turret_base' : b.kind;
     const body = b.kind === 'engine' ? new Sprite() : place(new Sprite(this.#art.still(name)), name), scaffold = place(new Sprite(this.#art.still('scaffold')), 'scaffold');
     if (b.kind === 'engine') this.#show(body, name, name, this.#laid);
     const mask = new Graphics(), mark = new Graphics();
@@ -299,7 +312,7 @@ export class Board implements Scene<Look> {
       this.#stood.delete(id);
     }
     for (const [cell, seam] of this.#seams) {
-      const worked = colony.buildings.some((b) => b.cell === cell), p = inPicture(ground(cell)), size = sizeOf(seamArt('ember'));
+      const worked = colony.buildings.some((b) => b.cell === cell), p = this.#spot(cell), size = sizeOf(seamArt('ember'));
       seam.position.set(p.x + (worked ? 17 : 0), p.y - (worked ? 5 : 0));
       seam.width = size.width * (worked ? 0.55 : 1.02);
       seam.height = size.height * (worked ? 0.55 : 1.02);
@@ -309,6 +322,7 @@ export class Board implements Scene<Look> {
     for (const b of colony.buildings) {
       let stood = this.#stood.get(b.id);
       if (stood === undefined) { stood = this.#raise(b); this.#stood.set(b.id, stood); }
+      if (this.#shards !== null) { const p = this.#spot(b.cell); stood.view.position.set(p.x, p.y); }
       const done = Math.min(1, b.built / BUILD_TICKS), ready = finished(b);
       stood.scaffold.visible = !ready;
       stood.body.mask = ready ? null : stood.mask;
@@ -317,7 +331,7 @@ export class Board implements Scene<Look> {
       if (!ready) {
         const line = -88 + 112 * (1 - done);
         stood.mask.clear().rect(-60, line, 120, 160).fill(0xffffff);
-        if (Math.random() < dt * 14) { const p = inPicture(ground(b.cell)); this.#effects.sparks(p.x + (Math.random() - 0.5) * 34, p.y + line + 6, 2, 12, 0x8fd8ff); }
+        if (Math.random() < dt * 14) { const p = this.#spot(b.cell); this.#effects.sparks(p.x + (Math.random() - 0.5) * 34, p.y + line + 6, 2, 12, 0x8fd8ff); }
       }
       // What has stopped goes dull. What is damaged is scorched, and smokes.
       stood.body.tint = b.hurt ? 0x8d7468 : b.on || !ready ? 0xffffff : 0x8f94a6;
@@ -335,7 +349,7 @@ export class Board implements Scene<Look> {
       if (b.kind === 'shield' && b.on && b.restUntil <= state.tick && Math.random() < dt * 1.6) { const p = this.#top(b.cell); this.#effects.flash(p.x, p.y - 14, 34, 0x59d8ff, 0.5); }
       // The tower stands still. Only the point of the drill is busy.
       if (b.kind === 'mine' && b.on && !colony.alert && !this.#still) {
-        const pit = inPicture(ground(b.cell), 3);
+        const pit = this.#spot(b.cell, 3);
         if (Math.random() < dt * 0.7) { this.#effects.ember(pit.x, pit.y, 28, 0xffa844, 1.8); this.#effects.sparks(pit.x, pit.y, 2, 11, 0xffc46a); }
         if (Math.random() < dt * 0.3) this.#effects.puff(pit.x + 5, pit.y, 13, 1.5);
       }
@@ -410,6 +424,7 @@ export class Board implements Scene<Look> {
   }
 
   destroy(): void {
+    this.#shards?.destroy();
     for (const view of [this.#sky, this.#world]) { this.#app.stage.removeChild(view); view.destroy({ children: true }); }
   }
 }

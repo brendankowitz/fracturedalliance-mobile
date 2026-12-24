@@ -49,6 +49,8 @@ export interface BeltRock extends Point {
   find: boolean;
   /** Credits in scrap for the first scout to come by. */
   salvage: number;
+  /** Whether somebody has flown a rock into it, and left it in pieces. */
+  broken: boolean;
 }
 
 export interface BeltState {
@@ -347,7 +349,7 @@ function hide(state: GameState): void {
 
 const place = { x: number, y: number };
 const rock = shape<BeltRock>({
-  ...place, id: count, name: text, look: one(...LOOKS), owner: one(null, 'us', 'kryll', 'hollum', 'grund'), seen: flag, rich: list(one(...ORES)), ice: flag, find: flag, salvage: count,
+  ...place, id: count, name: text, look: one(...LOOKS), owner: one(null, 'us', 'kryll', 'hollum', 'grund'), seen: flag, rich: list(one(...ORES)), ice: flag, find: flag, salvage: count, broken: flag,
 });
 
 export const belt: System = {
@@ -357,7 +359,7 @@ export const belt: System = {
     whole: (value) => shape<BeltState>({
       shape: one(null, ...SHAPES), map: list(rock), journeys: list(journey), reached: list(text), mines: list(shape<Point>(place)), routes: list(route), ambush: orNull(ambush), seeker: orNull(seeker),
     })(value),
-    entries: { map: { seen: false, rich: [], ice: false, find: false, salvage: 0 }, journeys: {}, routes: { sold: false, aboard: null } },
+    entries: { map: { seen: false, rich: [], ice: false, find: false, salvage: 0, broken: false }, journeys: {}, routes: { sold: false, aboard: null } },
   },
   start(state) {
     const plan = contractOf(state).belt, { rules } = state;

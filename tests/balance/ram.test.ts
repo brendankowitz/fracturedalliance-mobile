@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canVeer, likelyNow } from '@game/ram';
+import { canVeer, secondsLeft } from '@game/ram';
 import type { GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { CARELESS, NOBODY, STEADY, fly, ready, type Pilot } from './rammer';
@@ -24,6 +24,35 @@ describe('a ramming run', () => {
     expect(mean(all(4, 2, CARELESS).map(({ left, before }) => (100 * left) / before))).toBeLessThan(40);
     expect(all(4, 2, CARELESS).filter(({ fell }) => fell).length).toBeLessThan(4);
     expect(all(1, 3, CARELESS).some(({ fell }) => fell)).toBe(true);
+  });
+  it('works now and then for a careless pilot with three engines, so that a beginner sees it once', () => {
+    const won = Array.from({ length: 24 }, (_, n) => fly(ready(n + 1, { strength: 4, engines: 3 }), CARELESS)).filter(({ fell }) => fell).length;
+    expect(won).toBeGreaterThanOrEqual(3);
+    expect(won).toBeLessThanOrEqual(8);
+  });
+  it('says why it failed, and leaves a rock broken only when it did not', () => {
+    const why = (engines: number, pilot: Pilot): unknown => fly(ready(3, { strength: 5, engines }), pilot).kept?.why;
+    expect(why(1, NOBODY)).toBe('slow');
+    expect(why(2, CARELESS)).toBe('burned');
+    // Overburns to the end, and forgets to come back to the middle.
+    expect(SEEDS.map((seed) => fly(ready(seed, { strength: 4, engines: 2 }), (state, run) => (secondsLeft(run) < 5 ? { across: 1, overburn: true } : STEADY(state, run))).kept?.why)).toContain('side');
+    for (const { kept, state } of all(4, 1, STEADY)) { expect(kept?.why === null).toBe(kept?.breaks); expect(state.belt.map.some(({ broken }) => broken)).toBe(kept?.breaks); }
+  });
+  it('changes its mind only after half a second', () => {
+    const state = ready(5, { strength: 4, engines: 2 });
+    let says = 'holds', since = 0;
+    apply(state, { type: 'ram', rock: 1 });
+    // Swings from side to side as fast as it can, which makes what is likely change all the time.
+    for (let run = state.burn.run; run?.phase === 'flying'; run = state.burn.run) {
+      if (run.age % 5 === 0) apply(state, { type: 'steer', across: run.age % 10 === 0 ? 1 : -1 });
+      if (secondsLeft(run) < 12 && !run.overburn) apply(state, { type: 'overburn', on: true });
+      step(state);
+      since += 1;
+      if (run.says === says) continue;
+      expect(since).toBeGreaterThanOrEqual(15);
+      ({ says } = run);
+      since = 0;
+    }
   });
   it('lasts from 35 to 60 seconds, whatever the engines', () => {
     for (const engines of [1, 2, 3]) for (const pilot of [STEADY, CARELESS, NOBODY]) for (const { seconds } of all(4, engines, pilot)) { expect(seconds).toBeGreaterThan(33); expect(seconds).toBeLessThan(62); }
@@ -54,7 +83,7 @@ describe('a ramming run', () => {
       const state = ready(seed, { strength, engines: 1 });
       fly(state, NOBODY, 1);
       let said = false;
-      for (let run = state.burn.run; run?.phase === 'flying'; run = state.burn.run) { if (canVeer(run)) said = likelyNow(state, run).deadly; step(state); }
+      for (let run = state.burn.run; run?.phase === 'flying'; run = state.burn.run) { if (canVeer(run)) said = run.says === 'deadly'; step(state); }
       if (!state.rocks[0].buildings.some(({ kind }) => kind === 'command')) expect(said).toBe(true);
     }
   });
