@@ -123,7 +123,7 @@ export function PlateScreen({ game }: { readonly game: Game }): ReactElement | n
         </article>
         <p className="aside">{plate.after}</p>
         <Said talk={lastWord(outcome.contract, 'won')} />
-        <button type="button" className="go whole" data-testid="onward" autoFocus onClick={() => { game.afterPlate(); }}>{nextContracts(outcome.contract).length > 0 ? 'Next contract' : 'Keep the plate'}</button>
+        <button type="button" className="go whole stays" data-testid="onward" autoFocus onClick={() => { game.afterPlate(); }}>{nextContracts(outcome.contract).length > 0 ? 'Next contract' : 'Keep the plate'}</button>
       </div>
     </div>
   );

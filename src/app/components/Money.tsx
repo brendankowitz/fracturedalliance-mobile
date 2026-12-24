@@ -73,7 +73,7 @@ export function MoneySheet({ session }: { readonly session: Session }): ReactEle
         </div>
         <div className="led about"><h3 className="tip">To earn more{many && ` on ${nameOf(state, rock)}`}</h3><p>{howToRaise(state, rock)}</p>
           {sky !== null && <><h3>{sky.name}</h3><p>{sky.line}</p></>}</div>
-        <button type="button" className="go whole" autoFocus onClick={close}>Back to the rock</button>
+        <button type="button" className="go whole stays" autoFocus onClick={close}>Back to the rock</button>
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import { newGame } from '../../src/game/newGame';
 import { setupOf } from '../../src/game/quick';
 import { deal, newProfile, type Profile } from '../../src/progress/profile';
 import { step } from '../../src/game/step';
+import { TRUTHS } from '../../src/story/truths';
 import { touching } from './touching';
 
 const KEY = 'fractured-alliance.profile.2';
@@ -227,7 +228,7 @@ function busy(): Profile {
   Object.assign(run.rocks[0].stores, { greyline: 6, ember: 2 });
   run.relations.deals = (['kryll', 'hollum'] as const).map((who) => ({ who, sent: 0, kept: 0, missed: 0, fresh: false }));
   run.orders.open = (['kryll', 'hollum'] as const).map((who, id) => ({ id, who, ore: 'greyline', crates: 9, sent: 0, unpaid: 0, pay: 120, due, passed: false }));
-  return { ...newProfile(5), flown: true, contract: '3a', path: ['1', '2'], plates: [1, 2], heard: [...HEARD, '3a-hello', '3a-scout', '3a-wave', '3a-found', '3a-late', 'tab-full'], run };
+  return { ...newProfile(5), flown: true, contract: '3a', path: ['1', '2'], plates: [1, 2], heard: [...HEARD, '3a-hello', '3a-scout', '3a-wave', '3a-found', '3a-late', 'tab-full', ...TRUTHS.flatMap(({ tell, falseTrail }) => [...tell.calls, ...falseTrail.calls].map(({ id }) => id))], run };
 }
 test('the longest sheet opens at its top, can be read to its end, and keeps the keyboard until Escape', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
@@ -235,15 +236,18 @@ test('the longest sheet opens at its top, can be read to its end, and keeps the 
   await page.getByTestId('start').tap();
   const purse = page.getByRole('button', { name: /^Credits/ }), sheet = page.getByRole('dialog', { name: 'Credits' }), title = sheet.getByRole('heading', { name: /credits$/ }), back = sheet.getByRole('button', { name: 'Back to the rock' });
   await expect(purse).toContainText('Unpaid');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await purse.focus();
   await page.keyboard.press('Enter');
   await expect(sheet).toContainText('order');
   expect(await sheet.evaluate((it) => it.scrollHeight > it.clientHeight)).toBe(true);
   expect((await title.boundingBox())?.y).toBeGreaterThanOrEqual(0);
   for (let n = 0; n < 6; n += 1) { await page.keyboard.press('Tab'); expect(await page.evaluate(() => document.activeElement?.closest('.top, .bottom') ?? null)).toBeNull(); }
-  await back.scrollIntoViewIfNeeded();
+  // The way out is there from the start.
   const box = await back.boundingBox();
   expect((box?.y ?? 0) + (box?.height ?? 999)).toBeLessThanOrEqual(640);
+  await sheet.evaluate((it) => { it.scrollTop = it.scrollHeight; });
+  await expect(sheet.getByRole('heading', { name: 'Festival' })).toBeInViewport();
   await back.focus();
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
