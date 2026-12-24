@@ -112,7 +112,10 @@ const spareName = (state: GameState): string => NAMES.find((name) => !state.flee
 export function scramble(state: GameState, colony: Colony): void {
   const crafts = craftAt(state, colony.rock).filter((craft) => isReady(state, craft) && !colony.ships.some((ship) => ship.id === craft.id));
   if (state.belt.map.length === 0) {
-    colony.ships.push(newShip(state, 'us', state.fleet.flagship.hull, { x: -330, y: 170, heading: -0.5 }));
+    // Late Fee turns back if it was on its way home from the raid before.
+    const here = colony.ships.find((ship) => ship.flagship);
+    if (here !== undefined) here.mode = 'attack';
+    else colony.ships.push({ ...newShip(state, 'us', state.fleet.flagship.hull, { x: -330, y: 170, heading: -0.5 }), flagship: true });
     crafts.forEach(({ hull }, n) => { colony.ships.push(newShip(state, 'us', hull, { x: -330 - n * 40, y: 120 - n * 40, heading: -0.5 })); });
     return;
   }

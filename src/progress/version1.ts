@@ -19,7 +19,7 @@ function run(old: unknown): unknown {
     version: 2, mode: 'contract', contract: String(contract), seed, rng, tick, nextId, credits, shipped, prices, loan, result, raid: { sent: raids, coming: [] },
     // It never counted one ore apart from another, and no contract it had asks for that.
     shippedOf: Object.fromEntries(ORES.map((ore) => [ore, 0])),
-    rocks: [{ rock: 0, owner: 'us', site, people, stores, buildings, short, tanks, alert, focus, ships: sides(ships, { hull: 'scout' }, { hull: 'raider' }), shots: sides(shots, { sky: true }, { sky: false }) }],
+    rocks: [{ rock: 0, owner: 'us', site, people, stores, buildings, short, tanks, alert, focus, ships: sides(ships, { hull: 'scout', flagship: true }, { hull: 'raider', flagship: false }), shots: sides(shots, { sky: true }, { sky: false }) }],
   };
 }
 

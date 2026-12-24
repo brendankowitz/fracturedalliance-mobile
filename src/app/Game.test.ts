@@ -94,6 +94,18 @@ it('never writes over a save from a later version, unless it is asked to clear i
   expect(store.saved.version).toBe(2);
 });
 
+it('never writes over a later save that appears while it is open', () => {
+  const { game, store } = playing(nearlyWon()), later = '{"version":3,"seed":1}';
+  expect(game.kept).toBe(true);
+  store.text = later;
+  window.dispatchEvent(new Event('pagehide'));
+  game.title();
+  expect(store.text).toBe(later);
+  expect(game.kept).toBe(false);
+  game.clear();
+  expect(store.saved.version).toBe(2);
+});
+
 it('leaves the save of the released game where it is', () => {
   localStorage.clear();
   const old = JSON.stringify({ version: 1, seed: 77, charter: 1, licences: 2, contract: 1, attempts: 0, plates: [], best: {}, sound: true, flown: true, heard: [], run: null });

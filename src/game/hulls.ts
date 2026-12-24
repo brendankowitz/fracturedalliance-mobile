@@ -96,7 +96,7 @@ export function newShip(state: GameState, side: Side, hull: Hull, at: Point & { 
 }
 function shipOf(who: Pick<Ship, 'id' | 'side' | 'hull'>, { hp, speed }: { readonly hp: number; readonly speed: number }, { x, y, heading }: Point & { readonly heading: number }, volleys: number, target: number | null): Ship {
   return {
-    ...who, x, y, heading, volleys, target, mode: 'attack', cool: 0, coast: 0, speed, hp,
+    ...who, flagship: false, x, y, heading, volleys, target, mode: 'attack', cool: 0, coast: 0, speed, hp,
     parts: [], most: hp, shield: 0, rest: 0, racks: 0, spin: 0, foe: null, way: { x, y }, charge: 0, vent: 0,
   };
 }
