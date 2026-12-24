@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DAY } from './content';
+import { CONTRACTS } from './contracts';
 import { newGame } from './newGame';
 import { orderOf, type Order } from './orders';
 import { priceOf } from './trade';
@@ -49,6 +50,13 @@ describe('an order', () => {
     expect(state.credits).toBeGreaterThan(credits + 9 * priceOf(state, 'greyline'));
     expect(state.relations.trust.kryll).toBe(trust - 1);
   });
+});
+
+it('never has two orders open for one buyer, so that neither hides the other', () => {
+  for (const { orders = [] } of Object.values(CONTRACTS)) for (const [i, order] of orders.entries()) {
+    const before = orders.slice(0, i).filter(({ who }) => who === order.who);
+    for (const { day, days } of before) expect(day + days).toBeLessThan(order.day);
+  }
 });
 
 it('ends contract 3b as soon as too few orders are left, long before day 130', () => {
