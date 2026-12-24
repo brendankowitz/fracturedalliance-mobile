@@ -150,6 +150,9 @@ export const greatShield = (state: GameState, rock: number): number => (rock ===
 /** The day the Annex next fires. */
 export const firesOn = (state: GameState): number => Math.floor(state.barrage.next / DAY) + 1;
 
+/** A game is what its save holds, so it can be copied as one. */
+const copyOf = (state: GameState): GameState => JSON.parse(JSON.stringify(state)) as GameState;
+
 /** One tick of a copy of the game in which nobody shoots at missiles. */
 function passes(copy: GameState): GameEvent[] {
   const events: GameEvent[] = [];
@@ -159,14 +162,14 @@ function passes(copy: GameState): GameEvent[] {
 }
 /** The game as it will be when a barrage launched now arrives: by then shields have rested, and buildings are mended or put back. */
 export function ahead(state: GameState): GameState {
-  const copy = structuredClone(state), due = state.tick + flight();
+  const copy = copyOf(state), due = state.tick + flight();
   copy.belt.journeys = copy.belt.journeys.filter(({ kind }) => kind === 'missiles');
   while (copy.tick < due - 1) passes(copy);
   return copy;
 }
 /** What a barrage launched now does if nothing is shot down: the cells it flattens, and those it only damages. It is fired in a copy of the game, so it cannot say one thing and do another. */
 export function foresee(state: GameState, rock: number, shots: MissilesLoad['shots'], then = ahead(state)): Outcome {
-  const copy = structuredClone(then);
+  const copy = copyOf(then);
   if (shots.length === 0) return { flat: [], hurt: [], soaked: 0 };
   const { id } = launchSalvo(copy, 'us', 0, rock, shots, copy.tick + 1, []);
   for (;;) for (const event of passes(copy)) if (event.type === 'salvoOver' && event.salvo.id === id) { const { flat, hurt, soaked } = event.salvo; return { flat, hurt, soaked }; }
