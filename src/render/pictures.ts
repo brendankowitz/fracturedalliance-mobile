@@ -7,6 +7,9 @@ export const ORE_FILE: Readonly<Record<string, string>> = { greyline: 'selenium'
 export const skyOf = (condition: string | null): string => (condition === 'dust' || condition === 'frost' ? `sky-${condition}` : 'sky-home');
 export const seamArt = (seam: string): string => `seam-${ORE_FILE[seam] ?? seam}`;
 
+/** The picture that a building stands for. The canteen has none of its own yet, and borrows the habitat's. */
+export const lookOf = (kind: string): string => (kind === 'canteen' ? 'habitat' : kind);
+
 export function urlOf(name: string): string {
   const url = FILES[`../../design/art/${name}.webp`] ?? FILES[`../../design/art/${name}.jpg`];
   if (url === undefined) throw new Error(`No art called ${name}`);

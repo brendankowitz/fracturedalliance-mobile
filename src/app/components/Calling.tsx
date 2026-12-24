@@ -8,6 +8,7 @@ import type { Session } from '../Session';
 import { SPEAKERS, useless, type Call, type Reply } from '../story';
 import { Portrait } from './Portrait';
 import { moodOf, Trust } from './Trust';
+import { fromTop } from './useSheet';
 import { useSure } from './useSure';
 import './calling.css';
 
@@ -65,7 +66,7 @@ function Replies({ session, call, answer }: { readonly session: Session; readonl
 
 export function Calling({ session, call, answer }: { readonly session: Session; readonly call: Call; readonly answer: (reply: Reply) => void }): ReactElement {
   const who = SPEAKERS[call.who], rival = RIVAL[call.who], { relations } = session.state, { scene } = call;
-  const speech = <div className="led speech">{call.lines.map((line) => <p key={line}>{line}</p>)}{call.until !== undefined && <p className="amber until">{call.until}</p>}</div>;
+  const speech = <div className="led speech">{call.lines.map((line) => <p key={line}>{line}</p>)}{call.sky !== undefined && <p className="amber until">{call.sky}</p>}{call.until !== undefined && <p className="amber until">{call.until}</p>}</div>;
   const replies = (
     <>
       <Replies key={call.id} session={session} call={call} answer={answer} />
@@ -73,7 +74,7 @@ export function Calling({ session, call, answer }: { readonly session: Session; 
     </>
   );
   if (rival === undefined) return (
-    <div className="over" role="dialog" aria-modal="true" aria-label={scene?.title ?? `Call from ${who.name}`}>
+    <div className="over" ref={fromTop} role="dialog" aria-modal="true" aria-label={scene?.title ?? `Call from ${who.name}`}>
       <div className="metal sheet call">
         {scene === undefined ? <div className="led caller"><Badge /><div><h2>{who.name}</h2><p className="blue">{who.from}</p></div></div>
           : <figure className="found"><img src={urlOf(scene.art)} alt="" /><figcaption><h2>{scene.title}</h2><p className="blue">{scene.where}</p></figcaption></figure>}
@@ -83,7 +84,7 @@ export function Calling({ session, call, answer }: { readonly session: Session; 
   );
   const trust = relations.trust[rival];
   return (
-    <div className="over solid on-screen" role="dialog" aria-modal="true" aria-label={`Call from ${who.name}`}>
+    <div className="over solid on-screen" ref={fromTop} role="dialog" aria-modal="true" aria-label={`Call from ${who.name}`}>
       <Portrait who={rival} odd={call.odd === true || relations.breaking[rival] !== null} sour={trust === 0} />
       <div className="metal sheet call">
         <div className="led caller"><div><h2>{who.name}</h2><p className="blue">{who.from}</p></div><div className="mood"><Trust trust={trust} /><small>{moodOf(trust)}</small></div></div>

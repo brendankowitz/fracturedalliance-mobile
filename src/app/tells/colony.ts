@@ -1,10 +1,11 @@
 import { beltRock } from '@game/belt';
 import { CELLS } from '@game/board';
-import { canBuild, fits, isComfortable, lacking, roomIn, supply, tightest } from '@game/colony';
+import { canBuild, fits, isComfortable, lacking, rentsOf, roomIn, supply, tightest } from '@game/colony';
 import { BUILDINGS, DAY, ORE, type Kind } from '@game/content';
 import { landsIn } from '@game/plans';
 import { at, colonyAt, type Colony, type GameState } from '@game/state';
 import { canBorrow, hauler } from '@game/trade';
+import { broke, MAKES, moneyAdvice } from '../money';
 import type { Tells } from './tells';
 import { days, people } from './words';
 
@@ -34,18 +35,20 @@ export const colonyTells: Tells = {
     if (hurt) return 'Tap whatever is smoking to repair it.';
     if (colony.people > Math.min(now.air, now.water)) return `Not enough ${now.air < now.water ? 'air' : 'water'}. People will leave on the next hauler.`;
     if (colony.buildings.some((b) => b.built >= DAY && !b.hurt && !b.on)) return now.powerUsed + 1 > now.power ? 'Some buildings have no power. Add solar.' : 'Some buildings have no workers. Make room for more people.';
-    return null;
+    // Before a full store, which is the same thing said without the way out.
+    return state.credits < 1 ? broke(state) : null;
   },
   calm(state, colony) {
-    const plan = supply(state, colony, true), clock = hauler(state);
+    const plan = supply(state, colony, true), clock = hauler(state), money = moneyAdvice(state, colony);
     if (!colony.buildings.some((b) => b.kind === 'mine')) return 'Pick Mine, then tap a glowing seam.';
     if (canAdd(state, colony, 'mine')) return 'You could run another mine.';
     if (lacking(state, colony, 'mine')?.includes('power') === true && canAdd(state, colony, 'solar')) return 'More power would run another mine. Add solar.';
+    if (money !== null) return money;
     if (lacking(state, colony, 'mine')?.includes('worker') === true) {
       if (roomIn(plan) > colony.people) return `More people arrive on the next hauler, in ${days(clock.docked ? state.rules.haulerEvery * DAY - clock.ticks : clock.ticks)}.`;
-      const need = tightest(plan), kind: Kind = need === 'housing' ? 'habitat' : need === 'air' ? 'life' : 'water';
+      const need = tightest(plan), kind = MAKES[need];
       return somewhere(state, colony, kind) ? `The colony is out of ${need}. Add a ${BUILDINGS[kind].name.toLowerCase()}.` : `The colony is out of ${need}.`;
     }
-    return isComfortable(state, colony) ? 'People are comfortable, and pay double rent.' : null;
+    return isComfortable(state, colony) ? `People are comfortable, and pay ${rentsOf(state).comfortable} each a day.` : null;
   },
 };

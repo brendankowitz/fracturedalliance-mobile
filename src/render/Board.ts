@@ -20,7 +20,7 @@ import { Shards } from './Shards';
 import { motion } from './motion';
 import { newSearch, search, type Search } from './searching';
 import { DOCK, flybyPose, haulerPose, MOORING, odoPose, type Berth, type Pose } from './paths';
-import { skyOf } from './pictures';
+import { lookOf, skyOf } from './pictures';
 import type { Scene } from './scene';
 import { Ships } from './Ships';
 import { Turned } from './Turned';
@@ -414,10 +414,10 @@ export class Board implements Scene<Look> {
     }
     if (look.cell === null || p === null) return;
     const kind = look.kind ?? colony.buildings.find((b) => b.cell === look.cell)?.kind;
-    if (kind === 'refinery' || kind === 'shield' || kind === 'habitat') this.#dish(look.cell, 1.48).fill({ color: 0x78f0dc, alpha: 0.07 }).stroke({ color: 0x96fae6, width: 1.6, alpha: 0.6 });
+    if (kind === 'refinery' || kind === 'shield' || kind === 'habitat' || kind === 'canteen') this.#dish(look.cell, 1.48).fill({ color: 0x78f0dc, alpha: 0.07 }).stroke({ color: 0x96fae6, width: 1.6, alpha: 0.6 });
     this.#dish(look.cell, 0.49).fill({ color: 0x82f5e1, alpha: 0.28 }).stroke({ color: 0xb9fff0, width: 2.4 });
     if (look.kind !== null) {
-      this.#face(this.#ghost, gunOf(look.kind)?.base ?? look.kind);
+      this.#face(this.#ghost, gunOf(look.kind)?.base ?? lookOf(look.kind));
       this.#ghost.x = p.x;
       this.#ghost.zIndex = p.y * 10 + 2;
       this.#ghost.alpha = effectHere(state, colony, look.kind, look.cell).startsWith('Touches no') ? 0.6 : 0.88;
@@ -433,7 +433,7 @@ export class Board implements Scene<Look> {
   }
 
   #raise(b: Building): Stood {
-    const view = new Container(), p = this.#spot(b.cell), gun = gunOf(b.kind), name = gun?.base ?? b.kind;
+    const view = new Container(), p = this.#spot(b.cell), gun = gunOf(b.kind), name = gun?.base ?? lookOf(b.kind);
     const body = this.#face(new Sprite(), name), scaffold = place(new Sprite(this.#art.still('scaffold')), 'scaffold');
     const mask = new Graphics(), mark = new Graphics();
     const head = gun === undefined ? null : headOf(gun);

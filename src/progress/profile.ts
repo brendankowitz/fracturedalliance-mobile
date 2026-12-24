@@ -96,8 +96,11 @@ export const newProfile = (seed: number): Profile => ({
 /** Half of all contracts have a quiet sky. An old minefield needs a map to lie on. */
 const SKIES: readonly (ConditionId | null)[] = [null, null, null, null, 'dust', 'frost', 'rush', 'festival'];
 const SKIES_WITH_MAP: typeof SKIES = [...SKIES, null, 'minefield'];
-/** Under demands every 12 days a crowd that has to be housed cannot be paid for, and trying again would bring the same sky. */
-const NO_FESTIVAL: readonly ContractId[] = ['4'];
+/**
+ * Whoever is still learning what rent is has enough to house without a crowd, and under demands every 12 days one cannot
+ * be paid for. Trying again would bring the same sky.
+ */
+const NO_FESTIVAL: readonly ContractId[] = ['1', '2', '4'];
 
 const carryOf = ({ trust, grudge, flagship, craters, plans, unlocks, hints }: Profile): Carry => ({ trust, grudge, flagship, craters, plans, unlocks, hints });
 

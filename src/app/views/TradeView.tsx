@@ -65,7 +65,7 @@ function TradePanel({ session }: { readonly session: Session }): ReactElement {
         {asks ? (
           <button type="button" className="go" data-testid="give" disabled={wanted === null} onClick={() => { for (const { ore, crates } of wanted ?? []) session.send({ type: 'load', rock, ore, crates }); }}>Fill it<small>{wanted === null ? 'Not enough yet' : `${wanted.reduce((sum, load) => sum + load.crates, 0)} crates`}</small></button>
         ) : (
-          <button type="button" className="go" data-testid="load-all" disabled={to === null || stored(colony) === 0} onClick={() => { for (const ore of ORES) session.send({ type: 'load', rock, ore, crates: colony.stores[ore] }); }}>{to === 'odo' ? 'Sell all' : 'Load all'}<small>{stored(colony)} crates</small></button>
+          <button type="button" className="go" data-testid="load-all" disabled={to === null || stored(colony) === 0} onClick={() => { for (const ore of ORES) session.send({ type: 'load', rock, ore, crates: colony.stores[ore] }); }}>{to === 'odo' ? 'Sell all' : 'Load all'}<small>{state.tab > 0 ? 'Half to the tab' : `${stored(colony)} crates`}</small></button>
         )}
       </div>
       {lends && (

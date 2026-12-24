@@ -83,7 +83,7 @@ export function Dock({ session }: { readonly session: Session }): ReactElement {
   const { asked, ask, forget } = useSure<'build' | 'fit' | 'mend' | 'refit'>(), stage = useRef<HTMLDivElement>(null), down = useRef<{ x: number; y: number; moved: boolean; gone: boolean } | null>(null);
   // Wherever there is somebody to send.
   const port = homes(state).find(({ rock }) => sailors(state, rock).length > 0)?.rock ?? 0;
-  const busy = session.call !== null || session.menu;
+  const busy = session.covered;
   // A call or the menu takes the part out of the hand. The same finger does not get it back, whatever it does afterwards.
   if (busy && drag !== null) setDrag(null);
   useLayoutEffect(() => { if (busy && down.current !== null) down.current.gone = true; }, [busy]);

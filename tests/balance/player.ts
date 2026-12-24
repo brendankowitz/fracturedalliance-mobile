@@ -18,6 +18,7 @@ export function worth(colony: Colony, kind: Kind, cell: number, want?: Ore): num
       return (seam === null || seam === undefined || seam === 'ice' ? 0 : ORE[seam].price / 9) + (seam === want ? 12 : 0) + 3 * beside('mine') + 5 * beside('refinery') - 9 * beside('habitat');
     }
     case 'refinery': return 5 * beside('mine') + 8 * colony.buildings.filter((b) => b.kind === 'mine' && colony.site.seams[b.cell] === want && touches(b.cell, cell)).length + seams - 9 * beside('habitat');
+    case 'canteen': return 6 * Math.min(2, beside('habitat')) - seams;
     case 'habitat': return (isNoisy(colony, cell) ? -9 : 3) - seams;
     case 'popgun': case 'turret': case 'catcher': case 'shield': return colony.buildings.filter((b) => touches(b.cell, cell)).length;
     default: return -seams;

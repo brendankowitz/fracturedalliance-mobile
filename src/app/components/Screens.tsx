@@ -14,6 +14,7 @@ import { Flaw, Tabs } from './Deck';
 import { Icon } from './icons';
 import { Leaving, NewVersion, useLeaving } from './Phone';
 import { Switches } from './Settings';
+import { fromTop, useSheet } from './useSheet';
 import { useSure } from './useSure';
 
 /** The plate of the contract that opens the open belt. */
@@ -27,12 +28,13 @@ export function MenuSheet({ game, session }: { readonly game: Game; readonly ses
   const { asked: sure, ask } = useSure<'again' | 'give up'>(), { state } = session, contract = contractOf(state), quick = state.mode === 'quick', sky = state.condition === null ? QUIET : CONDITIONS[state.condition];
   const { quickBest } = game.profile, best = quickBest[state.quick.shape], [side, setSide] = useState<'here' | 'settings'>('here');
   const { captain } = state, held = quick ? state.quick.blueprints : game.profile.blueprints;
+  const close = (): void => { session.setMenu(false); }, onKeyDown = useSheet(close);
   return (
-    <div className="over" role="dialog" aria-modal="true" aria-label="Menu">
+    <div className="over" ref={fromTop} role="dialog" aria-modal="true" aria-label="Menu" onKeyDown={onKeyDown}>
       <div className="metal sheet">
         <div className="led center"><h2>{contract.name}</h2>{quick ? <p>{codeOf(state.seed)}. {best === undefined ? 'Your first in this shape of belt.' : `Your best: ${best}.`}</p> : <p>{goalLine(contract.goal)} by day {deadlineOf(state)}.</p>}
           {!quick && <Licences left={game.profile.licences} />}</div>
-        <button type="button" className="go whole" autoFocus onClick={() => { session.setMenu(false); }}>Back to the rock</button>
+        <button type="button" className="go whole" autoFocus onClick={close}>Back to the rock</button>
         <Tabs names={{ here: quick ? 'This belt' : 'This charter', settings: 'Settings' }} open={side} choose={setSide} />
         {side === 'settings' ? <div className="side"><Switches game={game} /></div> : (
           <div className="led side about">
@@ -123,7 +125,7 @@ export function PlateScreen({ game }: { readonly game: Game }): ReactElement | n
   if (outcome === null) return null;
   const plate = plateOf(outcome.contract, game.profile.truth), shipped = CONTRACTS[outcome.contract].goal.kind === 'ship';
   return (
-    <div className="over solid">
+    <div className="over solid" ref={fromTop}>
       <div className="metal sheet">
         <div className="led center"><p className="green">Contract complete</p><h2>{shipped ? `${outcome.goal.done} crates` : outcome.goal.text}, day {outcome.day}</h2><p>Best: day {game.profile.best[outcome.contract] ?? outcome.day}</p></div>
         <article className="plate">
@@ -132,7 +134,7 @@ export function PlateScreen({ game }: { readonly game: Game }): ReactElement | n
         </article>
         <p className="aside">{plate.after}</p>
         <Said talk={lastWord(outcome.contract, 'won')} />
-        <button type="button" className="go whole" data-testid="onward" autoFocus onClick={() => { game.afterPlate(); }}>{nextContracts(outcome.contract).length > 0 ? 'Next contract' : 'Keep the plate'}</button>
+        <button type="button" className="go whole stays" data-testid="onward" autoFocus onClick={() => { game.afterPlate(); }}>{nextContracts(outcome.contract).length > 0 ? 'Next contract' : 'Keep the plate'}</button>
       </div>
     </div>
   );
@@ -149,7 +151,7 @@ export function LostScreen({ game }: { readonly game: Game }): ReactElement {
   const { outcome, profile } = game, over = profile.licences <= 0, talk = outcome === null || outcome.reason === 'gaveUp' ? null : lastWord(outcome.contract, outcome.reason);
   const known = profile.plates.length;
   return (
-    <div className="over solid">
+    <div className="over solid" ref={fromTop}>
       <div className="metal sheet">
         <div className="led center"><h2 className="red">{over ? 'Your charter is over' : 'Contract lost'}</h2>{outcome !== null && <p>{howClose(outcome)}</p>}<Licences left={profile.licences} /></div>
         {talk !== null && <Said talk={talk} />}
@@ -168,7 +170,7 @@ const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'] as const, LAS
 export function EndScreen({ game }: { readonly game: Game }): ReactElement {
   const { contract } = game.profile, left = LAST_CONTRACT - Number.parseInt(contract);
   return (
-    <div className="over solid">
+    <div className="over solid" ref={fromTop}>
       <div className="metal sheet">
         <div className="led center"><h2>That is as far as the charts go</h2><p>{COUNT[left]} more {left === 1 ? 'contract is' : 'contracts are'} still to come. Until then the open belt is open, and a new charter has another captain, another sky and other blueprints.</p></div>
         <button type="button" className="go whole" autoFocus onClick={() => { game.play(); }}>Play {CONTRACTS[contract].name} on a new rock</button>

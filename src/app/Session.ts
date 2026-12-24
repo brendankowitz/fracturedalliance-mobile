@@ -30,6 +30,8 @@ export class Session {
   menu = false;
   /** Kinds that can be built from now on, until the player has seen them light up in the strip. */
   fresh: readonly Kind[] = [];
+  /** The sheet behind the Credits box. */
+  money = false;
   readonly #charter: Charter;
   #noteFor = 0;
   #owed = 0;
@@ -53,7 +55,7 @@ export class Session {
   /** The rock of ours that the panels are about, also while the player looks at somebody else's. */
   get home(): Colony { return this.colony.owner === 'us' ? this.colony : this.state.rocks[0]; }
   /** Something lies over the game, so whatever was being held is let go of. */
-  get covered(): boolean { return this.call !== null || this.menu || this.choosing; }
+  get covered(): boolean { return this.call !== null || this.menu || this.money || this.choosing; }
   say(note: string): void { this.note = note; this.#noteFor = NOTE_SECONDS; }
   hush(): void { this.note = ''; this.#noteFor = 0; }
 
@@ -61,7 +63,7 @@ export class Session {
   get part(): number { return this.stopped ? 0 : this.#owed; }
   /** Two gifts wait to be chosen between. */
   get choosing(): boolean { return this.state.quick.gifts.length > 0; }
-  get stopped(): boolean { return this.speed === 0 || this.call !== null || this.menu || this.choosing || this.state.result !== null; }
+  get stopped(): boolean { return this.speed === 0 || this.covered || this.state.result !== null; }
 
   /** A run is flown by hand, so Fast has to wait until it is over. */
   get #pace(): number { return this.state.burn.run === null ? this.speed : Math.min(1, this.speed); }
@@ -141,4 +143,5 @@ export class Session {
   turnTo(rock: number): void { if (this.rock !== rock) { this.rock = rock; this.changed(); } }
   #putDown(): void { this.looks.board = { kind: null, cell: null }; this.looks.map = { rock: null, from: null, pull: null, spot: null }; this.changed(); }
   setMenu(open: boolean): void { this.menu = open; this.changed(); }
+  setMoney(open: boolean): void { this.money = open; this.changed(); }
 }

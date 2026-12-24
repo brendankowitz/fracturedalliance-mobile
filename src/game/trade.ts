@@ -1,5 +1,5 @@
 /** The hauler, what it pays, what it brings, and the one loan. It only ever lands on Anvil. */
-import { fillTank, roomIn, stored, storeSize, supply } from './colony';
+import { bank, fillTank, roomIn, stored, storeSize, supply } from './colony';
 import { DAY, HAULER, LOAN, ODO, ORE, ORES, PRICE_RETURN, RESERVE_DAYS, RUSH, SALE_DROP, TANK, TIDE, type Ore } from './content';
 import { flightLeft } from './move';
 import { createRng } from './rng';
@@ -110,13 +110,11 @@ export function shipOne(state: GameState, ore: Ore, toHauler: boolean): boolean 
   return !owed && !(unpaidEvery > 0 && state.shipped % unpaidEvery === 0);
 }
 
-function sell(state: GameState, colony: Colony, ore: Ore, crates: number, events: GameEvent[]): void {
-  const toHauler = buyer(state, colony) === 'hauler';
+export function sell(state: GameState, colony: Colony, ore: Ore, crates: number, toHauler: boolean, events: GameEvent[]): void {
   for (let n = Math.min(crates, colony.stores[ore]); n > 0; n -= 1) {
-    const price = paidHere(state, colony, ore), paid = shipOne(state, ore, toHauler), credits = paid ? price : 0;
+    const price = priceOf(state, ore) * (toHauler ? 1 : ODO.pays), paid = shipOne(state, ore, toHauler), credits = bank(state, paid ? price : 0, events);
     if (paid) state.prices[ore].level *= SALE_DROP;
     colony.stores[ore] -= 1;
-    state.credits += credits;
     events.push({ type: 'sold', rock: colony.rock, ore, credits });
   }
 }
@@ -141,7 +139,8 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
     state.quick.stock -= crates;
     events.push({ type: 'boughtOre', rock: colony.rock, ore, crates });
   } else if (command.type === 'load') {
-    if (buyer(state, colony) !== null) sell(state, colony, command.ore, command.crates, events);
+    const to = buyer(state, colony);
+    if (to !== null) sell(state, colony, command.ore, command.crates, to === 'hauler', events);
   } else if (canLoad(state, colony) && state.credits >= TANK.cost) {
     state.credits -= TANK.cost;
     fillTank(state, colony, command.of);
@@ -170,6 +169,9 @@ function driftPrices(state: GameState): void {
   state.rng = rng.state;
 }
 
+/** Who gets off when the hauler lands: as many as it seats and there is room for. */
+export const arrivals = (state: GameState, s = supply(state, state.rocks[0])): number => Math.min(state.rules.seats, Math.max(0, roomIn(s) - state.rocks[0].people));
+
 function step(state: GameState, events: GameEvent[]): void {
   if (state.tick % DAY === 0) driftPrices(state);
   const clock = hauler(state), [anvil] = state.rocks, s = supply(state, anvil), { rock } = anvil;
@@ -177,7 +179,7 @@ function step(state: GameState, events: GameEvent[]): void {
     events.push({ type: 'docked' });
     // Everybody got off the first time, if it is only back from waiting out a battle.
     const { away } = state.fleet, again = away !== null && away.back === state.tick && away.from > state.tick - sinceDue(state);
-    const people = again ? 0 : Math.min(state.rules.seats, Math.max(0, roomIn(s) - anvil.people));
+    const people = again ? 0 : arrivals(state, s);
     if (people > 0) { anvil.people += people; events.push({ type: 'movedIn', rock, people }); }
   } else if (!clock.docked && clock.sinceLeft === 0) {
     events.push({ type: 'undocked' });

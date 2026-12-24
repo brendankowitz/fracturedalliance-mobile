@@ -342,7 +342,7 @@ export class Game {
   /** The contract, while nothing lies over its picture, and that picture is up. A new view gets its own with the next frame. */
   get #open(): Session | null {
     const { session } = this;
-    return session === null || session.call !== null || session.menu || this.#stage?.shown !== VIEWS[session.view].scene ? null : session;
+    return session === null || session.covered || this.#stage?.shown !== VIEWS[session.view].scene ? null : session;
   }
   /** Returns false when the view up now knows nothing of dragging. */
   #drag({ from, at: to, held }: Pick<Drag, 'from' | 'held'> & { readonly at: Point }, phase: Drag['phase']): boolean {

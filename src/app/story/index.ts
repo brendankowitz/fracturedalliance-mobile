@@ -5,7 +5,9 @@ import { LASTING } from '@progress/profile';
 import { CAPTAINS } from '../../story/captains';
 import { CONTRACT_STORY } from '../../story/contracts';
 import { EVIDENCE, PLATES, WHOLE_NIGHT, type Plate } from '../../story/plates';
+import { TAB_CALL } from '../../story/tab';
 import type { Speaker, Talk, TruthId } from '../../story/types';
+import { CONDITIONS } from '../names';
 import { toCall, type Call, type Charter, type ContractCalls } from './call';
 import { clueCall } from './clues';
 import { contract1 } from './contract-1';
@@ -51,14 +53,19 @@ export function greeted(state: GameState, heard: readonly string[], call: Call):
 function storyCall(state: GameState, heard: readonly string[], charter: Charter): Call | null {
   const { opening, mid } = CONTRACT_STORY[state.contract], { when, deeds } = CONTRACT_CALLS[state.contract];
   const due = [...opening, ...mid].find(({ id, who }) => !heard.includes(id) && !isSilent(state, who) && when[id]?.(state, charter) === true), call = due === undefined ? clueCall(state, heard, charter) : toCall(state, due, { deeds });
-  return call === null ? null : helloFrom(call.who, state, heard) ?? call;
+  if (call === null) return null;
+  const sky = due === opening[0] && state.condition !== null ? CONDITIONS[state.condition] : null;
+  return helloFrom(call.who, state, heard) ?? (sky === null ? call : { ...call, sky: `${sky.name}: ${sky.line}` });
 }
 /**
  * What rings by itself. Finds come last, and so must leave the state as they are answered. In a contract, calls from
  * rivals do not ring: they wait under Comms.
  */
 export const nextCall = (state: GameState, heard: readonly string[], charter: Charter): Call | null =>
-  (state.mode === 'quick' ? quickCall(state) : storyCall(state, heard, charter)) ?? findCall(state, charter.truth ?? 'clerk');
+  (state.mode === 'quick' ? quickCall(state) : storyCall(state, heard, charter)) ?? findCall(state, charter.truth ?? 'clerk') ?? tabCall(state, heard);
+
+/** Marlow, the first time the crew goes unpaid. */
+const tabCall = (state: GameState, heard: readonly string[]): Call | null => (state.crewUnpaid && !heard.includes(TAB_CALL.id) ? toCall(state, TAB_CALL) : null);
 
 /** What somebody has to say about how a contract ended. */
 export function lastWord(contract: ContractId, how: 'won' | 'late' | 'command'): Talk {
