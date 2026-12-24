@@ -1,7 +1,7 @@
 /** The one canvas of the game, and whichever scene is on it. */
 import 'pixi.js/unsafe-eval';
 import { Application, loadTextures, type TextureSource } from 'pixi.js';
-import { loadArt, type Art } from './art';
+import { loadArt, type Art, type Turning } from './art';
 import type { GameState } from '@game/state';
 import { Barrage, type BarrageLook } from './Barrage';
 import { Board, type Look } from './Board';
@@ -20,6 +20,9 @@ export type SceneName = keyof typeof SCENES;
 export type Scenes = { readonly [Name in SceneName]: InstanceType<(typeof SCENES)[Name]> };
 /** What the player holds over each scene. */
 export interface Looks { board: Look; map: MapLook; barrage: BarrageLook; burn: BurnLook }
+
+/** The name of a turning sheet, or of a row of pictures. */
+export type Sheet = Turning | 'trail' | 'fire';
 
 export class Stage {
   readonly #app: Application;
@@ -63,15 +66,22 @@ export class Stage {
   }
   /** Fetches whatever this game may need for a fight, long before there is one, and gives it to the graphics chip one sheet a frame, so that no battle starts with a hitch or without its ships. */
   warm(state: GameState): void {
-    for (const frames of neededFor(state, this.#art)) {
-      const source = frames[0]?.source;
-      if (source === undefined || this.#warmed.has(source)) continue;
-      this.#warmed.add(source);
-      // It would otherwise be thrown out again after a quiet minute.
-      source.autoGarbageCollect = false;
-      this.#app.renderer.texture.initSource(source);
-      return;
-    }
+    for (const [first] of neededFor(state, this.#art)) if (first !== undefined && this.#ready(first.source)) return;
+  }
+  /** The same for one sheet. Returns whether it is here. */
+  have(sheet: Sheet): boolean {
+    const [first] = sheet === 'trail' || sheet === 'fire' ? this.#art.strip(sheet, 8) : this.#art.turning(sheet);
+    if (first !== undefined) this.#ready(first.source);
+    return first !== undefined;
+  }
+  /** Returns false when the graphics chip had it already. */
+  #ready(source: TextureSource): boolean {
+    if (this.#warmed.has(source)) return false;
+    this.#warmed.add(source);
+    // It would otherwise be thrown out again after a quiet minute.
+    source.autoGarbageCollect = false;
+    this.#app.renderer.texture.initSource(source);
+    return true;
   }
   /** Always starts the scene afresh. */
   show(name: SceneName): void {

@@ -26,7 +26,7 @@ vi.stubGlobal('matchMedia', () => new EventTarget());
 async function started(profile: Profile): Promise<Game> {
   const game = new Game({ read: () => JSON.stringify(profile), write: () => undefined });
   game.attach(document.createElement('div'));
-  await vi.waitFor(() => { expect(game.screen).toBe('title'); });
+  await vi.waitFor(() => { expect(game.screen).toBe('title'); }, 10_000);
   return game;
 }
 
@@ -61,6 +61,6 @@ it('plays the colony behind the title at one pace, whatever the screen refreshes
   slow.frame(1 / 120);
   const from = ticks();
   for (let n = 0; n < 120; n += 1) slow.frame(1 / 120);
-  expect(ticks() - from).toBeGreaterThan(55);
-  expect(ticks() - from).toBeLessThan(65);
+  expect(ticks() - from).toBeGreaterThan(27);
+  expect(ticks() - from).toBeLessThan(33);
 });

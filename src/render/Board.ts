@@ -9,7 +9,7 @@ import { inPicture, isWar, targetsOver } from '@game/raid';
 import { colonyAt, finished, type Building, type Colony, type GameState, type Shot, type Side } from '@game/state';
 import { hauler } from '@game/trade';
 import type { GameEvent } from '@game/systems';
-import { isLate, pictureFor, place, seamArt, sizeOf, TURNING, type Art } from './art';
+import { isLate, pictureFor, place, seamArt, sizeOf, TURNING, type Art, type Turning } from './art';
 import { Bells, firesOf } from './Bells';
 import { Effects } from './Effects';
 import { Lights } from './Lights';
@@ -18,7 +18,7 @@ import { landOf } from './Rock';
 import { Shards } from './Shards';
 import { motion } from './motion';
 import { newSearch, search, type Search } from './searching';
-import { DOCK, flybyPose, haulerPose, MOORING, odoPose } from './paths';
+import { DOCK, flybyPose, haulerPose, MOORING, odoPose, type Pose } from './paths';
 import { skyOf } from './pictures';
 import type { Scene } from './scene';
 import { Ships } from './Ships';
@@ -28,7 +28,13 @@ export interface Look {
   /** The building being placed, and where. */
   readonly kind: Kind | null;
   readonly cell: number | null;
+  /** Only behind the title. */
+  readonly title?: TitleLook;
 }
+/** Somebody who passes behind the rock, always at the same size. It is only a picture, and not in the game. */
+export interface Passer extends Pose { readonly look: Turning; readonly size: number }
+/** `wide` keeps the view back, as in a battle. `dusk` goes from 0, by day, to 1. */
+export interface TitleLook { readonly wide: boolean; readonly passers: readonly Passer[]; readonly dusk: number }
 export type Tapped = { readonly type: 'cell'; readonly cell: number } | { readonly type: 'ship'; readonly ship: number } | { readonly type: 'away' };
 
 const WIDE = 390;
@@ -45,6 +51,11 @@ const BATTLE = 322, ZOOM = 1.6;
 
 /** How far above the ground the middle of a turret's dome is. It is tilted about that point, or it would slide about on its base. */
 const DOME = 14;
+/** What dusk does to the light on the ground, and to the sky. */
+const DUSK = { ground: [0x74, 0x72, 0xa8], sky: [0x8a, 0x6c, 0x9c] } as const;
+/** Where somebody lives or works there is light in the windows, this high above the ground. */
+const WINDOWS: Partial<Readonly<Record<Kind, number>>> = { command: 22, habitat: 26, life: 16, refinery: 18, vault: 12, water: 16 };
+const dim = (by: readonly [number, number, number], dusk: number): number => by.reduce((tint, full) => tint * 256 + Math.round(255 + (full - 255) * dusk), 0);
 interface Ash { readonly x: number; readonly y: number; readonly size: number; readonly mark: Sprite; age: number; smoke: number; burst: number }
 interface Stood { readonly view: Container; readonly body: Sprite; readonly head: Sprite | null; readonly scaffold: Sprite; readonly mask: Graphics; readonly mark: Graphics; readonly deep: Sprite; recoil: number; smoke: number; readonly search: Search }
 
@@ -79,6 +90,10 @@ export class Board implements Scene<Look> {
   readonly #guests = new Container();
   /** Odo's ship, where he deals with whoever is on the rock. */
   #odo: Turned | null = null;
+  /** Whoever passes behind the rock, behind the title, and their flames. */
+  readonly #far = new Container();
+  readonly #flames: Lights;
+  readonly #passers = new Map<Turning, Turned>();
   readonly #ghost: Sprite;
   /** Where warheads have just come down. */
   #ashes: Ash[] = [];
@@ -115,6 +130,8 @@ export class Board implements Scene<Look> {
     this.#missiles = new Missiles(art, this.#effects);
     this.#below = new Lights(art.glow);
     this.#above = new Lights(art.glow);
+    this.#flames = new Lights(art.glow);
+    this.#far.addChild(this.#flames.view);
     this.#hauler = new Turned(art, 'hauler');
     this.#visitor = new Turned(art, 'gunship');
     this.#ghost = new Sprite();
@@ -129,7 +146,7 @@ export class Board implements Scene<Look> {
     this.#dome.height = 330;
     this.#rock = place(new Sprite(art.still('home')), 'home');
     this.#world.addChild(
-      this.#rock, this.#bells.view, this.#craters, this.#tiles, this.#beam, this.#things, this.#missiles.marks, this.#dome, this.over, this.#ships.shadows, this.#below.view, this.#hauler.view,
+      this.#far, this.#rock, this.#bells.view, this.#craters, this.#tiles, this.#beam, this.#things, this.#missiles.marks, this.#dome, this.over, this.#ships.shadows, this.#below.view, this.#hauler.view,
       this.#ships.view, this.#missiles.view, this.#guests, this.#effects.view, this.#above.view,
     );
     this.#guests.addChild(this.#visitor.view);
@@ -246,14 +263,15 @@ export class Board implements Scene<Look> {
     this.#shards?.pose(1, dt);
     this.#layTiles(state, colony, look);
     this.#stand(state, colony, dt);
-    this.#watch(state, colony, dt);
+    this.#watch(state, colony, look.title?.wide === true, dt);
     this.#below.begin();
     this.#above.begin();
     this.#blaze(state, colony);
     this.#smoulder(dt);
     this.#cover(state, colony, dt);
     this.#target(colony);
-    this.#ships.draw(state, colony, part, dt, this.#below, this.#above);
+    this.#evening(colony, look.title);
+    this.#ships.draw(state, colony, part, dt, look.title === undefined, this.#below, this.#above);
     this.#missiles.draw(state, colony, part, dt, this.#above);
     this.#visit(state, colony, part);
     this.#shoot(colony, part);
@@ -277,9 +295,33 @@ export class Board implements Scene<Look> {
     }
   }
 
+  /** What there is to see behind the title, besides the game. */
+  #evening(colony: Colony, title: TitleLook | undefined): void {
+    if (title === undefined) return;
+    const { dusk, passers } = title;
+    this.#rock.tint = this.#things.tint = this.#craters.tint = dim(DUSK.ground, dusk);
+    this.#sky.tint = dim(DUSK.sky, dusk);
+    for (const { kind, cell, on } of dusk === 0 ? [] : colony.buildings) {
+      const high = WINDOWS[kind], p = this.#spot(cell, high);
+      if (high === undefined || !on) continue;
+      this.#below.spot(p.x, p.y, 58, 0xffb45a, 0.55 * dusk);
+      this.#below.spot(p.x, p.y, 20, 0xffe6b0, 0.6 * dusk);
+    }
+    this.#flames.begin();
+    for (const turned of this.#passers.values()) turned.view.visible = false;
+    for (const { look, x, y, heading, size } of passers) {
+      let turned = this.#passers.get(look);
+      if (turned === undefined) { turned = new Turned(this.#art, look, size); this.#passers.set(look, turned); this.#far.addChild(turned.view); }
+      turned.view.visible = true;
+      turned.pose(x, y, heading);
+      turned.burn(this.#flames, 0.6, motion.calm ? 0 : Math.random() * 0.25);
+    }
+    this.#flames.end();
+  }
+
   /** Leans back for a battle, and forward again when it is over. */
-  #watch(state: GameState, colony: Colony, dt: number): void {
-    const to = isWar(state) && colony.ships.length + colony.missiles.length > 0 ? 1 : 0, close = this.near && colony.owner !== 'us' ? 1 : 0;
+  #watch(state: GameState, colony: Colony, wide: boolean, dt: number): void {
+    const to = wide || (isWar(state) && colony.ships.length + colony.missiles.length > 0) ? 1 : 0, close = this.near && colony.owner !== 'us' ? 1 : 0;
     if (this.#up === to && this.#in === close) return;
     const move = (from: number, goal: number): number => (motion.calm || this.#fresh ? goal : goal > from ? Math.min(goal, from + dt * ZOOM) : Math.max(goal, from - dt * ZOOM * 0.5));
     this.#up = move(this.#up, to);

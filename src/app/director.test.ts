@@ -1,0 +1,122 @@
+import { expect, it } from 'vitest';
+import { TAU, turnBetween } from '@game/board';
+import { TICKS_PER_SECOND } from '@game/content';
+import { lookOf, WAR } from '@game/hulls';
+import { ALTITUDE, inPicture } from '@game/raid';
+import { ACT_NAMES, CEILING, Show } from './director';
+
+const HERE = (): boolean => true;
+/** The acts of so many rounds, with a look at every tick. */
+function watch(show: Show, rounds: number, each: (tick: number) => void = () => undefined): string[] {
+  const acts: string[] = [];
+  let last: string | null = null;
+  for (let tick = 0; ; tick += 1) {
+    if (show.act !== null && show.act !== last) { if (acts.length === rounds * ACT_NAMES.length) return acts; acts.push(show.act); }
+    last = show.act;
+    each(tick);
+    show.step(HERE);
+    if (tick > rounds * 400 * TICKS_PER_SECOND) throw new Error(`Stuck after ${acts.join(', ')}`);
+  }
+}
+
+it('plays every act, and then all of them again in another order, in three to five minutes', () => {
+  const show = new Show(3);
+  let ends = 0;
+  const acts = watch(show, 3, (tick) => { ends = tick; });
+  expect(acts.slice(0, 7)).toEqual(ACT_NAMES);
+  for (const round of [1, 2]) expect([...acts.slice(round * 7, round * 7 + 7)].sort()).toEqual([...ACT_NAMES].sort());
+  expect(acts.slice(7, 14)).not.toEqual(ACT_NAMES);
+  acts.forEach((act, n) => { expect(act).not.toBe(acts[n - 1]); });
+  expect(ends / 3 / TICKS_PER_SECOND).toBeGreaterThan(180);
+  expect(ends / 3 / TICKS_PER_SECOND).toBeLessThan(300);
+});
+
+it('sends the first ships within four seconds', () => {
+  const show = new Show(5);
+  for (let n = 0; n < 4 * TICKS_PER_SECOND; n += 1) show.step(HERE);
+  expect(show.state.rocks[0].ships.some(({ x }) => Math.abs(x) < 195)).toBe(true);
+});
+
+it('never cuts: ships only come and go at the sides, turn in curves, and keep below the name of the game', () => {
+  for (const seed of [1, 2, 3]) {
+    const show = new Show(seed), { state } = show, was = new Map<number, { x: number; y: number; heading: number; hp: number }>();
+    let day = state.tick;
+    watch(show, 2, () => {
+      const [{ ships, buildings, missiles }] = state.rocks, here = new Set(ships.map(({ id }) => id));
+      expect(state.result).toBe(null);
+      expect(state.tick - day).toBeLessThan(2);
+      day = state.tick;
+      for (const ship of ships) {
+        const before = was.get(ship.id);
+        if (before === undefined) expect(Math.abs(ship.x)).toBeGreaterThan(300);
+        else {
+          expect(Math.abs(ship.x - before.x) + Math.abs(ship.y - before.y)).toBeLessThan(14);
+          expect(Math.abs(turnBetween(before.heading, ship.heading))).toBeLessThan(TAU / 40);
+        }
+        if (Math.abs(ship.x) < 230) expect(inPicture(ship, ALTITUDE).y).toBeGreaterThan(CEILING + WAR[lookOf(ship)].size);
+        was.set(ship.id, { x: ship.x, y: ship.y, heading: ship.heading, hp: ship.hp });
+      }
+      for (const [id, { x, hp }] of was) if (!here.has(id)) { if (hp > 4) expect(Math.abs(x)).toBeGreaterThan(300); was.delete(id); }
+      for (const missile of missiles) if (missile.age > 0 && Math.abs(missile.x) < 230) expect(inPicture(missile, missile.high).y).toBeGreaterThan(CEILING);
+      expect(buildings.some(({ kind }) => kind === 'command')).toBe(true);
+    });
+  }
+});
+
+it('begins each act with everything whole, and burns and mends something in a barrage', () => {
+  const show = new Show(8), kinds = new Map<string, number>();
+  let last: string | null = null, burned = 0;
+  watch(show, 2, () => {
+    const { buildings } = show.state.rocks[0];
+    if (show.act !== last && show.act !== null && kinds.size > 0) expect(buildings.filter(({ hurt }) => hurt)).toEqual([]);
+    if (show.act !== null) kinds.set(show.act, buildings.length);
+    if (show.act === 'barrage') burned = Math.max(burned, show.state.barrage.fires.length);
+    last = show.act;
+  });
+  expect(burned).toBeGreaterThan(0);
+});
+
+it('grows nothing in ten rounds', () => {
+  const show = new Show(4), sizes: number[] = [];
+  let last: string | null = null;
+  watch(show, 10, () => {
+    if (last !== null && show.act === null) sizes.push(JSON.stringify(show.state).length);
+    last = show.act;
+  });
+  expect(sizes.length).toBe(70);
+  expect(Math.max(...sizes.slice(-14))).toBeLessThan(Math.max(...sizes.slice(0, 14)) * 1.1);
+}, 60_000);
+
+it('waits for the pictures of an act, and goes on without it when they never come', () => {
+  const show = new Show(2), acts: string[] = [];
+  for (let n = 0; n < 420 * TICKS_PER_SECOND; n += 1) {
+    const before = show.act;
+    show.step((sheet) => sheet !== 'contempt');
+    if (show.act !== null && show.act !== before) acts.push(show.act);
+  }
+  expect(acts.slice(0, 6)).toEqual(ACT_NAMES.filter((name) => name !== 'contempt'));
+  expect(acts.length).toBeGreaterThan(11);
+  expect(acts).not.toContain('contempt');
+});
+
+it('shows nobody fighting to whoever wants less movement, also from the middle of a battle', () => {
+  const show = new Show(6);
+  for (let n = 0; n < 8 * TICKS_PER_SECOND; n += 1) show.step(HERE);
+  show.calm = true;
+  for (let n = 0; n < 100 * TICKS_PER_SECOND; n += 1) {
+    show.step(HERE);
+    const [{ ships, missiles, shots }] = show.state.rocks;
+    expect(ships.length + missiles.length + shots.length + show.look(0, true).passers.length + show.look(0, true).dusk).toBe(0);
+  }
+});
+
+it('leaves longer pauses once nobody has touched the phone for a while', () => {
+  const quiet = (idle: boolean): number => {
+    const show = new Show(9);
+    let ticks = 0;
+    show.idle = idle;
+    watch(show, 1, () => { if (show.act === null) ticks += 1; });
+    return ticks;
+  };
+  expect(quiet(true)).toBeGreaterThan(quiet(false) * 2);
+});

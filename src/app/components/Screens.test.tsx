@@ -7,6 +7,7 @@ import { Game } from '../Game';
 import { EndScreen, LostScreen, PlateScreen, Title } from './Screens';
 
 vi.stubGlobal('matchMedia', () => new EventTarget());
+vi.stubGlobal('ResizeObserver', class { observe = vi.fn(); disconnect = vi.fn(); });
 const gameWith = (text: string): Game => new Game({ read: () => text, write: () => undefined });
 
 it('names the contract that can be played again, and counts the ones still to come', () => {

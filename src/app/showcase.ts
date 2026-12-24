@@ -14,6 +14,8 @@ export function showcase(): GameState {
   const state = newGame('5a', 11), [anvil] = state.rocks;
   state.rocks = [anvil];
   state.belt.map = [];
+  // Nobody comes of his own accord.
+  state.raid.sent = Infinity;
   state.fleet.ships = [];
   if (state.fleet.contempt !== null) state.fleet.contempt.next = null;
   state.rules = { ...state.rules, deadline: Infinity };

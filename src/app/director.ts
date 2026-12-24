@@ -3,47 +3,48 @@
  * missiles are sent in, act by act, that they come and go by the sides, and that everything is mended in between.
  * There is no cut: the last act runs into the first, and then the acts come in another order and with other numbers.
  */
-import { cos } from '@game/angle';
-import { fallAt, type Warhead } from '@game/barrage';
-import { FLAT, turnBetween } from '@game/board';
+import { cos, sin } from '@game/angle';
+import type { Warhead } from '@game/barrage';
+import { CELLS, ground, TAU, touches, turnBetween } from '@game/board';
 import { fits } from '@game/colony';
 import { bringContempt } from '@game/contempt';
-import { CELLS } from '@game/board';
-import { DAY, ORES, TICKS_PER_SECOND } from '@game/content';
-import { newWarship, WAR, lookOf, type Hull, type Part } from '@game/hulls';
+import { TICKS_PER_SECOND } from '@game/content';
+import { lookOf, newWarship, WAR, type Hull, type Part } from '@game/hulls';
 import { sendOff } from '@game/journeys';
-import { ALTITUDE } from '@game/raid';
 import { createRng, type Rng } from '@game/rng';
-import { newBuilding, underAttack, type GameState, type Ship, type Side } from '@game/state';
-import { apply, step } from '@game/step';
+import { finished, newBuilding, type GameState, type Ship, type Side } from '@game/state';
+import { step } from '@game/step';
 import type { GameEvent } from '@game/systems';
-import { bank, flyOn } from '@game/war';
-import type { Look, Passer } from '@render/Board';
+import { bank, fireRacks, flyOn } from '@game/war';
+import type { TitleLook } from '@render/Board';
 import { along } from '@render/paths';
 import type { Sheet } from '@render/Stage';
 import { PEOPLE, showcase } from './showcase';
 
 /** Where ships come in and go out: beyond the sides of the widest view. */
-export const SIDE = 330;
+const SIDE = 330;
 /** Higher than this in the picture, a ship would be behind the name of the game. */
 export const CEILING = -322;
-/** Where a ship that climbs is turned back, on the ground plane, and how fast. */
-const HIGH = -340, TURN = 0.06;
+/** Where a ship that climbs is turned back, on the ground plane, and how fast: faster than any of them turns by itself. */
+const HIGH = -300, TURN = 0.13;
 const seconds = (n: number): number => Math.round(n * TICKS_PER_SECOND);
 /** Between two acts, and the same once nobody has touched the phone for a long time. */
-const PAUSE = seconds(6), LONG_PAUSE = seconds(28);
+const PAUSE = seconds(8), LONG_PAUSE = seconds(28);
 /** Between two repairs. */
 const MENDS = seconds(0.9);
-/** Missiles are seen coming this long before the first one is overhead. */
-const WARNS = seconds(4);
-/** The gunship goes home with this much hull left, at most and at least: it smokes, and it gets there. */
-const LIMPS = 90, LIVES = 40;
+/** Missiles are seen coming this long before the first one is overhead, and one follows another after so many ticks. */
+const WARNS = seconds(3), APART = 11;
+/** How long an act waits for its pictures before another one takes its turn, and how often it looks. */
+const PATIENCE = seconds(10), LOOKS = 10;
+/** The gunship's hull when it comes, and when it has had enough. It is in its second act, so it smokes all the way home. */
+const STURDY = 160, ENOUGH = 80;
 
 type Way = -1 | 1;
 interface Act {
   readonly name: string;
   readonly art: readonly Sheet[];
-  /** After this long everybody goes home. */
+  /** It lasts at least this long, and after so long everybody goes home. */
+  readonly least: number;
   readonly longest: number;
   start(show: Show): void;
   /** What happens later in the act, `t` ticks in. */
@@ -51,46 +52,52 @@ interface Act {
 }
 
 const GUN: readonly Part[] = ['gun'], RACKED: readonly Part[] = ['gun', 'rack'], HEAVY: readonly Part[] = ['gun', 'shield', 'rack', 'gun'];
-const enemies = ({ rocks: [anvil] }: GameState): Ship[] => anvil.ships.filter(({ side }) => side !== 'us');
-
 const ACTS: readonly Act[] = [
-  { name: 'visit', art: ['raider', 'scout'], longest: seconds(22), start(show) {
+  { name: 'visit', art: ['raider', 'scout'], least: seconds(10), longest: seconds(22), start(show) {
     const from = show.side();
     show.send('kryll', 'raider', 2, from, { volleys: 2 });
     show.send('us', 'scout', 1, from === 1 ? -1 : 1, { parts: GUN });
   } },
-  { name: 'wave', art: ['raider', 'scout'], longest: seconds(26), start(show) {
+  { name: 'wave', art: ['raider', 'scout'], least: seconds(10), longest: seconds(26), start(show) {
     show.send('kryll', 'raider', 2, -1, { volleys: 2 });
     show.send('kryll', 'raider', show.some(2, 3), 1, { volleys: 2 });
     show.send('us', 'scout', 1, show.side(), { parts: GUN });
   } },
-  { name: 'patrol', art: ['fighter', 'blast', 'trail'], longest: seconds(34), start(show) {
+  { name: 'patrol', art: ['fighter', 'blast', 'trail'], least: seconds(10), longest: seconds(34), start(show) {
     show.from = show.side();
     show.send('us', 'fighter', show.some(3, 4), show.from, { parts: RACKED, form: true });
   }, during(show, t) {
-    if (t === seconds(5)) show.send('kryll', 'raider', show.some(3, 4), show.from === 1 ? -1 : 1, { volleys: 1 });
+    if (t === seconds(7)) show.send('kryll', 'raider', show.some(3, 4), show.from === 1 ? -1 : 1, { volleys: 1 });
     if (t === seconds(11)) show.racks();
   } },
-  { name: 'launch', art: ['silo', 'trail', 'blast', 'scatter', 'decoy'], longest: seconds(14), start(show) { show.launch(show.some(5, 8)); },
-    during(show, t) { if (t === seconds(5)) show.launch(show.some(3, 5)); } },
-  { name: 'barrage', art: ['trail', 'fire', 'decoy', 'scatter', 'burner'], longest: seconds(24), start(show) { show.bombard(show.some(3, 5), show.some(1, 2)); } },
-  { name: 'contempt', art: ['contempt', 'fighter', 'bastion', 'blast', 'trail'], longest: seconds(48), start(show) {
+  { name: 'launch', art: ['trail', 'blast', 'scatter', 'decoy'], least: seconds(15), longest: seconds(20), start(show) { show.launch(show.some(5, 8)); },
+    during(show, t) { if (t === seconds(5) || t === seconds(10)) show.launch(show.some(3, 5)); } },
+  { name: 'barrage', art: ['trail', 'fire', 'decoy', 'scatter', 'burner'], least: seconds(18), longest: seconds(24), start(show) { show.bombard(show.some(2, 3), show.some(2, 4), show.some(1, 2)); } },
+  { name: 'contempt', art: ['contempt', 'fighter', 'bastion', 'blast', 'trail'], least: seconds(10), longest: seconds(48), start(show) {
     show.from = show.side();
     show.summon(show.from);
     const ours = show.from === 1 ? -1 : 1;
-    show.send('us', 'fighter', show.some(2, 3), ours, { parts: RACKED, form: true });
-    show.send('us', 'bastion', 1, ours, { parts: HEAVY, form: true, behind: 2 });
+    show.send('us', 'fighter', show.some(2, 3), ours, { parts: RACKED });
+    show.send('us', 'bastion', 1, ours, { parts: HEAVY, behind: 2 });
   }, during(show, _t, events) {
-    // Its vents are open now, so it can be hurt.
-    if (events.some(({ type }) => type === 'vented')) show.racks();
+    // Its vents are open now, so it can be hurt. The first time that is left to the guns, or it would be over too soon.
+    if (events.some(({ type }) => type === 'vented') && show.vented++ > 0) show.racks();
   } },
-  { name: 'dusk', art: ['freighter', 'odo', 'grund'], longest: seconds(34), start(show) { show.traffic(); } },
+  { name: 'dusk', art: ['freighter', 'odo', 'grund'], least: seconds(36), longest: seconds(40), start(show) { show.traffic(); } },
 ];
 export const ACT_NAMES = ACTS.map(({ name }) => name);
 
-/** Ships that only pass behind the rock, and dusk. Neither is in the game. */
-interface Passage { readonly look: Passer['look']; readonly from: Way; readonly high: number; readonly size: number; readonly starts: number; readonly lasts: number }
+/** Who passes, and how big each looks from so far away. */
+const FAR_OFF = { freighter: 0.62, odo: 0.42, grund: 0.5, hauler: 0.5 } as const;
+/** A ship that only passes behind the rock. It is not in the game, and neither is dusk. */
+interface Passage { readonly look: keyof typeof FAR_OFF; readonly from: Way; readonly high: number; readonly starts: number; readonly lasts: number }
+/** A rock that is on no map. */
+const NOWHERE = 99;
 const DUSK = { falls: seconds(9), stays: seconds(18) } as const;
+
+/** As near the front as there is room, so that whatever climbs out of it has the whole picture before it. */
+const siteOfSilo = (state: GameState): number => Array.from({ length: CELLS }, (_, cell) => cell).filter((cell) => fits(state, state.rocks[0], 'mine', cell) || fits(state, state.rocks[0], 'solar', cell))
+  .sort((a, b) => ground(b).y - ground(a).y || Math.abs(ground(a).x) - Math.abs(ground(b).x))[0] ?? 0;
 
 export class Show {
   readonly state = showcase();
@@ -98,26 +105,206 @@ export class Show {
   act: string | null = null;
   /** Nobody has touched the phone for a long time. */
   idle = false;
+  /** Only the colony, and nobody who comes to fight. */
+  calm = false;
   /** The side the main guest of this act came from. */
   from: Way = 1;
+  /** How often the gunship has opened its vents in this act. */
+  vented = 0;
   readonly #rng: Rng;
-  /** Only the colony, and nobody who comes to fight. */
-  readonly #calm: boolean;
   #queue: Act[] = [...ACTS];
   #playing: Act | null = null;
+  /** Nothing has been shown yet, so nobody should wait. */
+  #opening = true;
   /** Ticks since the act or the pause began. */
   #t = 0;
-  /** How many of the sheets of the next act are here. */
-  #here = 0;
   #passing: Passage[] = [];
-  /** When dusk began. */
-  #dusk = -Infinity;
-  /** What stood here, and where. */
-  readonly #plan = this.state.rocks[0].buildings.map(({ kind, cell }) => ({ kind, cell }));
-  readonly #tanks = structuredClone(this.state.rocks[0].tanks);
+  /** Ticks since dusk began. */
+  #dusk = Infinity;
+  /** Ours stay in formation until their guests have come. */
+  #waiting = false;
+  /** What happened in the last tick, and what the show itself did in this one. */
+  #events: GameEvent[] = [];
+  /** What stands here, and where. The silo is only built once the show has begun. */
+  readonly #plan = [...this.state.rocks[0].buildings.map(({ kind, cell }) => ({ kind, cell })), { kind: 'silo' as const, cell: siteOfSilo(this.state) }];
+  readonly #fresh = structuredClone(this.state);
 
-  constructor(seed: number, calm = false) { this.#rng = createRng(seed); this.#calm = calm; }
+  constructor(seed: number) { this.#rng = createRng(seed); }
 
   some(least: number, most: number): number { return least + Math.floor(this.#rng.next() * (most - least + 1)); }
   side(): Way { return this.#rng.next() < 0.5 ? -1 : 1; }
+
+  /** One tick. `have` fetches a picture, and says whether it is here. */
+  step(have: (sheet: Sheet) => boolean): GameEvent[] {
+    const { state } = this, [anvil] = state.rocks, before = this.#events, events: GameEvent[] = this.#events = [];
+    this.#t += 1;
+    this.#dusk += 1;
+    if (this.calm) this.#quiet();
+    else if (this.#playing === null) this.#rest(have);
+    else this.#direct(this.#playing, before);
+
+    // The game would send whoever leaves up or down, so the show flies them itself.
+    const going = anvil.ships.filter(({ mode }) => mode === 'leave');
+    anvil.ships = anvil.ships.filter(({ mode }) => mode !== 'leave');
+    if (this.#waiting) for (const ship of anvil.ships) if (ship.mode === 'form') ship.coast = LOOKS;
+    events.push(...step(state));
+    for (const ship of going) this.#leave(ship);
+    // With no map there is nobody to say that a missile has arrived.
+    state.belt.journeys = state.belt.journeys.filter(({ due }) => due > state.tick);
+    anvil.ships.push(...going.filter(({ x }) => Math.abs(x) < SIDE + 60));
+    // In place of the turn it made by itself.
+    for (const ship of anvil.ships) if (ship.y < HIGH && sin(ship.heading) < 0) ship.heading += Math.max(-TURN, Math.min(TURN, turnBetween(ship.heading, cos(ship.heading) < 0 ? TAU / 2 : 0))) - ship.spin;
+    return events;
+  }
+
+  /** Between two acts: everything is mended, and then the next one may begin. */
+  #rest(have: (sheet: Sheet) => boolean): void {
+    const next = this.#queue[0], whole = this.#mend();
+    if (next === undefined || this.#t % LOOKS !== 0) return;
+    // Asking for one fetches it, so all of them are asked for.
+    const here = next.art.filter((sheet) => !have(sheet)).length === 0, pause = this.#opening ? LOOKS : this.idle ? LONG_PAUSE : PAUSE;
+    if (this.#t < pause || !(whole || this.#opening)) return;
+    if (!here) { if (this.#t > pause + PATIENCE) this.#drop(next); return; }
+    this.#opening = false;
+    this.#playing = next;
+    this.act = next.name;
+    this.#t = 0;
+    next.start(this);
+  }
+
+  #direct(act: Act, before: readonly GameEvent[]): void {
+    const [anvil] = this.state.rocks;
+    act.during?.(this, this.#t, before);
+    if (this.#t >= act.longest) this.#sendHome();
+    const busy = anvil.ships.length + anvil.missiles.length + anvil.rockets.length + anvil.shots.length + this.state.belt.journeys.length > 0;
+    if (!busy && this.#t >= act.least) this.#end();
+  }
+  #end(): void {
+    const last = this.#playing;
+    this.#playing = this.act = null;
+    this.#waiting = false;
+    this.#passing = [];
+    this.#t = 0;
+    this.#tidy();
+    if (last !== null) this.#drop(last);
+  }
+  /** An act is over, or cannot be shown. After the last one all of them come again, in another order, but never the same one twice running. */
+  #drop(last: Act): void {
+    this.#queue = this.#queue.filter((act) => act !== last);
+    if (this.#queue.length === 0) this.#queue = ACTS.map((act) => ({ act, at: act === last ? 1 : this.#rng.next() })).sort((a, b) => a.at - b.at).map(({ act }) => act);
+  }
+
+  /** Whoever is still here flies home. The gunship has had enough. */
+  #sendHome(): void {
+    this.#waiting = false;
+    for (const ship of this.state.rocks[0].ships) if (ship.hull === 'contempt' && ship.mode !== 'leave') ship.hp = Math.min(ship.hp, ENOUGH); else ship.mode = 'leave';
+  }
+  /** No battles: whatever was in the sky is gone at once, because less movement may be asked for in the middle of one. */
+  #quiet(): void {
+    const { state } = this, [anvil] = state.rocks;
+    if (this.#playing !== null) {
+      anvil.ships = []; anvil.missiles = []; anvil.rockets = []; anvil.shots = [];
+      state.belt.journeys = []; state.barrage.salvos = [];
+      this.#dusk = Infinity;
+      this.#end();
+    }
+    this.#mend();
+  }
+
+  /** Mends or builds one thing at a time. Returns whether all of it stands and is whole. */
+  #mend(): boolean {
+    const { state } = this, [anvil] = state.rocks, hurt = anvil.buildings.find((b) => b.hurt), gone = this.#plan.find(({ cell }) => !anvil.buildings.some((b) => b.cell === cell));
+    if (hurt === undefined && gone === undefined) return anvil.buildings.every(finished);
+    if (this.#t % MENDS !== 0) return false;
+    if (hurt !== undefined) {
+      hurt.hurt = false;
+      this.#events.push({ type: 'repaired', rock: 0, cell: hurt.cell });
+    } else if (gone !== undefined) {
+      anvil.buildings.push(newBuilding(state.nextId, gone.kind, gone.cell));
+      state.nextId += 1;
+      this.#events.push({ type: 'placed', rock: 0, cell: gone.cell });
+    }
+    return false;
+  }
+  /** Nothing that a show uses up runs out, and nothing it leaves behind piles up. */
+  #tidy(): void {
+    const { state } = this, [anvil] = state.rocks, [fresh] = this.#fresh.rocks;
+    state.credits = this.#fresh.credits;
+    anvil.people = PEOPLE;
+    anvil.stores = { ...fresh.stores };
+    anvil.tanks = { ...fresh.tanks };
+    anvil.site = structuredClone(fresh.site);
+    anvil.worn = {};
+    state.fleet.contempt = structuredClone(this.#fresh.fleet.contempt);
+    state.fleet.sunk = [];
+  }
+
+  #leave(ship: Ship): void {
+    const out = ship.x + cos(ship.heading) * 120 < 0 ? -1 : 1;
+    bank(ship, { x: out * 1000, y: Math.max(-250, Math.min(20, ship.y)) }, WAR[lookOf(ship)].turn * 1.4);
+    flyOn(this.state, ship, ship.hull === 'contempt' ? 1.9 : 1.25);
+  }
+
+  /** Ships come in from one side, a little apart. */
+  send(side: Side, hull: Hull, many: number, from: Way, { volleys = 0, parts = [], form = false, behind = 0 }: { readonly volleys?: number; readonly parts?: readonly Part[]; readonly form?: boolean; readonly behind?: number } = {}): void {
+    const { state } = this;
+    this.#waiting = form;
+    for (let n = 0; n < many; n += 1) {
+      const at = { x: from * (SIDE + 34 * (n + behind)), y: -250 + 62 * ((n * 2 + behind) % 5), heading: from === 1 ? TAU / 2 : 0 };
+      state.rocks[0].ships.push(newWarship(state, side, hull, at, { parts, volleys, mode: form ? 'form' : 'attack' }));
+    }
+  }
+  racks(): void { fireRacks(this.state, this.state.rocks[0], this.#events); }
+  /** Missiles for somebody far away, who is on no map. */
+  launch(many: number): void {
+    const mix: readonly Warhead[] = ['blast', 'scatter', 'decoy'], shots = Array.from({ length: many }, (_, n) => ({ warhead: mix[n % mix.length] ?? 'blast', cell: 0 }));
+    sendOff(this.state, { kind: 'missiles', side: 'us', from: 0, to: NOWHERE, due: this.state.tick + seconds(5), load: { shots } }, this.#events);
+  }
+  /** Decoys for the turrets, a few that they shoot down, and one or two that get through, and burn. */
+  bombard(decoys: number, others: number, burners: number): void {
+    const { state } = this, [anvil] = state.rocks, salvo = state.nextId, covered = anvil.buildings.filter(({ kind }) => kind === 'shield');
+    const open = anvil.buildings.filter(({ kind, cell }) => !['command', 'shield', 'turret', 'silo'].includes(kind) && !covered.some((shield) => touches(shield.cell, cell)));
+    const cells = open.map(({ cell }) => ({ cell, at: this.#rng.next() })).sort((a, b) => a.at - b.at).map(({ cell }) => cell);
+    const all: Warhead[] = [...new Array<Warhead>(decoys).fill('decoy'), ...new Array<Warhead>(others).fill('scatter'), ...new Array<Warhead>(burners).fill('burner')];
+    state.nextId += 1;
+    all.forEach((warhead, n) => {
+      const start = { x: (n % 2 === 0 ? 1 : -1) * SIDE, y: this.some(60, 190) };
+      anvil.missiles.push({
+        id: state.nextId, side: 'kryll', warhead, target: cells[n % Math.max(1, cells.length)] ?? 0, ...start, start, bend: this.some(-30, 30), heading: 0, high: SIDE, salvo, age: -WARNS - n * APART, life: 120,
+        // One hit is enough for some. The burners come last, and nothing stops them.
+        hp: warhead === 'decoy' ? 10 : warhead === 'scatter' ? 1 : 1000,
+      });
+      state.nextId += 1;
+    });
+    state.barrage.salvos.push({ id: salvo, side: 'kryll', rock: 0, size: all.length, left: all.length, down: 0, soaked: 0, flat: [], hurt: [] });
+  }
+  summon(from: Way): void {
+    const { state } = this, [anvil] = state.rocks, it = state.fleet.contempt;
+    if (it === null) return;
+    this.vented = 0;
+    Object.assign(it, { act: 1, hp: STURDY });
+    bringContempt(state, anvil);
+    // It comes alone.
+    anvil.ships = anvil.ships.filter(({ hull }) => hull === 'contempt');
+    for (const ship of anvil.ships) Object.assign(ship, { x: from * (SIDE + 40), y: -230, heading: from === 1 ? TAU / 2 : 0, way: { x: 70 * from, y: -250 } });
+  }
+  /** Freighters on their way past, one after another, while the light goes. */
+  traffic(): void {
+    const looks = ['freighter', 'odo', 'grund', 'hauler'] as const, from = this.side(), first = this.some(0, 3);
+    this.#dusk = 0;
+    this.#passing = [0, 1, 2, 3].map((n) => ({
+      look: looks[(first + n) % looks.length] ?? 'freighter', from: n % 2 === 0 ? from : from === 1 ? -1 : 1, high: -286 + 24 * ((n * 2) % 3), starts: seconds(2 + 6.5 * n), lasts: seconds(this.some(13, 17)),
+    }));
+  }
+
+  /** What the board has to know that is not in the game. */
+  look(part: number, wide: boolean): TitleLook {
+    const t = this.#t + part, gone = this.#dusk + part, { falls, stays } = DUSK, dark = Math.max(0, Math.min(1, gone / falls, (falls * 2 + stays - gone) / falls));
+    return {
+      wide, dusk: dark * dark * (3 - 2 * dark),
+      passers: this.#passing.map(({ look, from, high, starts, lasts }) => ({
+        look, size: FAR_OFF[look], ...along({ x: from * (SIDE + 60), y: high + 60 }, { x: from * 130, y: high - 10 }, { x: from * -130, y: high - 10 }, { x: from * -(SIDE + 60), y: high + 40 }, (t - starts) / lasts),
+      })).filter(({ x }) => Math.abs(x) < SIDE + 59),
+    };
+  }
 }
