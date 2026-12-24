@@ -1,13 +1,38 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tsconfigPaths from 'vite-tsconfig-paths';
+
+/** Tells the service worker, once everything else is written, which files make up this release and what each must contain. */
+function listRelease(): Plugin {
+  return {
+    name: 'list-release', apply: 'build',
+    writeBundle({ dir = 'dist' }) {
+      const hash = (text: Buffer | string): Buffer => createHash('sha256').update(text).digest(), worker = join(dir, 'sw.js');
+      const files = Object.fromEntries(readdirSync(dir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name)).filter((path) => path !== worker).sort()
+        .map((path) => [relative(dir, path).split(sep).join('/'), `sha256-${hash(readFileSync(path)).toString('base64')}`]));
+      const release = { version: hash(JSON.stringify(files)).toString('hex').slice(0, 12), files };
+      writeFileSync(worker, readFileSync(worker, 'utf8').replace('__RELEASE__', () => JSON.stringify(release)));
+    },
+  };
+}
 
 export default defineConfig({
   // Relative, so that one build runs from a GitHub Pages folder, a local preview and an app's own files alike.
   base: './',
-  plugins: [react(), tsconfigPaths()],
-  build: { assetsInlineLimit: 0, chunkSizeWarningLimit: 700 },
+  plugins: [react(), tsconfigPaths(), listRelease()],
+  build: {
+    assetsInlineLimit: 0, chunkSizeWarningLimit: 700,
+    rollupOptions: {
+      input: { index: 'index.html', sw: 'src/offline/worker.ts' },
+      // A worker rules over the folder it is in, and is looked up by a name that never changes.
+      output: { entryFileNames: ({ name }) => (name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js') },
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,

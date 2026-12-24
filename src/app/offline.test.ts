@@ -1,0 +1,90 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Offline } from './offline';
+
+class Worker extends EventTarget { state = 'installing'; postMessage = vi.fn(); become(state: string): void { this.state = state; this.dispatchEvent(new Event('statechange')); } }
+class Registration extends EventTarget {
+  active: Worker | null = null; waiting: Worker | null = null; installing: Worker | null = null;
+  update = vi.fn(() => Promise.resolve());
+  /** A new worker is found, and has fetched everything. */
+  arrive(): Worker {
+    const worker = this.installing = new Worker();
+    this.dispatchEvent(new Event('updatefound'));
+    if (this.active === null) this.active = worker; else this.waiting = worker;
+    worker.become('installed');
+    return worker;
+  }
+}
+let registration: Registration, register: ReturnType<typeof vi.fn>;
+beforeEach(() => {
+  registration = new Registration();
+  register = vi.fn(() => Promise.resolve(registration));
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: Object.assign(new EventTarget(), { register }) });
+});
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); Reflect.deleteProperty(navigator, 'serviceWorker'); });
+
+it('asks for the worker once', async () => {
+  const offline = new Offline();
+  await offline.start();
+  await offline.start();
+  expect(register).toHaveBeenCalledOnce();
+});
+it('does without one where there is none, where it is forbidden, and in a wrapped app', async () => {
+  vi.stubGlobal('Capacitor', {});
+  await new Offline().start();
+  expect(register).not.toHaveBeenCalled();
+  Reflect.deleteProperty(window, 'Capacitor');
+  register.mockRejectedValue(new Error('Not in a private window'));
+  await expect(new Offline().start()).resolves.toBeUndefined();
+  Reflect.deleteProperty(navigator, 'serviceWorker');
+  await expect(new Offline().start()).resolves.toBeUndefined();
+});
+it('tries again when the net comes back before everything had arrived', async () => {
+  await new Offline().start();
+  window.dispatchEvent(new Event('online'));
+  expect(register).toHaveBeenCalledTimes(2);
+  registration.arrive();
+  window.dispatchEvent(new Event('online'));
+  expect(register).toHaveBeenCalledTimes(2);
+});
+
+describe('a new version', () => {
+  it('is not what the first one is', async () => {
+    const offline = new Offline();
+    await offline.start();
+    registration.arrive();
+    expect(offline.ready).toBe(false);
+  });
+  it('is told of once it is all there, and waits until the player says so', async () => {
+    const offline = new Offline(), told = vi.fn();
+    registration.arrive();
+    await offline.start();
+    offline.watch(told);
+    const worker = registration.arrive();
+    expect(offline.ready).toBe(true);
+    expect(told).toHaveBeenCalledOnce();
+    expect(worker.postMessage).not.toHaveBeenCalled();
+    offline.takeOver();
+    expect(worker.postMessage).toHaveBeenCalledWith('take over');
+  });
+  it('is told of when it was already waiting', async () => {
+    registration.arrive();
+    registration.arrive();
+    const offline = new Offline();
+    await offline.start();
+    expect(offline.ready).toBe(true);
+  });
+  it('is looked for at every start and when the game is taken up again after hours, and not each time', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    registration.arrive();
+    await new Offline().start();
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(registration.update).toHaveBeenCalledOnce();
+    vi.setSystemTime(Date.now() + 2 * 3_600_000);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(registration.update).toHaveBeenCalledTimes(2);
+    vi.restoreAllMocks();
+  });
+});

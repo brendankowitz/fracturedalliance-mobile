@@ -20,6 +20,18 @@
         if (root && root.firstChild) return;
         if (document.readyState !== 'loading') show(); else addEventListener('DOMContentLoaded', show);
       }, true);
+      // Drops what this phone has kept of the game, in case that is what does not work. The browser's own copy of this page goes too, but not the save.
+      function drop(then) {
+        var mine = 'fractured-alliance ' + new URL('./', location.href).pathname + ' ';
+        if (!navigator.serviceWorker || !navigator.onLine) { then(); return; }
+        Promise.all([
+          navigator.serviceWorker.getRegistration().then(function (worker) { return worker && worker.unregister(); }),
+          caches.keys().then(function (names) { return Promise.all(names.map(function (name) { return name.indexOf(mine) === 0 && caches.delete(name); })); })
+        ]).then(function () { return fetch('./', { cache: 'reload' }); }).then(then, then);
+      }
+      function again() { drop(function () { location.reload(); }); }
+      // A link that somebody whose game no longer starts can be sent. The worker lets it through to the net.
+      if (location.search === '?fresh') drop(function () { location.replace('./'); });
       function show() { document.getElementById('entry-failed').hidden = false; }
     </script>
   </head>
@@ -29,7 +41,7 @@
       <div style="position: fixed; inset: 0; padding: 24px; display: flex; flex-direction: column; justify-content: center; gap: 12px; font-family: system-ui, sans-serif; background: #05060d; color: #f4ead2">
         <h2 style="margin: 0; font-size: 28px">Could not load.</h2>
         <p style="margin: 0">Try again, and the game picks up from your last save.</p>
-        <button type="button" onclick="location.reload()" style="height: 54px; border: 0; border-radius: 10px; font: 700 17px system-ui, sans-serif; background: #e79a36; color: #1d0f04">Try again</button>
+        <button type="button" onclick="again()" style="height: 54px; border: 0; border-radius: 10px; font: 700 17px system-ui, sans-serif; background: #e79a36; color: #1d0f04">Try again</button>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
