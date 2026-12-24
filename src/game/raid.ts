@@ -10,7 +10,7 @@ import { scramble } from './fleet';
 import { HULLS, newShip, newWarship, type Hull } from './hulls';
 import { sendOff } from './journeys';
 import { missesUs } from './move';
-import { APART_DAYS, makeWay } from './relations';
+import { APART_DAYS, isSpared, makeWay } from './relations';
 import { createRng } from './rng';
 import { STANDARD } from './rules';
 import { walled } from './sides';
@@ -290,10 +290,10 @@ export function muzzle(turret: Building, left: boolean): Point {
   };
 }
 
-/** Whatever a turret of this rock may shoot at: enemy ships, and missiles on their way down. */
-export const targetsOver = (colony: Colony): (Point & { readonly id: number; readonly high: number; readonly hp: number; readonly warhead?: Warhead })[] => [
-  ...colony.ships.filter((s) => isEnemy(colony, s)).map(({ id, x, y, hp }) => ({ id, x, y, hp, high: ALTITUDE })),
-  ...colony.missiles.filter((m) => isEnemy(colony, m) && m.age > 0),
+/** Whatever `side` may shoot at here: enemy ships, and missiles on their way down. Turrets shoot for the owner of the rock, and only the player ever marks anything. */
+export const targetsOver = (colony: Colony, side: Side = colony.owner): (Point & { readonly id: number; readonly high: number; readonly hp: number; readonly side: Side; readonly warhead?: Warhead })[] => [
+  ...colony.ships.filter((s) => s.side !== side && s.mode !== 'dying').map(({ id, x, y, hp, side: of }) => ({ id, x, y, hp, side: of, high: ALTITUDE })),
+  ...colony.missiles.filter((m) => m.side !== side && m.age > 0),
 ];
 
 const overhead = (thing: Point & { readonly high: number }): boolean => { const { x, y } = inPicture(thing, thing.high); return Math.abs(x) < SKY.across && y > -SKY.up; };
@@ -313,7 +313,8 @@ function runTurret(state: GameState, colony: Colony, turret: Building, stats: Tu
   const here = ground(turret.cell);
   // Whatever the rounds in the air will finish is left to them.
   const coming = (id: number): number => colony.shots.reduce((sum, shot) => sum + (shot.kind === 'turret' && shot.target === id ? shot.damage : 0), 0);
-  const near = targetsOver(colony).filter(overhead).sort((a, b) => distance(a, here) - distance(b, here)), left = near.filter((s) => coming(s.id) < s.hp);
+  // Whoever spares us still shoots at anybody else. Under a truce our ships are here for the gunship alone. A missile is an attack, and so are ships that came with something for the ground before it was signed.
+  const spared = isSpared(state, colony.owner) && !colony.ships.some(({ side, volleys }) => side === 'us' && volleys > 0), near = targetsOver(colony).filter((s) => overhead(s) && (!spared || 'warhead' in s || s.side !== 'us')).sort((a, b) => distance(a, here) - distance(b, here)), left = near.filter((s) => coming(s.id) < s.hp);
   const target = left.find((s) => s.id === colony.focus) ?? left.find((s) => 'warhead' in s && s.warhead === 'decoy') ?? left[0];
   if (target === undefined) return;
   const off = turnBetween(turret.aim, headingTo(inPicture(here, BARREL.high), inPicture(target, target.high)));

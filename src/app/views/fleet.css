@@ -19,7 +19,7 @@
 .plan { position: relative; width: 100%; height: 100%; min-height: 0; container-type: size; }
 .hull { position: absolute; inset: 0; margin: auto; aspect-ratio: var(--wide); height: 100%; transition: filter .15s; }
 .hull > img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 10px 16px rgba(0, 0, 0, .6)); }
-.over .hull { filter: brightness(1.25) drop-shadow(0 0 14px rgba(125, 240, 210, .6)); }
+.plan.aimed .hull { filter: brightness(1.25) drop-shadow(0 0 14px rgba(125, 240, 210, .6)); }
 /* A line runs from each part to where it is bolted on: --in is how far that is from the middle, as a share of the picture's height. */
 .mount { --edge: max(4px, calc(50% - 176px)); position: absolute; height: 0; color: #7df0d2; }
 .mount.left { left: var(--edge); right: calc(50% + var(--in) * 100cqh); } .mount.right { right: var(--edge); left: calc(50% + var(--in) * 100cqh); }

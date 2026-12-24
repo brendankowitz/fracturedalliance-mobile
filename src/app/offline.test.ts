@@ -106,6 +106,14 @@ describe('a new version', () => {
     expect(again).toHaveBeenCalledExactlyOnceWith(false);
     expect(offline.leaving).toBe(true);
   });
+  it('is told of when it was already on its way', async () => {
+    registration.arrive();
+    const worker = registration.installing = new Worker('two'), offline = new Offline();
+    await offline.start();
+    registration.waiting = worker;
+    worker.become('installed');
+    await vi.waitFor(() => { expect(offline.ready).toBe(true); });
+  });
   it('is told of when it was already waiting', async () => {
     registration.arrive();
     registration.arrive();

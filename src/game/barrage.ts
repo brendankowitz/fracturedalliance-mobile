@@ -204,6 +204,11 @@ export function grounded(state: GameState, rock: number): string | null {
   return greatShield(state, rock) === Infinity ? 'Nothing gets in until they fire' : null;
 }
 
+/** A silo that is lost takes its warheads with it. */
+export function loseStock(state: GameState): void {
+  for (const kind of WARHEADS) while (loadedNow(state) > siloRoom(state) && state.barrage.stock[kind] > 0) state.barrage.stock[kind] -= 1;
+}
+
 function apply(state: GameState, command: Command, events: GameEvent[]): boolean {
   const { barrage } = state;
   if (command.type === 'loadSilo') {
@@ -366,8 +371,7 @@ export const barrage: System = {
       if (colony !== undefined) arrive(state, colony, side, id, load.shots);
     }
     for (const colony of state.rocks) fly(state, colony, events);
-    // A silo that is lost takes its warheads with it.
-    for (const kind of WARHEADS) while (loadedNow(state) > siloRoom(state) && state.barrage.stock[kind] > 0) state.barrage.stock[kind] -= 1;
+    loseStock(state);
     tally(state, events);
     burn(state, events);
     answer(state, events);

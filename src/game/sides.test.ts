@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { grounded, siloRoom } from './barrage';
 import { CELLS } from './board';
 import { fits, lacking } from './colony';
+import { newWarship } from './hulls';
 import { BUILD_TICKS, DAY } from './content';
 import { stuck } from './fleet';
 import { newGame } from './newGame';
@@ -22,6 +23,33 @@ const war = (ally: Party | 'nobody' | null, loan: Loan = 'ships', seed = 3): Gam
   return state;
 };
 const pass = (state: GameState, days: number, each: (state: GameState) => void = () => undefined): void => { for (let n = 0; n < days * DAY && state.result === null; n += 1) { step(state); each(state); } };
+
+describe('The rock of whoever we stand with', () => {
+  it.each([['grund', true], ['hollum', false]] as const)('turns a fleet round that set out for the Elder before we stood with %s: %s', (ally, turned) => {
+    const state = war(null), home = homeOf(state, 'grund');
+    if (home === undefined) throw new Error('Nobody home');
+    state.fleet.ships.push({ id: 901, name: 'Early', hull: 'fighter', parts: ['gun', 'gun'], whole: 1, at: 0, ready: 0, stays: false, flown: false });
+    apply(state, { type: 'sendFleet', from: 0, to: home.rock });
+    apply(state, { type: 'side', ally });
+    let round = false;
+    for (let n = 0; n < 60 * DAY && !round && home.ships.length === 0; n += 1) round = step(state).some(({ type }) => type === 'fleetTurned');
+    expect(round).toBe(turned);
+    expect(home.ships.length > 0).toBe(!turned);
+  });
+  it('has turrets that leave us alone, and still shoot at anybody else who comes there to fight', () => {
+    const state = war('grund'), home = homeOf(state, 'grund');
+    if (home === undefined) throw new Error('Nobody home');
+    home.buildings.push({ ...newBuilding(900, 'turret', cells.find((cell) => fits(state, home, 'turret', cell)) ?? 0, BUILD_TICKS), on: true });
+    const [ours, other] = (['us', 'hollum'] as const).map((side, n) => newWarship(state, side, 'raider', { x: n * 90 - 45, y: -60, heading: 0 }, { hp: 999 })), hit = new Set<number>();
+    if (ours === undefined || other === undefined) throw new Error('No ships');
+    home.ships.push(ours, other);
+    for (let n = 0; n < DAY; n += 1) {
+      step(state);
+      for (const { side, kind, target } of home.shots) if (side === 'grund' && kind === 'turret') hit.add(target);
+    }
+    expect([...hit]).toEqual([other.id]);
+  });
+});
 
 describe('Whom we stand with', () => {
   it('is decided once, and only where two are at war over us', () => {

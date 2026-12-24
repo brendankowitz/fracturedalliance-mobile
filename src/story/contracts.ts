@@ -230,7 +230,7 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
         id: '6-choose', who: 'marlow', when: 'As soon as Odo\'s call is answered', lines: ['Both lines are flashing, captain. It is rather festive.', 'Pick one, and break the other\'s command by day 150. Or make them like you, both of them, if you can stand it.'],
         replies: [
           { text: 'Stand with the Elder', likely: 'Costs 1 trust with Odo. The Elder lends us what we have not used yet. Odo will be against us at Tribunal.', deed: 'side-elder', effects: [{ trust: { who: 'hollum', n: -1 } }] },
-          { text: 'Stand with Odo', likely: 'Costs 1 trust with the Elder. Odo lends us what we have not used yet. The Elder will be against us at Tribunal.', deed: 'side-odo', effects: [{ trust: { who: 'grund', n: -1 } }] },
+          { text: 'Stand with Odo', likely: 'Costs 1 trust with the Elder, whose rock is hard to take with ships. Odo lends us what we lack. The Elder will be against us at Tribunal.', deed: 'side-odo', effects: [{ trust: { who: 'grund', n: -1 } }] },
           { text: 'Neither. Make peace', likely: 'The hard way. It needs trust 4 with both by day 150, and what we give to one costs trust with the other.', deed: 'side-nobody', effects: [] },
         ],
       },

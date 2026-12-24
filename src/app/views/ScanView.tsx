@@ -4,7 +4,7 @@ import { firesOn } from '@game/barrage';
 import { courtRock, guardsRecord, isLast } from '@game/court';
 import { beltRock, daysTo, homes, isWreck, lateFee, minesBetween, moveTrip, scoutTrip, settleTrip, type BeltCommand, type Trip } from '@game/belt';
 import { supply } from '@game/colony';
-import { canVisit, homeOf, MOST_TRUST, raidsBy, truceLeft } from '@game/relations';
+import { canVisit, homeOf, isSpared, MOST_TRUST, raidsBy, truceLeft } from '@game/relations';
 import { DAY, ORE, ORES } from '@game/content';
 import { breaksTruce, fleetDays, hasDock, isHome, sailors, stuck, type FleetCommand } from '@game/fleet';
 import { FREIGHTER, flightOf, freightTrip, resale, waitsFor, type Cargo, type Route } from '@game/freight';
@@ -44,6 +44,7 @@ function waits(state: GameState, to: number, owner: Owner, known: boolean): stri
   const { contempt } = state.fleet, count = colonyAt(state, to)?.buildings.filter(({ kind }) => kind === 'turret').length ?? 0, turrets = count === 0 ? 'no turrets' : count === 1 ? '1 turret' : `${count} turrets`;
   if (contempt === null || contempt.lair !== to || contempt.hp <= 0) return known ? `${lives(state, owner)} It has ${turrets}${walls === 0 ? '' : `, and ${walls} walls round the command`}.` : lives(state, owner);
   if (!isHome(state, to)) return known ? `The gunship is out. It left ${turrets}.` : 'The gunship is out hunting.';
+  if (known && count > 0 && isSpared(state, owner)) return 'The gunship is here. Their turrets hold fire.';
   return known ? `The gunship is here, behind ${turrets}.` : 'The gunship sleeps here.';
 }
 
@@ -291,7 +292,7 @@ function Theirs({ session, rock, owner }: { readonly session: Session; readonly 
   // With a fleet and engines there are five buttons, and only a word fits on each.
   const short = engines && fleet !== null;
   return (
-    <Card tall={asked === 'ram' || ally || (comms && lacks !== null)} look={mapArt(spot)} title={spot.name} actions={
+    <Card tall={asked === 'ram' || (comms && lacks !== null)} look={mapArt(spot)} title={spot.name} actions={
       <>
         <Close session={session} />
         {known && <button type="button" className="go dim" onClick={() => { session.visit(rock); }}>{short ? 'Look' : 'Have a look'}</button>}
