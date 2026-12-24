@@ -156,7 +156,7 @@ export const RUN_UP = 24;
 export function runLacks(state: GameState, target: number): string | null {
   const need = burnsADay(state), left = hauler(state);
   return enginesOf(state.rocks[0]).length === 0 ? 'Needs a working engine' : state.burn.flight !== null ? 'We are under way' : underAttack(state.rocks[0]) ? 'Not with raiders overhead'
-    : left.docked ? 'Not while the hauler is tied up here' : daysTo(state, 0, target, 1) > RUN_UP ? 'Too far away. Move the rock beside them first'
+    : left.docked ? 'Not while the hauler is tied up here' : daysTo(state, 0, target, 1) > RUN_UP ? 'Too far away to ram: move the rock beside them first'
     : state.rocks[0].stores.ember < need ? `Needs ${need} ember` : null;
 }
 /** What is likely to be left of us, from no overburn at all to all of it, and whether their command centre can go. Whatever they hit on the way comes off that. */
@@ -175,7 +175,7 @@ export function beginRun(state: GameState, target: number, events: GameEvent[]):
   const colony = colonyAt(state, target), engines = enginesOf(state.rocks[0]).length;
   if (state.burn.run !== null || colony === undefined || colony.owner === 'us') return;
   state.burn.run = {
-    target, far: WAY.long, speed: topSpeed(state, engines, false) * 0.4, x: 0, aim: 0, overburn: false, says: 'holds', doubt: 0, lost: null, phase: 'flying', age: 0, since: 0, threats: [], kept: null,
+    target, far: WAY.long, speed: topSpeed(state, engines, false) * 0.8, x: 0, aim: 0, overburn: false, says: 'holds', doubt: 0, lost: null, phase: 'flying', age: 0, since: 0, threats: [], kept: null,
   };
   provoke(state, colony.owner, events);
   events.push({ type: 'ramBegan' });

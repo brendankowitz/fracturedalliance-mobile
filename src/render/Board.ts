@@ -24,6 +24,8 @@ export type Tapped = { readonly type: 'cell'; readonly cell: number } | { readon
 const WIDE = 390;
 /** What must stay in sight above the middle of the rock, for the hauler, and below it, for the nearest cell. */
 const OVERHEAD = 246, BELOW = 118;
+/** How far the rock moves up while it flies, when no hauler comes: then the fire under it can be seen. */
+const LIFT = 80;
 
 /** Ships whose engines burn orange. */
 const WARM: readonly Turning[] = ['raider', 'gunship', 'odo', 'contempt'];
@@ -101,6 +103,10 @@ export class Board implements Scene<Look> {
   #shake = 0;
   readonly #still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   #middle = 0;
+  /** From 0 to 1 as the rock gets under way. */
+  #away = 0;
+  /** Dust that falls behind while we fly. */
+  readonly #dust = new Graphics();
 
   constructor(app: Application, art: Art) {
     this.#app = app;
@@ -115,7 +121,7 @@ export class Board implements Scene<Look> {
     this.#rounds.blendMode = this.#beam.blendMode = 'add';
     this.#rock = place(new Sprite(art.still('home')), 'home');
     this.#world.addChild(this.#rock, this.#bells.view, this.#craters, this.#tiles, this.#beam, this.#things, this.#shadows, this.#hauler.view, this.#air, this.#visitor.view, this.#rounds, this.#effects.view);
-    app.stage.addChild(this.#sky, this.#world);
+    app.stage.addChild(this.#sky, this.#dust, this.#world);
     this.resize(0, 0);
   }
 
@@ -200,7 +206,19 @@ export class Board implements Scene<Look> {
     this.#shoot(colony, part);
     this.#effects.update(dt);
     this.#shake = Math.max(0, this.#shake - dt * 3);
-    this.#world.y = this.#middle + Math.sin(this.#time * 60) * (this.#still ? 0 : this.#shake * 4);
+    this.#drift(rock === 0 && state.burn.flight !== null, dt);
+    this.#world.y = this.#middle - LIFT * this.#away * this.#world.scale.y + Math.sin(this.#time * 60) * (this.#still ? 0 : this.#shake * 4);
+  }
+
+  #drift(flying: boolean, dt: number): void {
+    this.#away = this.#still ? Number(flying) : this.#away + (Number(flying) - this.#away) * (1 - Math.exp(-dt * 1.6));
+    this.#dust.clear();
+    if (this.#still || this.#away < 0.02) return;
+    const { width, height } = this.#app.screen;
+    for (let n = 0; n < 22; n += 1) {
+      const near = 0.4 + ((n * 37) % 10) / 16, x = ((n * 0.6180339) % 1) * width, y = (((n * 0.377 + this.#time * 0.16 * near) % 1) * 1.1 - 0.05) * height;
+      this.#dust.moveTo(x, y).lineTo(x, y - 26 * near * this.#away).stroke({ color: 0xcfe0ff, width: 1.4 * near, alpha: 0.5 * near * this.#away, cap: 'round' });
+    }
   }
 
   #layRock(state: GameState, colony: Colony): void {
@@ -318,7 +336,7 @@ export class Board implements Scene<Look> {
       seam.height = size.height * (worked ? 0.55 : 1.02);
     }
     this.#bells.view.visible = colony.rock === 0;
-    for (const p of this.#bells.burn(firesOf(colony, 0), dt)) if (Math.random() < dt * 3) this.#effects.puff(p.x, p.y - 10, 34, 1.6);
+    for (const p of this.#bells.burn(firesOf(colony, state.burn.flight === null ? 0 : 1), dt)) if (Math.random() < dt * 3) this.#effects.puff(p.x, p.y - 10, 34, 1.6);
     for (const b of colony.buildings) {
       let stood = this.#stood.get(b.id);
       if (stood === undefined) { stood = this.#raise(b); this.#stood.set(b.id, stood); }
@@ -345,6 +363,12 @@ export class Board implements Scene<Look> {
         stood.head.texture = this.#art.turning('turret')[frameFor(b.aim)] ?? stood.head.texture;
         stood.head.tint = stood.body.tint;
         stood.head.position.set(-Math.cos(b.aim) * 3.5 * stood.recoil, -Math.sin(b.aim) * 3.5 * FLAT * stood.recoil);
+      }
+      // An engine that burns glows from inside, and steams. One that waits only has its lamp.
+      if (b.kind === 'engine' && b.on && !b.hurt && state.burn.flight !== null) {
+        const p = this.#top(b.cell);
+        if (Math.random() < dt * 9) this.#effects.flash(p.x, p.y - 8, 62, 0xff8a30, 0.4);
+        if (!this.#still && Math.random() < dt * 2.2) this.#effects.puff(p.x + 4, p.y - 20, 22, 1.7);
       }
       if (b.kind === 'shield' && b.on && b.restUntil <= state.tick && Math.random() < dt * 1.6) { const p = this.#top(b.cell); this.#effects.flash(p.x, p.y - 14, 34, 0x59d8ff, 0.5); }
       // The tower stands still. Only the point of the drill is busy.
@@ -425,6 +449,6 @@ export class Board implements Scene<Look> {
 
   destroy(): void {
     this.#shards?.destroy();
-    for (const view of [this.#sky, this.#world]) { this.#app.stage.removeChild(view); view.destroy({ children: true }); }
+    for (const view of [this.#sky, this.#dust, this.#world]) { this.#app.stage.removeChild(view); view.destroy({ children: true }); }
   }
 }

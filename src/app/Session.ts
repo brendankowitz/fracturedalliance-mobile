@@ -25,7 +25,7 @@ export class Session {
   /** The rock on the screen. Anvil is 0. */
   rock = 0;
   /** What the player is holding over each scene. */
-  readonly looks: Looks = { board: { kind: null, cell: null }, map: { rock: null, from: null, pull: null }, barrage: null, burn: null };
+  readonly looks: Looks = { board: { kind: null, cell: null }, map: { rock: null, from: null, pull: null, spot: null }, barrage: null, burn: null };
   call: Call | null = null;
   note = '';
   version = 0;
@@ -122,6 +122,6 @@ export class Session {
   }
   /** Goes to look at a rock that somebody lives on. */
   visit(rock: number): void { this.rock = rock; this.view = 'rock'; this.#putDown(); }
-  #putDown(): void { this.looks.board = { kind: null, cell: null }; this.looks.map = { rock: null, from: null, pull: null }; this.changed(); }
+  #putDown(): void { this.looks.board = { kind: null, cell: null }; this.looks.map = { rock: null, from: null, pull: null, spot: null }; this.changed(); }
   setMenu(open: boolean): void { this.menu = open; this.changed(); }
 }

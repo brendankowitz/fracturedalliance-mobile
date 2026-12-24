@@ -31,9 +31,9 @@ export type MoveEvent =
   | { readonly type: 'crushed'; readonly at: Point };
 
 /** Steps of the map a day with none, one, two and three engines. */
-const PACE = [0, 3, 5, 6.5] as const;
+const PACE = [0, 4, 6.5, 8.5] as const;
 /** How far beside a rock we lie, how near we may come to any other, and how close to the edge of the map. */
-const BESIDE = 13, ROOM = 11, EDGE = 7;
+const BESIDE = 18, ROOM = 15, EDGE = 7;
 /** A raid flies to where Anvil lay when it set off. If Anvil is further from there than Late Fee flies in a day, it finds nobody. */
 export const MISSES = 14;
 
@@ -101,6 +101,12 @@ export const aimOf = (state: GameState, journey: number): Point | undefined => s
 export function missesUs(state: GameState, journey: number): boolean {
   const aim = aimOf(state, journey), [anvil] = state.belt.map;
   return aim !== undefined && anvil !== undefined && distance(aim, anvil) > MISSES;
+}
+/** Ticks until a raid that we could still fly away from, or null. */
+export function canDodge(state: GameState): number | null {
+  const raid = raidOnUs(state), left = raid === undefined ? 0 : raid.due - state.tick, a = burnsADay(state);
+  if (raid === undefined || state.burn.flight !== null || missesUs(state, raid.id) || hauler(state).docked) return null;
+  return paceOf(state) * left > MISSES && state.rocks[0].stores.ember >= a * Math.ceil(MISSES / (paceOf(state) * DAY)) ? left : null;
 }
 /** Ticks until we lie still again, as things are. */
 export function flightLeft(state: GameState): number {

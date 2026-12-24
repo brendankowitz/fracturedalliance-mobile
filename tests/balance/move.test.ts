@@ -39,7 +39,7 @@ describe('flying Anvil across the map', () => {
       expect(Math.ceil((state.tick - start) / DAY)).toBe(plan.days);
       expect(state.rocks[0].stores.ember).toBe(60 - plan.ember);
       expect(distance(anvilOf(state), plan.at)).toBeLessThan(0.1);
-      expect(daysTo(state, 0, to, 8)).toBeLessThan(Math.min(2, before));
+      expect(daysTo(state, 0, to, 8)).toBeLessThan(Math.min(2.5, before));
     }
   });
   it('is faster with more engines, and a quarter faster for the racer', () => {

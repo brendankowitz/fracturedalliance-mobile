@@ -19,7 +19,7 @@ function live(state: GameState, id: number): void {
 function pull(session: Session, from: number, to: number): void {
   for (const phase of ['move', 'drop'] as const) scanView.drag?.(session, { rockAt: ({ x }: { x: number }) => x } as unknown as BeltMap, { from: { x: from, y: 0 }, to: { x: to, y: 0 }, held: from, phase });
 }
-function panel(session: Session, rock: number, from: number | null = null): ReturnType<typeof render> { session.looks.map = { rock, from, pull: null }; return render(<scanView.Panel session={session} />); }
+function panel(session: Session, rock: number, from: number | null = null): ReturnType<typeof render> { session.looks.map = { rock, from, pull: null, spot: null }; return render(<scanView.Panel session={session} />); }
 
 it('does what its hint says: a line to a rock that we could settle asks about settling it', () => {
   for (const find of [true, false]) {

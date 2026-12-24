@@ -1,8 +1,26 @@
+import { canDodge, flightLeft } from '@game/move';
+import { DAY } from '@game/content';
+import { nameOf } from './belt';
 import type { Tells } from './tells';
+import { days } from './words';
 
 export const burnTells: Tells = {
+  notes: {
+    underWay: () => 'Engines burning. Hold on to your cups.',
+    'arrived there': ({ beside }, state) => (beside === null ? 'Here we are. It is very quiet.' : `Here we are, beside ${nameOf(state, beside)}.`),
+    halted: () => 'Engines off. We lie still again.',
+    ranDry: () => 'The ember has run out. We stay where we are.',
+    missedUs: () => 'The raiders found nobody, and went home cross.',
+    crushed: () => 'We flew into some old mines. The rock did not notice.',
+  },
   cues: {
     ramBegan: { name: 'dock', pitch: -7 }, roar: { name: 'roar' }, overRoar: { name: 'roar', pitch: 6, strength: 1.7 }, engineBroke: { name: 'cough' }, veered: { name: 'dock', pitch: 4 },
     ramShot: { name: 'gun', strength: 0.6 }, ramDown: { name: 'boom', pitch: 5, strength: 0.7 }, ramMissed: { name: 'whoosh' }, rammed: { name: 'impact' },
+    underWay: { name: 'roar', strength: 1.3 }, 'arrived there': { name: 'built', pitch: -5 }, halted: { name: 'dock', pitch: -5 }, ranDry: { name: 'cough', strength: 0.6 }, missedUs: { name: 'whoosh', strength: 1.4 }, crushed: { name: 'boom', pitch: 3 },
   },
+  urgent(state) {
+    const raid = canDodge(state);
+    return raid === null ? null : `Raid in ${days(raid)}. Move the rock before they arrive, and they will miss.`;
+  },
+  calm: (state) => (state.burn.flight === null ? null : `Under way. ${days(Math.max(DAY, flightLeft(state)))} to go.`),
 };
