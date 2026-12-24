@@ -70,6 +70,14 @@ export function hauler(state: GameState): HaulerClock {
   for (const left = flightLeft(state); next <= left;) next = next < due ? due : next + every;
   return { ...clock, docked: false, ticks: next, sinceLeft: clock.docked || passed ? Infinity : clock.sinceLeft };
 }
+/** Ticks until the next hauler docks. `not` is a visit that does not count, even if it is broken off by a battle and goes on after it. */
+export function untilHauler(state: GameState, not: number | null): number {
+  if (not === null || haulerVisit(state) !== not) return hauler(state).ticks;
+  const every = state.rules.haulerEvery * DAY;
+  let next = every - sinceDue(state);
+  while (next <= flightLeft(state)) next += every;
+  return next;
+}
 /** Whether crates can be loaded from this rock now. */
 export const canLoad = (state: GameState, colony: Colony): boolean => colony === state.rocks[0] && hauler(state).docked;
 /** Whether Odo buys at any time. A captain can have him for a friend, until his command is broken. */

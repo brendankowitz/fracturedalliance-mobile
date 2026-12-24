@@ -2,6 +2,7 @@ import { beltRock } from '@game/belt';
 import { CELLS } from '@game/board';
 import { canBuild, fits, isComfortable, lacking, roomIn, supply, tightest } from '@game/colony';
 import { BUILDINGS, DAY, ORE, type Kind } from '@game/content';
+import { landsIn } from '@game/plans';
 import { at, colonyAt, type Colony, type GameState } from '@game/state';
 import { canBorrow, hauler } from '@game/trade';
 import type { Tells } from './tells';
@@ -18,12 +19,13 @@ export const colonyTells: Tells = {
       const colony = colonyAt(state, event.rock), b = colony === undefined ? undefined : at(colony, event.cell);
       return b === undefined ? null : `${BUILDINGS[b.kind].name} is running.`;
     },
-    planned: ({ kind }) => `The plans are ours for the whole charter. ${kind === 'turret' ? 'Tap a pop gun to make it a twin.' : 'Put a catcher anywhere.'}`,
+    plansOrdered: ({ kind }, state) => `Ordered. The hauler brings the plans in ${days(landsIn(state, kind))}.`,
+    plansLanded: ({ kinds }) => `The ${kinds.map((kind) => BUILDINGS[kind].name.toLowerCase()).join(' and ')} plans are here.`,
     dry: () => 'A seam has run dry. Scrap the mine that stands on it.',
     salvaged: (event) => `${event.crates} ${event.crates === 1 ? 'crate' : 'crates'} of ${ORE[event.ore].name.toLowerCase()} saved from the wreck.`,
   },
   cues: {
-    placed: { name: 'place' }, planned: { name: 'built', pitch: 5 }, built: { name: 'built' }, repaired: { name: 'built', pitch: 3 }, scrapped: { name: 'place', pitch: -5 }, dug: { name: 'dig' },
+    placed: { name: 'place' }, plansOrdered: { name: 'sell', pitch: -4 }, plansLanded: { name: 'built', pitch: 5 }, built: { name: 'built' }, repaired: { name: 'built', pitch: 3 }, scrapped: { name: 'place', pitch: -5 }, dug: { name: 'dig' },
     alert: { name: 'siren', pitch: 2 }, powerCut: { name: 'powerCut' }, dry: { name: 'powerCut', pitch: 4 }, salvaged: { name: 'sell', pitch: -3 },
   },
   urgent(state, colony) {

@@ -1,20 +1,35 @@
-/** Plans for the better turrets. They are bought once, inside a contract, and kept for the rest of the charter. */
-import { list, one, shape } from './check';
+/** Plans for the better turrets. They are ordered once, inside a contract, come with a hauler, and are kept for the rest of the charter. */
+import { count, list, one, orNull, shape } from './check';
 import { costOf, powerOf, supply } from './colony';
 import type { Kind } from './content';
 import { at, colonyAt, contractOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
 import type { System } from './systems';
+import { hauler, haulerVisit, untilHauler } from './trade';
 import { PLANNED, plansCost } from './turrets';
 
-export interface PlansState { owned: readonly Kind[] }
+/** Plans that are paid for and on their way. A hauler that was tied up here when they were ordered knew nothing of them, so `after` is its visit. */
+export interface PlansOrder { readonly kind: Kind; readonly after: number | null }
+export interface PlansState { owned: readonly Kind[]; coming: readonly PlansOrder[] }
 export type PlansCommand =
   | { readonly type: 'buyPlans'; readonly kind: Kind }
   /** Makes a twin turret of a pop gun, on the same square. It does not shoot until that is done. */
   | { readonly type: 'upgrade'; readonly rock: number; readonly cell: number };
-export type PlansEvent = { readonly type: 'planned'; readonly kind: Kind };
+export type PlansEvent =
+  | { readonly type: 'plansOrdered'; readonly kind: Kind }
+  /** They have landed. */
+  | { readonly type: 'plansLanded'; readonly rock: 0; readonly kinds: readonly Kind[] };
 
-/** Whether the plans for a kind are for sale here, and still to be bought. */
-export const forSale = (state: GameState, kind: Kind): boolean => plansCost(kind) > 0 && contractOf(state).buildings.includes(kind) && !state.plans.owned.includes(kind);
+const orderOf = (state: GameState, kind: Kind): PlansOrder | undefined => state.plans.coming.find((order) => order.kind === kind);
+export const isComing = (state: GameState, kind: Kind): boolean => orderOf(state, kind) !== undefined;
+/** The visit that is too late for an order made now. */
+const tooLate = (state: GameState): number | null => (hauler(state).docked ? haulerVisit(state) : null);
+/** The ticks until the plans for a kind land, or until they would if they were ordered now. */
+export function landsIn(state: GameState, kind: Kind): number {
+  const order = orderOf(state, kind);
+  return untilHauler(state, order === undefined ? tooLate(state) : order.after);
+}
+/** Whether the plans for a kind are for sale here, and still to be ordered. */
+export const forSale = (state: GameState, kind: Kind): boolean => plansCost(kind) > 0 && contractOf(state).buildings.includes(kind) && !state.plans.owned.includes(kind) && !isComing(state, kind);
 
 const FROM = 'popgun', TO = 'turret';
 export const canUpgrade = (state: GameState, b: Building): boolean => b.kind === FROM && finished(b) && !b.hurt && contractOf(state).buildings.includes(TO) && state.plans.owned.includes(TO);
@@ -26,17 +41,18 @@ export function upgradeLacks(state: GameState, colony: Colony): string | null {
 }
 
 export const plans: System = {
-  slice: { name: 'plans', whole: shape<PlansState>({ owned: list(one(...PLANNED)) }) },
-  start(state) { state.plans = { owned: [] }; },
+  slice: { name: 'plans', whole: shape<PlansState>({ owned: list(one(...PLANNED)), coming: list(shape<PlansOrder>({ kind: one(...PLANNED), after: orNull(count) })) }) },
+  start(state) { state.plans = { owned: [], coming: [] }; },
   carryIn(state, carry) { state.plans.owned = carry.plans; },
-  carryOut: (state) => ({ plans: state.plans.owned }),
+  // What is still on its way when a contract ends is there when the next one begins.
+  carryOut: ({ plans: { owned, coming } }) => ({ plans: [...owned, ...coming.map(({ kind }) => kind)] }),
   apply(state, command, events) {
     if (command.type === 'buyPlans') {
       const { kind } = command, cost = plansCost(kind);
       if (state.result !== null || !forSale(state, kind) || state.credits < cost) return true;
       state.credits -= cost;
-      state.plans.owned = [...state.plans.owned, kind];
-      events.push({ type: 'planned', kind });
+      state.plans.coming = [...state.plans.coming, { kind, after: tooLate(state) }];
+      events.push({ type: 'plansOrdered', kind });
       return true;
     }
     if (command.type !== 'upgrade') return false;
@@ -49,5 +65,12 @@ export const plans: System = {
     events.push({ type: 'placed', rock, cell });
     return true;
   },
-  step: () => undefined,
+  step(state, events) {
+    const { owned, coming } = state.plans;
+    if (coming.length === 0 || !hauler(state).docked) return;
+    const visit = haulerVisit(state), here = coming.filter(({ after }) => after !== visit), kinds = here.map(({ kind }) => kind);
+    if (here.length === 0) return;
+    state.plans = { owned: [...owned, ...kinds], coming: coming.filter((order) => !here.includes(order)) };
+    events.push({ type: 'plansLanded', rock: 0, kinds });
+  },
 };

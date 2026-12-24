@@ -87,4 +87,4 @@ export interface System {
 }
 
 /** Relations come last, so that they see everything the others did to a rival in the same tick. */
-export const SYSTEMS: readonly System[] = [colony, plans, trade, belt, raid, orders, fleet, barrage, burn, finds, quick, crisis, relations];
+export const SYSTEMS: readonly System[] = [colony, trade, plans, belt, raid, orders, fleet, barrage, burn, finds, quick, crisis, relations];

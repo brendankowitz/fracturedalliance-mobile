@@ -34,7 +34,7 @@ function neededFirst(state: GameState, colony: Colony, kind: Kind): Kind | null 
   return power(more) ? 'solar' : more;
 }
 
-/** Somebody who has a pop gun and buys the plans for a kind from this day on, and then puts twins where the pop guns are. The others do without. */
+/** Somebody who has a pop gun and orders the plans for a kind from this day on, and then puts twins where the pop guns are. The others do without. */
 export function planner(from = 1, kind: 'turret' | 'catcher' = 'turret'): (state: GameState) => void {
   return (state) => {
     const [anvil] = state.rocks;
@@ -44,9 +44,11 @@ export function planner(from = 1, kind: 'turret' | 'catcher' = 'turret'): (state
   };
 }
 
-/** Without the plans, two pop guns do the work of a twin turret. */
+/** Without the plans, two pop guns do the work of a twin turret. Nothing does that of a catcher, so the next thing on the list goes first. */
 export function makeDo(state: GameState, queue: Kind[]): void {
   if (queue[0] === 'turret' && !hasPlans(state, 'turret') && contractOf(state).buildings.includes('popgun')) queue.splice(0, 1, 'popgun', 'popgun');
+  const [first, next] = queue;
+  if (first !== undefined && next !== undefined && !hasPlans(state, first)) queue.splice(0, 2, next, first);
 }
 
 export interface Played { readonly state: GameState; readonly day: number; readonly hits: number }

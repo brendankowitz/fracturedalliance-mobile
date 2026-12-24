@@ -5,7 +5,7 @@ import type { Point } from '@game/board';
 import { beltRock, homes } from '@game/belt';
 import { canBuild, costToBuild, daysLeft, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, oreUnder, refundOf, ruleOf, supply } from '@game/colony';
 import { BUILDINGS, DAY, DRILL, ORE, type Kind } from '@game/content';
-import { canUpgrade, upgradeCost, upgradeLacks } from '@game/plans';
+import { canUpgrade, isComing, landsIn, upgradeCost, upgradeLacks } from '@game/plans';
 import { canDeepen, drillCost } from '@game/quick';
 import { hasAgents } from '@game/relations';
 import { at, contractOf, finished, underAttack, type Building, type Colony, type GameState } from '@game/state';
@@ -99,7 +99,7 @@ function Standing({ session, building: b }: { readonly session: Session; readonl
     <section className="detail" aria-label={BUILDINGS[b.kind].name}>
       <img src={picture(b.kind)} alt="" />
       <div className="words"><h2>{BUILDINGS[b.kind].name}</h2><p>{describe(state, colony, b)}</p></div>
-      <div className={`actions ${twin ? 'snug' : ''}`}>
+      <div className={`actions ${twin || (b.kind === 'popgun' && isComing(state, 'turret')) ? 'snug' : ''}`}>
         <button type="button" className="go dim" onClick={() => { putDown(session); }}>Close</button>
         {b.kind !== 'command' && (
           <button type="button" className={`go ${sure === 'scrap' ? 'hot' : 'dim'}`} onClick={() => { ask('scrap', () => { session.send({ type: 'scrap', rock, cell: b.cell }); putDown(session); }); }}>
@@ -111,6 +111,7 @@ function Standing({ session, building: b }: { readonly session: Session; readonl
             {sure !== 'drill' ? 'Deep drill' : drill === 0 ? 'Drill here?' : `Pay ${drill}?`}<small>{sure === 'drill' ? 'For good' : `${drill === 0 ? 'Free' : drill}, +${DRILL.crates} a day`}</small>
           </button>
         )}
+        {b.kind === 'popgun' && isComing(state, 'turret') && <button type="button" className="go" data-testid="upgrade" disabled>Make it a twin turret<small>Plans in {days(landsIn(state, 'turret'))}</small></button>}
         {twin && (
           <button type="button" className={`go ${sure === 'upgrade' ? 'hot' : ''}`} data-testid="upgrade" disabled={trouble !== null} onClick={() => { ask('upgrade', () => { session.send({ type: 'upgrade', rock, cell: b.cell }); putDown(session); }); }}>
             {sure === 'upgrade' ? `Pay ${upgradeCost(state)}?` : 'Make it a twin turret'}<small>{trouble ?? (sure === 'upgrade' ? 'No shooting for a day' : `${upgradeCost(state)} cr`)}</small>
@@ -141,16 +142,17 @@ function Confirm({ session, kind, cell }: { readonly session: Session; readonly 
   );
 }
 
-/** The plans for a better turret, before the first one can go up. */
+/** The plans for a better turret, until they are here. */
 function Plans({ session, kind }: { readonly session: Session; readonly kind: Kind }): ReactElement {
-  const { state } = session, cost = plansCost(kind), short = cost - state.credits;
+  const { state } = session, cost = plansCost(kind), short = cost - state.credits, lands = `Lands in ${days(landsIn(state, kind))}`;
   return (
     <section className="detail" aria-label={`Plans for the ${BUILDINGS[kind].name.toLowerCase()}`}>
       <img src={picture(kind)} alt="" />
       <div className="words"><h2>{BUILDINGS[kind].name}</h2><p>{ruleOf(state, kind)}</p></div>
       <div className="actions">
-        <button type="button" className="go dim" onClick={() => { putDown(session); }}>Cancel</button>
-        <button type="button" className="go" data-testid="plans" disabled={short > 0} onClick={() => { session.send({ type: 'buyPlans', kind }); }}>Buy the plans, {cost}<small>{short > 0 ? `Short ${Math.ceil(short)} cr` : `Once, then ${costToBuild(state, kind)} each`}</small></button>
+        <button type="button" className="go dim" onClick={() => { putDown(session); }}>{isComing(state, kind) ? 'Close' : 'Cancel'}</button>
+        {isComing(state, kind) ? <button type="button" className="go" data-testid="plans" disabled>Plans ordered<small>{lands}</small></button>
+          : <button type="button" className="go" data-testid="plans" disabled={short > 0} onClick={() => { session.send({ type: 'buyPlans', kind }); }}>Order the plans, {cost}<small>{short > 0 ? `Short ${Math.ceil(short)} cr` : lands}</small></button>}
       </div>
     </section>
   );
@@ -219,6 +221,9 @@ function tray(state: GameState): readonly Kind[] {
   return goal.kind === 'barrage' ? ['silo', ...buildings.filter((kind) => kind !== 'silo')] : buildings;
 }
 
+/** What has just become possible lights up once, so it has to be on the screen. It is the same function every time, so that it runs once and never fights the player's thumb. */
+const intoSight = (card: HTMLElement | null): void => { card?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); };
+
 function RockPanel({ session }: { readonly session: Session }): ReactElement {
   const { state, colony } = session, look = session.looks.board, standing = look.cell === null ? undefined : at(colony, look.cell);
   if (colony.owner !== 'us') return <Visit session={session} />;
@@ -233,12 +238,12 @@ function RockPanel({ session }: { readonly session: Session }): ReactElement {
         </button>
       )}
       {tray(state).map((kind) => {
-        const def = BUILDINGS[kind], locked = !hasPlans(state, kind), without = locked ? (state.credits < plansCost(kind) ? '' : null) : lacking(state, colony, kind), wrong = look.cell !== null && !fits(state, colony, kind, look.cell);
+        const def = BUILDINGS[kind], locked = !hasPlans(state, kind), coming = locked && isComing(state, kind), without = locked ? (!coming && state.credits < plansCost(kind) ? '' : null) : lacking(state, colony, kind), wrong = look.cell !== null && !fits(state, colony, kind, look.cell);
         return (
-          <button type="button" key={kind} className={`card ${locked ? 'locked' : ''} ${look.kind === kind ? 'on' : ''} ${without !== null || wrong ? 'off' : ''}`} aria-pressed={look.kind === kind} onClick={() => { choose(session, kind); }}>
+          <button type="button" key={kind} className={`card ${locked ? 'locked' : ''} ${session.fresh.includes(kind) ? 'fresh' : ''} ${look.kind === kind ? 'on' : ''} ${without !== null || wrong ? 'off' : ''}`} aria-pressed={look.kind === kind} ref={session.fresh.includes(kind) ? intoSight : undefined} onAnimationEnd={() => { session.fresh = []; }} onClick={() => { choose(session, kind); }}>
             <img src={picture(kind)} alt="" draggable={false} />
             <b>{def.name}</b>
-            <span className={without === null ? 'amber' : 'red'}>{locked ? <>Buy the plans<br />{plansCost(kind)} cr</> : without ?? (costToBuild(state, kind) === 0 ? 'Free' : `${costToBuild(state, kind)} cr`)}</span>
+            <span className={without === null ? 'amber' : 'red'}>{coming ? <>Plans in<br />{days(landsIn(state, kind))}</> : locked ? <>Order plans<br />{plansCost(kind)} cr</> : without ?? (costToBuild(state, kind) === 0 ? 'Free' : `${costToBuild(state, kind)} cr`)}</span>
           </button>
         );
       })}

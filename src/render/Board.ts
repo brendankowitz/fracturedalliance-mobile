@@ -1,6 +1,6 @@
 /** Draws the rock and everything on and above it. It reads the game's state and never changes it. */
 import { Application, Container, Graphics, Sprite } from 'pixi.js';
-import { CELLS, CRATERS, FLAT, cellAt, ground, type Point } from '@game/board';
+import { CELLS, COMMAND_CELL, CRATERS, FLAT, cellAt, ground, type Point } from '@game/board';
 import { greatShield, type Warhead } from '@game/barrage';
 import { beltRock } from '@game/belt';
 import { effectHere, fits } from '@game/colony';
@@ -201,6 +201,11 @@ export class Board implements Scene<Look> {
           const from = this.#top(store?.cell ?? 14);
           const to = hauler(state).docked ? { x: DOCK.x - 14 + (state.shipped % 4) * 10, y: DOCK.y + 6 } : MOORING;
           this.#effects.crate(this.#art.still(seamArt(event.ore)), from, to);
+          break;
+        }
+        case 'plansLanded': {
+          const to = this.#top(COMMAND_CELL);
+          this.#art.later('icon-plans').then((crate) => { if (!this.#sky.destroyed) this.#effects.crate(crate, { x: DOCK.x, y: DOCK.y + 14 }, to, 2.2); }, () => undefined);
           break;
         }
         case 'boughtOre': case 'salvaged': {

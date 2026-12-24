@@ -119,15 +119,15 @@ export class Effects {
     });
   }
 
-  /** A crate on its way from the store up into the hold. */
-  crate(texture: Texture, from: { x: number; y: number }, to: { x: number; y: number }): void {
+  /** A crate on its way from the store up into the hold, or down from there in its own time. */
+  crate(texture: Texture, from: { x: number; y: number }, to: { x: number; y: number }, life = 0.62): void {
     const fly = (s: Sprite, p: number): void => {
       const q = p * p * (3 - 2 * p);
       s.position.set(from.x + (to.x - from.x) * q, from.y + (to.y - from.y) * q);
       s.alpha = p > 0.9 ? (1 - p) * 10 : 1;
     };
-    this.#add('light', this.#art.glow, { ...from, size: 40, tint: 0xffd98a, life: 0.62 }, fly);
-    this.#add('fire', texture, { ...from, size: 44, life: 0.62 }, (s, p) => { fly(s, p); s.width = s.height = 44 - 22 * p * p * (3 - 2 * p); });
+    this.#add('light', this.#art.glow, { ...from, size: 40, tint: 0xffd98a, life }, fly);
+    this.#add('fire', texture, { ...from, size: 44, life }, (s, p) => { fly(s, p); s.width = s.height = 44 - 22 * p * p * (3 - 2 * p); });
   }
 
   update(dt: number): void {

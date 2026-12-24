@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { beltRock, daysTo, drifted, SETTLERS } from '@game/belt';
 import { distance, type Point } from '@game/board';
 import { DAY } from '@game/content';
+import { landsIn } from '@game/plans';
 import { burnsADay, enginesOn, flightLeft, flightPlan, type FlightPlan } from '@game/move';
 import { forecast, ramCosts, runLacks } from '@game/ram';
 import { RIVALS } from '@game/relations';
@@ -36,6 +37,7 @@ function reach(state: GameState, { ends, flown }: FlightPlan, beside: number | n
 /** Everything that a flight costs and brings, before anything is burned. */
 export function MoveCard({ session, spot, back, gone }: { readonly session: Session; readonly spot: Point & { readonly beside: number | null }; readonly back: () => void; readonly gone: () => void }): ReactElement {
   const { state } = session, { asked, ask } = useSure<'fly'>(), plan = flightPlan(state, spot, spot.beside), { ember } = state.rocks[0].stores, short = plan.lasts < plan.days;
+  const late = plan.missed > 0 && state.plans.coming.some(({ kind }) => landsIn(state, kind) <= plan.flown);
   const cost = plan.ember === 0 ? 'no ember' : `${plan.ember} ember`, has = `we have ${ember}`;
   return (
     <Card tall look="icon-engine" title={spot.beside === null ? 'Move the rock here' : `Move beside ${nameOf(state, spot.beside)}`} actions={
@@ -49,8 +51,8 @@ export function MoveCard({ session, spot, back, gone }: { readonly session: Sess
       {plan.trouble !== null ? <p className="red">{plan.trouble}.</p> : [
         short ? <p key="cost" className="amber">Needs {cost}, {has}. After {days(plan.lasts * DAY)} of {plan.days} we stop on the way.</p> : <p key="cost"><b>{days(plan.days * DAY)}, {cost}</b>{plan.ember === 0 ? '.' : `, ${has}.`}</p>,
         <p key="reach">{reach(state, plan, spot.beside)}</p>,
-        plan.attack === null ? <p key="hauler" className={plan.missed > 0 ? 'amber' : ''}>{plan.missed > 0 ? `We miss ${haulers(plan.missed)}. The one after finds us.` : 'The hauler finds us, but cannot land while we burn.'}</p>
-          : <p key="raid" className={plan.attack.finds ? 'red' : 'green'}>{plan.attack.finds ? `Not far enough: the ${plan.attack.what} still ${plan.attack.what === 'missiles' ? 'find' : 'finds'} us.` : `The ${plan.attack.what} will find nobody.`}{plan.missed > 0 ? ` We miss ${haulers(plan.missed)}.` : ''}</p>,
+        plan.attack === null ? <p key="hauler" className={plan.missed > 0 ? 'amber' : ''}>{plan.missed > 0 ? (late ? `We miss ${haulers(plan.missed)}, and the plans. The one after brings them.` : `We miss ${haulers(plan.missed)}. The one after finds us.`) : 'The hauler finds us, but cannot land while we burn.'}</p>
+          : <p key="raid" className={plan.attack.finds ? 'red' : 'green'}>{plan.attack.finds ? `Not far enough: the ${plan.attack.what} still ${plan.attack.what === 'missiles' ? 'find' : 'finds'} us.` : `The ${plan.attack.what} will find nobody.`}{plan.missed > 0 ? ` We miss ${haulers(plan.missed)}${late ? ', and the plans' : ''}.` : ''}</p>,
       ]}
     </Card>
   );

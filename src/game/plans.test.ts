@@ -2,14 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { CELLS, COMMAND_CELL } from './board';
 import { lacking, powerOf } from './colony';
 import { BUILD_TICKS, BUILDINGS, DAY, type Kind } from './content';
+import { carryFrom, type Carry } from './carry';
 import { CONTRACTS, type ContractId } from './contracts';
 import { newGame } from './newGame';
-import { canUpgrade, forSale, upgradeCost } from './plans';
+import { canUpgrade, forSale, landsIn, upgradeCost } from './plans';
 import { newShip } from './hulls';
-import { at, newBuilding, type Building, type GameState } from './state';
+import { flightLeft } from './move';
+import { at, dayOf, newBuilding, type Building, type GameState } from './state';
 import { apply, step } from './step';
+import { hauler } from './trade';
 import { hasPlans, isTurret, plansCost, TURRETS } from './turrets';
 
+const NOTHING: Carry = { trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: newGame('1', 1).fleet.flagship, craters: [], unlocks: [], hints: 0, plans: [] };
 const FREE = [0, 1, 2, 3].map((n) => n + 6);
 /** A flat rock with money and people for anything, and power for as much as `solar` panels give. */
 function rich(contract: ContractId = '2', solar = 4): GameState {
@@ -26,7 +30,67 @@ function put(state: GameState, kind: Kind, cell: number): Building {
   state.rocks[0].buildings.push(b);
   return b;
 }
+const order = (state: GameState, kind: Kind): void => { expect(apply(state, { type: 'buyPlans', kind })).toEqual([{ type: 'plansOrdered', kind }]); };
+/** Goes on until plans land, and gives the day and what they were for. */
+function land(state: GameState): [number, readonly Kind[]] {
+  for (let n = 0; n < 60 * DAY; n += 1) for (const event of step(state)) if (event.type === 'plansLanded') return [dayOf(state), event.kinds];
+  throw new Error('No plans came');
+}
+const until = (state: GameState, day: number): void => { while (dayOf(state) < day) step(state); };
 const build = (state: GameState, kind: Kind, cell: number): boolean => { apply(state, { type: 'build', rock: 0, kind, cell }); return at(state.rocks[0], cell)?.kind === kind; };
+
+describe('An order', () => {
+  it('comes with the next hauler, and says from the start on which day', () => {
+    const state = rich();
+    until(state, 3);
+    const wait = landsIn(state, 'turret');
+    order(state, 'turret');
+    expect(landsIn(state, 'turret')).toBe(wait);
+    const from = state.tick;
+    expect(land(state)).toEqual([8, ['turret']]);
+    expect(state.tick - from).toBe(wait);
+    expect([hasPlans(state, 'turret'), state.plans.coming]).toEqual([true, []]);
+  });
+  it('waits for the one after when a hauler is tied up here', () => {
+    const state = rich('5b');
+    until(state, 5);
+    order(state, 'turret');
+    until(state, 9);
+    expect(state.plans.owned).toEqual(['turret']);
+    const wait = landsIn(state, 'catcher'), from = state.tick;
+    order(state, 'catcher');
+    expect(land(state)).toEqual([20, ['catcher']]);
+    expect(state.tick - from).toBe(wait);
+  });
+  it('comes later when a battle keeps the hauler out, and not with one that only comes back after it', () => {
+    const away = (state: GameState, from: number, back: number): void => { state.fleet.away = { from: (from - 1) * DAY, back: (back - 1) * DAY }; };
+    const held = rich(), broken = rich();
+    order(held, 'turret');
+    away(held, 7, 10);
+    until(held, 9);
+    expect(landsIn(held, 'turret')).toBe(DAY);
+    expect(land(held)[0]).toBe(10);
+    until(broken, 9);
+    order(broken, 'turret');
+    away(broken, 10, 11);
+    until(broken, 10);
+    expect([hauler(broken).docked, landsIn(broken, 'turret')]).toEqual([false, 10 * DAY]);
+    expect(land(broken)[0]).toBe(20);
+  });
+  it('misses a rock that is under way', () => {
+    const state = rich('5a');
+    order(state, 'turret');
+    state.burn.flight = { x: 0, y: 0, beside: null, since: state.tick, pace: 1, stalled: null };
+    const left = flightLeft(state);
+    expect(landsIn(state, 'turret') > left && (landsIn(state, 'turret') - 7 * DAY) % (12 * DAY) === 0).toBe(true);
+  });
+  it('for both kinds can be on its way at once', () => {
+    const state = rich('5b');
+    order(state, 'turret');
+    order(state, 'catcher');
+    expect(land(state)).toEqual([8, ['turret', 'catcher']]);
+  });
+});
 
 describe('Plans', () => {
   it('are needed for a twin turret and a missile catcher, and not for a pop gun', () => {
@@ -36,9 +100,13 @@ describe('Plans', () => {
   });
   it('are paid for once, and open every one after that', () => {
     const state = rich('5b'), before = state.credits;
-    expect(apply(state, { type: 'buyPlans', kind: 'catcher' })).toEqual([{ type: 'planned', kind: 'catcher' }]);
+    order(state, 'catcher');
     expect(apply(state, { type: 'buyPlans', kind: 'catcher' })).toEqual([]);
     expect(state.credits).toBe(before - plansCost('catcher'));
+    expect(build(state, 'catcher', 6)).toBe(false);
+    expect(land(state)).toEqual([8, ['catcher']]);
+    expect(apply(state, { type: 'buyPlans', kind: 'catcher' })).toEqual([]);
+    state.credits = before;
     expect([build(state, 'catcher', 6), build(state, 'catcher', 8), build(state, 'turret', 10)]).toEqual([true, true, false]);
   });
   it('cannot be had for too little money, for what needs none, or where they are of no use', () => {
@@ -46,7 +114,7 @@ describe('Plans', () => {
     poor.credits = plansCost('turret') - 1;
     for (const [state, kind] of [[poor, 'turret'], [rich(), 'popgun'], [rich(), 'mine'], [rich('5a'), 'catcher'], [rich('1'), 'turret']] as const) {
       expect(apply(state, { type: 'buyPlans', kind })).toEqual([]);
-      expect(state.plans.owned).toEqual([]);
+      expect(state.plans).toEqual({ owned: [], coming: [] });
     }
   });
   it('for the catcher are for sale only where missiles come', () => {
@@ -59,10 +127,15 @@ describe('Plans', () => {
     expect(state.credits).toBe(5000);
   });
   it('go on to the next contract', () => {
-    const state = rich();
-    apply(state, { type: 'buyPlans', kind: 'turret' });
-    const next = newGame('3a', 2, { captain: null, blueprints: [], friend: null, condition: null, terms: [], shape: null, carry: { trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: state.fleet.flagship, craters: [], unlocks: [], hints: 0, plans: state.plans.owned } });
+    const state = rich('5b');
+    state.plans.owned = ['turret'];
+    order(state, 'catcher');
+    // The contract is over before they land.
+    const { plans } = carryFrom(state, NOTHING);
+    expect(plans).toEqual(['turret', 'catcher']);
+    const next = newGame('3a', 2, { captain: null, blueprints: [], friend: null, condition: null, terms: [], shape: null, carry: { ...NOTHING, plans } });
     expect(hasPlans(next, 'turret')).toBe(true);
+    expect(next.plans).toEqual({ owned: ['turret', 'catcher'], coming: [] });
   });
 });
 
