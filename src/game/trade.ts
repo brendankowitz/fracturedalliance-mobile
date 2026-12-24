@@ -26,6 +26,8 @@ export interface HaulerClock {
   readonly ticks: number;
   /** Ticks since the last one left. Only means something once one has. */
   readonly sinceLeft: number;
+  /** The last one turned round at the dock, because of a battle, and never tied up. */
+  readonly turned?: boolean;
 }
 /** The number of the visit that is due now, whether the hauler has come or not. */
 export function haulerVisit(state: GameState): number | null {
@@ -48,10 +50,16 @@ function besideBattles(state: GameState): HaulerClock {
   const k = sinceDue(state), start = state.tick - k, { away } = state.fleet, usual = k < stays ? { docked: true, ticks: k, sinceLeft: Infinity } : { docked: false, ticks: every - k, sinceLeft: k - stays };
   if (away === null || away.from >= start + stays) return usual;
   // It keeps out of a battle. If one starts while it is on its way in, it goes straight out again.
-  const from = Math.max(away.from, start), back = away.back ?? Infinity;
-  if (state.tick < from) return { docked: false, ticks: from - state.tick, sinceLeft: Infinity };
-  if (state.tick >= back) return back <= start || k >= stays ? usual : { ...usual, ticks: state.tick - back };
-  return { docked: false, ticks: back < start + stays ? back - state.tick : every - k, sinceLeft: state.tick - from };
+  const from = Math.max(away.from, start), back = away.back ?? Infinity, turned = away.from <= start;
+  // It casts off with the next tick, or was on its way back in and has to turn round there.
+  if (state.tick < from) return usual.docked && from === state.tick + 1 ? usual : { docked: false, ticks: from - state.tick, sinceLeft: Infinity };
+  if (state.tick >= back) {
+    if (back <= start) return usual;
+    // Too late to come back at all: it left when the battle began, and not a second time.
+    if (k >= stays) return back >= start + stays ? { ...usual, sinceLeft: state.tick - from, turned } : usual;
+    return { ...usual, ticks: state.tick - back };
+  }
+  return { docked: false, ticks: back < start + stays ? back - state.tick : every - k, sinceLeft: state.tick - from, turned };
 }
 export function hauler(state: GameState): HaulerClock {
   const every = state.rules.haulerEvery * DAY, t = state.tick - (HAULER.first - 1) * DAY, clock = besideBattles(state), { flight, skipped } = state.burn, passed = skipped !== null && skipped === Math.floor(t / every);
@@ -60,7 +68,7 @@ export function hauler(state: GameState): HaulerClock {
   const due = every - (t < 0 ? t : t % every);
   let next = clock.docked || passed ? due : clock.ticks;
   for (const left = flightLeft(state); next <= left;) next = next < due ? due : next + every;
-  return { docked: false, ticks: next, sinceLeft: clock.docked || passed ? Infinity : clock.sinceLeft };
+  return { ...clock, docked: false, ticks: next, sinceLeft: clock.docked || passed ? Infinity : clock.sinceLeft };
 }
 /** Whether crates can be loaded from this rock now. */
 export const canLoad = (state: GameState, colony: Colony): boolean => colony === state.rocks[0] && hauler(state).docked;

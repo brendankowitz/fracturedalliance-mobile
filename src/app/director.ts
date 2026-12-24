@@ -330,7 +330,7 @@ export class Show {
   look(part: number, wide: boolean): TitleLook {
     const t = this.#t + part, gone = this.#dusk + part, { falls, stays } = DUSK, h = this.#hauler, dark = Math.max(0, Math.min(1, gone / falls, (falls * 2 + stays - gone) / falls));
     return {
-      wide, hauler: berth({ docked: h >= ARRIVE && h < ARRIVE + STAYS, ticks: h < ARRIVE ? ARRIVE - h : h < ARRIVE + STAYS ? h - ARRIVE : Infinity, sinceLeft: h < ARRIVE ? Infinity : h - ARRIVE - STAYS }, STAYS, part, true),
+      wide, hauler: berth({ docked: h >= ARRIVE && h < ARRIVE + STAYS, ticks: h < ARRIVE ? ARRIVE - h : h < ARRIVE + STAYS ? h - ARRIVE : Infinity, sinceLeft: h < ARRIVE ? Infinity : h - ARRIVE - STAYS }, h + part, part, true),
       dusk: dark * dark * (3 - 2 * dark),
       passers: this.#passing.map(({ look, from, high, starts, lasts }) => ({
         look, size: FAR_OFF[look], ...along({ x: from * (SIDE + 60), y: high + 60 }, { x: from * 130, y: high - 10 }, { x: from * -130, y: high - 10 }, { x: from * -(SIDE + 60), y: high + 40 }, (t - starts) / lasts),

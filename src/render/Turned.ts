@@ -79,12 +79,12 @@ export class Turned {
     const x = unit * (ahead * c - right * s), y = unit * (SQUASH * (ahead * s + right * c) - LIFT * up), ct = Math.cos(this.#tilt), st = Math.sin(this.#tilt);
     return { x: this.view.x + x * ct - y * st, y: this.view.y + x * st + y * ct };
   }
-  /** Flames out of the back of every engine. They grow out of nothing, and die down to it. */
+  /** Flames out of the back of every engine. The hauler's grow out of nothing at the dock, and die down to it. */
   burn(lights: Lights, thrust: number, flicker: number): void {
     if (thrust <= 0) return;
-    const tint = WARM.includes(this.name) ? 0xff7a2a : 0x59b4ff;
+    const tint = WARM.includes(this.name) ? 0xff7a2a : 0x59b4ff, grown = this.name === 'docking' ? Math.min(1, thrust * 4) : 1;
     for (const [ahead, right, up, size] of JETS[this.name] ?? []) {
-      const long = (0.32 + 0.42 * thrust) * Math.min(1, thrust * 4) * size * (1 + flicker), root = this.spot(ahead, right, up), tip = this.spot(ahead - long, right, up), wide = 15 * size * this.#scale;
+      const long = (0.32 + 0.42 * thrust) * grown * size * (1 + flicker), root = this.spot(ahead, right, up), tip = this.spot(ahead - long, right, up), wide = 15 * size * this.#scale;
       lights.beam(root, tip, wide, tint, 0.9);
       lights.beam(root, this.spot(ahead - long * 0.45, right, up), wide * 0.55, 0xffffff, 0.9);
     }

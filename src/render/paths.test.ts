@@ -2,11 +2,25 @@ import { describe, expect, it } from 'vitest';
 import { FLAT, TAU } from '@game/board';
 import { DAY, HAULER } from '@game/content';
 import { newGame } from '@game/newGame';
+import type { GameState } from '@game/state';
 import { DOCKING } from './art';
 import { ARRIVE, DEPART, haulerPose } from './paths';
 import { pictureOf } from './Turned';
 
 const SQUASH = 0.788;
+type Seen = { readonly x: number; readonly y: number; readonly moored: number };
+/** The biggest step it is drawn to take between two pictures, and whether it comes or goes with a pop where it can be seen. */
+function drawn(at: (tick: number) => GameState, from: number, to: number): { step: number; light: number; pops: number[] } {
+  let before: Seen | null | undefined, step = 0, light = 0;
+  const pops: number[] = [], out = (pose: Seen): boolean => Math.abs(pose.x) > 280 || pose.y < -270;
+  for (let half = from * 2; half < to * 2; half += 1) {
+    const tick = Math.floor(half / 2), pose = haulerPose(at(tick), (half % 2) / 2);
+    if (before && pose) { step = Math.max(step, Math.hypot(pose.x - before.x, pose.y - before.y)); light = Math.max(light, Math.abs(pose.moored - before.moored)); }
+    if (before !== undefined && (before === null) !== (pose === null)) { const there = (pose ?? before) as Seen; if (!out(there)) pops.push(tick); }
+    before = pose;
+  }
+  return { step, light, pops };
+}
 /** A visit of the hauler, as it is drawn: 60 pictures a second, from before it comes until it has gone. */
 function visit(): { readonly x: number; readonly y: number; readonly angle: number; readonly baked: number; readonly thrust: number; readonly moored: number }[] {
   const state = newGame('1', 3), start = (HAULER.first - 1) * DAY, seen = [];
@@ -52,6 +66,44 @@ describe('The hauler, as it comes in and leaves', () => {
     for (const { now, before } of pairs) {
       expect(Math.abs(now.thrust - before.thrust)).toBeLessThan(0.06);
       expect(Math.abs(now.moored - before.moored)).toBeLessThan(0.06);
+    }
+  });
+});
+
+describe('The hauler, when something comes between', () => {
+  const START = (HAULER.first - 1) * DAY, STAYS = HAULER.stays * DAY;
+  /** A game whose rock is raided from one tick to another, told as the fleet tells it: a tick ahead, and `back` once it is over. */
+  const raided = (begins: number, ends: number) => (tick: number): GameState => {
+    const state = newGame('2', 3);
+    state.tick = tick;
+    if (tick >= begins) state.fleet.away = { from: begins + 1, back: tick >= ends ? ends + Math.round(0.9 * DAY) : null };
+    return state;
+  };
+
+  it('casts off from where it lay when a raid begins', () => {
+    for (const at of [40, 41, 47, 55, 63]) {
+      const { step, light, pops } = drawn(raided(START + at, START + STAYS * 4), START - ARRIVE, START + STAYS * 3);
+      expect(step).toBeLessThan(4);
+      expect(light).toBeLessThan(0.06);
+      expect(pops).toEqual([]);
+    }
+  });
+  it('does not leave twice when the raid ends too late for it to come back', () => {
+    const { step, pops } = drawn(raided(START + 40, START + STAYS - 5), START - ARRIVE, START + STAYS + DEPART * 3);
+    expect(step).toBeLessThan(4);
+    expect(pops).toEqual([]);
+  });
+  it('turns away when the rock takes off under it', () => {
+    for (const early of [80, 60, 30, 5]) {
+      const since = START - Math.min(early, Math.floor(ARRIVE) - 2);
+      const { step, pops } = drawn((tick) => {
+        const state = newGame('2', 3);
+        state.tick = tick;
+        if (tick >= since) state.burn.flight = { x: 0, y: 0, beside: null, since, pace: 1, stalled: null };
+        return state;
+      }, START - ARRIVE, START + STAYS);
+      expect(step).toBeLessThan(6);
+      expect(pops).toEqual([]);
     }
   });
 });

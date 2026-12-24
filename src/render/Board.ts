@@ -83,6 +83,8 @@ export class Board implements Scene<Look> {
   readonly #stood = new Map<number, Stood>();
   readonly #fires = new Map<number, Sprite>();
   readonly #hauler: Turned;
+  /** When the hauler was last seen for the first time. */
+  #came = 0;
   readonly #beam = new Graphics();
   readonly #visitor: Turned;
   /** Whoever comes to see us and does not fight. */
@@ -585,7 +587,10 @@ export class Board implements Scene<Look> {
   #visit(state: GameState, colony: Colony, part: number, title: TitleLook | undefined): void {
     // Only Anvil has visitors.
     const home = colony.rock === 0, pose = title !== undefined ? title.hauler : home ? haulerPose(state, part) : null;
+    // Whatever makes it turn up in the middle of its way, it fades in.
+    if (pose !== null && !this.#hauler.view.visible) this.#came = this.#time;
     this.#hauler.view.visible = pose !== null;
+    this.#hauler.view.alpha = Math.min(1, (this.#time - this.#came) / 0.5);
     this.#beam.clear();
     if (pose !== null) {
       this.#hauler.pose(pose.x, pose.y, pose.heading);
