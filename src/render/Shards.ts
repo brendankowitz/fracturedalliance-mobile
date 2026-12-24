@@ -67,6 +67,14 @@ export function crackLight(renderer: Renderer, rock: Texture, cracks: readonly {
   return light;
 }
 
+/** The first picture of each kind takes many times as long as the next, while the shaders for it are put together. So one of each is made, and thrown away, when nobody is steering yet. */
+export function warmUp(renderer: Renderer, glow: Texture): void {
+  const shape = [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 0, y: 40 }], light = crackLight(renderer, glow, [{ way: shape, wide: 1 }]), whole = new Sprite(light), cut = cutOut(renderer, whole, shape), plain = renderer.generateTexture({ target: whole, frame: new Rectangle(0, 0, 40, 40) });
+  for (const texture of [cut.texture, plain, light]) texture.destroy(true);
+  cut.destroy();
+  whole.destroy();
+}
+
 /** The ground of a broken rock. What stands on it is drawn by whoever has it, in the places that `carry` gives. */
 export class Shards {
   readonly view = new Container();

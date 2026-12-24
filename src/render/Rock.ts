@@ -61,6 +61,8 @@ export class RockPicture {
     for (const hole of this.#holes.values()) hole.destroy();
     this.#holes.clear();
   }
+  /** Whether its picture is here. Nothing can be cut out of it before. */
+  get laid(): boolean { return this.ground !== Texture.EMPTY; }
   /** The ground alone, for whoever wants to draw on it. */
   get ground(): Texture { return this.#ground.texture; }
 

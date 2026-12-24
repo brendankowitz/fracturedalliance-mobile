@@ -14,6 +14,7 @@ import { Effects } from './Effects';
 import { motion } from './motion';
 import { RockPicture, isTribunal, landOf } from './Rock';
 import type { Scene } from './scene';
+import { warmUp } from './Shards';
 
 /** What the player holds over it: nothing. Where Anvil is steered is part of the run. */
 export type BurnLook = null;
@@ -56,6 +57,8 @@ export class Burn implements Scene<BurnLook> {
   readonly #holes = new Map<number, readonly number[]>();
   readonly #gone = new Set<number>();
   #tracers: { readonly from: { x: number; y: number }; readonly to: { x: number; y: number }; age: number }[] = [];
+  /** Seen by nobody, and gone after half a second. */
+  #faint: Container | null;
   #age = 0;
   /** How far it has flown, for what goes by. */
   #way = 0;
@@ -78,7 +81,25 @@ export class Burn implements Scene<BurnLook> {
     }
     this.#world.addChild(this.#streaks, this.#far, ...this.#drift, this.#wake, this.#near, this.#marks, this.#air, this.#rounds, this.#effects.view);
     app.stage.addChild(this.#sky, this.#world);
+    warmUp(app.renderer, art.glow);
+    this.#faint = this.#rehearse();
     this.resize(0, 0);
+  }
+
+  /** Lights too faint to see, behind a mask as the cracks are, so that what draws those is ready too. */
+  #rehearse(): Container {
+    const faint = new Container(), hole = new Graphics().rect(0, 0, 9, 9).fill(0xffffff);
+    for (const blend of ['add', 'normal'] as const) {
+      const light = new Sprite(this.#art.glow);
+      light.width = light.height = 9;
+      light.alpha = 0.02;
+      light.blendMode = blend;
+      light.mask = hole;
+      faint.addChild(light);
+    }
+    faint.addChild(hole);
+    this.#world.addChild(faint);
+    return faint;
   }
 
   resize(top: number, bottom: number): void {
@@ -152,6 +173,7 @@ export class Burn implements Scene<BurnLook> {
   draw(state: GameState, _rock: number, _look: BurnLook, part: number, dt: number): void {
     const { run, heat } = state.burn, [anvil] = state.rocks;
     if (run === null) return;
+    if (this.#age > 0.5) { this.#faint?.destroy({ children: true }); this.#faint = null; }
     // The crash goes by slowly until the dust is up, as the ones that matter do.
     const target = colonyAt(state, run.target), crash = run.phase === 'crash', since = (run.since + (crash && run.since >= CRASH_TICKS ? 0 : part)) / TICKS_PER_SECOND, flow = crash && since < 4 ? dt * 0.5 : dt;
     this.#age += flow;
@@ -235,11 +257,14 @@ export class Burn implements Scene<BurnLook> {
   }
   /** Once nothing can stop it any more, the pictures of the crash are made ahead, one a frame. */
   #brace(run: Run, rock: RockPicture): void {
+    if (!rock.laid) return;
     const breaking = this.#breaking ??= new Breaking(this.#art, this.#app.renderer, rock), left = secondsLeft(run), most = WAY.slide * left;
     if (left < SETTLED) breaking.aim(touching(run.x + Math.max(-most, Math.min(most, (run.aim - run.x) * (1 - Math.exp(-WAY.turn * left))))));
     breaking.prepare();
   }
   #crash(run: Run, rock: RockPicture, since: number, flow: number): void {
+    // A game opened in the middle of a crash has to wait for the pictures.
+    if (!rock.laid) return;
     const breaking = this.#breaking ??= new Breaking(this.#art, this.#app.renderer, rock), blow = breaking.aim(touching(run.x));
     if (!breaking.met) {
       breaking.meet(run.kept?.breaks === true);
