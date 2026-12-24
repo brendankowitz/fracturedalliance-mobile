@@ -18,6 +18,8 @@ export type TradeEvent =
   | { readonly type: 'bought'; readonly rock: number }
   | { readonly type: 'boughtOre'; readonly rock: number; readonly ore: Ore; readonly crates: number }
   | { readonly type: 'docked' | 'undocked' | 'loan' }
+  /** The time of a hauler that tied up here is over. A battle may cut its visit in two, and it casts off twice then, but this comes once. */
+  | { readonly type: 'visitOver' }
   | { readonly type: 'movedIn' | 'left'; readonly rock: number; readonly people: number };
 
 export interface HaulerClock {
@@ -43,6 +45,8 @@ export function visitsUntil(state: GameState, tick: number): number {
 }
 /** Ticks since it was last due at the dock. */
 const sinceDue = (state: GameState): number => (state.tick - (HAULER.first - 1) * DAY) % (state.rules.haulerEvery * DAY);
+/** Whether the hauler has tied up in the visit that is, or just was, due. A battle may have sent it out since. */
+export const tiedUp = (state: GameState): boolean => state.fleet.tied !== null && state.fleet.tied >= state.tick - sinceDue(state);
 /** When it comes and goes, for all that a battle does to it. */
 function besideBattles(state: GameState): HaulerClock {
   const every = state.rules.haulerEvery * DAY, stays = state.rules.haulerStays * DAY, t = state.tick - (HAULER.first - 1) * DAY;
@@ -50,9 +54,9 @@ function besideBattles(state: GameState): HaulerClock {
   const k = sinceDue(state), start = state.tick - k, { away } = state.fleet, usual = k < stays ? { docked: true, ticks: k, sinceLeft: Infinity } : { docked: false, ticks: every - k, sinceLeft: k - stays };
   if (away === null || away.from >= start + stays) return usual;
   // It keeps out of a battle. If one starts while it is on its way in, it goes straight out again.
-  const from = Math.max(away.from, start), back = away.back ?? Infinity, turned = away.from <= start;
-  // It casts off with the next tick, or was on its way back in and has to turn round there.
-  if (state.tick < from) return usual.docked && from === state.tick + 1 ? usual : { docked: false, ticks: from - state.tick, sinceLeft: Infinity };
+  const from = Math.max(away.from, start), back = away.back ?? Infinity, { tied } = state.fleet, turned = tied !== from - 1;
+  // It casts off with the next tick, or is on its way back in and has to turn round at the dock.
+  if (state.tick < from) return tied === state.tick && from === state.tick + 1 ? usual : { docked: false, ticks: from - state.tick, sinceLeft: Infinity };
   if (state.tick >= back) {
     if (back <= start) return usual;
     // Too late to come back at all: it left when the battle began, and not a second time.
@@ -178,11 +182,14 @@ function step(state: GameState, events: GameEvent[]): void {
   if (clock.docked && clock.ticks === 0) {
     events.push({ type: 'docked' });
     // Everybody got off the first time, if it is only back from waiting out a battle.
-    const { away } = state.fleet, again = away !== null && away.back === state.tick && away.from > state.tick - sinceDue(state);
-    const people = again ? 0 : arrivals(state, s);
+    const people = tiedUp(state) ? 0 : arrivals(state, s);
     if (people > 0) { anvil.people += people; events.push({ type: 'movedIn', rock, people }); }
-  } else if (!clock.docked && clock.sinceLeft === 0) {
-    events.push({ type: 'undocked' });
+  }
+  if (clock.docked) state.fleet.tied = state.tick;
+  else if (clock.sinceLeft === 0 && clock.turned !== true) events.push({ type: 'undocked' });
+  // Whoever has had enough goes with it, but not before we know that it does not come back.
+  if (sinceDue(state) === state.rules.haulerStays * DAY && tiedUp(state)) {
+    events.push({ type: 'visitOver' });
     const people = anvil.people - Math.min(s.air, s.water);
     if (people > 0 && anvil.short >= RESERVE_DAYS * DAY) {
       anvil.people -= people;

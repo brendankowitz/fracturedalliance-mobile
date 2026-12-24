@@ -76,6 +76,7 @@ describe('The hauler, when something comes between', () => {
   const raided = (begins: number, ends: number) => (tick: number): GameState => {
     const state = newGame('2', 3);
     state.tick = tick;
+    if (tick >= begins) state.fleet.tied = begins;
     if (tick >= begins) state.fleet.away = { from: begins + 1, back: tick >= ends ? ends + Math.round(0.9 * DAY) : null };
     return state;
   };
