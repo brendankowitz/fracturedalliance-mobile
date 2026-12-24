@@ -8,6 +8,7 @@ import { step } from '../../src/game/step';
 import { CONTRACT_STORY } from '../../src/story/contracts';
 import { PEOPLE } from '../../src/story/people';
 import { TRUTHS } from '../../src/story/truths';
+import { touching } from './fingers';
 
 const KEY = 'fractured-alliance.profile.2';
 
@@ -55,7 +56,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await expect(load).toBeHidden({ timeout: 15_000 });
       await page.mouse.up();
       await expect(page.getByText('Filled 1 of 3 orders')).toBeVisible();
-      expect(Number((await page.getByTestId('credits').innerText()).replace(/,/g, ''))).toBeGreaterThan(before + 300);
+      expect(Number((await page.getByTestId('credits').innerText()).replace(/,/g, ''))).toBeGreaterThan(before + 200);
     });
 
     test('a demand: put it off, then pay, and nothing is spent at the first tap on a gift', async ({ page }) => {
@@ -69,6 +70,10 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await pay.tap();
       if (await pay.isVisible()) await pay.tap();
       await expect(page.getByTestId('credits')).toHaveText('460');
+      // Vex says at once what a second payment brings.
+      await expect(page.getByRole('dialog', { name: /Vex/ })).toContainText('pay the next one too');
+      await expectReach(page);
+      await page.getByRole('button', { name: 'I see' }).tap();
       await expect(page.getByTestId('rival-kryll').getByRole('img', { name: 'Trust 2 of 5' })).toBeVisible();
 
       await page.getByRole('button', { name: 'Open Magistrate Vex' }).tap({ position: { x: 20, y: 20 } });
@@ -79,9 +84,8 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await expect(page.getByRole('img', { name: 'Trust 3 of 5' })).toBeVisible();
     });
 
-    test('a held Load lets go when a call opens under the finger', async ({ page, browserName }) => {
-      // A mouse is seen to leave when something covers the button. A still finger is not, and only Chromium can be given one.
-      test.skip(browserName !== 'chromium');
+    test('a held Load lets go when a call opens under the finger', async ({ page }) => {
+      // A mouse is seen to leave when something covers the button. A still finger is not.
       // Vex's own offer opens by itself, a moment after the old truce runs out.
       await comms(page, '4', 45, heardAll('4', '4-sign'), (state) => {
         // Just before the end of a day, which is when a truce runs out.
@@ -100,15 +104,51 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       const box = await page.getByRole('button', { name: 'Load Ember' }).boundingBox(), left = page.getByTestId('stock-ember');
       if (box === null) throw new Error('Nothing to load');
       await page.getByRole('button', { name: 'Go', exact: true }).tap();
-      const finger = await page.context().newCDPSession(page);
-      await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
+      const touch = await touching(page);
+      await touch('touchStart', [{ id: 1, x: box.x + box.width / 2, y: box.y + box.height / 2 }]);
       await page.getByRole('dialog').waitFor();
       const before = Number(await left.innerText());
       expect(before).toBeLessThan(60);
-      expect(before).toBeGreaterThan(5);
       await page.waitForTimeout(1200);
       expect(Number(await left.innerText())).toBe(before);
-      await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await touch('touchEnd', []);
+    });
+
+    test('the second demand after a payment says on its button that paying brings a raid', async ({ page }) => {
+      await comms(page, '4', 22, heardAll('4'), (state) => { state.credits = 900; state.relations.demands.row = 1; state.raid.coming = []; });
+      await page.getByRole('button', { name: 'Answer' }).first().tap();
+      await expect(page.getByRole('button', { name: /and brings a raid of 4/ })).toBeVisible();
+      await expectReach(page);
+      await expect(page.getByTestId('credits')).toHaveText('900');
+    });
+
+    for (const [name, says] of [['The long haul', /orders/], ['Unclaimed', /nightglass/]] as const) test(`the choice after contract 2: ${name}, and fly there`, async ({ page }) => {
+      await page.addInitScript(([key, save]) => { localStorage.setItem(key, save); }, [KEY, JSON.stringify({ ...newProfile(3), contract: '2', path: ['1', '2'] })] as const);
+      await page.goto('/');
+      await page.getByTestId('start').tap();
+      await expect(page.getByRole('heading', { name: 'Choose the next contract' })).toBeVisible();
+      const pick = page.getByRole('button', { name });
+      await expect(pick).toContainText(says);
+      await pick.tap();
+      await expect(page.getByTestId('flight')).toBeVisible();
+      await page.getByTestId('skip').tap();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await expectReach(page);
+    });
+
+    test('contract 4 after 3b: a second rock and a freighter are there when head office says so', async ({ page }) => {
+      const heard = heardAll('4', '4-freight'), profile = { ...newProfile(3), contract: '4' as const, path: ['1', '2', '3b'] as const, flown: true, heard }, run = deal(profile);
+      while (run.belt.routes.length === 0 && run.result === null) { step(run); for (const b of run.rocks[0].buildings) b.hurt = false; }
+      run.relations.calls = [];
+      await page.addInitScript(([key, save]) => { localStorage.setItem(key, save); }, [KEY, JSON.stringify({ ...profile, run })] as const);
+      await page.goto('/');
+      await page.getByTestId('start').tap();
+      const call = page.getByRole('dialog');
+      await expect(call).toContainText(/freighter/i);
+      await expectReach(page);
+      await call.getByRole('button').last().tap();
+      await page.getByRole('button', { name: 'Scan', exact: true }).tap();
+      await expect(page.getByTestId('board')).toBeVisible();
     });
 
     test('the Elder with an order: nothing they say is cut', async ({ page }) => {

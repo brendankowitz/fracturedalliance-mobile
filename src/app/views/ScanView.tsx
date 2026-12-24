@@ -240,7 +240,7 @@ function Theirs({ session, rock, owner }: { readonly session: Session; readonly 
     <Card look={spot.look} title={spot.name} actions={<><Close session={session} />{known && look}<button type="button" className="go" onClick={() => { session.open('comms'); }}>Comms</button></>}>
       {[
         <p key="who">{LIVES[owner]} Trust {state.relations.trust[owner]} of {MOST_TRUST}.</p>,
-        raid < Infinity ? <p key="raid" className="red">Their raid lands in {inDays(raid - state.tick)}.</p> : truce !== null ? <p key="truce" className="amber">Truce holds for {inDays(truce)}.</p> : known ? null : <p key="agent">An agent could tell us what stands there.</p>,
+        raid < Infinity ? <p key="raid" className="red">Their raid lands in {inDays(raid - state.tick)}.</p> : truce !== null ? <p key="truce" className="amber">Truce holds for {inDays(truce)}.</p> : known ? null : <p key="agent">An agent could tell us more.</p>,
       ]}
     </Card>
   );
