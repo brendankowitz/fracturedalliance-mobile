@@ -160,6 +160,13 @@ describe('a contract that cannot be won any more', () => {
     expect(hauler(state).docked).toBe(true);
     expect(outOfReach(state)).toBeNull();
   });
+  it('is not given up on beside them without an engine, while there is still a day to build one', () => {
+    const { state } = late(149);
+    lieBeside(state, foe(state));
+    expect(outOfReach(state)).toBeNull();
+    state.tick = Math.round(149.2 * DAY);
+    expect(outOfReach(state)).not.toBeNull();
+  });
   it('is not given up on while a gift could still settle it, from 5 and 3', () => {
     const { state } = late(150);
     Object.assign(state.relations.trust, { hollum: 5, grund: 3 });

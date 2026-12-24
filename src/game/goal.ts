@@ -73,7 +73,7 @@ function canStrike(state: GameState, rock: number, days: number): boolean {
   if (state.belt.journeys.some((trip) => ours(trip) && trip.to === rock && (trip.kind === 'missiles' || trip.kind === 'fleet'))) return true;
   if (days >= OUR_DAYS && (loadedNow(state) > 0 || stands('silo'))) return true;
   if (state.fleet.ships.some((craft) => Math.max(0, craft.ready - state.tick) / DAY + fleetDays(state, craft.at ?? 0, rock, [craft]) <= days)) return true;
-  return state.burn.run !== null || (stands('engine') && (daysTo(state, 0, rock, 1) - RUN_UP) / fastest(state) <= days);
+  return state.burn.run !== null || (stands('engine') ? 0 : BUILD_TICKS / DAY) + Math.max(0, daysTo(state, 0, rock, 1) - RUN_UP) / fastest(state) <= days;
 }
 /** Whether no barrage of ours can be over the Annex in time: it needs the days to land, and a silo more when all we have would burst on the great shield. */
 function tooLateToFire(state: GameState, days: number): string | null {
