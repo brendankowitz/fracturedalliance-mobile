@@ -3,18 +3,19 @@ import { TAU, turnBetween } from '@game/board';
 import { TICKS_PER_SECOND } from '@game/content';
 import { lookOf, WAR } from '@game/hulls';
 import { ALTITUDE, inPicture } from '@game/raid';
+import type { GameEvent } from '@game/systems';
 import { ACT_NAMES, CEILING, Show } from './director';
 
 const HERE = (): boolean => true;
 /** The acts of so many rounds, with a look at every tick. */
-function watch(show: Show, rounds: number, each: (tick: number) => void = () => undefined): string[] {
+function watch(show: Show, rounds: number, each: (tick: number, events: readonly GameEvent[]) => void = () => undefined): string[] {
   const acts: string[] = [];
-  let last: string | null = null;
+  let last: string | null = null, events: readonly GameEvent[] = [];
   for (let tick = 0; ; tick += 1) {
     if (show.act !== null && show.act !== last) { if (acts.length === rounds * ACT_NAMES.length) return acts; acts.push(show.act); }
     last = show.act;
-    each(tick);
-    show.step(HERE);
+    each(tick, events);
+    events = show.step(HERE);
     if (tick > rounds * 400 * TICKS_PER_SECOND) throw new Error(`Stuck after ${acts.join(', ')}`);
   }
 }
@@ -39,9 +40,9 @@ it('sends the first ships within four seconds', () => {
 
 it('never cuts: ships only come and go at the sides, turn in curves, and keep below the name of the game', () => {
   for (const seed of [1, 2, 3]) {
-    const show = new Show(seed), { state } = show, was = new Map<number, { x: number; y: number; heading: number; hp: number }>();
+    const show = new Show(seed), { state } = show, was = new Map<number, { x: number; y: number; heading: number }>();
     let day = state.tick;
-    watch(show, 2, () => {
+    watch(show, 2, (_tick, events) => {
       const [{ ships, buildings, missiles, rockets }] = state.rocks, here = new Set(ships.map(({ id }) => id));
       expect(state.result).toBe(null);
       expect(state.tick - day).toBeLessThan(2);
@@ -54,9 +55,9 @@ it('never cuts: ships only come and go at the sides, turn in curves, and keep be
           expect(Math.abs(turnBetween(before.heading, ship.heading))).toBeLessThan(TAU / 40);
         }
         if (Math.abs(ship.x) < 230) expect(inPicture(ship, ALTITUDE).y).toBeGreaterThan(CEILING + WAR[lookOf(ship)].size);
-        was.set(ship.id, { x: ship.x, y: ship.y, heading: ship.heading, hp: ship.hp });
+        was.set(ship.id, { x: ship.x, y: ship.y, heading: ship.heading });
       }
-      for (const [id, { x, hp }] of was) if (!here.has(id)) { if (hp > 4) expect(Math.abs(x)).toBeGreaterThan(300); was.delete(id); }
+      for (const [id, { x }] of was) if (!here.has(id)) { if (!events.some((event) => event.type === 'shipDown' && event.ship === id)) expect(Math.abs(x)).toBeGreaterThan(300); was.delete(id); }
       for (const missile of missiles) if (missile.age > 0 && Math.abs(missile.x) < 230) expect(inPicture(missile, missile.high).y).toBeGreaterThan(CEILING);
       for (const rocket of rockets) if (rocket.age > 0) expect(inPicture(rocket, ALTITUDE).y).toBeGreaterThan(CEILING);
       expect(buildings.some(({ kind }) => kind === 'command')).toBe(true);
