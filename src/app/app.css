@@ -1,6 +1,14 @@
-:root { color-scheme: dark; }
+:root { color-scheme: dark; --screen: 100dvh; }
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; background: #05060d; overflow: hidden; overscroll-behavior: none; }
+/* An iPhone opens a game from the home screen one status bar too short (WebKit bug 254868), and lets it have the whole
+   screen only if the page asks for it. Once it has, or where nothing was missing, both sides of the min agree. */
+@supports (height: 100lvh) {
+  @media (display-mode: standalone), (display-mode: fullscreen) {
+    :root { --screen: min(100lvh, 100dvh + env(safe-area-inset-top)); }
+    html, body { height: var(--screen); }
+  }
+}
 .fa {
   --metal: url(../../design/art/metal.jpg);
   position: relative; height: 100%; max-width: 520px; margin: 0 auto; overflow: hidden;
