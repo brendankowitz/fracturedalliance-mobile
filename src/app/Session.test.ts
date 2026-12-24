@@ -1,10 +1,16 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { CONTRACT_STORY } from '../story/contracts';
 import { FINDS } from '../story/finds';
 import { addColony, siteOf } from '@game/belt';
+import { hasBerth } from '@game/fleet';
 import { newGame } from '@game/newGame';
 import { newColony, type GameState } from '@game/state';
+import { apply } from '@game/step';
 import { Session } from './Session';
+import { useless } from './story/call';
 
+/** Everything that people say in the contracts by themselves. */
+const ALL = Object.values(CONTRACT_STORY).flatMap(({ opening, mid }) => [...opening, ...mid].map(({ id }) => id));
 const HEARD = ['3a-hello', '3a-scout', '3a-found'];
 
 it('never leaves a poor player without an answer to a find', () => {
@@ -48,14 +54,37 @@ it('reads out each hint of the truth of this charter once, and pays for any afte
   expect(state.credits).toBe(credits + 40);
 });
 
-it('sells no ship that nobody can fly yet, and still leaves something to choose', () => {
-  for (const { id, choices } of FINDS.filter((find) => find.choices.some(({ effects }) => effects.some((effect) => 'ship' in effect)))) {
-    const state = newGame('3a', 3), able = choices.filter(({ effects }) => !effects.some((effect) => 'ship' in effect));
+describe('a find that sells a ship', () => {
+  const sales = FINDS.flatMap(({ id, choices }) => choices.flatMap(({ text, effects }, n) => effects.flatMap((effect) => ('ship' in effect ? [{ id, text, n, hull: effect.ship }] : []))));
+  const opened = (contract: '3a' | '5a' | '5b', id: string, full = false): Session => {
+    const state = newGame(contract, 3);
     state.credits = 5000;
+    while (full && hasBerth(state)) apply(state, { type: 'effect', rock: 0, effect: { ship: 'scout' } });
     state.finds.open = { id, rock: 3 };
-    expect(new Session(state, HEARD, true).call?.replies.filter(({ text }) => text !== 'Not today').map(({ text }) => text), id).toEqual(able.map(({ text }) => text));
-    expect(able.length, id).toBeGreaterThan(0);
-  }
+    return new Session(state, ALL, true);
+  };
+  it('brings it where there is a dock, and cannot be taken up when every berth is taken', () => {
+    expect(sales.length).toBeGreaterThan(3);
+    for (const { id, text, hull } of sales) for (const full of [false, true]) {
+      const session = opened('5a', id, full), { state, call } = session, before = state.fleet.ships.length, reply = call?.replies.find((other) => other.text === text);
+      if (call === null || reply === undefined) throw new Error(`Nobody offers ${id}`);
+      expect(session.canGive(reply), id).toBe(!full);
+      expect(useless(state, reply)).toBe(full ? 'Every berth is taken.' : null);
+      // There is always something else to say.
+      expect(call.replies.some((other) => session.canGive(other)), id).toBe(true);
+      session.answer(reply);
+      expect(state.fleet.ships.length - before, id).toBe(full ? 0 : 1);
+      if (!full) expect(state.fleet.ships.at(-1)?.hull).toBe(hull);
+    }
+  });
+  it.each(['3a', '5b'] as const)('leaves it out where nobody could see it, and still knows which answer was given: %s', (contract) => {
+    for (const { id, text } of sales) {
+      const { call } = opened(contract, id), choices = FINDS.find((find) => find.id === id)?.choices ?? [];
+      expect(call?.replies.map((reply) => reply.text), id).not.toContain(text);
+      expect(call?.replies.length, id).toBeGreaterThan(0);
+      for (const reply of call?.replies ?? []) expect(reply.then.at(-1), id).toEqual({ type: 'found', choice: choices.findIndex((choice) => choice.text === reply.text) });
+    }
+  });
 });
 
 it('puts down what it held over a rock that is lost, and does not take it to Anvil', () => {

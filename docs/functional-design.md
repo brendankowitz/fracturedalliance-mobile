@@ -212,9 +212,9 @@ There are nine contracts. You play seven, because twice you choose between two. 
 
 ### 5. Choose: Dry dock or Answering fire
 
-**Dry dock.** Goal: destroy the gunship *Contempt of Court* by day 150. New: building and fitting ships, commanding a fleet. The catch: it hunts your haulers until you deal with it.
+**Dry dock.** Goal: destroy the gunship *Contempt of Court* by day 150. New: building and fitting ships, commanding a fleet. The catch: it hunts your haulers until you deal with it. It answers to nobody, so a truce with Vex does not stop it, and fighting it does not break the truce. Attacking Vex's rock while it is out does.
 
-**Answering fire.** Goal: flatten six buildings in one barrage by day 150. New: silos, five warheads, drawing a strike. The catch: they have silos too.
+**Answering fire.** Goal: flatten six buildings in one barrage by day 150. New: silos, five warheads, drawing a strike. The catch: they have silos too. The Annex fires by timetable, truce or not, and firing back breaks no truce. Its great shield stops the first missiles of every barrage, and fewer each time it has fired.
 
 - **Plate:** the first evidence. It clears two suspects.
 
@@ -316,7 +316,7 @@ Draw a line across their rock. A short line hits hard, a long line hits wide. La
 
 A call waits until you answer. Every reply shows what it costs and what will follow. You are never tricked by the interface, only by the people.
 
-You can also hire **one agent** at a time and send them to a rival to *look* (see every building), *meddle* (their turrets sleep for 10 days) or *frame* (another rival gets the blame for your next attack). A caught agent costs you 2 trust.
+You can also hire **one agent** at a time and send them to a rival to *look* (see every building), *meddle* (their turrets sleep for 10 days) or *frame* (another rival gets the blame for your next attack). A caught agent costs you 2 trust. Agents are for hire from contract 4 on. The Annex can be seen from afar and nobody minds what happens to it, so there they can only meddle.
 
 ### Burn: fly the rock
 

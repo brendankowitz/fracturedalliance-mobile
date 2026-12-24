@@ -78,7 +78,61 @@ export const RECIPES: Readonly<Record<CueName, readonly Layer[]>> = {
     { wave: 'triangle', from: 660, to: 660, seconds: 0.1, level: 0.16 },
     { wave: 'triangle', at: 0.09, from: 990, to: 990, seconds: 0.3, level: 0.16 },
   ],
+  // Four small rockets leaving their tubes, one after another.
+  racks: [0, 0.09, 0.18, 0.27].map((at) => ({ wave: 'noise', filter: 'bandpass', q: 1.4, at, from: 700, to: 3400, seconds: 0.3, attack: 0.02, level: 0.24 })),
+  // The whole rock hums, and then it goes.
+  launch: [
+    { wave: 'sawtooth', from: 42, to: 88, seconds: 1.6, attack: 0.3, level: 0.16 },
+    { wave: 'noise', filter: 'lowpass', q: 0.8, from: 240, to: 1900, seconds: 1.8, attack: 0.25, level: 0.42 },
+    { wave: 'noise', filter: 'bandpass', q: 2, at: 0.5, from: 900, to: 3200, seconds: 1.3, attack: 0.4, level: 0.14 },
+  ],
+  // Down, and down, and down.
+  falling: [
+    { wave: 'sine', from: 1750, to: 420, seconds: 2.4, attack: 0.5, level: 0.055 },
+    { wave: 'noise', filter: 'bandpass', q: 7, from: 2400, to: 600, seconds: 2.4, attack: 0.8, level: 0.09 },
+  ],
+  broadside: [0, 0.133, 0.266, 0.4].flatMap((at) => [
+    { wave: 'sine', at, from: 96, to: 30, seconds: 0.4, level: 0.42 },
+    { wave: 'noise', filter: 'lowpass', q: 1.2, at, from: 1500, to: 140, seconds: 0.3, attack: 0.003, level: 0.36 },
+  ] as const),
+  // A long, hot breath out.
+  vents: [
+    { wave: 'noise', filter: 'highpass', q: 0.7, from: 4200, to: 1300, seconds: 1.3, attack: 0.05, level: 0.2 },
+    { wave: 'triangle', from: 310, to: 150, seconds: 0.9, attack: 0.05, level: 0.1 },
+  ],
+  ripple: [
+    { wave: 'sine', from: 1250, to: 820, seconds: 0.22, level: 0.12 },
+    { wave: 'sine', at: 0.03, from: 1880, to: 1230, seconds: 0.18, level: 0.06 },
+  ],
+  // The bang, and then what is left of it coming down.
+  wreck: [
+    { wave: 'noise', filter: 'lowpass', q: 0.8, from: 3000, to: 200, seconds: 0.4, attack: 0.004, level: 0.45 },
+    { wave: 'sawtooth', at: 0.08, from: 420, to: 60, seconds: 1.2, attack: 0.04, level: 0.09 },
+    { wave: 'sine', at: 1.1, from: 90, to: 32, seconds: 0.4, level: 0.35 },
+  ],
   powerCut: [{ wave: 'sawtooth', from: 260, to: 40, seconds: 0.6, level: 0.16 }],
+  // One breath of rock engines. They come one over the other, so that it never stops.
+  roar: [
+    { wave: 'noise', filter: 'lowpass', q: 0.7, from: 210, to: 170, seconds: 1.5, attack: 0.5, level: 0.34 },
+    { wave: 'sawtooth', from: 46, to: 43, seconds: 1.5, attack: 0.5, level: 0.09 },
+  ],
+  // An engine chokes twice, and bursts.
+  cough: [
+    { wave: 'noise', filter: 'lowpass', q: 1, from: 700, to: 160, seconds: 0.11, level: 0.4 },
+    { wave: 'noise', filter: 'lowpass', q: 1, at: 0.17, from: 600, to: 130, seconds: 0.13, level: 0.4 },
+    { wave: 'sine', at: 0.36, from: 150, to: 30, seconds: 0.7, level: 0.5 },
+    { wave: 'noise', filter: 'lowpass', q: 0.8, at: 0.36, from: 3200, to: 110, seconds: 0.8, attack: 0.004, level: 0.55 },
+    { wave: 'sawtooth', at: 0.45, from: 210, to: 34, seconds: 1.1, level: 0.12 },
+  ],
+  whoosh: [{ wave: 'noise', filter: 'bandpass', q: 1.4, from: 1500, to: 260, seconds: 0.34, attack: 0.08, level: 0.24 }],
+  // Two rocks: a knock that is felt, a second of grinding, and then it all gives way.
+  impact: [
+    { wave: 'sine', from: 95, to: 26, seconds: 1.1, level: 0.6 },
+    { wave: 'noise', filter: 'bandpass', q: 2, from: 260, to: 900, seconds: 1.05, attack: 0.7, level: 0.4 },
+    { wave: 'sine', at: 1.05, from: 120, to: 20, seconds: 2.4, level: 0.7 },
+    { wave: 'noise', filter: 'lowpass', q: 0.7, at: 1.05, from: 4200, to: 90, seconds: 3.4, attack: 0.004, level: 0.7 },
+    { wave: 'noise', filter: 'lowpass', q: 0.7, at: 1.9, from: 420, to: 60, seconds: 4, attack: 0.6, level: 0.4 },
+  ],
   won: [
     { wave: 'triangle', from: 392, to: 392, seconds: 0.16, level: 0.15 },
     { wave: 'triangle', at: 0.15, from: 523, to: 523, seconds: 0.16, level: 0.15 },

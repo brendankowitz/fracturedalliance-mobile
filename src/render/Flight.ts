@@ -4,10 +4,12 @@ import { cellOf, ground } from '@game/board';
 import { inPicture } from '@game/raid';
 import type { ConditionId } from '@game/rules';
 import { sizeOf, type Art, type Turning } from './art';
-import { Turned } from './Board';
+import { Bells } from './Bells';
+import { Lights } from './Lights';
 import { motion } from './motion';
 import { along, type Pose } from './paths';
 import { skyOf } from './pictures';
+import { Turned } from './Turned';
 
 export interface Passer { readonly ship: Turning; readonly many: number }
 /** What makes one flight differ from another. Times are in seconds after the start. */
@@ -25,8 +27,6 @@ export interface Way {
 const LIGHTS: Readonly<Partial<Record<ConditionId, readonly number[]>>> = { festival: [0xff7ab0, 0xffd36a, 0x7ff0b4, 0x8fb8ff], rush: [0xffb347, 0xc79bff], minefield: [0xff4a3a] };
 /** A beacon is a hoop lying flat, seen from above. The rock is about 100 to each side at its widest, so it fits with a little to spare. */
 const HOOP = { across: 140, deep: 44, lamps: 10 } as const, ROCK = 0.52, SPARE = 44;
-/** The mouths of the engines modelled into the rock, as tools/models/rock.py prints them. */
-const NOZZLES = [{ x: -119.8, y: 165.3, radius: 19 }, { x: 109.3, y: 159.1, radius: 19 }, { x: 0, y: 218.4, radius: 23.8 }] as const;
 const SPEED = 150;
 /** How long a ship takes to go by, and how far behind it the next one is. */
 const PASSING = 4.6, BEHIND = 0.45, TRAIL = 14;
@@ -41,11 +41,12 @@ export class Flight {
   readonly #world = new Container();
   readonly #streaks = new Graphics();
   readonly #rock = new Container();
-  readonly #burners: { readonly flame: Sprite; readonly glow: Sprite; readonly radius: number }[] = [];
+  readonly #bells: Bells;
   readonly #drift: Drift[] = [];
   /** The far half of each hoop goes behind the rock and the near half in front, so the rock flies through it. */
   readonly #gates: { readonly far: Graphics; readonly near: Graphics }[];
   readonly #passers: readonly Turned[];
+  readonly #flames: Lights;
   /** Behind each ship that goes by. */
   readonly #trails = new Graphics();
   readonly #way: Way;
@@ -60,6 +61,7 @@ export class Flight {
     this.#way = way;
     this.#sky = new Sprite(art.still(way.war ? 'sky-war' : 'sky-home'));
     if (!way.war) art.later(skyOf(way.condition)).then((texture) => { if (!this.#sky.destroyed) this.#sky.texture = texture; }, () => undefined);
+    this.#bells = new Bells(art);
     const lights = way.condition === null ? [] : LIGHTS[way.condition] ?? [];
     for (let n = 0; n < 12; n += 1) {
       const view = new Container(), sprite = new Sprite(art.still('pebble-wild')), side = n % 2 === 0 ? -1 : 1, tint = lights[n % lights.length], light = tint === undefined ? null : new Sprite(art.glow);
@@ -73,21 +75,14 @@ export class Flight {
     }
     this.#gates = way.gates.map(() => ({ far: new Graphics(), near: new Graphics() }));
     this.#rock.addChild(this.#still('home'));
-    for (const nozzle of NOZZLES) {
-      const flame = new Sprite(art.flame[0]), glow = new Sprite(art.glow);
-      flame.anchor.set(0.5, 0.04); glow.anchor.set(0.5);
-      flame.blendMode = glow.blendMode = 'add';
-      flame.position.set(nozzle.x, nozzle.y); glow.position.set(nozzle.x, nozzle.y + 6);
-      glow.tint = 0xff7a2a;
-      this.#rock.addChild(glow, flame);
-      this.#burners.push({ flame, glow, radius: nozzle.radius });
-    }
+    this.#rock.addChild(this.#bells.view);
     this.#rock.addChild(this.#still('command'));
     this.#rock.scale.set(ROCK);
     const { passer } = way;
+    this.#flames = new Lights(art.glow);
     this.#passers = passer === null ? [] : Array.from({ length: passer.many }, () => new Turned(art, passer.ship, 0.8));
     for (const { view } of this.#passers) view.visible = false;
-    this.#world.addChild(this.#streaks, ...this.#drift.map((d) => d.view), this.#trails, ...this.#passers.map((p) => p.view), ...this.#gates.map((g) => g.far), this.#rock, ...this.#gates.map((g) => g.near));
+    this.#world.addChild(this.#streaks, ...this.#drift.map((d) => d.view), this.#trails, this.#flames.view, ...this.#passers.map((p) => p.view), ...this.#gates.map((g) => g.far), this.#rock, ...this.#gates.map((g) => g.near));
     this.#view.addChild(this.#sky, this.#world);
     app.stage.addChild(this.#view);
     this.resize();
@@ -119,12 +114,7 @@ export class Flight {
     const shake = motion.calm ? 0 : push;
     this.#rock.position.set(this.#x + Math.sin(this.#age * 31) * shake, Math.sin(this.#age * 1.3) * (motion.calm ? 0 : 5) + Math.cos(this.#age * 37) * shake);
     this.#rock.rotation = (this.#aim - this.#x) * 0.0011;
-    this.#burners.forEach(({ flame, glow, radius }, n) => {
-      const beat = 0.92 + 0.08 * Math.sin(this.#age * 23 + n * 2);
-      flame.texture = this.#art.flame[Math.floor(this.#age * 18 + n * 3) % 8] ?? flame.texture;
-      flame.width = radius * 4.2; flame.height = radius * 10 * push * beat;
-      glow.width = glow.height = radius * 9 * beat; glow.alpha = 0.5 * push;
-    });
+    this.#bells.burn([{ push }, { push }, { push }], dt);
     this.#streaks.clear();
     for (let n = 0; n < 40; n += 1) {
       const y = ((n * 97 + this.#age * (260 + (n % 7) * 60) * push) % 1000) - 560, x = ((n * 61) % 400) - 200;
@@ -159,19 +149,22 @@ export class Flight {
   #goBy(): void {
     const { passer } = this.#way;
     this.#trails.clear();
-    if (passer === null) return;
+    this.#flames.begin();
+    if (passer === null) { this.#flames.end(); return; }
     const { at, side } = passer, pose = (p: number): Pose => along({ x: side * -290, y: -70 }, { x: side * -120, y: -190 }, { x: side * 40, y: -300 }, { x: side * 310, y: -390 }, p);
     this.#passers.forEach((ship, n) => {
       const p = (this.#age - at - n * BEHIND) / PASSING;
       ship.view.visible = p > 0 && p < 1;
       if (!ship.view.visible) return;
       const { x, y, heading, thrust } = pose(p);
-      ship.pose(x, y, heading, thrust);
+      ship.pose(x, y, heading);
+      ship.burn(this.#flames, thrust, motion.calm ? 0 : Math.random() * 0.25);
       for (let k = 1; k <= TRAIL; k += 1) {
         const was = pose(p - k * 0.014), left = 1 - k / TRAIL;
         if (p > k * 0.014) this.#trails.circle(was.x, was.y, 0.8 + left * 2.2).fill({ color: 0xffd9a0, alpha: left * 0.45 });
       }
     });
+    this.#flames.end();
   }
   /** What became of each hoop once the rock reached it: 0 is flown through, -1 and 1 are knocked away to that side. */
   readonly #hit: (number | undefined)[] = [];

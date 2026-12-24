@@ -28,9 +28,13 @@ export interface View<Name extends SceneName = SceneName> {
   readonly scene: Name;
   /** Whether its panel may cover more of the scene than the usual one. */
   readonly tall?: boolean;
+  /** Stands in for the usual top of the screen. A view with one has no buttons to other views either. */
+  readonly Top?: (props: { readonly session: Session }) => ReactElement | null;
   readonly Panel: (props: { readonly session: Session }) => ReactElement | null;
   /** Buttons that lie over the picture itself. */
   readonly Over?: (props: { readonly session: Session }) => ReactElement | null;
+  /** Whether its button should ask to be pressed. */
+  readonly wants?: (state: GameState) => boolean;
   /** Points are in pixels of the canvas. Returns the sound it makes. */
   tap?(session: Session, scene: Scenes[Name], at: Point): CueName | null;
   /** What lies under a finger that goes down, for a drag that starts from something. Asked once. */
@@ -38,5 +42,5 @@ export interface View<Name extends SceneName = SceneName> {
   /** A view without this takes every touch for a tap. Returns the sound it makes. */
   drag?(session: Session, scene: Scenes[Name], drag: Drag): CueName | null;
   /** What to do here next, or null for the usual advice. */
-  hint?(state: GameState): string | null;
+  hint?(session: Session): string | null;
 }

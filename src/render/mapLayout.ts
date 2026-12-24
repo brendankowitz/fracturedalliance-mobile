@@ -5,8 +5,10 @@ import type { Point } from '@game/board';
 /** The part of the screen that the belt is laid over, in pixels. */
 export interface Box { readonly left: number; readonly top: number; readonly width: number; readonly height: number }
 const SIDE_ROOM = 38, TOP_ROOM = 40, LOW_ROOM = 46;
-/** How high the card under the map is, which covers its lower part while a rock is held. */
-const CARD = 135;
+/** How high the card under the map is, which covers its lower part while a rock is held, with two lines of news over it. */
+export const CARD = 143;
+/** And when it has more to say, as before a flight. */
+export const TALL_CARD = 189;
 /** What a rock needs above its middle and below it, for its ring, its name and its ores. */
 const OVER = 40, UNDER = 72;
 /** The least that the map is folded to. */
@@ -20,9 +22,9 @@ export const offMap = ({ left, top, width, height }: Box, { x, y }: Point): Poin
 export const scaleOf = ({ height }: Box): number => Math.max(0.72, Math.min(1.05, height / 440));
 
 /** Moves the map up, and folds it together where it must, so that these rocks stay in sight above the card. */
-export function boxOver(full: Box, held: readonly Point[]): Box {
+export function boxOver(full: Box, held: readonly Point[], card = CARD): Box {
   if (held.length === 0) return full;
-  const ys = held.map(({ y }) => y), high = Math.min(...ys), low = Math.max(...ys), first = full.top - TOP_ROOM + OVER, last = full.top + full.height + LOW_ROOM - CARD - UNDER;
+  const ys = held.map(({ y }) => y), high = Math.min(...ys), low = Math.max(...ys), first = full.top - TOP_ROOM + OVER, last = full.top + full.height + LOW_ROOM - card - UNDER;
   // Where there is no room for both, the upper one stays in sight, and the lower one goes under the card.
   const height = low === high ? full.height : Math.min(full.height, Math.max(LEAST, ((last - first) * 140) / (low - high)));
   // No further up than the lower rock needs, and then never so far that the upper one leaves.
@@ -44,9 +46,9 @@ export interface Wish {
   readonly height: number;
   readonly first: 'above' | 'below';
 }
-/** Where words may be: the picture, without the part that a card covers. */
-export const wordRoom = (width: number, { top, bottom }: { readonly top: number; readonly bottom: number }, card: boolean): { readonly width: number; readonly top: number; readonly bottom: number } =>
-  ({ width, top, bottom: bottom - (card ? CARD : 0) });
+/** Where words may be: the picture, without the part that a card of this height covers. */
+export const wordRoom = (width: number, { top, bottom }: { readonly top: number; readonly bottom: number }, card: number): { readonly width: number; readonly top: number; readonly bottom: number } =>
+  ({ width, top, bottom: bottom - card });
 const EDGE = 4, STEP = 6, FAR = 400;
 /** Further and further out from where words would like to be, all the way round. */
 const ROUND = [[0, 1], [0, -1], [1, 0], [-1, 0], [0.7, 1], [-0.7, 1], [0.7, -1], [-0.7, -1]] as const;

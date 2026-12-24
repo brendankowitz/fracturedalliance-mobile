@@ -48,7 +48,7 @@ export function seek(state: GameState, events: GameEvent[]): void {
   const plan = contractOf(state).belt?.seeker, { seeker: him, map } = state.belt;
   if (plan === undefined || him === null) return;
   haveMercy(state, plan.who);
-  const { who } = plan, home = map.find((rock) => rock.owner === who);
+  const { who } = plan, home = map.find((rock) => rock.owner === who && !rock.broken);
   if (home === undefined) return;
   for (const event of [...events]) {
     if (event.type === 'settled' && beltRock(state, event.rock)?.rich.includes(contractOf(state).belt?.missing ?? 'nightglass') === true && state.relations.trust[who] < 3 && !isQuiet(state)) {

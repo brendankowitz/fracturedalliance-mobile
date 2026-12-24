@@ -4,12 +4,16 @@ import { CELL, FLAT, ground, TAU, touches, turnBetween, distance, type Point } f
 import { count, list, one, shape } from './check';
 import { costOf, salvage, storeSize, stored } from './colony';
 import { DAY, ORES, SHIELD, TICKS_PER_SECOND } from './content';
-import { HULLS, newShip, type Hull } from './hulls';
+import type { Warhead } from './barrage';
+import { bringContempt } from './contempt';
+import { scramble } from './fleet';
+import { HULLS, newShip, newWarship, type Hull } from './hulls';
 import { sendOff } from './journeys';
 import { createRng } from './rng';
 import { STANDARD } from './rules';
 import { at, colonyAt, contractOf, finished, isEnemy, underAttack, type Building, type Colony, type GameState, type Owner, type Ship, type Side } from './state';
 import type { Command, GameEvent, System } from './systems';
+import { flyWar, harm } from './war';
 
 /** A raid that has yet to set off. All raids but the contract's own go through here, whoever wants them. */
 export interface Coming {
@@ -28,8 +32,8 @@ export interface RaidState {
   coming: Coming[];
 }
 /** What a raid on the way carries, and the check for it in a save. */
-export interface RaidLoad { readonly ships: number; readonly volleys: number }
-export const raidLoad = shape<RaidLoad>({ ships: count, volleys: count });
+export interface RaidLoad { readonly ships: number; readonly volleys: number; /** It is the gunship, and not a raid. */ readonly contempt?: boolean }
+export const raidLoad = shape<RaidLoad>({ ships: count, volleys: count, contempt: one(undefined, true, false) });
 
 export interface RaidCommand { readonly type: 'focus'; readonly rock: number; readonly ship: number }
 export type RaidEvent =
@@ -38,7 +42,8 @@ export type RaidEvent =
   | { readonly type: 'fallen'; readonly rock: number; readonly owner: Owner }
   | { readonly type: 'fired'; readonly rock: number; readonly side: Side; readonly at: Point; readonly building: number | null }
   | { readonly type: 'hit' | 'destroyed' | 'shielded'; readonly rock: number; readonly cell: number; readonly at: Point }
-  | { readonly type: 'shipHit' | 'shipDown' | 'missileDown'; readonly rock: number; readonly at: Point };
+  | { readonly type: 'shipHit' | 'shipDown'; readonly rock: number; readonly ship: number; readonly at: Point }
+  | { readonly type: 'missileDown'; readonly rock: number; readonly at: Point };
 
 /** How far above its shadow a ship is drawn, and a turret's barrels above the ground. */
 export const ALTITUDE = 56;
@@ -95,7 +100,7 @@ export function strike(state: GameState, colony: Colony, cell: number, from: Poi
     if (colony === state.rocks[0]) { state.result = 'lost'; events.push({ type: 'lost' }); return; }
     events.push({ type: 'fallen', rock, owner: colony.owner });
   }
-  if (ours) state.credits += costOf(state, building.kind) * state.rules.payback;
+  if (ours && building.gift !== true) state.credits += costOf(state, building.kind) * state.rules.payback;
   for (const ore of ORES) {
     const over = stored(colony) - storeSize(colony);
     if (over > 0) colony.stores[ore] = Math.max(0, colony.stores[ore] - over);
@@ -105,8 +110,8 @@ export function strike(state: GameState, colony: Colony, cell: number, from: Poi
 /** Ticks until the next raid on a rock of ours, or null when there are none to come. */
 export function nextRaid(state: GameState): number | null {
   const planned = contractOf(state).raids[state.raid.sent], ours = (rock: number): boolean => colonyAt(state, rock)?.owner === 'us';
-  const due = [...state.raid.coming.filter(({ rock }) => ours(rock)), ...state.belt.journeys.filter(({ kind, to }) => kind === 'raid' && ours(to))].map((raid) => raid.due);
-  if (planned !== undefined) due.push((planned.day - 1) * DAY);
+  const due = [...state.raid.coming.filter(({ who, rock }) => ours(rock) && !silent(state, who)), ...state.belt.journeys.filter(({ kind, to }) => kind === 'raid' && ours(to))].map((raid) => raid.due);
+  if (planned !== undefined && !silent(state, 'kryll')) due.push((planned.day - 1) * DAY);
   return due.length === 0 ? null : Math.min(...due) - state.tick;
 }
 
@@ -119,30 +124,41 @@ export function planRaid(state: GameState, { due = 0, volleys = 2, ...raid }: Om
   setOff(state, events);
 }
 
+/** Whether somebody has a rock on the map, and all they have is broken. Nobody is left there to send a ship. */
+const silent = ({ belt: { map } }: GameState, who: Side): boolean => { const homes = map.filter(({ owner }) => owner === who); return homes.length > 0 && homes.every(({ broken }) => broken); };
 /** Puts every raid that is near enough on the map, for all to see. A contract without a map has only the countdown. */
 function setOff(state: GameState, events: GameEvent[]): void {
   const { belt: { map }, raid, tick } = state;
   if (map.length === 0) return;
+  raid.coming = raid.coming.filter(({ who }) => !silent(state, who));
   const near = raid.coming.filter(({ due }) => due - tick <= warning(state));
   if (near.length === 0) return;
   raid.coming = raid.coming.filter((other) => !near.includes(other));
   for (const { who, rock, ships, volleys, due } of near) {
-    sendOff(state, { kind: 'raid', side: who, from: map.find(({ owner }) => owner === who)?.id ?? null, to: rock, due, load: { ships, volleys } }, events);
+    sendOff(state, { kind: 'raid', side: who, from: map.find(({ owner, broken }) => owner === who && !broken)?.id ?? null, to: rock, due, load: { ships, volleys } }, events);
   }
 }
+
+/** What a turret does to the gunship, as a share. Its belly is all plate, so it takes ships to finish it. */
+const BELLY = 0.3;
+
+/** Whether there is a dock or a silo to fight with. The other contracts were released first, and their raiders take no notice of our ships. */
+export function isWar(state: GameState): boolean { const { views, buildings } = contractOf(state); return views.includes('fleet') || buildings.includes('silo'); }
 
 /** Brings ships in over a rock to attack it. */
 export function launch(state: GameState, colony: Colony, { who, ships, volleys, hull = 'raider' }: { readonly who: Side; readonly ships: number; readonly volleys: number; readonly hull?: Hull }, events: GameEvent[]): void {
   const taken = new Set<number | null>();
   for (let n = 0; n < ships; n += 1) {
+    if (isWar(state)) {
+      // In pairs, one behind the other.
+      colony.ships.push(newWarship(state, who, hull, { x: (n % 2 === 0 ? -1 : 1) * (50 + (n >> 1) * 14), y: -EDGE - (n >> 1) * 120 - (n % 2) * 40, heading: Math.PI / 2 }, { volleys }));
+      continue;
+    }
     const target = pickTarget(state, colony, taken);
     taken.add(target);
     colony.ships.push(newShip(state, who, hull, { x: (n - (ships - 1) / 2) * 92, y: -EDGE - n * APART, heading: Math.PI / 2 }, volleys, target));
   }
-  // Late Fee comes to help, or turns back if it was on its way home from the raid before.
-  const here = colony.ships.find((ship) => ship.flagship);
-  if (here !== undefined) here.mode = 'attack';
-  else if (colony.owner === 'us') colony.ships.push({ ...newShip(state, 'us', state.fleet.flagship.hull, { x: -330, y: 170, heading: -0.5 }), flagship: true });
+  if (colony.owner === 'us') scramble(state, colony);
   events.push({ type: 'raid', rock: colony.rock });
 }
 
@@ -157,7 +173,11 @@ function launchDue(state: GameState, events: GameEvent[]): void {
   setOff(state, events);
   const arrive = (who: Side, rock: number, load: RaidLoad): void => {
     const colony = colonyAt(state, rock);
-    if (colony !== undefined && colony.owner !== who) launch(state, colony, { who, ...load }, events);
+    if (colony === undefined || colony.owner === who) return;
+    if (load.contempt !== true) { launch(state, colony, { who, ...load }, events); return; }
+    bringContempt(state, colony);
+    scramble(state, colony);
+    events.push({ type: 'raid', rock });
   };
   for (const event of [...events]) if (event.type === 'arrived' && event.journey.kind === 'raid') arrive(event.journey.side, event.journey.to, event.journey.load);
   const here = state.raid.coming.filter((raid) => raid.due <= state.tick);
@@ -182,7 +202,7 @@ function flyRaider(state: GameState, colony: Colony, ship: Ship, events: GameEve
   const goal = ground(ship.target), off = steer(ship, goal, turn), far = distance(ship, goal);
   if (off < aim && far < range) {
     const nose = inPicture({ x: ship.x + cos(ship.heading) * 30, y: ship.y + sin(ship.heading) * 30 }, ALTITUDE);
-    colony.shots.push({ side: ship.side, sky: false, damage, from: nose, to: inPicture(goal, 14), target: ship.target, life: 10, age: 0 });
+    colony.shots.push({ side: ship.side, kind: 'ship', sky: false, damage, from: nose, to: inPicture(goal, 14), target: ship.target, life: 10, age: 0 });
     events.push({ type: 'fired', rock: colony.rock, side: ship.side, at: nose, building: null });
     ship.volleys -= 1;
     ship.mode = ship.volleys > 0 ? 'away' : 'leave';
@@ -210,7 +230,7 @@ function flyScout(state: GameState, colony: Colony, ship: Ship, events: GameEven
   if (off < aim && distance(ship, prey) < range && ship.cool === 0) {
     ship.cool = every;
     const nose = inPicture({ x: ship.x + cos(ship.heading) * 24, y: ship.y + sin(ship.heading) * 24 }, ALTITUDE);
-    colony.shots.push({ side: ship.side, sky: true, damage, from: nose, to: inPicture(prey, ALTITUDE), target: prey.id, life: 5, age: 0 });
+    colony.shots.push({ side: ship.side, kind: 'ship', sky: true, damage, from: nose, to: inPicture(prey, ALTITUDE), target: prey.id, life: 5, age: 0 });
     events.push({ type: 'fired', rock: colony.rock, side: ship.side, at: nose, building: null });
   }
 }
@@ -225,9 +245,9 @@ export function muzzle(turret: Building, left: boolean): Point {
 }
 
 /** Whatever a turret of this rock may shoot at: enemy ships, and missiles on their way down. */
-export const targetsOver = (colony: Colony): (Point & { readonly id: number; readonly high: number })[] => [
+export const targetsOver = (colony: Colony): (Point & { readonly id: number; readonly high: number; readonly warhead?: Warhead })[] => [
   ...colony.ships.filter((s) => isEnemy(colony, s)).map(({ id, x, y }) => ({ id, x, y, high: ALTITUDE })),
-  ...colony.missiles.filter((m) => isEnemy(colony, m)),
+  ...colony.missiles.filter((m) => isEnemy(colony, m) && m.age > 0),
 ];
 
 function runTurret(state: GameState, colony: Colony, turret: Building, events: GameEvent[]): void {
@@ -237,7 +257,7 @@ function runTurret(state: GameState, colony: Colony, turret: Building, events: G
   const here = ground(turret.cell);
   const near = targetsOver(colony).filter((s) => distance(s, here) < TURRET.range)
     .sort((a, b) => distance(a, here) - distance(b, here));
-  const target = near.find((s) => s.id === colony.focus) ?? near[0];
+  const target = near.find((s) => s.id === colony.focus) ?? near.find((s) => 'warhead' in s && s.warhead === 'decoy') ?? near[0];
   if (target === undefined) return;
   const off = turnBetween(turret.aim, headingTo(inPicture(here, BARREL.high), inPicture(target, target.high)));
   turret.aim = (turret.aim + Math.max(-TURRET.turn, Math.min(TURRET.turn, off)) + TAU) % TAU;
@@ -245,7 +265,7 @@ function runTurret(state: GameState, colony: Colony, turret: Building, events: G
   turret.cool = TURRET.every;
   turret.hits = 1 - turret.hits;
   const from = muzzle(turret, turret.hits === 1);
-  colony.shots.push({ side: colony.owner, sky: true, damage: TURRET.damage, from, to: inPicture(target, target.high), target: target.id, life: 4, age: 0 });
+  colony.shots.push({ side: colony.owner, kind: 'turret', sky: true, damage: TURRET.damage, from, to: inPicture(target, target.high), target: target.id, life: 4, age: 0 });
   events.push({ type: 'fired', rock: colony.rock, side: colony.owner, at: from, building: turret.id });
 }
 
@@ -255,9 +275,10 @@ function land(state: GameState, colony: Colony, events: GameEvent[]): void {
     if (shot.age < shot.life) continue;
     if (!shot.sky) { strike(state, colony, shot.target, shot.from, events); continue; }
     const ship = colony.ships.find((s) => s.id === shot.target), missile = colony.missiles.find((m) => m.id === shot.target);
-    if (ship !== undefined) {
+    if (ship !== undefined && isWar(state)) harm(state, colony, ship, shot.damage * (shot.kind === 'turret' && ship.hull === 'contempt' ? BELLY : 1), shot.from, events);
+    else if (ship !== undefined) {
       ship.hp -= shot.damage;
-      events.push({ type: ship.hp <= 0 ? 'shipDown' : 'shipHit', rock: colony.rock, at: inPicture(ship, ALTITUDE) });
+      events.push({ type: ship.hp <= 0 ? 'shipDown' : 'shipHit', rock: colony.rock, ship: ship.id, at: inPicture(ship, ALTITUDE) });
       if (ship.hp <= 0 && ship.hp + shot.damage > 0 && isEnemy(colony, ship)) salvage(state, colony, ship.id, inPicture(ship, ALTITUDE), events);
     } else if (missile !== undefined) {
       missile.hp -= shot.damage;
@@ -270,16 +291,17 @@ function land(state: GameState, colony: Colony, events: GameEvent[]): void {
 }
 
 export function stepRaid(state: GameState, colony: Colony, events: GameEvent[]): void {
-  if (colony.ships.length === 0 && colony.shots.length === 0 && colony.missiles.length === 0) return;
+  if (colony.ships.length === 0 && colony.shots.length === 0 && colony.missiles.length === 0 && colony.rockets.length === 0) return;
   const before = underAttack(colony);
-  for (const ship of colony.ships) {
+  if (isWar(state)) flyWar(state, colony, events);
+  else for (const ship of colony.ships) {
     if (isEnemy(colony, ship)) flyRaider(state, colony, ship, events); else flyScout(state, colony, ship, events);
     ship.x += cos(ship.heading) * ship.speed * PER_TICK;
     ship.y += sin(ship.heading) * ship.speed * PER_TICK;
   }
   for (const b of colony.buildings) if (b.kind === 'turret') runTurret(state, colony, b, events);
   land(state, colony, events);
-  colony.ships = colony.ships.filter((s) => s.hp > 0 && !(s.mode === 'leave' && (s.y < -EDGE - 60 || Math.abs(s.x) > EDGE)));
+  colony.ships = colony.ships.filter((s) => s.hp > 0 && !(s.mode === 'leave' && (s.y < -EDGE - 60 || Math.abs(s.x) > EDGE || s.y > EDGE)));
   if (before && !underAttack(colony)) {
     colony.focus = null;
     events.push({ type: 'raidOver', rock: colony.rock });

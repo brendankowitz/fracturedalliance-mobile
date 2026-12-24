@@ -21,7 +21,7 @@ function give(state: GameState, reply: Reply): void {
   for (const command of reply.then) apply(state, command);
 }
 /** Opens every call. Of the demands, those with these numbers are met, or refused on their last day when they cannot be. */
-function answerCalls(state: GameState, meets: readonly number[], careful = false): void {
+export function answerCalls(state: GameState, meets: readonly number[], careful = false): void {
   for (const who of RIVALS) {
     const call = waitingCall(state, who), { due, made } = state.relations.demands, meet = meets.includes(made) && !(careful && ifMet(state) === 'raid');
     if (call === null) continue;
@@ -33,7 +33,7 @@ function answerCalls(state: GameState, meets: readonly number[], careful = false
 }
 
 /** With no trust left Vex comes again and again, so a sensible player saves up the gift that Vex likes. Somebody `early` sends it at once, to be nearer a truce. Returns that ore, which is not to be sold. */
-function makeUp(state: GameState, early = false): Ore | null {
+export function makeUp(state: GameState, early = false): Ore | null {
   const { trust, gifted } = state.relations, ore = GIFT.likes.kryll;
   if ((trust.kryll > 0 && !early) || gifted.includes('kryll')) return null;
   apply(state, { type: 'present', who: 'kryll', ore });

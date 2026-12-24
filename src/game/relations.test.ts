@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { PEOPLE } from '../story/people';
 import { DAY } from './content';
+import { breaksTruce } from './fleet';
+import { lookOf, WAR } from './hulls';
 import { newGame } from './newGame';
 import { planRaid, strike, warning } from './raid';
-import { agentDays, AGENTS, atPeace, canSend, DEMAND, dealWith, GIFT, giftFor, homeOf, ifMet, isRaiding, provoke, raidsBy, relations, RIVALS, shipsIfMet, TRUCE, truceLeft } from './relations';
+import { agentDays, AGENTS, atPeace, canSend, canVisit, DEMAND, dealWith, GIFT, giftFor, homeOf, ifMet, isRaiding, provoke, raidsBy, relations, RIVALS, shipsIfMet, TRUCE, truceLeft } from './relations';
 import { PLAIN } from './rules';
 import { newBuilding, type GameState, type Rival } from './state';
 import { apply, step } from './step';
@@ -97,8 +99,10 @@ describe('a truce', () => {
     let warned = 0, landed = 0;
     for (let n = 0; n < 20 * DAY && landed === 0; n += 1) {
       const events = step(state);
+      mend(state);
       if (warned === 0 && about(state, who).includes('breakingWarning')) { warned = state.tick; expect(atPeace(state, who)).toBe(true); }
-      if (events.some((event) => event.type === 'raid')) landed = state.tick;
+      // The gunship comes and goes as it likes.
+      if (events.some((event) => event.type === 'raid') && !state.rocks[0].ships.some(({ hull }) => hull === 'contempt')) landed = state.tick;
     }
     expect(warned).toBeGreaterThan(0);
     expect(landed - warned).toBeGreaterThanOrEqual(6 * DAY);
@@ -383,5 +387,80 @@ describe('a smuggler with friends', () => {
     expect([stores.ember, state.shipped]).toEqual([0, shipped + 6]);
     expect(state.credits).toBeGreaterThan(credits);
     expect(state.relations.deals[0]?.sent).toBe(0);
+  });
+});
+
+describe('in a war', () => {
+  const war = (contract: '5a' | '5b'): { readonly state: GameState; readonly theirs: number } => {
+    const state = newGame(contract, 8);
+    state.belt.mines = [];
+    for (const who of RIVALS) state.relations.trust[who] = 3;
+    return { state, theirs: homeOf(state, 'kryll')?.rock ?? 0 };
+  };
+  const hunt = (state: GameState): number => state.fleet.contempt?.next ?? Infinity;
+  /** Runs until the fleet is over a rock of theirs, or has turned back. */
+  const arrive = (state: GameState): GameEvent[] => { const events: GameEvent[] = []; while (!events.some((event) => event.type === 'fleetTurned' || (event.type === 'raid' && event.rock !== 0))) events.push(...step(state)); return events; };
+  it('does not take the gunship for a raid of theirs, so a truce can be signed while it hunts, and it hunts on', () => {
+    const { state } = war('5a');
+    while (!state.rocks[0].ships.some(({ hull }) => hull === 'contempt')) { step(state); mend(state); }
+    expect(isRaiding(state, 'kryll')).toBe(false);
+    apply(state, { type: 'truce', who: 'kryll' });
+    expect(atPeace(state, 'kryll')).toBe(true);
+    step(state);
+    expect(state.rocks[0].ships.some(({ hull }) => hull === 'contempt')).toBe(true);
+    // Raiders of their own are a raid, wherever the gunship is.
+    planRaid(state, { who: 'kryll', rock: 0, ships: 2 }, []);
+    expect(isRaiding(state, 'kryll')).toBe(true);
+  });
+  it('fights the gunship at its lair without breaking a truce, and leaves everything else there alone', () => {
+    const { state, theirs } = war('5a');
+    apply(state, { type: 'truce', who: 'kryll' });
+    apply(state, { type: 'sendFleet', from: 0, to: theirs });
+    const events = arrive(state), over = state.rocks.find(({ rock }) => rock === theirs), before = over?.buildings.length;
+    expect(events.map(({ type }) => type)).not.toContain('truceBroken');
+    expect(over?.ships.map(({ hull }) => hull).sort()).toEqual(['contempt', 'scout']);
+    days(state, 2);
+    expect(over?.buildings.filter(({ hurt }) => !hurt)).toHaveLength(before ?? 0);
+    expect(atPeace(state, 'kryll')).toBe(true);
+    expect(state.relations.known).toEqual(['kryll']);
+  });
+  it('breaks a truce as soon as the fleet is sent to them while the gunship is out', () => {
+    const { state, theirs } = war('5a');
+    apply(state, { type: 'truce', who: 'kryll' });
+    while (hunt(state) < Infinity) step(state);
+    expect(breaksTruce(state, theirs)).toBe(true);
+    expect(apply(state, { type: 'sendFleet', from: 0, to: theirs })).toContainEqual({ type: 'truceBroken', who: 'kryll' });
+    expect(state.relations.trust).toEqual({ kryll: 0, hollum: 2, grund: 2 });
+  });
+  it('brings the fleet home when the gunship has gone out meanwhile, and keeps the truce', () => {
+    const { state, theirs } = war('5a');
+    apply(state, { type: 'truce', who: 'kryll' });
+    while (hunt(state) - state.tick > warning(state) + 10) step(state);
+    apply(state, { type: 'sendFleet', from: 0, to: theirs });
+    expect(arrive(state).map(({ type }) => type)).toContain('fleetTurned');
+    expect(atPeace(state, 'kryll')).toBe(true);
+    expect(state.belt.journeys).toContainEqual(expect.objectContaining({ kind: 'fleet', to: 0 }));
+  });
+  it('holds nothing that happens to the Annex against us, and sends an agent there only for its turrets', () => {
+    const { state, theirs } = war('5b'), annex = state.rocks.find(({ rock }) => rock === theirs);
+    state.credits = 9000;
+    if (annex === undefined) throw new Error('No Annex');
+    const events: GameEvent[] = [], command = annex.buildings.find(({ kind }) => kind === 'command')?.cell ?? 0;
+    for (const n of [1, 2]) strike(state, annex, command, { x: n, y: 0 }, events, { pierce: true });
+    relations.step(state, events);
+    expect(events.map(({ type }) => type)).toContain('fallen');
+    expect(state.relations).toMatchObject({ trust: { kryll: 3 }, grudge: { kryll: 0 }, broken: [] });
+    expect((['look', 'meddle', 'frame'] as const).filter((task) => canSend(state, 'kryll', task))).toEqual(['meddle']);
+    expect(canVisit(state, 'kryll')).toBe(true);
+    expect(canVisit(war('5a').state, 'kryll')).toBe(false);
+  });
+  it('sends help that can stand up to a warship, in the colours of whoever sent it', () => {
+    const { state } = war('5a');
+    state.relations.trust.grund = 5;
+    planRaid(state, { who: 'kryll', rock: 0, ships: 2 }, []);
+    while (state.relations.helper === null) { step(state); mend(state); }
+    const help = state.rocks[0].ships.filter(({ side, hull }) => side === 'us' && hull === 'raider');
+    expect(help.map((ship) => [ship.most, lookOf(ship, state.relations.helper)])).toEqual([[WAR.raider.hp, 'grund'], [WAR.raider.hp, 'grund']]);
+    expect(state.fleet.ships).toHaveLength(1);
   });
 });

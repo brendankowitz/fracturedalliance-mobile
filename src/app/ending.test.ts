@@ -18,7 +18,7 @@ vi.mock('pixi.js', () => ({
   },
 }));
 vi.mock('pixi.js/unsafe-eval', () => ({}));
-vi.mock('@render/art', () => ({ loadArt: () => Promise.resolve({}) }));
+vi.mock('@render/art', () => ({ loadArt: () => Promise.resolve({ turning: () => [], strip: () => [] }) }));
 vi.mock('@render/Flight', () => ({}));
 vi.mock('@render/Board', () => ({ Board: class { resize = vi.fn(); events = vi.fn(); destroy = vi.fn(); draw(state: unknown): void { slow.drawn = state; } } }));
 vi.stubGlobal('matchMedia', () => new EventTarget());

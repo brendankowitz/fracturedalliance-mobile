@@ -27,13 +27,13 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
   }, [game]);
   const { views, buildings } = contractOf(state), armed = buildings.includes('turret'), danger = underAttack(colony), holding = session.looks.board;
   const loading = session.view === 'trade' && state.mode === 'contract' && canLoad(state, colony) && stored(colony) > 0 && !danger;
-  // What to do next on the map is worth more than being told of the pause, which the lit button shows as well.
-  const hint = view.hint?.(state) ?? null, tell = session.note !== '' ? session.note : holding.kind !== null && holding.cell === null ? 'Tap a lit spot.' : session.speed === 0 && (hint === null || session.view !== 'scan') ? 'Paused. You can still build and trade.' : loading ? 'Hold Load to keep the crates coming.' : hint ?? advice(state, colony);
+  // What a view asks for is worth more than being told of the pause, which the lit button shows as well.
+  const tell = session.note !== '' ? session.note : holding.kind !== null && holding.cell === null ? 'Tap a lit spot.' : view.hint?.(session) ?? (session.speed === 0 ? 'Paused. You can still build and trade.' : loading ? 'Hold Load to keep the crates coming.' : advice(state, colony));
   // With only the rock and the trade sheet, everything fits one row. After that the clock gets a row of its own.
   const crowded = views.length > 2;
   const buttons = views.map((id) => {
-    const { button, rings: calls } = VIEWS[id], rings = calls?.(session) === true;
-    return button === undefined ? null : <button type="button" key={id} className={`key ${session.view === id ? 'on' : ''} ${rings ? 'rings' : ''}`} onClick={() => { session.open(id); }}><Icon name={button.icon} />{button.name}</button>;
+    const { button, rings, wants } = VIEWS[id], calls = rings?.(session) === true, asks = session.view !== id && wants?.(state) === true;
+    return button === undefined ? null : <button type="button" key={id} className={`key ${session.view === id ? 'on' : ''} ${calls ? 'rings' : ''} ${asks ? 'call-me' : ''}`} onClick={() => { session.open(id); }}><Icon name={button.icon} />{button.name}</button>;
   });
   const clock = (
     <>
@@ -45,16 +45,16 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
   return (
     <div className={`play on-${session.view} ${crowded ? 'crowded' : ''}`} data-tick={state.tick} data-target={session.looks.map.pull?.to ?? undefined} data-testid="play">
       {colony.alert && <div className="alarm-glow" aria-hidden="true" />}
-      <div ref={top}><Header session={session} /></div>
+      <div ref={top}>{view.Top === undefined ? <Header session={session} /> : <view.Top session={session} />}</div>
       <div className="spacer">{view.Over !== undefined && <view.Over session={session} />}</div>
       <div className={`metal bottom ${view.tall === true ? 'tall' : ''}`}>
-        <p className={`led note ${danger ? 'red' : 'amber'}`} role="status" data-testid="note">{tell}</p>
+        {view.Top === undefined && <p className={`led note ${danger ? 'red' : 'amber'}`} role="status" data-testid="note">{tell}</p>}
         <view.Panel session={session} />
-        {crowded && <div className="nav clock">{clock}</div>}
-        <nav className={`nav ${!crowded && armed ? 'five' : ''}`} style={crowded ? { gridTemplateColumns: `repeat(${views.length}, 1fr)` } : undefined}>
+        {crowded && view.Top === undefined && <div className="nav clock">{clock}</div>}
+        {view.Top === undefined && <nav className={`nav ${!crowded && armed ? 'five' : ''}`} style={crowded ? { gridTemplateColumns: `repeat(${views.length}, 1fr)` } : undefined}>
           {buttons}
           {!crowded && clock}
-        </nav>
+        </nav>}
       </div>
       {/* What the rock is fitted around. The trade sheet covers more, and must not make the rock jump. */}
       <div ref={bottom} className="footprint" aria-hidden="true" />

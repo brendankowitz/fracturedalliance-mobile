@@ -7,7 +7,8 @@ const KEY = 'fractured-alliance.profile.2';
 async function captains(page: Page, size: { readonly width: number; readonly height: number }, calm = false): Promise<void> {
   const fresh = newProfile(3), profile = { ...fresh, contract: '2', path: ['1'], captain: 'union', settings: { ...fresh.settings, calm } };
   await page.setViewportSize(size);
-  await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } });
+  // Only Chromium can be told where the clock is.
+  if (page.context().browser()?.browserType().name() === 'chromium') await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } });
   await page.addInitScript(([key, save]) => { localStorage.setItem(key, save); }, [KEY, JSON.stringify(profile)] as const);
   await page.goto('/');
   await page.getByRole('button', { name: 'Charter' }).tap();
