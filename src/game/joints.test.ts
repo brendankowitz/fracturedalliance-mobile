@@ -197,12 +197,49 @@ describe('over a rock', () => {
     const state = newGame('2', 8), [anvil] = state.rocks;
     anvil.people = 9;
     for (const cell of [7, 8]) put(state, anvil, cell === 7 ? 'turret' : 'solar', cell);
-    anvil.missiles.push({ id: state.nextId, side: 'kryll', warhead: 'blast', target: 7, x: 20, y: -40, heading: 1.5, high: 200, hp: 3, salvo: 0, start: { x: 20, y: -40 }, bend: 0, age: 0, life: 1e6 });
+    anvil.missiles.push({ id: state.nextId, side: 'kryll', warhead: 'blast', target: 7, x: 20, y: 130, heading: 1.5, high: 200, hp: 3, salvo: 0, start: { x: 20, y: 130 }, bend: 0, age: 0, life: 1e6 });
     state.nextId += 1;
     const events = run(state, DAY);
     expect(events.filter((event) => event.type === 'fired').length).toBeGreaterThanOrEqual(3);
     expect(events.filter((event) => event.type === 'missileDown')).toHaveLength(1);
     expect(anvil.missiles).toEqual([]);
+  });
+  it('a turret reaches everything that has come over its rock, from any corner, and nothing that is still on its way', () => {
+    for (const cell of [0, 5, 30, 35]) {
+      const state = newGame('2', 8), [anvil] = state.rocks;
+      anvil.people = 9;
+      anvil.site = { ...anvil.site, craters: [], seams: anvil.site.seams.map(() => null) };
+      put(state, anvil, 'turret', cell);
+      put(state, anvil, 'solar', 8);
+      const ship = newShip(state, 'kryll', 'raider', { x: 0, y: -420, heading: 0 });
+      anvil.ships.push(ship);
+      const shots = (x: number, y: number): number => {
+        let fired = 0;
+        for (let n = 0; n < 120; n += 1) { Object.assign(ship, { x, y, hp: 99, mode: 'away', coast: 9 }); fired += step(state).filter((event) => event.type === 'fired' && event.building !== null).length; }
+        return fired;
+      };
+      expect(shots(0, -420)).toBe(0);
+      const far = [shots(200, -300), shots(-200, -300), shots(200, 150), shots(-200, 150)];
+      expect(Math.min(...far)).toBeGreaterThanOrEqual(3);
+      expect(Math.max(...far) - Math.min(...far)).toBeLessThanOrEqual(3);
+    }
+  });
+  it('turrets leave a ship to the rounds that will finish it, and take the next', () => {
+    const state = newGame('2', 8), [anvil] = state.rocks;
+    anvil.people = 9;
+    for (const cell of [6, 7, 9, 10]) put(state, anvil, 'turret', cell);
+    for (const cell of [24, 25, 26]) put(state, anvil, 'solar', cell);
+    for (const [x, hp] of [[0, 1], [60, 50]] as const) anvil.ships.push({ ...newShip(state, 'kryll', 'raider', { x, y: -150, heading: 0 }), hp });
+    const [dying, whole] = anvil.ships.map(({ id }) => id);
+    let most = 0;
+    const at: (number | undefined)[] = [];
+    for (let n = 0; n < 90; n += 1) {
+      step(state);
+      for (const shot of anvil.shots) if (shot.age === 1) at.push(shot.target);
+      most = Math.max(most, anvil.shots.filter(({ target, kind }) => target === dying && kind === 'turret').length);
+    }
+    expect(most).toBe(1);
+    expect(at).toContain(whole);
   });
   it('a strike stops at a shield, unless it goes through', () => {
     const state = newGame('2', 8), [anvil] = state.rocks, from = { x: 0, y: 0 };

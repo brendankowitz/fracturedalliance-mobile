@@ -47,7 +47,7 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
     brief: ['Ship 240 crates by day 120.', 'Magistrate Vex has complained about your existence, and will visit three times.'],
     opening: [
       { id: 'notice', who: 'vex', when: 'At the start', lines: ['This is Magistrate Vex. Your existence has come to the attention of this court.', 'It was not applied for. There will be three hearings. You may bring a roof.'], replies: REPLY.noted },
-      { id: 'guard', who: 'marlow', when: 'Day 2 or later', lines: ['Ignore the crab. But do build a turret or two before day 22, near whatever you would miss most.', 'Head office still wants 240 crates by day 120. Your scout, Late Fee, will help when it can.'], replies: REPLY.onIt },
+      { id: 'guard', who: 'marlow', when: 'Day 2 or later', lines: ['Ignore the crab. But do build a turret or two before day 22. They reach the whole sky, so put them anywhere.', 'Head office still wants 240 crates by day 120. Your scout, Late Fee, will help when it can.'], replies: REPLY.onIt },
     ],
     mid: [
       { id: 'first', who: 'vex', when: 'The first raid is over', lines: ['The first hearing is closed. The court found your buildings flammable.', 'Two more to come. Bring witnesses.'], replies: [{ text: 'See you there' }] },

@@ -1,7 +1,9 @@
 /**
  * Whole contracts recorded with the first released version of the simulation: what the player did, and a hash of
- * each day. Players have saves from it, so contracts 1 and 2 must go on playing exactly like this. The recordings
- * are never made again, but for the last two days of one of them, which says why in its `note`. When the state changes shape, only `released` below may change, to read it the old way.
+ * each day. Players have saves from it, so contract 1 must go on playing exactly like this. Contract 2 does until a
+ * turret first fires, because turrets reach the whole sky since, or its second raid comes, because that is smaller now.
+ * From there it only has to go on to an end. The recordings are never made again, but for the last two days of one of
+ * them, which says why in its `note`. When the state changes shape, only `released` below may change, to read it the old way.
  */
 import type { GameState } from '@game/state';
 import { apply, step } from '@game/step';
@@ -50,7 +52,8 @@ export function hashOf(state: GameState, events: readonly GameEvent[]): string {
 }
 
 /** Plays the commands from wherever the state is, and gives a hash for each day from there on. */
-export function replay(state: GameState, commands: Recording['commands'], day: number, last = Infinity): string[] {
+/** `onEvents` sees what happens in each tick. */
+export function replay(state: GameState, commands: Recording['commands'], day: number, last = Infinity, onEvents: (events: readonly GameEvent[]) => void = () => undefined): string[] {
   const days: string[] = [];
   let next = commands.findIndex(([tick]) => tick >= state.tick), events: GameEvent[] = [];
   if (next < 0) next = commands.length;
@@ -62,6 +65,8 @@ export function replay(state: GameState, commands: Recording['commands'], day: n
     }
     if (state.tick % day === 0 || over()) { days.push(hashOf(state, events)); events = []; }
     if (over()) return days;
-    events.push(...step(state));
+    const now = step(state);
+    onEvents(now);
+    events.push(...now);
   }
 }

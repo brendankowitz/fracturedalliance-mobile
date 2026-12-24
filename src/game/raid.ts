@@ -1,10 +1,10 @@
 /** Raiders, turrets and rounds in the air. Nothing fires until it is pointing at what it means to hit. */
 import { cos, headingOf, sin } from './angle';
-import { CELL, FLAT, ground, TAU, touches, turnBetween, distance, type Point } from './board';
+import { FLAT, ground, TAU, touches, turnBetween, distance, type Point } from './board';
 import { count, list, one, shape } from './check';
 import { costOf, salvage, storeSize, stored } from './colony';
-import { DAY, ORES, SHIELD, TICKS_PER_SECOND } from './content';
-import type { Warhead } from './barrage';
+import { DAY, ORES, SHIELD, TICKS_PER_SECOND, type Kind } from './content';
+import { fallAt, type Warhead } from './barrage';
 import { bringContempt } from './contempt';
 import { scramble } from './fleet';
 import { HULLS, newShip, newWarship, type Hull } from './hulls';
@@ -50,7 +50,24 @@ export const ALTITUDE = 56;
 export const BARREL = { reach: 30, high: 26, apart: 5 } as const;
 
 const PER_TICK = 1 / TICKS_PER_SECOND;
-export const TURRET = { range: CELL * 3.1, turn: 4 * PER_TICK, aim: 0.12, every: 8, damage: 1 } as const;
+export interface TurretStats {
+  /** Radians a tick, and how far off its barrels may be when it fires. */
+  readonly turn: number;
+  readonly aim: number;
+  /** Ticks between two rounds, and half as many on red alert. */
+  readonly every: number;
+  readonly damage: number;
+  /** What the gunship feels of a round, as a share, by act. Its belly is all plate, and for the last act far thicker, so it takes ships to finish it. */
+  readonly belly: readonly number[];
+}
+/** Everything that shoots from the ground, and all its numbers. It reaches the whole sky, so what tells one kind from another is never distance. */
+export const TURRETS: Partial<Readonly<Record<Kind, TurretStats>>> = {
+  turret: { turn: 4 * PER_TICK, aim: 0.12, every: 22, damage: 1, belly: [0.3, 0.3, 0.01] },
+};
+/** Points of the picture that a turret's round covers in a tick, and the ticks it takes at the least. */
+const ROUND = { speed: 45, least: 4 } as const;
+/** A ship or a missile has arrived over a rock once it is this near the middle of the picture. From then on every turret there can shoot at it, wherever it stands. */
+const SKY = { across: 230, up: 270 } as const;
 const EDGE = 470;
 /** How far behind one another raiders arrive, so that a raid is a stream and not one blow. */
 const APART = 170;
@@ -141,9 +158,6 @@ function setOff(state: GameState, events: GameEvent[]): void {
     sendOff(state, { kind: 'raid', side: who, from: map.find(({ owner }) => owner === who)?.id ?? null, to: rock, due, load: { ships, volleys } }, events);
   }
 }
-
-/** What a turret does to the gunship, as a share, by act. Its belly is all plate, and for the last act twice as thick, so it takes ships to finish it. */
-const BELLY = [0.3, 0.3, 0.01] as const;
 
 /** Whether there is a dock or a silo to fight with. The other contracts were released first, and their raiders take no notice of our ships. */
 export function isWar(state: GameState): boolean { const { views, buildings } = contractOf(state); return views.includes('fleet') || buildings.includes('silo'); }
@@ -248,27 +262,39 @@ export function muzzle(turret: Building, left: boolean): Point {
 }
 
 /** Whatever a turret of this rock may shoot at: enemy ships, and missiles on their way down. */
-export const targetsOver = (colony: Colony): (Point & { readonly id: number; readonly high: number; readonly warhead?: Warhead })[] => [
-  ...colony.ships.filter((s) => isEnemy(colony, s)).map(({ id, x, y }) => ({ id, x, y, high: ALTITUDE })),
+export const targetsOver = (colony: Colony): (Point & { readonly id: number; readonly high: number; readonly hp: number; readonly warhead?: Warhead })[] => [
+  ...colony.ships.filter((s) => isEnemy(colony, s)).map(({ id, x, y, hp }) => ({ id, x, y, hp, high: ALTITUDE })),
   ...colony.missiles.filter((m) => isEnemy(colony, m) && m.age > 0),
 ];
 
-function runTurret(state: GameState, colony: Colony, turret: Building, events: GameEvent[]): void {
+const overhead = (thing: Point & { readonly high: number }): boolean => { const { x, y } = inPicture(thing, thing.high); return Math.abs(x) < SKY.across && y > -SKY.up; };
+/** Where something in the sky will be in so many ticks, in the picture. */
+function soon(colony: Colony, id: number, ticks: number): Point | null {
+  const ship = colony.ships.find((s) => s.id === id), missile = colony.missiles.find((m) => m.id === id);
+  if (ship !== undefined) return inPicture({ x: ship.x + cos(ship.heading) * ship.speed * PER_TICK * ticks, y: ship.y + sin(ship.heading) * ship.speed * PER_TICK * ticks }, ALTITUDE);
+  if (missile === undefined) return null;
+  const at = fallAt(missile, Math.min(1, (missile.age + ticks) / missile.life));
+  return inPicture(at, at.high);
+}
+
+function runTurret(state: GameState, colony: Colony, turret: Building, stats: TurretStats, events: GameEvent[]): void {
   turret.cool = Math.max(0, turret.cool - (colony.alert ? 2 : 1));
   // An agent can put a turret to sleep for a while.
   if (!turret.on || turret.restUntil > state.tick || (colony.owner === 'us' && state.rules.turretsNeedAlert && !colony.alert)) return;
   const here = ground(turret.cell);
-  const near = targetsOver(colony).filter((s) => distance(s, here) < TURRET.range)
-    .sort((a, b) => distance(a, here) - distance(b, here));
-  const target = near.find((s) => s.id === colony.focus) ?? near.find((s) => 'warhead' in s && s.warhead === 'decoy') ?? near[0];
+  // Whatever the rounds in the air will finish is left to them.
+  const coming = (id: number): number => colony.shots.reduce((sum, shot) => sum + (shot.kind === 'turret' && shot.target === id ? shot.damage : 0), 0);
+  const near = targetsOver(colony).filter(overhead).sort((a, b) => distance(a, here) - distance(b, here)), left = near.filter((s) => coming(s.id) < s.hp);
+  const target = left.find((s) => s.id === colony.focus) ?? left.find((s) => 'warhead' in s && s.warhead === 'decoy') ?? left[0];
   if (target === undefined) return;
   const off = turnBetween(turret.aim, headingTo(inPicture(here, BARREL.high), inPicture(target, target.high)));
-  turret.aim = (turret.aim + Math.max(-TURRET.turn, Math.min(TURRET.turn, off)) + TAU) % TAU;
-  if (Math.abs(off) > TURRET.aim || turret.cool > 0) return;
-  turret.cool = TURRET.every;
+  turret.aim = (turret.aim + Math.max(-stats.turn, Math.min(stats.turn, off)) + TAU) % TAU;
+  if (Math.abs(off) > stats.aim || turret.cool > 0) return;
+  turret.cool = stats.every;
   turret.hits = 1 - turret.hits;
-  const from = muzzle(turret, turret.hits === 1);
-  colony.shots.push({ side: colony.owner, kind: 'turret', sky: true, damage: TURRET.damage, from, to: inPicture(target, target.high), target: target.id, life: 4, age: 0 });
+  const from = muzzle(turret, turret.hits === 1), life = Math.max(ROUND.least, Math.round(distance(from, inPicture(target, target.high)) / ROUND.speed));
+  const damage = stats.damage * (colony.ships.some((s) => s.id === target.id && s.hull === 'contempt') ? stats.belly[state.fleet.contempt?.act ?? 0] ?? 1 : 1);
+  colony.shots.push({ side: colony.owner, kind: 'turret', sky: true, damage, from, to: soon(colony, target.id, life) ?? inPicture(target, target.high), target: target.id, life, age: 0 });
   events.push({ type: 'fired', rock: colony.rock, side: colony.owner, at: from, building: turret.id });
 }
 
@@ -278,7 +304,7 @@ function land(state: GameState, colony: Colony, events: GameEvent[]): void {
     if (shot.age < shot.life) continue;
     if (!shot.sky) { strike(state, colony, shot.target, shot.from, events); continue; }
     const ship = colony.ships.find((s) => s.id === shot.target), missile = colony.missiles.find((m) => m.id === shot.target);
-    if (ship !== undefined && isWar(state)) harm(state, colony, ship, shot.damage * (shot.kind === 'turret' && ship.hull === 'contempt' ? BELLY[state.fleet.contempt?.act ?? 0] ?? 1 : 1), shot.from, events);
+    if (ship !== undefined && isWar(state)) harm(state, colony, ship, shot.damage, shot.from, events);
     else if (ship !== undefined) {
       ship.hp -= shot.damage;
       events.push({ type: ship.hp <= 0 ? 'shipDown' : 'shipHit', rock: colony.rock, ship: ship.id, at: inPicture(ship, ALTITUDE) });
@@ -302,7 +328,7 @@ export function stepRaid(state: GameState, colony: Colony, events: GameEvent[]):
     ship.x += cos(ship.heading) * ship.speed * PER_TICK;
     ship.y += sin(ship.heading) * ship.speed * PER_TICK;
   }
-  for (const b of colony.buildings) if (b.kind === 'turret') runTurret(state, colony, b, events);
+  for (const b of colony.buildings) { const stats = TURRETS[b.kind]; if (stats !== undefined) runTurret(state, colony, b, stats, events); }
   land(state, colony, events);
   colony.ships = colony.ships.filter((s) => s.hp > 0 && !(s.mode === 'leave' && (s.y < -EDGE - 60 || Math.abs(s.x) > EDGE || s.y > EDGE)));
   if (before && !underAttack(colony)) {
