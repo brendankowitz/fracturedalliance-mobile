@@ -182,20 +182,20 @@ export function ruleOf({ rules }: GameState, kind: Kind): string {
   }
 }
 
-export interface Canteen { /** Credits a day, after its own upkeep. */ readonly brings: number; /** Until it has paid for itself, the day it takes to build included. */ readonly days: number; /** The contract is over before that. */ readonly late: boolean }
+export interface Canteen { /** Credits a day, after its own upkeep. */ readonly brings: number; /** Until it has paid for itself, the day it takes to build included. */ readonly days: number; /** Until the contract ends. */ readonly left: number }
 /** What a canteen would come to on this spot, with the people and habitats there are now. */
 export function canteenHere(state: GameState, colony: Colony, cell: number): Canteen {
   const left = ({ canteen, upkeep }: Daily): number => canteen - upkeep, built = { ...newBuilding(state.nextId, 'canteen', cell, BUILD_TICKS), on: true };
   const brings = left(daily(state, { ...colony, buildings: [...colony.buildings, built] })) - left(daily(state, colony));
   const days = brings > 0 ? BUILD_TICKS / DAY + Math.ceil(costToBuild(state, 'canteen') / brings) : Infinity;
-  return { brings, days, late: dayOf(state) + days > deadlineOf(state) };
+  return { brings, days, left: deadlineOf(state) - dayOf(state) };
 }
 
 /** The best spot for a canteen that could go up now and would pay for itself in time, or null. The open belt has no last day to count to, so nobody can promise it there. */
 export function canteenSpot(state: GameState, colony: Colony): number | null {
   if (deadlineOf(state) === Infinity) return null;
   const all = Array.from({ length: CELLS }, (_, cell) => cell).filter((cell) => canBuild(state, colony, 'canteen', cell)).map((cell) => ({ cell, ...canteenHere(state, colony, cell) }));
-  return all.filter(({ late }) => !late).sort((a, b) => b.brings - a.brings)[0]?.cell ?? null;
+  return all.filter(({ days, left }) => days <= left).sort((a, b) => b.brings - a.brings)[0]?.cell ?? null;
 }
 
 /** What standing here would mean, for the ghost. */
@@ -211,10 +211,10 @@ export function effectHere(state: GameState, colony: Colony, kind: Kind, cell: n
     return `${mines === 0 ? 'Touches no mine' : `Doubles ${mines} ${mines === 1 ? 'mine' : 'mines'}`}${near('habitat').length > 0 ? ', disturbs housing' : ''}`;
   }
   if (kind === 'canteen') {
-    const fed = fedHabitats(state, colony), { brings, days, late } = canteenHere(state, colony, cell);
+    const fed = fedHabitats(state, colony), { brings, days, left } = canteenHere(state, colony, cell);
     if (!near('habitat').some((b) => !fed.has(b.id) && isQuiet(state, colony, b.cell))) return 'Touches no quiet habitat that needs one. It would earn nothing here.';
     if (brings <= 0) return 'Earns nothing until more people fill the habitats here.';
-    return `Brings ${brings} a day after upkeep. Pays for itself in ${days} days${late ? ', after the contract ends' : ''}.`;
+    return `Brings ${brings} a day after upkeep. Pays for itself in ${days} days${days > left ? `, but only ${left} ${left === 1 ? 'is' : 'are'} left` : ''}.`;
   }
   if (kind === 'mine') return near('habitat').length > 0 ? 'Disturbs the housing beside it' : ruleOf(state, 'mine');
   if (kind === 'shield') {

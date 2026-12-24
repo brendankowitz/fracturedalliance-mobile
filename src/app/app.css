@@ -112,7 +112,8 @@ html, body, #root { margin: 0; height: 100%; background: #05060d; overflow: hidd
 .detail > img { width: 66px; height: 66px; object-fit: contain; border-radius: 8px; background: radial-gradient(ellipse at 50% 40%, #2a3654, #0c1019 75%); box-shadow: inset 0 0 0 1.5px #3c4966; }
 .words { min-width: 0; display: flex; flex-direction: column; justify-content: center; }
 .detail .words { padding: 0 10px; border-radius: 8px; background: rgba(6, 8, 13, .82); font-size: 14px; line-height: 1.2; }
-.detail h2 { font-size: 17px; }
+/* Four lines have to fit. */
+.detail h2 { font-size: 17px; line-height: 1; } .detail .words p { line-height: 1.12; }
 .actions { grid-column: 1 / 3; display: flex; gap: 11px; padding: 0 3px; } .actions .go { flex: 1; padding: 4px 6px; }
 .trade { display: flex; flex-direction: column; gap: 8px; }
 .ore { display: grid; grid-template-columns: 42px 1fr 60px 30px 74px; align-items: center; gap: 8px; padding: 3px 6px 3px 4px; border-radius: 8px; background: rgba(6, 8, 13, .84); box-shadow: inset 0 0 0 1px #353d50; }
