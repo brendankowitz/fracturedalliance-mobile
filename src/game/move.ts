@@ -53,6 +53,8 @@ export const MISSES = 14;
 export const enginesOn = (state: GameState): number => state.rocks[0].buildings.filter((b) => b.kind === 'engine' && b.on).length;
 /** Ember that they burn in a day. Whoever starts with a cold engine has one that needs none. */
 export const burnsADay = (state: GameState, engines = enginesOn(state)): number => Math.max(0, engines - (state.rules.freeEngine ? 1 : 0));
+/** Steps of the map a day with as many engines as a rock can have. */
+export const fastest = (state: GameState): number => PACE[3] * state.rules.engineSpeed;
 const paceOf = (state: GameState): number => ((PACE[enginesOn(state)] ?? PACE[3]) * state.rules.engineSpeed) / DAY;
 
 /** Eight ways round a rock, and eight between them, without asking for an angle. */

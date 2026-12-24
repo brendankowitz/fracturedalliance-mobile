@@ -53,23 +53,24 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) t
     expect(errors).toEqual([]);
   });
 
-  test('says so when it cannot be won any more, and starts again for a licence after two taps', async ({ page }) => {
+  test('says so when it cannot be won any more, and restarts for free after two taps', async ({ page }) => {
     const errors = await open(page, [...opening, ...mid].map(({ id }) => id), (run) => {
       apply(run, { type: 'side', ally: 'grund' });
-      run.tick = 146 * DAY;
+      run.tick = 148.6 * DAY;
       run.fleet.ships = [];
       run.sides.due = null;
     });
     const sheet = page.getByRole('dialog', { name: 'This cannot be won any more' }), over = page.getByTestId('start-again');
     await expect(sheet).toBeVisible();
     await expectWhole(page);
-    await expect(sheet).toContainText('of the 3 we have');
+    await expect(sheet).toContainText('no licence lost');
     await over.tap();
-    await expect(over).toContainText('Really');
+    await expect(over).toContainText('Go back to day 1?');
     await page.waitForTimeout(500);
     await over.tap();
-    await expect(page.getByText('Contract lost')).toBeVisible();
-    await expect(page.getByRole('img', { name: '2 of 3 licences left' })).toBeVisible();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByText('Contract lost')).toHaveCount(0);
+    await page.getByTestId('answer').first().waitFor();
     expect(errors).toEqual([]);
   });
 

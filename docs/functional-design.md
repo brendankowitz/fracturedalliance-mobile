@@ -362,7 +362,7 @@ These words mean the same thing everywhere in the game.
 - Every ore has its own shape as well as its colour, every sound has something to see, and the buttons can swap sides for left hands.
 - Any building can be taken down for half its price.
 - A contract or a belt can be restarted from the menu at any time: the same rock from day 1, and no licence lost.
-- If you cannot win any more, the game says so and offers to restart at the cost of the licence.
+- If there is no time left to win, the game says so once and offers the same restart. While there is any doubt, it says nothing.
 
 ## Everything points where it acts
 

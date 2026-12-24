@@ -15,6 +15,8 @@ type Listener = (events: readonly GameEvent[]) => void;
 
 const NOTE_SECONDS = 3.2;
 const REDRAW_SECONDS = 0.12;
+/** Kept with the calls that were heard, and forgotten with them once the contract is over or begun again. */
+const PLAYS_ON = 'plays-on';
 
 export class Session {
   readonly state: GameState;
@@ -31,7 +33,6 @@ export class Session {
   menu = false;
   /** Why the contract cannot be won any more, until the player has decided what to do about it. */
   hopeless: string | null = null;
-  #playsOn = false;
   readonly #charter: Charter;
   #noteFor = 0;
   #owed = 0;
@@ -99,8 +100,8 @@ export class Session {
     this.call = nextCall(this.state, this.heard, this.#charter);
     if (this.call !== null) this.changed();
   }
-  #look(): void { if (!this.#playsOn && this.state.result === null && this.state.burn.run === null) this.hopeless = outOfReach(this.state); }
-  playOn(): void { this.#playsOn = true; this.hopeless = null; this.changed(); }
+  #look(): void { if (!this.heard.includes(PLAYS_ON) && this.state.result === null && this.state.burn.run === null) this.hopeless = outOfReach(this.state); }
+  playOn(): void { this.heard = [...this.heard, PLAYS_ON]; this.hopeless = null; this.changed(); }
   /** Opens a call that waits under Comms. */
   take(call: Call): void { this.call = greeted(this.state, this.heard, call); this.changed(); }
   /** Closes it unanswered. It goes on waiting. */
