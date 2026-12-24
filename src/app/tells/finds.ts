@@ -1,4 +1,7 @@
+import { RICH_DAYS } from '@game/finds';
 import type { Tells } from './tells';
 
-/** Nothing to say yet: src/game/finds.ts is not built. */
-export const findsTells: Tells = {};
+export const findsTells: Tells = {
+  notes: { effect: ({ effect }) => ('rich' in effect && effect.rich ? `The mines dig double for ${RICH_DAYS} days.` : null) },
+  cues: { find: { name: 'call' } },
+};

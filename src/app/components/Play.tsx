@@ -45,14 +45,16 @@ function Replies({ session, call, answer }: { readonly session: Session; readonl
 }
 
 function Calling({ session, call, answer }: { readonly session: Session; readonly call: Call; readonly answer: (reply: Reply) => void }): ReactElement {
-  const who = SPEAKERS[call.who];
+  const who = SPEAKERS[call.who], { scene } = call;
   return (
-    <div className="over" role="dialog" aria-modal="true" aria-label={`Call from ${who.name}`}>
+    <div className="over" role="dialog" aria-modal="true" aria-label={call.scene?.title ?? `Call from ${who.name}`}>
       <div className="metal sheet call">
-        <div className="led caller">
-          {who.art === null ? <Badge /> : <img className="face" src={urlOf(who.art)} alt="" />}
-          <div><h2>{who.name}</h2><p className="blue">{who.from}</p></div>
-        </div>
+        {scene === undefined ? (
+          <div className="led caller">
+            {who.art === null ? <Badge /> : <img className="face" src={urlOf(who.art)} alt="" />}
+            <div><h2>{who.name}</h2><p className="blue">{who.from}</p></div>
+          </div>
+        ) : <figure className="found"><img src={urlOf(scene.art)} alt="" /><figcaption><h2>{scene.title}</h2><p className="blue">{scene.where}</p></figcaption></figure>}
         <div className="led speech">{call.lines.map((line) => <p key={line}>{line}</p>)}</div>
         <Replies key={call.id} session={session} call={call} answer={answer} />
       </div>
@@ -62,7 +64,7 @@ function Calling({ session, call, answer }: { readonly session: Session; readonl
 
 export function Play({ game, session }: { readonly game: Game; readonly session: Session }): ReactElement {
   useSession(session);
-  const top = useRef<HTMLDivElement>(null), bottom = useRef<HTMLDivElement>(null), { state, colony } = session, view = VIEWS[session.view];
+  const top = useRef<HTMLDivElement>(null), bottom = useRef<HTMLDivElement>(null), { state, home: colony } = session, view = VIEWS[session.view];
   useLayoutEffect(() => {
     const fit = (): void => { game.leave(top.current?.offsetHeight ?? 0, bottom.current?.offsetHeight ?? 0); };
     const watcher = new ResizeObserver(fit);
@@ -73,7 +75,7 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
   }, [game]);
   const { views, buildings } = contractOf(state), armed = buildings.includes('turret'), danger = underAttack(colony), holding = session.looks.board;
   const loading = session.view === 'trade' && canLoad(state, colony) && stored(colony) > 0 && !danger;
-  const tell = session.note !== '' ? session.note : holding.kind !== null && holding.cell === null ? 'Tap a lit spot.' : session.speed === 0 ? 'Paused. You can still build and trade.' : loading ? 'Hold Load to keep the crates coming.' : advice(state, colony);
+  const tell = session.note !== '' ? session.note : holding.kind !== null && holding.cell === null ? 'Tap a lit spot.' : session.speed === 0 ? 'Paused. You can still build and trade.' : loading ? 'Hold Load to keep the crates coming.' : view.hint?.(state) ?? advice(state, colony);
   // With only the rock and the trade sheet, everything fits one row. After that the clock gets a row of its own.
   const crowded = views.length > 2;
   const buttons = views.map((id) => {
@@ -84,11 +86,11 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
     <>
       <button type="button" className={`key ${session.speed === 0 ? 'on' : ''}`} aria-pressed={session.speed === 0} onClick={() => { session.setSpeed(session.speed === 0 ? 1 : 0); }}><Icon name={session.speed === 0 ? 'play' : 'pause'} />{session.speed === 0 ? 'Go' : 'Pause'}</button>
       <button type="button" className={`key ${session.speed === 2 ? 'on' : ''}`} aria-pressed={session.speed === 2} onClick={() => { session.setSpeed(session.speed === 2 ? 1 : 2); }}><Icon name="fast" />Fast</button>
-      {armed && <button type="button" className={`key alarm ${colony.alert ? 'on' : ''} ${danger && !colony.alert ? 'call-me' : ''}`} aria-pressed={colony.alert} onClick={() => { session.send({ type: 'alert', rock: session.rock }); }}><Icon name="alert" />Alert</button>}
+      {armed && <button type="button" className={`key alarm ${colony.alert ? 'on' : ''} ${danger && !colony.alert ? 'call-me' : ''}`} aria-pressed={colony.alert} onClick={() => { session.send({ type: 'alert', rock: colony.rock }); }}><Icon name="alert" />Alert</button>}
     </>
   );
   return (
-    <div className={`play ${crowded ? 'crowded' : ''}`} data-tick={state.tick} data-testid="play">
+    <div className={`play on-${session.view} ${crowded ? 'crowded' : ''}`} data-tick={state.tick} data-testid="play">
       {colony.alert && <div className="alarm-glow" aria-hidden="true" />}
       <div ref={top}><Header session={session} /></div>
       <div className="spacer" />

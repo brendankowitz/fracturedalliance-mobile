@@ -58,7 +58,7 @@ const LAYOUTS: Readonly<Record<ShapeId, (rng: Rng, count: number, rivals: number
   // A line from one corner to the other. With two rivals, one of them holds the middle.
   drift(rng, count, rivals) {
     const line = Array.from({ length: count }, (_, n) => {
-      const along = n / (count - 1), off = (n % 2 === 0 ? 5 : -5) + (rng.next() - 0.5) * 2;
+      const along = n / (count - 1), off = (n % 2 === 0 ? 9 : -9) + (rng.next() - 0.5) * 2;
       return { x: 13 + 74 * along + off * 0.8, y: 122 - 108 * along + off * 0.6 };
     });
     const last = count - 1, theirs = [last, Math.floor(last / 2)].slice(0, rivals), at = (n: number): Point => line[n] ?? MIDDLE;

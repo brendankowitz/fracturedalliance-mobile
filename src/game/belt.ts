@@ -190,14 +190,14 @@ export function settleTrip(state: GameState, from: number, to: number): Trip {
     : rock.owner !== null ? 'Somebody lives there'
     : coming(state, to) > 0 ? 'Settlers are on their way'
     : home.people < people + stay ? `Needs ${people + stay - home.people} more people here first` : toll.trouble ?? short(state, credits);
-  return { days: inDays(ticksTo(state, from, to, SETTLERS.speed)), credits, people, trouble, risk: minesBetween(state, from, to).length > 0 ? 'Mines on the way: 1 of them will not make it' : null };
+  return { days: inDays(ticksTo(state, from, to, SETTLERS.speed)), credits, people, trouble, risk: minesBetween(state, from, to).length > 0 ? 'Mines on the way: we will lose 1' : null };
 }
 /** Moving people between two rocks of ours: as many as there is room for, up to a shipload. */
 export function moveTrip(state: GameState, from: number, to: number): Trip {
   const home = colonyAt(state, from), there = colonyAt(state, to), toll = tollFor(state, from, to);
   const spare = Math.max(0, (home?.people ?? 0) - SETTLERS.stay), room = there === undefined ? 0 : Math.max(0, roomIn(supply(state, there)) - there.people - coming(state, to));
   return {
-    days: inDays(ticksTo(state, from, to, SETTLERS.speed)), credits: toll.credits, people: Math.min(SETTLERS.people, spare, room), risk: minesBetween(state, from, to).length > 0 ? 'Mines on the way: 1 of them will not make it' : null,
+    days: inDays(ticksTo(state, from, to, SETTLERS.speed)), credits: toll.credits, people: Math.min(SETTLERS.people, spare, room), risk: minesBetween(state, from, to).length > 0 ? 'Mines on the way: we will lose 1' : null,
     trouble: there?.owner !== 'us' || home?.owner !== 'us' ? 'Not our rock' : room === 0 ? 'No room for more people there' : spare === 0 ? 'Too few people here to spare any' : toll.trouble ?? short(state, toll.credits),
   };
 }
