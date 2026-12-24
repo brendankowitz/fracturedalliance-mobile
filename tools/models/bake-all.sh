@@ -15,7 +15,6 @@ export PY OUT SPP
 40 turn.py turret raider hauler scout gunship fighter bastion freighter odo grund contempt helion blast scatter burner breaker decoy
 96 bake.py maprocks:map-anvil maprocks:map-tribunal maprocks:map-ice maprocks:map-core maprocks:map-wreck maprocks:map-concord maprocks:map-rock-1 maprocks:map-rock-2 maprocks:map-rock-3 maprocks:map-rock-4 maprocks:map-rock-5 maprocks:map-rock-6 rock:crater-new
 64 bake.py lands:rival-kryll lands:rival-hollum lands:rival-grund lands:tribunal
-110 bake.py captains:captain-racer captains:captain-union captains:captain-smuggler captains:captain-botanist captains:captain-cartographer captains:captain-debtor
 128 bake.py icons:icon-scan icons:icon-fleet icons:icon-comms icons:icon-freighter icons:icon-seam-selenium icons:icon-seam-asteros icons:icon-seam-crystalite icons:icon-seam-quazinc icons:icon-seam-ice
 140 bake.py finds:find-ferry finds:find-playground finds:find-hum finds:find-garden finds:find-vault finds:find-signal finds:find-wreck finds:find-cache finds:find-stranger finds:find-ruin
 BAKES
