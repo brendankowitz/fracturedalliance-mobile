@@ -5,7 +5,7 @@
 import { FLAT, type Point } from '@game/board';
 import { contractOf, type GameState } from '@game/state';
 import { DAY } from '@game/content';
-import { hauler, odoBuys } from '@game/trade';
+import { hauler, odoBuys, type HaulerClock } from '@game/trade';
 
 export interface Pose extends Point { readonly heading: number; readonly thrust: number }
 
@@ -25,19 +25,26 @@ const easeOut = (p: number): number => 1 - (1 - p) ** 2.2;
 const ride = (ticks: number): number => Math.sin((ticks / 30) * 1.1) * 2.5;
 /** Ticks for the light over the dock to come on and go out. */
 const LIGHT = 24;
-/** Where the hauler is. `moored` is 1 at the dock and 0 on its way, with a moment in between. The way in only ever flattens out, and the way out only ever climbs. */
-export function haulerPose(state: GameState, part: number): (Pose & { readonly moored: number }) | null {
-  const clock = hauler(state), t = clock.ticks + part;
+/** `moored` is 1 at the dock and 0 on its way, with a moment in between. */
+export interface Berth extends Pose { readonly moored: number }
+export const haulerPose = (state: GameState, part: number): Berth | null => berth(hauler(state), state.rules.haulerStays * DAY, part);
+/** Where the hauler is by any clock that has it stay so many ticks. The way in only ever flattens out, and the way out only ever climbs. `low`: it comes and goes lower, because something is written across the sky. */
+export function berth(clock: HaulerClock, stays: number, part: number, low = false): Berth | null {
+  const t = clock.ticks + part;
   if (clock.docked) return { x: DOCK.x, y: DOCK.y + ride(t), heading: 0, thrust: 0, moored: Math.min(1, t / LIGHT) };
   if (clock.ticks <= ARRIVE) {
-    const p = Math.max(0, 1 - (clock.ticks - part) / ARRIVE);
+    const p = Math.max(0, 1 - (clock.ticks - part) / ARRIVE), pose = low
+      ? along({ x: -390, y: -240 }, { x: -260, y: -215 }, { x: -130, y: DOCK.y }, DOCK, easeOut(p))
+      : along({ x: -340, y: -290 }, { x: -235, y: -244 }, { x: -130, y: DOCK.y }, DOCK, easeOut(p));
     // The engines die down as it slows.
-    return { ...along({ x: -340, y: -290 }, { x: -235, y: -244 }, { x: -130, y: DOCK.y }, DOCK, easeOut(p)), thrust: (1 - p) ** 0.8, moored: 0 };
+    return { ...pose, thrust: (1 - p) ** 0.8, moored: 0 };
   }
   const left = clock.sinceLeft + part, p = left / DEPART;
   if (p >= 1) return null;
-  const pose = along(DOCK, { x: 120, y: DOCK.y }, { x: 240, y: -232 }, { x: 350, y: -296 }, p ** 1.8), last = Math.max(0, 1 - left / LIGHT);
-  return { ...pose, y: pose.y + ride(state.rules.haulerStays * DAY + left) * last, thrust: Math.min(1, left / LIGHT), moored: last };
+  const out = p ** 1.8, last = Math.max(0, 1 - left / LIGHT), pose = low
+    ? along(DOCK, { x: 120, y: DOCK.y }, { x: 240, y: -206 }, { x: 390, y: -250 }, out)
+    : along(DOCK, { x: 120, y: DOCK.y }, { x: 240, y: -232 }, { x: 350, y: -296 }, out);
+  return { ...pose, y: pose.y + ride(stays + left) * last, thrust: Math.min(1, left / LIGHT), moored: last };
 }
 
 /** Where Odo waits, when he deals with this captain or in this belt. He comes on the first day, and stays. */

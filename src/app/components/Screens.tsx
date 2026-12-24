@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { codeOf } from '@game/code';
 import { CONTRACTS, nextContracts } from '@game/contracts';
 import { goalLine, goalOf } from '@game/goal';
@@ -61,13 +61,21 @@ function waiting(profile: Profile): { readonly line: string; readonly button: st
 
 export function Title({ game }: { readonly game: Game }): ReactElement {
   const { profile } = game, { line, button } = waiting(profile), fork = choicesOf(profile).length > 0, open = profile.plates.includes(OPENS_BELT), leaving = useLeaving();
+  const name = useRef<HTMLHeadingElement>(null), foot = useRef<HTMLDivElement>(null);
+  // The show plays between the name of the game and the panel.
+  useLayoutEffect(() => {
+    const fit = (): void => { game.leave(name.current?.getBoundingClientRect().bottom ?? 0, foot.current?.offsetHeight ?? 0); }, watcher = new ResizeObserver(fit);
+    for (const { current } of [name, foot]) if (current !== null) watcher.observe(current);
+    fit();
+    return () => { watcher.disconnect(); game.leave(0, 0); };
+  }, [game]);
   return (
     <>
       <div className="title" inert={leaving}>
-        <h1><span>Fractured</span>Alliance</h1>
+        <h1 ref={name}><span>Fractured</span>Alliance</h1>
         <div className="spacer" />
         <NewVersion />
-        <div className="metal sheet foot">
+        <div ref={foot} className="metal sheet foot">
           <div className="led center"><p className="amber">{fork ? `Contract ${Number.parseInt(profile.contract) + 1}` : `Contract ${Number.parseInt(profile.contract)}: ${CONTRACTS[profile.contract].name}`}</p><p>{line}</p><Licences left={profile.licences} /></div>
           <button type="button" className="go whole" data-testid="start" onClick={() => { game.play(); }}>{button}</button>
           {!game.kept && <p className="aside">Your save is from a newer version of the game. It is safe, but nothing you do here will be kept. Close it everywhere and open it again to get the new version.</p>}

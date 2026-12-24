@@ -52,6 +52,26 @@ it('fits the flight to a screen that changes under way, as if it had begun there
   expect(after).toEqual(layout(made.stage));
 });
 
+it('holds the sheets of one act of the show, one at a time, and none of them once a game goes on', async () => {
+  const sheets = new Map(['raider', 'scout', 'contempt'].map((name) => [name, new Texture({ source: new TextureSource() })])), late = new Set(['contempt']);
+  for (const { source } of sheets.values()) source.autoGarbageCollect = true;
+  made.load = () => Promise.resolve({ ...ART, turning: (name: string) => (late.has(name) ? [] : [sheets.get(name)]) } as unknown as Art);
+  const stage = await Stage.create(document.createElement('div'), () => undefined), held = (): string[] => [...sheets].filter(([, { source }]) => !source.autoGarbageCollect).map(([name]) => name);
+  expect([stage.hold(['raider', 'scout']), stage.hold(['raider', 'scout']), stage.hold(['raider', 'scout'])]).toEqual([false, false, true]);
+  expect(held()).toEqual(['raider', 'scout']);
+  expect([stage.hold(['raider', 'contempt']), stage.hold(['raider', 'contempt'])]).toEqual([false, false]);
+  expect(held()).toEqual(['raider']);
+  late.clear();
+  stage.hold(['raider', 'contempt']);
+  expect(stage.hold(['raider', 'contempt'])).toBe(true);
+  stage.hold([]);
+  expect(held()).toEqual([]);
+  stage.hold(['raider']);
+  needed.list = [];
+  stage.warm({} as GameState);
+  expect(held()).toEqual([]);
+});
+
 it('lets go of a sheet that this game no longer needs at all', async () => {
   made.load = () => Promise.resolve(ART);
   const stage = await Stage.create(document.createElement('div'), () => undefined), state = {} as GameState, [lost, kept] = [new TextureSource(), new TextureSource()].map((source) => ({ source, sheet: { frames: [new Texture({ source })], soon: true } }));
