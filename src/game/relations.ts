@@ -228,8 +228,8 @@ export function ifMet(state: GameState): 'raid' | 'warning' | 'nothing' {
 }
 /** How many ships the last demand is worth. */
 const shipsFor = ({ relations: { demands } }: GameState): number => DEMAND.ships[Math.min(demands.made, DEMAND.ships.length) - 1] ?? 2;
-/** One more comes for whoever has paid twice: they expect to have something to carry home. */
-export const shipsIfMet = (state: GameState): number => shipsFor(state) + 1;
+/** Twice as many come for whoever has paid twice: half to look, and half to carry. */
+export const shipsIfMet = (state: GameState): number => shipsFor(state) * 2;
 
 function refuse(state: GameState, who: Rival, events: GameEvent[]): void {
   const { demands } = state.relations;

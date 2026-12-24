@@ -128,12 +128,12 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
 
   '4': {
     id: '4', name: 'The Magistrate',
-    brief: ['Ship 320 crates by day 140.', 'Vex will send a demand every 14 days, and each is worse than the last.'],
+    brief: ['Ship 320 crates by day 140.', 'Vex will send a demand every 12 days, and each is worse than the last.'],
     opening: [
       { id: '4-hello', who: 'marlow', when: 'At the start', lines: ['The crab would like to talk, captain. At you, mostly. You will find it all under Comms.', '320 crates by day 140, please. Try not to agree to anything over 40 credits before lunch.'], replies: REPLY.noted },
       {
         id: '4-truce', who: 'vex', when: 'Day 5 or later, only if Vex\'s trust is below 3', lines: ['The court offers a truce, captain. It is a very long document. It begins with a definition of "long".', 'I need trust of 3 to sign it. You have not got that. Meet my demands, and you might.'],
-        replies: [{ text: 'What do you want?', likely: 'A demand comes every 14 days. Each one met makes Vex trust us more.', effects: [] }, { text: 'Is there a short version?', likely: 'Costs nothing. That was the short version.', effects: [] }],
+        replies: [{ text: 'What do you want?', likely: 'A demand comes every 12 days. Each one met makes Vex trust us more.', effects: [] }, { text: 'Is there a short version?', likely: 'Costs nothing. That was the short version.', effects: [] }],
       },
       { id: '4-orders', who: 'marlow', when: 'Day 8 or later, only if contract 3b was skipped', lines: ['One more thing. Your neighbours may send you orders: so many crates, by such a day, for a good price.', 'Fill one and they will trust you more. Miss one and they will talk about you at dinner.'], replies: REPLY.understood },
       { id: '4-freight', who: 'marlow', when: 'Day 8 or later, only if contract 3a was skipped', lines: ['Head office is lending you a freighter, and a small second rock to send it to.', 'It carries ore, water or air between the two. Raiders are very fond of it, so do keep an eye out.'], replies: REPLY.understood },

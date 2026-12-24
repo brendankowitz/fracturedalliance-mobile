@@ -1,6 +1,8 @@
 /** Players who fill orders and answer calls as the app puts them, for contracts 3b and 4. */
-import { affords, doubledMines, oreUnder } from '@game/colony';
-import { DAY, ORES, type Kind, type Ore } from '@game/content';
+import { homes, scoutTrip, settleTrip } from '@game/belt';
+import { CELLS } from '@game/board';
+import { affords, canBuild, doubledMines, oreUnder } from '@game/colony';
+import { DAY, ORE, ORES, type Kind, type Ore } from '@game/content';
 import type { Order } from '@game/orders';
 import { GIFT, ifMet, RIVALS } from '@game/relations';
 import { apply } from '@game/step';
@@ -28,10 +30,10 @@ function answerCalls(state: GameState, meets: readonly number[], careful = false
   }
 }
 
-/** With no trust left Vex comes again and again, so a sensible player saves up the gift that Vex likes. Returns that ore, which is not to be sold. */
-function makeUp(state: GameState): Ore | null {
+/** With no trust left Vex comes again and again, so a sensible player saves up the gift that Vex likes. Somebody `early` sends it at once, to be nearer a truce. Returns that ore, which is not to be sold. */
+function makeUp(state: GameState, early = false): Ore | null {
   const { trust, gifted } = state.relations, ore = GIFT.likes.kryll;
-  if (trust.kryll > 0 || gifted.includes('kryll')) return null;
+  if ((trust.kryll > 0 && !early) || gifted.includes('kryll')) return null;
   apply(state, { type: 'gift', who: 'kryll', ore });
   return ore;
 }
@@ -72,6 +74,27 @@ export const PLEASER: Manner = {
     sellAll(state);
   },
 };
+/** Looks after a second rock, lent or settled: mines for the four who live there, repairs, and a freighter that stays at home while it is hunted. */
+export function tendSecond(state: GameState): void {
+  const [, second] = homes(state), { ambush, routes } = state.belt;
+  if (second === undefined) return;
+  const { rock } = second, mines = second.buildings.filter(({ kind }) => kind === 'mine').length;
+  for (const b of second.buildings) if (b.hurt) apply(state, { type: 'repair', rock, cell: b.cell });
+  if (routes.length === 0) apply(state, { type: 'freight', rock, to: 0, cargo: 'ore' });
+  for (const route of routes) if (route.held !== (ambush?.route === route.id)) apply(state, { type: 'hold', route: route.id });
+  if (mines >= Math.floor(second.people / 2)) return;
+  const price = (cell: number): number => { const ore = oreUnder(second, cell); return ore === null ? 0 : ORE[ore].price; };
+  const [cell] = Array.from({ length: CELLS }, (_, n) => n).filter((n) => canBuild(state, second, 'mine', n)).sort((a, b) => price(b) - price(a));
+  if (cell !== undefined) apply(state, { type: 'build', rock, kind: 'mine', cell });
+}
+/** Sends Late Fee out until a free rock is known, and settles the nearest once there is money for it. */
+export function settleOne(state: GameState): void {
+  const [dark] = state.belt.map.filter(({ seen, id }) => !seen && scoutTrip(state, 0, id).trouble === null);
+  if (dark !== undefined && !state.belt.map.some(({ seen, owner, look }) => seen && owner === null && look !== 'map-wreck')) apply(state, { type: 'scout', rock: 0, to: dark.id });
+  const [free] = state.belt.map.filter(({ id, seen, owner }) => seen && owner === null && settleTrip(state, 0, id).trouble === null).sort((a, b) => settleTrip(state, 0, a.id).days - settleTrip(state, 0, b.id).days);
+  if (homes(state).length < 2 && free !== undefined) apply(state, { type: 'settle', rock: 0, to: free.id });
+}
+
 /** What each demand asks for, in credits and in greyline. */
 const asks = (made: number, what: 'credits' | 'greyline'): number => (PEOPLE.kryll.demands[made - 1]?.meet.effects ?? [])
   .reduce((sum, effect) => sum + (what === 'credits' ? ('credits' in effect ? -effect.credits : 0) : 'crates' in effect ? -effect.crates.n : 0), 0);
@@ -79,17 +102,17 @@ const asks = (made: number, what: 'credits' | 'greyline'): number => (PEOPLE.kry
  * Contract 4: ships what it can, and meets the demands with these numbers, first to seventh, when it can afford them.
  * With `truce` it signs one whenever Vex will, and a deal with it. Whoever means to give greyline digs it in time.
  */
-export const talker = (meets: readonly number[], truce: boolean, careful = false): Manner => ({
+export const talker = (meets: readonly number[], truce: boolean, careful = false, early = false): Manner => ({
   sensible: true,
   want(state) {
     const [anvil] = state.rocks, mines = anvil.buildings.filter(({ kind }) => kind === 'mine');
-    return meets.some((n) => asks(n, 'greyline') > 0) && mines.length >= 2 && !mines.some(({ cell }) => oreUnder(anvil, cell) === 'greyline') ? 'greyline' : undefined;
+    return (early || meets.some((n) => asks(n, 'greyline') > 0)) && mines.length >= (early || (meets.length > 5 && !careful) ? 1 : 2) && !mines.some(({ cell }) => oreUnder(anvil, cell) === 'greyline') ? 'greyline' : undefined;
   },
   keeps({ relations: { demands } }) { return demands.due !== null && meets.includes(demands.made) ? asks(demands.made, 'credits') : 0; },
   manage(state) {
     const { demands } = state.relations;
     answerCalls(state, meets, careful);
-    const saved = makeUp(state);
+    const saved = makeUp(state, early);
     if (truce) { apply(state, { type: 'truce', who: 'kryll' }); apply(state, { type: 'deal', who: 'kryll' }); }
     for (const { id } of [...state.orders.open]) apply(state, { type: 'deliver', rock: 0, order: id, crates: 5 });
     if (!hauler(state).docked) return;

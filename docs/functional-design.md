@@ -205,9 +205,9 @@ There are nine contracts. You play seven, because twice you choose between two. 
 
 *Vex offers a truce. It is a very long document.*
 
-- **Goal:** ship 320 crates by day 140, while Vex sends a new demand every 14 days.
+- **Goal:** ship 320 crates by day 140, while Vex sends a new demand every 12 days.
 - **New:** calls, trust, truces, standing deals.
-- **The catch:** each demand is worse than the last. Obey and you may miss the deadline. Refuse and the raids begin. Pay twice in a row and Vex comes to see what else you have, after saying so; a refusal, that raid or a truce starts the count again. You choose when peace costs too much.
+- **The catch:** each demand is worse than the last. Obey and you may miss the deadline. Refuse and the raids begin. Pay twice in a row and Vex comes to see what else you have, with twice the ships and after saying so; a refusal, that raid or a truce starts the count again. You choose when peace costs too much.
 - **Plate:** a frightened engineer asks to stop the engines. Nobody answers.
 
 ### 5. Choose: Dry dock or Answering fire

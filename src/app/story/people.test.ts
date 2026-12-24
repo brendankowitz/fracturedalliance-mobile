@@ -55,7 +55,7 @@ describe('a demand', () => {
     expect(session.call).toBeNull();
     while (state.relations.demands.due === null) step(state);
     const second = waitingCall(state, 'kryll');
-    expect(second?.replies[0]?.likely).toBe('Costs 8 greyline, which will not count towards the goal, and brings a raid of 3. Vex trusts us more.');
+    expect(second?.replies[0]?.likely).toBe('Costs 8 greyline, which will not count towards the goal, and brings a raid of 4. Vex trusts us more.');
     expect(second?.replies[0]?.after).toBeUndefined();
   });
   it('says what a second payment brings in every demand that can be the second', () => {
@@ -63,7 +63,7 @@ describe('a demand', () => {
     state.relations.demands.row = 1;
     for (let made = 2; made <= PEOPLE.kryll.demands.length; made += 1) {
       state.relations.demands.made = made;
-      expect(waitingCall(state, 'kryll')?.replies[0]?.likely).toMatch(/^Costs .*, and brings a raid of \d\. .*Vex trusts us more\.$/);
+      expect(waitingCall(state, 'kryll')?.replies[0]?.likely).toMatch(/^Costs .*, and brings a raid of \d+\. .*Vex trusts us more\.$/);
     }
   });
   it('says that a refusal ends a truce', () => {

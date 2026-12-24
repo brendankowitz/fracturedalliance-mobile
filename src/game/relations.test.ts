@@ -148,12 +148,12 @@ describe('demands', () => {
   it('bring as many ships as the story says', () => {
     expect(PEOPLE.kryll.demands.map(({ refuse }) => refuse.effects?.flatMap((effect) => ('raid' in effect ? [effect.raid.ships] : []))[0])).toEqual([...DEMAND.ships]);
   });
-  it('come every 14 days, and no answer is a no', () => {
+  it('come every 12 days, and no answer is a no', () => {
     const state = newGame('4', 8), made: number[] = [];
     let before = 0;
     for (let n = 0; n < 72 * DAY && state.result === null; n += 1) { step(state); mend(state); if (state.relations.demands.made > before) { before += 1; made.push(Math.floor(state.tick / DAY) + 1); } }
-    expect(made).toEqual([10, 24, 38, 52, 66]);
-    expect(state.relations.demands.refused).toBe(4);
+    expect(made).toEqual([10, 22, 34, 46, 58, 70]);
+    expect(state.relations.demands.refused).toBe(5);
     expect(state.relations.trust.kryll).toBe(0);
   });
   it('bring trust when met, and a raid with fair warning when refused', () => {
@@ -183,7 +183,7 @@ describe('demands', () => {
     apply(state, { type: 'answer', met: true });
     expect(state.relations.trust.kryll).toBe(3);
     expect(state.raid.coming).toMatchObject([{ who: 'kryll', ships, due: state.tick + 6 * DAY }]);
-    expect(ships).toBe(DEMAND.ships[1] + 1);
+    expect(ships).toBe(DEMAND.ships[1] * 2);
     expect(ifMet(state)).toBe('warning');
   });
   it('are safe to meet again after a refusal, and while a truce holds', () => {
