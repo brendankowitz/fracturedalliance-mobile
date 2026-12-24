@@ -124,7 +124,8 @@ html, body, #root { margin: 0; height: 100%; background: #05060d; overflow: hidd
 .trade > p { font-size: 13px; text-align: center; background: rgba(6, 8, 13, .84); border-radius: 6px; padding: 3px; }
 
 /* Over everything */
-.over { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; justify-content: center; padding: 14px; background: rgba(3, 4, 9, .6); overflow-y: auto; }
+.over { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; padding: 14px; background: rgba(3, 4, 9, .6); overflow-y: auto; }
+/* Centred by their margins, which are never less than nothing: the top of what is too tall can still be scrolled to. */
 .over.solid { background: rgba(3, 4, 9, .84); }
 .sheet { display: flex; flex-direction: column; gap: 14px; padding: 16px 14px; width: 100%; }
 .sheet::before { border-radius: 12px; }
