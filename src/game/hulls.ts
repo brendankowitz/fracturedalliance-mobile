@@ -36,7 +36,7 @@ export function newShip(state: GameState, side: Side, hull: Hull, { x, y, headin
   const { hp, speed } = HULLS[hull], ours = side === 'us', id = state.nextId;
   state.nextId += 1;
   return {
-    id, side, hull, x, y, heading, volleys, target, mode: 'attack', cool: 0, coast: 0,
+    id, side, hull, flagship: false, x, y, heading, volleys, target, mode: 'attack', cool: 0, coast: 0,
     speed: speed * (ours ? state.rules.shipSpeed : 1), hp: hp * (ours ? state.rules.shipHull : 1),
   };
 }

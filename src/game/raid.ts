@@ -138,8 +138,10 @@ export function launch(state: GameState, colony: Colony, { who, ships, volleys, 
     taken.add(target);
     colony.ships.push(newShip(state, who, hull, { x: (n - (ships - 1) / 2) * 92, y: -EDGE - n * APART, heading: Math.PI / 2 }, volleys, target));
   }
-  // Late Fee comes to help.
-  if (colony.owner === 'us') colony.ships.push(newShip(state, 'us', state.fleet.flagship.hull, { x: -330, y: 170, heading: -0.5 }));
+  // Late Fee comes to help, or turns back if it was on its way home from the raid before.
+  const here = colony.ships.find((ship) => ship.flagship);
+  if (here !== undefined) here.mode = 'attack';
+  else if (colony.owner === 'us') colony.ships.push({ ...newShip(state, 'us', state.fleet.flagship.hull, { x: -330, y: 170, heading: -0.5 }), flagship: true });
   events.push({ type: 'raid', rock: colony.rock });
 }
 

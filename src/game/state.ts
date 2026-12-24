@@ -45,6 +45,8 @@ export interface Ship extends Point {
   readonly side: Side;
   /** Its stats are in hulls.ts. */
   readonly hull: Hull;
+  /** Late Fee, whatever its hull. There is never more than one over a rock. */
+  readonly flagship: boolean;
   heading: number;
   speed: number;
   hp: number;
