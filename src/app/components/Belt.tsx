@@ -9,6 +9,7 @@ import { CAPTAINS } from '../../story/captains';
 import { freshSeed, type Game } from '../Game';
 import { CONDITIONS, LAYOUTS, QUIET, SHAPES } from '../names';
 import { CodeEntry } from './CodeEntry';
+import { Figure } from './Figure';
 import { Deck, Flaw } from './Deck';
 import { useSure } from './useSure';
 
@@ -33,7 +34,7 @@ export function BeltLobby({ game }: { readonly game: Game }): ReactElement {
     <Deck game={game} label="Open belt" hero={
       <>
         <Chart shape={shape} />
-        <img key={captain} className="bust small" src={urlOf(who.art)} alt="" />
+        <div className="room"><div key={captain} className="bust small"><Figure who={captain} /></div></div>
         <div className="plaque led"><p className="amber">{isDaily ? 'Belt of the day' : 'Belt code'}</p><h2>{codeOf(offer)}</h2></div>
       </>
     }>
