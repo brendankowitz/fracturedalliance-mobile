@@ -11,6 +11,8 @@ const PATIENCE = 2, TRUST = 15;
 /** A coarser picture that does not take a tenth off each frame was not what made it slow, and only looks worse. */
 const HELPS = 0.9;
 const TRIES = 2;
+/** A picture this much slower than when coarser was no help is another matter, and may be tried again. */
+const WORSE = 1.3;
 /** The clock stood still, or the phone was busy with something else. */
 const HITCH_MS = 250;
 
@@ -25,6 +27,8 @@ export class Pace {
   readonly #failed = FINENESS.map(() => 0);
   /** How often drawing coarser was no help. */
   #useless = 0;
+  /** What a frame took then. */
+  #vain = 0;
 
   /** Takes the time of one frame at full speed. Returns how fine to draw from now on, or null when nothing changes. */
   frame(ms: number): number | null {
@@ -36,11 +40,13 @@ export class Pace {
     this.#before = null;
     if (before !== null && middle > before * HELPS) {
       this.#useless += 1;
+      this.#vain = Math.max(before, middle);
       this.#failed[this.#step - 1] = (this.#failed[this.#step - 1] ?? 1) - 1;
       return this.#go(this.#step - 1);
     }
     this.#slow = middle > SLOW_MS ? this.#slow + 1 : 0;
     this.#fast = middle < FAST_MS ? this.#fast + 1 : 0;
+    if (this.#slow >= PATIENCE && this.#useless >= TRIES && middle > this.#vain * WORSE) this.#useless = 0;
     // A raid may have begun just then and hidden that it did help. So there is a second try, once things have settled.
     if (this.#slow >= (this.#useless === 0 ? PATIENCE : TRUST) && this.#useless < TRIES && this.#step < FINENESS.length - 1) {
       this.#before = middle;

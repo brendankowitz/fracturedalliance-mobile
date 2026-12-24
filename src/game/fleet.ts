@@ -107,8 +107,8 @@ export function lateFeeStays(state: GameState, from: number): string | null {
   return !isReady(state, own) ? 'Late Fee is not ready yet' : own.at === null || flying(state, own.id) ? 'Late Fee is with the fleet' : own.at !== from ? 'Late Fee is on another rock' : null;
 }
 
-/** Who goes when the fleet is sent from a rock. */
-export const sailors = (state: GameState, from: number): Craft[] => craftAt(state, from).filter((craft) => isReady(state, craft) && !craft.stays);
+/** Who goes when the fleet is sent from a rock. Whoever has fought in a raid stays until it is over, or a round trip would fill its racks again. */
+export const sailors = (state: GameState, from: number): Craft[] => craftAt(state, from).filter((craft) => isReady(state, craft) && !craft.stays && !craft.flown);
 /** Days for a fleet to get there, at the pace of its slowest ship. */
 export function fleetDays(state: GameState, from: number, to: number, crafts: readonly Craft[]): number {
   const pace = Math.min(...crafts.map(({ hull, parts }) => cruise(state, { hull, parts, side: 'us' })));

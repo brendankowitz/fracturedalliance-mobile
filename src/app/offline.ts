@@ -55,7 +55,10 @@ export class Offline {
       registration.active?.postMessage('mend');
       if (registration === this.#registration) return;
       this.#registration = registration;
-      registration.addEventListener('updatefound', () => { registration.installing?.addEventListener('statechange', () => { void this.#see(); }); });
+      const follow = (): void => { registration.installing?.addEventListener('statechange', () => { void this.#see(); }); };
+      registration.addEventListener('updatefound', follow);
+      // One can be on its way already, asked for by another window or by the browser itself.
+      follow();
       void this.#see();
       // Left to itself, a browser takes half a minute to look.
       this.#update();

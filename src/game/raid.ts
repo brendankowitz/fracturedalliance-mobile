@@ -282,7 +282,7 @@ export function muzzle(turret: Building, left: boolean): Point {
 
 /** Whatever `side` may shoot at here: enemy ships, and missiles on their way down. Turrets shoot for the owner of the rock, and only the player ever marks anything. */
 export const targetsOver = (colony: Colony, side: Side = colony.owner): (Point & { readonly id: number; readonly high: number; readonly hp: number; readonly warhead?: Warhead })[] => [
-  ...colony.ships.filter((s) => s.side !== side).map(({ id, x, y, hp }) => ({ id, x, y, hp, high: ALTITUDE })),
+  ...colony.ships.filter((s) => s.side !== side && s.mode !== 'dying').map(({ id, x, y, hp }) => ({ id, x, y, hp, high: ALTITUDE })),
   ...colony.missiles.filter((m) => m.side !== side && m.age > 0),
 ];
 

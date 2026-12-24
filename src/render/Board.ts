@@ -419,7 +419,7 @@ export class Board implements Scene<Look> {
       seam.width = size.width * (worked ? 0.55 : 1.02);
       seam.height = size.height * (worked ? 0.55 : 1.02);
     }
-    const busy = targetsOver(colony).length > 0;
+    const busy = targetsOver(colony).length > 0 || colony.ships.some(({ mode }) => mode === 'dying');
     this.#bells.view.visible = colony.rock === 0;
     for (const p of this.#bells.burn(firesOf(colony, state.burn.flight === null ? 0 : 1), dt)) if (Math.random() < dt * 3) this.#effects.puff(p.x, p.y - 10, 34, 1.6);
     for (const b of colony.buildings) {
