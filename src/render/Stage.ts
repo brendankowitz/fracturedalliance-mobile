@@ -1,19 +1,18 @@
 /** The one canvas of the game, and whichever scene is on it. */
 import 'pixi.js/unsafe-eval';
 import { Application, loadTextures } from 'pixi.js';
-import type { ConditionId } from '@game/rules';
 import { loadArt, type Art } from './art';
 import { Barrage, type BarrageLook } from './Barrage';
 import { Board, type Look } from './Board';
 import { Burn, type BurnLook } from './Burn';
-import { Flight } from './Flight';
+import { Flight, type Way } from './Flight';
 import { BeltMap, type MapLook } from './Map';
 import type { Scene } from './scene';
 
 // Plain image elements load everywhere, whatever a page's security policy says about workers and fetches.
 if (loadTextures.config !== undefined) { loadTextures.config.preferWorkers = false; loadTextures.config.preferCreateImageBitmap = false; }
 
-/** One class to a scene, each in its own file. The opening flight stands apart, because no contract is running. */
+/** One class to a scene, each in its own file. The flight to a new place stands apart, because no contract is running. */
 const SCENES = { board: Board, map: BeltMap, barrage: Barrage, burn: Burn } as const;
 export type SceneName = keyof typeof SCENES;
 export type Scenes = { readonly [Name in SceneName]: InstanceType<(typeof SCENES)[Name]> };
@@ -66,8 +65,7 @@ export class Stage {
     this.scene = new SCENES[name](this.#app, this.#art);
     this.#fit();
   }
-  /** The opening, with its beacons. Between contracts there are none, and the sky is that of the next site. */
-  showFlight(sky?: ConditionId | null): void { this.clear(); this.flight = new Flight(this.#app, this.#art, sky); }
+  showFlight(way: Way): void { this.clear(); this.flight = new Flight(this.#app, this.#art, way); }
   clear(): void {
     this.flight?.destroy();
     this.scene?.destroy();

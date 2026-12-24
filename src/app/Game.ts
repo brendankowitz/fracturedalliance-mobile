@@ -17,6 +17,7 @@ import type { SceneName, Scenes, Stage } from '@render/Stage';
 import type { CaptainId } from '../story/captains';
 import { cuesFor, type CueName } from './audio/cues';
 import { SoundEngine } from './audio/SoundEngine';
+import { Voyage } from './flight';
 import { Session } from './Session';
 import { showcase, SHOWCASE_DAYS, stepShowcase } from './showcase';
 import { VIEWS } from './views';
@@ -49,8 +50,8 @@ const SIDEWAYS = '(pointer: coarse) and (orientation: landscape) and (min-width:
 export class Game {
   screen: Screen = 'loading';
   loaded = 0;
-  lit = 0;
-  flightNote = '';
+  /** The way to the next place, while we are on it. */
+  voyage: Voyage | null = null;
   profile: Profile;
   session: Session | null = null;
   outcome: Outcome | null = null;
@@ -193,12 +194,15 @@ export class Game {
 
   #fly(): void {
     this.#demo = null;
-    this.lit = 0;
-    this.flightNote = 'Drag to steer through the beacons';
-    this.#stage?.showFlight();
+    this.voyage = new Voyage(this.profile);
+    this.#stage?.showFlight(this.voyage.way);
     this.#go('flight');
   }
-  steer(across: number): void { this.#stage?.flight?.steer(across); }
+  steer(across: number): void {
+    this.#stage?.flight?.steer(across);
+    if (this.voyage !== null) this.voyage.steered = true;
+    this.#changed();
+  }
   landed(): void { this.profile = { ...this.profile, flown: true }; this.#begin(deal(this.profile), false); }
 
   #begin(state: GameState, paused: boolean): void {
@@ -225,12 +229,9 @@ export class Game {
     if (stage === null || this.sideways || this.graphics !== 'fine') return;
     if (stage.flight !== null) {
       const flown = stage.flight.update(dt);
-      if (flown.passed || flown.missed) {
-        this.lit = flown.lit;
-        this.flightNote = flown.passed ? ['Lined up', 'Lovely', 'Perfect. Hold it there'][flown.lit - 1] ?? '' : 'Missed one. Nobody saw';
-        this.cue(flown.passed ? 'gate' : 'refuse');
-        this.#changed();
-      }
+      if (flown.met) this.cue('dock');
+      if (flown.passed || flown.missed) this.cue(flown.passed ? 'gate' : 'refuse');
+      if (this.voyage?.hear(flown, dt) === true) this.#changed();
       if (flown.done) this.landed();
       return;
     }

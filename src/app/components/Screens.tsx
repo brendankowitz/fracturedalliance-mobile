@@ -86,15 +86,23 @@ export function Title({ game }: { readonly game: Game }): ReactElement {
   );
 }
 
-export function FlightOver({ game }: { readonly game: Game }): ReactElement {
+export function FlightOver({ game }: { readonly game: Game }): ReactElement | null {
+  const { voyage } = game;
+  if (voyage === null) return null;
+  const { contract, place, said, beacons, steered } = voyage, lit = beacons.filter(Boolean).length;
   const across = (event: { clientX: number; currentTarget: HTMLElement }): void => {
     const box = event.currentTarget.getBoundingClientRect();
     game.steer(((event.clientX - box.left) / box.width) * 2 - 1);
   };
   return (
     <div className="flight" data-testid="flight" onPointerDown={across} onPointerMove={(e) => { if (e.buttons > 0 || e.pointerType === 'touch') across(e); }}>
-      <div className="led center"><p className="amber" role="status">{game.flightNote}</p><p>Beacons lit: {game.lit} of 3</p></div>
+      <div className="led bound">
+        <div><p className="amber">Contract {contract}</p><h2>{place}</h2></div>
+        <div className="beacons" role="img" aria-label={`Beacons lit: ${lit} of 3`}>{[0, 1, 2].map((n) => <i key={n} className={beacons[n] === undefined ? '' : beacons[n] ? 'lit' : 'missed'} />)}</div>
+        <p role="status">{said}</p>
+      </div>
       <div className="spacer" />
+      {!steered && <p className="aside">Drag to steer through the beacons</p>}
       <button type="button" className="go dim" data-testid="skip" onClick={() => { game.landed(); }}>Skip</button>
     </div>
   );
