@@ -168,7 +168,7 @@ function assault(state: GameState, colony: Colony, crafts: readonly Craft[], eve
   if (!truce) for (const ship of garrison(state, colony)) colony.ships.push(ship);
   if (isHome(state, colony.rock)) bringContempt(state, colony);
   takeOff(state, colony, crafts, truce ? 0 : PASSES);
-  events.push({ type: 'raid', rock: colony.rock });
+  events.push({ type: 'raid', rock: colony.rock, who: 'us' });
 }
 
 function depart(state: GameState, crafts: readonly Craft[], from: number, to: number, events: GameEvent[]): void {

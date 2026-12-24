@@ -24,7 +24,7 @@ export const BUILDINGS: Readonly<Record<Kind, BuildingDef>> = {
   water: { name: 'Waterworks', cost: 240, power: 1, workers: 0, rule: 'Makes water for 12 people. Needs ice.' },
   refinery: { name: 'Refinery', cost: 420, power: 3, workers: 2, rule: 'Doubles up to 2 mines that it touches.' },
   vault: { name: 'Vault', cost: 180, power: 0, workers: 0, rule: 'Stores 20 more crates. Raiders go for it first.' },
-  turret: { name: 'Turret', cost: 300, power: 2, workers: 1, rule: 'Shoots raiders within 2 cells.' },
+  turret: { name: 'Turret', cost: 300, power: 2, workers: 1, rule: 'Shoots any raider in the sky.' },
   shield: { name: 'Shield', cost: 450, power: 3, workers: 0, rule: 'Takes hits for the 8 cells around it.' },
   engine: { name: 'Engine', cost: 600, power: 2, workers: 1, rule: 'Moves the rock. Burns 1 ember a day.' },
   silo: { name: 'Silo', cost: 420, power: 2, workers: 1, rule: 'Holds 6 warheads.' },

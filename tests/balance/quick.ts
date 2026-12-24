@@ -124,9 +124,12 @@ export interface Round { readonly state: GameState; readonly filled: number; rea
 export function playBelt(seed: number, habit: Habit, change: Partial<Setup> = {}, look?: (state: GameState) => void): Round {
   const state = newGame('2', seed, { ...setupOf(seed), ...change }, 'quick'), [anvil] = state.rocks;
   const decided: number[] = [], built: number[] = [];
-  let hits = 0, downed = 0, bought = 0, most = 0;
+  /** Raiders shot down. Counted as ships and not as salvage, because a full store takes none. */
+  const downed = new Set<number>();
+  let hits = 0, bought = 0, most = 0;
   while (state.result === null && dayOf(state) < 400) {
-    for (const event of step(state)) { if (event.type === 'hit' || event.type === 'destroyed') hits += 1; if (event.type === 'salvaged') downed += event.crates; }
+    const raiders = new Set(anvil.ships.filter((ship) => ship.side !== 'us').map(({ id }) => id));
+    for (const event of step(state)) { if (event.type === 'hit' || event.type === 'destroyed') hits += 1; if (event.type === 'shipDown' && raiders.has(event.ship)) downed.add(event.ship); }
     look?.(state);
     if (state.tick % 20 !== 0) continue;
     const stock = stored(anvil), sold = state.shipped;
@@ -149,5 +152,5 @@ export function playBelt(seed: number, habit: Habit, change: Partial<Setup> = {}
     if (cell !== undefined && apply(state, { type: 'build', rock: 0, kind, cell }).length > 0) built.push(state.quick.hauler);
   }
   const over = state.result === null ? 'endless' : anvil.buildings.some((b) => b.kind === 'command') ? 'short' : 'command';
-  return { state, filled: state.quick.filled, day: dayOf(state), hits, downed, bought, most, decided, built, over };
+  return { state, filled: state.quick.filled, day: dayOf(state), hits, downed: downed.size, bought, most, decided, built, over };
 }
