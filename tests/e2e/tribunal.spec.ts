@@ -109,3 +109,22 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) t
     expect(errors).toEqual([]);
   });
 });
+
+test('another tab hears at once how it ended, and a round of the open belt there takes nothing back', async ({ page, context }) => {
+  test.slow();
+  const errors = await open(page, nearly('tell')), other = await context.newPage();
+  await other.goto('/');
+  await expect(other.getByTestId('start')).toHaveText('Carry on');
+  await page.bringToFront();
+  await page.getByRole('button', { name: /^(Go|Carry on)$/ }).first().tap();
+  await hearOut(page);
+  await other.bringToFront();
+  await expect(other.getByTestId('start')).toHaveText('See it again');
+  await other.getByRole('button', { name: 'Open belt' }).tap();
+  await other.getByTestId('belt-start').tap();
+  await expect(other.getByTestId('hauler')).toBeVisible();
+  await page.bringToFront();
+  await again(page);
+  await hearOut(page);
+  expect(errors).toEqual([]);
+});
