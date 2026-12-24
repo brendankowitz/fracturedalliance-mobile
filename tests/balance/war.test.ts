@@ -57,10 +57,10 @@ describe('5a, Dry dock', () => {
       expect(won).toBeLessThanOrEqual(2);
     }
   }, 180_000);
-  it.each([['one turret', 1], ['eight turrets', 8]] as const)('is not won by drill rams alone, over %s', (_, turrets) => {
+  it.each([['one turret', 1], ['four turrets', 4]] as const)('is not won by drill rams alone, over %s', (_, turrets) => {
     for (const every of [1, 2]) {
       const { won, stood, flew } = guarded(turrets, five(['scout', ['ram']]), every);
-      expect(stood).toBeGreaterThan(0.5 * turrets);
+      expect(stood).toBeGreaterThan(0.6 * turrets);
       expect(flew).toBeGreaterThanOrEqual(3);
       expect(won).toBeLessThanOrEqual(2);
     }
