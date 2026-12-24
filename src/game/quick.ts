@@ -14,7 +14,7 @@ import { DAY, KINDS, ORES, type Kind, type Ore } from './content';
 import { planRaid, type Raider } from './raid';
 import { createRng, mixSeed } from './rng';
 import { BLUEPRINT_IDS, PLAIN, rulesFor, SHAPE_IDS, type BlueprintId, type ConditionId, type Setup, type ShapeId } from './rules';
-import { each, type GameState } from './state';
+import { each, type Colony, type GameState } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { hauler } from './trade';
 
@@ -93,10 +93,22 @@ export function aboard(state: GameState): Hold {
 }
 export function enough(ask: Ask, hold: Hold): boolean { return hold.all >= ask.crates && hold.some >= (ask.some?.crates ?? 0); }
 
+/** What to load to give the hauler what it still wants, the cheapest crates first. Null when the store has not got it all. */
+export function rest(state: GameState, colony: Colony): readonly { readonly ore: Ore; readonly crates: number }[] | null {
+  const { crates, some } = askOf(state, state.quick.hauler), hold = aboard(state), named = some === null ? 0 : Math.max(0, some.crates - hold.some);
+  if (some !== null && colony.stores[some.ore] < named) return null;
+  let left = Math.max(named, crates - hold.all);
+  const loads = ORES.map((ore) => ({ ore, crates: ore === some?.ore ? named : 0 }));
+  for (const load of loads) left -= load.crates;
+  for (const load of loads) { const more = Math.min(left, colony.stores[load.ore] - load.crates); load.crates += more; left -= more; }
+  return left > 0 ? null : loads.filter((load) => load.crates > 0);
+}
+
 interface Visit { readonly who: Raider; readonly ships: number }
 /** Who comes to rob us after hauler `n` has left, in each shape of belt. The other visits are the same in all of them. */
-export function raidAfter({ seed, quick: { shape: lies } }: GameState, n: number): Visit | null {
-  const size = 1 + Math.floor(n / 2), third = n % 3 === 0, who = (['kryll', 'hollum', 'grund'] as const)[throwsFor(seed, n, 2)(3)] ?? 'kryll';
+export function raidAfter({ seed, rules, quick: { shape: lies } }: GameState, n: number): Visit | null {
+  // Somebody wanted by Vex is wanted by everyone.
+  const size = (rules.trustKryll === 0 ? 2 : 1) + Math.floor(n / 2), third = n % 3 === 0, who = (['kryll', 'hollum', 'grund'] as const)[throwsFor(seed, n, 2)(3)] ?? 'kryll';
   switch (lies) {
     case 'ring': return third ? { who, ships: size } : n % 3 === 2 && n > 3 ? { who: 'hollum', ships: Math.ceil(size / 2) } : null;
     case 'clusters': return n >= 6 && n % 3 !== 1 ? { who, ships: size + 1 } : null;
@@ -204,7 +216,9 @@ function step(state: GameState, events: GameEvent[]): void {
   if (events.some(({ type }) => type === 'undocked')) {
     const gone = quick.hauler;
     quick.hauler += 1;
-    if (!quick.full) {
+    const short = !quick.full;
+    quick.full = false;
+    if (short) {
       quick.missed += 1;
       events.push({ type: 'haulerShort', hauler: gone });
       if (quick.missed >= MISSES) { state.result = 'lost'; events.push({ type: 'lost' }); return; }

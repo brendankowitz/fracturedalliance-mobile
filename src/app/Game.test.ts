@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DAY, HAULER } from '@game/content';
+import { beltOfDay } from '@game/code';
 import { step } from '@game/step';
-import { browserStore, deal, newProfile, parseProfile, type Profile, type ProfileStore } from '@progress/profile';
+import { blueprintsFor, browserStore, deal, newProfile, parseProfile, type Profile, type ProfileStore } from '@progress/profile';
 import { Game } from './Game';
 
 /** jsdom has no media queries. This one says whether the phone is on its side. */
@@ -115,4 +116,72 @@ it('leaves the save of the released game where it is', () => {
   expect(game.profile.licences).toBe(2);
   expect(localStorage.getItem('fractured-alliance.profile')).toBe(old);
   expect(JSON.parse(localStorage.getItem('fractured-alliance.profile.2') ?? '{}')).toMatchObject({ version: 2, seed: 77 });
+});
+
+describe('a charter', () => {
+  it('begins with a captain, and only then with the flight', () => {
+    const { game } = playing(newProfile(3));
+    expect(game.screen).toBe('captain');
+    game.startCharter('botanist', false);
+    expect(game.screen).toBe('flight');
+    expect(game.profile).toMatchObject({ captain: 'botanist', contract: '1' });
+    game.landed();
+    expect(game.session?.state.captain).toBe('botanist');
+  });
+  it('goes on from a win by way of one blueprint and a flight', () => {
+    const { game, store } = playing(nearlyWon());
+    game.session?.send({ type: 'load', rock: 0, ore: 'ember', crates: 5 });
+    game.afterPlate();
+    expect(game.screen).toBe('blueprint');
+    const [first] = blueprintsFor(game.profile);
+    if (first === undefined) throw new Error('No blueprint was offered');
+    game.pick(first, null);
+    expect(game.screen).toBe('transit');
+    expect(store.saved.blueprints).toEqual([first]);
+  });
+  it('is not given up until another captain has signed', () => {
+    const { game, store } = playing(nearlyWon()), { captain } = game.profile;
+    game.title();
+    game.offerCharter();
+    game.title();
+    expect(store.saved.captain).toBe(captain);
+    expect(store.saved.run).not.toBeNull();
+  });
+});
+
+describe('the open belt', () => {
+  it('is kept half played beside the contract, and offered again', () => {
+    const { game, store } = playing(nearlyWon());
+    game.title();
+    game.offerBelt(77);
+    game.startBelt();
+    game.title();
+    expect(store.saved.quickRun?.seed).toBe(77);
+    expect(store.saved.run?.shipped).toBe(236);
+    game.offerBelt();
+    expect(game.offer).toBe(77);
+    game.carryOnBelt();
+    expect(game.session?.state.mode).toBe('quick');
+  });
+  it('keeps the best for its shape and for today, and costs no licence', () => {
+    const { game, store } = playing({ ...nearlyWon(), licences: 1 });
+    game.offerBelt(beltOfDay(game.today));
+    game.startBelt();
+    const state = game.session?.state;
+    if (state === undefined) throw new Error('The belt did not start');
+    state.quick.filled = 6;
+    game.giveUp();
+    expect(game.screen).toBe('beltOver');
+    expect(game.belt).toMatchObject({ best: 0, today: true });
+    expect(store.saved).toMatchObject({ licences: 1, quickRun: null, quickBest: { [state.quick.shape]: 6 }, quickDay: { day: game.today, best: 6 } });
+  });
+});
+
+it('follows the phone on movement until the player says otherwise', () => {
+  const { game } = playing(newProfile(3));
+  phone.matches = true;
+  expect(game.calm).toBe(true);
+  game.set({ calm: false });
+  expect(game.calm).toBe(false);
+  phone.matches = false;
 });

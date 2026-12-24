@@ -50,7 +50,9 @@ export class Session {
 
   /** How far it is to the next tick, for drawing things between where they were and will be. */
   get part(): number { return this.stopped ? 0 : this.#owed; }
-  get stopped(): boolean { return this.speed === 0 || this.call !== null || this.menu || this.state.result !== null; }
+  /** Two gifts wait to be chosen between. */
+  get choosing(): boolean { return this.state.quick.gifts.length > 0; }
+  get stopped(): boolean { return this.speed === 0 || this.call !== null || this.menu || this.choosing || this.state.result !== null; }
 
   send(command: Command): boolean {
     const events = apply(this.state, command);

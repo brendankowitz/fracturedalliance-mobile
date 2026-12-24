@@ -1,12 +1,21 @@
 /** Runs everything outside the interface: which screen is up, what is saved, and what is on the canvas. */
 import type { Point } from '@game/board';
 import { TICKS_PER_SECOND } from '@game/content';
+import { beltOfDay, CODES, dayNumber } from '@game/code';
 import { nextContracts, type ContractId } from '@game/contracts';
 import { goalOf, type Progress } from '@game/goal';
+import { newGame } from '@game/newGame';
+import { setupOf } from '@game/quick';
+import type { BlueprintId } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
 import { step } from '@game/step';
-import { choicesOf, choose, deal, isNewer, newCharter, newProfile, openProfile, settle, type Profile, type ProfileStore } from '@progress/profile';
+import {
+  blueprintsFor, choicesOf, choose, conditionOf, deal, isNewer, isUntouched, newCharter, newProfile, openProfile, pick, settle, unseenFrom,
+  type Friend, type Profile, type ProfileStore, type Settings,
+} from '@progress/profile';
+import { motion } from '@render/motion';
 import type { SceneName, Scenes, Stage } from '@render/Stage';
+import type { CaptainId } from '../story/captains';
 import { cuesFor, type CueName } from './audio/cues';
 import { SoundEngine } from './audio/SoundEngine';
 import { Session } from './Session';
@@ -14,11 +23,17 @@ import { showcase, SHOWCASE_DAYS } from './showcase';
 import { VIEWS } from './views';
 import type { Drag } from './views/view';
 
-export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'lost' | 'over' | 'choice' | 'end';
+export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'lost' | 'over' | 'choice' | 'end'
+  | 'captain' | 'blueprint' | 'transit' | 'belt' | 'beltOver' | 'archive' | 'settings';
 /** What the last contract came to, for the screens after it. */
 export interface Outcome { readonly contract: ContractId; readonly day: number; readonly goal: Progress; readonly reason: 'late' | 'command' }
 
-const freshSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
+/** What a round of the open belt came to. */
+export interface BeltOutcome { readonly state: GameState; readonly best: number; readonly today: boolean }
+
+/** Always one that has a belt code. */
+export const freshSeed = (): number => (crypto.getRandomValues(new Uint32Array(1))[0] ?? 1) % CODES;
+const LESS_MOTION = '(prefers-reduced-motion: reduce)';
 const ENDING_SECONDS = 1.8;
 /** A finger that moves less than this has only trembled. */
 const DRAG_PIXELS = 12;
@@ -38,6 +53,9 @@ export class Game {
   profile: Profile;
   session: Session | null = null;
   outcome: Outcome | null = null;
+  belt: BeltOutcome | null = null;
+  /** The seed of the charter or the belt that is being offered. */
+  offer = 0;
   sideways = false;
   /** False when the save is from a later game than this one. It is left as it is, and nothing here is saved. */
   kept: boolean;
@@ -53,6 +71,9 @@ export class Game {
   /** Part of a tick owed to the colony behind the title. */
   #owed = 0;
   #ending = 0;
+  /** Whether Anvil has yet to fly to its next site. */
+  #away = false;
+  readonly #lessMotion = window.matchMedia(LESS_MOTION);
   /** The finger that went down on the picture, and where. Only the same one, lifted there, is a tap. */
   #finger: { readonly id: number; readonly from: Point; dragging: boolean } | null = null;
 
@@ -61,6 +82,8 @@ export class Game {
     const { profile, writable } = openProfile(store, freshSeed());
     this.profile = profile;
     this.kept = writable;
+    this.#settled();
+    this.#lessMotion.addEventListener('change', () => { this.#settled(); this.#changed(); });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') this.#leave(); else this.#sound.resume();
     });
@@ -103,14 +126,18 @@ export class Game {
   title(): void {
     this.#save();
     this.session = null;
-    this.#demo = showcase();
-    this.#stage?.show('board');
+    // Coming back from the archive finds the colony where it was.
+    if (this.#demo === null) { this.#demo = showcase(); this.#stage?.show('board'); }
     this.#go('title');
   }
+  archive(): void { this.#go('archive'); }
+  settings(): void { this.#go('settings'); }
 
   #save(): void {
     const { session } = this;
-    if (session !== null && session.state.result === null) this.profile = { ...this.profile, run: session.state, heard: session.heard };
+    if (session !== null && session.state.result === null) {
+      this.profile = session.state.mode === 'quick' ? { ...this.profile, quickRun: session.state } : { ...this.profile, run: session.state, heard: session.heard };
+    }
     // Another tab may have a later version of the game open.
     this.kept &&= !isNewer(this.#store.read());
     if (this.kept) this.#store.write(JSON.stringify(this.profile));
@@ -128,15 +155,52 @@ export class Game {
     this.session = null;
     this.profile = newProfile(freshSeed());
     this.#store.write(JSON.stringify(this.profile));
+    this.#settled();
+    this.#changed();
   }
 
+  /** Goes on with the charter, by way of whatever has to be answered first. */
   play(): void {
-    if (this.profile.licences <= 0) { this.#go('over'); return; }
-    if (choicesOf(this.profile).length > 0) { this.#go('choice'); return; }
-    if (this.profile.run === null && this.profile.contract === '1' && !this.profile.flown) this.#fly(); else this.#begin();
+    const { profile } = this, { run, flown } = profile;
+    if (profile.licences <= 0) { this.#go('over'); return; }
+    if (!flown && isUntouched(profile)) { this.offerCharter(profile.seed); return; }
+    if (run === null && blueprintsFor(profile).length > 0) { this.#go('blueprint'); return; }
+    if (choicesOf(profile).length > 0) { this.#go('choice'); return; }
+    if (run === null && profile.contract === '1' && !flown) this.#fly();
+    else if (run === null && this.#away) this.#travel();
+    else this.#begin(run ?? deal(profile), run !== null);
   }
+  /** Shows the captains for a new charter. The one being played goes on until one of them is chosen. */
+  offerCharter(seed = unseenFrom(freshSeed(), this.profile)): void { this.offer = seed; this.#go('captain'); }
+  startCharter(captain: CaptainId, ahead: boolean): void {
+    this.profile = newCharter(this.profile, this.offer, captain, ahead);
+    this.session = null;
+    this.#away = true;
+    this.#save();
+    this.play();
+  }
+  pick(id: BlueprintId, friend: Friend | null): void { this.profile = pick(this.profile, id, friend); this.#save(); this.play(); }
   /** Answers the choice between two contracts, and starts the one chosen. */
   choose(contract: ContractId): void { this.profile = choose(this.profile, contract); this.#save(); this.play(); }
+  /** Between two contracts Anvil flies on, for as long as the player looks at what comes next. */
+  #travel(): void {
+    this.#demo = null;
+    this.#stage?.showFlight(conditionOf(this.profile));
+    this.#go('transit');
+  }
+  land(): void { this.#stage?.flight?.land(); }
+
+  // The open belt
+  /** Without a seed, the belt left half played, or else any. */
+  offerBelt(seed = this.profile.quickRun?.seed ?? freshSeed()): void { this.offer = seed; this.#go('belt'); }
+  get today(): number { return dayNumber(Date.now()); }
+  carryOnBelt(): void { if (this.profile.quickRun !== null) this.#begin(this.profile.quickRun, true); }
+  startBelt(): void {
+    const { today } = this, { quickDay } = this.profile;
+    if (this.offer === beltOfDay(today)) this.profile = { ...this.profile, quickDay: quickDay?.day === today ? quickDay : { day: today, best: 0 } };
+    this.#begin(newGame('2', this.offer, setupOf(this.offer), 'quick'), false);
+  }
+
   #fly(): void {
     this.#demo = null;
     this.lit = 0;
@@ -145,11 +209,12 @@ export class Game {
     this.#go('flight');
   }
   steer(across: number): void { this.#stage?.flight?.steer(across); }
-  landed(): void { this.profile = { ...this.profile, flown: true }; this.#begin(); }
+  landed(): void { this.profile = { ...this.profile, flown: true }; this.#begin(deal(this.profile), false); }
 
-  #begin(): void {
-    const { run } = this.profile, session = new Session(run ?? deal(this.profile), run === null ? [] : this.profile.heard, run !== null);
+  #begin(state: GameState, paused: boolean): void {
+    const session = new Session(state, this.profile.heard, paused);
     this.#demo = null;
+    this.#away = false;
     this.session = session;
     this.#ending = 0;
     this.#stage?.show(VIEWS[session.view].scene);
@@ -176,7 +241,7 @@ export class Game {
         this.cue(flown.passed ? 'gate' : 'refuse');
         this.#changed();
       }
-      if (flown.done) this.landed();
+      if (flown.done) { if (this.screen === 'flight') this.landed(); else this.#begin(deal(this.profile), false); }
       return;
     }
     const { session } = this;
@@ -194,11 +259,21 @@ export class Game {
   }
 
   #settle(state: GameState): void {
+    if (state.mode === 'quick') {
+      const { shape } = state.quick;
+      this.belt = { state, best: this.profile.quickBest[shape] ?? 0, today: state.seed === beltOfDay(this.profile.quickDay?.day ?? -1) };
+      this.profile = settle(this.profile, state);
+      this.#save();
+      return;
+    }
+    this.profile = { ...this.profile, heard: this.session?.heard ?? [] };
+    this.#away = state.result === 'won';
     this.outcome = { contract: state.contract, day: dayOf(state), goal: goalOf(state), reason: state.rocks[0].buildings.some((b) => b.kind === 'command') ? 'late' : 'command' };
     this.profile = settle(this.profile, state);
     this.#save();
   }
-  #finish(state: GameState): void { this.#go(state.result === 'won' ? 'plate' : this.profile.licences > 0 ? 'lost' : 'over'); }
+  #finish(state: GameState): void { this.#go(state.mode === 'quick' ? 'beltOver' : state.result === 'won' ? 'plate' : this.profile.licences > 0 ? 'lost' : 'over'); }
+  /** Where the charts end there is still a blueprint to choose, for playing the last contract again. */
   afterPlate(): void { if (this.outcome !== null && nextContracts(this.outcome.contract).length === 0) this.#go('end'); else this.play(); }
   giveUp(): void {
     const state = this.session?.state;
@@ -207,7 +282,6 @@ export class Game {
     this.#settle(state);
     this.#finish(state);
   }
-  startAgain(): void { this.profile = newCharter(this.profile, freshSeed()); this.session = null; this.#save(); this.play(); }
 
   press(id: number, at: Point): void { this.#finger = { id, from: at, dragging: false }; }
   move(id: number, at: Point): void {
@@ -248,9 +322,14 @@ export class Game {
 
   leave(top: number, bottom: number): void { this.#stage?.leave(top, bottom); }
   cue(name: CueName): void { this.#sound.play([{ name }]); }
-  setSound(on: boolean): void {
-    this.profile = { ...this.profile, settings: { ...this.profile.settings, sound: on } };
-    if (on) this.#sound.unlock(); else this.#sound.close();
+  get calm(): boolean { return this.profile.settings.calm ?? this.#lessMotion.matches; }
+  /** Passes the settings on to those who cannot ask for them. */
+  #settled(): void { motion.calm = this.calm; }
+  set(change: Partial<Settings>): void {
+    this.profile = { ...this.profile, settings: { ...this.profile.settings, ...change } };
+    if (change.sound === true) this.#sound.unlock();
+    if (change.sound === false) this.#sound.close();
+    this.#settled();
     this.#save();
     this.#changed();
   }

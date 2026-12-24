@@ -1,7 +1,11 @@
 import type { ReactElement } from 'react';
-import { rent, supply, upkeep } from '@game/colony';
+import { rent, stored, supply, upkeep } from '@game/colony';
+import { DAY, ORE } from '@game/content';
 import { goalOf } from '@game/goal';
+import { aboard, askOf, MISSES } from '@game/quick';
 import { contractOf, dayOf, deadlineOf } from '@game/state';
+import { hauler } from '@game/trade';
+import { seamArt, urlOf } from '@render/pictures';
 import { raidWatch } from '../advice';
 import type { Session } from '../Session';
 import { Icon, type IconName } from './icons';
@@ -17,22 +21,39 @@ function Need({ icon, name, used, have }: { readonly icon: IconName; readonly na
   );
 }
 
+/** In the open belt: which hauler, how soon, and what it asks for. */
+function Haulers({ session: { state, colony } }: { readonly session: Session }): ReactElement {
+  const { quick, rules } = state, clock = hauler(state), ask = askOf(state, quick.hauler), hold = aboard(state), have = clock.docked ? hold.all : stored(colony);
+  const some = ask.some === null ? 0 : clock.docked ? hold.some : colony.stores[ask.some.ore], left = Math.ceil((clock.docked ? rules.haulerStays * DAY - clock.ticks : clock.ticks) / DAY);
+  return (
+    <>
+      <div className="lamps" role="img" aria-label={`${MISSES - quick.missed} of ${MISSES} misses left`}>{Array.from({ length: MISSES }, (_, n) => <i key={n} className={n < MISSES - quick.missed ? 'lit' : ''} />)}</div>
+      <div className={`goal ask ${quick.full ? 'full' : clock.docked && left <= 2 ? 'late' : ''}`} data-testid="ask">
+        <div style={{ width: `${Math.min(100, (have / ask.crates) * 100)}%` }} />
+        <span>{quick.full ? 'Full. Thank you, says Helion' : <>{clock.docked ? `${have} of ${ask.crates} aboard` : `Wants ${ask.crates}, have ${have}`}{ask.some !== null && <em className={some >= ask.some.crates ? 'green' : 'amber'}><img src={urlOf(`icon-${seamArt(ask.some.ore)}`)} alt={ORE[ask.some.ore].name} />{some}/{ask.some.crates}</em>}</>}</span>
+      </div>
+    </>
+  );
+}
+
 export function Header({ session }: { readonly session: Session }): ReactElement {
   const { state, colony } = session, goal = goalOf(state), deadline = deadlineOf(state), s = supply(state, colony), ships = contractOf(state).goal.kind === 'ship';
   const balance = state.rocks.reduce((sum, c) => (c.owner === 'us' ? sum + rent(state, c) - upkeep(c) : sum), 0);
   const left = deadline - dayOf(state), raid = raidWatch(state);
+  const quick = state.mode === 'quick', clock = hauler(state), wait = Math.ceil((clock.docked ? state.rules.haulerStays * DAY - clock.ticks : clock.ticks) / DAY);
   return (
     <header className="metal top">
       <div className="readouts">
-        <div className={`led ${left < 15 ? 'red' : 'amber'}`}><small>Day</small><b data-testid="day">{Math.min(deadline, dayOf(state))}</b><i>of {deadline}</i></div>
+        {quick ? <div className={`led ${clock.docked ? 'green' : 'amber'}`}><small>Hauler {state.quick.hauler}</small><b data-testid="hauler">{wait}</b><i>{wait === 1 ? 'day' : 'days'} {clock.docked ? 'left' : 'away'}</i></div>
+          : <div className={`led ${left < 15 ? 'red' : 'amber'}`}><small>Day</small><b data-testid="day">{Math.min(deadline, dayOf(state))}</b><i>of {deadline}</i></div>}
         <div className="led green"><small>Credits</small><b data-testid="credits">{Math.floor(state.credits).toLocaleString('en')}</b><i className={balance < 0 ? 'red' : ''}>{balance < 0 ? '−' : '+'}{Math.abs(balance)} a day</i></div>
         <button type="button" className="key small" aria-label="Menu" onClick={() => { session.setMenu(true); }}><Icon name="menu" /></button>
       </div>
       <div className="progress">
-        <div className="goal" role="progressbar" aria-label={ships ? 'Crates shipped' : 'Goal'} aria-valuenow={goal.done} aria-valuemax={goal.of}>
+        {quick ? <Haulers session={session} /> : <div className="goal" role="progressbar" aria-label={ships ? 'Crates shipped' : 'Goal'} aria-valuenow={goal.done} aria-valuemax={goal.of}>
           <div style={{ width: `${Math.min(100, (goal.done / goal.of) * 100)}%` }} />
           <span data-testid="shipped">{goal.text}</span>
-        </div>
+        </div>}
         {raid !== null && <div className={`raid ${raid.near ? 'near' : ''}`} data-testid="raid">{raid.text}</div>}
       </div>
       <div className="needs">

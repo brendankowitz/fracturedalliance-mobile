@@ -1,8 +1,14 @@
 import { useCallback, useSyncExternalStore, type PointerEvent, type ReactElement } from 'react';
 import type { Point } from '@game/board';
 import type { Game } from './Game';
+import { ArchiveScreen } from './components/Archive';
+import { BeltLobby, BeltOver } from './components/Belt';
+import { BlueprintScreen } from './components/Blueprints';
+import { CaptainScreen } from './components/Captains';
 import { ChoiceScreen } from './components/ChoiceScreen';
 import { Play } from './components/Play';
+import { SettingsScreen } from './components/Settings';
+import { Transit } from './components/Transit';
 import { EndScreen, FlightOver, GraphicsLost, LostScreen, PlateScreen, Sideways, Title } from './components/Screens';
 
 /** Where on the picture a finger is. */
@@ -16,7 +22,7 @@ export function App({ game }: { readonly game: Game }): ReactElement {
   const host = useCallback((element: HTMLDivElement | null) => { if (element !== null) game.attach(element); }, [game]);
   const { screen, session } = game;
   return (
-    <main className="fa" data-screen={screen}>
+    <main className={`fa ${game.profile.settings.leftHanded ? 'lefty' : ''} ${game.calm ? 'calm' : 'lively'}`} data-screen={screen}>
       <div className="canvas" ref={host} data-testid="board"
         onPointerDown={(event) => { game.press(event.pointerId, where(event)); }} onPointerMove={(event) => { game.move(event.pointerId, where(event)); }}
         onPointerUp={(event) => { game.lift(event.pointerId, where(event)); }} onPointerCancel={(event) => { game.cancel(event.pointerId, where(event)); }} />
@@ -33,6 +39,13 @@ export function App({ game }: { readonly game: Game }): ReactElement {
       {screen === 'plate' && <PlateScreen game={game} />}
       {(screen === 'lost' || screen === 'over') && <LostScreen game={game} />}
       {screen === 'choice' && <ChoiceScreen game={game} />}
+      {screen === 'captain' && <CaptainScreen game={game} />}
+      {screen === 'blueprint' && <BlueprintScreen game={game} />}
+      {screen === 'transit' && <Transit game={game} />}
+      {screen === 'belt' && <BeltLobby game={game} />}
+      {screen === 'beltOver' && <BeltOver game={game} />}
+      {screen === 'archive' && <ArchiveScreen game={game} />}
+      {screen === 'settings' && <SettingsScreen game={game} />}
       {screen === 'end' && <EndScreen game={game} />}
       {game.graphics !== 'fine' && <GraphicsLost game={game} />}
       {game.sideways && <Sideways />}

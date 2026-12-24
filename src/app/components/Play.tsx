@@ -8,6 +8,7 @@ import type { Game } from '../Game';
 import type { Session } from '../Session';
 import { SPEAKERS, type Call, type Reply } from '../story';
 import { VIEWS } from '../views';
+import { GiftSheet } from './Blueprints';
 import { Header } from './Header';
 import { Icon } from './icons';
 import { MenuSheet } from './Screens';
@@ -49,10 +50,10 @@ function Calling({ session, call, answer }: { readonly session: Session; readonl
   return (
     <div className="over" role="dialog" aria-modal="true" aria-label={`Call from ${who.name}`}>
       <div className="metal sheet call">
-        <div className="led caller">
+        {call.picture !== undefined ? <div className="scene"><img src={urlOf(call.picture.art)} alt="" /><h2>{call.picture.title}</h2></div> : <div className="led caller">
           {who.art === null ? <Badge /> : <img className="face" src={urlOf(who.art)} alt="" />}
           <div><h2>{who.name}</h2><p className="blue">{who.from}</p></div>
-        </div>
+        </div>}
         <div className="led speech">{call.lines.map((line) => <p key={line}>{line}</p>)}</div>
         <Replies key={call.id} session={session} call={call} answer={answer} />
       </div>
@@ -72,7 +73,7 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
     return () => { watcher.disconnect(); };
   }, [game]);
   const { views, buildings } = contractOf(state), armed = buildings.includes('turret'), danger = underAttack(colony), holding = session.looks.board;
-  const loading = session.view === 'trade' && canLoad(state, colony) && stored(colony) > 0 && !danger;
+  const loading = session.view === 'trade' && state.mode === 'contract' && canLoad(state, colony) && stored(colony) > 0 && !danger;
   const tell = session.note !== '' ? session.note : holding.kind !== null && holding.cell === null ? 'Tap a lit spot.' : session.speed === 0 ? 'Paused. You can still build and trade.' : loading ? 'Hold Load to keep the crates coming.' : advice(state, colony);
   // With only the rock and the trade sheet, everything fits one row. After that the clock gets a row of its own.
   const crowded = views.length > 2;
@@ -104,6 +105,7 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
       {/* What the rock is fitted around. The trade sheet covers more, and must not make the rock jump. */}
       <div ref={bottom} className="footprint" aria-hidden="true" />
       {session.call !== null && <Calling key={session.call.id} session={session} call={session.call} answer={(reply) => { game.cue('tap'); session.answer(reply); }} />}
+      {session.choosing && session.call === null && <GiftSheet session={session} />}
       {session.menu && <MenuSheet game={game} session={session} />}
     </div>
   );

@@ -1,9 +1,11 @@
 /** What blueprints, local conditions, belt shapes and gifts are called, and what each of them changes. The rules themselves are in src/game/rules.ts. */
 import { ruleOf } from '@game/colony';
 import { BUILDINGS } from '@game/content';
+import type { NavView } from '@game/contracts';
 import type { Gift } from '@game/quick';
 import type { BlueprintId, ConditionId, ShapeId } from '@game/rules';
 import type { GameState } from '@game/state';
+import type { CaptainId } from '../story/captains';
 
 export interface Card {
   readonly name: string;
@@ -66,3 +68,13 @@ export function giftCard(state: GameState, gift: Gift): Card {
     case 'hull': return { ...HULLS[gift.hull], gain: `Late Fee gets a ${gift.hull}'s hull and guns, and joins every fight in it.` };
   }
 }
+
+/** What a contract can bring that was not there before. */
+export const NEW_VIEWS: Readonly<Partial<Record<NavView, { readonly name: string; readonly art: string }>>> = {
+  scan: { name: 'The map', art: 'icon-scan' }, fleet: { name: 'A fleet', art: 'icon-fleet' }, comms: { name: 'Deals', art: 'icon-comms' },
+};
+
+/** Flaws that mean something else in the open belt, where there is no trust to lose and no missile to fire. */
+export const FLAWS_HERE: Readonly<Partial<Record<CaptainId, string>>> = {
+  smuggler: 'Known to everyone, so robbers bring more ships.', botanist: 'Their flaw does not matter here.',
+};
