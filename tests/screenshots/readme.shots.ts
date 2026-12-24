@@ -37,6 +37,7 @@ test('title', async ({ page }) => { await open(page); await page.waitForTimeout(
 test('flight', async ({ page }) => {
   await open(page);
   await page.getByTestId('start').tap();
+  await page.getByTestId('sign').tap();
   await page.waitForTimeout(4300);
   await snap(page, 'flight');
 });
