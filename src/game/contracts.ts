@@ -91,13 +91,13 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
 
   '6': {
     name: 'Crossfire', goal: { kind: 'breakOrPeace', trust: 4 }, deadline: 150, plate: 6, next: ['7'], ready: false,
-    views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: ARMED, raids: [],
+    views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine'], raids: [],
     belt: { rocks: 9, rivals: [{ who: 'hollum', strength: 4 }, { who: 'grund', strength: 4 }] },
   },
 
   '7': {
     name: 'Tribunal', goal: { kind: 'reach', place: 'courthouse' }, deadline: 100, plate: 7, next: [], ready: false,
-    views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: ARMED, raids: [],
+    views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine'], raids: [],
     belt: { rocks: 9, rivals: [{ who: 'kryll', strength: 5 }] },
   },
 };

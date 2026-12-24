@@ -1,4 +1,5 @@
 /** The only two ways the game moves on: a player's command, and the passing of one tick. */
+import { burn } from './burn';
 import { share } from './colony';
 import { goalOf } from './goal';
 import { dayOf, deadlineOf, type GameState } from './state';
@@ -26,6 +27,8 @@ export function apply(state: GameState, command: Command): GameEvent[] {
 export function step(state: GameState): GameEvent[] {
   const events: GameEvent[] = [];
   if (isOver(state)) return events;
+  // A ramming run takes a minute and no days: everything else waits for it.
+  if (state.burn.run !== null) { burn.step(state, events); judge(state, events); return events; }
   state.tick += 1;
   for (const system of SYSTEMS) system.step(state, events);
   judge(state, events);

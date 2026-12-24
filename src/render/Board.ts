@@ -22,7 +22,7 @@ const WIDE = 390;
 /** What must stay in sight above the middle of the rock, for the hauler, and below it, for the nearest cell. */
 const OVERHEAD = 246, BELOW = 118;
 
-function place(sprite: Sprite, name: string): Sprite {
+export function place(sprite: Sprite, name: string): Sprite {
   const size = sizeOf(name);
   sprite.anchor.set(size.x / size.width, size.y / size.height);
   sprite.width = size.width;

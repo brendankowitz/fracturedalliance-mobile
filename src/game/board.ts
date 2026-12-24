@@ -24,6 +24,9 @@ export function ground(cell: number): Point {
   return { x: (i - j) * 32, y: (i + j - SIZE + 1) * 32 };
 }
 
+/** The front edge, where an engine can hang its bell over the side. */
+export const onRim = (cell: number): boolean => column(cell) === SIZE - 1 || row(cell) === SIZE - 1;
+
 /** The cell under a point of the picture, measured from the middle of the board. */
 export function cellAt(x: number, y: number): number | null {
   const a = x / 32, b = y / (32 * FLAT) + SIZE - 1;

@@ -42,6 +42,7 @@ export class Session {
     this.#truth = truth;
     this.heard = heard;
     if (paused) this.speed = 0;
+    if (state.burn.run !== null) this.view = 'burn';
     this.#ring();
   }
 
@@ -81,7 +82,8 @@ export class Session {
   }
 
   #ring(): void {
-    if (this.call !== null || this.state.result !== null) return;
+    // Nobody rings during a ramming run.
+    if (this.call !== null || this.state.result !== null || this.state.burn.run !== null) return;
     this.call = nextCall(this.state, this.heard, this.#truth);
     if (this.call !== null) this.changed();
   }
@@ -102,6 +104,8 @@ export class Session {
   }
 
   #tell(events: readonly GameEvent[]): void {
+    if (events.some(({ type }) => type === 'ramBegan')) { this.open('burn'); this.rock = 0; }
+    if (events.some(({ type }) => type === 'ramOver')) this.visit(0);
     for (const event of events) for (const { notes } of TELLS) {
       const note = (notes?.[event.type] as ((event: GameEvent, state: GameState) => string | null) | undefined)?.(event, this.state);
       if (typeof note === 'string') this.say(note);

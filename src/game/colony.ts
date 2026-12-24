@@ -1,6 +1,6 @@
 /** One rock: what it has, needs and may build, and the days going by on it. */
 import type { Effect } from '../story/types';
-import { COMMAND_CELL, CRATERS, dealSite, touches } from './board';
+import { COMMAND_CELL, CRATERS, dealSite, onRim, touches } from './board';
 import { BUILDINGS, COMFORT, COMMAND, DAY, HOUSING, ORES, REFINERY_REACH, RENT, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
 import { isRich } from './finds';
 import { createRng } from './rng';
@@ -100,6 +100,7 @@ export function fits(state: GameState, colony: Colony, kind: Kind, cell: number)
   const seam = colony.site.seams[cell];
   if (at(colony, cell) !== undefined || colony.site.craters.includes(cell)) return false;
   if (kind === 'mine') return oreUnder(colony, cell) !== null;
+  if (kind === 'engine') return seam === null && onRim(cell);
   if (kind === 'water') return seam === 'ice' || (state.rules.waterAnywhere && seam === null);
   return seam === null;
 }

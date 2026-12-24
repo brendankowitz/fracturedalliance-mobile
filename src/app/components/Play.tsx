@@ -93,16 +93,16 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
   return (
     <div className={`play on-${session.view} ${crowded ? 'crowded' : ''}`} data-tick={state.tick} data-target={session.looks.map.pull?.to ?? undefined} data-testid="play">
       {colony.alert && <div className="alarm-glow" aria-hidden="true" />}
-      <div ref={top}><Header session={session} /></div>
+      <div ref={top}>{view.Top === undefined ? <Header session={session} /> : <view.Top session={session} />}</div>
       <div className="spacer">{view.Over !== undefined && <view.Over session={session} />}</div>
       <div className={`metal bottom ${view.tall === true ? 'tall' : ''}`}>
-        <p className={`led note ${danger ? 'red' : 'amber'}`} role="status" data-testid="note">{tell}</p>
+        {view.Top === undefined && <p className={`led note ${danger ? 'red' : 'amber'}`} role="status" data-testid="note">{tell}</p>}
         <view.Panel session={session} />
-        {crowded && <div className="nav clock">{clock}</div>}
-        <nav className={`nav ${!crowded && armed ? 'five' : ''}`} style={crowded ? { gridTemplateColumns: `repeat(${views.length}, 1fr)` } : undefined}>
+        {crowded && view.Top === undefined && <div className="nav clock">{clock}</div>}
+        {view.Top === undefined && <nav className={`nav ${!crowded && armed ? 'five' : ''}`} style={crowded ? { gridTemplateColumns: `repeat(${views.length}, 1fr)` } : undefined}>
           {buttons}
           {!crowded && clock}
-        </nav>
+        </nav>}
       </div>
       {/* What the rock is fitted around. The trade sheet covers more, and must not make the rock jump. */}
       <div ref={bottom} className="footprint" aria-hidden="true" />
