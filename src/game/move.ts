@@ -78,8 +78,8 @@ export interface FlightPlan {
   readonly ends: Point;
   /** The ticks until then. */
   readonly flown: number;
-  /** Whether the next hauler comes while we burn, and cannot land. */
-  readonly noHauler: boolean;
+  /** How many haulers come while we burn, and cannot land. */
+  readonly missed: number;
   /** Whether a raid that is on its way would find us, or null when there is none. */
   readonly found: boolean | null;
   /** Why it cannot begin, in words for the player. */
@@ -103,7 +103,7 @@ export function flightPlan(state: GameState, to: Point, beside: number | null): 
   const pace = paceOf(state), course = courseTo(state, to, beside, pace), here = state.belt.map[0] ?? to, at = course ?? inside(state, to), engines = enginesOn(state), a = burnsADay(state);
   const ticks = course?.ticks ?? 0, all = days(ticks), lasts = a === 0 ? all : Math.min(all, Math.floor(state.rocks[0].stores.ember / a)), flown = Math.min(ticks, lasts * DAY), clock = hauler(state), raid = raidOnUs(state), aim = raid === undefined ? here : aimOf(state, raid.id) ?? here;
   return {
-    at: { x: at.x, y: at.y }, days: all, ember: all * a, lasts, flown, ends: anvilIn(state, at, pace, flown, flown), noHauler: visitsUntil(state, state.tick + flown) > 0,
+    at: { x: at.x, y: at.y }, days: all, ember: all * a, lasts, flown, ends: anvilIn(state, at, pace, flown, flown), missed: visitsUntil(state, state.tick + flown),
     found: raid === undefined ? null : distance(aim, anvilIn(state, at, pace, flown, looksIn(state, raid))) <= MISSES,
     trouble: engines === 0 ? 'Needs a working engine' : state.burn.flight !== null ? 'We are under way' : underAttack(state.rocks[0]) ? 'Not with raiders overhead'
       : clock.docked ? `The hauler is tied up here for ${say(days(state.rules.haulerStays * DAY - clock.ticks))} more`

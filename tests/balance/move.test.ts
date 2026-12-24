@@ -67,7 +67,7 @@ describe('flying Anvil across the map', () => {
   });
   it('lets no hauler land while it burns, and is found again when it lies still', () => {
     const state = engined(1), to = farRock(state);
-    expect(flightPlan(state, { x: 0, y: 0 }, to).noHauler).toBe(true);
+    expect(flightPlan(state, { x: 0, y: 0 }, to).missed).toBeGreaterThan(0);
     apply(state, { type: 'fly', x: 0, y: 0, beside: to });
     const events = run(state, 60, ({ type }) => type === 'arrived there'), wait = hauler(state).ticks;
     expect(events.filter(({ type }) => type === 'docked' || type === 'undocked' || type === 'left')).toEqual([]);
@@ -164,7 +164,7 @@ describe('what the card promises', () => {
       expect(events.some(({ type }) => type === 'ranDry'), `seed ${seed}`).toBe(plan.lasts < plan.days);
       expect(before - state.rocks[0].stores.ember, `seed ${seed}`).toBe((plan.ember / plan.days) * plan.lasts);
       expect(raided, `seed ${seed}`).toBe(plan.found);
-      expect(plan.noHauler, `seed ${seed}`).toBe(haulers > 0);
+      expect(plan.missed, `seed ${seed}`).toBe(haulers);
       shapes.add(state.belt.shape);
       short += Number(plan.lasts < plan.days); missed += Number(raided === false); found += Number(raided === true);
     }
