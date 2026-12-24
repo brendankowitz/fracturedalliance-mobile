@@ -172,12 +172,14 @@ describe('local conditions', () => {
     for (let day = 0; day < 45; day += 1) { state.tick = (61 + day) * DAY - 1; step(state); }
     expect(average()).toBeLessThan(0.95);
   });
-  it('a festival: twice the people, and no rent from the uncomfortable', () => {
+  it('a festival: twice the people, who pay half a credit in a crowd and three in comfort', () => {
     const state = game({ condition: 'festival' }), [anvil] = state.rocks;
     expect(state.rules.seats).toBe(2 * game().rules.seats);
     anvil.people = 60;
     expect(isComfortable(state, anvil)).toBe(false);
-    expect(daily(state, anvil).rent).toBe(0);
+    expect(daily(state, anvil).rent).toBe(30);
+    anvil.people = 2;
+    expect(daily(state, anvil).rent).toBe(6);
   });
 });
 

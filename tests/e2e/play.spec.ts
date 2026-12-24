@@ -210,7 +210,7 @@ test('the credits box opens a sheet that stops the clock and fits a small phone'
   const purse = page.getByRole('button', { name: /^Credits/ }), sheet = page.getByRole('dialog', { name: 'Credits' }), play = page.getByTestId('play');
   expect((await purse.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await purse.tap();
-  await expect(sheet).toContainText('4 people, 0 each');
+  await expect(sheet).toContainText('4 people, ½ each');
   const tick = await play.getAttribute('data-tick') ?? '', back = sheet.getByRole('button', { name: 'Back to the rock' }), box = await back.boundingBox();
   expect((box?.y ?? 0) + (box?.height ?? 999)).toBeLessThanOrEqual(640);
   await page.waitForTimeout(400);

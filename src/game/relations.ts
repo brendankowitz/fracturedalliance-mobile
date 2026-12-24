@@ -13,7 +13,7 @@ import { createRng } from './rng';
 import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState, type Rival } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { newShip, newWarship } from './hulls';
-import { hauler, priceOf, shipOne } from './trade';
+import { bank, hauler, priceOf, shipOne } from './trade';
 
 export const RIVALS: readonly Rival[] = ['kryll', 'hollum', 'grund'];
 export const MOST_TRUST = 5;
@@ -371,10 +371,9 @@ export const dealPrice = (state: GameState, { ore, price }: Extract<DealTerms, {
 function sendPromised(state: GameState, deal: StandingDeal, events: GameEvent[]): boolean {
   const terms = DEALS[deal.who], [{ stores, rock }] = state.rocks;
   if (!('crates' in terms) || deal.sent >= terms.crates || stores[terms.ore] < 1) return false;
-  const price = dealPrice(state, terms), credits = shipOne(state, terms.ore, true) ? price : 0;
+  const price = dealPrice(state, terms), credits = bank(state, shipOne(state, terms.ore, true) ? price : 0, events);
   stores[terms.ore] -= 1;
   deal.sent += 1;
-  state.credits += credits;
   events.push({ type: 'sold', rock, ore: terms.ore, credits });
   return true;
 }

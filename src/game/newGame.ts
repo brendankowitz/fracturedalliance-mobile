@@ -10,7 +10,7 @@ export function newGame(contract: ContractId, seed: number, setup: Setup = PLAIN
   // Each system adds its own slice, straight away.
   const state = {
     version: 2, mode, contract, seed, captain: setup.captain, condition: setup.condition, rules, rng: (seed ^ 0x5eed) >>> 0, tick: 0, nextId: 2, credits: rules.startCredits + (mode === 'contract' ? CONTRACTS[contract].grant ?? 0 : 0),
-    shipped: 0, shippedOf: each(() => 0), prices: each(() => ({ level: 1, history: [1] })), loan: { taken: false, owed: 0 },
+    shipped: 0, shippedOf: each(() => 0), prices: each(() => ({ level: 1, history: [1] })), loan: { taken: false, owed: 0 }, tab: 0,
     rocks: [newColony(0, 'us', dealSite(seed, rules), START.people, 1)], result: null,
   } as unknown as GameState;
   for (const system of SYSTEMS) system.start(state);

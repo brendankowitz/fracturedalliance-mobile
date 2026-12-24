@@ -59,6 +59,7 @@ function TradePanel({ session }: { readonly session: Session }): ReactElement {
         </div>
       ))}
       {owed > 0 && <p className="amber">The next {owed} crates repay Marlow. They still count.</p>}
+      {state.tab > 0 && <p className="amber">Half of each sale pays Helion’s tab: {Math.ceil(state.tab)} cr.</p>}
       <div className="actions">
         {tank('air', 'Air')}
         {tank('water', 'Water')}

@@ -2,12 +2,12 @@
 import type { ReactElement, ReactNode } from 'react';
 import { beltRock } from '@game/belt';
 import { daily, stored } from '@game/colony';
-import { DAY, ORE, UPKEEP } from '@game/content';
+import { DAY, ORE, TAB, UPKEEP } from '@game/content';
 import { payFor } from '@game/orders';
 import { dealPrice, DEALS, spareWater } from '@game/relations';
 import type { Colony, GameState } from '@game/state';
 import { hauler, worthOfStore } from '@game/trade';
-import { balanceOf, howToRaise, ours, signed, whyRent, worstOff } from '../money';
+import { balanceOf, howToRaise, ours, rate, signed, whyRent, worstOff } from '../money';
 import { CONDITIONS } from '../names';
 import type { Session } from '../Session';
 import { atStart, SHORT } from '../story/people';
@@ -26,11 +26,11 @@ function EachDay({ state }: { readonly state: GameState }): ReactElement {
   return (
     <ul className="sums">
       {rocks.length === 1 && only !== undefined ? [daily(state, only)].map(({ each, halved, rent, running, upkeep }) => (
-        [<Sum key="rent" name="Rent" of={`${count(only.people, 'person', 'people')}, ${each} each${halved ? ', halved' : ''}`} n={rent} />,
+        [<Sum key="rent" name="Rent" of={`${count(only.people, 'person', 'people')}, ${rate(each)} each${halved ? ', halved' : ''}`} n={rent} />,
           <Sum key="upkeep" name="Upkeep" of={`${count(running, 'building', 'buildings')}, ${UPKEEP} each`} n={-upkeep} />]
       )) : rocks.map((colony) => {
         const { each, halved, rent, running, upkeep } = daily(state, colony);
-        return <Sum key={colony.rock} name={nameOf(state, colony)} of={`${count(colony.people, 'person pays', 'people pay')} ${each}${halved ? ', halved' : ''}. ${count(running, 'building costs', 'buildings cost')} ${UPKEEP}.`} n={rent - upkeep} />;
+        return <Sum key={colony.rock} name={nameOf(state, colony)} of={`${count(colony.people, 'person pays', 'people pay')} ${rate(each)}${halved ? ', halved' : ''}. ${count(running, 'building costs', 'buildings cost')} ${UPKEEP}.`} n={rent - upkeep} />;
       })}
       <Sum name="Every day" n={balanceOf(state)} total />
     </ul>
@@ -43,6 +43,7 @@ function AtHauler({ state }: { readonly state: GameState }): ReactElement {
   return (
     <ul className="sums">
       <Sum name="Ore in store" of={`${count(crates, 'crate', 'crates')}${loan.owed > 0 ? `. The first ${loan.owed} repay Marlow` : ', at today’s prices'}`} n={Math.floor(worthOfStore(state))} about={crates > 0} />
+      {state.tab > 0 && <Sum name="Helion’s tab" of="Unpaid upkeep. Takes half of each sale" n={-Math.ceil(state.tab)} />}
       {relations.deals.map(({ who, sent }) => {
         const terms = DEALS[who], name = `Deal with ${SHORT[who]}`;
         return 'crates' in terms ? <Sum key={who} name={name} of={`${terms.crates - sent} ${ORE[terms.ore].name.toLowerCase()} to go`} n={Math.round((terms.crates - sent) * dealPrice(state, terms))} about />
@@ -62,7 +63,7 @@ export function MoneySheet({ session }: { readonly session: Session }): ReactEle
         <div className="led center"><h2>{Math.floor(state.credits).toLocaleString('en')} credits</h2></div>
         <div className="led about">
           <EachDay state={state} />
-          <p>{many && `${nameOf(state, rock)}: `}{whyRent(state, rock)} {Math.floor(state.credits) === 0 && 'With no credits, upkeep waits.'}</p>
+          <p>{many && `${nameOf(state, rock)}: `}{whyRent(state, rock)} {Math.floor(state.credits) === 0 && (state.tab < TAB.most ? 'With no credits, upkeep goes on Helion’s tab.' : 'Helion’s tab is full, so upkeep waits.')}</p>
           <h3>{clock.docked ? `The hauler is here for ${days(state.rules.haulerStays * DAY - clock.ticks)}` : `When the hauler lands, in ${days(clock.ticks)}`}</h3>
           <AtHauler state={state} />
         </div>

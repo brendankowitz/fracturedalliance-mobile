@@ -197,6 +197,8 @@ export interface GameState extends Slices {
   shippedOf: Record<Ore, number>;
   prices: Record<Ore, Price>;
   loan: { taken: boolean; owed: number };
+  /** Upkeep that we owe Helion. */
+  tab: number;
   /** Every inhabited rock, ours and theirs. The first is always Anvil. */
   rocks: [Colony, ...Colony[]];
   result: 'won' | 'lost' | null;

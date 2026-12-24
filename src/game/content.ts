@@ -44,12 +44,15 @@ export const VAULT_STORE = 20;
 export const REFINERY_REACH = 2;
 export const BUILD_TICKS = DAY;
 
-export const RENT = 1;
+/** What each person pays a day, crowded or comfortable, and what a festival crowd does. */
+export const RENT = { usual: { crowded: 1, comfortable: 2 }, festival: { crowded: 0.5, comfortable: 3 } } as const;
 export const UPKEEP = 1;
 export const COMFORT = 2;
 export const REPAIR = 90;
 export const TANK = { cost: 60, people: 12, days: 12 } as const;
 export const LOAN = { credits: 300, crates: 15, below: 100 } as const;
+/** Upkeep that could not be paid is written up by Helion, up to this much, and taken from what is sold later, never more than this share of it. */
+export const TAB = { most: 60, share: 0.5 } as const;
 export const RESERVE_DAYS = 5;
 
 export const HAULER = { first: 8, every: 12, stays: 5, seats: 6 } as const;

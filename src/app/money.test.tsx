@@ -1,12 +1,13 @@
 /** What the player reads about money has to be what the rules do. */
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { DAY } from '@game/content';
+import { DAY, ORE, TAB } from '@game/content';
 import { newGame } from '@game/newGame';
 import { PLAIN, type Setup } from '@game/rules';
 import { newBuilding, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { hauler, worthOfStore } from '@game/trade';
+import { readRun } from '@progress/check';
 import { advice } from './advice';
 import { MoneySheet } from './components/Money';
 import { balanceOf, howToRaise } from './money';
@@ -48,6 +49,36 @@ describe('the figures', () => {
     expect(state.credits - before).toBeCloseTo(worth, 9);
     expect(worth).toBeGreaterThan(0);
   });
+  it('put what could not be paid on a tab, which takes half of each sale until it is paid', () => {
+    const state = grown(2, {}, ['life', 'life']), said: string[] = [], day = (): void => { state.tick = Math.ceil(state.tick / DAY) * DAY - 1; said.push(...step(state).map(({ type }) => type)); };
+    state.credits = 1;
+    expect(balanceOf(state)).toBe(-2);
+    day();
+    expect([state.credits, state.tab]).toEqual([0, 1]);
+    state.tick += 1;
+    day();
+    expect([state.credits, state.tab]).toEqual([0, 3]);
+    expect(said.filter((type) => type === 'tabOpened')).toHaveLength(1);
+    state.tab = 9;
+    state.tick = 32 * DAY;
+    state.rocks[0].stores.greyline = 9;
+    const [price, worth] = [state.prices.greyline.level * ORE.greyline.price, worthOfStore(state)], sale = (): string[] => apply(state, { type: 'load', rock: 0, ore: 'greyline', crates: 1 }).map(({ type }) => type);
+    sale();
+    expect(state.credits).toBeCloseTo(price / 2, 9);
+    expect(state.tab).toBeCloseTo(9 - price / 2, 9);
+    for (let n = 0; n < 8; n += 1) said.push(...sale());
+    expect(state.tab).toBe(0);
+    expect(state.credits).toBeCloseTo(worth - 9, 9);
+    expect(said.filter((type) => type === 'tabPaid')).toHaveLength(1);
+  });
+  it('stop writing once the tab is full, so that nobody sinks', () => {
+    const state = grown(0, {}, ['life', 'life', 'habitat']);
+    Object.assign(state, { credits: 0, rules: { ...state.rules, seats: 0 } });
+    for (let n = 0; n < 40; n += 1) { state.tick = (31 + n) * DAY - 1; step(state); }
+    expect([state.credits, state.tab]).toEqual([0, TAB.most]);
+    expect(readRun(JSON.parse(JSON.stringify(state)))).toEqual(state);
+    expect(readRun({ ...state, tab: undefined })?.tab).toBe(0);
+  });
   it('make true what the sheet promises for more room', () => {
     const state = grown(8), [anvil] = state.rocks, upkeep = 4;
     expect(howToRaise(state, anvil)).toMatch(/^Make 2 more places in air and 2 in water\. .* from 8 to 16 a day\./);
@@ -61,8 +92,8 @@ describe('the figures', () => {
 });
 
 describe('the advice', () => {
-  it('says why nobody pays at a festival, and what to add', () => {
-    expect(says(grown(8, { condition: 'festival' }))).toBe('Nobody pays rent at a festival until 2 places are free. Add a life dome.');
+  it('says what a festival crowd pays, and what to add', () => {
+    expect(says(grown(8, { condition: 'festival' }, ['life', 'habitat']))).toBe('Losing 2 a day. Each pays ½, and 3 with 2 places free. Add a waterworks.');
   });
   it('says so when more goes out than comes in', () => {
     expect(says(grown(2, {}, ['life', 'life']))).toContain('Losing');
@@ -84,7 +115,7 @@ it('the sheet stops the clock, names the sky, and lets go of both', () => {
   session.setMoney(true);
   expect(session.stopped).toBe(true);
   render(<MoneySheet session={session} />);
-  for (const text of [/8 people, 0 each/, /4 buildings, 1 each/, 'Festival', /At a festival nobody pays/]) screen.getByText(text);
+  for (const text of [/8 people, ½ each/, /4 buildings, 1 each/, 'Festival', /A festival crowd pays 3 each once/]) screen.getByText(text);
   fireEvent.click(screen.getByRole('button', { name: 'Back to the rock' }));
   expect(session.stopped).toBe(false);
 });

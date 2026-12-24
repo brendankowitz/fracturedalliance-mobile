@@ -5,7 +5,8 @@ import type { Tells } from './tells';
 import { days } from './words';
 
 export const tradeTells: Tells = {
-  notes: { movedIn: (event) => `${event.people === 1 ? '1 new person has' : `${event.people} new people have`} moved in.`, loan: () => '300 credits from Marlow. The next 15 crates are Helion’s.' },
+  notes: { movedIn: (event) => `${event.people === 1 ? '1 new person has' : `${event.people} new people have`} moved in.`, loan: () => '300 credits from Marlow. The next 15 crates are Helion’s.',
+    tabOpened: () => 'Upkeep goes on Helion’s tab now. Marlow is delighted.', tabPaid: () => 'Helion’s tab is paid. Marlow already misses it.' },
   cues: { sold: { name: 'sell' }, bought: { name: 'sell', pitch: -4 }, boughtOre: { name: 'sell', pitch: -4 }, loan: { name: 'sell', pitch: 4 }, docked: { name: 'dock' }, undocked: { name: 'dock', pitch: 3 } },
   urgent(state, colony) {
     const clock = hauler(state);

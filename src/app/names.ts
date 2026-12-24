@@ -38,7 +38,7 @@ export const CONDITIONS: Readonly<Record<ConditionId, Told>> = {
   frost: { name: 'Deep frost', line: 'Ice is everywhere. Habitats use double power.' },
   rush: { name: 'Ore rush', line: 'Prices are high for 60 days, and then they fall.' },
   minefield: { name: 'Old minefield', line: 'Old mines on some routes take people or cargo until you clear them.' },
-  festival: { name: 'Festival', line: 'Twice as many people arrive. They pay rent only when comfortable.' },
+  festival: { name: 'Festival', line: 'Twice as many people arrive. Each pays 3 a day when comfortable, and ½ when crowded.' },
 };
 export const QUIET: Told = { name: 'Quiet sky', line: 'Nothing unusual. Enjoy it.' };
 

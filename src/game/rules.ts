@@ -36,7 +36,7 @@ export const STANDARD = {
 
   /** For how many days a red alert halves the rent. */
   alertRentDays: 0,
-  /** Nobody pays rent unless they are comfortable. */
+  /** A festival crowd, which pays more when it is comfortable, and less when it is not. */
   fussy: false,
   /** For how many days a mine digs double before its seam runs dry. 0 for the usual mine. */
   richDays: 0,

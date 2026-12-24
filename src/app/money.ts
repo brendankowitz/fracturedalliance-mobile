@@ -1,11 +1,13 @@
 /** Why the credits go up or down, in words: for the sheet behind the Credits box, and for the line of advice. */
 import { BUILDINGS, COMFORT, LOAN, type Kind } from '@game/content';
-import { daily, digging, isComfortable, stored, supply, wanting, type Lack, type Need } from '@game/colony';
+import { daily, digging, isComfortable, rentsOf, stored, supply, wanting, type Lack, type Need } from '@game/colony';
 import type { Colony, GameState } from '@game/state';
 import { arrivals, buyer, canBorrow, hauler } from '@game/trade';
 import { days } from './tells/words';
 
 export const signed = (n: number): string => `${n < 0 ? '−' : n > 0 ? '+' : ''}${Math.abs(n).toLocaleString('en')}`;
+/** What each person pays, as it is read. */
+export const rate = (each: number): string => (each === 0.5 ? '½' : `${each}`);
 export const ours = (state: GameState): readonly Colony[] => state.rocks.filter(({ owner }) => owner === 'us');
 /** What all our rocks bring or cost in a day, before anything is sold. */
 export const balanceOf = (state: GameState): number => ours(state).reduce((sum, colony) => { const { rent, upkeep } = daily(state, colony); return sum + rent - upkeep; }, 0);
@@ -20,7 +22,7 @@ const plenty = (n: number): string => `${n} more ${n === 1 ? 'person' : 'people'
 export function whyRent(state: GameState, colony: Colony): string {
   if (colony.people === 0) return 'Nobody lives here.';
   const why = isComfortable(state, colony) ? `Everyone is comfortable, with ${COMFORT} places to spare.`
-    : state.rules.fussy ? 'At a festival nobody pays until everyone is comfortable.' : 'They pay double once everyone is comfortable.';
+    : `${state.rules.fussy ? 'A festival crowd pays' : 'They pay'} ${rate(rentsOf(state).comfortable)} each once everyone is comfortable.`;
   return daily(state, colony).halved ? `${why} The red alert halves it for ${days(colony.crossUntil - state.tick)}.` : why;
 }
 
@@ -52,13 +54,13 @@ export function broke(state: GameState): string {
   return canBorrow(state) ? `No credits left. Marlow will lend you ${LOAN.credits}: open Trade.` : 'No credits left. Scrap something you can spare.';
 }
 
-/** Says why no money comes in and what to do about it, or null while enough does. `canStand` tells whether there is ground for a building. */
+/** Says why more goes out than comes in and what to do about it, or null while it does not. `canStand` tells whether there is ground for a building. */
 export function moneyAdvice(state: GameState, colony: Colony, canStand: (kind: Kind) => boolean): string | null {
-  const { rent, halved } = daily(state, colony), balance = balanceOf(state);
-  if (colony.people === 0 || (rent > 0 && balance >= 0)) return null;
+  const { halved } = daily(state, colony), { crowded, comfortable } = rentsOf(state), balance = balanceOf(state);
+  if (colony.people === 0 || balance >= 0) return null;
   const losing = `Losing ${-balance} a day`, [most] = wanting(colony, supply(state, colony, true));
-  if (halved) return `${rent === 0 ? 'Nobody pays rent' : losing}. The red alert halves rent for ${days(colony.crossUntil - state.tick)}.`;
+  if (halved) return `${losing}. The red alert halves rent for ${days(colony.crossUntil - state.tick)}.`;
   if (isComfortable(state, colony)) return `${losing}, though everyone is comfortable. Selling ore has to pay for it.`;
   const add = most === undefined ? 'Get every building running.' : canStand(MAKES[most.need]) ? `Add a ${BUILDINGS[MAKES[most.need]].name.toLowerCase()}.` : `Make more ${most.need}.`;
-  return rent === 0 ? `Nobody pays rent at a festival until ${COMFORT} places are free. ${add}` : `${losing}. Rent doubles once ${COMFORT} places are free. ${add}`;
+  return `${losing}. Each pays ${rate(crowded)}, and ${rate(comfortable)} with ${COMFORT} places free. ${add}`;
 }

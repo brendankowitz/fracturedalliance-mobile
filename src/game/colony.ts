@@ -1,7 +1,7 @@
 /** One rock: what it has, needs and may build, and the days going by on it. */
 import type { Effect } from '../story/types';
 import { COMMAND_CELL, CRATERS, ENGINE_CELLS, dealSite, touches, type Point } from './board';
-import { BUILDINGS, COMFORT, COMMAND, DAY, DRILL, HOUSING, ORES, REFINERY_REACH, RENT, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
+import { BUILDINGS, COMFORT, COMMAND, DAY, DRILL, HOUSING, ORES, REFINERY_REACH, RENT, TAB, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
 import { isRich } from './finds';
 import { createRng } from './rng';
 import { at, colonyAt, contractOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
@@ -17,6 +17,8 @@ export type ColonyCommand =
 export type ColonyEvent =
   | { readonly type: 'placed' | 'built' | 'repaired' | 'scrapped'; readonly rock: number; readonly cell: number }
   | { readonly type: 'dug'; readonly rock: number; readonly cell: number; readonly ore: Ore }
+  /** Upkeep could not be paid, for the first time since the last tab was paid. */
+  | { readonly type: 'tabOpened' }
   | { readonly type: 'full' | 'powerCut' | 'alert'; readonly rock: number }
   /** A seam has nothing left in it. */
   | { readonly type: 'dry'; readonly rock: number; readonly cell: number }
@@ -82,7 +84,7 @@ export const isComfortable = (state: GameState, colony: Colony): boolean => want
 
 /** What one rock brings and costs a day. The rules pay by it, and the player reads the same figures. */
 export interface Daily {
-  /** What each person pays. */
+  /** What each person pays, which can be half a credit. */
   readonly each: number;
   /** A red alert has halved it. */
   readonly halved: boolean;
@@ -91,8 +93,9 @@ export interface Daily {
   readonly running: number;
   readonly upkeep: number;
 }
+export const rentsOf = ({ rules }: GameState): { readonly crowded: number; readonly comfortable: number } => RENT[rules.fussy ? 'festival' : 'usual'];
 export function daily(state: GameState, colony: Colony, comfortable = isComfortable(state, colony)): Daily {
-  const each = comfortable ? 2 * RENT : state.rules.fussy ? 0 : RENT, halved = colony.crossUntil > state.tick;
+  const pays = rentsOf(state), each = comfortable ? pays.comfortable : pays.crowded, halved = colony.crossUntil > state.tick;
   const running = colony.buildings.filter((b) => b.kind !== 'command' && !b.hurt).length;
   return { each, halved, rent: Math.floor(colony.people * each * (halved ? 0.5 : 1)), running, upkeep: running * UPKEEP };
 }
@@ -329,10 +332,13 @@ function step(state: GameState, events: GameEvent[]): void {
     dig(state, colony, events);
   }
   if (state.tick % DAY !== 0) return;
-  // Upkeep stops at nothing, so nobody slides into debt.
+  // Nobody slides into debt. What cannot be paid goes on the tab, which only ever takes a part of what is sold.
   let credits = state.credits;
   for (const colony of ours) { const { rent, upkeep } = daily(state, colony); credits = credits + rent - upkeep; }
   state.credits = Math.max(Math.min(state.credits, 0), credits);
+  const tab = Math.min(TAB.most, state.tab + Math.max(0, state.credits - credits));
+  if (state.tab === 0 && tab > 0) events.push({ type: 'tabOpened' });
+  state.tab = tab;
   events.push({ type: 'day' });
 }
 

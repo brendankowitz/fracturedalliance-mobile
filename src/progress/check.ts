@@ -2,7 +2,7 @@
 import { WARHEADS } from '@game/barrage';
 import { CELLS } from '@game/board';
 import { count, flag, isRecord, isWhole, list, number, one, orNull, shape, upTo, type Check, type Checks } from '@game/check';
-import { BUILD_TICKS, KINDS, LOAN, ORES, SHIELD, type Ore } from '@game/content';
+import { BUILD_TICKS, KINDS, LOAN, ORES, SHIELD, TAB, type Ore } from '@game/content';
 import { CONTRACTS, type ContractId } from '@game/contracts';
 import { HULL_NAMES, PART_NAMES } from '@game/hulls';
 import { newGame } from '@game/newGame';
@@ -39,7 +39,7 @@ const colony = shape<Colony>({
 const run = shape<Omit<GameState, keyof Slices>>({
   version: one(2), mode: one('contract', 'quick'), contract: isContract, seed: isSeed, rng: isSeed, tick: count, nextId: count, credits: number, captain: one(null, ...CAPTAIN_IDS), condition: one(null, ...CONDITION_IDS),
   rules: shape({ ...Object.fromEntries(Object.entries(STANDARD).map(([key, usual]) => [key, typeof usual === 'boolean' ? flag : number])), haulerEvery: level, seats: count } as Checks<typeof STANDARD>),
-  shipped: count, shippedOf: perOre(count), prices: perOre(price), loan: shape<GameState['loan']>({ taken: flag, owed: upTo(LOAN.crates) }),
+  shipped: count, shippedOf: perOre(count), prices: perOre(price), loan: shape<GameState['loan']>({ taken: flag, owed: upTo(LOAN.crates) }), tab: (value) => number(value) && Number(value) >= 0 && Number(value) <= TAB.most,
   rocks: (value) => list(colony)(value) && (value as unknown[]).length > 0, result: one(null, 'won', 'lost'),
 });
 
