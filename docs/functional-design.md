@@ -488,7 +488,7 @@ The contracts and their goals keep their order, so you always know what you are 
 - **Deep frost:** ice is everywhere, and habitats use double power.
 - **Ore rush:** prices are high for 60 days, then fall.
 - **Old minefield:** old mines on some routes take people or cargo until you clear them.
-- **Festival:** people arrive twice as fast, and expect to be comfortable.
+- **Festival:** people arrive twice as fast, and expect to be comfortable. Never in contract 4.
 - **Quiet sky:** no conditions at all. This is the most common.
 
 ### Always fair

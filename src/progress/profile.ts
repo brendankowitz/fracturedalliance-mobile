@@ -94,6 +94,8 @@ export const newProfile = (seed: number): Profile => ({
 /** Half of all contracts have a quiet sky. An old minefield needs a map to lie on. */
 const SKIES: readonly (ConditionId | null)[] = [null, null, null, null, 'dust', 'frost', 'rush', 'festival'];
 const SKIES_WITH_MAP: typeof SKIES = [...SKIES, null, 'minefield'];
+/** Under demands every 12 days a crowd that has to be housed cannot be paid for, and trying again would bring the same sky. */
+const NO_FESTIVAL: readonly ContractId[] = ['4'];
 
 const carryOf = ({ trust, grudge, flagship, craters, unlocks, hints }: Profile): Carry => ({ trust, grudge, flagship, craters, unlocks, hints });
 
@@ -104,8 +106,8 @@ function siteOf(profile: Profile): { readonly seed: number; readonly condition: 
   const place = Object.keys(CONTRACTS).indexOf(profile.contract) + 1;
   const seed = first && profile.attempts === 0 ? FIRST_ROCK : [place, profile.attempts].reduce(mixSeed, profile.seed);
   // The sky stays the same when a contract is tried again. A charter from before there were captains stays as quiet as it was.
-  const skies = CONTRACTS[profile.contract].belt === undefined ? SKIES : SKIES_WITH_MAP;
-  return { seed, condition: first || profile.captain === null ? null : skies[mixSeed(mixSeed(profile.seed, place), 11) % skies.length] ?? null };
+  const skies = CONTRACTS[profile.contract].belt === undefined ? SKIES : SKIES_WITH_MAP, sky = skies[mixSeed(mixSeed(profile.seed, place), 11) % skies.length] ?? null;
+  return { seed, condition: first || profile.captain === null || (sky === 'festival' && NO_FESTIVAL.includes(profile.contract)) ? null : sky };
 }
 export const conditionOf = (profile: Profile): ConditionId | null => siteOf(profile).condition;
 export function deal(profile: Profile): GameState {
