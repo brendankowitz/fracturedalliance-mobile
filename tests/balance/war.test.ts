@@ -14,7 +14,7 @@ const RACKED: Order = ['fighter', ['gun', 'rack']];
 const wins = (days: readonly number[]): number => days.filter((day) => day < Infinity).length;
 
 describe('5a, Dry dock', () => {
-  const played = (list: readonly Kind[], orders: readonly Order[], after: number, every = 0.5): number[] => SEEDS.map((seed) => {
+  const played = (list: readonly Kind[], orders: readonly Order[], after: number, every = 0.5, seeds = SEEDS): number[] => seeds.map((seed) => {
     const { state, day } = play(newGame('5a', seed), list, every, true, Infinity, besides(admiral(orders, { after, minds: orders.length > 0 })));
     return state.result === 'won' ? day : Infinity;
   });
@@ -24,9 +24,11 @@ describe('5a, Dry dock', () => {
     expect(wins(days)).toBeGreaterThanOrEqual(9);
     expect(days[5]).toBeLessThanOrEqual(115);
   }, 90_000);
+  // One game in six, counted on many rocks: on twelve, chance alone takes it over the limit.
   it.each([['two mines', MINES, 3], ['a colony', COLONY, 9]] as const)('is not won with racks alone, from %s', (_, list, after) => {
-    for (const order of [['scout', ['rack']], ['fighter', ['rack', 'rack']]] as const) expect(wins(played(list, five(order), after))).toBeLessThanOrEqual(2);
-  }, 120_000);
+    const many = Array.from({ length: 48 }, (__, n) => n + 1);
+    for (const order of [['scout', ['rack']], ['fighter', ['rack', 'rack']]] as const) expect(wins(played(list, five(order), after, 0.5, many))).toBeLessThanOrEqual(8);
+  }, 300_000);
   it('is lost by two ships, and by whoever leaves it to Late Fee and the turrets', () => {
     expect(wins(played(['mine', 'mine', 'solar'], [RACKED, RACKED], 3))).toBeLessThanOrEqual(1);
     expect(wins(played(COLONY, [], 6))).toBeLessThanOrEqual(1);
