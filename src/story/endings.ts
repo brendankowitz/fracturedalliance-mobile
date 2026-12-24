@@ -51,7 +51,7 @@ export const ENDINGS: Readonly<Record<EndingId, Ending>> = {
     next: {
       note: 'The Kryll are scattered raiders. The player names their new rock.',
       calls: [
-        { who: 'marlow', lines: ['Helion has found you another rock! It is about the same size, and much less exploded.', 'It has no name yet. I did suggest one. They said "Marlow" was not a rock name.'] },
+        { who: 'marlow', lines: ['Helion has found you another rock! It is about the same size, and much less exploded.', 'I hope you like the name on the door. I had suggested "Marlow". They said it was not a rock name.'] },
         { who: 'vex', lines: ['This is Magistrate Vex, of no fixed address. The court now meets in a van.', 'You are still guilty. I just cannot find the form.'] },
       ],
     },
