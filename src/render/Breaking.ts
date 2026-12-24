@@ -35,7 +35,8 @@ export class Breaking {
   readonly #cracks = new Container();
   readonly #long = new Sprite();
   readonly #small = new Sprite();
-  readonly #reveal = new Graphics();
+  /** Lets the light of the cracks through. It only ever changes its size: a new and larger circle for each frame stopped the picture for a second. */
+  readonly #reveal = new Graphics().circle(0, 0, 100).fill(0xffffff);
   readonly #textures: Texture[] = [];
   readonly #flakes: Flake[] = [];
   readonly #fires = new Map<number, Sprite>();
@@ -173,7 +174,8 @@ export class Breaking {
     this.prepare();
     const blow = this.#blow ?? at, broken = Math.max(0, since - BREAKS), grown = Math.min(1, since / BREAKS), breaks = this.#breaks;
     if (breaks && broken > 0 && this.#rock.shards === null) { while (this.prepare()); this.#rock.shatter(this.#shards); }
-    if (broken === 0 || !breaks) this.#reveal.clear().circle(blow.x, blow.y, 30 + 620 * grown ** 1.7).fill(0xffffff);
+    this.#reveal.position.set(blow.x, blow.y);
+    this.#reveal.scale.set(0.3 + 6.2 * grown ** 1.7);
     // Where it holds, the light goes out again and the cracks close.
     this.#cracks.alpha = (0.55 + 0.45 * Math.random()) * (broken === 0 ? 1 : breaks ? 0 : Math.max(0, 1 - broken / 2.2));
     this.#cracks.visible = this.#reveal.visible = this.#cracks.alpha > FAINT;
