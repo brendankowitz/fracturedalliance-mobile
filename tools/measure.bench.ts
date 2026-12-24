@@ -8,8 +8,12 @@ import { expect, test, type Page } from '@playwright/test';
 import { DAY } from '../src/game/content';
 import { hauler } from '../src/game/trade';
 import type { GameState } from '../src/game/state';
+import { CONTRACT_STORY } from '../src/story/contracts';
 import { deal, newProfile, type Profile } from '../src/progress/profile';
-import { GUARDED, play } from '../tests/balance/player';
+import { MOST_SHIPS } from '../src/game/fleet';
+import { launch } from '../src/game/raid';
+import { COLONY, gunner, SILOS } from '../tests/balance/captain';
+import { besides, GUARDED, play } from '../tests/balance/player';
 import { HABITS, playBelt } from '../tests/balance/quick';
 import { SENSIBLE, settle } from '../tests/balance/settler';
 
@@ -103,8 +107,44 @@ function belt(): Profile {
   if (seen.late === undefined) throw new Error('The round never got that far');
   return { ...newProfile(7), contract: '3a', path: ['1', '2'], plates: [1, 2], flown: true, quickRun: seen.late };
 }
+/** Contract 5, with every call answered. */
+const war = (contract: '5a' | '5b'): Profile => ({ ...newProfile(7), contract, path: ['1', '2', '3a', '4'], plates: [1, 2, 3, 4], flown: true, heard: [...CONTRACT_STORY[contract].opening, ...CONTRACT_STORY[contract].mid].map(({ id }) => id) });
+/** Six ships of each side over a big colony. */
+function battle(): Profile {
+  const profile = war('5a'), run = deal(profile);
+  play(run, COLONY, 0.5, true, 60 * DAY);
+  const [anvil] = run.rocks;
+  anvil.ships.length = 0;
+  run.fleet.ships = Array.from({ length: MOST_SHIPS }, (_, n) => ({ id: run.nextId + n, name: `Ship ${n}`, hull: n === 0 ? 'bastion' : 'fighter', parts: ['gun', 'rack'], whole: 1, at: 0, ready: 0, stays: false, flown: false }));
+  run.nextId += MOST_SHIPS;
+  launch(run, anvil, { who: 'kryll', ships: 6, volleys: 9 }, []);
+  return { ...profile, run };
+}
+/** The biggest barrage of scatter warheads, as it leaves the silos or just before it comes down. */
+function barrage(when: 'leaves' | 'lands'): Profile {
+  const profile = war('5b'), run = deal(profile), plan = gunner(['scatter'], ['scatter'], { waits: 18 }), seen: { size: number; run?: GameState } = { size: 0 };
+  play(run, SILOS, 0.5, true, 140 * DAY, besides((state) => {
+    plan(state);
+    const salvo = state.barrage.salvos.find(({ side }) => side === 'us'), journey = state.belt.journeys.find(({ id }) => id === salvo?.id);
+    if (salvo === undefined || journey === undefined || salvo.size <= seen.size || (when === 'lands' && journey.due - state.tick > 90)) return;
+    const run = structuredClone(state);
+    // On few buildings only: six would win the contract, and the game would be over in the middle of it.
+    for (const later of run.belt.journeys) if (later.kind === 'missiles' && later.id === salvo.id) Object.assign(later.load, { shots: later.load.shots.map((shot, n, all) => ({ ...shot, cell: all[n % 3]?.cell ?? shot.cell })) });
+    Object.assign(seen, { size: salvo.size, run });
+  }, true));
+  if (seen.run === undefined) throw new Error('Nothing was ever launched');
+  return { ...profile, run: seen.run };
+}
 const go = async (page: Page): Promise<void> => { await page.getByRole('button', { name: 'Go', exact: true }).tap(); };
 const carryOn = async (page: Page): Promise<void> => { await page.getByTestId('start').tap(); await go(page); };
+
+/** Some calls come with the first look at a colony this old. */
+const answer = async (page: Page): Promise<void> => {
+  await page.getByTestId('start').tap();
+  await page.waitForTimeout(1000);
+  while (await page.getByTestId('answer').count() > 0) { await page.getByTestId('answer').first().tap(); await page.waitForTimeout(300); }
+};
+const missiles = async (page: Page): Promise<void> => { await answer(page); await page.getByRole('button', { name: /^Missiles/ }).tap(); await go(page); };
 
 interface Recorded { readonly profile?: () => Profile; readonly start: (page: Page) => Promise<void> }
 const SCENES: Readonly<Record<string, Recorded>> = {
@@ -113,6 +153,9 @@ const SCENES: Readonly<Record<string, Recorded>> = {
   raid: { profile: () => colony((run) => { run.raid.coming.push({ who: 'kryll', rock: 0, ships: 6, volleys: 9, due: run.tick + 30 }); }), start: async (page) => { await carryOn(page); await page.waitForTimeout(5000); } },
   map: { profile: map, start: async (page) => { await carryOn(page); await page.getByRole('button', { name: 'Scan' }).tap(); } },
   belt: { profile: belt, start: async (page) => { await page.getByRole('button', { name: 'Open belt' }).tap(); await page.getByTestId('belt-on').tap(); await go(page); } },
+  battle: { profile: battle, start: async (page) => { await answer(page); await page.getByRole('button', { name: 'Fleet' }).tap(); await go(page); await page.waitForTimeout(3000); } },
+  launch: { profile: () => barrage('leaves'), start: missiles },
+  strike: { profile: () => barrage('lands'), start: missiles },
   trade: {
     profile: () => colony((run) => { Object.assign(run.rocks[0].stores, { greyline: 400, ember: 400, verdite: 400, nightglass: 400 }); while (!hauler(run).docked) run.tick += 1; }),
     start: async (page) => { await carryOn(page); await page.getByRole('button', { name: 'Trade' }).tap(); await page.getByRole('button', { name: 'Load Ember' }).dispatchEvent('pointerdown'); },
@@ -141,6 +184,7 @@ for (const [name, { profile, start }] of Object.entries(SCENES)) test(name, asyn
     await wire.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     const { frames, draws } = await page.evaluate(() => ({ frames: window.meter.frames, draws: window.meter.draws }));
     row.push(`${rate}x ${spread(frames)} ms, mean ${mean(frames)}`, `draws ${spread(draws)}`);
+    if (process.env['SHOTS'] !== undefined && rate === 4) await page.screenshot({ path: `${process.env['SHOTS']}/${name}.png` });
     // Somebody calling, or a lost colony, would make a pretty number of nothing.
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.locator('main')).toHaveAttribute('data-screen', name === 'title' ? 'title' : 'play');
