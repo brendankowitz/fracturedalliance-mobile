@@ -1,7 +1,6 @@
 /** What the crew have found, as a call with choices. The words are in src/story/finds.ts. */
 import { beltRock } from '@game/belt';
-import { findOf, landsOn } from '@game/finds';
-import { isOpen } from '@game/quick';
+import { findOf, isOpen, landsOn } from '@game/finds';
 import type { GameState } from '@game/state';
 import { TRUTHS } from '../../story/truths';
 import type { TruthId } from '../../story/types';
@@ -17,7 +16,7 @@ export function findCall(state: GameState, truth: TruthId): Call | null {
   const { open, hinting } = state.finds, find = open === null ? undefined : findOf(open.id);
   if (hinting) return hintCall(state, truth);
   if (open === null || find === undefined) return null;
-  const replies = find.choices.filter((choice) => isOpen(state, choice)), name = beltRock(state, open.rock)?.name;
+  const replies = find.choices.filter((choice) => isOpen(state.mode, choice)), name = beltRock(state, open.rock)?.name;
   const close = (n: number): Call['replies'][number]['then'] => { const reply = replies[n]; return [{ type: 'found', choice: reply === undefined ? -1 : find.choices.indexOf(reply) }]; };
   return {
     ...toCall(state, { id: `find-${find.id}`, who: 'crew', lines: find.lines, replies }, { rock: landsOn(state, open.rock), close }),

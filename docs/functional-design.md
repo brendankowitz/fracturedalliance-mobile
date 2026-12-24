@@ -262,7 +262,7 @@ Most buildings care where they stand. That is the puzzle. You begin with 1,000 c
 | Shield | 450 | 3 power | Takes hits for others | Covers the 8 cells around it |
 | Reactor | 520 | 2 workers | 12 power | If destroyed, damages all it touches |
 | Silo | 420 | 2 power, 1 worker | Holds 6 warheads | Anywhere |
-| Engine | 600 | 2 power, 1 worker | Moves the rock, burning 1 ember a day | Front rim only |
+| Engine | 600 | 2 power, 1 worker | Moves Anvil, burning 1 ember a day | Above one of the three engine bells on the front rim. At most three, and only on Anvil |
 
 ### Trade: sell
 

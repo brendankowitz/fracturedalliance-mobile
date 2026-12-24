@@ -6,12 +6,11 @@
  * draws. So two players with one belt code get the same asks, gifts and visitors, however differently they play.
  */
 import type { CaptainId } from '../story/captains';
-import { FINDS, type Choice } from '../story/finds';
+import { FINDS } from '../story/finds';
 import { PEOPLE } from '../story/people';
-import type { Effect } from '../story/types';
 import { count, flag, list, one, orNull, shape, text, type Check } from './check';
 import { DAY, DRILL, KINDS, ODO, ORES, type Kind, type Ore } from './content';
-import { seen } from './finds';
+import { isOpen, seen } from './finds';
 import { planRaid, type Raider } from './raid';
 import { createRng, mixSeed } from './rng';
 import { BLUEPRINT_IDS, PLAIN, rulesFor, type BlueprintId, type ConditionId, type Setup } from './rules';
@@ -130,13 +129,7 @@ export function raidAfter({ seed, rules, quick: { shape: lies } }: GameState, n:
   }
 }
 
-/** What a choice can do in the open belt, where there is no map and nobody keeps count of trust. */
-const works = (effect: Effect): boolean => ['credits', 'crates', 'people', 'tank', 'hurt', 'raid'].some((name) => name in effect);
-const good = ({ effects }: Choice): boolean => effects.every(works);
-const meant = (choice: Choice): boolean => good(choice) && (choice.next === undefined || FINDS.some(({ id, choices }) => id === choice.next?.find && choices.some(good)));
-/** Whether this choice of a find means anything in this game. */
-export const isOpen = ({ mode }: GameState, choice: Choice): boolean => mode === 'contract' || meant(choice);
-const STARTS = FINDS.filter(({ quick, startable, choices }) => quick && startable && choices.filter(meant).length > 1);
+const STARTS = FINDS.filter(({ quick, startable, choices }) => quick && startable && choices.filter((choice) => isOpen('quick', choice)).length > 1);
 
 /** What a deep drill costs now. Each one makes the next dearer. */
 export const drillCost = ({ quick, rocks }: GameState): number =>

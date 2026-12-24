@@ -2,7 +2,8 @@
  * Strange things that scouts turn up. What they say, cost and bring is in src/story/finds.ts. Here is which one comes,
  * where and when, and the effects that no other system has: double digging, hints and what goes into the archive.
  */
-import { FINDS, type Find } from '../story/finds';
+import { FINDS, type Choice, type Find } from '../story/finds';
+import type { Effect } from '../story/types';
 import { beltRock } from './belt';
 import { count, flag, list, orNull, shape, text } from './check';
 import { DAY } from './content';
@@ -42,6 +43,13 @@ export const findOf = (id: string): Find | undefined => FINDS.find((find) => fin
 export const isRich = (state: GameState, rock: number): boolean => state.finds.rich.some((seam) => seam.rock === rock && seam.until > state.tick);
 /** Where the effects of a find land: on its own rock when we live there, and on Anvil when not. */
 export const landsOn = (state: GameState, rock: number): number => (colonyAt(state, rock)?.owner === 'us' ? rock : 0);
+
+/** What a choice can do in the open belt, where there is no map and nobody keeps count of trust. */
+const works = (effect: Effect): boolean => ['credits', 'crates', 'people', 'tank', 'hurt', 'raid'].some((name) => name in effect);
+const good = ({ effects }: Choice): boolean => effects.every(works);
+/** Whether this choice can be offered. There is no fleet yet to put a ship in, so nobody sells us one. */
+export const isOpen = (mode: GameState['mode'], choice: Choice): boolean => (mode === 'contract' ? !choice.effects.some((effect) => 'ship' in effect)
+  : good(choice) && (choice.next === undefined || findOf(choice.next.find)?.choices.some(good) === true));
 
 export const SEEN = 'find:';
 export const seen = (state: GameState, id: string): boolean => state.finds.unlocks.includes(SEEN + id);
@@ -83,7 +91,8 @@ export const finds: System = {
     if (command.type !== 'effect') return false;
     const { effect, rock } = command;
     if ('rich' in effect) {
-      mine.rich = mine.rich.filter((seam) => seam.rock !== rock);
+      // What made them dig double may be on another rock than whoever puts a stop to it.
+      mine.rich = effect.rich ? mine.rich.filter((seam) => seam.rock !== rock) : [];
       if (effect.rich) mine.rich.push({ rock, until: state.tick + RICH_DAYS * DAY });
     } else if ('unlock' in effect) mine.unlocks = [...new Set([...mine.unlocks, effect.unlock])];
     else if ('plateHint' in effect) {

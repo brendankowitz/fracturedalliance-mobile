@@ -45,3 +45,13 @@ it('reads out each hint of the truth of this charter once, and pays for any afte
   session.send({ type: 'effect', rock: 0, effect: { plateHint: true } });
   expect(state.credits).toBe(credits + 40);
 });
+
+it('sells no ship that nobody can fly yet, and still leaves something to choose', () => {
+  for (const { id, choices } of FINDS.filter((find) => find.choices.some(({ effects }) => effects.some((effect) => 'ship' in effect)))) {
+    const state = newGame('3a', 3), able = choices.filter(({ effects }) => !effects.some((effect) => 'ship' in effect));
+    state.credits = 5000;
+    state.finds.open = { id, rock: 3 };
+    expect(new Session(state, HEARD, true).call?.replies.filter(({ text }) => text !== 'Not today').map(({ text }) => text), id).toEqual(able.map(({ text }) => text));
+    expect(able.length, id).toBeGreaterThan(0);
+  }
+});

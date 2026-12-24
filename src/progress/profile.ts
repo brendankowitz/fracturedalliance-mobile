@@ -158,7 +158,7 @@ export function afterWin(profile: Profile, contract: ContractId, day: number): P
 }
 export const afterLoss = (profile: Profile): Profile =>
   ({ ...profile, run: null, heard: lasting(profile.heard), attempts: profile.attempts + 1, licences: profile.licences - 1 });
-/** Banks a contract that has ended. One that has not is left alone. A lost one starts again from what the last one won left, but for unlocks. */
+/** Banks a contract that has ended. One that has not is left alone. A lost one starts again from what the last one won left, but for unlocks and hints: what we have learned stays learned. */
 export function settle(profile: Profile, run: GameState): Profile {
   if (run.result === null) return profile;
   if (run.mode === 'quick') {
@@ -169,7 +169,7 @@ export function settle(profile: Profile, run: GameState): Profile {
     };
   }
   const carry = carryFrom(run, carryOf(profile));
-  return run.result === 'won' ? { ...afterWin(profile, run.contract, dayOf(run)), ...carry } : { ...afterLoss(profile), unlocks: carry.unlocks };
+  return run.result === 'won' ? { ...afterWin(profile, run.contract, dayOf(run)), ...carry } : { ...afterLoss(profile), unlocks: carry.unlocks, hints: carry.hints };
 }
 /** Whether nothing has been done in this charter yet, not even a captain chosen. */
 export const isUntouched = ({ captain, contract, attempts, run, path }: Profile): boolean => captain === null && contract === '1' && attempts === 0 && run === null && path.length === 0;
