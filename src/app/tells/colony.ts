@@ -1,3 +1,4 @@
+import { beltRock } from '@game/belt';
 import { CELLS } from '@game/board';
 import { canBuild, fits, isComfortable, lacking, roomIn, supply, tightest } from '@game/colony';
 import { BUILDINGS, DAY, ORE, type Kind } from '@game/content';
@@ -12,7 +13,7 @@ const canAdd = (state: GameState, colony: Colony, kind: Kind): boolean => EVERY_
 
 export const colonyTells: Tells = {
   notes: {
-    left: (event) => `${people(event.people)} left the colony.`,
+    left: (event, state) => `${people(event.people)} left ${event.rock === 0 ? 'the colony' : beltRock(state, event.rock)?.name ?? 'the colony'}.`,
     built(event, state) {
       const colony = colonyAt(state, event.rock), b = colony === undefined ? undefined : at(colony, event.cell);
       return b === undefined ? null : `${BUILDINGS[b.kind].name} is running.`;

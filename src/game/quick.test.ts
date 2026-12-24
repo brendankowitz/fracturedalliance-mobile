@@ -3,9 +3,10 @@ import { digging } from './colony';
 import { BUILD_TICKS, DAY, DRILL, ODO, type Ore } from './content';
 import { goalOf } from './goal';
 import { newGame } from './newGame';
-import { aboard, askOf, drillCost, enough, findHere, FULL_PAY, MISSES, raidAfter, setupOf, type Gift } from './quick';
+import { aboard, askOf, drillCost, enough, FULL_PAY, MISSES, raidAfter, setupOf, type Gift } from './quick';
 import { nextRaid } from './raid';
-import { CONDITION_IDS, SHAPE_IDS, type Setup } from './rules';
+import { CONDITION_IDS, type Setup } from './rules';
+import { SHAPES } from './shapes';
 import { newBuilding, type GameState } from './state';
 import { apply, step } from './step';
 import type { GameEvent } from './systems';
@@ -113,7 +114,7 @@ describe('between haulers', () => {
     expect(free.quick.free).toEqual([]);
   });
   it('Vex, a find or a raid comes, and the crisis has its day', () => {
-    const state = belt(5, { shape: 'orbit' }), calls: string[] = [];
+    const state = belt(5, { shape: 'orbit' }), calls: string[] = [], finds: string[] = [];
     let raids = 0, crisis = 0;
     for (let n = 0; n < 12; n += 1) {
       fill(state);
@@ -121,22 +122,22 @@ describe('between haulers', () => {
       if (nextRaid(state) !== null) { raids += 1; state.raid.coming = []; }
       for (let t = 0; t < 2 * DAY; t += 1) step(state);
       if (state.quick.call !== null) { calls.push(state.quick.call); apply(state, { type: 'answered' }); }
+      if (state.finds.open !== null) { finds.push(state.finds.open.id); apply(state, { type: 'found', choice: -1 }); }
       if (state.quick.gifts.length > 0) apply(state, { type: 'gift', choice: 0 });
     }
     expect(raids).toBe(4);
     expect(crisis).toBe(11);
-    expect(calls.filter((id) => id.startsWith('vex-'))).toEqual(['vex-1', 'vex-2', 'vex-3', 'vex-4']);
+    expect(calls).toEqual(['vex-1', 'vex-2', 'vex-3', 'vex-4']);
     // After every third hauler but two, and after those that bring a raid and no gift.
-    expect(calls.filter((id) => findHere(id) !== undefined)).toHaveLength(6);
-    expect(state.finds.seen).toHaveLength(6);
+    expect(new Set(finds).size).toBe(6);
   });
   it('robbers bring one more ship to a smuggler, every time', () => {
     const plain = belt(5, { shape: 'orbit', captain: 'union' }), wanted = belt(5, { shape: 'orbit', captain: 'smuggler' });
     for (const n of [3, 6, 9, 12]) expect(raidAfter(wanted, n)?.ships).toBe((raidAfter(plain, n)?.ships ?? 0) + 1);
   });
   it('every shape has raids of its own', () => {
-    const calendar = SHAPE_IDS.map((shape) => { const state = belt(5, { shape }); return JSON.stringify(Array.from({ length: 12 }, (_, n) => raidAfter(state, n + 1)?.ships ?? 0)); });
-    expect(new Set(calendar).size).toBeGreaterThanOrEqual(SHAPE_IDS.length - 1);
+    const calendar = SHAPES.map((shape) => { const state = belt(5, { shape }); return JSON.stringify(Array.from({ length: 12 }, (_, n) => raidAfter(state, n + 1)?.ships ?? 0)); });
+    expect(new Set(calendar).size).toBeGreaterThanOrEqual(SHAPES.length - 1);
     expect(raidAfter(belt(5, { shape: 'clusters' }), 5)).toBeNull();
   });
 });
@@ -146,7 +147,7 @@ describe('a belt code', () => {
     expect(setupOf(1234)).toEqual(setupOf(1234));
     const many = Array.from({ length: 400 }, (_, n) => setupOf(n * 997));
     expect(new Set(many.map(({ captain }) => captain)).size).toBe(4);
-    expect(new Set(many.map(({ shape }) => shape)).size).toBe(SHAPE_IDS.length);
+    expect(new Set(many.map(({ shape }) => shape)).size).toBe(SHAPES.length);
     // All but the minefield, which needs a map.
     expect(new Set(many.map(({ condition }) => condition)).size).toBe(CONDITION_IDS.length);
   });

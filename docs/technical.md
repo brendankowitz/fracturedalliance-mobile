@@ -88,8 +88,12 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/game/step.ts` | The only two ways the game moves on: a command, or one tick |
 | `src/game/raid.ts`, `hulls.ts` | Ships over a rock, turrets and rounds in the air, and what each hull can take |
 | `src/game/belt.ts`, `journeys.ts`, `rival.ts` | The map of rocks, whatever flies between them, and the rivals' colonies |
+| `src/game/shapes.ts` | The layouts a belt can have |
+| `src/game/freight.ts`, `seeker.ts` | Freighters and those who rob them, and Uncle Odo looking for a rock of his own |
+| `src/game/finds.ts` | What Late Fee comes across, and what follows from a choice |
 | `src/game/carry.ts` | What goes with you from one contract to the next |
 | `src/render/Board.ts` | Draws the rock from the state |
+| `src/render/Map.ts`, `mapLayout.ts` | Draws the belt, and finds room for its names |
 | `src/render/paths.ts` | How the hauler and the gunship come and go, always nose first |
 | `src/app/Session.ts` | One contract: the clock, and what the player is holding |
 | `src/app/Game.ts` | Screens, saves and sound |
@@ -111,6 +115,8 @@ A day is 180 ticks of a thirtieth of a second. The game saves every day, and whe
 | Only builds mines | Loses all | – |
 | Grows a colony, no turrets | Wins all, around day 80 | Loses all |
 | Grows a colony, with turrets | – | Wins all, around day 107 |
+
+Contract 3, "Unclaimed", is played on 88 belts in each of its conditions. Someone who scouts and settles soon wins them all by day 110 of 130, and someone who never opens the map wins none.
 
 ### Publishing
 

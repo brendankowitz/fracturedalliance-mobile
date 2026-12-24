@@ -1,6 +1,7 @@
 /** Everything found so far, in every charter. What has not been found is only counted, and never named. */
 import { useState, type ReactElement } from 'react';
 import { CONTRACTS, type ContractId } from '@game/contracts';
+import { SEEN } from '@game/finds';
 import { urlOf } from '@render/pictures';
 import { ENDINGS, type EndingId } from '../../story/endings';
 import { FINDS } from '../../story/finds';
@@ -62,7 +63,7 @@ function Endings({ game }: { readonly game: Game }): ReactElement {
 }
 
 function Finds({ game }: { readonly game: Game }): ReactElement {
-  const seen = FINDS.filter(({ id }) => game.profile.findsSeen.includes(id)), [open, setOpen] = useState<string | null>(null), shown = seen.find(({ id }) => id === open);
+  const seen = FINDS.filter(({ id }) => game.profile.unlocks.includes(SEEN + id)), [open, setOpen] = useState<string | null>(null), shown = seen.find(({ id }) => id === open);
   return (
     <>
       <p className="aside">{seen.length} of {FINDS.length} strange things found. {seen.length === 0 ? 'The crew are keeping a list, and it is empty.' : 'The open belt has more.'}</p>

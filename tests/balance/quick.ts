@@ -1,6 +1,6 @@
 /** Players of the open belt with habits of their own. Each looks at the rock a few times a day and does the next thing it believes in. */
 import { CELLS } from '@game/board';
-import { askOf, aboard, canDeepen, drillCost, findHere, setupOf, type Gift } from '@game/quick';
+import { askOf, aboard, canDeepen, drillCost, setupOf, type Gift } from '@game/quick';
 import { affords, canBuild, costToBuild, digging, fits, lacking, roomIn, stored, storeSize, supply, tightest } from '@game/colony';
 import { DAY, ORES, type Kind, type Ore } from '@game/content';
 import { newGame } from '@game/newGame';
@@ -8,8 +8,7 @@ import type { Setup } from '@game/rules';
 import { dayOf, finished, underAttack, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { askedFor, canBuy, hauler } from '@game/trade';
-import { PEOPLE } from '../../src/story/people';
-import { toCall } from '../../src/app/story/call';
+import { nextCall } from '../../src/app/story';
 import { worth } from './player';
 
 export interface Habit {
@@ -86,16 +85,12 @@ function next(state: GameState, habit: Habit): Kind | null {
 
 /** Returns whether there was a choice: two answers or more that it could pay for. */
 function answer(state: GameState, habit: Habit): boolean {
-  const { call } = state.quick;
+  const call = nextCall(state, [], 'clerk');
   if (call === null) return false;
-  const demand = PEOPLE.kryll.demands.find(({ id }) => id === call), find = findHere(call);
-  const replies = demand !== undefined ? (habit.dares ? [demand.refuse, demand.meet] : [demand.meet, demand.refuse]) : find?.choices ?? [];
-  const { replies: ready } = toCall({ id: call, who: 'crew', when: '', lines: [], replies });
+  const ready = call.who === 'vex' && habit.dares ? [...call.replies].reverse() : call.replies;
   const open = ready.filter(({ cost = [] }) => cost.every((effect) => affords(state, state.rocks[0], effect))), reply = open.find(({ cost = [] }) => !cost.some((effect) => 'credits' in effect && effect.credits < -200));
   for (const effect of reply?.cost ?? []) apply(state, { type: 'effect', rock: 0, effect });
   for (const command of reply?.then ?? []) apply(state, command);
-  const after = find?.choices.find(({ text }) => text === reply?.text)?.next;
-  apply(state, { type: 'answered', ...(after === undefined ? {} : { next: after }) });
   return open.length > 1;
 }
 

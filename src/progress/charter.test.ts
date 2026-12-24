@@ -17,8 +17,8 @@ const seeds = Array.from({ length: 300 }, (_, n) => (n * 1361) % CODES);
 describe('a new charter', () => {
   it('offers three captains, the same ones for the same belt code', () => {
     for (const seed of seeds) { expect(new Set(captainsFor(seed)).size).toBe(3); expect(captainsFor(seed)).toEqual(captainsFor(seed)); }
-    // The other two change nothing until there is a map to scan and a fleet to race.
-    expect(new Set(seeds.flatMap(captainsFor))).toEqual(new Set(['union', 'smuggler', 'botanist', 'debtor']));
+    // The last one changes nothing until there is a fleet to race.
+    expect(new Set(seeds.flatMap(captainsFor))).toEqual(new Set(['union', 'smuggler', 'botanist', 'debtor', 'cartographer']));
   });
   it('has a truth that nobody has seen, until all six have been', () => {
     let profile = newProfile(5);
@@ -64,6 +64,9 @@ describe('the sky over a contract', () => {
     expect(quiet).toBeGreaterThan(0.4);
     expect(quiet).toBeLessThan(0.6);
     expect(new Set(later).size).toBe(5);
+    // Mines need a map to lie on.
+    const mapped = seeds.map((seed) => conditionOf({ ...newCharter(newProfile(seed), seed, 'union'), contract: '3a' }));
+    expect([later.includes('minefield'), mapped.includes('minefield')]).toEqual([false, true]);
   });
   it('stays the same when the contract is tried again', () => { const profile = { ...newProfile(77), contract: '2' as const }; expect(conditionOf(afterLoss(profile))).toBe(conditionOf(profile)); });
 });
@@ -83,7 +86,7 @@ describe('blueprints', () => {
   it('are not taken when they were not offered', () => { expect(pick(won, 'glass', null)).toBe(won); });
   it('wait until there is something for them to change', () => {
     const offered = (): Set<string> => new Set(seeds.flatMap((seed) => blueprintsFor({ ...won, seed })));
-    for (const id of ['glass', 'split', 'cold', 'friends']) expect(offered()).not.toContain(id);
+    for (const id of ['glass', 'split', 'cold']) expect(offered()).not.toContain(id);
     everythingReady();
     expect(offered().size).toBe(13);
   });
@@ -95,10 +98,10 @@ describe('blueprints', () => {
 });
 
 describe('the open belt', () => {
-  const seed = beltOfDay(20_700), belt = (filled: number): GameState => { const run = newGame('2', seed, setupOf(seed), 'quick'); run.quick.filled = filled; run.finds.seen.push('moss'); run.result = 'lost'; return run; };
+  const seed = beltOfDay(20_700), belt = (filled: number): GameState => { const run = newGame('2', seed, setupOf(seed), 'quick'); run.quick.filled = filled; run.finds.unlocks.push('find:moss'); run.result = 'lost'; return run; };
   it('keeps the best for its shape, and costs the charter nothing', () => {
     const before = { ...newProfile(5), licences: 2 }, after = settle(settle(before, belt(9)), belt(4));
-    expect(after).toMatchObject({ licences: 2, attempts: 0, contract: '1', quickRun: null, quickBest: { [setupOf(seed).shape]: 9 }, findsSeen: ['moss'] });
+    expect(after).toMatchObject({ licences: 2, attempts: 0, contract: '1', quickRun: null, quickBest: { [setupOf(seed).shape]: 9 }, unlocks: ['find:moss'] });
   });
   it('keeps the best of the day only for the belt of that day', () => {
     const today: Profile = { ...newProfile(5), quickDay: { day: 20_700, best: 0 } };

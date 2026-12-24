@@ -5,7 +5,8 @@ import { colonyAt, type Colony, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import type { Command, GameEvent } from '@game/systems';
 import type { Looks } from '@render/Stage';
-import { nextCall, type Call, type Reply } from './story';
+import type { TruthId } from '../story/types';
+import { isUseless, nextCall, type Call, type Reply } from './story';
 import { TELLS } from './tells';
 import type { ViewId } from './views/view';
 
@@ -23,19 +24,21 @@ export class Session {
   /** The rock on the screen. Anvil is 0. */
   rock = 0;
   /** What the player is holding over each scene. */
-  readonly looks: Looks = { board: { kind: null, cell: null }, map: null, barrage: null, burn: null };
+  readonly looks: Looks = { board: { kind: null, cell: null }, map: { rock: null, from: null, pull: null }, barrage: null, burn: null };
   call: Call | null = null;
   note = '';
   version = 0;
   menu = false;
+  readonly #truth: TruthId;
   #noteFor = 0;
   #owed = 0;
   #sinceDraw = 0;
   readonly #watchers = new Set<() => void>();
   readonly #listeners = new Set<Listener>();
 
-  constructor(state: GameState, heard: readonly string[], paused: boolean) {
+  constructor(state: GameState, heard: readonly string[], paused: boolean, truth: TruthId = 'clerk') {
     this.state = state;
+    this.#truth = truth;
     this.heard = heard;
     if (paused) this.speed = 0;
     this.#ring();
@@ -45,6 +48,8 @@ export class Session {
   listen(listener: Listener): () => void { this.#listeners.add(listener); return () => { this.#listeners.delete(listener); }; }
   changed(): void { this.version += 1; for (const watcher of this.#watchers) watcher(); }
   get colony(): Colony { return colonyAt(this.state, this.rock) ?? this.state.rocks[0]; }
+  /** The rock of ours that the panels are about, also while the player looks at somebody else's. */
+  get home(): Colony { return this.colony.owner === 'us' ? this.colony : this.state.rocks[0]; }
   say(note: string): void { this.note = note; this.#noteFor = NOTE_SECONDS; }
   hush(): void { this.note = ''; this.#noteFor = 0; }
 
@@ -68,6 +73,7 @@ export class Session {
       const events: GameEvent[] = [];
       while (this.#owed >= 1) { this.#owed -= 1; events.push(...step(this.state)); }
       if (events.length > 0) this.#tell(events);
+      if (colonyAt(this.state, this.rock) === undefined) this.rock = 0;
       this.#ring();
     }
     if (this.#noteFor > 0) { this.#noteFor -= seconds; if (this.#noteFor <= 0) { this.note = ''; this.changed(); } }
@@ -77,15 +83,20 @@ export class Session {
 
   #ring(): void {
     if (this.call !== null || this.state.result !== null) return;
-    this.call = nextCall(this.state, this.heard);
+    this.call = nextCall(this.state, this.heard, this.#truth);
     if (this.call !== null) this.changed();
   }
-  canGive(reply: Reply): boolean { return (reply.cost ?? []).every((effect) => affords(this.state, this.state.rocks[0], effect)); }
+  /** Whether it can be paid for, and brings what it says: rocks cannot light up when none are dark. */
+  canGive(reply: Reply): boolean {
+    if (isUseless(this.state, reply)) return false;
+    return (reply.cost ?? []).every((effect) => affords(this.state, colonyAt(this.state, this.call?.rock ?? 0) ?? this.state.rocks[0], effect));
+  }
   answer(reply = this.call?.replies[0]): void {
     if (this.call === null || reply === undefined || !this.canGive(reply)) return;
-    this.heard = [...this.heard, this.call.id];
+    const { id, rock = 0 } = this.call;
+    this.heard = [...this.heard, id];
     this.call = null;
-    for (const effect of reply.cost ?? []) this.send({ type: 'effect', rock: 0, effect });
+    for (const effect of reply.cost ?? []) this.send({ type: 'effect', rock, effect });
     for (const command of reply.then) this.send(command);
     this.#ring();
     this.changed();
@@ -100,6 +111,14 @@ export class Session {
   }
 
   setSpeed(speed: Speed): void { this.speed = speed; this.changed(); }
-  open(view: ViewId): void { this.view = view; this.looks.board = { kind: null, cell: null }; this.changed(); }
+  open(view: ViewId): void {
+    this.view = view;
+    // The hauler only calls at Anvil.
+    if (view === 'trade') this.rock = 0;
+    this.#putDown();
+  }
+  /** Goes to look at a rock that somebody lives on. */
+  visit(rock: number): void { this.rock = rock; this.view = 'rock'; this.#putDown(); }
+  #putDown(): void { this.looks.board = { kind: null, cell: null }; this.looks.map = { rock: null, from: null, pull: null }; this.changed(); }
   setMenu(open: boolean): void { this.menu = open; this.changed(); }
 }

@@ -42,6 +42,8 @@ export interface Profile extends Carry {
   readonly attempts: number;
   readonly heard: readonly string[];
   readonly run: GameState | null;
+  /** Whether Anvil has been flown to where this contract is. It is flown to every new one, and stays put after a loss. */
+  readonly flown: boolean;
   /** Who really kept the engines burning. The player is not to know. */
   readonly truth: TruthId;
   /** Null until a charter begins with a choice of captain. */
@@ -53,7 +55,6 @@ export interface Profile extends Carry {
   readonly friend: Friend | null;
 
   // For ever
-  readonly flown: boolean;
   readonly plates: readonly number[];
   readonly truthsSeen: readonly TruthId[];
   readonly endings: readonly { readonly truth: TruthId; readonly ending: EndingId }[];
@@ -65,7 +66,6 @@ export interface Profile extends Carry {
   readonly quickRun: GameState | null;
   /** The last belt of the day that was played, and the most haulers filled in it. */
   readonly quickDay: { readonly day: number; readonly best: number } | null;
-  readonly findsSeen: readonly string[];
   readonly settings: Settings;
 }
 
@@ -80,20 +80,21 @@ export function unseenFrom(seed: number, { truthsSeen }: Profile): number {
   return from;
 }
 
-type Charter = Pick<Profile, 'licences' | 'contract' | 'path' | 'attempts' | 'heard' | 'run' | 'truth' | 'captain' | 'blueprints' | 'picks' | 'friend' | 'trust' | 'grudge' | 'flagship' | 'craters'>;
+type Charter = Pick<Profile, 'licences' | 'contract' | 'path' | 'attempts' | 'heard' | 'run' | 'flown' | 'truth' | 'captain' | 'blueprints' | 'picks' | 'friend' | 'trust' | 'grudge' | 'flagship' | 'craters' | 'hints'>;
 const freshCharter = (seed: number): Charter => ({
-  licences: LICENCES, contract: '1', path: [], attempts: 0, heard: [], run: null, truth: truthOf(seed), captain: null, blueprints: [], picks: 0, friend: null,
-  trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: PLAIN_FLAGSHIP, craters: [],
+  licences: LICENCES, contract: '1', path: [], attempts: 0, heard: [], run: null, flown: false, truth: truthOf(seed), captain: null, blueprints: [], picks: 0, friend: null,
+  trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: PLAIN_FLAGSHIP, craters: [], hints: 0,
 });
 export const newProfile = (seed: number): Profile => ({
-  version: 2, seed, charter: 1, ...freshCharter(seed), flown: false, plates: [], truthsSeen: [], endings: [], unlocks: [], best: {}, quickBest: {}, quickRun: null, quickDay: null, findsSeen: [],
+  version: 2, seed, charter: 1, ...freshCharter(seed), plates: [], truthsSeen: [], endings: [], unlocks: [], best: {}, quickBest: {}, quickRun: null, quickDay: null,
   settings: { sound: true, leftHanded: false, calm: null },
 });
 
-/** Half of all contracts have a quiet sky. An old minefield needs a map, and waits for one. */
+/** Half of all contracts have a quiet sky. An old minefield needs a map to lie on. */
 const SKIES: readonly (ConditionId | null)[] = [null, null, null, null, 'dust', 'frost', 'rush', 'festival'];
+const SKIES_WITH_MAP: typeof SKIES = [...SKIES, null, 'minefield'];
 
-const carryOf = ({ trust, grudge, flagship, craters, unlocks }: Profile): Carry => ({ trust, grudge, flagship, craters, unlocks });
+const carryOf = ({ trust, grudge, flagship, craters, unlocks, hints }: Profile): Carry => ({ trust, grudge, flagship, craters, unlocks, hints });
 
 /** Where the ore is found again after a loss, and what the sky is like, come from the charter's own number. */
 function siteOf(profile: Profile): { readonly seed: number; readonly condition: ConditionId | null } {
@@ -102,7 +103,8 @@ function siteOf(profile: Profile): { readonly seed: number; readonly condition: 
   const place = Object.keys(CONTRACTS).indexOf(profile.contract) + 1;
   const seed = first && profile.attempts === 0 ? FIRST_ROCK : [place, profile.attempts].reduce(mixSeed, profile.seed);
   // The sky stays the same when a contract is tried again.
-  return { seed, condition: first ? null : SKIES[mixSeed(mixSeed(profile.seed, place), 11) % SKIES.length] ?? null };
+  const skies = CONTRACTS[profile.contract].belt === undefined ? SKIES : SKIES_WITH_MAP;
+  return { seed, condition: first ? null : skies[mixSeed(mixSeed(profile.seed, place), 11) % skies.length] ?? null };
 }
 export const conditionOf = (profile: Profile): ConditionId | null => siteOf(profile).condition;
 export function deal(profile: Profile): GameState {
@@ -147,7 +149,7 @@ const lasting = (heard: readonly string[]): readonly string[] => heard.filter((i
 export function afterWin(profile: Profile, contract: ContractId, day: number): Profile {
   const { plate } = CONTRACTS[contract];
   return {
-    ...profile, run: null, heard: lasting(profile.heard), attempts: profile.attempts + 1,
+    ...profile, run: null, flown: false, heard: lasting(profile.heard), attempts: profile.attempts + 1,
     contract: after(contract), picks: profile.picks + (profile.path.includes(contract) || contract === '7' ? 0 : 1),
     path: profile.path.includes(contract) ? profile.path : [...profile.path, contract],
     plates: profile.plates.includes(plate) ? profile.plates : [...profile.plates, plate],
@@ -159,16 +161,15 @@ export const afterLoss = (profile: Profile): Profile =>
 /** Banks a contract that has ended. One that has not is left alone. A lost one starts again from what the last one won left, but for unlocks. */
 export function settle(profile: Profile, run: GameState): Profile {
   if (run.result === null) return profile;
-  const findsSeen = [...new Set([...profile.findsSeen, ...run.finds.seen])], known = { ...profile, findsSeen };
   if (run.mode === 'quick') {
     const { filled, shape } = run.quick, { quickDay } = profile;
     return {
-      ...known, quickRun: null, quickBest: { ...profile.quickBest, [shape]: Math.max(filled, profile.quickBest[shape] ?? 0) },
+      ...profile, quickRun: null, unlocks: [...new Set([...profile.unlocks, ...run.finds.unlocks])], quickBest: { ...profile.quickBest, [shape]: Math.max(filled, profile.quickBest[shape] ?? 0) },
       quickDay: quickDay !== null && beltOfDay(quickDay.day) === run.seed ? { ...quickDay, best: Math.max(filled, quickDay.best) } : quickDay,
     };
   }
   const carry = carryFrom(run, carryOf(profile));
-  return run.result === 'won' ? { ...afterWin(known, run.contract, dayOf(run)), ...carry } : { ...afterLoss(known), unlocks: carry.unlocks };
+  return run.result === 'won' ? { ...afterWin(profile, run.contract, dayOf(run)), ...carry } : { ...afterLoss(profile), unlocks: carry.unlocks };
 }
 /** Whether nothing has been done in this charter yet, not even a captain chosen. */
 export const isUntouched = ({ captain, contract, attempts, run, path }: Profile): boolean => captain === null && contract === '1' && attempts === 0 && run === null && path.length === 0;
@@ -233,19 +234,20 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
     flown: typeof flown === 'boolean' ? flown : fresh.flown,
     endings: Array.isArray(data['endings']) ? data['endings'].flatMap((e: unknown) => (isRecord(e) && isTruth(e['truth']) && isEnding(e['ending']) ? [{ truth: e['truth'], ending: e['ending'] }] : [])) : [],
     unlocks: those(data['unlocks'], isText),
+    hints: amount(data, 'hints', 0, 4),
     // Also of contracts that only a later version can play, so that going back to this one loses nothing.
     best: numbers(data['best'], (id) => Object.hasOwn(CONTRACTS, id), 1),
     quickBest: numbers(data['quickBest'], () => true, 0),
     quickRun: belt?.mode === 'quick' ? belt : null,
     quickDay: isRecord(quickDay) && isWhole(quickDay['day'], 0) && isWhole(quickDay['best'], 0) ? { day: quickDay['day'], best: quickDay['best'] } : null,
-    findsSeen: those(data['findsSeen'], isText),
     settings: { sound: flag(settings, 'sound', true), leftHanded: flag(settings, 'leftHanded', false), calm: isRecord(settings) && typeof settings['calm'] === 'boolean' ? settings['calm'] : null },
   };
   // A save can hold a game that ended and was never banked.
   const banked = profile.quickRun === null ? profile : settle(profile, profile.quickRun);
   // The game may have grown since the last contract it had was won.
-  if (banked.run === null) return path.includes(playing) ? { ...banked, contract: after(playing) } : banked;
-  return settle(banked, banked.run);
+  if (banked.run !== null) return settle(banked, banked.run);
+  const next = path.includes(playing) ? after(playing) : playing;
+  return next === playing ? banked : { ...banked, contract: next, flown: false };
 }
 
 /** Where a profile is kept. The web build uses the browser; an app can supply its own. */

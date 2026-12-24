@@ -1,12 +1,12 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DAY, TICKS_PER_SECOND } from '@game/content';
 import { setupOf } from '@game/quick';
-import { SHAPE_IDS } from '@game/rules';
+import { SHAPES } from '@game/shapes';
 import { HABITS, playBelt, type Round } from './quick';
 
 const PATIENCE = 300_000;
 /** The same number of belts of every shape. */
-const SEEDS = SHAPE_IDS.flatMap((shape) => Array.from({ length: 200 }, (_, n) => 1000 + n * 7919).filter((seed) => setupOf(seed).shape === shape).slice(0, 4));
+const SEEDS = SHAPES.flatMap((shape) => Array.from({ length: 200 }, (_, n) => 1000 + n * 7919).filter((seed) => setupOf(seed).shape === shape).slice(0, 4));
 const mean = (list: readonly number[]): number => list.reduce((sum, n) => sum + n, 0) / list.length;
 const minutes = ({ day }: Round): number => (day * DAY) / TICKS_PER_SECOND / 60;
 
@@ -33,7 +33,7 @@ describe('the open belt', () => {
     expect(score('buyer')).toBeLessThan(Math.max(...careful.map(score)));
     expect(score('buyer')).toBeLessThan(mean(careful.map(score)));
   });
-  it.each(SHAPE_IDS)('takes a careful player ten to fourteen minutes at normal speed, and always ends: %s', (shape) => {
+  it.each(SHAPES)('takes a careful player ten to fourteen minutes at normal speed, and always ends: %s', (shape) => {
     const here = all().filter(({ state }) => state.quick.shape === shape);
     expect(mean(here.map(minutes))).toBeGreaterThan(10);
     expect(mean(here.map(minutes))).toBeLessThan(14);

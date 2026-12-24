@@ -4,8 +4,11 @@ import { DAY } from '../../src/game/content';
 import type { ContractId } from '../../src/game/contracts';
 import { deal, newProfile, type Profile } from '../../src/progress/profile';
 import { BALANCED, GUARDED, play } from '../balance/player';
+import { SENSIBLE, settle } from '../balance/settler';
 
 const KEY = 'fractured-alliance.profile.2';
+/** A day on which the scripted player has two rocks and a freighter. */
+const MAP_DAY = 45;
 const HEARD = ['hello', 'hauler', 'grow', 'picture', 'notice', 'guard', 'first', 'second'];
 
 /** A colony on a chosen day of a contract. */
@@ -95,4 +98,38 @@ test('plate', async ({ page }) => {
   await expect(page.getByTestId('onward')).toBeVisible({ timeout: 15_000 });
   await page.waitForTimeout(500);
   await snap(page, 'plate');
+});
+
+/** The third contract, once a freighter goes to and fro between two rocks. */
+function belt(day: number): Profile {
+  const profile: Profile = { ...newProfile(7), contract: '3a', path: ['1', '2'], flown: true, heard: ['3a-hello', '3a-scout', '3a-wave', '3a-found', '3a-settled', '3a-offer', '3a-late'] };
+  const run = deal(profile);
+  settle(run, SENSIBLE, Math.round((day - 1) * DAY));
+  run.rocks.forEach((rock) => { rock.alert = false; });
+  run.finds.open = null;
+  return { ...profile, run };
+}
+
+test('map', async ({ page }) => {
+  await carryOn(page, belt(MAP_DAY), false);
+  await page.getByRole('button', { name: 'Scan' }).tap();
+  await page.waitForTimeout(900);
+  await snap(page, 'map');
+});
+
+test('second', async ({ page }) => {
+  await carryOn(page, belt(MAP_DAY), false);
+  await page.getByRole('button', { name: 'Rock', exact: true }).tap();
+  await page.locator('.spacer button').first().tap();
+  await page.waitForTimeout(900);
+  await snap(page, 'second');
+});
+
+test('find', async ({ page }) => {
+  const profile = belt(MAP_DAY), rock = profile.run?.rocks[1]?.rock ?? 0;
+  if (profile.run !== null) profile.run.finds.open = { id: 'garden', rock };
+  await carryOn(page, profile, false);
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.waitForTimeout(700);
+  await snap(page, 'find');
 });

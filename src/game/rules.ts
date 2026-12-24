@@ -5,6 +5,7 @@
 import type { CaptainId } from '../story/captains';
 import type { Rival } from '../story/types';
 import type { Carry } from './carry';
+import type { ShapeId } from './shapes';
 import { BUILDINGS, HAULER, NOISY_HOUSING, RAID_WARNING_DAYS, REPAIR, SOLAR_POWER, START, SUPPLY } from './content';
 
 export const STANDARD = {
@@ -132,17 +133,15 @@ const CONDITIONS: Readonly<Record<ConditionId, Change>> = {
 
 export const CONDITION_IDS = Object.keys(CONDITIONS) as readonly ConditionId[];
 
-/** How the rocks of the open belt lie. When raids come there is in quick.ts. */
-export type ShapeId = 'ring' | 'clusters' | 'drift' | 'core' | 'wreck' | 'orbit';
-const SHAPES: Readonly<Record<ShapeId, Change>> = {
+/** What each shape changes in the open belt. When raids come there is in quick.ts. */
+const BELTS: Readonly<Record<ShapeId, Change>> = {
   ring: () => undefined,
   clusters: () => undefined,
   drift: (r) => { r.haulerEvery = 12; r.haulerStays = 5; },
   core: (r) => { r.moreOre = 3; },
-  wreck: (r) => { r.salvage += 2; },
+  wrecks: (r) => { r.salvage += 2; },
   orbit: (r) => { r.tideDays = 48; },
 };
-export const SHAPE_IDS = Object.keys(SHAPES) as readonly ShapeId[];
 /** The open belt's own: a quicker hauler, and crates aboard every raider. */
 const openBelt: Change = (r) => { r.haulerEvery = 10; r.haulerStays = 4; r.salvage += 5; };
 
@@ -174,7 +173,7 @@ export function rulesFor(setup: Setup): Rules {
   if (setup.friend === 'hollum') rules.leastHollum = 3;
   if (setup.friend === 'grund') rules.leastGrund = 3;
   if (setup.condition !== null) CONDITIONS[setup.condition](rules);
-  if (setup.shape !== null) { openBelt(rules); SHAPES[setup.shape](rules); }
+  if (setup.shape !== null) { openBelt(rules); BELTS[setup.shape](rules); }
   for (const id of setup.terms) TERMS[id](rules);
   return rules;
 }

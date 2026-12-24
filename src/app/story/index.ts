@@ -20,7 +20,7 @@ import { findCall } from './finds';
 import { peopleCall } from './people';
 import { quickCall } from './quick';
 
-export type { Call, Reply } from './call';
+export { isUseless, type Call, type Reply } from './call';
 
 export const SPEAKERS: Readonly<Record<Speaker, { readonly name: string; readonly from: string; readonly art: string | null }>> = {
   marlow: { name: 'Marlow', from: 'Helion head office', art: null },
@@ -44,10 +44,11 @@ function helloFrom(who: Speaker, { captain }: GameState, heard: readonly string[
 function contractCall(state: GameState, heard: readonly string[]): Call | null {
   const { opening, mid } = CONTRACT_STORY[state.contract], { when, deeds } = CONTRACT_CALLS[state.contract];
   const due = [...opening, ...mid].find(({ id }) => !heard.includes(id) && when[id]?.(state) === true);
-  return due === undefined ? null : helloFrom(due.who, state, heard) ?? toCall(due, deeds);
+  return due === undefined ? null : helloFrom(due.who, state, heard) ?? toCall(state, due, { deeds });
 }
 /** The contract's own calls come first. The others wait, and so must leave the state as they are answered. */
-export const nextCall = (state: GameState, heard: readonly string[]): Call | null => (state.mode === 'quick' ? quickCall(state) : contractCall(state, heard) ?? peopleCall(state) ?? findCall(state));
+export const nextCall = (state: GameState, heard: readonly string[], truth: TruthId): Call | null =>
+  (state.mode === 'quick' ? quickCall(state) : contractCall(state, heard) ?? peopleCall(state)) ?? findCall(state, truth);
 
 export function plateOf(contract: ContractId, truth: TruthId): Plate {
   const { plate } = CONTRACTS[contract];

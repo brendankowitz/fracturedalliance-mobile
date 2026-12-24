@@ -51,8 +51,6 @@
 .ask.late > div { background: linear-gradient(180deg, #e8a44a, #9a5a16); } .ask.full > div { background: linear-gradient(180deg, #7ff0b4, #2b9a66); }
 .goal.ask > span { display: flex; justify-content: center; align-items: center; gap: 9px; } .ask em { display: inline-flex; align-items: center; gap: 2px; font-style: normal; } .ask img { width: 19px; height: 19px; }
 
-/* A find, in place of a face */
-.scene { position: relative; border-radius: 7px; overflow: hidden; box-shadow: 0 0 0 2px #20242c, 0 0 0 3px rgba(255, 255, 255, .2); } .scene img { display: block; width: 100%; } .scene h2 { position: absolute; inset: auto 0 0; padding: 26px 12px 9px; background: linear-gradient(transparent, rgba(3, 4, 9, .9)); }
 .said { display: flex; flex-direction: column; gap: 5px; font-size: 14px; line-height: 1.35; }
 
 /* The menu: both sides are as tall, and long lists of blueprints scroll */
@@ -89,5 +87,5 @@
 
 @media (max-height: 700px) {
   .about { font-size: 13px; line-height: 1.22; } .fa .faces button { height: 58px; } .fa .option { min-height: 68px; font-size: 13px; } .option > img { height: 54px; }
-  .deck > .bottom .about { padding: 7px 10px; } .sheet:has(.switch) { gap: 9px; padding-top: 10px; padding-bottom: 10px; } .scene img { height: 150px; object-fit: cover; } .shelf { min-height: 300px; }
+  .deck > .bottom .about { padding: 7px 10px; } .sheet:has(.switch) { gap: 9px; padding-top: 10px; padding-bottom: 10px; } .shelf { min-height: 300px; }
 }

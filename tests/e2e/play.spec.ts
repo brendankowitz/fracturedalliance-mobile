@@ -108,7 +108,9 @@ test('winning brings up the plate, and then the next contract', async ({ page })
   await page.getByTestId('onward').tap();
   await page.locator('.option').first().tap();
   await page.getByTestId('keep').tap();
-  await page.getByTestId('land').tap();
+  // Anvil is flown to each new place.
+  await expect(page.getByTestId('flight')).toBeVisible();
+  await page.getByTestId('skip').tap();
   await expect(page.getByRole('dialog', { name: /Vex/ })).toBeVisible();
 });
 
@@ -123,7 +125,7 @@ test('giving up costs a licence, and the last one ends the charter', async ({ pa
   await expect(page.getByText('Your charter is over')).toBeVisible();
   await page.getByTestId('again').tap();
   await page.getByTestId('sign').tap();
-  await page.getByTestId('land').tap();
+  await page.getByTestId('skip').tap();
   await expect(page.getByTestId('credits')).toHaveText('1,000');
 });
 
@@ -215,7 +217,7 @@ async function faults(page: Page): Promise<string[]> {
   }));
 }
 /** The open belt is open, and a blueprint has been chosen. */
-const veteran = (): Profile => ({ ...newProfile(3), flown: true, heard: HEARD, contract: '2', path: ['1'], plates: [1, 2], findsSeen: ['garden'] });
+const veteran = (): Profile => ({ ...newProfile(3), flown: true, heard: HEARD, contract: '2', path: ['1'], plates: [1, 2], unlocks: ['find:garden'] });
 
 test('everything around a contract fits a small phone', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });

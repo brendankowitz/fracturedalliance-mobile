@@ -8,7 +8,6 @@ import { CaptainScreen } from './components/Captains';
 import { ChoiceScreen } from './components/ChoiceScreen';
 import { Play } from './components/Play';
 import { SettingsScreen } from './components/Settings';
-import { Transit } from './components/Transit';
 import { EndScreen, FlightOver, GraphicsLost, LostScreen, PlateScreen, Sideways, Title } from './components/Screens';
 
 /** Where on the picture a finger is. */
@@ -46,7 +45,6 @@ export function App({ game }: { readonly game: Game }): ReactElement {
       {screen === 'choice' && <ChoiceScreen game={game} />}
       {screen === 'captain' && <CaptainScreen game={game} />}
       {screen === 'blueprint' && <BlueprintScreen game={game} />}
-      {screen === 'transit' && <Transit game={game} />}
       {screen === 'belt' && <BeltLobby game={game} />}
       {screen === 'beltOver' && <BeltOver game={game} />}
       {screen === 'archive' && <ArchiveScreen game={game} />}

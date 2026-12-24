@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import { beltOfDay, codeOf, seedOf } from '@game/code';
 import { MISSES, setupOf } from '@game/quick';
-import type { ShapeId } from '@game/rules';
+import type { ShapeId } from '@game/shapes';
 import type { GameState } from '@game/state';
 import { urlOf } from '@render/pictures';
 import { CAPTAINS } from '../../story/captains';
@@ -17,7 +17,7 @@ function Chart({ shape }: { readonly shape: ShapeId }): ReactElement {
   return (
     <div className="chart" aria-hidden="true">
       {LAYOUTS[shape].map(([x, y, size], n) => (
-        <img key={`${x} ${y}`} src={urlOf(n === 0 ? 'map-anvil' : shape === 'core' && n === 1 ? 'map-core' : shape === 'wreck' && n % 3 === 1 ? 'map-wreck' : `map-rock-${(n % 6) + 1}`)} alt="" className={n === 0 ? 'ours' : ''}
+        <img key={`${x} ${y}`} src={urlOf(n === 0 ? 'map-anvil' : shape === 'core' && n === 1 ? 'map-core' : shape === 'wrecks' && n % 3 === 1 ? 'map-wreck' : `map-rock-${(n % 6) + 1}`)} alt="" className={n === 0 ? 'ours' : ''}
           style={{ left: `${x}%`, top: `${y}%`, width: `${size * 2.4}%` }} />
       ))}
     </div>

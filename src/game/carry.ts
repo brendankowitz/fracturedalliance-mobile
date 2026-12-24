@@ -13,6 +13,8 @@ export interface Carry {
   /** Craters made on Anvil, beyond those it always had. */
   readonly craters: readonly number[];
   readonly unlocks: readonly string[];
+  /** How many hints about the truth have been heard. */
+  readonly hints: number;
 }
 
 /** What a contract leaves behind, by asking each system for its part. */

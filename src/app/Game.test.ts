@@ -136,13 +136,18 @@ describe('a charter', () => {
     const [first] = blueprintsFor(game.profile);
     if (first === undefined) throw new Error('No blueprint was offered');
     game.pick(first, null);
-    expect(game.screen).toBe('transit');
+    expect(game.screen).toBe('flight');
     expect(store.saved.blueprints).toEqual([first]);
+    // Closed on the way, it is flown again. Once there it is not.
+    expect(playing(store.saved).game.screen).toBe('flight');
+    game.landed();
+    expect(playing(store.saved).game.screen).toBe('play');
   });
-  it('flies in again after a reload, because only the flight tells of the sky', () => {
-    const { store } = playing({ ...nearlyWon(), run: null });
-    expect(store.saved.run).toBeNull();
-    expect(playing(store.saved).game.screen).toBe('transit');
+  it('stays where it is after a loss', () => {
+    const { game } = playing(nearlyWon());
+    game.giveUp();
+    game.play();
+    expect(game.screen).toBe('play');
   });
   it('is not given up until another captain has signed', () => {
     const { game, store } = playing(nearlyWon()), { captain } = game.profile;

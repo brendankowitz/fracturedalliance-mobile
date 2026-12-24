@@ -3,7 +3,8 @@ import { ruleOf } from '@game/colony';
 import { BUILDINGS, DRILL } from '@game/content';
 import type { NavView } from '@game/contracts';
 import type { Gift } from '@game/quick';
-import type { BlueprintId, ConditionId, ShapeId } from '@game/rules';
+import type { BlueprintId, ConditionId } from '@game/rules';
+import type { ShapeId } from '@game/shapes';
 import type { GameState } from '@game/state';
 import type { CaptainId } from '../story/captains';
 
@@ -46,7 +47,7 @@ export const SHAPES: Readonly<Record<ShapeId, Told>> = {
   clusters: { name: 'Two clusters', line: 'Quiet, until somebody crosses the gap after hauler 6.' },
   drift: { name: 'The long drift', line: 'Haulers come every 12 days, and want more each time.' },
   core: { name: 'The core', line: 'Three more rich seams. Everybody wants them, in bigger raids.' },
-  wreck: { name: 'The wreck field', line: 'Raiders everywhere, and 2 more crates in each of them.' },
+  wrecks: { name: 'The wreck field', line: 'Raiders everywhere, and 2 more crates in each of them.' },
   orbit: { name: 'The slow orbit', line: 'Prices swing up and down, and back again every 48 days.' },
 };
 /** Where the rocks lie in the small picture of each shape, across and down from 0 to 100. The first is ours. */
@@ -55,7 +56,7 @@ export const LAYOUTS: Readonly<Record<ShapeId, readonly (readonly [x: number, y:
   clusters: [[22, 74, 9], [40, 88, 6], [14, 50, 6], [36, 58, 5], [78, 14, 7], [64, 30, 6], [88, 38, 6]],
   drift: [[12, 86, 9], [28, 72, 6], [40, 56, 7], [54, 46, 6], [66, 34, 6], [80, 24, 7], [92, 10, 5]],
   core: [[50, 92, 8], [50, 46, 19], [14, 70, 6], [12, 26, 6], [86, 22, 6], [88, 68, 6]],
-  wreck: [[50, 86, 8], [20, 80, 4], [34, 62, 4], [12, 48, 5], [30, 26, 4], [50, 40, 4], [56, 12, 5], [72, 30, 4], [88, 46, 5], [72, 62, 4], [86, 80, 4]],
+  wrecks: [[50, 86, 8], [20, 80, 4], [34, 62, 4], [12, 48, 5], [30, 26, 4], [50, 40, 4], [56, 12, 5], [72, 30, 4], [88, 46, 5], [72, 62, 4], [86, 80, 4]],
   orbit: [[50, 80, 9], [18, 62, 6], [26, 26, 6], [62, 16, 7], [88, 42, 6], [78, 72, 5]],
 };
 

@@ -2,6 +2,7 @@
 import type { Effect } from '../story/types';
 import { COMMAND_CELL, CRATERS, dealSite, touches, type Point } from './board';
 import { BUILDINGS, COMFORT, COMMAND, DAY, DRILL, HOUSING, ORES, REFINERY_REACH, RENT, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
+import { isRich } from './finds';
 import { createRng } from './rng';
 import { at, colonyAt, contractOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
 import type { Command, GameEvent, System } from './systems';
@@ -93,9 +94,12 @@ export function oreUnder(colony: Colony, cell: number): Ore | null {
   return seam === undefined || seam === null || seam === 'ice' ? null : seam;
 }
 
-/** Crates a day from one mine that is running. */
-export const digs = (state: GameState, colony: Colony, mine: Building, doubled = doubledMines(colony)): number =>
-  oreUnder(colony, mine.cell) === null ? 0 : (doubled.has(mine.id) ? 2 : 1) * (state.rules.richDays > 0 && colony.owner === 'us' ? 2 : 1) + (state.quick.deep.includes(mine.id) ? DRILL.crates : 0);
+/** Crates a day from one mine that is running: twice as many beside a refinery, in a rich vein, and while the rock is rich. */
+export function digs(state: GameState, colony: Colony, mine: Building, doubled = doubledMines(colony)): number {
+  if (oreUnder(colony, mine.cell) === null) return 0;
+  const { rules: { richDays }, quick: { deep } } = state, twice = (yes: boolean): number => (yes ? 2 : 1);
+  return twice(doubled.has(mine.id)) * twice(richDays > 0 && colony.owner === 'us') * twice(isRich(state, colony.rock)) + (deep.includes(mine.id) ? DRILL.crates : 0);
+}
 /** Crates a day from every mine now working. */
 export function digging(state: GameState, colony: Colony): number {
   if (colony.alert) return 0;

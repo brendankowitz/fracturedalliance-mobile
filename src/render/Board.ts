@@ -36,10 +36,10 @@ function place(sprite: Sprite, name: string): Sprite {
 /** Ships whose engines burn orange. */
 const WARM: readonly Turning[] = ['raider', 'gunship', 'odo', 'contempt'];
 /** What a raider looks like, by who sent it. */
-const RAIDERS: Readonly<Record<Side, Turning>> = { us: 'raider', kryll: 'raider', hollum: 'odo', grund: 'grund', helion: 'helion' };
+export const RAIDERS: Readonly<Record<Side, Turning>> = { us: 'raider', kryll: 'raider', hollum: 'odo', grund: 'grund', helion: 'helion' };
 const lookOf = ({ hull, side }: Ship): Turning => (hull === 'raider' ? RAIDERS[side] : hull);
 
-class Turned {
+export class Turned {
   readonly view = new Container();
   readonly shadow: Sprite;
   readonly #body: Sprite;
