@@ -14,7 +14,7 @@ function Side({ name, ships, most, blocks, tint }: { readonly name: string; read
   // Whoever is lost leaves a gap: it is measured against the most there has been.
   const [peak, setPeak] = useState(most), lit = Math.min(blocks, Math.ceil((strength(ships) / Math.max(1, peak)) * blocks));
   if (most > peak) setPeak(most);
-  return <div className={`side ${tint}`}><b>{name}</b><i role="img" aria-label={`${lit} of ${blocks}`}>{Array.from({ length: blocks }, (_, n) => <span key={n} className={n < lit ? 'lit' : ''} />)}</i></div>;
+  return <div className={`force ${tint}`}><b>{name}</b><i role="img" aria-label={`${lit} of ${blocks}`}>{Array.from({ length: blocks }, (_, n) => <span key={n} className={n < lit ? 'lit' : ''} />)}</i></div>;
 }
 
 export function BattlePanel({ session, colony }: { readonly session: Session; readonly colony: Colony }): ReactElement {

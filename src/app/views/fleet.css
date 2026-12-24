@@ -44,8 +44,8 @@
 .fleet .actions { gap: 8px; align-items: center; } .fleet .actions .go { min-height: 48px; }
 .battle { display: flex; flex-direction: column; gap: 9px; height: 124px; }
 .sides { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: center; padding: 6px 11px; text-shadow: none; }
-.side { min-width: 0; } .side b { display: block; font-size: 14px; white-space: nowrap; margin-bottom: 4px; }
-.side i { display: flex; gap: 3px; } .side span { flex: 1; height: 11px; border-radius: 2px; background: #20283a; } .side.green .lit { background: #54dd98; } .side.red .lit { background: #ff5a44; }
-.side.thirds span:nth-child(3n):not(:last-child) { margin-right: 5px; }
+.force { min-width: 0; } .force b { display: block; font-size: 14px; white-space: nowrap; margin-bottom: 4px; }
+.force i { display: flex; gap: 3px; } .force span { flex: 1; height: 11px; border-radius: 2px; background: #20283a; } .force.green .lit { background: #54dd98; } .force.red .lit { background: #ff5a44; }
+.force.thirds span:nth-child(3n):not(:last-child) { margin-right: 5px; }
 @media (max-height: 700px) { .dock { padding: 10px 10px 9px; gap: 1px; } .plate-name p { display: none; } .plate-name h2 { font-size: 15px; } }
-@media (prefers-reduced-motion: reduce) { .bubble, .boost { animation: none; } }
+.calm .bubble, .calm .boost { animation: none; }

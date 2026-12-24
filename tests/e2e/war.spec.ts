@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { BUILD_TICKS, type Kind } from '../../src/game/content';
 import { CONTRACTS, type ContractId } from '../../src/game/contracts';
+import { launch } from '../../src/game/raid';
 import { apply, step } from '../../src/game/step';
 import { newBuilding, type GameState } from '../../src/game/state';
 import { deal, newProfile } from '../../src/progress/profile';
@@ -51,6 +52,19 @@ test('the dock: drag a rack onto a new fighter, and build it with a second tap',
   expect(errors).toEqual([]);
 });
 
+test('a battle: both sides and what can be ordered are there, clear of the buttons below', async ({ page }) => {
+  const errors = await carryOn(page, '5a', (run) => { launch(run, run.rocks[0], { who: 'kryll', ships: 2, volleys: 3 }, []); });
+  await page.getByRole('button', { name: 'Fleet' }).tap();
+  const below = await page.locator('.nav').first().boundingBox();
+  for (const name of ['Withdraw', /^Fire racks/]) {
+    const box = await page.getByRole('button', { name }).boundingBox();
+    expect(box).not.toBeNull();
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(below?.y ?? 0);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  }
+  expect(errors).toEqual([]);
+});
+
 /** Six missiles in a silo, and hardly any great shield left. */
 function loaded(run: GameState): void {
   const [anvil] = run.rocks, free = (): number => Array.from({ length: 36 }, (_, cell) => cell).find((cell) => anvil.site.seams[cell] === null && !anvil.site.craters.includes(cell) && !anvil.buildings.some((b) => b.cell === cell)) ?? 0;
@@ -85,12 +99,11 @@ test('a barrage: a finger draws its line, also when it comes down on a button th
   await page.getByRole('button', { name: /^Missiles/ }).tap();
   const row = page.getByRole('button', { name: 'Row 2' });
   await row.focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByTestId('launch')).toBeEnabled();
-  const said = await page.getByTestId('launch').textContent(), { x, y } = await middle(page, 'nav.rocks button:nth-child(2)');
   await expect(row).toBeFocused();
-  // Short and off the rock, so it cannot do what the whole row does.
-  await drag(page, { x, y }, { x: x + 20, y: y + 5 });
-  await expect(page.getByTestId('launch')).not.toHaveText(said ?? '');
+  await expect(page.getByTestId('launch')).toBeDisabled();
+  const { x, y } = await middle(page, 'nav.rocks button:nth-child(2)');
+  // Far enough to leave the button, which is no tap on it.
+  await drag(page, { x, y }, { x: x + 90, y: y + 50 });
+  await expect(page.getByTestId('launch')).toBeEnabled();
   expect(errors).toEqual([]);
 });
