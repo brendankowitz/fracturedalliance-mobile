@@ -52,7 +52,8 @@ export type JourneyEvent = { readonly type: 'setOff' | 'arrived'; readonly journ
 const outline = shape<Journey>({
   id: count, kind: one(...KINDS), side: one('us', 'kryll', 'hollum', 'grund', 'helion'), from: orNull(count), to: count, left: count, due: count, load: isRecord,
 });
-export const journey: Check = (value) => outline(value) && loads()[(value as Journey).kind]((value as Journey).load);
+/** A function and not a constant, because the files that use it load before this one does. */
+export function journey(value: unknown): boolean { return outline(value) && loads()[(value as Journey).kind]((value as Journey).load); }
 
 export function sendOff(state: GameState, plan: Plan, events: GameEvent[]): Journey {
   // In a wreck field raiders come from anywhere, whoever sends them.

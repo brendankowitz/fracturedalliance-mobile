@@ -1,11 +1,12 @@
 /** The rock: picking a building and the ground for it, and looking after what stands there. */
 import { useEffect, useRef, type ReactElement } from 'react';
+import { loadedNow, silos, siloRoom } from '@game/barrage';
 import type { Point } from '@game/board';
 import { beltRock, homes } from '@game/belt';
 import { canBuild, costOf, costToBuild, daysLeft, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, oreUnder, ruleOf, supply } from '@game/colony';
 import { BUILDINGS, DAY, DRILL, ORE, type Kind } from '@game/content';
 import { canDeepen, drillCost } from '@game/quick';
-import { hasDeals } from '@game/relations';
+import { hasAgents } from '@game/relations';
 import { at, contractOf, finished, underAttack, type Building, type Colony, type GameState } from '@game/state';
 import type { Board } from '@render/Board';
 import { urlOf } from '@render/pictures';
@@ -44,6 +45,16 @@ function pick(session: Session, cell: number): boolean {
   }
   session.changed();
   return fine;
+}
+
+/** A tap on the sky, for a view with a panel of its own: one ship for everybody to go for, or over another rock one building. */
+export function tapSky(session: Session, board: Board, { x, y }: Point): CueName | null {
+  const { colony, rock } = session, what = board.tap(x, y, colony);
+  if (what.type === 'ship') { session.send({ type: 'focus', rock, ship: what.ship }); return 'tap'; }
+  const building = what.type === 'cell' && colony.owner !== 'us' ? at(colony, what.cell) : undefined;
+  if (building === undefined) return null;
+  session.send({ type: 'focus', rock, ship: building.id });
+  return 'tap';
 }
 
 /** What a tap does wherever the rock is in sight. Tapping the ground always leads back to the rock's own panel. */
@@ -98,6 +109,7 @@ function Standing({ session, building: b }: { readonly session: Session; readonl
             {sure !== 'drill' ? 'Deep drill' : drill === 0 ? 'Drill here?' : `Pay ${drill}?`}<small>{sure === 'drill' ? 'For good' : `${drill === 0 ? 'Free' : drill}, +${DRILL.crates} a day`}</small>
           </button>
         )}
+        {b.kind === 'silo' && b.on && <button type="button" className="go" onClick={() => { session.open('barrage'); }}>Missiles</button>}
         {b.hurt && <button type="button" className="go" disabled={state.credits < repairCost} onClick={() => { session.send({ type: 'repair', rock, cell: b.cell }); }}>Repair, {repairCost}</button>}
       </div>
     </section>
@@ -122,7 +134,7 @@ function Confirm({ session, kind, cell }: { readonly session: Session; readonly 
   );
 }
 
-/** What an agent has counted there. */
+/** What there is to count there. */
 function strengthOf({ buildings }: Colony, tick: number): string {
   const all = (kind: Kind): Building[] => buildings.filter((b) => b.kind === kind), turrets = all('turret'), shields = all('shield').length, asleep = Math.max(0, ...turrets.map(({ restUntil }) => restUntil - tick));
   return `${buildings.length} buildings, ${turrets.length} ${turrets.length === 1 ? 'turret' : 'turrets'}, ${shields === 0 ? 'no shield' : `${shields} ${shields === 1 ? 'shield' : 'shields'}`}.${asleep > 0 ? ` The turrets sleep for ${days(asleep)}.` : ''}`;
@@ -133,7 +145,7 @@ function Visit({ session }: { readonly session: Session }): ReactElement {
   return (
     <section className="detail" aria-label="Somebody else's rock">
       <img src={urlOf(spot?.look ?? 'map-rock-1')} alt="" />
-      <div className="words"><h2>{spot?.name ?? 'Not ours'}</h2><p>{hasDeals(session.state) ? strengthOf(session.colony, session.state.tick) : 'Not our rock. We may look, and they know that we are looking.'}</p></div>
+      <div className="words"><h2>{spot?.name ?? 'Not ours'}</h2><p>{hasAgents(session.state) ? strengthOf(session.colony, session.state.tick) : 'Not our rock. We may look, and they know that we are looking.'}</p></div>
       <div className="actions"><button type="button" className="go dim" onClick={() => { session.visit(0); }}>Home to Anvil</button><button type="button" className="go" onClick={() => { session.open('scan'); }}>Back to the map</button></div>
     </section>
   );
@@ -179,6 +191,12 @@ function swipe(session: Session, board: Board, { from, to, phase }: Drag): CueNa
   return 'tap';
 }
 
+/** What the contract cannot be won without comes first. */
+function tray(state: GameState): readonly Kind[] {
+  const { buildings, goal } = contractOf(state);
+  return goal.kind === 'barrage' ? ['silo', ...buildings.filter((kind) => kind !== 'silo')] : buildings;
+}
+
 function RockPanel({ session }: { readonly session: Session }): ReactElement {
   const { state, colony } = session, look = session.looks.board, standing = look.cell === null ? undefined : at(colony, look.cell);
   if (colony.owner !== 'us') return <Visit session={session} />;
@@ -186,7 +204,12 @@ function RockPanel({ session }: { readonly session: Session }): ReactElement {
   if (look.kind !== null && look.cell !== null) return <Confirm session={session} kind={look.kind} cell={look.cell} />;
   return (
     <div className="tray" role="group" aria-label="Buildings">
-      {contractOf(state).buildings.map((kind) => {
+      {silos(colony) > 0 && (
+        <button type="button" className="card" onClick={() => { session.open('barrage'); }}>
+          <img src={urlOf('icon-blast')} alt="" draggable={false} /><b>Missiles</b><span className="green">{loadedNow(state)} of {siloRoom(state)}</span>
+        </button>
+      )}
+      {tray(state).map((kind) => {
         const def = BUILDINGS[kind], without = lacking(state, colony, kind), wrong = look.cell !== null && !fits(state, colony, kind, look.cell);
         return (
           <button type="button" key={kind} className={`card ${look.kind === kind ? 'on' : ''} ${without !== null || wrong ? 'off' : ''}`} aria-pressed={look.kind === kind} onClick={() => { choose(session, kind); }}>

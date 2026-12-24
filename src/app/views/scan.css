@@ -17,6 +17,8 @@
 @media (max-height: 700px) { .found img { max-height: 25vh; } .call .speech { font-size: 15px; gap: 5px; } .sheet.call { gap: 10px; padding: 12px; } }
 /* Only for keys and screen readers: out of sight until one of its buttons has the focus. */
 .rocks { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 8px); display: flex; flex-wrap: wrap; gap: 6px; opacity: 0; pointer-events: none; }
-.rocks:focus-within { opacity: 1; pointer-events: auto; }
+.rocks:focus-within { opacity: 1; }
+/* A finger goes through them to the picture, where its line starts. Only a mouse can press one. */
+@media (hover: hover) and (pointer: fine) { .rocks:focus-within { pointer-events: auto; } }
 .fa .rocks button { min-height: 44px; padding: 0 12px; border-radius: 22px; font-size: 14px; color: #c6cfe4; background: rgba(9, 12, 19, .92); box-shadow: inset 0 0 0 1.5px #3c4966; }
 .fa .rocks button:focus-visible { outline: 2px solid #ffc46b; outline-offset: 2px; }

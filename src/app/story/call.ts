@@ -1,6 +1,7 @@
 /** A call as the game rings it: the words from src/story, with when it comes and what each reply does. */
 import { allSeen } from '@game/belt';
 import type { ContractId } from '@game/contracts';
+import { hasBerth } from '@game/fleet';
 import type { GameState } from '@game/state';
 import type { Command } from '@game/systems';
 import type { Call as Written, Deed, Effect, Speaker, TruthId } from '../../story/types';
@@ -49,8 +50,13 @@ const isCost = (effect: Effect): boolean => ('credits' in effect && effect.credi
 
 /** Ends a call in which every other answer has a price, or brings nothing, so that nobody is ever stuck in one. */
 const NOT_TODAY: Written['replies'][number] = { text: 'Not today', likely: 'Costs nothing, and brings nothing.' };
-/** Whether it only lights up rocks, when none are dark. */
-export const isUseless = (state: GameState, { then }: Reply): boolean => then.some((command) => command.type === 'effect' && 'scan' in command.effect) && allSeen(state);
+
+/** Why an answer could not bring what it says, in words for the player: rocks cannot light up when none are dark, and a ship needs a berth. Null when it can. */
+export function useless(state: GameState, reply: Reply): string | null {
+  const effects = reply.then.flatMap((command) => (command.type === 'effect' ? [command.effect] : []));
+  if (effects.some((effect) => 'scan' in effect) && allSeen(state)) return 'Every rock is lit already.';
+  return effects.some((effect) => 'ship' in effect) && !hasBerth(state) ? 'Every berth is taken.' : null;
+}
 
 interface Around {
   readonly deeds?: ContractCalls['deeds'];
@@ -68,5 +74,5 @@ export function toCall(state: GameState, { id, who, lines, replies }: Omit<Writt
     };
   };
   const all = replies.map(ready);
-  return { id, who, lines, rock, replies: all.some((reply) => reply.cost === undefined && !isUseless(state, reply)) ? all : [...all, ready(NOT_TODAY, -1)] };
+  return { id, who, lines, rock, replies: all.some((reply) => reply.cost === undefined && useless(state, reply) === null) ? all : [...all, ready(NOT_TODAY, -1)] };
 }

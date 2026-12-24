@@ -26,11 +26,18 @@ export interface HaulerClock {
   /** Ticks since the last one left. Only means something once one has. */
   readonly sinceLeft: number;
 }
+/** Ticks since it was last due at the dock. */
+const sinceDue = (state: GameState): number => (state.tick - (HAULER.first - 1) * DAY) % (state.rules.haulerEvery * DAY);
 export function hauler(state: GameState): HaulerClock {
   const every = state.rules.haulerEvery * DAY, stays = state.rules.haulerStays * DAY, t = state.tick - (HAULER.first - 1) * DAY;
   if (t < 0) return { docked: false, ticks: -t, sinceLeft: Infinity };
-  const k = t % every;
-  return k < stays ? { docked: true, ticks: k, sinceLeft: Infinity } : { docked: false, ticks: every - k, sinceLeft: k - stays };
+  const k = sinceDue(state), start = state.tick - k, { away } = state.fleet, usual = k < stays ? { docked: true, ticks: k, sinceLeft: Infinity } : { docked: false, ticks: every - k, sinceLeft: k - stays };
+  if (away === null || away.from >= start + stays) return usual;
+  // It keeps out of a battle. If one starts while it is on its way in, it goes straight out again.
+  const from = Math.max(away.from, start), back = away.back ?? Infinity;
+  if (state.tick < from) return { docked: false, ticks: from - state.tick, sinceLeft: Infinity };
+  if (state.tick >= back) return back <= start || k >= stays ? usual : { ...usual, ticks: state.tick - back };
+  return { docked: false, ticks: back < start + stays ? back - state.tick : every - k, sinceLeft: state.tick - from };
 }
 /** Whether crates can be loaded from this rock now. */
 export const canLoad = (state: GameState, colony: Colony): boolean => colony === state.rocks[0] && hauler(state).docked;
@@ -53,17 +60,22 @@ export const canBuy = (state: GameState, colony: Colony, ore: Ore, crates: numbe
 
 export const canBorrow = (state: GameState): boolean => !state.loan.taken && state.credits < LOAN.below;
 
+/** Counts one crate as shipped. False when somebody else has a claim on it, and it pays nothing: Marlow, for the loan, on whatever goes to head office, or a debtor's own creditors, on every so many crates. */
+export function shipOne(state: GameState, ore: Ore, toHauler: boolean): boolean {
+  const { unpaidEvery } = state.rules, owed = toHauler && state.loan.owed > 0;
+  if (owed) state.loan.owed -= 1;
+  state.shipped += 1;
+  state.shippedOf[ore] += 1;
+  return !owed && !(unpaidEvery > 0 && state.shipped % unpaidEvery === 0);
+}
+
 function sell(state: GameState, colony: Colony, ore: Ore, crates: number, events: GameEvent[]): void {
-  const { unpaidEvery } = state.rules, toHauler = buyer(state, colony) === 'hauler';
+  const toHauler = buyer(state, colony) === 'hauler';
   for (let n = Math.min(crates, colony.stores[ore]); n > 0; n -= 1) {
-    const owed = toHauler && state.loan.owed > 0, unpaid = owed || (unpaidEvery > 0 && (state.shipped + 1) % unpaidEvery === 0);
-    const credits = unpaid ? 0 : paidHere(state, colony, ore);
-    if (owed) state.loan.owed -= 1;
-    if (!unpaid) state.prices[ore].level *= SALE_DROP;
+    const price = paidHere(state, colony, ore), paid = shipOne(state, ore, toHauler), credits = paid ? price : 0;
+    if (paid) state.prices[ore].level *= SALE_DROP;
     colony.stores[ore] -= 1;
     state.credits += credits;
-    state.shipped += 1;
-    state.shippedOf[ore] += 1;
     events.push({ type: 'sold', rock: colony.rock, ore, credits });
   }
 }
@@ -122,7 +134,9 @@ function step(state: GameState, events: GameEvent[]): void {
   const clock = hauler(state), [anvil] = state.rocks, s = supply(state, anvil), { rock } = anvil;
   if (clock.docked && clock.ticks === 0) {
     events.push({ type: 'docked' });
-    const people = Math.min(state.rules.seats, Math.max(0, roomIn(s) - anvil.people));
+    // Everybody got off the first time, if it is only back from waiting out a battle.
+    const { away } = state.fleet, again = away !== null && away.back === state.tick && away.from > state.tick - sinceDue(state);
+    const people = again ? 0 : Math.min(state.rules.seats, Math.max(0, roomIn(s) - anvil.people));
     if (people > 0) { anvil.people += people; events.push({ type: 'movedIn', rock, people }); }
   } else if (!clock.docked && clock.sinceLeft === 0) {
     events.push({ type: 'undocked' });

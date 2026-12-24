@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { ORE } from '@game/content';
 import { orderOf } from '@game/orders';
 import {
-  AGENTS, agentDays, agentOut, atPeace, canDeal, canGift, giftFor, canSend, canSign, canVisit, CAUGHT_TRUST, DEALS, dealWith, firstCall, GIFT, hasDeals, homeOf, isBroken, isRaiding, isUseful, MOST_TRUST,
+  AGENTS, agentDays, agentOut, atPeace, canDeal, canGift, giftFor, canSend, canSign, canVisit, CAUGHT_TRUST, DEALS, dealWith, firstCall, GIFT, hasAgents, hasDeals, homeOf, isBroken, isRaiding, MOST_TRUST, pointless,
   RIVALS, scapegoat, SLEEP_DAYS, TRUCE, TRUCE_TRUST, truceLeft, type Task,
 } from '@game/relations';
 import type { GameState, Rival } from '@game/state';
@@ -17,10 +17,20 @@ import { days } from '../tells/words';
 import { PEOPLE } from '../../story/people';
 import { LoadOrder, OrderBar, OrdersPanel } from './OrdersPanel';
 
+/** Letters that fit under a name in the list of three, on any phone. */
+const ROOM = 60;
 const personOf = (who: Rival): { readonly name: string; readonly from: string } => SPEAKERS[PEOPLE[who].speaker];
 
 function Face({ state, who, close = false }: { readonly state: GameState; readonly who: Rival; readonly close?: boolean }): ReactElement {
   return <Portrait who={who} close={close} odd={state.relations.breaking[who] !== null} sour={state.relations.trust[who] === 0} />;
+}
+
+/** As many whole sentences as there is room for beside two others. All of it is there once they are opened. */
+function brief(said: string): string {
+  const [first = '', ...rest] = said.match(/[^.?!]+[.?!]+/g) ?? [said];
+  let all = first;
+  for (const next of rest) { if ((all + next).length > ROOM) break; all += next; }
+  return all;
 }
 
 /** The one thing about them that matters most now. */
@@ -31,7 +41,7 @@ function matter(state: GameState, who: Rival): string {
   if (call !== undefined) return 'Calling you now.';
   if (order !== undefined) return `${order.crates} ${ORE[order.ore].name.toLowerCase()} for ${order.pay} cr`;
   if (left !== null) return `Truce holds for ${days(left)}.`;
-  return quote(state, who);
+  return brief(quote(state, who));
 }
 
 function Card({ session, who, open }: { readonly session: Session; readonly who: Rival; readonly open: () => void }): ReactElement {
@@ -71,7 +81,6 @@ function offers(session: Session, who: Rival, openAgent: () => void): readonly O
     name: left !== null ? 'Truce signed' : 'Sign a truce', able: canSign(state, who), go: () => { session.send({ type: 'truce', who }); },
     line: left !== null ? `${days(left)} left` : trust < TRUCE_TRUST ? `Needs trust ${TRUCE_TRUST}` : isRaiding(state, who) ? 'After their raid' : `Holds for ${TRUCE.days} days`, sure: 'Sign it?', result: 'Break it and lose all trust',
   };
-  if (!hasDeals(state)) return [gift, truce];
   const terms = DEALS[who], deal = dealWith(state, who), away = agentOut(state), home = homeOf(state, who);
   const wants = 'crates' in terms ? `${terms.crates} ${ORE[terms.ore].name.toLowerCase()} a hauler` : `Water for ${terms.spare}, to spare`;
   const standing: Offer = {
@@ -81,9 +90,9 @@ function offers(session: Session, who: Rival, openAgent: () => void): readonly O
   };
   const agent: Offer = {
     name: 'Send an agent', able: home !== undefined, go: openAgent,
-    line: home === undefined ? 'Not on our map' : away !== undefined ? `Ours is out, ${days(away.due - state.tick)}` : relations.known.includes(who) ? 'Or see their rock' : `From ${AGENTS.look.cost} cr`,
+    line: home === undefined ? 'Not on our map' : away !== undefined ? `Ours is out, ${days(away.due - state.tick)}` : canVisit(state, who) ? 'Or see their rock' : `From ${AGENTS.look.cost} cr`,
   };
-  return [gift, truce, standing, agent];
+  return [gift, truce, ...(hasDeals(state) ? [standing] : []), ...(hasAgents(state) ? [agent] : [])];
 }
 
 function Offers({ session, who, openAgent }: { readonly session: Session; readonly who: Rival; readonly openAgent: () => void }): ReactElement {
@@ -101,7 +110,8 @@ function Offers({ session, who, openAgent }: { readonly session: Session; readon
 
 const TASKS: readonly Task[] = ['look', 'meddle', 'frame'];
 function promise(state: GameState, who: Rival, task: Task): string {
-  if (!isUseful(state, task)) return 'Once we can strike back.';
+  const why = pointless(state, who, task);
+  if (why !== null) return { unarmed: 'Once we can strike back.', seen: 'We can see the Annex already.', unminded: 'Nobody minds what we do to the Annex.' }[why];
   if (task === 'look') return 'Shows every building they have.';
   return task === 'meddle' ? `Their turrets sleep for ${SLEEP_DAYS} days.` : `${atStart(SHORT[scapegoat(state, who)])} is blamed for our next attack.`;
 }

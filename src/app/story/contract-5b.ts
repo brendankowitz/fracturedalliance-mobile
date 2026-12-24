@@ -1,4 +1,16 @@
+import { atPeace } from '@game/relations';
+import { dayOf } from '@game/state';
 import type { ContractCalls } from './call';
 
-/** Answering fire. Not built yet: its calls are written in src/story/contracts.ts, and each needs its `when` here. */
-export const contract5b: ContractCalls = { when: {} };
+export const contract5b: ContractCalls = {
+  when: {
+    '5b-hello': () => true,
+    '5b-silo': () => true,
+    '5b-truce': (s) => dayOf(s) >= 3 && atPeace(s, 'kryll'),
+    // Sent, and no longer on the way or in the air.
+    '5b-first': (s) => s.barrage.sent > 0 && !s.barrage.salvos.some(({ side }) => side !== 'us'),
+    '5b-decoy': (s) => s.barrage.spoiled,
+    '5b-elder': (s) => dayOf(s) >= 60,
+    '5b-close': (s) => s.barrage.best === 4 || s.barrage.best === 5,
+  },
+};

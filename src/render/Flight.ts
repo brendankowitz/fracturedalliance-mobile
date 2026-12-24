@@ -4,10 +4,11 @@ import { cellOf, ground } from '@game/board';
 import { inPicture } from '@game/raid';
 import type { ConditionId } from '@game/rules';
 import { sizeOf, type Art, type Turning } from './art';
-import { Turned } from './Board';
+import { Lights } from './Lights';
 import { motion } from './motion';
 import { along, type Pose } from './paths';
 import { skyOf } from './pictures';
+import { Turned } from './Turned';
 
 export interface Passer { readonly ship: Turning; readonly many: number }
 /** What makes one flight differ from another. Times are in seconds after the start. */
@@ -46,6 +47,7 @@ export class Flight {
   /** The far half of each hoop goes behind the rock and the near half in front, so the rock flies through it. */
   readonly #gates: { readonly far: Graphics; readonly near: Graphics }[];
   readonly #passers: readonly Turned[];
+  readonly #flames: Lights;
   /** Behind each ship that goes by. */
   readonly #trails = new Graphics();
   readonly #way: Way;
@@ -85,9 +87,10 @@ export class Flight {
     this.#rock.addChild(this.#still('command'));
     this.#rock.scale.set(ROCK);
     const { passer } = way;
+    this.#flames = new Lights(art.glow);
     this.#passers = passer === null ? [] : Array.from({ length: passer.many }, () => new Turned(art, passer.ship, 0.8));
     for (const { view } of this.#passers) view.visible = false;
-    this.#world.addChild(this.#streaks, ...this.#drift.map((d) => d.view), this.#trails, ...this.#passers.map((p) => p.view), ...this.#gates.map((g) => g.far), this.#rock, ...this.#gates.map((g) => g.near));
+    this.#world.addChild(this.#streaks, ...this.#drift.map((d) => d.view), this.#trails, this.#flames.view, ...this.#passers.map((p) => p.view), ...this.#gates.map((g) => g.far), this.#rock, ...this.#gates.map((g) => g.near));
     this.#view.addChild(this.#sky, this.#world);
     app.stage.addChild(this.#view);
     this.resize();
@@ -159,19 +162,22 @@ export class Flight {
   #goBy(): void {
     const { passer } = this.#way;
     this.#trails.clear();
-    if (passer === null) return;
+    this.#flames.begin();
+    if (passer === null) { this.#flames.end(); return; }
     const { at, side } = passer, pose = (p: number): Pose => along({ x: side * -290, y: -70 }, { x: side * -120, y: -190 }, { x: side * 40, y: -300 }, { x: side * 310, y: -390 }, p);
     this.#passers.forEach((ship, n) => {
       const p = (this.#age - at - n * BEHIND) / PASSING;
       ship.view.visible = p > 0 && p < 1;
       if (!ship.view.visible) return;
       const { x, y, heading, thrust } = pose(p);
-      ship.pose(x, y, heading, thrust);
+      ship.pose(x, y, heading);
+      ship.burn(this.#flames, thrust, motion.calm ? 0 : Math.random() * 0.25);
       for (let k = 1; k <= TRAIL; k += 1) {
         const was = pose(p - k * 0.014), left = 1 - k / TRAIL;
         if (p > k * 0.014) this.#trails.circle(was.x, was.y, 0.8 + left * 2.2).fill({ color: 0xffd9a0, alpha: left * 0.45 });
       }
     });
+    this.#flames.end();
   }
   /** What became of each hoop once the rock reached it: 0 is flown through, -1 and 1 are knocked away to that side. */
   readonly #hit: (number | undefined)[] = [];
