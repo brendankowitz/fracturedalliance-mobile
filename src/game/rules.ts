@@ -75,6 +75,11 @@ export const STANDARD = {
   /** Whether we may throw burners. */
   burners: true,
 
+  /** How fast Anvil flies, as a share of the usual. */
+  engineSpeed: 1,
+  /** One free engine, which burns no ember. */
+  freeEngine: false,
+
   // What rivals think of us when a charter starts
   trustKryll: 1,
   trustHollum: 2,
@@ -87,9 +92,6 @@ export const STANDARD = {
   deadline: 1,
 
   // Nothing reads these yet. Each is for the system that will need it.
-  engineSpeed: 1,
-  /** One free engine, which burns no ember. */
-  freeEngine: false,
   scannedRocks: 0,
   minefield: false,
   noPausing: false,

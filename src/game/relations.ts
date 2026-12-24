@@ -121,6 +121,8 @@ export type RelationsEvent =
   /** We broke it, they did, or it ran out. */
   | { readonly type: 'truceBroken' | 'truceEnded' | 'truceOver'; readonly who: Rival }
   | { readonly type: 'calling' | 'truceSigned' | 'dealSigned' | 'dealKept' | 'dealMissed' | 'dealEnded' | 'help'; readonly who: Rival }
+  /** Nobody is left to answer for: calls, orders and deals that were open are closed. */
+  | { readonly type: 'letGo'; readonly who: Rival }
   | { readonly type: 'agentDone'; readonly who: Rival; readonly task: Task; readonly caught: boolean };
 
 /** What an agent on the way carries, and the check for it in a save. */
@@ -156,7 +158,7 @@ export function truceLeft(state: GameState, who: Rival): number | null {
 }
 
 /** Whether somebody else is blamed for what we are doing to them now. */
-const isBlamed = ({ relations: { blame }, tick }: GameState, who: Rival): boolean => blame !== null && blame.who === who && blame.until !== null && tick <= blame.until;
+export const isBlamed = ({ relations: { blame }, tick }: GameState, who: Rival): boolean => blame !== null && blame.who === who && blame.until !== null && tick <= blame.until;
 
 /** Whether an attack on them would be held against somebody else. */
 export const isFramed = ({ relations: { blame }, tick }: GameState, who: Rival): boolean => blame !== null && blame.who === who && (blame.until === null || tick <= blame.until);
@@ -434,7 +436,7 @@ function see({ relations }: GameState, who: Rival): void { if (!relations.known.
 function agentArrives(state: GameState, to: number, task: Task, events: GameEvent[]): void {
   const colony = colonyAt(state, to), { relations } = state;
   if (colony === undefined || colony.owner === 'us') return;
-  const who = colony.owner, rng = createRng(state.rng), caught = rng.next() * AGENTS[task].caught < 1;
+  const who = colony.owner, rng = createRng(state.rng), caught = rng.next() * AGENTS[task].caught < 1 && !isBroken(state, who);
   state.rng = rng.state;
   if (caught) {
     ring(state, who, 'agentCaught', events);
@@ -443,6 +445,21 @@ function agentArrives(state: GameState, to: number, task: Task, events: GameEven
   else if (task === 'frame') relations.blame = { who, on: scapegoat(state, who), until: null };
   else for (const b of colony.buildings) if (b.kind === 'turret') b.restUntil = state.tick + SLEEP_DAYS * DAY;
   events.push({ type: 'agentDone', who, task, caught });
+}
+
+/** Their command is gone, so they ask for nothing any more, and nothing that was open costs trust. What had been sent for an order is paid for. */
+export function silence(state: GameState, who: Rival, events: GameEvent[]): void {
+  const { relations, orders } = state, open = (thing: { readonly who: Rival }): boolean => thing.who === who;
+  if (relations.calls.some(open) || relations.deals.some(open) || orders.open.some(open)) events.push({ type: 'letGo', who });
+  for (const { sent, unpaid, ore } of orders.open.filter(open)) state.credits += (sent - unpaid) * priceOf(state, ore);
+  orders.open = orders.open.filter((order) => !open(order));
+  relations.calls = relations.calls.filter((call) => !open(call));
+  relations.deals = relations.deals.filter((deal) => !open(deal));
+  relations.offered = relations.offered.filter((other) => other !== who);
+  relations.truce[who] = relations.breaking[who] = null;
+  if (contractOf(state).demands?.who === who) relations.demands.due = null;
+  if (who === 'grund') relations.owed = 0;
+  speak(state, who, 'defeated');
 }
 
 /** Something of theirs has been hit by us. The Grund count every hit, and each one destroyed is a grudge. */
@@ -535,10 +552,7 @@ function step(state: GameState, events: GameEvent[]): void {
     if ('rock' in event && event.rock === state.barrage.annex) continue;
     if (event.type === 'fallen' && event.owner !== 'us' && !relations.broken.includes(event.owner)) {
       relations.broken.push(event.owner);
-      relations.calls = relations.calls.filter(({ who }) => who !== event.owner);
-      relations.deals = relations.deals.filter(({ who }) => who !== event.owner);
-      relations.truce[event.owner] = relations.breaking[event.owner] = null;
-      speak(state, event.owner, 'defeated');
+      silence(state, event.owner, events);
     } else if (event.type === 'hit' || event.type === 'destroyed') {
       const owner = colonyAt(state, event.rock)?.owner;
       if (owner !== undefined && owner !== 'us') suffer(state, owner, event.type === 'destroyed', events);

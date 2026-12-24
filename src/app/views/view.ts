@@ -28,6 +28,8 @@ export interface View<Name extends SceneName = SceneName> {
   readonly scene: Name;
   /** Whether its panel may cover more of the scene than the usual one. */
   readonly tall?: boolean;
+  /** Stands in for the usual top of the screen. A view with one has no buttons to other views either. */
+  readonly Top?: (props: { readonly session: Session }) => ReactElement | null;
   readonly Panel: (props: { readonly session: Session }) => ReactElement | null;
   /** Buttons that lie over the picture itself. */
   readonly Over?: (props: { readonly session: Session }) => ReactElement | null;

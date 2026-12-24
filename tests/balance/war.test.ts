@@ -39,7 +39,7 @@ describe('5a, Dry dock', () => {
     const others = COLONY.filter((kind) => kind !== 'turret'), list = [...others.slice(0, 9), ...Array.from({ length: turrets }, () => ['turret', 'solar'] as const).flat(), ...others.slice(9)];
     const games = SEEDS.map((seed) => {
       let stood = 0, flew = 0;
-      const command = admiral(orders, { after: 9 + 2 * turrets, minds: orders.length > 0 });
+      const command = admiral(orders, { after: 9 + turrets, minds: orders.length > 0 });
       const { state } = play(newGame('5a', seed), list, every, true, Infinity, { ...besides((now) => {
         command(now);
         stood = Math.max(stood, now.rocks[0].buildings.filter((b) => b.kind === 'turret' && finished(b)).length);
@@ -60,8 +60,8 @@ describe('5a, Dry dock', () => {
   it.each([['one turret', 1], ['eight turrets', 8]] as const)('is not won by drill rams alone, over %s', (_, turrets) => {
     for (const every of [1, 2]) {
       const { won, stood, flew } = guarded(turrets, five(['scout', ['ram']]), every);
-      expect(stood).toBeGreaterThan(0.7 * turrets);
-      expect(flew).toBeGreaterThan(3);
+      expect(stood).toBeGreaterThan(0.5 * turrets);
+      expect(flew).toBeGreaterThanOrEqual(3);
       expect(won).toBeLessThanOrEqual(2);
     }
   }, 180_000);

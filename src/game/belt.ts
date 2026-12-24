@@ -50,6 +50,8 @@ export interface BeltRock extends Point {
   find: boolean;
   /** Credits in scrap for the first scout to come by. */
   salvage: number;
+  /** Whether somebody has flown a rock into it, and left it in pieces. */
+  broken: boolean;
 }
 
 export interface BeltState {
@@ -105,10 +107,14 @@ export const SETTLERS = { speed: 8, people: 4, kit: 400, stay: 2 } as const;
 export const TOLL = 15;
 /** How many times that when he does not trust us at all. He never shuts the way, or the rock behind it could not be reached. */
 const GRUDGE = 3;
+/** How close to the edge of the map Anvil may lie. */
+const EDGE = 7;
 /** How close to the middle of a minefield is too close. */
 const MINEFIELD = 7;
 
 export const beltRock = (state: GameState, id: number): BeltRock | undefined => state.belt.map.find((rock) => rock.id === id);
+/** Whether a rock has been broken in four. Its ground is still there, but nobody on it. */
+export const inPieces = (state: GameState, id: number): boolean => beltRock(state, id)?.broken === true;
 /** How many days it takes from one rock to another, at so many steps of the map a day. */
 export function daysTo(state: GameState, from: number, to: number, speed: number): number {
   const a = beltRock(state, from), b = beltRock(state, to);
@@ -145,11 +151,11 @@ export function minesBetween(state: GameState, from: number, to: number): Point[
 export const mineRisk = (state: GameState, from: number, to: number, cost: string): string | null =>
   state.belt.mines.length === 0 ? null : state.belt.shape === 'orbit' ? 'There may be mines on the way' : minesBetween(state, from, to).length > 0 ? `Mines on the way: ${cost}` : null;
 
-/** The rock in the middle of a long drift, when it is somebody's and lies between these two. */
+/** The rock in the middle of a long drift, when it is somebody's and lies between these two. It stays the same one when Anvil moves. */
 function gate(state: GameState, from: number, to: number): BeltRock | null {
   const { shape: kind, map } = state.belt, a = beltRock(state, from), b = beltRock(state, to);
   if (kind !== 'drift' || a === undefined || b === undefined) return null;
-  const middle = [...map].sort((one, other) => one.y - other.y)[Math.floor(map.length / 2)];
+  const middle = map.filter(({ id }) => id !== 0).sort((one, other) => one.y - other.y)[Math.floor(map.length / 2)];
   return middle === undefined || middle.owner === null || (middle.y - a.y) * (middle.y - b.y) >= 0 ? null : middle;
 }
 
@@ -339,15 +345,23 @@ function leave(state: GameState, events: GameEvent[]): void {
   }
 }
 
-/** On a slow orbit every rock goes round the middle, and the inner ones overtake the outer ones. */
-function drift({ belt: { shape: kind, map } }: GameState): void {
-  if (kind !== 'orbit') return;
-  const outer = ORBITS[2].across;
-  for (const rock of map) {
-    const x = rock.x - 50, y = (rock.y - 66) / TALL, turn = (0.016 * outer) / Math.max(1, distance({ x, y }, { x: 0, y: 0 })) / DAY, c = cos(turn), s = sin(turn);
-    rock.x = 50 + x * c - y * s;
-    rock.y = 66 + (x * s + y * c) * TALL;
-  }
+/** How far out a place is on a slow orbit, as the map is wide. */
+const outOf = ({ x, y }: Point): number => distance({ x: x - 50, y: (y - 66) / TALL }, { x: 0, y: 0 });
+/** Where something that lies still will be in so many ticks. On a slow orbit everything goes round the middle, and the inner rocks overtake the outer ones. */
+export function drifted({ belt: { shape: kind } }: GameState, place: Point, ticks = 1): Point {
+  if (kind !== 'orbit') return place;
+  const x = place.x - 50, y = (place.y - 66) / TALL, turn = (((0.016 * ORBITS[2].across) / Math.max(1, outOf(place))) / DAY) * ticks, c = cos(turn), s = sin(turn);
+  return { x: 50 + x * c - y * s, y: 66 + (x * s + y * c) * TALL };
+}
+/** The nearest place to this one where Anvil can lie for good. On a slow orbit it must not be carried off the map later. */
+export function inside({ belt: { shape: kind } }: GameState, { x, y }: Point): Point {
+  const out = outOf({ x, y }), p = out <= ORBITS[2].across ? 1 : ORBITS[2].across / out;
+  return kind === 'orbit' ? { x: 50 + (x - 50) * p, y: 66 + (y - 66) * p } : { x: Math.max(EDGE, Math.min(100 - EDGE, x)), y: Math.max(EDGE, Math.min(140 - EDGE, y)) };
+}
+function drift(state: GameState): void {
+  if (state.belt.shape !== 'orbit') return;
+  // Whoever burns engines goes their own way.
+  for (const rock of state.belt.map) if (rock.id !== 0 || state.burn.flight === null) Object.assign(rock, drifted(state, rock));
 }
 
 /** For whoever has never had a second rock: head office will lend one, if the contract says so. */
@@ -378,7 +392,7 @@ function hide(state: GameState): void {
 
 const place = { x: number, y: number };
 const rock = shape<BeltRock>({
-  ...place, id: count, name: text, look: one(...LOOKS), owner: one(null, 'us', 'kryll', 'hollum', 'grund'), seen: flag, rich: list(one(...ORES)), ice: flag, find: flag, salvage: count,
+  ...place, id: count, name: text, look: one(...LOOKS), owner: one(null, 'us', 'kryll', 'hollum', 'grund'), seen: flag, rich: list(one(...ORES)), ice: flag, find: flag, salvage: count, broken: flag,
 });
 
 export const belt: System = {
@@ -388,7 +402,7 @@ export const belt: System = {
     whole: (value) => shape<BeltState>({
       shape: one(null, ...SHAPES), map: list(rock), journeys: list(journey), reached: list(text), mines: list(shape<Point>(place)), routes: list(route), ambush: orNull(ambush), seeker: orNull(seeker), lends: orNull(count),
     })(value),
-    entries: { map: { seen: false, rich: [], ice: false, find: false, salvage: 0 }, journeys: {}, routes: { lent: false, sold: false, aboard: null } },
+    entries: { map: { seen: false, rich: [], ice: false, find: false, salvage: 0, broken: false }, journeys: {}, routes: { lent: false, sold: false, aboard: null } },
   },
   start(state) {
     const plan = contractOf(state).belt, { rules } = state;

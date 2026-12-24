@@ -277,10 +277,10 @@ def debtor():
 
 LIGHT = {'racer': '#ff8a3a', 'union': '#ffb03a', 'smuggler': '#9a4aff', 'botanist': '#5fd06a', 'cartographer': '#3fa0ff', 'debtor': '#ff6a5a'}
 def setup(name):
-    who, _, what = name.removeprefix('captain-').partition('@'); pose(who, what)
+    who, _, what = name.partition('@'); pose(who, what)
     if what == 'sprout': botanist(True)
     else: globals()[who]()
-    w, h, ox, oy, px, scale = frame(who) if what else (256, 256, 128, 114, 61, 2); stage(w, h, ox, oy, elev=math.radians(5), azim=0, samples=int(os.environ.get('SPP', 160)), scale=scale, ground=False, px=px, sun=2.6, exposure=.3)
-    if what: layer(who, what)
+    w, h, ox, oy, px, scale = frame(who); stage(w, h, ox, oy, elev=math.radians(5), azim=0, samples=int(os.environ.get('SPP', 160)), scale=scale, ground=False, px=px, sun=2.6, exposure=.3)
+    layer(who, what)
     for p, col, e, z in (((-3, 3.4, 2.2), LIGHT[who], 420, 1.6), ((-3, -3.4, .5), '#3a7aff', 160, 1.6), ((5, -3.5, 3), '#ffe2bd', 190, 2.0)):
         l = bpy.data.lights.new('a', 'AREA'); l.energy = e; l.color = _hex(col)[:3]; l.size = z; o = bpy.data.objects.new('a', l); bpy.context.collection.objects.link(o); o.location = p; o.rotation_euler = (-Vector(p)).to_track_quat('-Z', 'Y').to_euler()

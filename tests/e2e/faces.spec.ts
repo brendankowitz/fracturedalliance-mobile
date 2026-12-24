@@ -7,7 +7,8 @@ const KEY = 'fractured-alliance.profile.2';
 async function captains(page: Page, size: { readonly width: number; readonly height: number }, calm = false): Promise<void> {
   const fresh = newProfile(3), profile = { ...fresh, contract: '2', path: ['1'], captain: 'union', settings: { ...fresh.settings, calm } };
   await page.setViewportSize(size);
-  await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } });
+  // Only Chromium can be told where the clock is.
+  if (page.context().browser()?.browserType().name() === 'chromium') await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } });
   await page.addInitScript(([key, save]) => { localStorage.setItem(key, save); }, [KEY, JSON.stringify(profile)] as const);
   await page.goto('/');
   await page.getByRole('button', { name: 'Charter' }).tap();
@@ -29,18 +30,35 @@ for (const size of [{ width: 390, height: 844 }, { width: 393, height: 852 }, { 
   });
 }
 
-test('captains are alive, and only the picked one shows a trait', async ({ page }) => {
-  const moving = (): Promise<number> => page.locator('.deck').evaluate((deck) => deck.getAnimations({ subtree: true }).filter((move) => (move.effect as KeyframeEffect).target?.closest('.figure') !== null).length);
+/** Counts how often the pieces that this names change, until others are watched. */
+const watch = (page: Page, pieces: string): Promise<void> => page.evaluate((names) => {
+  document.body.dataset['changes'] = '0';
+  const mine = String(Math.random()), seen = new MutationObserver((all) => { if (document.body.dataset['watch'] === mine) document.body.dataset['changes'] = String(Number(document.body.dataset['changes']) + all.length); });
+  document.body.dataset['watch'] = mine;
+  for (const piece of document.querySelectorAll(names)) seen.observe(piece, { attributes: true, attributeFilter: ['style'] });
+}, pieces);
+const changes = (page: Page): Promise<number> => page.evaluate(() => Number(document.body.dataset['changes']));
+
+test('captains are alive, and only the picked one shows a habit', async ({ page }) => {
   await captains(page, { width: 390, height: 844 });
-  await expect.poll(moving).toBeGreaterThanOrEqual(12);
-  // Soon after somebody is picked, they show what is special about them, and only they do.
+  await watch(page, '.faces button:not(.on) [data-piece="nod"]');
+  await expect.poll(() => changes(page)).toBeGreaterThan(0);
   await page.locator('.faces button').nth(1).tap();
-  await expect.poll(() => page.evaluate(() => document.querySelector('.bust [data-piece="bob"]')?.getAnimations().length)).toBe(1);
-  expect(await page.locator('.faces button:not(.on) [data-piece="bob"]').evaluateAll((heads) => heads.map((head) => head.getAnimations().length))).toEqual([0, 0]);
+  await watch(page, '.bust [data-piece="bob"]');
+  await expect.poll(() => changes(page), { timeout: 20_000 }).toBeGreaterThan(0);
+  await watch(page, '.faces button:not(.on) [data-piece="bob"]');
+  await page.waitForTimeout(3000);
+  expect(await changes(page)).toBe(0);
 });
 test('captains are still for whoever asked for less movement', async ({ page }) => {
   await captains(page, { width: 390, height: 844 }, true);
-  // Longer than anybody goes without a blink.
-  await page.waitForTimeout(7000);
-  expect(await page.locator('.deck').evaluate((deck) => deck.getAnimations({ subtree: true }).filter((move) => (move.effect as KeyframeEffect).target?.closest('.figure') !== null).length)).toBe(0);
+  await watch(page, '.figure [data-piece]');
+  // Longer than anybody goes without moving.
+  await page.waitForTimeout(5000);
+  expect(await changes(page)).toBe(0);
+});
+test('a captain whose picture never comes still has a name', async ({ page }) => {
+  await page.route('**/figure-*', (route) => route.abort());
+  await captains(page, { width: 360, height: 640 });
+  for (const button of await page.locator('.faces button').all()) await expect(button).toHaveText((await button.getAttribute('aria-label')) ?? 'nobody');
 });

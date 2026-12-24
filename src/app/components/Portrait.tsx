@@ -4,7 +4,7 @@
  */
 import type { ReactElement } from 'react';
 import type { Rival } from '@game/state';
-import type { FigureId } from './alive';
+import type { FigureId } from '@render/figures';
 import { Figure } from './Figure';
 import './portrait.css';
 
@@ -20,5 +20,5 @@ export function Portrait({ who, odd = false, close = false, sour = false }: {
   /** With no trust at all, they narrow their eyes. */
   readonly sour?: boolean;
 }): ReactElement {
-  return <div className={`portrait of-${who} ${close ? 'close' : ''} ${odd ? 'odd' : ''} ${sour ? 'sour' : ''}`} aria-hidden="true"><Figure who={FACES[who]} still={odd} /></div>;
+  return <div className={`portrait of-${who} ${close ? 'close' : ''} ${odd ? 'odd' : ''} ${sour ? 'sour' : ''}`} aria-hidden="true"><Figure who={FACES[who]} stares={odd} /></div>;
 }

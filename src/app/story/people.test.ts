@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { DAY } from '@game/content';
 import { newGame } from '@game/newGame';
 import { orderOf } from '@game/orders';
-import { ring, RIVALS } from '@game/relations';
+import { ring, RIVALS, silence } from '@game/relations';
 import { PLAIN } from '@game/rules';
 import type { GameState } from '@game/state';
 import { step } from '@game/step';
+import type { GameEvent } from '@game/systems';
 import { CAPTAINS } from '../../story/captains';
 import { PEOPLE } from '../../story/people';
 import { TRUTHS } from '../../story/truths';
@@ -87,6 +88,19 @@ describe('a demand', () => {
     state.relations.truce.kryll = state.tick;
     expect(waitingCall(state, 'kryll')?.replies[1]?.likely).toContain('truce');
   });
+});
+
+it('nobody whose command is broken rings, in the story or under Comms, and a demand of theirs is forgotten', () => {
+  const state = on('4', 10), heard = ['4-hello', '4-orders'];
+  expect(nextCall(state, heard, NO_CHARTER)?.who).toBe('vex');
+  expect(state.relations.demands.due).not.toBeNull();
+  const events: GameEvent[] = [];
+  state.relations.broken.push('kryll');
+  silence(state, 'kryll', events);
+  expect(events).toEqual([{ type: 'letGo', who: 'kryll' }]);
+  expect(waitingCall(state, 'kryll')).toBeNull();
+  expect(state.relations.demands.due).toBeNull();
+  expect(nextCall(state, heard, NO_CHARTER)).toBeNull();
 });
 
 it('fills in every blank of every line about an order', () => {

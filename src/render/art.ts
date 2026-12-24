@@ -1,6 +1,6 @@
 /** The baked sprites: where they are, how big they are on the board, and how to load them. */
-import { Assets, Rectangle, Texture } from 'pixi.js';
-import { TAU } from '@game/board';
+import { Assets, Rectangle, Texture, type Sprite } from 'pixi.js';
+import { FLAT, TAU, turnBetween } from '@game/board';
 import { ORE_FILE, seamArt, urlOf } from './pictures';
 
 export { seamArt, urlOf };
@@ -17,6 +17,16 @@ export function sizeOf(name: string): Placed {
   if (name.startsWith('seam-')) return { width: 80, height: 80, x: 40, y: 52 };
   if (name.startsWith('pebble-')) return { width: 80, height: 80, x: 40, y: 40 };
   return sizes[name] ?? BUILDING;
+}
+/** The buildings that did not come with the game. Their pictures are fetched when the first of them is seen. */
+export const isLate = (name: string): boolean => name === 'silo' || name === 'engine';
+/** Gives a sprite its size, and puts its origin where the picture has it. */
+export function place(sprite: Sprite, name: string): Sprite {
+  const size = sizeOf(name);
+  sprite.anchor.set(size.x / size.width, size.y / size.height);
+  sprite.width = size.width;
+  sprite.height = size.height;
+  return sprite;
 }
 
 const HEADINGS = 24, COLUMNS = 6, ROWS = 4;
@@ -42,8 +52,15 @@ export const TURNING: Readonly<Record<Turning, Placed>> = {
 };
 
 export const frameFor = (heading: number): number => ((Math.round((heading / TAU) * HEADINGS) % HEADINGS) + HEADINGS) % HEADINGS;
+/** The angle in the picture of something on the board that points along a heading. */
+export const seenAt = (heading: number): number => Math.atan2(Math.sin(heading) * FLAT, Math.cos(heading));
+/** Which picture of a turret points along a heading, and how far it has to be tilted to do so exactly. A turret was taken from where the board is seen, unlike the ships. */
+export function pictureFor(heading: number): { readonly frame: number; readonly tilt: number } {
+  const frame = frameFor(heading);
+  return { frame, tilt: turnBetween(seenAt((frame / HEADINGS) * TAU), seenAt(heading)) };
+}
 
-function slice(sheet: Texture, columns: number, rows: number): Texture[] {
+export function slice(sheet: Texture, columns: number, rows: number): Texture[] {
   const w = sheet.width / columns, h = sheet.height / rows;
   return Array.from({ length: columns * rows }, (_, n) =>
     new Texture({ source: sheet.source, frame: new Rectangle((n % columns) * w, Math.floor(n / columns) * h, w, h) }));

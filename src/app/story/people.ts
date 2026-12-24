@@ -7,13 +7,16 @@ import { haulerPays, orderOf } from '@game/orders';
 import { atPeace, firstCall, ifMet, MOST_TRUST, shipsIfMet, TRUCE, type Waiting } from '@game/relations';
 import { dayOf, type GameState, type Rival } from '@game/state';
 import { PEOPLE, type Situation } from '../../story/people';
-import type { Reply as Written } from '../../story/types';
+import type { Reply as Written, Speaker } from '../../story/types';
 import { days } from '../tells/words';
 import { toCall, type Call, type Reply } from './call';
 
 /** What each is called in the middle of a sentence. */
 export const SHORT: Readonly<Record<Rival, string>> = { kryll: 'Vex', hollum: 'Odo', grund: 'the Elder' };
 export const atStart = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
+
+/** Whether somebody's command is broken. They do not ring any more, not even in the story. */
+export const isSilent = (state: GameState, speaker: Speaker): boolean => state.relations.broken.some((who) => PEOPLE[who].speaker === speaker);
 
 /** One of the ways to say something. `line` only ever counts up. */
 export function linesFor(state: GameState, who: Rival, about: Situation, line: number): readonly string[] {

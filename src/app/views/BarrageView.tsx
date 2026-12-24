@@ -1,6 +1,7 @@
 /** Silos and strikes: loading them, drawing the line that they fall along, and watching it land. */
 import { useEffect, useState, type ReactElement } from 'react';
 import { canUse, fallOf, firesOn, greatShield, grounded, LAUNCH, loadCost, loadedNow, siloRoom, WARHEAD, warheadDoes, WARHEADS, type Salvo, type Warhead } from '@game/barrage';
+import { inPieces } from '@game/belt';
 import { distance, ground, SIZE } from '@game/board';
 import type { Colony, GameState } from '@game/state';
 import { forecast } from '@render/forecast';
@@ -20,7 +21,7 @@ function airborne(state: GameState): { readonly salvo: Salvo; readonly climbing:
   if (salvo === undefined) return null;
   return { salvo, climbing: journey !== undefined && state.tick - journey.left < LAUNCH.climb + LAUNCH.apart * salvo.size, due: journey === undefined ? 0 : journey.due - state.tick };
 }
-const targetsOf = (state: GameState): Colony[] => state.rocks.filter(({ owner }) => owner !== 'us');
+const targetsOf = (state: GameState): Colony[] => state.rocks.filter(({ rock, owner }) => owner !== 'us' && !inPieces(state, rock));
 const inUse = (session: Session): Warhead[] => WARHEADS.filter((kind) => !session.looks.barrage.kept.includes(kind));
 
 const result = ({ size, down, soaked, hurt }: Salvo): string => [hurt.length > 0 ? `${hurt.length} more left smoking.` : '', soaked > 0 ? `Their great shield took ${soaked}.` : '', down > 0 ? `${down} of ${size} shot down.` : soaked === 0 ? 'All got through.' : ''].filter((text) => text !== '').join(' ');

@@ -17,6 +17,7 @@ export const relationsTells: Tells = {
     dealMissed: (event) => `We missed our deal with ${SHORT[event.who]}. Miss the next and it ends.`,
     dealEnded: (event) => `${atStart(SHORT[event.who])} has ended our standing deal.`,
     help: (event) => `${atStart(SHORT[event.who])} has sent ships to help us.`,
+    letGo: (event) => `We owe ${SHORT[event.who]} nothing now. Calls, orders and deals are closed, and cost no trust.`,
     agentDone: ({ who, task, caught }) => (caught ? `Our agent was caught. ${atStart(SHORT[who])} is calling.`
       : task === 'look' ? `Our agent has seen all of ${SHORT[who]}’s rock. It is in Comms.` : task === 'meddle' ? `${atStart(SHORT[who])}’s turrets sleep for ${SLEEP_DAYS} days.` : `Somebody else will be blamed for our next attack on ${SHORT[who]}.`),
   },
