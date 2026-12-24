@@ -17,8 +17,8 @@ export const burn: System = {
   start(state) { state.burn = { run: null, heat: {} }; },
   apply(state, command, events) {
     if (command.type === 'ram') { beginRun(state, command.rock, events); return true; }
-    if (command.type !== 'steer' && command.type !== 'overburn' && command.type !== 'veer') return false;
-    if (state.burn.run !== null) applyRun(state.burn.run, command, events);
+    if (command.type !== 'steer' && command.type !== 'overburn' && command.type !== 'veer' && command.type !== 'hurry' && command.type !== 'home') return false;
+    if (state.burn.run !== null) applyRun(state, state.burn.run, command, events);
     return true;
   },
   step(state, events) { if (state.burn.run !== null) stepRun(state, state.burn.run, events); },

@@ -3,12 +3,11 @@ import { Application, Container, Graphics, Sprite } from 'pixi.js';
 import { cellOf, ground } from '@game/board';
 import { inPicture } from '@game/raid';
 import { sizeOf, type Art } from './art';
+import { Bells } from './Bells';
 
 const GATES = [{ at: 7, x: -56 }, { at: 12.5, x: 56 }, { at: 18, x: 0 }] as const;
 /** A beacon is a hoop lying flat, seen from above. The rock is about 100 to each side at its widest, so it fits with a little to spare. */
 const HOOP = { across: 140, deep: 44, lamps: 10 } as const, ROCK = 0.52, SPARE = 44;
-/** The mouths of the engines modelled into the rock, as tools/models/rock.py prints them. */
-const NOZZLES = [{ x: -119.8, y: 165.3, radius: 19 }, { x: 109.3, y: 159.1, radius: 19 }, { x: 0, y: 218.4, radius: 23.8 }] as const;
 export const FLIGHT_SECONDS = 22;
 const SPEED = 150;
 
@@ -22,7 +21,7 @@ export class Flight {
   readonly #world = new Container();
   readonly #streaks = new Graphics();
   readonly #rock = new Container();
-  readonly #burners: { readonly flame: Sprite; readonly glow: Sprite; readonly radius: number }[] = [];
+  readonly #bells: Bells;
   readonly #drift: Drift[] = [];
   /** The far half of each hoop goes behind the rock and the near half in front, so the rock flies through it. */
   readonly #gates: { readonly far: Graphics; readonly near: Graphics }[];
@@ -35,6 +34,7 @@ export class Flight {
     this.#app = app;
     this.#art = art;
     this.#sky = new Sprite(art.still('sky-war'));
+    this.#bells = new Bells(art);
     for (let n = 0; n < 12; n += 1) {
       const sprite = new Sprite(art.still('pebble-wild')), side = n % 2 === 0 ? -1 : 1;
       sprite.anchor.set(0.5);
@@ -45,15 +45,7 @@ export class Flight {
     }
     this.#gates = GATES.map(() => ({ far: new Graphics(), near: new Graphics() }));
     this.#rock.addChild(this.#still('home'));
-    for (const nozzle of NOZZLES) {
-      const flame = new Sprite(art.flame[0]), glow = new Sprite(art.glow);
-      flame.anchor.set(0.5, 0.04); glow.anchor.set(0.5);
-      flame.blendMode = glow.blendMode = 'add';
-      flame.position.set(nozzle.x, nozzle.y); glow.position.set(nozzle.x, nozzle.y + 6);
-      glow.tint = 0xff7a2a;
-      this.#rock.addChild(glow, flame);
-      this.#burners.push({ flame, glow, radius: nozzle.radius });
-    }
+    this.#rock.addChild(this.#bells.view);
     this.#rock.addChild(this.#still('command'));
     this.#rock.scale.set(ROCK);
     this.#world.addChild(this.#streaks, ...this.#drift.map((d) => d.sprite), ...this.#gates.map((g) => g.far), this.#rock, ...this.#gates.map((g) => g.near));
@@ -86,12 +78,7 @@ export class Flight {
     this.#x += (this.#aim - this.#x) * Math.min(1, dt * 1.7);
     this.#rock.position.set(this.#x + Math.sin(this.#age * 31) * push, Math.sin(this.#age * 1.3) * 5 + Math.cos(this.#age * 37) * push);
     this.#rock.rotation = (this.#aim - this.#x) * 0.0011;
-    this.#burners.forEach(({ flame, glow, radius }, n) => {
-      const beat = 0.92 + 0.08 * Math.sin(this.#age * 23 + n * 2);
-      flame.texture = this.#art.flame[Math.floor(this.#age * 18 + n * 3) % 8] ?? flame.texture;
-      flame.width = radius * 4.2; flame.height = radius * 10 * push * beat;
-      glow.width = glow.height = radius * 9 * beat; glow.alpha = 0.5 * push;
-    });
+    this.#bells.burn([{ push }, { push }, { push }], dt);
     this.#streaks.clear();
     for (let n = 0; n < 40; n += 1) {
       const y = ((n * 97 + this.#age * (260 + (n % 7) * 60) * push) % 1000) - 560, x = ((n * 61) % 400) - 200;

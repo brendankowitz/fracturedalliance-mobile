@@ -24,9 +24,6 @@ export function ground(cell: number): Point {
   return { x: (i - j) * 32, y: (i + j - SIZE + 1) * 32 };
 }
 
-/** The front edge, where an engine can hang its bell over the side. */
-export const onRim = (cell: number): boolean => column(cell) === SIZE - 1 || row(cell) === SIZE - 1;
-
 /** The cell under a point of the picture, measured from the middle of the board. */
 export function cellAt(x: number, y: number): number | null {
   const a = x / 32, b = y / (32 * FLAT) + SIZE - 1;
@@ -63,6 +60,8 @@ export interface Site {
 }
 
 export const COMMAND_CELL = cellOf(2, 2);
+/** The only places for engines, each above one of the three bells that Helion sank into Anvil: left, middle and right. */
+export const ENGINE_CELLS: readonly number[] = [cellOf(2, 5), cellOf(5, 5), cellOf(5, 2)];
 export const CRATERS: readonly number[] = [cellOf(0, 0), cellOf(5, 0), cellOf(1, 4)];
 const DEPOSITS: readonly Seam[] = ['greyline', 'greyline', 'ember', 'ember', 'verdite', 'verdite', 'nightglass', 'ice', 'ice'];
 

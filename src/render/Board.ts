@@ -7,6 +7,7 @@ import { ALTITUDE, inPicture, targetsOver, TURRET } from '@game/raid';
 import { colonyAt, finished, isEnemy, type Building, type Colony, type GameState, type Ship, type Side } from '@game/state';
 import type { GameEvent } from '@game/systems';
 import { frameFor, seamArt, sizeOf, TURNING, type Art, type Turning } from './art';
+import { Bells, firesOf } from './Bells';
 import { Effects } from './Effects';
 import { DOCK, flybyPose, haulerPose } from './paths';
 import type { Scene } from './scene';
@@ -88,6 +89,7 @@ export class Board implements Scene<Look> {
   readonly #effects: Effects;
   readonly #rock: Sprite;
   readonly #craters = new Container();
+  readonly #bells: Bells;
   readonly #seams = new Map<number, Sprite>();
   readonly #stood = new Map<number, Stood>();
   readonly #ships = new Map<number, { turned: Turned; bar: Graphics; hp: number }>();
@@ -109,13 +111,14 @@ export class Board implements Scene<Look> {
     this.#art = art;
     this.#sky = new Sprite(art.still('sky-home'));
     this.#effects = new Effects(art);
+    this.#bells = new Bells(art);
     this.#hauler = new Turned(art, 'hauler');
     this.#visitor = new Turned(art, 'gunship');
     this.#ghost = new Sprite();
     this.#ghost.visible = false;
     this.#rounds.blendMode = this.#beam.blendMode = 'add';
     this.#rock = place(new Sprite(art.still('home')), 'home');
-    this.#world.addChild(this.#rock, this.#craters, this.#tiles, this.#beam, this.#things, this.#shadows, this.#hauler.view, this.#air, this.#visitor.view, this.#rounds, this.#effects.view);
+    this.#world.addChild(this.#rock, this.#bells.view, this.#craters, this.#tiles, this.#beam, this.#things, this.#shadows, this.#hauler.view, this.#air, this.#visitor.view, this.#rounds, this.#effects.view);
     app.stage.addChild(this.#sky, this.#world);
     this.resize(0, 0);
   }
@@ -253,8 +256,8 @@ export class Board implements Scene<Look> {
     if (kind === 'refinery' || kind === 'shield' || kind === 'habitat') this.#dish(look.cell, 1.48).fill({ color: 0x78f0dc, alpha: 0.07 }).stroke({ color: 0x96fae6, width: 1.6, alpha: 0.6 });
     this.#dish(look.cell, 0.49).fill({ color: 0x82f5e1, alpha: 0.28 }).stroke({ color: 0xb9fff0, width: 2.4 });
     if (look.kind !== null) {
-      this.#ghost.texture = look.kind === 'turret' ? this.#art.still('turret_base') : this.#art.still(look.kind);
-      place(this.#ghost, look.kind);
+      if (look.kind === 'engine') this.#show(this.#ghost, look.kind, look.kind, this.#laid);
+      else { this.#ghost.texture = look.kind === 'turret' ? this.#art.still('turret_base') : this.#art.still(look.kind); place(this.#ghost, look.kind); }
       this.#ghost.x = p.x;
       this.#ghost.zIndex = p.y * 10 + 2;
       this.#ghost.alpha = effectHere(state, colony, look.kind, look.cell).startsWith('Touches no') ? 0.6 : 0.88;
@@ -264,7 +267,8 @@ export class Board implements Scene<Look> {
 
   #raise(b: Building): Stood {
     const view = new Container(), p = inPicture(ground(b.cell)), name = b.kind === 'turret' ? 'turret_base' : b.kind;
-    const body = place(new Sprite(this.#art.still(name)), name), scaffold = place(new Sprite(this.#art.still('scaffold')), 'scaffold');
+    const body = b.kind === 'engine' ? new Sprite() : place(new Sprite(this.#art.still(name)), name), scaffold = place(new Sprite(this.#art.still('scaffold')), 'scaffold');
+    if (b.kind === 'engine') this.#show(body, name, name, this.#laid);
     const mask = new Graphics(), mark = new Graphics();
     let head: Sprite | null = null;
     if (b.kind === 'turret') {
@@ -300,6 +304,8 @@ export class Board implements Scene<Look> {
       seam.width = size.width * (worked ? 0.55 : 1.02);
       seam.height = size.height * (worked ? 0.55 : 1.02);
     }
+    this.#bells.view.visible = colony.rock === 0;
+    for (const p of this.#bells.burn(firesOf(colony, 0), dt)) if (Math.random() < dt * 3) this.#effects.puff(p.x, p.y - 10, 34, 1.6);
     for (const b of colony.buildings) {
       let stood = this.#stood.get(b.id);
       if (stood === undefined) { stood = this.#raise(b); this.#stood.set(b.id, stood); }

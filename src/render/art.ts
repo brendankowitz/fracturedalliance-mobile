@@ -10,8 +10,6 @@ const BUILDING: Placed = { width: 104, height: 128, x: 52, y: 94 };
 const sizes: Readonly<Record<string, Placed>> = {
   home: { width: 480, height: 540, x: 240, y: 200 },
   smoke: { width: 96, height: 96, x: 48, y: 48 },
-  // Its top is where it is bolted on, and its mouth is 58 below that.
-  bell: { width: 75, height: 90, x: 37.5, y: 18 },
   'crater-new': { width: 80, height: 80, x: 40, y: 40 },
 };
 /** Size and origin in board pixels. */
@@ -45,7 +43,7 @@ export const TURNING: Readonly<Record<Turning, Placed>> = {
 
 export const frameFor = (heading: number): number => ((Math.round((heading / TAU) * HEADINGS) % HEADINGS) + HEADINGS) % HEADINGS;
 
-function slice(sheet: Texture, columns: number, rows: number): Texture[] {
+export function slice(sheet: Texture, columns: number, rows: number): Texture[] {
   const w = sheet.width / columns, h = sheet.height / rows;
   return Array.from({ length: columns * rows }, (_, n) =>
     new Texture({ source: sheet.source, frame: new Rectangle((n % columns) * w, Math.floor(n / columns) * h, w, h) }));

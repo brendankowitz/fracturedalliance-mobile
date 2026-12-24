@@ -3,7 +3,7 @@
  * the belt holds its breath meanwhile, so a run costs no days. What it looks like is worked out from `seen`, because
  * nothing here fires before it is pointing at what it means to hit.
  */
-import { headingOf } from './angle';
+import { cos, headingOf, sin } from './angle';
 import { CELLS, COMMAND_CELL, FLAT, TAU, column, ground, row, turnBetween, type Point } from './board';
 import { count, flag, list, number, one, orNull, shape } from './check';
 import { BUILDINGS, TICKS_PER_SECOND } from './content';
@@ -41,19 +41,21 @@ export interface Run {
   aim: number;
   overburn: boolean;
   phase: 'flying' | 'veered' | 'crash';
+  /** Whether the panel said, while there was still time to veer off, that our command centre would not live through it. */
+  told: boolean;
   /** Ticks since the run began, and since its last phase did. */
   age: number;
   since: number;
   threats: Threat[];
   /** What is left of each rock, in hundredths, once they have met. */
-  kept: { readonly ours: number; readonly theirs: number } | null;
+  kept: { readonly ours: number; readonly theirs: number; readonly breaks: boolean } | null;
 }
 const threat = shape<Threat>({
   id: count, kind: one('round', 'missile', 'ship'), x: number, z: number, up: number, drift: number, to: number, hp: number, age: count, cool: count,
 });
 export const wholeRun = orNull(shape<Run>({
-  target: count, far: number, speed: number, x: number, aim: number, overburn: flag, phase: one('flying', 'veered', 'crash'), age: count, since: count, threats: list(threat),
-  kept: orNull(shape<NonNullable<Run['kept']>>({ ours: count, theirs: count })),
+  target: count, far: number, speed: number, x: number, aim: number, overburn: flag, told: flag, phase: one('flying', 'veered', 'crash'), age: count, since: count, threats: list(threat),
+  kept: orNull(shape<NonNullable<Run['kept']>>({ ours: count, theirs: count, breaks: flag })),
 }));
 
 export type RamCommand =
@@ -61,7 +63,8 @@ export type RamCommand =
   /** From -1 to 1 across the way. */
   | { readonly type: 'steer'; readonly across: number }
   | { readonly type: 'overburn'; readonly on: boolean }
-  | { readonly type: 'veer' };
+  /** Veers off, hurries through the crash, or goes home after it. */
+  | { readonly type: 'veer' | 'hurry' | 'home' };
 export type RamEvent =
   | { readonly type: 'ramBegan' | 'veered' | 'ramOver' }
   | { readonly type: 'rammed'; readonly rock: number }
@@ -72,18 +75,20 @@ export type RamEvent =
   | { readonly type: 'engineBroke'; readonly rock: number; readonly cell: number };
 
 /** The way there: its length, how far Anvil can go to each side, and how fast. */
-export const WAY = { long: 1800, side: 100, slide: 118 } as const;
+export const WAY = { long: 1800, side: 180, slide: 215 } as const;
 /** How the way is seen: from behind Anvil and above it, with everything drawn smaller the further ahead it is. */
 const FOCUS = 260, HORIZON = 330;
 /** How big the two rocks are drawn, as a share of the usual board, when they are here. */
-export const SIZES = { ours: 0.5, theirs: 0.88 } as const;
+export const SIZES = { ours: 0.68, theirs: 1.12 } as const;
 /** How far above ours the middle of theirs is when they meet. */
-export const ABOVE = 225;
+export const ABOVE = 285;
+/** The picture goes along with Anvil most of the way, so there is room to dodge though the rock nearly fills it. */
+const FOLLOW = 0.72;
 export interface Seen extends Point { readonly size: number }
-/** Where a place on the way is on the screen, from the middle of the way beside Anvil. */
-export function seen(x: number, z: number, up = 0): Seen {
+/** Where a place on the way is on the screen, from the middle of the screen beside Anvil. `from` is where Anvil is. */
+export function seen(from: number, x: number, z: number, up = 0): Seen {
   const size = FOCUS / (FOCUS + Math.max(-120, z));
-  return { x: x * size, y: -HORIZON * (1 - size) - up * size, size };
+  return { x: (x - from * FOLLOW) * size, y: -HORIZON * (1 - size) - up * size, size };
 }
 /** A cell of their rock, as a place on the way. */
 const theirs = (run: Run, cell: number): { x: number; z: number; up: number } => {
@@ -91,14 +96,12 @@ const theirs = (run: Run, cell: number): { x: number; z: number; up: number } =>
   return { x: p.x * SIZES.theirs, z: run.far, up: ABOVE - p.y * SIZES.theirs };
 };
 
-/** Seconds of holding before the first engine breaks, and between that and the next. */
-const HEAT = { first: 5, next: 2.5, cools: 0.35 } as const;
+/** Seconds of holding before the first engine breaks, and how many more each of the others can take. */
+const HEAT = { first: 7, next: 5, cools: 0.3 } as const;
 const enginesOf = (colony: Colony): Building[] => colony.buildings.filter((b) => b.kind === 'engine' && b.on);
-/** With no engine left the rock still drifts on, so every run comes to an end. */
-const DRIFT = 14;
-/** What the engines can keep up: each one more adds something, and burning too hard adds half as much again. */
-export const topSpeed = (state: GameState, engines: number, overburn: boolean): number =>
-  engines === 0 ? DRIFT : (18 + 7 * Math.min(engines, 6)) * state.rules.engineSpeed * (overburn ? 1.55 : 1);
+/** What none, one, two and three engines can keep up. With none left the rock drifts on, so every run comes to an end. */
+const SPEEDS = [29, 32.5, 36.5, 39.5] as const;
+export const topSpeed = (state: GameState, engines: number, overburn: boolean): number => (engines === 0 ? SPEEDS[0] : (SPEEDS[engines] ?? SPEEDS[3]) * state.rules.engineSpeed * (overburn ? 1.35 : 1));
 /** Veering off takes this many seconds. After that it is too late. */
 export const LAST_CHANCE = 4;
 export const secondsLeft = (run: Run): number => run.far / Math.max(1, run.speed);
@@ -106,43 +109,59 @@ export const canVeer = (run: Run): boolean => run.phase === 'flying' && secondsL
 
 /** How heavy a rock is: the rock itself, and everything on it. */
 const weight = (colony: Colony): number => 24 + colony.buildings.reduce((sum, b) => sum + (b.kind === 'shield' && b.on ? 4 : b.hurt ? 0.5 : 1), 0);
-export interface Likely { readonly ours: number; readonly theirs: number; readonly breaks: boolean }
+/** Below this much left of us, our command centre goes too. */
+const DEADLY = 25;
+export interface Likely { readonly ours: number; readonly theirs: number; /** Whether their command centre goes, and whether ours does. */ readonly breaks: boolean; readonly deadly: boolean }
 /** What would be left of both, in hundredths, if they met at this speed and this far from the middle. */
 export function likely(state: GameState, target: Colony, speed: number, off = 0): Likely {
-  const force = (speed / 34) * (weight(state.rocks[0]) / weight(target)) * (1 - 0.4 * Math.min(1, Math.abs(off) / WAY.side));
+  const force = ((speed - 14) / 27) * (weight(state.rocks[0]) / weight(target)) * (1 - 0.35 * Math.min(1, Math.abs(off) / WAY.side));
   const share = (least: number, most: number, at: number): number => Math.round(Math.max(least, Math.min(most, at)));
-  return { ours: share(15, 85, 5 + 55 * force), theirs: share(0, 90, 100 - 90 * force), breaks: force >= 1 };
+  const ours = share(5, 90, 62 * force);
+  return { ours, theirs: share(0, 90, 100 - 78 * force), breaks: force >= 1, deadly: ours < DEADLY };
 }
 export const likelyNow = (state: GameState, run: Run): Likely => {
   const target = colonyAt(state, run.target);
-  return target === undefined ? { ours: 100, theirs: 0, breaks: false } : likely(state, target, run.speed, run.x);
+  return target === undefined ? { ours: 100, theirs: 0, breaks: false, deadly: false } : likely(state, target, run.speed, run.x);
 };
 
 /** Ships that come out to stop us. Whatever stands on their rock decides, until fleets have a place of their own to be read from. */
 const shipsOf = (colony: Colony): number => Math.ceil(colony.buildings.filter((b) => b.kind === 'turret').length / 2);
 /** Seconds between two rounds of a turret, and between two missiles from the command centre. */
-const EVERY = { turret: 7, missile: 10 } as const;
+const EVERY = { turret: 9, missile: 11 } as const;
 /** Half the width of Anvil that a round can hit, and that a missile can. */
-const REACH = { round: 46, missile: 62 } as const;
-/** Ticks after they have met, and after veering off, until it is over. */
-export const CRASH_TICKS = 8 * TICKS_PER_SECOND;
+const REACH = { round: 112, missile: 128 } as const;
+/** Ticks until the dust has settled. After that it waits for the player. */
+export const CRASH_TICKS = 6.4 * TICKS_PER_SECOND;
 const VEER_TICKS = 3 * TICKS_PER_SECOND;
 
 export function beginRun(state: GameState, target: number, events: GameEvent[]): boolean {
   const colony = colonyAt(state, target), engines = enginesOf(state.rocks[0]).length;
   if (state.burn.run !== null || colony === undefined || colony.owner === 'us' || engines === 0) return false;
   state.burn.run = {
-    target, far: WAY.long, speed: topSpeed(state, engines, false) * 0.4, x: 0, aim: 0, overburn: false, phase: 'flying', age: 0, since: 0, threats: [], kept: null,
+    target, far: WAY.long, speed: topSpeed(state, engines, false) * 0.4, x: 0, aim: 0, overburn: false, told: false, phase: 'flying', age: 0, since: 0, threats: [], kept: null,
   };
   events.push({ type: 'ramBegan' });
   return true;
 }
 
-export function applyRun(run: Run, command: RamCommand, events: GameEvent[]): void {
+export function applyRun(state: GameState, run: Run, command: RamCommand, events: GameEvent[]): void {
+  if (run.phase === 'crash') {
+    if (command.type === 'hurry') run.since = Math.max(run.since, CRASH_TICKS);
+    if (command.type === 'home' && run.since >= CRASH_TICKS) endRun(state, events);
+    return;
+  }
   if (run.phase !== 'flying') return;
   if (command.type === 'steer') run.aim = Math.max(-1, Math.min(1, command.across)) * WAY.side;
   if (command.type === 'overburn') run.overburn = command.on;
   if (command.type === 'veer' && canVeer(run)) { run.phase = 'veered'; run.since = 0; run.overburn = false; run.threats = []; events.push({ type: 'veered' }); }
+}
+
+function endRun(state: GameState, events: GameEvent[]): void {
+  state.burn.run = null;
+  state.burn.heat = {};
+  events.push({ type: 'ramOver' });
+  // The crash was watched to its end first.
+  if (!state.rocks[0].buildings.some((b) => b.kind === 'command')) { state.result = 'lost'; events.push({ type: 'lost' }); }
 }
 
 /** Heats the engines that are burning too hard. The oldest goes first, and none of them comes back. */
@@ -157,7 +176,7 @@ function burnEngines(state: GameState, run: Run, events: GameEvent[]): void {
   }
   const top = topSpeed(state, enginesOf(anvil).length, run.overburn), off = top - run.speed;
   // Nothing slows a rock down out here but its own engines, so what is lost goes slowly.
-  run.speed += off > 0 ? Math.min(off, 7 * PER_TICK) : Math.max(off, -1.5 * PER_TICK);
+  run.speed += off > 0 ? Math.min(off, 9 * PER_TICK) : Math.max(off, -0.45 * PER_TICK);
 }
 
 /** They open fire: each turret in its turn, missiles from the command centre, and ships that come out to meet us. */
@@ -169,8 +188,8 @@ function send(state: GameState, run: Run, target: Colony): void {
   const every = (seconds: number, n: number, of: number): boolean => (run.age + Math.round((n / of) * seconds * TICKS_PER_SECOND)) % Math.round(seconds * TICKS_PER_SECOND) === 0;
   if (run.age > 4 * TICKS_PER_SECOND && run.far > 130) {
     const guns = target.buildings.filter((b) => b.kind === 'turret' && b.on);
-    guns.forEach((gun, n) => { if (every(EVERY.turret, n, guns.length)) add('round', gun.cell, Math.max(-WAY.side, Math.min(WAY.side, run.x + (rng.next() - 0.5) * 120)), 1); });
-    if (run.age > 10 * TICKS_PER_SECOND && run.far > 300 && every(EVERY.missile, 0, 1)) add('missile', COMMAND_CELL, 0, 3, (rng.next() - 0.5) * 160);
+    guns.forEach((gun, n) => { if (every(EVERY.turret, n, guns.length)) add('round', gun.cell, Math.max(-WAY.side, Math.min(WAY.side, run.x + (rng.next() - 0.5) * 260)), 1); });
+    if (run.age > 10 * TICKS_PER_SECOND && run.far > 300 && every(EVERY.missile, 0, 1)) add('missile', COMMAND_CELL, 0, 3, (rng.next() - 0.5) * 220);
   }
   const ships = shipsOf(target);
   for (let n = 0; n < ships; n += 1) if (run.age === (14 + n * 7) * TICKS_PER_SECOND) add('ship', COMMAND_CELL, n % 2 === 0 ? -1 : 1, 9);
@@ -192,7 +211,7 @@ function fly(state: GameState, run: Run, thing: Threat, events: GameEvent[]): bo
   if (thing.kind === 'ship') {
     // Out to its side, a while of weaving and firing in front of us, and past.
     const seconds = thing.age * PER_TICK, leaving = seconds > SHIP.stays, side = thing.to;
-    const across = side * (leaving ? 330 : 95 + 45 * (Math.floor(seconds / 2.2) % 2)), ahead = leaving ? -100 : Math.min(SHIP.stands, run.far);
+    const across = side * (leaving ? 420 : 105 + 55 * (Math.floor(seconds / 2.2) % 2)), ahead = leaving ? -100 : Math.min(SHIP.stands, run.far);
     thing.drift += Math.max(-4, Math.min(4, (across - thing.x) * 1.1 - thing.drift));
     thing.x += thing.drift * PER_TICK;
     thing.z += Math.max(-300, Math.min(120, (ahead - thing.z) * 1.1)) * PER_TICK;
@@ -207,7 +226,7 @@ function fly(state: GameState, run: Run, thing: Threat, events: GameEvent[]): bo
   }
   if (thing.kind === 'missile') {
     // It looks for us until it is close. Then it can only go straight on.
-    if (thing.z > 110) thing.drift += Math.max(-3, Math.min(3, (run.x - thing.x) * 0.9 - thing.drift));
+    if (thing.z > 110) thing.drift += Math.max(-4, Math.min(4, Math.max(-105, Math.min(105, (run.x - thing.x) * 0.9)) - thing.drift));
     thing.x += thing.drift * PER_TICK;
     const left = Math.max(1, thing.z);
     thing.z -= Math.max(95, run.far * 0.2) * PER_TICK;
@@ -220,31 +239,35 @@ function fly(state: GameState, run: Run, thing: Threat, events: GameEvent[]): bo
   }
   if (thing.z > 0.5) return true;
   if (Math.abs(thing.x - run.x) < REACH[thing.kind]) { comeDown(state, run, thing.x, events); if (thing.kind === 'missile') comeDown(state, run, thing.x + 26, events); }
-  else events.push({ type: 'ramMissed', at: seen(thing.x, 0) });
+  else events.push({ type: 'ramMissed', at: seen(run.x, thing.x, 0) });
   return false;
 }
 
-/** Our own turrets: each turns to the nearest thing it can hit, and fires once its barrels are on it. */
-function defend(state: GameState, run: Run, events: GameEvent[]): void {
-  const near = run.threats.filter((t) => t.kind !== 'round' && t.z < 620 && t.z > 0).sort((a, b) => a.z - b.z);
+/** Our own turrets: each turns to the nearest thing it can hit, and fires once its barrels are on it. With nothing in the way they answer their guns. */
+function defend(state: GameState, run: Run, target: Colony, events: GameEvent[]): void {
+  const near = run.threats.filter((t) => t.kind !== 'round' && t.z < 620 && t.z > 0).sort((a, b) => a.z - b.z), gun = run.far < 1000 ? target.buildings.find((b) => b.kind === 'turret' && !b.hurt) : undefined;
+  const cam = (x: number, z: number, up: number): Seen => seen(run.x, x, z, up);
   for (const turret of state.rocks[0].buildings) {
     if (turret.kind !== 'turret' || !turret.on) continue;
     turret.cool = Math.max(0, turret.cool - 1);
-    const base = inPicture(ground(turret.cell), BARREL.high), from = { x: run.x + base.x * SIZES.ours, y: base.y * SIZES.ours };
-    const target = near[0], to = target === undefined ? null : seen(target.x, target.z, target.up);
-    const off = turnBetween(turret.aim, to === null ? -Math.PI / 2 : headingOf((to.y - from.y) / FLAT, to.x - from.x));
+    const base = inPicture(ground(turret.cell), BARREL.high), here = cam(run.x, 0, 0), from = { x: here.x + base.x * SIZES.ours, y: base.y * SIZES.ours };
+    const prey = near[0], place = prey ?? (gun === undefined ? undefined : theirs(run, gun.cell)), to = place === undefined ? null : cam(place.x, place.z, place.up);
+    const heading = to === null ? -Math.PI / 2 : headingOf((to.y - from.y) / FLAT, to.x - from.x), off = turnBetween(turret.aim, heading);
     turret.aim = (turret.aim + Math.max(-TURRET.turn, Math.min(TURRET.turn, off)) + TAU) % TAU;
-    if (target === undefined || to === null || Math.abs(off) > TURRET.aim || turret.cool > 0) continue;
-    turret.cool = 16;
-    events.push({ type: 'ramShot', ours: true, from, to, building: turret.id });
+    if (place === undefined || to === null || Math.abs(off) > TURRET.aim || turret.cool > 0) continue;
+    turret.cool = 14;
+    turret.hits = 1 - turret.hits;
+    const side = (turret.hits === 1 ? BARREL.apart : -BARREL.apart) * SIZES.ours, long = BARREL.reach * SIZES.ours;
+    events.push({ type: 'ramShot', ours: true, from: { x: from.x + cos(turret.aim) * long - sin(turret.aim) * side, y: from.y + (sin(turret.aim) * long + cos(turret.aim) * side) * FLAT }, to, building: turret.id });
     // Far away, most of it goes wide.
-    const rng = createRng(state.rng);
-    if (rng.next() < 0.85 - target.z / 900) target.hp -= 1;
+    const rng = createRng(state.rng), luck = rng.next();
     state.rng = rng.state;
-    if (target.hp > 0) continue;
-    run.threats = run.threats.filter((t) => t !== target);
+    if (prey === undefined) { if (gun !== undefined && luck < 0.05) strike(state, target, gun.cell, inPicture(ground(gun.cell), 30), events); continue; }
+    if (luck < 0.85 - prey.z / 900) prey.hp -= 1;
+    if (prey.hp > 0) continue;
+    run.threats = run.threats.filter((t) => t !== prey);
     near.shift();
-    events.push({ type: 'ramDown', what: target.kind, at: to });
+    events.push({ type: 'ramDown', what: prey.kind, at: to });
   }
 }
 
@@ -259,12 +282,12 @@ function shatter(colony: Colony, kept: number, fromBack: boolean, holes: number,
 }
 
 function meet(state: GameState, run: Run, target: Colony, events: GameEvent[]): void {
-  const { ours, theirs: left, breaks } = likelyNow(state, run);
+  const { ours, theirs: left, breaks, deadly } = likelyNow(state, run);
   run.phase = 'crash';
   run.since = 0;
   run.overburn = false;
   run.threats = [];
-  run.kept = { ours, theirs: left };
+  run.kept = { ours, theirs: left, breaks };
   shatter(state.rocks[0], ours, true, 3, events);
   shatter(target, left, false, 5, events);
   if (breaks) {
@@ -272,26 +295,24 @@ function meet(state: GameState, run: Run, target: Colony, events: GameEvent[]): 
     events.push({ type: 'fallen', rock: target.rock, owner: target.owner });
   }
   events.push({ type: 'rammed', rock: target.rock });
+  if (!deadly || !run.told) return;
+  state.rocks[0].buildings = state.rocks[0].buildings.filter((b) => b.kind !== 'command');
 }
 
 export function stepRun(state: GameState, run: Run, events: GameEvent[]): void {
   const target = colonyAt(state, run.target);
   run.age += 1;
   run.since += 1;
-  if (target === undefined || (run.phase !== 'flying' && run.since >= (run.phase === 'crash' ? CRASH_TICKS : VEER_TICKS))) {
-    state.burn.run = null;
-    state.burn.heat = {};
-    events.push({ type: 'ramOver' });
-    return;
-  }
+  if (target === undefined || (run.phase === 'veered' && run.since >= VEER_TICKS)) { endRun(state, events); return; }
   if (run.phase === 'crash') return;
-  run.x += Math.max(-WAY.slide, Math.min(WAY.slide, (run.aim - run.x) * 2.6)) * PER_TICK;
+  run.x += Math.max(-WAY.slide, Math.min(WAY.slide, (run.aim - run.x) * 3.2)) * PER_TICK;
   if (run.phase === 'veered') return;
   burnEngines(state, run, events);
   run.far -= run.speed * PER_TICK;
   send(state, run, target);
   run.threats = [...run.threats].filter((thing) => fly(state, run, thing, events)).concat(run.threats.filter((t) => t.age === 0));
-  defend(state, run, events);
+  defend(state, run, target, events);
+  if (canVeer(run)) run.told = likelyNow(state, run).deadly;
   if (run.far <= 0) meet(state, run, target, events);
 }
 /** What a run needs, in words for the player. Null when it can begin. */

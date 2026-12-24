@@ -1,6 +1,6 @@
 /** One rock: what it has, needs and may build, and the days going by on it. */
 import type { Effect } from '../story/types';
-import { COMMAND_CELL, CRATERS, dealSite, onRim, touches } from './board';
+import { COMMAND_CELL, CRATERS, ENGINE_CELLS, dealSite, touches } from './board';
 import { BUILDINGS, COMFORT, COMMAND, DAY, HOUSING, ORES, REFINERY_REACH, RENT, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
 import { isRich } from './finds';
 import { createRng } from './rng';
@@ -27,7 +27,8 @@ export function isNoisy(colony: Colony, cell: number): boolean {
   return colony.buildings.some((b) => NOISY.has(b.kind) && touches(b.cell, cell));
 }
 
-export const costOf = (state: GameState, kind: Kind): number => BUILDINGS[kind].cost * state.rules.buildCost;
+const free = (state: GameState, kind: Kind): boolean => kind === 'engine' && state.rules.freeEngine && !state.rocks[0].buildings.some((b) => b.kind === kind);
+export const costOf = (state: GameState, kind: Kind): number => (free(state, kind) ? 0 : BUILDINGS[kind].cost * state.rules.buildCost);
 export const powerOf = (state: GameState, kind: Kind): number =>
   kind === 'habitat' ? state.rules.habitatPower : kind === 'turret' ? state.rules.turretPower : BUILDINGS[kind].power;
 /** What one building houses here. */
@@ -100,7 +101,8 @@ export function fits(state: GameState, colony: Colony, kind: Kind, cell: number)
   const seam = colony.site.seams[cell];
   if (at(colony, cell) !== undefined || colony.site.craters.includes(cell)) return false;
   if (kind === 'mine') return oreUnder(colony, cell) !== null;
-  if (kind === 'engine') return seam === null && onRim(cell);
+  // It sits right on top of its bell, whatever lies there. No other rock has bells.
+  if (kind === 'engine') return colony.rock === 0 && ENGINE_CELLS.includes(cell);
   if (kind === 'water') return seam === 'ice' || (state.rules.waterAnywhere && seam === null);
   return seam === null;
 }

@@ -1,5 +1,5 @@
 /** A colony about to ram a rock of a chosen strength, and pilots to fly it. It needs no contract that opens engines. */
-import { CELLS, touches, COMMAND_CELL } from '@game/board';
+import { CELLS, ENGINE_CELLS, touches, COMMAND_CELL } from '@game/board';
 import { beltRock } from '@game/belt';
 import { fits } from '@game/colony';
 import { BUILD_TICKS, type Kind } from '@game/content';
@@ -23,7 +23,7 @@ export function ready(seed: number, { who = 'grund', strength, engines }: { read
     if (cell !== undefined) anvil.buildings.push({ ...newBuilding(state.nextId, kind, cell, BUILD_TICKS), on: true });
     state.nextId += 1;
   };
-  for (let n = 0; n < engines; n += 1) put('engine', n);
+  for (const cell of ENGINE_CELLS.slice(0, engines)) { anvil.buildings.push({ ...newBuilding(state.nextId, 'engine', cell, BUILD_TICKS), on: true }); state.nextId += 1; }
   STANDING.forEach((kind, n) => { put(kind, n, kind === 'turret' || kind === 'shield'); });
   anvil.people = 16;
   return state;
@@ -33,16 +33,17 @@ export function ready(seed: number, { who = 'grund', strength, engines }: { read
 export type Pilot = (state: GameState, run: Run) => { readonly across: number; readonly overburn: boolean };
 /** Leaves everything alone. */
 export const NOBODY: Pilot = () => ({ across: 0, overburn: false });
-/** Holds the button from the first moment to the last, and never looks where anything lands. */
-export const CARELESS: Pilot = () => ({ across: 0, overburn: true });
 /** Keeps out of the marked places, comes back to the middle, and saves the engines for the end. */
 export const STEADY: Pilot = (state, run) => {
-  const coming = run.threats.filter(({ kind, z }) => kind !== 'ship' && z < 420).map((t) => ({ x: t.kind === 'round' ? t.to : t.x, near: 1 - t.z / 420, wide: t.kind === 'round' ? 54 : 70 }));
-  const risk = (x: number): number => coming.reduce((sum, { x: at, near, wide }) => sum + (Math.abs(x - at) < wide ? 1 + near : 0), 0) + Math.abs(x) / 300 + Math.abs(x - run.x) / 260;
+  const coming = run.threats.filter(({ kind, z }) => kind !== 'ship' && z < 420).map((t) => ({ x: t.kind === 'round' ? t.to : t.x, near: 1 - t.z / 420, wide: t.kind === 'round' ? 122 : 138 }));
+  const risk = (x: number): number => coming.reduce((sum, { x: at, near, wide }) => sum + (Math.abs(x - at) < wide ? 1 + near : 0), 0) + Math.abs(x) / 600 + Math.abs(x - run.x) / 500;
   const best = Array.from({ length: 21 }, (_, n) => (n / 10 - 1) * WAY.side).sort((a, b) => risk(a) - risk(b))[0] ?? 0, hottest = Math.max(0, ...Object.values(state.burn.heat));
   const last = secondsLeft(run) < 5;
   return { across: last && coming.length === 0 ? 0 : best / WAY.side, overburn: last || hottest < 0.5 };
 };
+
+/** Holds the button from the first moment to the last, and looks up only every other second. */
+export const CARELESS: Pilot = (state, run) => ({ across: run.age % 63 === 0 ? STEADY(state, run).across : run.aim / WAY.side, overburn: true });
 
 export interface Flown { readonly state: GameState; readonly seconds: number; readonly hits: number; readonly broke: number; readonly kept: Run['kept']; readonly before: number; readonly left: number; readonly fell: boolean }
 /** Flies until it is over, or until a chosen tick of the run. */
@@ -53,6 +54,7 @@ export function fly(state: GameState, pilot: Pilot, until = Infinity): Flown {
   let hits = 0, broke = 0, seconds = 0, kept: Run['kept'] = null, fell = false;
   apply(state, { type: 'ram', rock: target.rock });
   for (let run = state.burn.run; run !== null && state.result === null && run.age < until; run = state.burn.run) {
+    if (run.phase === 'crash') { apply(state, { type: 'hurry' }); if (until === Infinity) { apply(state, { type: 'home' }); break; } }
     if (run.phase === 'flying' && run.age % 9 === 0) {
       const { across, overburn } = pilot(state, run);
       apply(state, { type: 'steer', across });
