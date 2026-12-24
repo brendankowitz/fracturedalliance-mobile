@@ -106,8 +106,10 @@ function sell(state: GameState, colony: Colony, ore: Ore, crates: number, toHaul
 
 /** What the hauler would give for everything in Anvil's store at today's prices, found by selling it all in a copy. */
 export function worthOfStore(state: GameState): number {
-  const copy = structuredClone(state), [anvil] = copy.rocks;
-  for (const ore of ORES) sell(copy, anvil, ore, anvil.stores[ore], true, []);
+  const [{ stores }] = state.rocks, anvil = { ...state.rocks[0], stores: { ...stores } }, prices = { ...state.prices };
+  for (const ore of ORES) prices[ore] = { ...prices[ore] };
+  const copy = { ...state, prices, loan: { ...state.loan }, shippedOf: { ...state.shippedOf } };
+  for (const ore of ORES) sell(copy, anvil, ore, stores[ore], true, []);
   return copy.credits - state.credits;
 }
 
