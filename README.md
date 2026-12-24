@@ -35,7 +35,17 @@ spare and they pay double rent. Run short of air or water and they leave on the 
 **The hauler comes every 12 days.** Hold an ore to stream crates into its hold. Prices drift, and every
 crate you sell pushes its price down, so it pays to wait, and to sell a mix. Waiting needs vaults, and raiders love vaults.
 
+**Rent pays for the quiet days.** Happy people pay for their beds, and a canteen beside their homes earns a little more.
+Tap your credits to see what comes in, what goes out, and what the next hauler will bring. Run out of money and Helion opens
+a tab. When the tab is full, your crew works unpaid, and cross.
+
+**Better guns are ordered, not found.** You start with a pop gun. Plans for a twin turret or a missile catcher
+come on the next hauler, so order them before you need them. Uncle Odo has a copy here and now, for half as much again. It
+smells of coffee.
+
 **Red alert doubles your guns and stops your mines.** Hide behind it for too long and you miss the deadline.
+
+**Going badly?** Start the same contract again on the same rock. It costs no licence.
 
 <div align="center">
 <img src="docs/screenshots/flight.jpg" width="24%" alt="The opening: steering the asteroid through beacons with three engines burning underneath" />
