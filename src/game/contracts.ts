@@ -1,6 +1,8 @@
 /** The nine contracts as data. What people say in them is in src/story, and when they say it in src/app/story. */
 import type { BeltPlan } from './belt';
 import type { Kind, Ore } from './content';
+import type { OrderPlan } from './orders';
+import type { Rival } from './state';
 
 export type ContractId = '1' | '2' | '3a' | '3b' | '4' | '5a' | '5b' | '6' | '7';
 /** The five buttons under the thumb. */
@@ -37,6 +39,12 @@ export interface ContractDef {
   readonly flyby?: number;
   /** Its map. Without one there is no belt to see. */
   readonly belt?: BeltPlan;
+  /** Special orders, in the order they arrive. */
+  readonly orders?: readonly OrderPlan[];
+  /** Who makes demands, from which day, and how many days apart. What they ask is in src/story/people.ts. */
+  readonly demands?: { readonly who: Rival; readonly first: number; readonly every: number };
+  /** Whether rivals at peace with us offer standing deals. */
+  readonly deals?: boolean;
   /** The piece of the recorder that winning it turns up. */
   readonly plate: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   /** What can be played after it. Two means a choice. */
@@ -67,13 +75,28 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   },
 
   '3b': {
-    name: 'The long haul', goal: { kind: 'orders', orders: 3 }, deadline: 130, plate: 3, next: ['4'], ready: false,
+    name: 'The long haul', goal: { kind: 'orders', orders: 3 }, deadline: 130, plate: 3, next: ['4'], ready: true,
     views: ['rock', 'trade', 'comms'], buildings: ARMED, raids: [],
+    // Two rounds of all three buyers. Nobody can fill every one, so somebody is always let down.
+    orders: [
+      { day: 6, who: 'kryll', ore: 'greyline', crates: 36, days: 30 },
+      { day: 14, who: 'hollum', ore: 'greyline', crates: 44, days: 34 },
+      { day: 22, who: 'grund', ore: 'greyline', crates: 56, days: 38 },
+      { day: 56, who: 'kryll', ore: 'greyline', crates: 80, days: 32 },
+      { day: 60, who: 'hollum', ore: 'greyline', crates: 90, days: 34 },
+      { day: 66, who: 'grund', ore: 'greyline', crates: 112, days: 36 },
+    ],
   },
 
   '4': {
-    name: 'The Magistrate', goal: { kind: 'ship', crates: 250 }, deadline: 140, plate: 4, next: ['5a', '5b'], ready: false,
+    name: 'The Magistrate', goal: { kind: 'ship', crates: 250 }, deadline: 140, plate: 4, next: ['5a', '5b'], ready: true,
     views: ['scan', 'rock', 'trade', 'comms'], buildings: ARMED, raids: [],
+    demands: { who: 'kryll', first: 10, every: 20 }, deals: true,
+    orders: [
+      { day: 26, who: 'hollum', ore: 'ember', crates: 14, days: 30 },
+      { day: 58, who: 'grund', ore: 'verdite', crates: 16, days: 34 },
+      { day: 94, who: 'hollum', ore: 'ember', crates: 20, days: 32 },
+    ],
     belt: { rocks: 7, rivals: [{ who: 'kryll', strength: 2 }] },
   },
 

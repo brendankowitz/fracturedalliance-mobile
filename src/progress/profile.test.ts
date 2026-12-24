@@ -178,9 +178,10 @@ describe('what one contract leaves for the next', () => {
 });
 
 it('waits for a choice where two contracts can follow, and not where one can', () => {
+  const ready = vi.spyOn(contracts, 'nextContracts').mockReturnValue([]);
   const profile = afterWin(newProfile(1), '2', 80);
   expect(choicesOf(profile)).toEqual([]);
-  vi.spyOn(contracts, 'nextContracts').mockReturnValue(['3a', '3b']);
+  ready.mockReturnValue(['3a', '3b']);
   expect(choicesOf(profile)).toEqual(contracts.CONTRACTS['2'].next);
   expect(choose(profile, '3b').contract).toBe('3b');
   expect(choose(profile, '7').contract).toBe('2');
