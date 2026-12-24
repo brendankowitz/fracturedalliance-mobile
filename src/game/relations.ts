@@ -490,6 +490,8 @@ function apply(state: GameState, command: Parameters<System['apply']>[1], events
 function step(state: GameState, events: GameEvent[]): void {
   const { relations } = state;
   for (const event of [...events]) {
+    // The Annex runs on a timetable of its own, and nobody over there minds what happens to it.
+    if ('rock' in event && event.rock === state.barrage.annex) continue;
     if (event.type === 'fallen' && event.owner !== 'us' && !relations.broken.includes(event.owner)) {
       relations.broken.push(event.owner);
       relations.calls = relations.calls.filter(({ who }) => who !== event.owner);
@@ -498,8 +500,7 @@ function step(state: GameState, events: GameEvent[]): void {
       speak(state, event.owner, 'defeated');
     } else if (event.type === 'hit' || event.type === 'destroyed') {
       const owner = colonyAt(state, event.rock)?.owner;
-      // The Annex runs on a timetable of its own, and nobody over there minds what happens to it.
-      if (owner !== undefined && owner !== 'us' && event.rock !== state.barrage.annex) suffer(state, owner, event.type === 'destroyed', events);
+      if (owner !== undefined && owner !== 'us') suffer(state, owner, event.type === 'destroyed', events);
     } else if (event.type === 'raid') {
       const colony = colonyAt(state, event.rock);
       if (colony === undefined) continue;
