@@ -36,7 +36,7 @@ const colony = shape<Colony>({
 });
 const run = shape<Omit<GameState, keyof Slices>>({
   version: one(2), mode: one('contract', 'quick'), contract: isContract, seed: isSeed, rng: isSeed, tick: count, nextId: count, credits: number,
-  rules: shape(Object.fromEntries(Object.entries(STANDARD).map(([key, usual]) => [key, typeof usual === 'boolean' ? flag : number])) as Checks<typeof STANDARD>),
+  rules: shape({ ...Object.fromEntries(Object.entries(STANDARD).map(([key, usual]) => [key, typeof usual === 'boolean' ? flag : number])), haulerEvery: level, seats: count } as Checks<typeof STANDARD>),
   shipped: count, shippedOf: perOre(count), prices: perOre(price), loan: shape<GameState['loan']>({ taken: flag, owed: upTo(LOAN.crates) }),
   rocks: (value) => list(colony)(value) && (value as unknown[]).length > 0, result: one(null, 'won', 'lost'),
 });
@@ -47,7 +47,7 @@ function isRun(value: unknown): value is GameState {
   if (!run(value) || !isRecord(value) || !SYSTEMS.every(({ slice }) => slice === undefined || slice.whole(value[slice.name]))) return false;
   const state = value as unknown as GameState, ids = [...state.rocks.flatMap((c) => [...c.buildings, ...c.ships, ...c.missiles]), ...state.belt.journeys].map((thing) => thing.id), [anvil] = state.rocks;
   return differ(ids) && ids.every((id) => id < state.nextId) && differ(state.rocks.map((c) => c.rock)) && state.rocks.every((c) => differ(c.buildings.map((b) => b.cell)))
-    && state.raid.sent <= CONTRACTS[state.contract].raids.length && anvil.owner === 'us'
+    && state.raid.sent <= CONTRACTS[state.contract].raids.length && anvil.rock === 0 && anvil.owner === 'us'
     // Only a lost colony has no command centre.
     && (state.result === 'lost' || anvil.buildings.some((b) => b.kind === 'command'));
 }

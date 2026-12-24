@@ -166,7 +166,8 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
     flown: typeof flown === 'boolean' ? flown : fresh.flown,
     endings: Array.isArray(data['endings']) ? data['endings'].flatMap((e: unknown) => (isRecord(e) && isTruth(e['truth']) && isEnding(e['ending']) ? [{ truth: e['truth'], ending: e['ending'] }] : [])) : [],
     unlocks: those(data['unlocks'], isText),
-    best: numbers(data['best'], isContract, 1),
+    // Also of contracts that only a later version can play, so that going back to this one loses nothing.
+    best: numbers(data['best'], (id) => Object.hasOwn(CONTRACTS, id), 1),
     quickBest: numbers(data['quickBest'], () => true, 0),
     settings: { sound: flag(settings, 'sound', true), leftHanded: flag(settings, 'leftHanded', false), reducedMotion: flag(settings, 'reducedMotion', false) },
   };
