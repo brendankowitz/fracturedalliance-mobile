@@ -77,6 +77,8 @@ export class Turned {
   }
 }
 
+/** How far above the ground the middle of a turret's dome is. It is tilted about that point, or it would slide about on its base. */
+const DOME = 14;
 interface Stood { readonly view: Container; readonly body: Sprite; readonly head: Sprite | null; readonly scaffold: Sprite; readonly mask: Graphics; readonly mark: Graphics; readonly deep: Sprite; recoil: number; smoke: number; readonly search: Search }
 
 /** One rock from above, and the sky over it. */
@@ -286,7 +288,7 @@ export class Board implements Scene<Look> {
     if (b.kind === 'turret') {
       const size = TURNING.turret;
       head = new Sprite(this.#art.turning('turret')[0] ?? Texture.EMPTY);
-      head.anchor.set(size.x / size.width, size.y / size.height);
+      head.anchor.set(size.x / size.width, (size.y - DOME) / size.height);
       head.width = size.width;
       head.height = size.height;
     }
@@ -347,13 +349,13 @@ export class Board implements Scene<Look> {
       if (stood.head !== null) {
         stood.recoil = Math.max(0, stood.recoil - dt * 9);
         const awake = ready && !b.hurt && b.on && b.restUntil <= state.tick && !(colony.owner === 'us' && state.rules.turretsNeedAlert && !colony.alert);
-        search(stood.search, busy ? 'alarm' : awake && !motion.calm ? 'idle' : 'still', dt);
+        search(stood.search, !awake ? 'still' : busy ? 'alarm' : motion.calm ? 'still' : 'idle', dt);
         const aim = b.aim + stood.search.off, frame = frameFor(aim);
         stood.head.texture = this.#art.turning('turret')[frame] ?? stood.head.texture;
         // The picture turns in steps of 15 degrees. The rest is made up by tilting it.
         stood.head.rotation = turnBetween(frame * (TAU / 24), aim) * FLAT;
         stood.head.tint = stood.body.tint;
-        stood.head.position.set(-Math.cos(aim) * 3.5 * stood.recoil, -Math.sin(aim) * 3.5 * FLAT * stood.recoil);
+        stood.head.position.set(-Math.cos(aim) * 3.5 * stood.recoil, -DOME - Math.sin(aim) * 3.5 * FLAT * stood.recoil);
       }
       if (b.kind === 'shield' && b.on && b.restUntil <= state.tick && Math.random() < dt * 1.6) { const p = this.#top(b.cell); this.#effects.flash(p.x, p.y - 14, 34, 0x59d8ff, 0.5); }
       // The tower stands still. Only the point of the drill is busy.
