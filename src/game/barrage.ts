@@ -62,6 +62,8 @@ export interface BarrageState {
   /** The tick of its next launch, and how many it has made. */
   next: number;
   sent: number;
+  /** Whether one of theirs has hit anything of ours. */
+  felt: boolean;
 }
 
 /** What a strike on the way carries, and the check for it in a save. */
@@ -323,6 +325,7 @@ function tally(state: GameState, events: GameEvent[]): void {
     if (left > 0) continue;
     barrage.salvos = barrage.salvos.filter((other) => other !== salvo);
     if (salvo.side === 'us') { barrage.last = salvo; barrage.spoiled ||= salvo.down * 2 > salvo.size; }
+    else if (colonyAt(state, salvo.rock)?.owner === 'us') barrage.felt ||= salvo.flat.length + salvo.hurt.length > 0;
     if (salvo.rock === 0) state.credits += DANGER_MONEY;
     events.push({ type: 'salvoOver', rock: salvo.rock, salvo });
   }
@@ -334,12 +337,12 @@ export const barrage: System = {
     name: 'barrage',
     whole: shape<BarrageState>({
       best: count, stock: shape<Stock>({ blast: count, scatter: count, burner: count, breaker: count, decoy: count }), salvos: list(salvo), last: orNull(salvo), spoiled: one(true, false),
-      fires: list(shape<Fire>({ rock: count, cell: (value) => count(value) && Number(value) < CELLS, next: orNull(count) })), annex: orNull(count), plan: list(shape<BarrageState['plan'][number]>({ kind: (value) => typeof value === 'string' && value in BUILDINGS, cell: (value) => count(value) && Number(value) < CELLS })), next: number, sent: count,
+      fires: list(shape<Fire>({ rock: count, cell: (value) => count(value) && Number(value) < CELLS, next: orNull(count) })), annex: orNull(count), plan: list(shape<BarrageState['plan'][number]>({ kind: (value) => typeof value === 'string' && value in BUILDINGS, cell: (value) => count(value) && Number(value) < CELLS })), next: number, sent: count, felt: one(true, false),
     }),
   },
   start(state) {
     const target = contractOf(state).goal.kind === 'barrage' ? state.rocks.find((colony) => colony.owner !== 'us') : undefined;
-    state.barrage = { best: 0, stock: none(), salvos: [], last: null, spoiled: false, fires: [], annex: target?.rock ?? null, plan: [], next: TIMETABLE.first * DAY, sent: 0 };
+    state.barrage = { best: 0, stock: none(), salvos: [], last: null, spoiled: false, fires: [], annex: target?.rock ?? null, plan: [], next: TIMETABLE.first * DAY, sent: 0, felt: false };
     if (target === undefined) return;
     arm(state, target);
     state.barrage.plan = target.buildings.map(({ kind, cell }) => ({ kind, cell }));
