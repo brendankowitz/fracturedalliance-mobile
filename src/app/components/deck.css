@@ -87,7 +87,7 @@
 
 @media (max-height: 700px) {
   .about { font-size: 13px; line-height: 1.22; } .fa .faces button { height: 58px; } .fa .option { min-height: 68px; font-size: 13px; } .option > img { height: 54px; }
-  .deck > .bottom .about { padding: 7px 10px; } .sheet:has(.switch) { gap: 9px; padding-top: 10px; padding-bottom: 10px; } .shelf { min-height: 300px; }
+  .deck > .bottom .about { padding: 7px 10px; } .sheet:has(.tabs) { gap: 9px; padding-top: 10px; padding-bottom: 10px; } .shelf { min-height: 300px; }
 }
 
 /* On the way to a new place. The words change, and the box must not. */

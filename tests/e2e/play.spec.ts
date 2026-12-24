@@ -5,6 +5,7 @@ import { newGame } from '../../src/game/newGame';
 import { setupOf } from '../../src/game/quick';
 import { deal, newProfile, type Profile } from '../../src/progress/profile';
 import { step } from '../../src/game/step';
+import { touching } from './touching';
 
 const KEY = 'fractured-alliance.profile.2';
 const HEARD = ['hello', 'hauler', 'grow', 'picture', 'notice', 'guard', 'first', 'second'];
@@ -80,23 +81,20 @@ test('trade: holding Load ships crate after crate', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('sliding the finger off Load stops the loading', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'Only Chromium can be given a finger that moves');
+test('sliding the finger off Load stops the loading', async ({ page }) => {
   await open(page, later((HAULER.first - 1) * DAY + 30, (p) => { if (p.run !== null) p.run.rocks[0].stores.ember = 90; }));
   await page.getByTestId('start').tap();
   await page.getByRole('button', { name: 'Trade' }).tap();
   const box = await page.getByRole('button', { name: 'Load Ember' }).boundingBox(), stock = page.getByTestId('stock-ember');
   if (box === null) throw new Error('There is no Load button');
-  const finger = await page.context().newCDPSession(page), y = box.y + box.height / 2;
-  await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y }] });
+  const touch = await touching(page), y = box.y + box.height / 2;
+  await touch('touchStart', [{ id: 1, x: box.x + box.width / 2, y }]);
   await expect(stock).not.toHaveText(/^(90|89)$/);
-  await finger.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: box.x - 90, y }] });
-  await page.waitForTimeout(200);
-  const left = await stock.textContent() ?? '';
+  await touch('touchMove', [{ id: 1, x: box.x - 90, y }]);
+  let left = '';
+  await expect.poll(async () => { const before = left; left = await stock.textContent() ?? ''; return left === before; }, { intervals: [500] }).toBe(true);
   expect(Number(left)).toBeGreaterThan(0);
-  await page.waitForTimeout(500);
-  await expect(stock).toHaveText(left);
-  await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await touch('touchEnd', []);
 });
 
 test('winning brings up the plate, and then the next contract', async ({ page }) => {
@@ -108,8 +106,14 @@ test('winning brings up the plate, and then the next contract', async ({ page })
   await page.getByTestId('onward').tap();
   await page.locator('.option').first().tap();
   await page.getByTestId('keep').tap();
-  // Anvil is flown to each new place.
-  await expect(page.getByTestId('flight')).toBeVisible();
+  // Anvil is flown to each new place, and steered with a finger.
+  await expect(page.getByTestId('flight')).toContainText('Company');
+  const hint = page.getByText('Drag to steer'), touch = await touching(page), size = page.viewportSize() ?? { width: 390, height: 664 };
+  await expect(hint).toBeVisible();
+  await touch('touchStart', [{ id: 1, x: size.width / 2, y: size.height / 2 }]);
+  await touch('touchMove', [{ id: 1, x: size.width * 0.7, y: size.height / 2 }]);
+  await expect(hint).toHaveCount(0);
+  await touch('touchEnd', []);
   await page.getByTestId('skip').tap();
   await expect(page.getByRole('dialog', { name: /Vex/ })).toBeVisible();
 });
@@ -255,7 +259,7 @@ test('a find that only takes money can be left alone by somebody who has none, a
   await page.setViewportSize({ width: 360, height: 640 });
   const quickRun = newGame('2', 77, setupOf(77), 'quick');
   quickRun.credits = 0;
-  quickRun.quick.call = 'claim-landlord';
+  quickRun.finds.open = { id: 'claim-landlord', rock: 0 };
   const errors = await open(page, { ...veteran(), quickRun });
   await page.getByRole('button', { name: 'Open belt' }).tap();
   await page.getByTestId('belt-on').tap();
@@ -267,8 +271,10 @@ test('a find that only takes money can be left alone by somebody who has none, a
   await expect(page.getByTestId('play')).not.toHaveAttribute('data-tick', '0');
   await page.getByRole('button', { name: 'Menu' }).tap();
   expect(await faults(page), 'This belt').toEqual([]);
+  const tabs = page.locator('.tabs'), before = await tabs.boundingBox();
   await page.getByRole('button', { name: 'Settings' }).tap();
   expect(await faults(page), 'Settings').toEqual([]);
+  expect(await tabs.boundingBox()).toEqual(before);
   expect(errors).toEqual([]);
 });
 
