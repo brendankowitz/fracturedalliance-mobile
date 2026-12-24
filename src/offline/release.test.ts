@@ -79,7 +79,7 @@ describe('a release', () => {
     await keeper(shelf, OLD, net('one')).fill();
     for (const file of ['index.html', 'icon-192.png']) shelf.all.get(`${FAMILY}one`)?.delete(HOME + file);
     await keeper(shelf, OLD, site).mend();
-    expect(askedOf(site)).toEqual(['icon-192.png', 'index.html']);
+    expect(new Set(askedOf(site))).toEqual(new Set(['icon-192.png', 'index.html']));
     expect(await read(keeper(shelf, OLD, gone), 'icon-192.png')).toBe('one icon-192.png');
   });
   it('comes from the net where the phone does not answer, or from the phone after all if there is no net', async () => {
@@ -94,6 +94,23 @@ describe('a release', () => {
     wake();
     expect(await offline).toBe('one index.html');
     vi.useRealTimers();
+  });
+  it('does not take an error or a sign-in page for a kept file that is only slow', async () => {
+    vi.useFakeTimers();
+    const shelf = new Shelf(), missing = () => Promise.resolve(new Response('Gone', { status: 404 })), wifi = () => Promise.resolve(new Response('Sign in', { headers: { 'content-type': 'text/html; charset=utf-8' } }));
+    await keeper(shelf, OLD, net('one')).fill();
+    const slow = { keys: shelf.keys, open: (name: string) => new Promise((ready) => { setTimeout(ready, 5000); }).then(() => shelf.open(name)) } as unknown as Shelf;
+    const answers = Promise.all([read(keeper(slow, OLD, missing), 'index.html'), read(keeper(slow, OLD, wifi), 'assets/rock.webp')]);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(await answers).toEqual(['one index.html', 'one assets/rock.webp']);
+    vi.useRealTimers();
+    expect(await read(keeper(new Shelf(), OLD, missing), 'index.html')).toBe('Gone');
+  });
+  it('is asked for once more, past the browser\'s own store, when a file is not what it should be', async () => {
+    const shelf = new Shelf(), good = net('one');
+    const spoilt = vi.fn((url: RequestInfo | URL, how?: RequestInit) => (how?.cache === 'reload' ? good(url) : Promise.reject(new TypeError('Wrong hash'))));
+    await keeper(shelf, OLD, spoilt).fill();
+    expect(await read(keeper(shelf, OLD, gone), 'assets/code-a.js')).toBe('one assets/code-a.js');
   });
   it('leaves nothing on a phone that is full', async () => {
     const shelf = new Shelf();

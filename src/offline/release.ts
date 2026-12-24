@@ -12,6 +12,7 @@ export interface Release { readonly version: string; readonly files: Readonly<Re
 const PAGE = 'index.html';
 /** Files with their hash in their name. The same name is always the same file, in any release. */
 const isFixed = (file: string): boolean => file.startsWith('assets/');
+const isPage = ({ headers }: Response): boolean => headers.get('content-type')?.startsWith('text/html') === true;
 /** How many files are fetched at once, so that a slow line has room for the game itself. */
 const AT_ONCE = 3;
 /** A phone's storage can hang. After this long the net is asked as well, and whoever answers first is believed. */
@@ -61,9 +62,13 @@ export class Keeper {
   async #keep(cache: Cache, file: string, integrity: string): Promise<void> {
     const url = this.#url(file), known = isFixed(file) ? await this.#find(url) : undefined;
     // The hash also turns away the page of a hotel's wifi, and a file of another release.
-    const answer = known ?? await this.#fetch(url, { integrity, cache: isFixed(file) ? 'default' : 'no-cache', priority: 'low' });
-    if (!answer.ok) throw new Error(`${file}: ${answer.status}`);
-    await cache.put(url, answer);
+    const get = async (how: RequestCache): Promise<Response> => {
+      const answer = await this.#fetch(url, { integrity, cache: how, priority: 'low' });
+      if (!answer.ok) throw new Error(`${file}: ${answer.status}`);
+      return answer;
+    };
+    // The browser's own store may hold a spoilt copy, and would give it out again each time.
+    await cache.put(url, known ?? await get(isFixed(file) ? 'default' : 'no-cache').catch(() => get('reload')));
   }
   /** Looks in this release first, and then in any other. */
   async #find(url: string): Promise<Response | undefined> {
@@ -91,7 +96,9 @@ export class Keeper {
     const kept = this.#kept(file), soon = await Promise.race([kept, new Promise<undefined>((late) => { setTimeout(late, HANGS_MS); })]);
     if (soon !== undefined) return soon;
     const net = this.#fetch(request), after = kept.then((found) => found ?? net);
-    return Promise.any([net, after]).catch(() => net);
+    // An error, or a wifi's sign-in page in place of a picture, is no reason to give up on the kept file.
+    const good = net.then((answer) => { if (!answer.ok || (file !== PAGE && isPage(answer))) throw new Error(`${file}: not from the net`); return answer; });
+    return Promise.any([good, after]).catch(() => net);
   }
 
   /** Drops what earlier releases left. Not to be asked while another release waits: after going back to an old one, that may be the earlier. */
