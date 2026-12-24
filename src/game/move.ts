@@ -15,8 +15,10 @@ export interface Flight extends Point {
   readonly since: number;
   /** The steps a tick that its course was worked out for. With another pace it needs another course. */
   readonly pace: number;
+  /** The tick since when no engine has run, or null while one does. */
+  readonly stalled: number | null;
 }
-export const wholeFlight = orNull(shape<Flight>({ x: number, y: number, beside: orNull(count), since: count, pace: number }));
+export const wholeFlight = orNull(shape<Flight>({ x: number, y: number, beside: orNull(count), since: count, pace: number, stalled: orNull(count) }));
 
 export type MoveCommand =
   /** Flies Anvil to a place on the map, or beside a rock. `x` and `y` say where from the player pointed at it. */
@@ -25,8 +27,10 @@ export type MoveCommand =
   | { readonly type: 'halt' };
 export type MoveEvent =
   | { readonly type: 'underWay' }
-  /** It lies still again: where it was going, because it was told to stop, or because the ember has run out. */
-  | { readonly type: 'arrived there' | 'halted' | 'ranDry'; readonly beside: number | null }
+  /** No engine runs any more. It waits a day for one, and then gives up. */
+  | { readonly type: 'stalled' }
+  /** It lies still again: where it was going, because it was told to stop, or because the ember or the last engine gave out. */
+  | { readonly type: 'arrived there' | 'halted' | 'ranDry' | 'wentCold'; readonly beside: number | null }
   /** Raiders came to where Anvil had been, and went home. */
   | { readonly type: 'missedUs'; readonly who: Raider; readonly at: Point }
   /** Old mines that Anvil has flown into. The rock does not notice. */
@@ -126,12 +130,12 @@ export function canDodge(state: GameState): number | null {
   const away = Math.floor(MISSES / pace) + 1;
   return away <= looksIn(state, raid) && state.rocks[0].stores.ember >= a * days(away) ? raid.due - state.tick : null;
 }
-/** Ticks until we lie still again, as things are: there, or out of ember. */
+/** Ticks until we lie still again, as things are: there, out of ember, or tired of waiting for an engine. */
 export function flightLeft(state: GameState): number {
   const { flight } = state.burn, [anvil] = state.belt.map, pace = paceOf(state), a = burnsADay(state);
   if (flight === null || anvil === undefined) return 0;
   const paid = DAY - ((state.tick - flight.since) % DAY), fuel = a === 0 ? Infinity : paid + DAY * Math.floor(state.rocks[0].stores.ember / a);
-  return pace === 0 ? DAY : Math.min(fuel, ticksTo(anvil, () => flight, pace));
+  return pace === 0 ? (flight.stalled ?? state.tick) + DAY - state.tick : Math.min(fuel, ticksTo(anvil, () => flight, pace));
 }
 /** Where we are going. */
 export const flightGoal = (state: GameState): Point | null => state.burn.flight;
@@ -147,7 +151,7 @@ export function applyMove(state: GameState, command: MoveCommand, events: GameEv
   const { trouble, at } = flightPlan(state, command, command.beside);
   if (trouble !== null) return;
   state.rocks[0].stores.ember -= burnsADay(state);
-  state.burn.flight = { ...at, beside: command.beside, since: state.tick, pace };
+  state.burn.flight = { ...at, beside: command.beside, since: state.tick, pace, stalled: null };
   events.push({ type: 'underWay' });
 }
 
@@ -164,11 +168,18 @@ function flyOn(state: GameState, was: Flight, anvil: BeltRock, events: GameEvent
   // A hauler that finds us under way does not come back before its next time.
   const visit = haulerVisit(state);
   if (visit !== null) burn.skipped = visit;
+  const stop = (type: 'arrived there' | 'ranDry' | 'wentCold'): void => { burn.flight = null; events.push({ type, beside: was.beside }); };
+  // Power fails for an hour now and then, and that is no reason to give up.
+  if (pace === 0) {
+    const stalled = was.stalled ?? tick;
+    if (was.stalled === null) events.push({ type: 'stalled' });
+    if (tick - stalled >= DAY) stop('wentCold'); else burn.flight = { ...was, pace, stalled };
+    return;
+  }
   // Slower or faster than we thought, we would come to where a moving rock is not.
-  const flight = pace === was.pace || pace === 0 ? was : { ...was, ...pick(courseTo(state, was, was.beside, pace, 1) ?? was), pace };
+  const flight = pace === was.pace ? was : { ...was, ...pick(courseTo(state, was, was.beside, pace, 1) ?? was), pace, stalled: null };
   burn.flight = flight;
-  const stop = (type: 'arrived there' | 'ranDry'): void => { burn.flight = null; events.push({ type, beside: flight.beside }); };
-  const there = pace > 0 && distance(anvil, flight) <= pace + NEAR;
+  const there = distance(anvil, flight) <= pace + NEAR;
   Object.assign(anvil, there ? pick(flight) : along(anvil, flight, pace));
   for (const at of belt.mines.filter((mine) => distance(mine, anvil) < 5)) { belt.mines = belt.mines.filter((mine) => mine !== at); events.push({ type: 'crushed', at }); }
   if (there) { stop('arrived there'); return; }

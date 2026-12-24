@@ -124,6 +124,29 @@ describe('a raid on a rock that moves', () => {
   });
 });
 
+describe('a flight on which every engine stops', () => {
+  const underWay = (): GameState => { const state = engined(1); apply(state, { type: 'fly', x: 0, y: 0, beside: farRock(state) }); run(state, 2); return state; };
+  const dark = (state: GameState, off: boolean): void => { for (const b of state.rocks[0].buildings) if (b.kind === 'engine') b.hurt = off; };
+  it('waits a day for one to start again, says so, and then lies still where the hauler finds it', () => {
+    const state = underWay();
+    dark(state, true);
+    const events = run(state, 3, ({ type }) => type === 'wentCold').map(({ type }) => type);
+    expect(events).toContain('stalled');
+    expect(events.filter((type) => type === 'stalled' || type === 'wentCold')).toEqual(['stalled', 'wentCold']);
+    expect(state.burn.flight).toBeNull();
+    expect(run(state, 30, ({ type }) => type === 'docked').at(-1)).toMatchObject({ type: 'docked' });
+  });
+  it('goes on when one starts again within the day', () => {
+    const state = underWay();
+    dark(state, true);
+    const { x, y } = anvilOf(state);
+    run(state, 0.8);
+    expect(distance(anvilOf(state), { x, y })).toBeLessThan(0.1);
+    dark(state, false);
+    expect(run(state, 60, ({ type }) => type === 'arrived there').at(-1)).toMatchObject({ type: 'arrived there' });
+  });
+});
+
 describe('what the card promises', () => {
   const seeds = Array.from({ length: 120 }, (_, n) => n);
   /** Some flight, that begins at some tick of some day, with some ember and perhaps with a raid on its way. */

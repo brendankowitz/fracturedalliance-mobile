@@ -386,7 +386,7 @@ export class BeltMap implements Scene<MapLook> {
     query.visible = lit < 0.5;
     if (rock.id === 0) this.#steer(state, drawn, dt);
     if (lit >= 0.5 && rock.find && !faint) this.#findMark(p.x + drawn.size * scale * 0.36, p.y - drawn.size * scale * 0.34);
-    name.text = !rock.seen ? '' : rock.id === 0 && state.burn.flight !== null ? `${rock.name}, ${Math.max(1, Math.ceil(flightLeft(state) / DAY))} d to go` : rock.name;
+    name.text = !rock.seen ? '' : rock.id === 0 && state.burn.flight !== null ? enginesOn(state) === 0 ? `${rock.name}, no engine` : `${rock.name}, ${Math.max(1, Math.ceil(flightLeft(state) / DAY))} d to go` : rock.name;
     // A wreck looks like one. It says its name only when it is asked.
     name.visible = rock.seen && !faint && (held || rock.look !== 'map-wreck');
     seams.visible = lit > 0.9 && !faint;

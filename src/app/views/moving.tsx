@@ -65,7 +65,7 @@ export function UnderWay({ session, close }: { readonly session: Session; readon
         <button type="button" className="go" onClick={() => { session.visit(0); }}>Go there</button>
       </>
     }>
-      {engines === 0 ? <p className="red">No engine works, so we lie still.</p> : <p>{days(flightLeft(state))} to go. {a === 0 ? 'It burns no ember.' : `It burns ${a} ember a day, and we have ${state.rocks[0].stores.ember}.`}</p>}
+      {engines === 0 ? <p className="red">No engine runs. If none starts within {days(flightLeft(state))}, we stop here.</p> : <p>{days(flightLeft(state))} to go. {a === 0 ? 'It burns no ember.' : `It burns ${a} ember a day, and we have ${state.rocks[0].stores.ember}.`}</p>}
     </Card>
   );
 }
