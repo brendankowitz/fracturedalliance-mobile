@@ -1,7 +1,7 @@
 /** One rock: what it has, needs and may build, and the days going by on it. */
 import type { Effect } from '../story/types';
 import { COMMAND_CELL, CRATERS, ENGINE_CELLS, dealSite, touches, type Point } from './board';
-import { BUILDINGS, COMFORT, COMMAND, DAY, DRILL, HOUSING, ORES, REFINERY_REACH, RENT, TAB, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
+import { BUILDINGS, CANTEEN, COMFORT, COMMAND, DAY, DRILL, HOUSING, ORES, REFINERY_REACH, RENT, TAB, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
 import { isRich } from './finds';
 import { createRng } from './rng';
 import { at, colonyAt, contractOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
@@ -89,6 +89,9 @@ export interface Daily {
   /** A red alert has halved it. */
   readonly halved: boolean;
   readonly rent: number;
+  /** Habitats that eat in a canteen, as far as there are people to fill them, and what they spend there. */
+  readonly eating: number;
+  readonly canteen: number;
   /** Buildings that cost something. What is damaged costs nothing to run, so a bad raid cannot bleed a colony dry. */
   readonly running: number;
   readonly upkeep: number;
@@ -97,20 +100,27 @@ export const rentsOf = ({ rules }: GameState): { readonly crowded: number; reado
 export function daily(state: GameState, colony: Colony, comfortable = isComfortable(state, colony)): Daily {
   const pays = rentsOf(state), each = comfortable ? pays.comfortable : pays.crowded, halved = colony.crossUntil > state.tick;
   const running = colony.buildings.filter((b) => b.kind !== 'command' && !b.hurt).length;
-  return { each, halved, rent: Math.floor(colony.people * each * (halved ? 0.5 : 1)), running, upkeep: running * UPKEEP };
+  const eating = Math.min(fedHabitats(state, colony).size, Math.floor(colony.people / HOUSING));
+  return { each, halved, rent: Math.floor(colony.people * each * (halved ? 0.5 : 1)), eating, canteen: eating * CANTEEN.spends, running, upkeep: running * UPKEEP };
 }
 
-/** The mines that refineries double: each refinery takes the oldest it touches that no other has. */
-export function doubledMines(colony: Colony): ReadonlySet<number> {
-  const doubled = new Set<number>();
-  for (const refinery of colony.buildings) {
-    if (refinery.kind !== 'refinery' || !refinery.on) continue;
+/** What the buildings of one kind serve of another: each takes the oldest it touches that no other has. */
+function beside(colony: Colony, kind: Kind, of: Kind, reach: number, able: (b: Building) => boolean = () => true): ReadonlySet<number> {
+  const served = new Set<number>();
+  for (const server of colony.buildings) {
+    if (server.kind !== kind || !server.on) continue;
     colony.buildings
-      .filter((b) => b.kind === 'mine' && !doubled.has(b.id) && touches(b.cell, refinery.cell))
-      .slice(0, REFINERY_REACH).forEach((b) => doubled.add(b.id));
+      .filter((b) => b.kind === of && able(b) && !served.has(b.id) && touches(b.cell, server.cell))
+      .slice(0, reach).forEach((b) => served.add(b.id));
   }
-  return doubled;
+  return served;
 }
+/** The mines that refineries double. */
+export const doubledMines = (colony: Colony): ReadonlySet<number> => beside(colony, 'refinery', 'mine', REFINERY_REACH);
+const isQuiet = (state: GameState, colony: Colony, cell: number): boolean => housesHere(state, colony, cell) === HOUSING;
+/** The quiet habitats that have a canteen to eat in. */
+export const fedHabitats = (state: GameState, colony: Colony): ReadonlySet<number> =>
+  beside(colony, 'canteen', 'habitat', CANTEEN.reach, (b) => b.on && isQuiet(state, colony, b.cell));
 
 export function oreUnder(colony: Colony, cell: number): Ore | null {
   const seam = colony.site.seams[cell];
@@ -174,17 +184,21 @@ export function ruleOf({ rules }: GameState, kind: Kind): string {
 
 /** What standing here would mean, for the ghost. */
 export function effectHere(state: GameState, colony: Colony, kind: Kind, cell: number): string {
-  const beside = (of: Kind): Building[] => colony.buildings.filter((b) => b.kind === of && touches(b.cell, cell));
+  const near = (of: Kind): Building[] => colony.buildings.filter((b) => b.kind === of && touches(b.cell, cell));
   if (kind === 'habitat') {
     const houses = housesHere(state, colony, cell);
     return houses < HOUSING ? `Noisy: houses only ${houses}` : `Quiet: houses ${houses}`;
   }
   if (kind === 'refinery') {
     const doubled = doubledMines(colony);
-    const mines = Math.min(REFINERY_REACH, beside('mine').filter((b) => !doubled.has(b.id)).length);
-    return `${mines === 0 ? 'Touches no mine' : `Doubles ${mines} ${mines === 1 ? 'mine' : 'mines'}`}${beside('habitat').length > 0 ? ', disturbs housing' : ''}`;
+    const mines = Math.min(REFINERY_REACH, near('mine').filter((b) => !doubled.has(b.id)).length);
+    return `${mines === 0 ? 'Touches no mine' : `Doubles ${mines} ${mines === 1 ? 'mine' : 'mines'}`}${near('habitat').length > 0 ? ', disturbs housing' : ''}`;
   }
-  if (kind === 'mine') return beside('habitat').length > 0 ? 'Disturbs the housing beside it' : ruleOf(state, 'mine');
+  if (kind === 'canteen') {
+    const fed = fedHabitats(state, colony), habitats = Math.min(CANTEEN.reach, near('habitat').filter((b) => !fed.has(b.id) && isQuiet(state, colony, b.cell)).length);
+    return habitats === 0 ? 'Touches no quiet habitat that needs one' : `Earns ${habitats * CANTEEN.spends} a day from ${habitats} quiet ${habitats === 1 ? 'habitat' : 'habitats'}`;
+  }
+  if (kind === 'mine') return near('habitat').length > 0 ? 'Disturbs the housing beside it' : ruleOf(state, 'mine');
   if (kind === 'shield') {
     const covered = colony.buildings.filter((b) => touches(b.cell, cell)).length;
     return `Covers ${covered} ${covered === 1 ? 'building' : 'buildings'}`;
@@ -334,7 +348,7 @@ function step(state: GameState, events: GameEvent[]): void {
   if (state.tick % DAY !== 0) return;
   // Nobody slides into debt. What cannot be paid goes on the tab, which only ever takes a part of what is sold.
   let credits = state.credits;
-  for (const colony of ours) { const { rent, upkeep } = daily(state, colony); credits = credits + rent - upkeep; }
+  for (const colony of ours) { const { rent, canteen, upkeep } = daily(state, colony); credits = credits + rent + canteen - upkeep; }
   state.credits = Math.max(Math.min(state.credits, 0), credits);
   const tab = Math.min(TAB.most, state.tab + Math.max(0, state.credits - credits));
   if (state.tab === 0 && tab > 0) events.push({ type: 'tabOpened' });

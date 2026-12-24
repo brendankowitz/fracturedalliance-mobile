@@ -1,7 +1,10 @@
 /** What the player reads about money has to be what the rules do. */
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { CELLS, COMMAND_CELL, touches } from '@game/board';
+import { daily } from '@game/colony';
 import { DAY, ORE, TAB } from '@game/content';
+import { CONTRACTS } from '@game/contracts';
 import { newGame } from '@game/newGame';
 import { PLAIN, type Setup } from '@game/rules';
 import { newBuilding, type GameState } from '@game/state';
@@ -128,4 +131,39 @@ it('the first call of a contract names the sky over it, and no other call does',
   expect(session.call?.id).toBe('guard');
   expect(session.call?.sky).toBeUndefined();
   expect(new Session(newGame('2', 4), [], false).call?.sky).toBeUndefined();
+});
+
+describe('the canteen', () => {
+  /** Two habitats side by side with a canteen that touches both, and nothing loud near them. */
+  function served(people: number): GameState {
+    const state = grown(people), [anvil] = state.rocks, free = Array.from({ length: CELLS }, (_, cell) => cell).filter((cell) => anvil.site.seams[cell] === null && !anvil.site.craters.includes(cell) && cell !== COMMAND_CELL);
+    anvil.buildings = anvil.buildings.filter(({ kind }) => kind === 'command' || kind === 'solar').map((b, n) => (n === 0 ? b : { ...b, cell: -n }));
+    const middle = free.find((cell) => free.filter((other) => touches(cell, other)).length >= 3) ?? 0;
+    const [one = 0, two = 0] = free.filter((cell) => touches(cell, middle));
+    for (const [kind, cell] of [['habitat', one], ['habitat', two], ['canteen', middle]] as const) { anvil.buildings.push({ ...newBuilding(state.nextId, kind, cell, DAY), on: true }); state.nextId += 1; }
+    return state;
+  }
+  it('earns 3 a day from each quiet habitat it touches, as far as there are people to fill them', () => {
+    for (const [people, earned] of [[4, 0], [8, 3], [12, 6], [30, 6]] as const) {
+      const state = served(people), before = state.credits, balance = balanceOf(state), { rent, upkeep, canteen } = daily(state, state.rocks[0]);
+      expect(canteen, `${people} people`).toBe(earned);
+      state.tick -= 1;
+      step(state);
+      expect(state.credits - before).toBe(balance);
+      expect(balance).toBe(rent + earned - upkeep);
+    }
+  });
+  it('earns nothing from people who live beside a machine, nor twice from the same habitat', () => {
+    const state = served(12), [anvil] = state.rocks, canteen = anvil.buildings.find(({ kind }) => kind === 'canteen');
+    anvil.buildings.push({ ...newBuilding(98, 'canteen', canteen?.cell ?? 0, DAY), on: true });
+    expect(daily(state, anvil).canteen).toBe(6);
+    anvil.buildings.push({ ...newBuilding(99, 'mine', canteen?.cell ?? 0, DAY), on: true });
+    expect(daily(state, anvil).canteen).toBe(0);
+  });
+  it('can be built from the second contract on, and has a line in the sheet', () => {
+    expect([CONTRACTS['1'], CONTRACTS['2'], CONTRACTS['5b']].map(({ buildings }) => buildings.includes('canteen'))).toEqual([false, true, true]);
+    const session = new Session(served(12), ['hello', 'hauler', 'grow'], false);
+    render(<MoneySheet session={session} />);
+    screen.getByText('2 quiet habitats, 3 each');
+  });
 });

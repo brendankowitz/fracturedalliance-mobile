@@ -1,8 +1,8 @@
 /** Where the credits come from and where they go. It lies behind the Credits box. */
 import type { ReactElement, ReactNode } from 'react';
 import { beltRock } from '@game/belt';
-import { daily, stored } from '@game/colony';
-import { DAY, ORE, TAB, UPKEEP } from '@game/content';
+import { daily, fedHabitats, stored } from '@game/colony';
+import { CANTEEN, DAY, ORE, TAB, UPKEEP } from '@game/content';
 import { payFor } from '@game/orders';
 import { dealPrice, DEALS, spareWater } from '@game/relations';
 import type { Colony, GameState } from '@game/state';
@@ -25,12 +25,13 @@ function EachDay({ state }: { readonly state: GameState }): ReactElement {
   const rocks = ours(state), [only] = rocks;
   return (
     <ul className="sums">
-      {rocks.length === 1 && only !== undefined ? [daily(state, only)].map(({ each, halved, rent, running, upkeep }) => (
+      {rocks.length === 1 && only !== undefined ? [daily(state, only)].map(({ each, halved, rent, eating, canteen, running, upkeep }) => (
         [<Sum key="rent" name="Rent" of={`${count(only.people, 'person', 'people')}, ${rate(each)} each${halved ? ', halved' : ''}`} n={rent} />,
+          only.buildings.some(({ kind }) => kind === 'canteen') && <Sum key="canteen" name="Canteen" of={fedHabitats(state, only).size > eating ? 'Too few people to fill the habitats yet' : `${count(eating, 'quiet habitat', 'quiet habitats')}, ${CANTEEN.spends} each`} n={canteen} />,
           <Sum key="upkeep" name="Upkeep" of={`${count(running, 'building', 'buildings')}, ${UPKEEP} each`} n={-upkeep} />]
       )) : rocks.map((colony) => {
-        const { each, halved, rent, running, upkeep } = daily(state, colony);
-        return <Sum key={colony.rock} name={nameOf(state, colony)} of={`${count(colony.people, 'person pays', 'people pay')} ${rate(each)}${halved ? ', halved' : ''}. ${count(running, 'building costs', 'buildings cost')} ${UPKEEP}.`} n={rent - upkeep} />;
+        const { each, halved, rent, canteen, running, upkeep } = daily(state, colony);
+        return <Sum key={colony.rock} name={nameOf(state, colony)} of={`${count(colony.people, 'person pays', 'people pay')} ${rate(each)}${halved ? ', halved' : ''}. ${canteen > 0 ? `Canteen ${canteen}. ` : ''}${count(running, 'building costs', 'buildings cost')} ${UPKEEP}.`} n={rent + canteen - upkeep} />;
       })}
       <Sum name="Every day" n={balanceOf(state)} total />
     </ul>

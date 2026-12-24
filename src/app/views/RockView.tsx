@@ -9,7 +9,7 @@ import { canDeepen, drillCost } from '@game/quick';
 import { hasAgents } from '@game/relations';
 import { at, contractOf, finished, underAttack, type Building, type Colony, type GameState } from '@game/state';
 import type { Board } from '@render/Board';
-import { urlOf } from '@render/pictures';
+import { lookOf, urlOf } from '@render/pictures';
 import type { CueName } from '../audio/cues';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
@@ -75,7 +75,7 @@ function build(session: Session): void {
   session.send({ type: 'build', rock, kind, cell });
 }
 
-const picture = (kind: Kind): string => urlOf(kind === 'command' ? 'command' : `icon-${kind}`);
+const picture = (kind: Kind): string => urlOf(kind === 'command' ? 'command' : `icon-${lookOf(kind)}`);
 
 const drying = (state: GameState, colony: Colony, cell: number): string => { const left = daysLeft(state, colony, cell); return left === null ? '' : `, for ${days(left * DAY)} more`; };
 

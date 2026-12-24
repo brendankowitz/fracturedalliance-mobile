@@ -62,7 +62,7 @@ export interface ContractDef {
 }
 
 const COLONY: readonly Kind[] = ['mine', 'solar', 'habitat', 'life', 'water', 'refinery', 'vault'];
-const ARMED: readonly Kind[] = [...COLONY, 'turret', 'shield'];
+const ARMED: readonly Kind[] = [...COLONY, 'canteen', 'turret', 'shield'];
 
 export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   '1': {

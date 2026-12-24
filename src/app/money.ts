@@ -1,6 +1,6 @@
 /** Why the credits go up or down, in words: for the sheet behind the Credits box, and for the line of advice. */
 import { BUILDINGS, COMFORT, LOAN, type Kind } from '@game/content';
-import { daily, digging, isComfortable, rentsOf, stored, supply, wanting, type Lack, type Need } from '@game/colony';
+import { daily, digging, isComfortable, rentsOf, stored, supply, wanting, type Daily, type Lack, type Need } from '@game/colony';
 import type { Colony, GameState } from '@game/state';
 import { arrivals, buyer, canBorrow, hauler } from '@game/trade';
 import { days } from './tells/words';
@@ -10,7 +10,7 @@ export const signed = (n: number): string => `${n < 0 ? '−' : n > 0 ? '+' : ''
 export const rate = (each: number): string => (each === 0.5 ? '½' : `${each}`);
 export const ours = (state: GameState): readonly Colony[] => state.rocks.filter(({ owner }) => owner === 'us');
 /** What all our rocks bring or cost in a day, before anything is sold. */
-export const balanceOf = (state: GameState): number => ours(state).reduce((sum, colony) => { const { rent, upkeep } = daily(state, colony); return sum + rent - upkeep; }, 0);
+export const balanceOf = (state: GameState): number => ours(state).reduce((sum, colony) => { const { rent, canteen, upkeep } = daily(state, colony); return sum + rent + canteen - upkeep; }, 0);
 
 export const MAKES: Readonly<Record<Need, Kind>> = { housing: 'habitat', air: 'life', water: 'water' };
 /** "3 more places in housing and 2 in air". */
@@ -26,24 +26,26 @@ export function whyRent(state: GameState, colony: Colony): string {
   return daily(state, colony).halved ? `${why} The red alert halves it for ${days(colony.crossUntil - state.tick)}.` : why;
 }
 
-/** What comfort would add to the rent of a rock in a day. */
-const gain = (state: GameState, colony: Colony): number => daily(state, colony, true).rent - daily(state, colony).rent;
+/** What people pay on a rock in a day, for their rooms and in the canteen. */
+const paid = ({ rent, canteen }: Daily): number => rent + canteen;
+/** What comfort would add to that. */
+const gain = (state: GameState, colony: Colony): number => paid(daily(state, colony, true)) - paid(daily(state, colony));
 /** The rock where the most is to be gained, or Anvil when everyone is comfortable. */
 export const worstOff = (state: GameState): Colony => ours(state).reduce((most, colony) => (gain(state, colony) > gain(state, most) ? colony : most), state.rocks[0]);
 
-/** The one thing that would raise the rent of a rock, or keep it from falling. */
+/** The one thing that would raise what people pay on a rock, or keep it from falling. */
 export function howToRaise(state: GameState, colony: Colony): string {
-  const now = daily(state, colony).rent, then = daily(state, colony, true).rent;
+  const now = paid(daily(state, colony)), then = paid(daily(state, colony, true)), what = colony.buildings.some(({ kind }) => kind === 'canteen') ? 'what people pay' : 'rent';
   if (!isComfortable(state, colony)) {
     const lacks = wanting(colony, supply(state, colony, true));
-    if (lacks.length === 0) return `Get every building here running. Then everyone is comfortable, and rent goes from ${now} to ${then} a day.`;
-    return `Make ${places(lacks)}. Then everyone is comfortable, and rent goes from ${now} to ${then} a day. New people fill spare places, so make a few over.`;
+    if (lacks.length === 0) return `Get every building here running. Then everyone is comfortable, and ${what} goes from ${now} to ${then} a day.`;
+    return `Make ${places(lacks)}. Then everyone is comfortable, and ${what} goes from ${now} to ${then} a day. New people fill spare places, so make a few over.`;
   }
   // The hauler only lands on Anvil, and whoever gets off takes the room that made the others comfortable.
-  const come = colony.rock === 0 ? arrivals(state) : 0, next = { ...colony, people: colony.people + come }, { rent } = daily(state, next);
+  const come = colony.rock === 0 ? arrivals(state) : 0, next = { ...colony, people: colony.people + come }, after = paid(daily(state, next));
   if (come === 0) return 'Nothing more for now. More people would pay more rent.';
-  if (rent >= now) return `Nothing for now. The next hauler brings ${plenty(come)}, and rent goes from ${now} to ${rent} a day.`;
-  return `The next hauler brings ${plenty(come)}, and it gets crowded: rent falls from ${now} to ${rent} a day. Make ${places(wanting({ ...colony, people: colony.people + state.rules.seats }, supply(state, colony, true)))} to stay comfortable.`;
+  if (after >= now) return `Nothing for now. The next hauler brings ${plenty(come)}, and ${what} goes from ${now} to ${after} a day.`;
+  return `The next hauler brings ${plenty(come)}, and it gets crowded: ${what} falls from ${now} to ${after} a day. Make ${places(wanting({ ...colony, people: colony.people + state.rules.seats }, supply(state, colony, true)))} to stay comfortable.`;
 }
 
 /** What to do with nothing in the bank. */
