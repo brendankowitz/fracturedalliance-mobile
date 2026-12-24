@@ -4,6 +4,7 @@ import type { GameState } from '../../src/game/state';
 import { apply } from '../../src/game/step';
 import { deal, newProfile, type Profile } from '../../src/progress/profile';
 import { CONTRACT_STORY } from '../../src/story/contracts';
+import { TRUTHS } from '../../src/story/truths';
 import { again, expectReach, expectWhole, start } from './between';
 
 const MET = ['captain-marlow', 'captain-vex', 'captain-odo', 'captain-elder'], { opening, mid } = CONTRACT_STORY['6'];
@@ -54,7 +55,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) t
   });
 
   test('says so when it cannot be won any more, and restarts for free after two taps', async ({ page }) => {
-    const errors = await open(page, [...opening, ...mid].map(({ id }) => id), (run) => {
+    const errors = await open(page, [...opening, ...mid, ...TRUTHS.flatMap(({ tell, falseTrail }) => [...tell.calls, ...falseTrail.calls])].map(({ id }) => id), (run) => {
       apply(run, { type: 'side', ally: 'grund' });
       run.tick = 148.6 * DAY;
       run.fleet.ships = [];
