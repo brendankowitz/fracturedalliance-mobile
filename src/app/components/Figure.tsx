@@ -1,18 +1,10 @@
-/** A captain or a rival, put together from the pieces they were baked in, and alive. At rest they are one picture again. */
+/** A captain or a rival, put together from the pieces they were baked in, and alive. */
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
+import { CHEST, FIGURES, HEAD, PASSING, type Baked, type FigureId, type Place } from '@render/figures';
 import { urlOf } from '@render/pictures';
-import table from '../../../design/art/figures.json';
-import { enliven, type FigureId } from './alive';
+import { enliven } from './alive';
 import './figure.css';
 
-type Place = readonly [x: number, y: number, wide: number, high: number, sheetX: number, sheetY: number];
-interface Baked { readonly size: readonly [wide: number, high: number]; readonly frame: readonly [wide: number, high: number]; readonly parts: Readonly<Record<string, Place>> }
-export const FIGURES = table as unknown as Readonly<Record<FigureId, Baked>>;
-
-/** What stays with the shoulders. Everything else goes with the head. Each list is from the back to the front. */
-const CHEST = ['body', 'collar', 'scarf', 'leaves', 'sprout', 'lock', 'lit'], HEAD = ['head', 'left', 'right', 'peek', 'focus1', 'focus2', 'flash1', 'flash2', 'twitch1', 'twitch2', 'glow', 'sweep1', 'sweep2', 'glint', 'wink', 'half', 'shut', 'monocle', 'hat', 'lamp', 'tag', 'feeler1', 'feeler2'];
-/** What is only seen while something happens. */
-const PASSING = new Set(['left', 'right', 'peek', 'focus1', 'focus2', 'flash1', 'flash2', 'twitch1', 'twitch2', 'glow', 'sweep1', 'sweep2', 'glint', 'wink', 'half', 'shut', 'sprout', 'lit']);
 /** Where a piece turns, as a share of the whole picture: where the scarf is tied, where the chain holds the lock. */
 const TURNS: Readonly<Record<string, readonly [x: number, y: number]>> = {
   scarf: [0.595, 0.753], leaves: [0.25, 0.797], sprout: [0.256, 0.785], lock: [0.5, 0.857], lit: [0.5, 0.857], tag: [0.307, 0.312],
@@ -29,25 +21,30 @@ function placed({ size: [across, down], frame: [wide, high] }: Baked, name: stri
   };
 }
 
-export function Figure({ who, habit = true, still = false }: {
+export function Figure({ who, habit = true, stares = false, name }: {
   readonly who: FigureId;
   /** Shows what is special about them now and then. */
   readonly habit?: boolean;
-  /** Neither blinks nor looks aside. */
-  readonly still?: boolean;
+  /** Neither blinks nor looks aside, and leans in. */
+  readonly stares?: boolean;
+  /** Said until the picture is there, which may be never. */
+  readonly name?: string;
 }): ReactElement {
-  const face = useRef<HTMLDivElement>(null), baked = FIGURES[who], picture = urlOf(`figure-${who}`);
-  // Nobody breathes in step with their neighbour.
-  const [own] = useState(() => ({ '--pace': 0.85 + Math.random() * 0.35, '--phase': Math.random() }) as CSSProperties);
-  useEffect(() => (still || face.current === null ? undefined : enliven(face.current, who, habit)), [who, habit, still]);
-  const pieces = (names: readonly string[]): ReactElement[] => names.flatMap((name) => {
-    const place = baked.parts[name];
-    return place === undefined ? [] : [<i key={name} data-piece={name} className={PASSING.has(name) ? 'passing' : undefined} style={placed(baked, name, place, picture)} />];
+  const face = useRef<HTMLDivElement>(null), baked = FIGURES[who], picture = urlOf(`figure-${who}`), [there, setThere] = useState(false);
+  useEffect(() => (face.current === null ? undefined : enliven(face.current, who, habit, stares)), [who, habit, stares]);
+  const pieces = (names: readonly string[]): ReactElement[] => names.flatMap((piece) => {
+    const place = baked.parts[piece];
+    return place === undefined ? [] : [<i key={piece} data-piece={piece} className={PASSING.has(piece) ? 'passing' : undefined} style={placed(baked, piece, place, picture)} />];
   });
   return (
-    <div ref={face} className="figure" style={own} aria-hidden="true">
-      <div className="chest">{pieces(CHEST)}</div>
-      <div className="neck"><div className="nod"><div data-piece="bob">{pieces(HEAD)}</div></div></div>
-    </div>
+    <>
+      <div ref={face} className="figure" aria-hidden="true">
+        <div data-piece="lean">
+          <div data-piece="chest">{pieces(CHEST)}</div>
+          <div data-piece="neck"><div data-piece="nod"><div data-piece="bob">{pieces(HEAD)}</div></div></div>
+        </div>
+      </div>
+      {name !== undefined && !there && <span className="faceless">{name}<img src={picture} alt="" hidden onLoad={() => { setThere(true); }} /></span>}
+    </>
   );
 }

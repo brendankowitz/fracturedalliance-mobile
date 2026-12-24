@@ -22,12 +22,15 @@ interface Wreck { readonly turned: Turned; heading: number; readonly turn: numbe
 export class Ships {
   readonly shadows = new Container();
   readonly view = new Container();
+  /** Shields shine and ships do not. Apart, a fleet of them is two orders to the graphics chip. */
+  readonly #solid = new Container();
+  readonly #bubbles = new Container();
   readonly #art: Art;
   readonly #effects: Effects;
   readonly #shown = new Map<number, Shown>();
   #wrecks: Wreck[] = [];
 
-  constructor(art: Art, effects: Effects) { this.#art = art; this.#effects = effects; }
+  constructor(art: Art, effects: Effects) { this.#art = art; this.#effects = effects; this.view.addChild(this.#solid, this.#bubbles); }
 
   #raise(ship: Ship, helper: Rival | null): Shown {
     const look = lookOf(ship, helper), turned = new Turned(this.#art, look, WAR[look].scale), size = WAR[look].size;
@@ -40,7 +43,8 @@ export class Ships {
     back.tint = 0x05070c;
     back.alpha = 0.75;
     this.shadows.addChild(turned.shadow);
-    this.view.addChild(turned.view, bubble, back, bar);
+    this.#solid.addChild(turned.view, back, bar);
+    this.#bubbles.addChild(bubble);
     return { turned, bubble, back, bar, trail: [], ripple: 0, smoke: 0, vx: 0, vy: 0 };
   }
   #drop(shown: Shown): void { for (const gone of [shown.turned.shadow, shown.bubble, shown.back, shown.bar]) gone.destroy(); }

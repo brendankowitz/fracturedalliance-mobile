@@ -26,8 +26,12 @@ export async function touching(page: Page): Promise<Touch> {
           const on = under ?? document.body, finger = { on, free: false };
           held.set(id, finger);
           on.hasPointerCapture = () => !finger.free;
+          // It has it from the start, and a browser would refuse, because no such finger exists. A button may be asked for it as well as the picture in it.
+          const take = Object.getOwnPropertyDescriptor(Element.prototype, 'setPointerCapture');
+          Element.prototype.setPointerCapture = () => { finger.free = false; };
           on.releasePointerCapture = () => { finger.free = true; };
           tell(on, name);
+          if (take !== undefined) Object.defineProperty(Element.prototype, 'setPointerCapture', take);
           Reflect.deleteProperty(on, 'hasPointerCapture');
           Reflect.deleteProperty(on, 'releasePointerCapture');
           continue;

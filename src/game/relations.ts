@@ -8,7 +8,7 @@ import { count, flag, list, number, one, orNull, shape, upTo, type Check } from 
 import { supply } from './colony';
 import { DAY, ORES, TANK, type Ore } from './content';
 import { sendOff } from './journeys';
-import { isWar, planRaid, warning } from './raid';
+import { clearDay, isWar, planRaid, warning, type Coming } from './raid';
 import { createRng } from './rng';
 import { enemyOf, refusedBy } from './sides';
 import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState, type Rival } from './state';
@@ -28,7 +28,7 @@ const BREAKING_DAYS = 8;
 export const ANNOUNCED_DAYS = 6;
 const ANGRY_DAYS = 11;
 /** Between any two raids by the same rival, whatever each is about. */
-const APART_DAYS = 8;
+export const APART_DAYS = 8;
 /** The first day that each comes at the start of a contract, so that two never come at once. The Grund only pay back. */
 const PEACE_DAYS: Readonly<Record<Rival, number>> = { kryll: 34, hollum: 26, grund: Infinity };
 export const DEMAND = { answerDays: 8, ships: [2, 2, 3, 3, 4, 4, 5] } as const;
@@ -209,17 +209,12 @@ const volleysOf = (ships: number): number => Math.min(4, ships);
 export const raidsBy = ({ raid, belt }: GameState, who: Rival): number[] =>
   [...raid.coming.filter((coming) => coming.who === who), ...belt.journeys.filter((trip) => trip.kind === 'raid' && trip.side === who && trip.load.contempt !== true)].map(({ due }) => due);
 
-/** The first tick from this one on that is far enough from every raid there has been and will be, whoever sends it. */
-export function apart(state: GameState, from: number): number {
-  const all = RIVALS.flatMap((who) => [...raidsBy(state, who), state.relations.raids[who].last ?? -Infinity]).sort((a, b) => a - b);
-  return all.reduce((due, other) => (Math.abs(due - other) < APART_DAYS * DAY ? other + APART_DAYS * DAY : due), from);
-}
 /** The tick for a raid this many days from now, or later when the last one would still be fresh. */
 function nextDue(state: GameState, who: Rival, days: number): number {
-  if (contractOf(state).sides !== undefined) return apart(state, state.tick + days * DAY);
   const due = Math.max(state.tick + days * DAY, Math.max(state.relations.raids[who].last ?? -Infinity, ...raidsBy(state, who)) + APART_DAYS * DAY), hunt = nextHunt(state);
   // Nobody cares to be there at the same time as the gunship.
-  return hunt !== null && Math.abs(due - hunt) < APART_DAYS * DAY ? hunt + APART_DAYS * DAY : due;
+  if (hunt !== null && Math.abs(due - hunt) < APART_DAYS * DAY) return hunt + APART_DAYS * DAY;
+  return contractOf(state).sides === undefined ? due : clearDay(state, who, 0, due);
 }
 /** The tick the gunship is over Anvil: now, while it is here. Null without one. */
 function nextHunt({ rocks: [anvil], fleet: { contempt }, belt: { journeys }, tick }: GameState): number | null {
@@ -239,13 +234,33 @@ export function comeFor(state: GameState, who: Rival, ships: number, events: Gam
   } else planRaid(state, { who, rock: 0, ships, volleys: volleysOf(ships), due }, events);
 }
 
-/** Whatever sent them, they have only just been, and the next raid of theirs keeps its distance. */
-function landed(state: GameState, { ships }: Colony): void {
-  const { raids } = state.relations;
-  for (const who of RIVALS) {
-    const { sent, last } = raids[who];
-    // One that they sent for what they think of us was written down when it left.
-    if (ships.some(({ side, hull }) => side === who && hull !== 'contempt') && (last === null || state.tick > last + DAY)) raids[who] = { sent, last: state.tick };
+/** Whatever sent them, they have only just been, and the next raid of theirs keeps its distance. One that is planned for later still counts from its own day. */
+function landed({ relations: { raids }, tick }: GameState, who: Rival): void {
+  raids[who] = { ...raids[who], last: Math.max(raids[who].last ?? 0, tick) };
+}
+/**
+ * A choice of ours has brought them on for the tick `due`, and that is when they come. Whatever they had planned (`own`)
+ * near that day waits, unless it is on the map already, and so does anybody else who meant to come on that day.
+ */
+export function makeWay(state: GameState, who: Rival, due: number, own: readonly Coming[]): void {
+  const { fleet: { contempt }, relations: { raids, breaking } } = state, apart = APART_DAYS * DAY;
+  if (contempt !== null && contempt.next !== null && Math.abs(contempt.next - due) < DAY) contempt.next = clearDay(state, null, 0, due + DAY);
+  for (const each of [who, ...RIVALS.filter((other) => other !== who)]) {
+    const mine = each === who, warned = breaking[each], near = mine || contractOf(state).sides !== undefined ? apart : DAY;
+    let free = mine ? due + apart : 0;
+    const later = (planned: number, rock: number): number => {
+      if (planned <= due - near) return planned;
+      const day = clearDay(state, each, rock, Math.max(planned, free));
+      if (day === planned) return planned;
+      free = day + apart;
+      raids[each] = { ...raids[each], last: Math.max(raids[each].last ?? 0, day) };
+      return day;
+    };
+    for (const coming of (mine ? [...own] : state.raid.coming.filter((other) => other.who === each)).sort((a, b) => a.due - b.due)) {
+      const day = later(coming.due, coming.rock);
+      state.raid.coming = state.raid.coming.map((other) => (other === coming ? { ...other, due: day } : other));
+    }
+    if (warned !== null) breaking[each] = { ...warned, due: later(warned.due, 0) };
   }
 }
 
@@ -555,7 +570,8 @@ function step(state: GameState, events: GameEvent[]): void {
       const colony = colonyAt(state, event.rock);
       if (colony === undefined || !contractOf(state).views.includes('comms')) continue;
       if (colony.owner !== 'us') { see(state, colony.owner); continue; }
-      landed(state, colony);
+      const rival = RIVALS.find((who) => who === event.who);
+      if (rival !== undefined) landed(state, rival);
       if (colony.ships.some((ship) => isEnemy(colony, ship))) sendHelp(state, colony, events);
     } else if (event.type === 'arrived' && event.journey.kind === 'agent' && event.journey.side === 'us') agentArrives(state, event.journey.to, event.journey.load.task, events);
   }
