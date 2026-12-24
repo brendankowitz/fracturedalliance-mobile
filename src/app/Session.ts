@@ -72,7 +72,8 @@ export class Session {
       const events: GameEvent[] = [];
       while (this.#owed >= 1) { this.#owed -= 1; events.push(...step(this.state)); }
       if (events.length > 0) this.#tell(events);
-      if (colonyAt(this.state, this.rock) === undefined) this.rock = 0;
+      // What was held over a rock that has gone must not end up on Anvil.
+      if (colonyAt(this.state, this.rock) === undefined) { this.rock = 0; this.#putDown(); }
       this.#ring();
     }
     if (this.#noteFor > 0) { this.#noteFor -= seconds; if (this.#noteFor <= 0) { this.note = ''; this.changed(); } }
