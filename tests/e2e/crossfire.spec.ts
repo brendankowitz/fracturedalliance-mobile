@@ -88,7 +88,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) t
       const box = words.getBoundingClientRect(), all = [...words.children].map((child) => child.getBoundingClientRect());
       return Math.min(...all.map(({ top, bottom }) => Math.min(top - box.top, box.bottom - bottom)));
     });
-    expect(room).toBeGreaterThanOrEqual(3);
+    expect(room).toBeGreaterThanOrEqual(0);
     expect(errors).toEqual([]);
   });
 });

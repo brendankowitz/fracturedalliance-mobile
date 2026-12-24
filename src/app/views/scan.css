@@ -2,7 +2,7 @@
 .on-scan .needs { display: none; }
 .crowded.on-scan .footprint { height: calc(186px + env(safe-area-inset-bottom)); }
 /* A card with more to say grows upwards over the map, which makes room for it. */
-.on-scan .slot { height: auto; } .detail.tall { height: auto; grid-template-rows: minmax(112px, auto) 48px; } .detail.tall .words { gap: 2px; padding-block: 6px; }
+.on-scan .slot, .on-scan .detail { height: auto; } .on-scan .detail { grid-template-rows: minmax(66px, auto) 48px; } .on-scan .detail.tall { grid-template-rows: minmax(112px, auto) 48px; } .detail.tall .words { gap: 2px; }
 .on-scan .actions .go { min-width: 0; padding: 4px; font-size: 14px; } .on-scan .actions .wide { flex: 2.2; }
 /* Between two rocks of ours there can be six buttons. */
 .on-scan .actions:has(> :nth-child(6)) .go { padding: 4px 1px; font-size: 13px; }
