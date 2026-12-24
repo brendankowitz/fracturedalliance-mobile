@@ -45,3 +45,12 @@ it('tells when a call takes the sound, and has it back with the next touch', () 
   sound.unlock();
   expect(made.map(({ state }) => state)).toEqual(['running']);
 });
+it('counts from when it fell asleep, whatever else happens in the pocket', () => {
+  const sound = new SoundEngine(() => undefined);
+  sound.unlock();
+  sound.suspend();
+  vi.advanceTimersByTime(3_600_000);
+  sound.suspend();
+  sound.resume();
+  expect(made.map(({ state }) => state)).toEqual(['closed']);
+});

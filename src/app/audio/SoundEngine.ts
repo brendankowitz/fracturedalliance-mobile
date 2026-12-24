@@ -32,7 +32,8 @@ export class SoundEngine {
   #output: AudioNode | null = null;
   readonly #limiter = new VoiceLimiter();
   readonly #interrupted: () => void;
-  #asleep = 0;
+  /** Since when, or null while awake. */
+  #asleep: number | null = null;
 
   /** `interrupted` is told when the phone takes the sound for a call, which can happen without hiding the game. */
   constructor(interrupted: () => void) { this.#interrupted = interrupted; }
@@ -42,6 +43,7 @@ export class SoundEngine {
    * and iOS above all, will not let a context make a sound that was started any other way.
    */
   unlock(): void {
+    this.#asleep = null;
     try {
       if (this.#context === null) {
         const Context = contextConstructor();
@@ -80,14 +82,16 @@ export class SoundEngine {
   }
 
   suspend(): void {
-    this.#asleep = Date.now();
+    // Told twice, as when the headphones come out in a pocket, it has slept since the first time.
+    this.#asleep ??= Date.now();
     if (this.#context !== null && this.#context.state === 'running') ignore(this.#context.suspend());
   }
 
   /** For coming back from the background. Harmless before the first tap: there is nothing to wake. */
   resume(): void {
     // The next touch makes a new one.
-    if (Date.now() - this.#asleep > STALE_MS) this.close();
+    if (this.#asleep !== null && Date.now() - this.#asleep > STALE_MS) this.close();
+    this.#asleep = null;
     if (this.#context !== null && this.#context.state !== 'running') ignore(this.#context.resume());
   }
 
