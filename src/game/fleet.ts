@@ -2,7 +2,7 @@
 import { count, flag, list, number, one, orNull, shape, text } from './check';
 import { bringContempt, newContempt, planContempt, type ContemptState } from './contempt';
 import { DAY } from './content';
-import { daysTo } from './belt';
+import { daysTo, inPieces } from './belt';
 import { CRAFT_HULLS, CRAFTS, cruise, fitted, HULL_NAMES, HULLS, hullOf, newShip, newWarship, PART_NAMES, PARTS, racksOf, type CraftHull, type Hull, type Part } from './hulls';
 import { sendOff } from './journeys';
 import { isWar } from './raid';
@@ -168,7 +168,7 @@ function assault(state: GameState, colony: Colony, crafts: readonly Craft[], eve
   if (!truce) for (const ship of garrison(state, colony)) colony.ships.push(ship);
   if (isHome(state, colony.rock)) bringContempt(state, colony);
   takeOff(state, colony, crafts, truce ? 0 : PASSES);
-  events.push({ type: 'raid', rock: colony.rock });
+  events.push({ type: 'raid', rock: colony.rock, who: 'us' });
 }
 
 function depart(state: GameState, crafts: readonly Craft[], from: number, to: number, events: GameEvent[]): void {
@@ -180,7 +180,7 @@ function depart(state: GameState, crafts: readonly Craft[], from: number, to: nu
 /** Why the fleet cannot be sent there, in words for the player. Null when it can. */
 export function stuck(state: GameState, from: number, to: number): string | null {
   const target = colonyAt(state, to);
-  if (target === undefined || from === to) return 'Nobody lives there';
+  if (target === undefined || from === to || inPieces(state, to)) return 'Nobody lives there';
   if (sailors(state, from).length === 0) return 'No ship is ready to go';
   return colonyAt(state, from)?.ships.some((ship) => ship.side === 'us') === true ? 'The fleet is in a battle' : null;
 }
@@ -329,8 +329,8 @@ export const fleet: System = {
       if (event.journey.kind !== 'fleet') continue;
       const { to, load } = event.journey, colony = colonyAt(state, to), here = state.fleet.ships.filter(({ id }) => load.ships.includes(id));
       if (here.length === 0) continue;
-      // The rock was lost while they were on their way.
-      if (colony === undefined) { depart(state, here, to, 0, events); events.push({ type: 'fleetTurned', rock: to }); continue; }
+      // The rock was lost while they were on their way, or lies in pieces.
+      if (colony === undefined || inPieces(state, to)) { depart(state, here, to, 0, events); events.push({ type: 'fleetTurned', rock: to }); continue; }
       // It was sent for the gunship alone, under a truce, and that has gone out.
       if (breaksTruce(state, to)) { depart(state, here, to, 0, events); events.push({ type: 'fleetTurned', rock: to }); continue; }
       if (colony.owner === 'us') { events.push({ type: 'fleetHome', rock: to }); land(state, to, here); continue; }

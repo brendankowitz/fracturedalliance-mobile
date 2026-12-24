@@ -23,9 +23,11 @@ describe('the open belt', () => {
     expect(Math.max(...scores) - Math.min(...scores)).toBeLessThan(2);
   });
   it('is really played in different ways', () => {
-    const bought = (name: string): number => mean(of(name).map((round) => round.bought)), saved = (name: string): number => mean(of(name).map((round) => round.downed));
+    const bought = (name: string): number => mean(of(name).map((round) => round.bought)), hits = (name: string): number => mean(of(name).map((round) => round.hits)), saved = (name: string): number => mean(of(name).map((round) => round.downed));
     expect(bought('landlord')).toBeGreaterThan(1.5 * bought('digger'));
-    expect(saved('fighter')).toBeGreaterThan(1.2 * saved('digger'));
+    // Two turrets reach the whole sky, so a digger's shoot down nearly as many as a fighter's six. What the other four save is buildings.
+    expect(saved('fighter')).toBeGreaterThan(saved('digger'));
+    expect(hits('fighter')).toBeLessThan(0.75 * hits('digger'));
   });
   it('is over much sooner for the careless', () => { expect(score('careless')).toBeLessThan(0.75 * Math.min(...careful.map(score))); });
   it('cannot be bought: Odo has little, and whoever takes all of it does worse than whoever digs', () => {

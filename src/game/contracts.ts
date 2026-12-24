@@ -73,7 +73,7 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   '2': {
     name: 'Company', goal: { kind: 'ship', crates: 240 }, deadline: 120, plate: 2, next: ['3a', '3b'], ready: true,
     views: ['rock', 'trade'], buildings: ARMED,
-    raids: [{ day: 22, ships: 2, volleys: 2 }, { day: 45, ships: 4, volleys: 3 }, { day: 68, ships: 5, volleys: 4 }],
+    raids: [{ day: 22, ships: 2, volleys: 2 }, { day: 45, ships: 3, volleys: 5 }, { day: 68, ships: 4, volleys: 5 }],
   },
 
   '3a': {
@@ -123,13 +123,13 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
 
   '6': {
     name: 'Crossfire', goal: { kind: 'breakOrPeace', trust: 4 }, deadline: 150, plate: 6, next: ['7'], ready: false,
-    views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: ARMED, raids: [],
+    views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine'], raids: [],
     belt: { rocks: 9, rivals: [{ who: 'hollum', strength: 4 }, { who: 'grund', strength: 4 }] },
   },
 
   '7': {
     name: 'Tribunal', goal: { kind: 'reach', place: 'courthouse' }, deadline: 100, plate: 7, next: [], ready: false,
-    views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: ARMED, raids: [],
+    views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine'], raids: [],
     belt: { rocks: 9, rivals: [{ who: 'kryll', strength: 5 }] },
   },
 };

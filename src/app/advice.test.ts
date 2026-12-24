@@ -57,6 +57,16 @@ describe('the raid watch', () => {
   });
 });
 
+it('calls raiders by the name of whoever sent them, once that is somebody we can talk to', () => {
+  const said = (contract: '2' | '4'): string => {
+    const state = newGame(contract, 4), [anvil] = state.rocks;
+    planRaid(state, { who: 'kryll', rock: 0, ships: 1 }, []);
+    while (anvil.ships.length === 0) step(state);
+    return advice(state, anvil);
+  };
+  expect(said('2')).toContain('Kryll raiders!');
+  expect(said('4')).toContain('Vex’s raiders!');
+});
 describe('the threats of the war', () => {
   it('counts down to the gunship, warns of it once it is on the map, and says when it is here', () => {
     const state = newGame('5a', 4), seen = new Set<string>();

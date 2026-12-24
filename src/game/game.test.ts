@@ -4,7 +4,7 @@ import { digging, doubledMines, effectHere, fits, lacking, roomIn, stored, store
 import { BUILD_TICKS, DAY, HAULER, LOAN, type Kind } from './content';
 import type { ContractId } from './contracts';
 import { newGame } from './newGame';
-import { ALTITUDE, inPicture, muzzle, nextRaid, TURRET } from './raid';
+import { ALTITUDE, inPicture, muzzle, nextRaid } from './raid';
 import { at, dayOf, newBuilding, type Building, type Colony, type GameState } from './state';
 import { apply, step } from './step';
 import type { GameEvent } from './systems';
@@ -185,7 +185,7 @@ describe('a raid', () => {
   it('comes when it was announced', () => {
     const state = raided();
     expect(nextRaid(state)).toBe(1);
-    expect(run(state, 1)).toContainEqual({ type: 'raid', rock: 0 });
+    expect(run(state, 1)).toContainEqual({ type: 'raid', rock: 0, who: 'kryll' });
     expect(anvilOf(state).ships.filter((s) => s.side === 'kryll')).toHaveLength(2);
   });
   it('only ever fires a turret that points at its target', () => {
@@ -201,7 +201,7 @@ describe('a raid', () => {
         if (turret === undefined || shot === undefined) throw new Error('a shot with no turret');
         const base = inPicture(ground(turret.cell), 26);
         const heading = Math.atan2((shot.to.y - base.y) / FLAT, shot.to.x - base.x);
-        expect(Math.abs(turnBetween(turret.aim, heading))).toBeLessThan(TURRET.aim + 0.15);
+        expect(Math.abs(turnBetween(turret.aim, heading))).toBeLessThan(0.27);
         expect([muzzle(turret, true), muzzle(turret, false)]).toContainEqual(event.at);
       }
     }

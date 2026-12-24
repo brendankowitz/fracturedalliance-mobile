@@ -107,7 +107,7 @@ export function dealMap(seed: number, plan: BeltPlan, rules: Rules): { shape: Sh
   const icy = plain[0], wet = (n: number): boolean => rules.moreIce > 0 || n === icy || n === core || rng.next() < (violet.includes(n) ? 0.2 : 0.4);
   const odd = new Set(shuffled(rng, wild.map((_, n) => n).filter((n) => n !== core)).slice(0, shape === 'wrecks' ? 3 : 2));
 
-  const rock = (at: Point, id: number, more: Pick<BeltRock, 'look' | 'owner' | 'seen' | 'rich' | 'ice' | 'find' | 'salvage'>): BeltRock => ({ ...put(at), id, name: names[id - 1] ?? 'Anvil', ...more });
+  const rock = (at: Point, id: number, more: Pick<BeltRock, 'look' | 'owner' | 'seen' | 'rich' | 'ice' | 'find' | 'salvage'>): BeltRock => ({ ...put(at), id, name: names[id - 1] ?? 'Anvil', broken: false, ...more });
   const map = [
     { ...rock(layout.home, 0, { look: 'map-anvil', owner: 'us', seen: true, rich: [], ice: true, find: false, salvage: 0 }), name: 'Anvil' },
     ...layout.rivals.map((at, n) => rock(at, n + 1, { look: looks[n] ?? 'map-rock-1', owner: plan.rivals[n]?.who ?? null, seen: true, rich: [], ice: true, find: false, salvage: 0 })),

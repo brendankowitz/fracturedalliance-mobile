@@ -3,7 +3,7 @@ import { useEffect, useRef, type ReactElement } from 'react';
 import { loadedNow, silos, siloRoom } from '@game/barrage';
 import type { Point } from '@game/board';
 import { beltRock, homes } from '@game/belt';
-import { canBuild, costOf, costToBuild, daysLeft, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, oreUnder, ruleOf, supply } from '@game/colony';
+import { canBuild, costToBuild, daysLeft, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, oreUnder, refundOf, ruleOf, supply } from '@game/colony';
 import { BUILDINGS, DAY, DRILL, ORE, type Kind } from '@game/content';
 import { canDeepen, drillCost } from '@game/quick';
 import { hasAgents } from '@game/relations';
@@ -92,7 +92,7 @@ function describe(state: GameState, colony: Colony, b: Building): string {
 }
 
 function Standing({ session, building: b }: { readonly session: Session; readonly building: Building }): ReactElement {
-  const { asked: sure, ask } = useSure<'scrap' | 'drill'>(), { state, colony, rock } = session, half = costOf(state, b.kind) / 2, { repairCost } = state.rules, drill = drillCost(state);
+  const { asked: sure, ask } = useSure<'scrap' | 'drill'>(), { state, colony, rock } = session, back = refundOf(state, b), { repairCost } = state.rules, drill = drillCost(state);
   return (
     <section className="detail" aria-label={BUILDINGS[b.kind].name}>
       <img src={picture(b.kind)} alt="" />
@@ -101,7 +101,7 @@ function Standing({ session, building: b }: { readonly session: Session; readonl
         <button type="button" className="go dim" onClick={() => { putDown(session); }}>Close</button>
         {b.kind !== 'command' && (
           <button type="button" className={`go ${sure === 'scrap' ? 'hot' : 'dim'}`} onClick={() => { ask('scrap', () => { session.send({ type: 'scrap', rock, cell: b.cell }); putDown(session); }); }}>
-            {sure === 'scrap' ? 'Really scrap it?' : `Scrap for ${half}`}{state.quick.deep.includes(b.id) && <small>The drill is lost</small>}
+            {sure === 'scrap' ? 'Really scrap it?' : back === 0 ? 'Scrap for nothing' : `Scrap for ${back}`}{state.quick.deep.includes(b.id) && <small>The drill is lost</small>}
           </button>
         )}
         {canDeepen(state, colony, b) && (
@@ -145,7 +145,7 @@ function Visit({ session }: { readonly session: Session }): ReactElement {
   return (
     <section className="detail" aria-label="Somebody else's rock">
       <img src={urlOf(spot?.look ?? 'map-rock-1')} alt="" />
-      <div className="words"><h2>{spot?.name ?? 'Not ours'}</h2><p>{hasAgents(session.state) ? strengthOf(session.colony, session.state.tick) : 'Not our rock. We may look, and they know that we are looking.'}</p></div>
+      <div className="words"><h2>{spot?.name ?? 'Not ours'}</h2><p>{spot?.broken === true ? 'Broken in four. Nobody is left here to mind that we look.' : hasAgents(session.state) ? strengthOf(session.colony, session.state.tick) : 'Not our rock. We may look, and they know that we are looking.'}</p></div>
       <div className="actions"><button type="button" className="go dim" onClick={() => { session.visit(0); }}>Home to Anvil</button><button type="button" className="go" onClick={() => { session.open('scan'); }}>Back to the map</button></div>
     </section>
   );

@@ -257,6 +257,23 @@ test('a belt code gives a friend the same belt, and its end makes a picture', as
   expect(errors).toEqual([]);
 });
 
+test('a picture of the round that did not come out can be tried again', async ({ page }) => {
+  let away = true;
+  await page.route(/figure-/, (route) => (away ? route.abort() : route.continue()));
+  await open(page, veteran());
+  await page.getByRole('button', { name: 'Open belt' }).tap();
+  await page.getByTestId('belt-start').tap();
+  await page.getByRole('button', { name: 'Menu' }).tap();
+  await page.getByRole('button', { name: 'End this belt' }).tap();
+  await page.waitForTimeout(350);
+  await page.getByRole('button', { name: /End it here/ }).tap();
+  await expect(page.getByText('The picture would not come out.')).toBeVisible({ timeout: 20_000 });
+  away = false;
+  await page.getByTestId('picture-again').tap();
+  await expect(page.locator('.postcard')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('share')).toBeEnabled();
+});
+
 test('a find that only takes money can be left alone by somebody who has none, and the round goes on', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   const quickRun = newGame('2', 77, setupOf(77), 'quick');

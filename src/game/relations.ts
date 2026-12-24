@@ -8,7 +8,7 @@ import { count, flag, list, number, one, orNull, shape, upTo, type Check } from 
 import { supply } from './colony';
 import { DAY, ORES, TANK, type Ore } from './content';
 import { sendOff } from './journeys';
-import { isWar, planRaid, warning } from './raid';
+import { clearDay, isWar, planRaid, warning, type Coming } from './raid';
 import { createRng } from './rng';
 import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState, type Rival } from './state';
 import type { Command, GameEvent, System } from './systems';
@@ -121,6 +121,8 @@ export type RelationsEvent =
   /** We broke it, they did, or it ran out. */
   | { readonly type: 'truceBroken' | 'truceEnded' | 'truceOver'; readonly who: Rival }
   | { readonly type: 'calling' | 'truceSigned' | 'dealSigned' | 'dealKept' | 'dealMissed' | 'dealEnded' | 'help'; readonly who: Rival }
+  /** Nobody is left to answer for: calls, orders and deals that were open are closed. */
+  | { readonly type: 'letGo'; readonly who: Rival }
   | { readonly type: 'agentDone'; readonly who: Rival; readonly task: Task; readonly caught: boolean };
 
 /** What an agent on the way carries, and the check for it in a save. */
@@ -156,7 +158,7 @@ export function truceLeft(state: GameState, who: Rival): number | null {
 }
 
 /** Whether somebody else is blamed for what we are doing to them now. */
-const isBlamed = ({ relations: { blame }, tick }: GameState, who: Rival): boolean => blame !== null && blame.who === who && blame.until !== null && tick <= blame.until;
+export const isBlamed = ({ relations: { blame }, tick }: GameState, who: Rival): boolean => blame !== null && blame.who === who && blame.until !== null && tick <= blame.until;
 
 /** Whether an attack on them would be held against somebody else. */
 export const isFramed = ({ relations: { blame }, tick }: GameState, who: Rival): boolean => blame !== null && blame.who === who && (blame.until === null || tick <= blame.until);
@@ -223,13 +225,33 @@ function comeFor(state: GameState, who: Rival, ships: number, events: GameEvent[
   } else planRaid(state, { who, rock: 0, ships, volleys: volleysOf(ships), due }, events);
 }
 
-/** Whatever sent them, they have only just been, and the next raid of theirs keeps its distance. */
-function landed(state: GameState, { ships }: Colony): void {
-  const { raids } = state.relations;
-  for (const who of RIVALS) {
-    const { sent, last } = raids[who];
-    // One that they sent for what they think of us was written down when it left.
-    if (ships.some(({ side, hull }) => side === who && hull !== 'contempt') && (last === null || state.tick > last + DAY)) raids[who] = { sent, last: state.tick };
+/** Whatever sent them, they have only just been, and the next raid of theirs keeps its distance. One that is planned for later still counts from its own day. */
+function landed({ relations: { raids }, tick }: GameState, who: Rival): void {
+  raids[who] = { ...raids[who], last: Math.max(raids[who].last ?? 0, tick) };
+}
+/**
+ * A choice of ours has brought them on for the tick `due`, and that is when they come. Whatever they had planned (`own`)
+ * near that day waits, unless it is on the map already, and so does anybody else who meant to come on that day.
+ */
+export function makeWay(state: GameState, who: Rival, due: number, own: readonly Coming[]): void {
+  const { fleet: { contempt }, relations: { raids, breaking } } = state, apart = APART_DAYS * DAY;
+  if (contempt !== null && contempt.next !== null && Math.abs(contempt.next - due) < DAY) contempt.next = clearDay(state, null, 0, due + DAY);
+  for (const each of [who, ...RIVALS.filter((other) => other !== who)]) {
+    const mine = each === who, warned = breaking[each], near = mine ? apart : DAY;
+    let free = mine ? due + apart : 0;
+    const later = (planned: number, rock: number): number => {
+      if (planned <= due - near) return planned;
+      const day = clearDay(state, each, rock, Math.max(planned, free));
+      if (day === planned) return planned;
+      free = day + apart;
+      raids[each] = { ...raids[each], last: Math.max(raids[each].last ?? 0, day) };
+      return day;
+    };
+    for (const coming of (mine ? [...own] : state.raid.coming.filter((other) => other.who === each)).sort((a, b) => a.due - b.due)) {
+      const day = later(coming.due, coming.rock);
+      state.raid.coming = state.raid.coming.map((other) => (other === coming ? { ...other, due: day } : other));
+    }
+    if (warned !== null) breaking[each] = { ...warned, due: later(warned.due, 0) };
   }
 }
 
@@ -414,7 +436,7 @@ function see({ relations }: GameState, who: Rival): void { if (!relations.known.
 function agentArrives(state: GameState, to: number, task: Task, events: GameEvent[]): void {
   const colony = colonyAt(state, to), { relations } = state;
   if (colony === undefined || colony.owner === 'us') return;
-  const who = colony.owner, rng = createRng(state.rng), caught = rng.next() * AGENTS[task].caught < 1;
+  const who = colony.owner, rng = createRng(state.rng), caught = rng.next() * AGENTS[task].caught < 1 && !isBroken(state, who);
   state.rng = rng.state;
   if (caught) {
     ring(state, who, 'agentCaught', events);
@@ -423,6 +445,21 @@ function agentArrives(state: GameState, to: number, task: Task, events: GameEven
   else if (task === 'frame') relations.blame = { who, on: scapegoat(state, who), until: null };
   else for (const b of colony.buildings) if (b.kind === 'turret') b.restUntil = state.tick + SLEEP_DAYS * DAY;
   events.push({ type: 'agentDone', who, task, caught });
+}
+
+/** Their command is gone, so they ask for nothing any more, and nothing that was open costs trust. What had been sent for an order is paid for. */
+export function silence(state: GameState, who: Rival, events: GameEvent[]): void {
+  const { relations, orders } = state, open = (thing: { readonly who: Rival }): boolean => thing.who === who;
+  if (relations.calls.some(open) || relations.deals.some(open) || orders.open.some(open)) events.push({ type: 'letGo', who });
+  for (const { sent, unpaid, ore } of orders.open.filter(open)) state.credits += (sent - unpaid) * priceOf(state, ore);
+  orders.open = orders.open.filter((order) => !open(order));
+  relations.calls = relations.calls.filter((call) => !open(call));
+  relations.deals = relations.deals.filter((deal) => !open(deal));
+  relations.offered = relations.offered.filter((other) => other !== who);
+  relations.truce[who] = relations.breaking[who] = null;
+  if (contractOf(state).demands?.who === who) relations.demands.due = null;
+  if (who === 'grund') relations.owed = 0;
+  speak(state, who, 'defeated');
 }
 
 /** Something of theirs has been hit by us. The Grund count every hit, and each one destroyed is a grudge. */
@@ -515,10 +552,7 @@ function step(state: GameState, events: GameEvent[]): void {
     if ('rock' in event && event.rock === state.barrage.annex) continue;
     if (event.type === 'fallen' && event.owner !== 'us' && !relations.broken.includes(event.owner)) {
       relations.broken.push(event.owner);
-      relations.calls = relations.calls.filter(({ who }) => who !== event.owner);
-      relations.deals = relations.deals.filter(({ who }) => who !== event.owner);
-      relations.truce[event.owner] = relations.breaking[event.owner] = null;
-      speak(state, event.owner, 'defeated');
+      silence(state, event.owner, events);
     } else if (event.type === 'hit' || event.type === 'destroyed') {
       const owner = colonyAt(state, event.rock)?.owner;
       if (owner !== undefined && owner !== 'us') suffer(state, owner, event.type === 'destroyed', events);
@@ -526,7 +560,8 @@ function step(state: GameState, events: GameEvent[]): void {
       const colony = colonyAt(state, event.rock);
       if (colony === undefined || !contractOf(state).views.includes('comms')) continue;
       if (colony.owner !== 'us') { see(state, colony.owner); continue; }
-      landed(state, colony);
+      const rival = RIVALS.find((who) => who === event.who);
+      if (rival !== undefined) landed(state, rival);
       if (colony.ships.some((ship) => isEnemy(colony, ship))) sendHelp(state, colony, events);
     } else if (event.type === 'arrived' && event.journey.kind === 'agent' && event.journey.side === 'us') agentArrives(state, event.journey.to, event.journey.load.task, events);
   }

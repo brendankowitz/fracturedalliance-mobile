@@ -142,7 +142,7 @@ They need four things, always shown at the top of the screen:
 
 Keep room to spare and people are **comfortable**: they pay double rent. Fill every bunk and you get more workers but less rent. That is the choice at the heart of a colony.
 
-Raids matter more this way. A turret protects a building, but losing a life dome puts everyone inside on the clock.
+Raids matter more this way. A turret guards the whole sky, but losing a life dome puts everyone inside on the clock.
 
 ### Your money
 
@@ -258,7 +258,7 @@ Most buildings care where they stand. That is the puzzle. You begin with 1,000 c
 | Waterworks | 240 | 1 power, 1 worker | Water for 12 | On an ice seam |
 | Refinery | 420 | 3 power, 2 workers | Doubles up to 2 mines | Only mines it touches |
 | Vault | 180 | – | Room for 20 more crates | Raiders go for it first |
-| Turret | 300 | 2 power, 1 worker | Shoots ships and missiles | Reaches 2 cells |
+| Turret | 300 | 2 power, 1 worker | Shoots ships and missiles | Anywhere. It reaches the whole sky |
 | Shield | 450 | 3 power | Takes hits for others | Covers the 8 cells around it |
 | Reactor | 520 | 2 workers | 12 power | If destroyed, damages all it touches |
 | Silo | 420 | 2 power, 1 worker | Holds 6 warheads | Anywhere |
@@ -365,7 +365,7 @@ These words mean the same thing everywhere in the game.
 
 Small things make this world believable, so these are requirements, not polish.
 
-- **Turrets** turn to face their target and only fire once they are pointing at it. Shots leave the barrels, which kick back.
+- **Turrets** search the sky while it is empty: a slow turn, a rest, another turn. When somebody comes they turn to face their target, and only fire once they are pointing at it. Shots leave the barrels, which kick back.
 - **Ships** fly nose first and curve through turns. They swing round to attack, and their guns fire forwards. Engines flare when they speed up.
 - **Missiles** climb out of the silo, tip over and fly nose first all the way down.
 - **Haulers** arrive nose first, settle, and turn before they leave.

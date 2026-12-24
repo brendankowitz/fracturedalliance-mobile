@@ -192,7 +192,7 @@ function hunt(state: GameState, events: GameEvent[]): void {
   const rng = createRng(state.rng);
   prey.hunted = tick + REST + Math.floor(rng.next() * 8) * DAY;
   state.rng = rng.state;
-  if (state.relations.trust.hollum >= 3 || isQuiet(state)) return;
+  if (state.relations.trust.hollum >= 3 || state.relations.broken.includes('hollum') || isQuiet(state)) return;
   const due = tick + warning(state);
   belt.ambush = { route: prey.id, seen: tick, due, until: due + LURK };
   events.push({ type: 'ambush', route: prey.id });

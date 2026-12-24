@@ -4,11 +4,15 @@ import { codeOf, dateOf } from '@game/code';
 import { inPicture } from '@game/raid';
 import { finished, type GameState } from '@game/state';
 import { seamArt, sizeOf, urlOf } from './art';
+import { CHEST, FIGURES, HEAD, PASSING, type FigureId } from './figures';
 import { skyOf } from './pictures';
 
 const WIDTH = 1080, HEIGHT = 1350, MIDDLE: Point = { x: WIDTH / 2, y: 720 }, SCALE = 2.15;
 
-export interface Caption { readonly captain: string; readonly shape: string;
+/** How long to wait for the pictures, in ms. */
+const PATIENCE = 15_000;
+
+export interface Caption { readonly captain: FigureId; readonly shape: string;
   /** The day it was the belt of, if it was one. */
   readonly day: number | null }
 
@@ -23,7 +27,9 @@ export async function postcard(state: GameState, { captain, shape, day }: Captio
   if (pen === null) throw new Error('This browser cannot draw');
   const seams = anvil.site.seams.flatMap((seam, cell) => (seam === null ? [] : [{ cell, name: seamArt(seam), worked: standing.some((b) => b.cell === cell) }]));
   const names = [...new Set([skyOf(state.condition), 'home', 'smoke', ...seams.map(({ name }) => name), ...standing.map(({ kind }) => kind)])];
-  const [bust, ...stills] = await Promise.all([load(captain), ...names.map((name) => load(urlOf(name))), document.fonts.load('700 60px "Chakra Petch"').then(() => undefined)]);
+  let clock = 0;
+  const late = new Promise<never>((_, fail) => { clock = window.setTimeout(() => { fail(new Error('The pictures did not come')); }, PATIENCE); });
+  const [bust, ...stills] = await Promise.race([late, Promise.all([load(urlOf(`figure-${captain}`)), ...names.map((name) => load(urlOf(name))), document.fonts.load('700 60px "Chakra Petch"').then(() => undefined)])]).finally(() => { clearTimeout(clock); });
   const art = new Map(names.map((name, n) => [name, stills[n]]));
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
@@ -59,7 +65,14 @@ export async function postcard(state: GameState, { captain, shape, day }: Captio
   write('FRACTURED', WIDTH / 2, 96, 68, '#f4ead2', 'center');
   write('ALLIANCE', WIDTH / 2, 180, 92, '#ffd992', 'center');
   const { filled } = state.quick, code = codeOf(state.seed);
-  pen.drawImage(bust, WIDTH - 400, HEIGHT - 400, 400, 400);
+  // The captain at rest, from the pieces.
+  const { frame: [wide], parts } = FIGURES[captain], big = 425 / wide;
+  for (const piece of [...CHEST, ...HEAD]) {
+    const place = parts[piece];
+    if (place === undefined || PASSING.has(piece)) continue;
+    const [x, y, w, h, sheetX, sheetY] = place;
+    pen.drawImage(bust, sheetX, sheetY, w, h, WIDTH - 412 + x * big, HEIGHT - 425 + y * big, w * big, h * big);
+  }
   write(String(filled), 60, HEIGHT - 190, 210, '#ffc877');
   const after = pen.measureText(String(filled)).width + 84;
   write(filled === 1 ? 'hauler' : 'haulers', after, HEIGHT - 268, 56, '#f4ead2');
