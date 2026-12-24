@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ground, FLAT } from '../../src/game/board';
-import { DAY, HAULER } from '../../src/game/content';
+import { BUILDINGS, DAY, HAULER } from '../../src/game/content';
+import { newGame } from '../../src/game/newGame';
+import { setupOf } from '../../src/game/quick';
 import { deal, newProfile, type Profile } from '../../src/progress/profile';
 import { step } from '../../src/game/step';
 
@@ -54,12 +56,14 @@ test('the opening: fly, answer the call, build a mine, and find it again after a
   await expect(page.getByTestId('note')).toHaveText('Tap a lit spot.');
   const seam = deal(newProfile(1)).rocks[0].site.seams.findIndex((s) => s !== null && s !== 'ice');
   await tapCell(page, seam);
+  // How much there is at first depends on the captain, who is dealt at random.
+  const credits = page.getByTestId('credits'), before = Number((await credits.textContent())?.replace(',', '')), left = (before - BUILDINGS.mine.cost).toLocaleString('en');
   await page.getByTestId('build').tap();
-  await expect(page.getByTestId('credits')).toHaveText('740');
+  await expect(credits).toHaveText(left);
 
   await page.reload();
   await page.getByRole('button', { name: 'Carry on' }).tap();
-  await expect(page.getByTestId('credits')).toHaveText('740');
+  await expect(credits).toHaveText(left);
   await expect(page.getByTestId('note')).toContainText('Paused');
   expect(errors).toEqual([]);
 });
@@ -202,9 +206,9 @@ test('the whole trade sheet fits a small phone, even with a question open', asyn
   expect((nav?.y ?? 0) + (nav?.height ?? 999)).toBeLessThanOrEqual(640);
 });
 
-/** What is too small to tap, or lies off the screen. */
+/** What is too small to tap, or lies off the screen. The row of buildings is meant to be slid. */
 async function faults(page: Page): Promise<string[]> {
-  return page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.fa button, .fa input')].flatMap((it) => {
+  return page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.fa button:not(.tray *), .fa input')].flatMap((it) => {
     const box = it.getBoundingClientRect(), name = `${it.textContent} ${Math.round(box.width)} x ${Math.round(box.height)}`;
     if (box.height < 44 || box.width < 44) return [`${name} is too small`];
     return box.top < 0 || box.left < 0 || box.right > innerWidth || box.bottom > innerHeight ? [`${name} is off the screen`] : [];
@@ -242,6 +246,27 @@ test('a belt code gives a friend the same belt, and its end makes a picture', as
   await page.getByRole('button', { name: /End it here/ }).tap();
   await expect(page.locator('.postcard')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId('share')).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test('a find that only takes money can be left alone by somebody who has none, and the round goes on', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const quickRun = newGame('2', 77, setupOf(77), 'quick');
+  quickRun.credits = 0;
+  quickRun.quick.call = 'claim-landlord';
+  const errors = await open(page, { ...veteran(), quickRun });
+  await page.getByRole('button', { name: 'Open belt' }).tap();
+  await page.getByTestId('belt-on').tap();
+  await expect(page.getByTestId('answer').first()).toBeDisabled();
+  expect(await faults(page)).toEqual([]);
+  await page.getByRole('button', { name: /Not today/ }).tap();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Go' }).tap();
+  await expect(page.getByTestId('play')).not.toHaveAttribute('data-tick', '0');
+  await page.getByRole('button', { name: 'Menu' }).tap();
+  expect(await faults(page), 'This belt').toEqual([]);
+  await page.getByRole('button', { name: 'Settings' }).tap();
+  expect(await faults(page), 'Settings').toEqual([]);
   expect(errors).toEqual([]);
 });
 

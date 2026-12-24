@@ -91,7 +91,7 @@ function Standing({ session, building: b }: { readonly session: Session; readonl
         )}
         {canDeepen(state, b) && (
           <button type="button" className={`go ${sure === 'drill' ? 'hot' : ''}`} data-testid="drill" disabled={state.credits < drill} onClick={() => { ask('drill', () => { session.send({ type: 'drill', rock, cell: b.cell }); }); }}>
-            {sure === 'drill' ? `Pay ${drill}?` : 'Deep drill'}<small>{sure === 'drill' ? 'For good, in this mine' : drill === 0 ? `Free, ${DRILL.crates} more a day` : `${drill} cr, ${DRILL.crates} more a day`}</small>
+            {sure !== 'drill' ? 'Deep drill' : drill === 0 ? 'Drill here?' : `Pay ${drill}?`}<small>{sure === 'drill' ? 'For good' : `${drill === 0 ? 'Free' : drill}, +${DRILL.crates} a day`}</small>
           </button>
         )}
         {b.hurt && <button type="button" className="go" disabled={state.credits < repairCost} onClick={() => { session.send({ type: 'repair', rock, cell: b.cell }); }}>Repair, {repairCost}</button>}
