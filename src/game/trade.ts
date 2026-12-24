@@ -23,13 +23,18 @@ export interface HaulerClock {
   /** Ticks since the last one left. Only means something once one has. */
   readonly sinceLeft: number;
 }
+/** Ticks since it was last due at the dock. */
+const sinceDue = (state: GameState): number => (state.tick - (HAULER.first - 1) * DAY) % (state.rules.haulerEvery * DAY);
 export function hauler(state: GameState): HaulerClock {
   const every = state.rules.haulerEvery * DAY, stays = state.rules.haulerStays * DAY, t = state.tick - (HAULER.first - 1) * DAY;
   if (t < 0) return { docked: false, ticks: -t, sinceLeft: Infinity };
-  const k = t % every, chased = state.fleet.chasedAt;
-  // Frightened off by the gunship on this visit.
-  if (chased !== null && chased <= state.tick && chased >= state.tick - k) return { docked: false, ticks: every - k, sinceLeft: state.tick - chased };
-  return k < stays ? { docked: true, ticks: k, sinceLeft: Infinity } : { docked: false, ticks: every - k, sinceLeft: k - stays };
+  const k = sinceDue(state), start = state.tick - k, { away } = state.fleet, usual = k < stays ? { docked: true, ticks: k, sinceLeft: Infinity } : { docked: false, ticks: every - k, sinceLeft: k - stays };
+  if (away === null || away.from >= start + stays) return usual;
+  // It keeps out of a battle. If one starts while it is on its way in, it goes straight out again.
+  const from = Math.max(away.from, start), back = away.back ?? Infinity;
+  if (state.tick < from) return { docked: false, ticks: from - state.tick, sinceLeft: Infinity };
+  if (state.tick >= back) return back <= start || k >= stays ? usual : { ...usual, ticks: state.tick - back };
+  return { docked: false, ticks: back < start + stays ? back - state.tick : every - k, sinceLeft: state.tick - from };
 }
 /** Whether crates can be loaded from this rock now. */
 export const canLoad = (state: GameState, colony: Colony): boolean => colony === state.rocks[0] && hauler(state).docked;
@@ -88,7 +93,9 @@ function step(state: GameState, events: GameEvent[]): void {
   const clock = hauler(state), [anvil] = state.rocks, s = supply(state, anvil), { rock } = anvil;
   if (clock.docked && clock.ticks === 0) {
     events.push({ type: 'docked' });
-    const people = Math.min(state.rules.seats, Math.max(0, roomIn(s) - anvil.people));
+    // Everybody got off the first time, if it is only back from waiting out a battle.
+    const { away } = state.fleet, again = away !== null && away.back === state.tick && away.from > state.tick - sinceDue(state);
+    const people = again ? 0 : Math.min(state.rules.seats, Math.max(0, roomIn(s) - anvil.people));
     if (people > 0) { anvil.people += people; events.push({ type: 'movedIn', rock, people }); }
   } else if (!clock.docked && clock.sinceLeft === 0) {
     events.push({ type: 'undocked' });

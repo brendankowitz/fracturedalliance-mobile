@@ -27,7 +27,7 @@ export const HULLS = {
   scout: { hp: 1, speed: 118, turn: 2.4 * PER_TICK, range: 125, aim: 0.3, every: 16, damage: 1 },
   fighter: { hp: 10, speed: 104, turn: 2.1 * PER_TICK, range: 125, aim: 0.24, every: 12, damage: 1 },
   bastion: { hp: 34, speed: 56, turn: 1.1 * PER_TICK, range: 140, aim: 0.3, every: 10, damage: 1 },
-  contempt: { hp: 270, speed: 40, turn: 0.7 * PER_TICK, range: 420, aim: 0.12, every: 4, damage: 3 },
+  contempt: { hp: 240, speed: 40, turn: 0.7 * PER_TICK, range: 420, aim: 0.12, every: 4, damage: 3 },
 } as const satisfies Readonly<Record<string, HullStats>>;
 export type Hull = keyof typeof HULLS;
 export const HULL_NAMES = Object.keys(HULLS) as readonly Hull[];
@@ -40,6 +40,8 @@ export const lookOf = ({ hull, side }: Pick<Ship, 'hull' | 'side'>): Look => (hu
 export interface WarStats extends HullStats {
   /** How close it comes before it turns away. */
   readonly pass: number;
+  /** Half its length in the picture. The big ones are never flown over. */
+  readonly reach: number;
   /** How near a rocket or a ram must come to touch it. */
   readonly size: number;
   /** How often a shot at it finds it. */
@@ -51,14 +53,14 @@ export interface WarStats extends HullStats {
 }
 /** The same ships in a war, where they fight one another. */
 export const WAR: Readonly<Record<Look, WarStats>> = {
-  scout: { hp: 18, speed: 116, turn: 2.7 * PER_TICK, range: 150, aim: 0.22, every: 14, damage: 1, pass: 44, size: 20, hit: 0.55, scale: 0.92, muzzles: [[0.5, 0.06, 0.1], [0.5, -0.06, 0.1]] },
-  fighter: { hp: 28, speed: 104, turn: 2.3 * PER_TICK, range: 160, aim: 0.2, every: 12, damage: 1, pass: 48, size: 22, hit: 0.6, scale: 0.7, muzzles: [[0.157, 0.46, 0.11], [0.157, -0.46, 0.11], [0.035, 0.58, 0.11], [0.035, -0.58, 0.11]] },
-  bastion: { hp: 80, speed: 46, turn: 1.1 * PER_TICK, range: 215, aim: 0.42, every: 12, damage: 1.5, pass: 110, size: 34, hit: 0.95, scale: 0.68, muzzles: [[1.33, 0, 0.6], [0.35, 0, 0.6], [0.05, 0.45, 0.45], [0.05, -0.45, 0.45]] },
-  raider: { hp: 18, speed: 92, turn: 2 * PER_TICK, range: 140, aim: 0.18, every: 16, damage: 1, pass: 50, size: 22, hit: 0.65, scale: 0.72, muzzles: [[0.6, 0.25, 0.1], [0.6, -0.25, 0.1]] },
-  odo: { hp: 20, speed: 86, turn: 1.9 * PER_TICK, range: 140, aim: 0.2, every: 15, damage: 1, pass: 50, size: 22, hit: 0.65, scale: 0.68, muzzles: [[0.365, 0.52, 0.2], [0.47, -0.6, 0.22]] },
-  grund: { hp: 44, speed: 54, turn: 1.2 * PER_TICK, range: 170, aim: 0.3, every: 18, damage: 2, pass: 80, size: 30, hit: 0.9, scale: 0.68, muzzles: [[0.34, 0.68, 0.38], [0.34, -0.68, 0.38]] },
-  helion: { hp: 28, speed: 92, turn: 2 * PER_TICK, range: 160, aim: 0.2, every: 12, damage: 1, pass: 60, size: 26, hit: 0.75, scale: 0.68, muzzles: [[1.035, 0.2, 0.15], [1.035, -0.2, 0.15]] },
-  contempt: { ...HULLS.contempt, pass: 90, size: 52, hit: 1, scale: 0.86, muzzles: [[1.8, 0.13, 0.2], [1.8, -0.13, 0.2]] },
+  scout: { hp: 18, speed: 116, turn: 2.7 * PER_TICK, range: 150, aim: 0.22, every: 14, damage: 1, pass: 44, reach: 20, size: 20, hit: 0.55, scale: 0.92, muzzles: [[0.5, 0.06, 0.1], [0.5, -0.06, 0.1]] },
+  fighter: { hp: 28, speed: 104, turn: 2.3 * PER_TICK, range: 160, aim: 0.2, every: 12, damage: 1, pass: 48, reach: 20, size: 22, hit: 0.6, scale: 0.7, muzzles: [[0.157, 0.46, 0.11], [0.157, -0.46, 0.11], [0.035, 0.58, 0.11], [0.035, -0.58, 0.11]] },
+  bastion: { hp: 80, speed: 46, turn: 1.1 * PER_TICK, range: 215, aim: 0.42, every: 12, damage: 1.5, pass: 110, reach: 44, size: 34, hit: 0.95, scale: 0.68, muzzles: [[1.33, 0, 0.6], [0.35, 0, 0.6], [0.05, 0.45, 0.45], [0.05, -0.45, 0.45]] },
+  raider: { hp: 18, speed: 92, turn: 2 * PER_TICK, range: 140, aim: 0.18, every: 16, damage: 1, pass: 50, reach: 20, size: 22, hit: 0.65, scale: 0.72, muzzles: [[0.6, 0.25, 0.1], [0.6, -0.25, 0.1]] },
+  odo: { hp: 20, speed: 86, turn: 1.9 * PER_TICK, range: 140, aim: 0.2, every: 15, damage: 1, pass: 50, reach: 20, size: 22, hit: 0.65, scale: 0.68, muzzles: [[0.365, 0.52, 0.2], [0.47, -0.6, 0.22]] },
+  grund: { hp: 44, speed: 54, turn: 1.2 * PER_TICK, range: 170, aim: 0.3, every: 18, damage: 2, pass: 80, reach: 30, size: 30, hit: 0.9, scale: 0.68, muzzles: [[0.34, 0.68, 0.38], [0.34, -0.68, 0.38]] },
+  helion: { hp: 28, speed: 92, turn: 2 * PER_TICK, range: 160, aim: 0.2, every: 12, damage: 1, pass: 60, reach: 32, size: 26, hit: 0.75, scale: 0.68, muzzles: [[1.035, 0.2, 0.15], [1.035, -0.2, 0.15]] },
+  contempt: { ...HULLS.contempt, pass: 90, reach: 74, size: 52, hit: 1, scale: 0.86, muzzles: [[1.8, 0.13, 0.2], [1.8, -0.13, 0.2]] },
 };
 
 export type CraftHull = 'scout' | 'fighter' | 'bastion';
@@ -107,12 +109,15 @@ export function cruise(state: GameState, ship: Pick<Ship, 'hull' | 'side' | 'par
 }
 export const hullOf = (state: GameState, ship: Pick<Ship, 'hull' | 'side'>): number => WAR[lookOf(ship)].hp * (ship.side === 'us' ? state.rules.shipHull : 1);
 
+/** How often a ship can fire its racks in one raid. */
+export const racksOf = (state: GameState, parts: readonly Part[]): number => (fitted(parts, 'rack') > 0 ? state.rules.rackVolleys : 0);
+
 /** Puts a ship together for a war. */
 export function newWarship(state: GameState, side: Side, hull: Hull, at: Point & { readonly heading: number }, { id, parts = [], hp, volleys = 0, mode = 'attack' }: { readonly id?: number; readonly parts?: readonly Part[]; readonly hp?: number; readonly volleys?: number; readonly mode?: Ship['mode'] } = {}): Ship {
   const own = id ?? state.nextId, most = hullOf(state, { hull, side });
   if (id === undefined) state.nextId += 1;
   return {
     ...shipOf({ id: own, side, hull }, { hp: hp ?? most, speed: cruise(state, { hull, side, parts }) }, at, volleys, null),
-    parts, most, mode, shield: fitted(parts, 'shield') * SHIELD_PART.takes, racks: fitted(parts, 'rack') > 0 ? state.rules.rackVolleys : 0,
+    parts, most, mode, shield: fitted(parts, 'shield') * SHIELD_PART.takes, racks: racksOf(state, parts),
   };
 }

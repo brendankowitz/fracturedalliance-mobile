@@ -102,11 +102,11 @@ export class Missiles {
     if (shown.smoke > 1) { shown.smoke = 0; this.#effects.puff(tail.x - c * 14, tail.y - s * 14, 22 * plume + 5, plume > 0.5 ? 1.3 : 0.7, 6); }
   }
 
-  /** A ring on every cell that something is coming down on, for the whole warning and until it has landed. */
+  /** A ring on every cell that something is coming down on, until the last one there has landed. Bright for the whole warning, and faint once they fall, or it would hide what they do. */
   #mark(state: GameState, colony: Colony): void {
     const due = [
-      ...state.belt.journeys.flatMap((journey) => (journey.kind === 'missiles' && journey.to === colony.rock ? journey.load.shots.map(({ warhead, cell }) => ({ warhead, cell, near: Math.max(0, Math.min(1, 1 - (journey.due - state.tick) / 600)) })) : [])),
-      ...colony.missiles.map(({ warhead, target }) => ({ warhead, cell: target, near: 1 })),
+      ...state.belt.journeys.flatMap((journey) => (journey.kind === 'missiles' && journey.to === colony.rock ? journey.load.shots.map(({ warhead, cell }) => ({ warhead, cell, near: Math.max(0, Math.min(1, 1 - (journey.due - state.tick) / 600)), bright: journey.side === 'us' ? 0.3 : 1 })) : [])),
+      ...colony.missiles.map(({ warhead, target }) => ({ warhead, cell: target, near: 1, bright: 0.38 })),
     ].filter((mark, n, all) => all.findIndex(({ cell }) => cell === mark.cell) === n);
     for (let n = this.#rings.length; n < due.length; n += 1) {
       const ring = new Sprite(this.#art.ring);
@@ -123,7 +123,7 @@ export class Missiles {
       ring.width = size;
       ring.height = size * FLAT;
       ring.tint = WARHEAD_TINT[mark.warhead];
-      ring.alpha = 0.75 + 0.25 * mark.near;
+      ring.alpha = (0.75 + 0.25 * mark.near) * mark.bright;
     });
   }
 }

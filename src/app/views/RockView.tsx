@@ -120,6 +120,12 @@ function Confirm({ session, kind, cell }: { readonly session: Session; readonly 
   );
 }
 
+/** What the contract cannot be won without comes first. */
+function tray(state: GameState): readonly Kind[] {
+  const { buildings, goal } = contractOf(state);
+  return goal.kind === 'barrage' ? ['silo', ...buildings.filter((kind) => kind !== 'silo')] : buildings;
+}
+
 function RockPanel({ session }: { readonly session: Session }): ReactElement {
   const { state, colony } = session, look = session.looks.board, standing = look.cell === null ? undefined : at(colony, look.cell);
   if (standing !== undefined) return <Standing key={standing.id} session={session} building={standing} />;
@@ -131,7 +137,7 @@ function RockPanel({ session }: { readonly session: Session }): ReactElement {
           <img src={urlOf('icon-blast')} alt="" draggable={false} /><b>Missiles</b><span className="green">{loadedNow(state)} of {siloRoom(state)}</span>
         </button>
       )}
-      {contractOf(state).buildings.map((kind) => {
+      {tray(state).map((kind) => {
         const def = BUILDINGS[kind], without = lacking(state, colony, kind), wrong = look.cell !== null && !fits(state, colony, kind, look.cell);
         return (
           <button type="button" key={kind} className={`card ${look.kind === kind ? 'on' : ''} ${without !== null || wrong ? 'off' : ''}`} aria-pressed={look.kind === kind} onClick={() => { choose(session, kind); }}>

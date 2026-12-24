@@ -1,5 +1,5 @@
 /** What a player does with ships and missiles, on top of the shopping list in player.ts. */
-import { fallOf, foresee, grounded, loadCost, loadedNow, siloRoom, WARHEADS, type Warhead } from '@game/barrage';
+import { ahead, fallOf, foresee, greatShield, grounded, loadCost, loadedNow, siloRoom, WARHEADS, type Warhead } from '@game/barrage';
 import { ground } from '@game/board';
 import { craftAt, isReady, MOST_SHIPS, mendCost, shipCost } from '@game/fleet';
 import type { Kind } from '@game/content';
@@ -39,6 +39,26 @@ export function mason(): (state: GameState) => void {
   };
 }
 
+/** Knows what the great shield stops: that many decoys, then scatter while little smokes, and blasts once enough does. Waits until enough gets through. */
+export function strategist(): (state: GameState) => void {
+  const rebuild = mason();
+  return (state) => {
+    rebuild(state);
+    const target = state.rocks.find((colony) => colony.owner !== 'us'), room = siloRoom(state), loaded = loadedNow(state);
+    if (target === undefined || room === 0) return;
+    const stops = greatShield(state, target.rock), smoking = target.buildings.filter((b) => b.hurt).length;
+    if (room - stops < 6) return;
+    if (loaded < room) {
+      const add: Warhead = state.barrage.stock.decoy < stops + 1 ? 'decoy' : smoking >= 4 && loaded % 3 !== 0 ? 'blast' : 'scatter';
+      if (state.credits >= loadCost([add]) + 100) apply(state, { type: 'loadSilo', add: [add] });
+      return;
+    }
+    if (grounded(state, target.rock) !== null || state.barrage.salvos.some(({ side }) => side === 'us')) return;
+    const [a, b] = best(state, target);
+    apply(state, { type: 'barrage', rock: target.rock, from: ground(a), to: ground(b), use: WARHEADS });
+  };
+}
+
 /** Fills the silos, and fires along the best line there is as soon as they are full. The first barrage is wide, to leave the rock smoking, and the next ones hit hard. */
 export function gunner(wide: readonly Warhead[], hard: readonly Warhead[], { looks = true, waits = 1 }: { readonly looks?: boolean; readonly waits?: number } = {}): (state: GameState) => void {
   const rebuild = mason();
@@ -48,12 +68,13 @@ export function gunner(wide: readonly Warhead[], hard: readonly Warhead[], { loo
     if (target === undefined || room < (dayOf(state) < 115 ? waits : 1)) return;
     const smoking = target.buildings.filter((b) => b.hurt).length, mix = smoking >= 5 ? hard : wide, warhead = mix[loaded % mix.length] ?? 'blast';
     if (loaded < room && state.credits >= loadCost([warhead]) + 100) { apply(state, { type: 'loadSilo', add: [warhead] }); return; }
-    if (loaded < Math.min(room, 12) || grounded(state, target.rock) !== null || state.barrage.salvos.some(({ side }) => side === 'us')) return;
+    if (loaded < Math.min(room, waits) || grounded(state, target.rock) !== null || state.barrage.salvos.some(({ side }) => side === 'us')) return;
     const line = looks ? best(state, target) : [0, 35] as const;
     apply(state, { type: 'barrage', rock: target.rock, from: ground(line[0]), to: ground(line[1]), use: WARHEADS });
   };
 }
 function best(state: GameState, target: Colony): readonly [number, number] {
-  const worth = ([a, b]: readonly [number, number]): number => { const { flat, hurt } = foresee(state, target, fallOf(state.barrage.stock, WARHEADS, ground(a), ground(b))); return flat.length * 3 + hurt.length; };
-  return LINES.map((line) => ({ line, n: worth(line) })).sort((x, y) => y.n - x.n)[0]?.line ?? [0, 35];
+  const then = ahead(state), stands = new Set(then.rocks.flatMap((colony) => (colony.rock === target.rock ? colony.buildings.map((b) => b.cell) : [])));
+  const worth = ([a, b]: readonly [number, number]): number => { const { flat, hurt } = foresee(state, target.rock, fallOf(state.barrage.stock, WARHEADS, ground(a), ground(b)), then); return flat.length * 3 + hurt.length; };
+  return LINES.filter(([a, b]) => a <= b && stands.has(a) && stands.has(b)).map((line) => ({ line, n: worth(line) })).sort((x, y) => y.n - x.n)[0]?.line ?? [0, 35];
 }

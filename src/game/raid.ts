@@ -270,7 +270,7 @@ function land(state: GameState, colony: Colony, events: GameEvent[]): void {
     if (shot.age < shot.life) continue;
     if (!shot.sky) { strike(state, colony, shot.target, shot.from, events); continue; }
     const ship = colony.ships.find((s) => s.id === shot.target), missile = colony.missiles.find((m) => m.id === shot.target);
-    if (ship !== undefined && isWar(state)) harm(colony, ship, shot.damage * (shot.kind === 'turret' && ship.hull === 'contempt' ? BELLY : 1), shot.from, events);
+    if (ship !== undefined && isWar(state)) harm(state, colony, ship, shot.damage * (shot.kind === 'turret' && ship.hull === 'contempt' ? BELLY : 1), shot.from, events);
     else if (ship !== undefined) {
       ship.hp -= shot.damage;
       events.push({ type: ship.hp <= 0 ? 'shipDown' : 'shipHit', rock: colony.rock, ship: ship.id, at: inPicture(ship, ALTITUDE) });

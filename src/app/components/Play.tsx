@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from 'react';
+import { hasBerth } from '@game/fleet';
 import { stored } from '@game/colony';
 import { contractOf, underAttack } from '@game/state';
 import { canLoad } from '@game/trade';
@@ -32,11 +33,11 @@ function Replies({ session, call, answer }: { readonly session: Session; readonl
   return (
     <>
       {call.replies.map((reply, n) => {
-        const sure = asked === reply.text, give = (): void => { answer(reply); };
+        const sure = asked === reply.text, full = !hasBerth(session.state) && reply.then.some((command) => command.type === 'effect' && 'ship' in command.effect), give = (): void => { answer(reply); };
         return (
           <button type="button" key={reply.text} className={`go whole ${sure ? 'hot' : ''}`} data-testid="answer" autoFocus={n === 0} disabled={!session.canGive(reply)}
             onClick={() => { if (reply.cost === undefined) give(); else ask(reply.text, give); }}>
-            {sure ? `Really? ${reply.text}` : reply.text}{reply.likely !== undefined && <small>{reply.likely}</small>}
+            {sure ? `Really? ${reply.text}` : reply.text}{reply.likely !== undefined && <small>{full ? 'Every berth in the dock is taken.' : reply.likely}</small>}
           </button>
         );
       })}

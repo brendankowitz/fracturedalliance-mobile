@@ -1,7 +1,7 @@
 /** Draws the rock and everything on and above it. It reads the game's state and never changes it. */
 import { Application, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { CELLS, CRATERS, FLAT, cellAt, ground, type Point } from '@game/board';
-import type { Warhead } from '@game/barrage';
+import { greatShield, type Warhead } from '@game/barrage';
 import { effectHere, fits } from '@game/colony';
 import { BUILD_TICKS, type Kind } from '@game/content';
 import { inPicture, isWar, targetsOver, TURRET } from '@game/raid';
@@ -26,6 +26,10 @@ export type Tapped = { readonly type: 'cell'; readonly cell: number } | { readon
 const WIDE = 390;
 /** What must stay in sight above the middle of the rock, for the hauler, and below it, for the nearest cell. */
 const OVERHEAD = 246, BELOW = 118;
+/** The same while a strike is being aimed: the rock and nothing else, as large as it goes. */
+const AIMING = 122;
+/** Seconds a place goes on burning after a warhead, and how long its scorch can be seen. */
+const BURNS = 6, SCORCHED = 12;
 /** The same during a battle, which needs more sky, and how much of the way the view moves there in a second. */
 const BATTLE = 322, ZOOM = 1.6;
 
@@ -37,6 +41,7 @@ function place(sprite: Sprite, name: string): Sprite {
   return sprite;
 }
 
+interface Ash { readonly x: number; readonly y: number; readonly size: number; readonly mark: Sprite; age: number; smoke: number; burst: number }
 interface Stood { readonly view: Container; readonly body: Sprite; readonly head: Sprite | null; readonly scaffold: Sprite; readonly mask: Graphics; readonly mark: Graphics; recoil: number; smoke: number }
 
 /** One rock from above, and the sky over it. */
@@ -64,6 +69,14 @@ export class Board implements Scene<Look> {
   readonly #beam = new Graphics();
   readonly #visitor: Turned;
   readonly #ghost: Sprite;
+  /** Where warheads have just come down. */
+  #ashes: Ash[] = [];
+  /** The great shield of the Annex, and how brightly it was struck. */
+  readonly #dome: Sprite;
+  #struck = 0;
+  /** Whether to come as close as possible, for a finger that has to tell one building from the next. */
+  near = false;
+  #in = 0;
   /** Which rock of which game is laid out. */
   #laid = '';
   #look = '';
@@ -92,9 +105,16 @@ export class Board implements Scene<Look> {
     this.#ghost = new Sprite();
     this.#ghost.visible = false;
     this.#beam.blendMode = 'add';
+    this.#dome = new Sprite(art.bubble);
+    this.#dome.anchor.set(0.5);
+    this.#dome.blendMode = 'add';
+    this.#dome.tint = 0xb06cff;
+    this.#dome.position.set(0, -34);
+    this.#dome.width = 440;
+    this.#dome.height = 330;
     this.#rock = place(new Sprite(art.still('home')), 'home');
     this.#world.addChild(
-      this.#rock, this.#craters, this.#tiles, this.#beam, this.#things, this.#missiles.marks, this.over, this.#ships.shadows, this.#below.view, this.#hauler.view,
+      this.#rock, this.#craters, this.#tiles, this.#beam, this.#things, this.#missiles.marks, this.#dome, this.over, this.#ships.shadows, this.#below.view, this.#hauler.view,
       this.#ships.view, this.#missiles.view, this.#visitor.view, this.#effects.view, this.#above.view,
     );
     app.stage.addChild(this.#sky, this.#world);
@@ -104,7 +124,7 @@ export class Board implements Scene<Look> {
   /** Fits the rock into what the panels above and below leave free. */
   resize(top: number, bottom: number): void {
     this.#room = { top, bottom };
-    const { width, height } = this.#app.screen, free = height - top - bottom, ease = this.#up * this.#up * (3 - 2 * this.#up), overhead = OVERHEAD + (BATTLE - OVERHEAD) * ease;
+    const { width, height } = this.#app.screen, free = height - top - bottom, ease = this.#up * this.#up * (3 - 2 * this.#up), close = this.#in * this.#in * (3 - 2 * this.#in), overhead = OVERHEAD + (BATTLE - OVERHEAD) * ease + (AIMING - OVERHEAD) * close * (1 - ease);
     const scale = Math.min(width / WIDE, Math.max(0.6 - 0.08 * ease, free / (overhead + BELOW)));
     this.#world.scale.set(scale);
     this.#world.x = width / 2;
@@ -159,6 +179,7 @@ export class Board implements Scene<Look> {
         case 'dented': this.#effects.blast(event.at.x, event.at.y, 34); this.#shake = 1; break;
         case 'sunk': for (const [x, y, size] of [[0, 0, 70], [-46, 14, 40], [50, -10, 44], [8, 34, 36]] as const) this.#effects.blast(event.at.x + x, event.at.y + y, size); this.#shake = 2; break;
         case 'landed': this.#land(event.cell, event.warhead); break;
+        case 'soaked': this.#struck = 1; this.#effects.flash(event.at.x, event.at.y, 170, 0xc890ff, 0.3); this.#effects.boom(event.at.x, event.at.y, 17); this.#effects.ring(event.at.x, event.at.y, 120, 0xc890ff, 0.5); this.#shake = 0.5; break;
         case 'spread': { const p = this.#top(event.cell); this.#effects.flash(p.x, p.y, 120, 0xff7a2a, 0.5); this.#effects.sparks(p.x, p.y, 10, 40, 0xffb050); break; }
         case 'hit': case 'destroyed': {
           // The fire is on the side the shot came from.
@@ -176,6 +197,7 @@ export class Board implements Scene<Look> {
   /** What a warhead does to the ground and the air. What it does to a building follows from the hits it makes. */
   #land(cell: number, warhead: Warhead): void {
     const p = inPicture(ground(cell), 6);
+    if (warhead !== 'decoy') this.#char(p, warhead === 'scatter' ? 46 : 70);
     switch (warhead) {
       case 'blast': case 'breaker': this.#effects.blast(p.x, p.y, warhead === 'blast' ? 30 : 34); this.#shake = 1.3; break;
       case 'scatter': for (const [x, y] of [[0, 0], [-26, 10], [24, 12]] as const) this.#effects.blast(p.x + x, p.y + y, 14); this.#shake = 0.9; break;
@@ -196,6 +218,8 @@ export class Board implements Scene<Look> {
     this.#below.begin();
     this.#above.begin();
     this.#blaze(state, colony);
+    this.#smoulder(dt);
+    this.#cover(state, colony, dt);
     this.#target(colony);
     this.#ships.draw(state, colony, part, dt, this.#below, this.#above);
     this.#missiles.draw(state, colony, part, dt, this.#above);
@@ -211,9 +235,11 @@ export class Board implements Scene<Look> {
 
   /** Leans back for a battle, and forward again when it is over. */
   #watch(state: GameState, colony: Colony, dt: number): void {
-    const to = isWar(state) && colony.ships.length + colony.missiles.length > 0 ? 1 : 0;
-    if (this.#up === to) return;
-    this.#up = this.#still || this.#fresh ? to : to > this.#up ? Math.min(to, this.#up + dt * ZOOM) : Math.max(to, this.#up - dt * ZOOM * 0.5);
+    const to = isWar(state) && colony.ships.length + colony.missiles.length > 0 ? 1 : 0, close = this.near && colony.owner !== 'us' ? 1 : 0;
+    if (this.#up === to && this.#in === close) return;
+    const move = (from: number, goal: number): number => (this.#still || this.#fresh ? goal : goal > from ? Math.min(goal, from + dt * ZOOM) : Math.max(goal, from - dt * ZOOM * 0.5));
+    this.#up = move(this.#up, to);
+    this.#in = move(this.#in, close);
     this.resize(this.#room.top, this.#room.bottom);
   }
 
@@ -224,7 +250,9 @@ export class Board implements Scene<Look> {
     this.#sky.texture = this.#art.still(colony.owner === 'us' ? 'sky-home' : 'sky-war');
     this.#ships.clear();
     this.#missiles.clear();
-    this.#up = 0;
+    this.#up = this.#in = 0;
+    for (const { mark } of this.#ashes) mark.destroy();
+    this.#ashes = [];
     this.#fresh = true;
     for (const sprite of this.#seams.values()) sprite.destroy();
     for (const stood of this.#stood.values()) stood.view.destroy({ children: true });
@@ -365,6 +393,44 @@ export class Board implements Scene<Look> {
         if (Math.random() < dt * 0.3) this.#effects.puff(pit.x + 5, pit.y, 13, 1.5);
       }
     }
+  }
+
+  /** The ground stays black for a while after a warhead, and burns. */
+  #char({ x, y }: Point, size: number): void {
+    const mark = new Sprite(this.#art.glow);
+    mark.anchor.set(0.5);
+    mark.tint = 0x0a0402;
+    mark.position.set(x, y);
+    mark.width = size * 1.5;
+    mark.height = size * 1.5 * FLAT;
+    this.#craters.addChild(mark);
+    this.#ashes.push({ x, y, size, mark, age: 0, smoke: 0, burst: 0.7 + Math.random() * 1.6 });
+  }
+  /** Embers, smoke that leans in the wind, and now and then something that had not gone off yet. */
+  #smoulder(dt: number): void {
+    for (const ash of this.#ashes) {
+      ash.age += dt;
+      const hot = Math.max(0, 1 - ash.age / BURNS);
+      ash.mark.alpha = 0.9 * Math.min(1, (SCORCHED - ash.age) / 4);
+      if (hot === 0) continue;
+      this.#below.spot(ash.x, ash.y, ash.size * (0.7 + 0.5 * hot), 0xff6a1e, hot * (this.#still ? 0.5 : 0.4 + 0.2 * Math.sin(this.#time * 11 + ash.x)));
+      ash.smoke += dt * (1.2 + 3.4 * hot);
+      if (ash.smoke > 1) { ash.smoke = 0; this.#effects.puff(ash.x + (Math.random() - 0.5) * ash.size * 0.4, ash.y, 24 + ash.size * 0.3, 2.4, 74, 34); }
+      if (Math.random() < dt * 5 * hot) this.#effects.sparks(ash.x, ash.y - 4, 1, 30, 0xffb050);
+      ash.burst -= dt;
+      if (ash.burst > 0 || ash.age > BURNS * 0.7) continue;
+      ash.burst = 1.4 + Math.random() * 3;
+      this.#effects.boom(ash.x + (Math.random() - 0.5) * ash.size * 0.6, ash.y - 6, 9 + Math.random() * 7);
+    }
+    for (const { mark, age } of this.#ashes) if (age >= SCORCHED) mark.destroy();
+    this.#ashes = this.#ashes.filter(({ age }) => age < SCORCHED);
+  }
+  /** The great shield, for as long as it stops anything: the weaker it is, the fainter. */
+  #cover(state: GameState, colony: Colony, dt: number): void {
+    const stops = greatShield(state, colony.rock);
+    this.#struck = Math.max(0, this.#struck - dt * 2.5);
+    this.#dome.visible = stops > 0;
+    this.#dome.alpha = (0.1 + 0.016 * Math.min(stops, 16)) * (this.#still ? 1 : 0.9 + 0.1 * Math.sin(this.#time * 1.7)) + this.#struck * 0.4;
   }
 
   /** A ring round whatever the player has marked, in the air or on the ground. */

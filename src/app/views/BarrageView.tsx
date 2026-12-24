@@ -1,8 +1,9 @@
 /** Silos and strikes: loading them, drawing the line that they fall along, and watching it land. */
 import { useEffect, useState, type ReactElement } from 'react';
-import { canUse, fallOf, foresee, grounded, LAUNCH, loadCost, loadedNow, siloRoom, WARHEAD, WARHEADS, type Salvo, type Warhead } from '@game/barrage';
+import { canUse, fallOf, firesOn, greatShield, grounded, LAUNCH, loadCost, loadedNow, siloRoom, WARHEAD, WARHEADS, type Salvo, type Warhead } from '@game/barrage';
 import { distance } from '@game/board';
 import type { Colony, GameState } from '@game/state';
+import { forecast } from '@render/forecast';
 import { urlOf } from '@render/pictures';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
@@ -22,7 +23,7 @@ function airborne(state: GameState): { readonly salvo: Salvo; readonly climbing:
 const targetsOf = (state: GameState): Colony[] => state.rocks.filter(({ owner }) => owner !== 'us');
 const inUse = (session: Session): Warhead[] => WARHEADS.filter((kind) => !session.looks.barrage.kept.includes(kind));
 
-const result = ({ size, down, damaged }: Salvo): string => `${damaged > 0 ? `${damaged} left smoking. ` : ''}${down === 0 ? 'All got through.' : `${down} of ${size} shot down.`}`;
+const result = ({ size, down, soaked, hurt }: Salvo): string => [hurt.length > 0 ? `${hurt.length} more left smoking.` : '', soaked > 0 ? `Their great shield took ${soaked}.` : '', down > 0 ? `${down} of ${size} shot down.` : soaked === 0 ? 'All got through.' : ''].filter((text) => text !== '').join(' ');
 
 function Load({ session, aim }: { readonly session: Session; readonly aim: () => void }): ReactElement {
   const { state } = session, { asked, ask, forget } = useSure<'load'>(), [order, setOrder] = useState<readonly Warhead[]>([]);
@@ -63,7 +64,7 @@ function Load({ session, aim }: { readonly session: Session; readonly aim: () =>
 
 function Aim({ session, target, back }: { readonly session: Session; readonly target: Colony; readonly back: () => void }): ReactElement {
   const { state } = session, look = session.looks.barrage, { from, to } = look, use = inUse(session), { asked, ask } = useSure<'launch'>();
-  const shots = from === null || to === null ? [] : fallOf(state.barrage.stock, use, from, to), { flat, hurt } = foresee(state, target, shots), many = use.reduce((sum, kind) => sum + state.barrage.stock[kind], 0), why = grounded(state, target.rock);
+  const shots = from === null || to === null ? [] : fallOf(state.barrage.stock, use, from, to), { flat, hurt, soaked } = forecast(state, target.rock, shots), many = use.reduce((sum, kind) => sum + state.barrage.stock[kind], 0), why = grounded(state, target.rock);
   return (
     <>
       <div className="warheads" role="group" aria-label="Warheads to fire">
@@ -83,7 +84,7 @@ function Aim({ session, target, back }: { readonly session: Session; readonly ta
           ask('launch', () => { if (from !== null && to !== null) { session.send({ type: 'barrage', rock: target.rock, from, to, use }); session.looks.barrage = { ...session.looks.barrage, ...NO_LINE }; } });
         }}>
           {asked === null ? `Launch ${missiles(many)}` : `Sure? Launch ${many}`}
-          <small>{why ?? (shots.length === 0 ? 'Draw a line first' : `Flattens up to ${flat.length}${hurt.length > 0 ? `, hits ${hurt.length} more` : ''}`)}</small>
+          <small>{why ?? (shots.length === 0 ? 'Draw a line first' : soaked === shots.length ? 'All stopped by the great shield' : `Flattens up to ${flat.length}${hurt.length > 0 ? `, hits ${hurt.length} more` : ''}`)}</small>
         </button>
       </div>
     </>
@@ -105,11 +106,11 @@ function BarragePanel({ session }: { readonly session: Session }): ReactElement 
       {air !== null ? (
         <div className="led flight-note">
           <h2>{air.climbing ? 'Away they go' : air.due > 0 ? `${missiles(air.salvo.size)} on the way` : 'Coming down'}</h2>
-          <p>{air.due > 0 ? `Landing in ${Math.max(1, Math.ceil(air.due / 30))} seconds.` : `${air.salvo.flattened} flattened so far.`}</p>
+          <p>{air.due > 0 ? `Landing in ${Math.max(1, Math.ceil(air.due / 30))} seconds.` : `${air.salvo.flat.length} flattened so far.`}</p>
         </div>
       ) : landed !== null ? (
         <>
-          <div className="led flight-note"><h2 className={landed.flattened > 0 ? 'green' : 'amber'}>{landed.flattened === 0 ? 'Not a dent' : `${buildings(landed.flattened)} flattened`}</h2><p>{result(landed)}</p></div>
+          <div className="led flight-note"><h2 className={landed.flat.length > 0 ? 'green' : 'amber'}>{landed.flat.length === 0 ? 'Not a dent' : `${buildings(landed.flat.length)} flattened`}</h2><p>{result(landed)}</p></div>
           <div className="actions"><button type="button" className="go dim" onClick={() => { session.open('rock'); }}>Home</button><button type="button" className="go" onClick={() => { setShown(null); setAiming(false); }}>Load again</button></div>
         </>
       ) : aiming && target !== undefined ? (
@@ -126,10 +127,14 @@ export const barrageView: View<'barrage'> = {
   Panel: BarragePanel,
   tell(session) {
     const { state, colony, looks: { barrage: { from, to } } } = session;
-    if (airborne(state) !== null) return 'Hold on to something.';
+    const stopped = session.speed === 0;
+    if (airborne(state) !== null) return stopped ? 'The clock is stopped. Tap Go to let them fly.' : 'Hold on to something.';
     if (colony.owner === 'us') return loadedNow(state) >= siloRoom(state) ? 'The silos are full. Time to aim.' : 'Tap a warhead to load it.';
     if (loadedNow(state) === 0) return 'The silos are empty now.';
-    if (from === null || to === null) return 'Drag across their rock to draw the strike.';
+    const stops = greatShield(state, colony.rock);
+    if (stops === Infinity) return `Their great shield stops everything until they fire, on day ${firesOn(state)}.`;
+    if (from === null || to === null) return `Drag across their rock to draw the strike.${stopped ? ' The clock is stopped.' : ''}`;
+    if (stops > 0) return `Their great shield stops the first ${stops}. Decoys go first.`;
     return distance(from, to) < 110 ? 'A short line. It hits hard.' : 'A long line. It hits wide.';
   },
   drag(session, scene, { from, to, phase }) {

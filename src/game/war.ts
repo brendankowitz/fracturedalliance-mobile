@@ -5,7 +5,7 @@
  */
 import { cos, headingOf, sin } from './angle';
 import { distance, ground, turnBetween, type Point } from './board';
-import { stepContempt } from './contempt';
+import { armourOf, stepContempt } from './contempt';
 import { TICKS_PER_SECOND } from './content';
 import { cruise, fitted, GUN_ADDS, hullOf, lookOf, OVERDRIVE, RACK, RAM, SHIELD_PART, WAR } from './hulls';
 import { ALTITUDE, inPicture, pickTarget } from './raid';
@@ -54,6 +54,38 @@ export function flyOn(state: GameState, ship: Ship, throttle: number): void {
 }
 const turnOf = (ship: Ship): number => WAR[lookOf(ship)].turn * (fitted(ship.parts, 'overdrive') > 0 ? OVERDRIVE.turn : 1);
 
+/** A ship this long is never flown over. */
+const BIG = 40;
+/** How far apart two ships look, nose to nose or side to side. The picture is flatter than the ground. */
+export const apart = (a: Point, b: Point): number => { const x = a.x - b.x, y = (a.y - b.y) * 0.72; return Math.sqrt(x * x + y * y); };
+/** How far apart two ships have to stay, or null when they are both small enough to pass each other. */
+export function berthOf(a: Ship, b: Ship): number | null {
+  const one = WAR[lookOf(a)].reach, other = WAR[lookOf(b)].reach;
+  return Math.max(one, other) < BIG ? null : one + other + 6;
+}
+/** Where to steer to get somewhere without crossing over a big ship: past the side of it that is nearer. */
+function around(colony: Colony, ship: Ship, to: Point, but?: Ship): Point {
+  let way = to;
+  for (const big of colony.ships) {
+    const room = big === ship || big === but ? null : berthOf(ship, big);
+    if (room === null) continue;
+    const far = distance(ship, big), goal = distance(ship, to), out = { x: (ship.x - big.x) / Math.max(1, far), y: (ship.y - big.y) / Math.max(1, far) };
+    if (far < room * 1.15) {
+      // Too near already: out, and round it the way its nose points.
+      const turn = cos(ship.heading) * -out.y + sin(ship.heading) * out.x >= 0 ? 1 : -1;
+      return { x: ship.x + (out.x - out.y * turn * 0.8) * 90, y: ship.y + (out.y + out.x * turn * 0.8) * 90 };
+    }
+    const ahead = ((big.x - ship.x) * (to.x - ship.x) + (big.y - ship.y) * (to.y - ship.y)) / Math.max(1, goal);
+    if (ahead <= 0 || ahead > goal + room || far > room * 2.6) continue;
+    const side = ((big.x - ship.x) * (to.y - ship.y) - (big.y - ship.y) * (to.x - ship.x)) / Math.max(1, goal), clear = room * 1.35;
+    if (Math.abs(side) >= clear) continue;
+    // Off to the side of the big ship that the straight way passes on.
+    const turn = side >= 0 ? 1 : -1, x = (to.x - ship.x) / Math.max(1, goal), y = (to.y - ship.y) / Math.max(1, goal);
+    way = { x: big.x - y * clear * turn, y: big.y + x * clear * turn };
+  }
+  return way;
+}
+
 /** The model's own measure, in points of the picture. */
 const MODEL = 45.25;
 /** Where in the picture one of its guns ends, for a ship drawn as the model was photographed. */
@@ -88,8 +120,16 @@ function breakOff(state: GameState, ship: Ship): void {
   ship.coast = 80;
 }
 
+/** After a pass at a big ship: round it, out of its reach, to come in again from another side. */
+function goRound(ship: Ship, big: Ship, room: number): void {
+  const out = headingOf(ship.y - big.y, ship.x - big.x), side = turnBetween(out, ship.heading) >= 0 ? 1 : -1, far = room * 1.75;
+  ship.way = inArena({ x: big.x + cos(out + side * 1.15) * far, y: big.y + sin(out + side * 1.15) * far });
+  ship.mode = 'away';
+  ship.coast = 100;
+}
+
 /** One hit on a ship. A shield part takes it first. */
-export function harm(colony: Colony, ship: Ship, damage: number, from: Point, events: GameEvent[]): void {
+export function harm(state: GameState, colony: Colony, ship: Ship, damage: number, from: Point, events: GameEvent[], by: 'gun' | 'rocket' = 'gun'): void {
   if (ship.mode === 'dying' || ship.hp <= 0) return;
   const { rock } = colony, here = inPicture(ship, ALTITUDE);
   if (ship.shield > 0) {
@@ -98,8 +138,7 @@ export function harm(colony: Colony, ship: Ship, damage: number, from: Point, ev
     events.push({ type: 'rippled', rock, ship: ship.id, at: from });
     return;
   }
-  // The gunship is armoured, but for as long as its vents stand open.
-  ship.hp -= ship.hull === 'contempt' ? damage * (ship.vent > 0 ? 2 : 0.25) : damage;
+  ship.hp -= ship.hull === 'contempt' ? damage * armourOf(state, ship, by) : damage;
   if (ship.hp > 0) { events.push({ type: 'shipHit', rock, ship: ship.id, at: here }); return; }
   // It keeps a last bit of hull until it has fallen apart, or it would be cleared away with the small wrecks.
   if (ship.hull === 'contempt') { ship.mode = 'dying'; ship.hp = 1; ship.coast = 90; events.push({ type: 'shipHit', rock, ship: ship.id, at: here }); return; }
@@ -123,17 +162,19 @@ function shoot(state: GameState, colony: Colony, ship: Ship, foe: Ship, events: 
 
 /** Swings onto a ship, fires on the way in, and breaks off before it touches. A drill does not break off. */
 function hunt(state: GameState, colony: Colony, ship: Ship, foe: Ship, events: GameEvent[]): number {
-  const stats = WAR[lookOf(ship)], prey = WAR[lookOf(foe)], drills = fitted(ship.parts, 'ram');
+  const stats = WAR[lookOf(ship)], prey = WAR[lookOf(foe)], drills = fitted(ship.parts, 'ram'), room = berthOf(ship, foe);
   if (ship.mode !== 'attack' || ship.foe !== foe.id) { ship.mode = 'attack'; ship.foe = foe.id; ship.coast = PATIENCE; }
-  const off = bank(ship, { x: foe.x + cos(foe.heading) * foe.speed * 0.3, y: foe.y + sin(foe.heading) * foe.speed * 0.3 }, turnOf(ship)), far = distance(ship, foe);
-  if (off < stats.aim && far < stats.range && ship.cool === 0) shoot(state, colony, ship, foe, events);
+  const off = bank(ship, around(colony, ship, { x: foe.x + cos(foe.heading) * foe.speed * 0.3, y: foe.y + sin(foe.heading) * foe.speed * 0.3 }, foe), turnOf(ship)), far = distance(ship, foe);
+  // A big ship is in range as soon as its hull is.
+  if (off < stats.aim && far < stats.range + (room === null ? 0 : prey.reach) && ship.cool === 0) shoot(state, colony, ship, foe, events);
   ship.coast -= 1;
   if (drills > 0 && far < prey.size + 6) {
-    harm(colony, foe, RAM.damage * drills, inPicture(ship, ALTITUDE), events);
+    harm(state, colony, foe, RAM.damage * drills, inPicture(ship, ALTITUDE), events);
     events.push({ type: 'rammed', rock: colony.rock, at: inPicture({ x: (ship.x + foe.x) / 2, y: (ship.y + foe.y) / 2 }, ALTITUDE) });
-    harm(colony, ship, RAM.hurts, inPicture(foe, ALTITUDE), events);
+    harm(state, colony, ship, RAM.hurts, inPicture(foe, ALTITUDE), events);
     breakOff(state, ship);
-  } else if (ship.coast <= 0 || (drills === 0 && far < stats.pass + prey.size * 0.6)) breakOff(state, ship);
+  } else if (drills === 0 && room !== null && (ship.coast <= 0 || apart(ship, foe) < Math.max(stats.pass, room) * 1.25)) goRound(ship, foe, room);
+  else if (ship.coast <= 0 || (drills === 0 && far < stats.pass + prey.size * 0.6)) breakOff(state, ship);
   return drills > 0 && off < 0.4 ? 1.35 : 1;
 }
 
@@ -145,7 +186,7 @@ function bomb(state: GameState, colony: Colony, ship: Ship, events: GameEvent[])
   else if (ship.target === null || at(colony, ship.target) === undefined) ship.target = pickTarget(state, colony, new Set(colony.ships.map((s) => s.target)));
   if (ship.target === null) { ship.mode = 'leave'; return; }
   ship.mode = 'attack';
-  const goal = ground(ship.target), off = bank(ship, goal, turnOf(ship)), far = distance(ship, goal);
+  const goal = ground(ship.target), off = bank(ship, around(colony, ship, goal), turnOf(ship)), far = distance(ship, goal);
   if (off < stats.aim && far < stats.range) {
     const from = gunOf(ship, ship.volleys);
     colony.shots.push({ side: ship.side, kind: 'ship', sky: false, damage: 1, from, to: inPicture(goal, 14), target: ship.target, life: 10, age: 0 });
@@ -160,12 +201,13 @@ function bomb(state: GameState, colony: Colony, ship: Ship, events: GameEvent[])
 function formUp(state: GameState, colony: Colony, ship: Ship): number {
   const wing = colony.ships.filter((s) => s.side === ship.side && s.mode !== 'leave'), place = wing.indexOf(ship), leader = wing[0] ?? ship;
   const pace = Math.min(...wing.map((s) => cruise(state, s))) / cruise(state, ship);
+  const wide = wing.some((s) => WAR[lookOf(s)].reach >= BIG) ? 96 : 44;
   if (ship === leader) {
     const angle = state.tick / 75;
     bank(ship, { x: cos(angle) * 125, y: -130 + sin(angle) * 120 }, turnOf(ship));
     return pace * 0.85;
   }
-  const row = Math.ceil(place / 2) * 44, side = place % 2 === 0 ? row : -row, ahead = cos(leader.heading), down = sin(leader.heading);
+  const row = Math.ceil(place / 2) * wide, side = place % 2 === 0 ? row : -row, ahead = cos(leader.heading), down = sin(leader.heading);
   const slot = { x: leader.x - ahead * row * 0.8 - down * side, y: leader.y - down * row * 0.8 + ahead * side };
   bank(ship, { x: slot.x + ahead * 60, y: slot.y + down * 60 }, turnOf(ship));
   return pace * (0.85 + within(((slot.x - ship.x) * ahead + (slot.y - ship.y) * down) / 90, 0.45));
@@ -185,7 +227,7 @@ function pilot(state: GameState, colony: Colony, ship: Ship, events: GameEvent[]
     throttle = 1.25;
   } else if (ship.mode === 'away') {
     ship.coast -= 1;
-    bank(ship, ship.way, turnOf(ship));
+    bank(ship, around(colony, ship, ship.way), turnOf(ship));
     throttle = 1.15;
     if (ship.coast <= 0 || distance(ship, ship.way) < 40) { ship.mode = 'attack'; ship.foe = null; ship.coast = PATIENCE; }
   } else if (home && foes.length === 0 && !colony.ships.some((s) => defends(colony, s) !== home)) {
@@ -203,10 +245,20 @@ function pilot(state: GameState, colony: Colony, ship: Ship, events: GameEvent[]
   flyOn(state, ship, throttle);
 }
 
-/** Ships of one side lean away from each other, so that none hides another. */
+/** Everybody stays clear of the big ships, and the small ones of one side lean away from each other, so that none hides another. */
 function keepApart(colony: Colony, ship: Ship): void {
   for (const other of colony.ships) {
-    const far = other === ship || other.side !== ship.side ? Infinity : distance(other, ship), room = WAR[lookOf(ship)].size + WAR[lookOf(other)].size;
+    if (other === ship) continue;
+    // Whoever has a drill may touch what it is after.
+    const berth = other.id === ship.foe && fitted(ship.parts, 'ram') > 0 ? null : berthOf(ship, other);
+    if (berth !== null) {
+      // The smaller one gives way.
+      const near = Math.max(1, apart(ship, other)), push = Math.min(3.4, Math.max(0, berth * 1.15 - near) * 0.16) * (WAR[lookOf(other)].reach >= WAR[lookOf(ship)].reach ? 1 : 0.15);
+      ship.x += ((ship.x - other.x) / near) * push;
+      ship.y += ((ship.y - other.y) / near) * push;
+      continue;
+    }
+    const far = other.side !== ship.side ? Infinity : distance(other, ship), room = WAR[lookOf(ship)].size + WAR[lookOf(other)].size;
     if (far >= room || far === 0) continue;
     const push = (1 - far / room) * 1.1;
     ship.x += ((ship.x - other.x) / far) * push;
@@ -237,7 +289,7 @@ export function fan(state: GameState, colony: Colony, ship: Ship, many: number, 
 }
 
 const ROCKET = { life: 120, turn: 5.2 * PER_TICK, slow: 90, fast: 250 } as const;
-function flyRocket(colony: Colony, rocket: Rocket, events: GameEvent[]): boolean {
+function flyRocket(state: GameState, colony: Colony, rocket: Rocket, events: GameEvent[]): boolean {
   rocket.age += 1;
   if (rocket.age <= 0) {
     // Still on its rack, so it goes where the ship goes.
@@ -255,7 +307,7 @@ function flyRocket(colony: Colony, rocket: Rocket, events: GameEvent[]): boolean
     rocket.heading += within(off, turn);
     if (distance(foe, rocket) < WAR[lookOf(foe)].size * 0.6 + 6) {
       events.push({ type: 'rocketHit', rock: colony.rock, at: inPicture(rocket, ALTITUDE) });
-      harm(colony, foe, RACK.damage, inPicture(rocket, ALTITUDE), events);
+      harm(state, colony, foe, RACK.damage, inPicture(rocket, ALTITUDE), events, 'rocket');
       return false;
     }
   }
@@ -271,6 +323,6 @@ export function flyWar(state: GameState, colony: Colony, events: GameEvent[]): v
     if (ship.hull === 'contempt') stepContempt(state, colony, ship, events);
     else if (ship.hp > 0) pilot(state, colony, ship, events);
   }
-  colony.rockets = colony.rockets.filter((rocket) => flyRocket(colony, rocket, events));
+  colony.rockets = colony.rockets.filter((rocket) => flyRocket(state, colony, rocket, events));
   for (const ship of colony.ships) ship.hp = Math.min(ship.hp, hullOf(state, ship));
 }

@@ -1,15 +1,15 @@
 import { FLAGSHIP } from '@game/fleet';
 import { CONTEMPT } from '@game/contempt';
-import type { Colony } from '@game/state';
+import type { Colony, GameState } from '@game/state';
 import type { Tells } from './tells';
 
 /** What is going on in a battle, in one line. The gunship says what it is about to do. */
-export function battleLine(colony: Colony): string {
-  const boss = colony.ships.find((ship) => ship.hull === 'contempt'), racks = colony.ships.some((ship) => ship.side === 'us' && ship.racks > 0);
-  if (boss === undefined) return racks ? 'Tap a ship to focus on it. Racks fire once.' : 'Tap a ship to focus on it.';
+export function battleLine(state: GameState, colony: Colony): string {
+  const boss = colony.ships.find((ship) => ship.hull === 'contempt'), racks = colony.ships.some((ship) => ship.side === 'us' && ship.racks > 0), last = state.fleet.contempt?.act === 2;
+  if (boss === undefined) return racks ? `Tap a ship to focus on it. Racks fire ${state.rules.rackVolleys === 1 ? 'once' : 'twice'}.` : 'Tap a ship to focus on it.';
   if (boss.mode === 'dying') return `${CONTEMPT} is coming apart!`;
   if (boss.mode === 'leave') return 'It is going home to look at itself.';
-  if (boss.vent > 0) return racks ? 'Its vents are open! Fire racks now!' : 'Its vents are open! Hit it now!';
+  if (boss.vent > 0) return last ? 'Vents open! Its new plates stop missiles. Use guns!' : racks ? 'Its vents are open! Fire racks now!' : 'Its vents are open! Hit it now!';
   if (boss.charge > 0) return 'Lamps lit. A broadside is coming.';
   return 'Armoured. Wait for its vents to open.';
 }
@@ -19,11 +19,11 @@ export const fleetTells: Tells = {
     shipBuilt: (event, state) => `${state.fleet.ships.find(({ id }) => id === event.ship)?.name ?? 'A new ship'} is ready to fly.`,
     shipLost: (event) => (event.name === FLAGSHIP ? 'Late Fee is gone. Helion will send another, with a bill.' : `We lost ${event.name}.`),
     fleetSent: () => 'The fleet is on its way.', fleetHome: () => 'The fleet is home.', withdrawn: () => 'Everyone is coming home.',
-    dented: () => 'It is hurt, and running for home!', chased: () => 'It scared the hauler off. Our cargo is still here.',
+    dented: () => 'It is hurt, and running for home!',
   },
   cues: {
     shipFitted: { name: 'place' }, shipBuilt: { name: 'built' }, shipLost: { name: 'powerCut' }, fleetSent: { name: 'gate' }, fleetHome: { name: 'dock' }, withdrawn: { name: 'gate', pitch: -5 },
-    rippled: { name: 'shield', pitch: 5 }, rocket: { name: 'zap', pitch: -7 }, rocketHit: { name: 'boom', pitch: 7 }, rammed: { name: 'boom', pitch: -2 },
-    marked: { name: 'siren', pitch: -5 }, vented: { name: 'gate', pitch: 5 }, dented: { name: 'boom', pitch: -7 }, sunk: { name: 'boom', pitch: -12 },
+    rippled: { name: 'ripple' }, racks: { name: 'racks' }, broadside: { name: 'broadside' }, rocket: { name: 'zap', pitch: -7 }, rocketHit: { name: 'boom', pitch: 7 }, rammed: { name: 'boom', pitch: -2 },
+    marked: { name: 'siren', pitch: -5 }, vented: { name: 'vents' }, dented: { name: 'wreck', pitch: -4 }, sunk: { name: 'wreck', pitch: -9 },
   },
 };

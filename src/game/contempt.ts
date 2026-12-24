@@ -3,15 +3,14 @@
  * to look at itself between them. Each broadside is announced: lamps, a red line to whatever it means, and then the
  * guns. After it the vents stand open, and for that long it takes eight times the damage.
  */
-import { cos, sin } from './angle';
-import { distance, FLAT, ground, touches, type Point } from './board';
+import { cos, headingOf, sin } from './angle';
+import { distance, FLAT, ground, touches, turnBetween, type Point } from './board';
 import { DAY, HAULER, TICKS_PER_SECOND } from './content';
-import { HULLS, newWarship } from './hulls';
+import { HULLS, newWarship, WAR } from './hulls';
 import { sendOff } from './journeys';
 import { ALTITUDE, inPicture, pickTarget, warning } from './raid';
 import { contractOf, NOBODY, type Colony, type GameState, type Ship } from './state';
 import type { GameEvent } from './systems';
-import { hauler } from './trade';
 import { bank, chance, fan, flyOn, foesOf, gunOf } from './war';
 
 export const CONTEMPT = 'Contempt of Court';
@@ -31,17 +30,29 @@ const MOST = HULLS.contempt.hp;
 /** Ticks: warning lights, then the guns, then the vents, then peace. */
 export const BROADSIDE = { warns: 60, shots: 6, apart: 4, vents: 130, rest: [70, 45, 15] } as const;
 const FIRES = BROADSIDE.shots * BROADSIDE.apart;
+/** How far off its nose may be when the guns go, and how long it holds its fire to bring that round. */
+const AIMED = 0.14, HOLDS = 100;
+/** Whatever is nearer than this is inside the muzzles, or soon will be. */
+const NEAREST = WAR.contempt.reach + 36;
 /** How long it stays when nobody stops it. */
 const STAYS = 40 * TICKS_PER_SECOND;
+/**
+ * What gets through its armour while the vents are shut, and while they stand open, by act, for guns and for missiles.
+ * For the last act it has welded plates over them. Missiles burst on those, so it takes guns as well as racks.
+ */
+const SHUT = 0.25, OPEN = { gun: [3.4, 3.4, 3.4], rocket: [1.7, 1.7, 0.4] } as const;
+export const armourOf = (state: GameState, ship: Ship, by: keyof typeof OPEN): number => (ship.vent > 0 ? OPEN[by][state.fleet.contempt?.act ?? 0] ?? 1 : SHUT);
 /** Ships that come with it, by act. */
 const BAILIFFS = [0, 2, 3] as const;
 /** Hull it mends in a day, but never beyond the act it is in. */
-const MENDS = 3;
+const MENDS = 1;
+/** How long it stays at home after a hunt. That lets every other hauler through, so there is always something to earn. */
+const REST = 14 * DAY;
+/** How far out of line a shot can go. */
+const SLIP = 0.3;
+const headingTo = (a: Point, b: Point): number => headingOf((b.y - a.y) / FLAT, b.x - a.x);
 /** The first hauler it comes for, and how long after that has docked. */
 const FIRST = 2, AFTER = DAY;
-
-/** The dock, in the picture. It has no place on the ground. */
-export const DOCK: Point = { x: 8, y: -196 };
 
 /** When it can be here for a hauler that docks at or after a tick. */
 function nextHunt(state: GameState, from: number): number {
@@ -54,10 +65,10 @@ export function newContempt(state: GameState): ContemptState | null {
   return goal.kind !== 'destroyShip' || lair === undefined ? null : { hp: MOST, act: 0, lair, next: nextHunt(state, 0), dented: 0 };
 }
 
-/** Brings it into the sky over a rock: on a hunt, or at home when we come to it. */
+/** Brings it into the sky over a rock: on a hunt, or at home when we come to it. There is only one, so while it is still over another rock, or on its way, nobody is at home. */
 export function bringContempt(state: GameState, colony: Colony): void {
-  const it = state.fleet.contempt;
-  if (it === null) return;
+  const it = state.fleet.contempt, away = state.rocks.some(({ ships }) => ships.some(({ hull }) => hull === 'contempt')) || state.belt.journeys.some(({ kind, load }) => kind === 'raid' && 'contempt' in load && load.contempt);
+  if (it === null || it.hp <= 0 || away) return;
   it.next = null;
   const ship = newWarship(state, 'kryll', 'contempt', { x: 60, y: -640, heading: Math.PI / 2 }, { hp: it.hp });
   ship.coast = STAYS;
@@ -79,29 +90,31 @@ export function planContempt(state: GameState, events: GameEvent[]): void {
 }
 
 /** What its guns are on, in the picture. Null when they are on nothing. */
-export function markOf(colony: Colony, ship: Ship): Point | null {
-  if (ship.charge === 0) return null;
+export const markOf = (colony: Colony, ship: Ship): Point | null => (ship.charge === 0 ? null : meant(colony, ship));
+function meant(colony: Colony, ship: Ship): Point | null {
   const foe = colony.ships.find((s) => s.id === ship.foe);
-  return foe !== undefined ? inPicture(foe, ALTITUDE) : ship.target !== null ? inPicture(ground(ship.target), 14) : DOCK;
+  return foe !== undefined ? inPicture(foe, ALTITUDE) : ship.target !== null ? inPicture(ground(ship.target), 14) : null;
 }
+const awayFrom = (ship: Ship, to: Point): number => distance(inPicture(ship, ALTITUDE), to);
 
-/** Whom the next broadside is for: a hauler, then our ships and our buildings in turn. */
+/** Whom the next broadside is for: our ships and our buildings in turn, but nobody who is too near to be hit. */
 function mark(state: GameState, colony: Colony, ship: Ship): boolean {
-  const foes = foesOf(colony, ship), hunting = colony.owner === 'us';
+  const foes = foesOf(colony, ship).filter((foe) => awayFrom(ship, inPicture(foe, ALTITUDE)) > NEAREST), hunting = colony.owner === 'us', far = colony.buildings.filter((b) => awayFrom(ship, inPicture(ground(b.cell), 14)) > NEAREST);
   ship.foe = ship.target = null;
-  if (hunting && ship.volleys === 0 && colony === state.rocks[0] && hauler(state).docked) return true;
   if (foes.length > 0 && (!hunting || ship.volleys % 2 === 1)) ship.foe = chance(state, (rng) => foes[Math.floor(rng.next() * foes.length)]?.id ?? null);
-  else if (hunting) ship.target = pickTarget(state, colony, new Set());
+  else if (hunting && far.length > 0) ship.target = pickTarget(state, { ...colony, buildings: far }, new Set());
   return ship.foe !== null || ship.target !== null;
 }
 
 function fire(colony: Colony, ship: Ship, n: number, events: GameEvent[]): void {
-  const to = markOf(colony, ship);
-  if (to === null) return;
-  const from = gunOf(ship, n), foe = colony.ships.find((s) => s.id === ship.foe), life = Math.max(4, Math.round(distance(from, to) / 30));
-  let target: number = foe?.id ?? NOBODY, at = { x: to.x + (n % 2 === 0 ? 8 : -8), y: to.y + ((n * 5) % 9) - 4 };
+  const mark = meant(colony, ship), from = gunOf(ship, n);
+  if (mark === null) return;
+  // The guns do not turn. Whoever has flown out of the line by now is missed.
+  const reach = distance(from, mark), slip = Math.abs(turnBetween(ship.heading, headingTo(from, mark))) > SLIP;
+  const to = slip ? { x: from.x + cos(ship.heading) * reach, y: from.y + sin(ship.heading) * reach * FLAT } : mark, foe = colony.ships.find((s) => s.id === ship.foe), life = Math.max(4, Math.round(distance(from, to) / 30));
+  let target: number = slip ? NOBODY : foe?.id ?? NOBODY, at = { x: to.x + (n % 2 === 0 ? 8 : -8), y: to.y + ((n * 5) % 9) - 4 };
   // Of the six shots, one falls on the building it marked, and every other time one on a building beside it.
-  const cell = ship.target === null ? undefined : n === 1 ? ship.target : n === 4 && ship.volleys % 2 === 1 ? colony.buildings.find((b) => b.kind !== 'command' && touches(b.cell, ship.target ?? -1))?.cell : undefined;
+  const cell = slip || ship.target === null ? undefined : n === 1 ? ship.target : n === 4 && ship.volleys % 2 === 1 ? colony.buildings.find((b) => b.kind !== 'command' && touches(b.cell, ship.target ?? -1))?.cell : undefined;
   if (cell !== undefined) { target = cell; at = inPicture(ground(cell), 14); }
   colony.shots.push({ side: ship.side, kind: 'slug', sky: cell === undefined, damage: HULLS.contempt.damage, from, to: at, target, life, age: 0 });
   events.push({ type: 'fired', rock: colony.rock, side: ship.side, at: from, building: null });
@@ -148,18 +161,16 @@ export function stepContempt(state: GameState, colony: Colony, ship: Ship, event
 
   if (ship.charge > 0) {
     const to = markOf(colony, ship);
-    ship.charge -= 1;
     // Its nose follows the red line. The line is in the picture, so it is taken down to the ground plane again.
-    if (to !== null) bank(ship, { x: to.x, y: (to.y + ALTITUDE) / FLAT }, turn * 1.6);
-    if (ship.charge < FIRES && ship.charge % BROADSIDE.apart === 0) fire(colony, ship, ship.charge / BROADSIDE.apart, events);
-    if (ship.charge === FIRES && ship.foe === null && ship.target === null && hunting && hauler(state).docked) { state.fleet.chasedAt = state.tick + 1; events.push({ type: 'chased', rock }); }
-    if (ship.charge === 0) {
-      ship.volleys += 1;
-      ship.vent = BROADSIDE.vents;
-      ship.cool = BROADSIDE.vents + (BROADSIDE.rest[it.act] ?? 0);
-      const foes = foesOf(colony, ship);
-      if (it.act === 2 && foes.length > 0) fan(state, colony, ship, 6, (n) => foes[n % foes.length]?.id ?? null);
-      events.push({ type: 'vented', rock, at: inPicture(ship, ALTITUDE) });
+    const off = to === null ? 0 : bank(ship, { x: to.x, y: (to.y + ALTITUDE) / FLAT }, turn * 1.6);
+    if (ship.charge === FIRES && to !== null && ship.cool < HOLDS && (off > AIMED || awayFrom(ship, to) < NEAREST)) ship.cool += 1;
+    // Whoever it meant is gone, or it never came round: no broadside, only the heat of it.
+    else if (ship.charge >= FIRES && (to === null || ship.cool >= HOLDS)) vent(state, colony, ship, events);
+    else {
+      if (ship.charge === FIRES) events.push({ type: 'broadside', rock, at: gunOf(ship, 0) });
+      ship.charge -= 1;
+      if (ship.charge < FIRES && ship.charge % BROADSIDE.apart === 0) fire(colony, ship, ship.charge / BROADSIDE.apart, events);
+      if (ship.charge === 0) vent(state, colony, ship, events);
     }
     flyOn(state, ship, 0.35);
     return;
@@ -174,9 +185,20 @@ export function stepContempt(state: GameState, colony: Colony, ship: Ship, event
   flyOn(state, ship, 1);
 }
 
+/** The end of a broadside: it has to let the heat out, whoever is near. */
+function vent(state: GameState, colony: Colony, ship: Ship, events: GameEvent[]): void {
+  const act = state.fleet.contempt?.act ?? 0, foes = foesOf(colony, ship);
+  ship.charge = 0;
+  ship.volleys += 1;
+  ship.vent = BROADSIDE.vents;
+  ship.cool = BROADSIDE.vents + (BROADSIDE.rest[act] ?? 0);
+  if (act === 2 && foes.length > 0) fan(state, colony, ship, 6, (n) => foes[n % foes.length]?.id ?? null);
+  events.push({ type: 'vented', rock: colony.rock, at: inPicture(ship, ALTITUDE) });
+}
+
 function retreat(state: GameState, ship: Ship): void {
   ship.mode = 'leave';
   ship.charge = 0;
   const it = state.fleet.contempt;
-  if (it !== null) it.next = nextHunt(state, state.tick + 10 * DAY);
+  if (it !== null) it.next = nextHunt(state, state.tick + REST);
 }

@@ -1,10 +1,11 @@
 /** Silos, warheads and strikes. A barrage is drawn as a line, crosses the map, and comes down where the line said. */
 import { CELLS, distance, FLAT, ground, touches, type Point } from './board';
 import { count, list, number, one, orNull, shape } from './check';
-import { addCrater } from './colony';
-import { BUILD_TICKS, BUILDINGS, DAY, SHIELD, type Kind } from './content';
+import { belt } from './belt';
+import { addCrater, colony as colonies } from './colony';
+import { BUILD_TICKS, BUILDINGS, DAY, type Kind } from './content';
 import { sendOff } from './journeys';
-import { pickTarget, strike, warning } from './raid';
+import { inPicture, pickTarget, strike, warning } from './raid';
 import { provoke } from './relations';
 import { arm } from './rival';
 import { at, colonyAt, contractOf, finished, newBuilding, type Colony, type GameState, type Missile, type Side } from './state';
@@ -34,10 +35,13 @@ export interface Salvo {
   /** Missiles still to come down, and those that were shot down. */
   left: number;
   down: number;
-  flattened: number;
-  /** Buildings left smoking, which the next one could finish. */
-  damaged: number;
+  /** How many burst on a great shield. */
+  soaked: number;
+  /** The cells it flattened, and those it set smoking, which the next one could finish. */
+  flat: readonly number[];
+  hurt: readonly number[];
 }
+export type Outcome = Pick<Salvo, 'flat' | 'hurt' | 'soaked'>;
 interface Fire { readonly rock: number; readonly cell: number; /** The tick it jumps to the building beside it. It does so once, so a fire is a line to chase and not a flood. */ next: number | null }
 
 export interface BarrageState {
@@ -71,7 +75,11 @@ export type BarrageCommand =
 export type BarrageEvent =
   | { readonly type: 'loaded' }
   | { readonly type: 'launched'; readonly rock: number; readonly side: Side; readonly size: number }
-  | { readonly type: 'landed'; readonly rock: number; readonly cell: number; readonly warhead: Warhead; readonly at: Point }
+  | { readonly type: 'landed'; readonly rock: number; readonly salvo: number; readonly cell: number; readonly warhead: Warhead; readonly at: Point }
+  /** One of them comes into sight above a rock. */
+  | { readonly type: 'falling'; readonly rock: number }
+  /** One has burst on a great shield. */
+  | { readonly type: 'soaked'; readonly rock: number; readonly salvo: number; readonly at: Point }
   | { readonly type: 'salvoOver'; readonly rock: number; readonly salvo: Salvo }
   | { readonly type: 'spread'; readonly rock: number; readonly cell: number };
 
@@ -84,8 +92,20 @@ const FALL = { apart: 8, life: 105, high: 330 } as const;
 const SPREADS = 2;
 /** The timetable of the Annex: its first launch, the days between two, and how soon it answers one of ours. */
 const TIMETABLE = { first: 28, every: 24, answers: 14 } as const;
+/**
+ * The great shield of the Annex: how many missiles of each barrage burst on it, by how often the Annex has fired. It has
+ * to open to fire, and each time leaves it weaker. Until the first time nothing gets through, so nobody wins in a week,
+ * and one silo alone is never enough.
+ */
+const GREAT_SHIELD = [Infinity, 12, 6, 3, 0] as const;
+/** How far down a missile is when it meets that shield. */
+const DOME = 0.8;
 /** Days between two buildings that the Annex puts back. */
 const RESTORES = 4;
+/** What Helion pays for each of their barrages that we sit through, so that whoever has lost the silos can always save up for new ones. */
+export const DANGER_MONEY = 200;
+/** The far corner of a rock, where nothing much stands. */
+const CORNER = 0;
 /** Craters a contract may add to our own rock. */
 const NEW_CRATERS = 3;
 
@@ -124,24 +144,41 @@ function cellsHit(state: GameState, colony: Colony, warhead: Warhead, cell: numb
   }
 }
 
-/** What a barrage does if every missile gets through: the cells it flattens and those it only damages. */
-export function foresee(state: GameState, colony: Colony, shots: MissilesLoad['shots']): { readonly flat: number[]; readonly hurt: number[] } {
-  const copy: Colony = { ...colony, buildings: colony.buildings.map((b) => ({ ...b })) }, flat: number[] = [], hurt = new Set<number>();
-  const shields = copy.buildings.filter((b) => b.kind === 'shield' && b.on && b.restUntil <= state.tick);
-  for (const { warhead, cell } of shots) for (const hit of cellsHit(state, copy, warhead, cell)) {
-    const building = at(copy, hit), shield = warhead === 'breaker' ? undefined : shields.find((b) => copy.buildings.includes(b) && b.hits < SHIELD.hits && (b.cell === hit || touches(b.cell, hit)));
-    if (building === undefined) continue;
-    if (shield !== undefined) shield.hits += 1;
-    else if (!building.hurt) { building.hurt = true; hurt.add(hit); }
-    else { copy.buildings = copy.buildings.filter((b) => b !== building); hurt.delete(hit); flat.push(hit); }
-  }
-  return { flat, hurt: [...hurt] };
-}
+/** How many missiles of a barrage the great shield over a rock would stop now. */
+export const greatShield = (state: GameState, rock: number): number => (rock === state.barrage.annex ? GREAT_SHIELD[Math.min(state.barrage.sent, GREAT_SHIELD.length - 1)] ?? 0 : 0);
 
-function launchSalvo(state: GameState, side: Side, from: number, to: number, shots: MissilesLoad['shots'], due: number, events: GameEvent[]): void {
+/** The day the Annex next fires. */
+export const firesOn = (state: GameState): number => Math.floor(state.barrage.next / DAY) + 1;
+
+/** One tick of a copy of the game in which nobody shoots at missiles. */
+function passes(copy: GameState): GameEvent[] {
+  const events: GameEvent[] = [];
+  copy.tick += 1;
+  for (const system of [colonies, belt, barrage]) system.step(copy, events);
+  return events;
+}
+/** The game as it will be when a barrage launched now arrives: by then shields have rested, and buildings are mended or put back. */
+export function ahead(state: GameState): GameState {
+  const copy = structuredClone(state), due = state.tick + flight();
+  copy.belt.journeys = copy.belt.journeys.filter(({ kind }) => kind === 'missiles');
+  while (copy.tick < due - 1) passes(copy);
+  return copy;
+}
+/** What a barrage launched now does if nothing is shot down: the cells it flattens, and those it only damages. It is fired in a copy of the game, so it cannot say one thing and do another. */
+export function foresee(state: GameState, rock: number, shots: MissilesLoad['shots'], then = ahead(state)): Outcome {
+  const copy = structuredClone(then);
+  if (shots.length === 0) return { flat: [], hurt: [], soaked: 0 };
+  const { id } = launchSalvo(copy, 'us', 0, rock, shots, copy.tick + 1, []);
+  for (;;) for (const event of passes(copy)) if (event.type === 'salvoOver' && event.salvo.id === id) { const { flat, hurt, soaked } = event.salvo; return { flat, hurt, soaked }; }
+}
+const flight = (): number => Math.ceil(OUR_DAYS * DAY);
+
+function launchSalvo(state: GameState, side: Side, from: number, to: number, shots: MissilesLoad['shots'], due: number, events: GameEvent[]): Salvo {
   const journey = sendOff(state, { kind: 'missiles', side, from, to, due, load: { shots } }, events);
-  state.barrage.salvos.push({ id: journey.id, side, rock: to, size: shots.length, left: shots.length, down: 0, flattened: 0, damaged: 0 });
+  const salvo: Salvo = { id: journey.id, side, rock: to, size: shots.length, left: shots.length, down: 0, soaked: 0, flat: [], hurt: [] };
+  state.barrage.salvos.push(salvo);
   events.push({ type: 'launched', rock: from, side, size: shots.length });
+  return salvo;
 }
 
 /** Why nothing can be launched at a rock, in words for the player. Null when it can. */
@@ -149,7 +186,8 @@ export function grounded(state: GameState, rock: number): string | null {
   const target = colonyAt(state, rock);
   if (target === undefined || target.owner === 'us') return 'Nothing to fire at';
   if (!state.rocks.some((colony) => colony.owner === 'us' && silos(colony) > 0)) return 'Needs a working silo';
-  return loadedNow(state) === 0 ? 'The silos are empty' : null;
+  if (loadedNow(state) === 0) return 'The silos are empty';
+  return greatShield(state, rock) === Infinity ? 'Nothing gets in until they fire' : null;
 }
 
 function apply(state: GameState, command: Command, events: GameEvent[]): boolean {
@@ -168,7 +206,7 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
   if (target === undefined || home === undefined || grounded(state, command.rock) !== null || shots.length === 0) return true;
   if (target.owner !== 'us' && target.rock !== barrage.annex) provoke(state, target.owner, events);
   for (const kind of command.use) barrage.stock[kind] = 0;
-  launchSalvo(state, 'us', home.rock, target.rock, shots, state.tick + Math.ceil(OUR_DAYS * DAY), events);
+  launchSalvo(state, 'us', home.rock, target.rock, shots, state.tick + flight(), events);
   if (target.rock === barrage.annex) barrage.next = Math.min(barrage.next, state.tick + TIMETABLE.answers * DAY);
   return true;
 }
@@ -195,7 +233,8 @@ function answer(state: GameState, events: GameEvent[]): void {
   barrage.sent += 1;
   const taken = new Set<number | null>(), mix: readonly Warhead[] = barrage.sent < 3 ? ['scatter', 'blast'] : ['scatter', 'blast', 'burner'];
   const shots = Array.from({ length: many }, (_, n) => {
-    const cell = pickTarget(state, anvil, taken) ?? 14;
+    // A command centre with nothing left around it is let off with a fright, so that there is a way back.
+    const cell = anvil.buildings.length === 1 ? CORNER : pickTarget(state, anvil, taken) ?? CORNER;
     taken.add(cell);
     return { warhead: mix[(n + barrage.sent) % mix.length] ?? 'blast', cell };
   });
@@ -218,11 +257,9 @@ export function fallAt({ start, target, bend }: Pick<Missile, 'start' | 'target'
   return { x: start.x * q + goal.x * p + side, y: start.y * q + goal.y * p, high: FALL.high * (1 - p * p) + 10 };
 }
 
-const salvoOf = (state: GameState, id: number): Salvo | undefined => state.barrage.salvos.find((salvo) => salvo.id === id);
-
-function land(state: GameState, colony: Colony, { warhead, target, start, salvo: id }: Missile, events: GameEvent[]): void {
+function land(state: GameState, colony: Colony, { warhead, target, start }: Missile, salvo: Salvo, events: GameEvent[]): void {
   const { rock } = colony, from = { x: start.x, y: start.y * FLAT }, hits: GameEvent[] = [], stood = at(colony, target) !== undefined;
-  events.push({ type: 'landed', rock, cell: target, warhead, at: from });
+  events.push({ type: 'landed', rock, salvo: salvo.id, cell: target, warhead, at: from });
   for (const cell of cellsHit(state, colony, warhead, target)) strike(state, colony, cell, from, hits, { pierce: warhead === 'breaker' });
   if (warhead === 'blast' || warhead === 'breaker') {
     // With nothing left standing there, the ground itself gives way.
@@ -230,11 +267,11 @@ function land(state: GameState, colony: Colony, { warhead, target, start, salvo:
     if (at(colony, target) === undefined && !stood && colony.site.seams[target] === null && (colony.owner !== 'us' || made < NEW_CRATERS)) addCrater(colony, target);
   } else if (warhead === 'burner' && at(colony, target)?.hurt === true) light(state, rock, target);
   events.push(...hits);
-  const salvo = salvoOf(state, id);
-  if (salvo === undefined) return;
-  salvo.flattened += hits.filter(({ type }) => type === 'destroyed').length;
-  salvo.damaged = colony.buildings.filter((b) => b.hurt).length;
-  if (salvo.side === 'us') state.barrage.best = Math.max(state.barrage.best, salvo.flattened);
+  for (const hit of hits) {
+    if (hit.type === 'hit') salvo.hurt = [...salvo.hurt, hit.cell];
+    if (hit.type === 'destroyed') { salvo.flat = [...salvo.flat, hit.cell]; salvo.hurt = salvo.hurt.filter((cell) => cell !== hit.cell); }
+  }
+  if (salvo.side === 'us') state.barrage.best = Math.max(state.barrage.best, salvo.flat.length);
 }
 
 function light(state: GameState, rock: number, cell: number): void {
@@ -261,11 +298,14 @@ function fly(state: GameState, colony: Colony, events: GameEvent[]): void {
   for (const missile of [...colony.missiles]) {
     missile.age += 1;
     if (missile.age <= 0) continue;
-    const p = Math.min(1, missile.age / missile.life);
+    if (missile.age === 1) events.push({ type: 'falling', rock: colony.rock });
+    const p = Math.min(1, missile.age / missile.life), salvo = state.barrage.salvos.find(({ id }) => id === missile.salvo);
     Object.assign(missile, fallAt(missile, p));
-    if (p < 1) continue;
+    const soaked = salvo !== undefined && p >= DOME && (missile.age - 1) / missile.life < DOME && salvo.soaked < greatShield(state, colony.rock);
+    if (p < 1 && !soaked) continue;
     colony.missiles = colony.missiles.filter((other) => other !== missile);
-    land(state, colony, missile, events);
+    if (salvo === undefined) continue;
+    if (soaked) { salvo.soaked += 1; events.push({ type: 'soaked', rock: colony.rock, salvo: salvo.id, at: inPicture(missile, missile.high) }); } else land(state, colony, missile, salvo, events);
   }
 }
 
@@ -274,17 +314,18 @@ function tally(state: GameState, events: GameEvent[]): void {
   const { barrage } = state;
   for (const salvo of [...barrage.salvos]) {
     if (state.belt.journeys.some(({ id }) => id === salvo.id)) continue;
-    const left = colonyAt(state, salvo.rock)?.missiles.filter((missile) => missile.salvo === salvo.id).length ?? 0, landed = events.filter((event) => event.type === 'landed' && event.rock === salvo.rock).length;
+    const left = colonyAt(state, salvo.rock)?.missiles.filter((missile) => missile.salvo === salvo.id).length ?? 0, landed = events.filter((event) => (event.type === 'landed' || event.type === 'soaked') && event.salvo === salvo.id).length;
     salvo.down += Math.max(0, salvo.left - left - landed);
     salvo.left = left;
     if (left > 0) continue;
     barrage.salvos = barrage.salvos.filter((other) => other !== salvo);
     if (salvo.side === 'us') { barrage.last = salvo; barrage.spoiled ||= salvo.down * 2 > salvo.size; }
+    if (salvo.rock === 0) state.credits += DANGER_MONEY;
     events.push({ type: 'salvoOver', rock: salvo.rock, salvo });
   }
 }
 
-const salvo = shape<Salvo>({ id: count, side: one('us', 'kryll', 'hollum', 'grund', 'helion'), rock: count, size: count, left: count, down: count, flattened: count, damaged: count });
+const salvo = shape<Salvo>({ id: count, side: one('us', 'kryll', 'hollum', 'grund', 'helion'), rock: count, size: count, left: count, down: count, soaked: count, flat: list(count), hurt: list(count) });
 export const barrage: System = {
   slice: {
     name: 'barrage',

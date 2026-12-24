@@ -3,11 +3,11 @@ import { count, flag, list, number, one, orNull, shape, text } from './check';
 import { bringContempt, newContempt, planContempt, type ContemptState } from './contempt';
 import { DAY } from './content';
 import { daysTo } from './belt';
-import { CRAFT_HULLS, CRAFTS, cruise, fitted, HULL_NAMES, HULLS, hullOf, newShip, newWarship, PART_NAMES, PARTS, type CraftHull, type Hull, type Part } from './hulls';
+import { CRAFT_HULLS, CRAFTS, cruise, fitted, HULL_NAMES, HULLS, hullOf, newShip, newWarship, PART_NAMES, PARTS, racksOf, type CraftHull, type Hull, type Part } from './hulls';
 import { sendOff } from './journeys';
 import { provoke } from './relations';
 import { garrison } from './rival';
-import { colonyAt, underAttack, type Colony, type GameState } from './state';
+import { colonyAt, underAttack, type Colony, type GameState, type Ship } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { fireRacks } from './war';
 
@@ -32,6 +32,8 @@ export interface Craft {
   ready: number;
   /** It stays behind to guard when the others are sent out. */
   stays: boolean;
+  /** It has taken off in the raid that is on. Until that is over it cannot be mended, nor take off again with full racks. */
+  flown: boolean;
 }
 
 export interface FleetState {
@@ -42,8 +44,8 @@ export interface FleetState {
   sunk: string[];
   /** The gunship that hunts our haulers, in the contract that has one. */
   contempt: ContemptState | null;
-  /** The tick a hauler was last frightened off. */
-  chasedAt: number | null;
+  /** The last time the hauler had to keep out of a battle: the tick it left, or would have, and the tick it is back at the dock. That is null until the sky is clear. */
+  away: { readonly from: number; readonly back: number | null } | null;
 }
 
 export type FleetCommand =
@@ -62,8 +64,7 @@ export type FleetEvent =
   /** A shield part has taken a hit. */
   | { readonly type: 'rippled'; readonly rock: number; readonly ship: number; readonly at: { readonly x: number; readonly y: number } }
   | { readonly type: 'rocket'; readonly rock: number; readonly side: GameSide; readonly at: { readonly x: number; readonly y: number } }
-  | { readonly type: 'rammed' | 'racks' | 'rocketHit' | 'marked' | 'vented' | 'dented'; readonly rock: number; readonly at: { readonly x: number; readonly y: number } }
-  | { readonly type: 'chased'; readonly rock: number }
+  | { readonly type: 'rammed' | 'racks' | 'rocketHit' | 'marked' | 'broadside' | 'vented' | 'dented'; readonly rock: number; readonly at: { readonly x: number; readonly y: number } }
   | { readonly type: 'sunk'; readonly rock: number; readonly ship: string; readonly at: { readonly x: number; readonly y: number } };
 type GameSide = Colony['ships'][number]['side'];
 
@@ -76,12 +77,15 @@ export const MOST_SHIPS = 6;
 const PASSES = 3;
 /** Steps of the map a day, for each unit of a ship's own speed. */
 const MAP_SPEED = 0.13;
+/** Ticks the hauler takes to come back once the sky is clear. */
+const RETURNS = 0.9 * DAY;
 /** Days until Helion sends another Late Fee. */
 const REPLACED = 8;
 const NAMES = ['Second Notice', 'Petty Cash', 'Small Print', 'Final Demand', 'Overdraft', 'Write-off', 'Grace Period', 'Bad Debt', 'Fine Margin', 'Cold Call'] as const;
 
 export const isFlagship = (craft: Craft): boolean => craft.name === FLAGSHIP;
 export const isReady = (state: GameState, craft: Craft): boolean => craft.ready <= state.tick;
+export const hasBerth = (state: GameState): boolean => state.fleet.ships.length < MOST_SHIPS;
 export const craftAt = (state: GameState, rock: number): Craft[] => state.fleet.ships.filter((craft) => craft.at === rock);
 export const partsCost = (parts: readonly Part[]): number => parts.reduce((sum, part) => sum + PARTS[part].cost, 0);
 export const shipCost = (hull: CraftHull, parts: readonly Part[]): number => CRAFTS[hull].cost + partsCost(parts);
@@ -103,14 +107,14 @@ export const battleAt = (state: GameState): Colony | undefined =>
   state.rocks.find(({ ships, owner }) => ships.some((s) => s.side === 'us') && ships.some((s) => (s.side === owner) !== (owner === 'us')));
 
 function newCraft(state: GameState, name: string, hull: CraftHull, parts: readonly Part[], ready: number): void {
-  state.fleet.ships.push({ id: state.nextId, name, hull, parts, whole: 1, at: 0, ready, stays: false });
+  state.fleet.ships.push({ id: state.nextId, name, hull, parts, whole: 1, at: 0, ready, stays: false, flown: false });
   state.nextId += 1;
 }
 const spareName = (state: GameState): string => NAMES.find((name) => !state.fleet.ships.some((craft) => craft.name === name)) ?? 'Cold Call';
 
-/** Everyone at a rock of ours takes off to defend it. Without a map there is only Late Fee, and whatever a call has brought. */
-export function scramble(state: GameState, colony: Colony): void {
-  const crafts = craftAt(state, colony.rock).filter((craft) => isReady(state, craft) && !colony.ships.some((ship) => ship.id === craft.id));
+/** Everyone at a rock of ours takes off to defend it, but for those who have already flown in this raid. Without a map there is only Late Fee, and whatever a call has brought. */
+export function scramble(state: GameState, colony: Colony, who: readonly Craft[] = craftAt(state, colony.rock)): void {
+  const crafts = who.filter((craft) => isReady(state, craft) && !craft.flown);
   if (state.belt.map.length === 0) {
     // Late Fee turns back if it was on its way home from the raid before.
     const here = colony.ships.find((ship) => ship.flagship);
@@ -119,13 +123,21 @@ export function scramble(state: GameState, colony: Colony): void {
     crafts.forEach(({ hull }, n) => { colony.ships.push(newShip(state, 'us', hull, { x: -330 - n * 40, y: 120 - n * 40, heading: -0.5 })); });
     return;
   }
-  takeOff(state, colony, crafts, 0);
+  // Whoever is still on the way home from the raid before turns round.
+  const aloft = (craft: Craft): Ship | undefined => colony.ships.find((ship) => ship.id === craft.id);
+  for (const craft of crafts) {
+    const ship = aloft(craft);
+    if (ship !== undefined) { craft.flown = true; ship.mode = 'form'; ship.racks = racksOf(state, ship.parts); }
+  }
+  takeOff(state, colony, crafts.filter((craft) => aloft(craft) === undefined), 0);
 }
 /** An arrowhead from below, already in order. */
 function takeOff(state: GameState, colony: Colony, crafts: readonly Craft[], volleys: number): void {
-  crafts.forEach(({ id, hull, parts, whole }, n) => {
-    const row = Math.ceil(n / 2), x = (n % 2 === 0 ? 1 : -1) * row * 46;
-    colony.ships.push(newWarship(state, 'us', hull, { x, y: 250 + row * 40, heading: -Math.PI / 2 }, { id, parts, volleys, hp: whole * hullOf(state, { hull, side: 'us' }), mode: 'form' }));
+  crafts.forEach((craft, n) => {
+    const { id, hull, parts, whole } = craft;
+    craft.flown = true;
+    const row = Math.ceil(n / 2), wide = crafts.some((other) => other.hull === 'bastion') ? 2 : 1, x = (n % 2 === 0 ? 1 : -1) * row * 46 * wide;
+    colony.ships.push(newWarship(state, 'us', hull, { x, y: 250 + row * 40 * wide, heading: -Math.PI / 2 }, { id, parts, volleys, hp: whole * hullOf(state, { hull, side: 'us' }), mode: 'form' }));
   });
 }
 
@@ -161,7 +173,7 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
   switch (command.type) {
     case 'buildShip': {
       const { hull, parts } = command, cost = shipCost(hull, parts);
-      if (colonyAt(state, command.rock)?.owner !== 'us' || fleet.ships.length >= MOST_SHIPS || !fits(hull, parts) || cost > state.credits) return true;
+      if (colonyAt(state, command.rock)?.owner !== 'us' || !hasBerth(state) || !fits(hull, parts) || cost > state.credits) return true;
       state.credits -= cost;
       newCraft(state, spareName(state), hull, [...parts], state.tick + CRAFTS[hull].days * DAY);
       events.push({ type: 'shipFitted', ship: state.nextId - 1 });
@@ -169,7 +181,7 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
     }
     case 'fitShip': case 'mendShip': case 'stay': {
       const craft = fleet.ships.find(({ id }) => id === command.ship);
-      if (craft === undefined || craft.at === null || flying(state, craft.id)) return true;
+      if (craft === undefined || craft.at === null || craft.flown || flying(state, craft.id)) return true;
       if (command.type === 'stay') { craft.stays = !craft.stays; events.push({ type: 'shipFitted', ship: craft.id }); return true; }
       const cost = command.type === 'mendShip' ? mendCost(craft) : fitCost(craft, command.parts);
       if (cost > state.credits || (command.type === 'fitShip' && !fits(craft.hull, command.parts))) return true;
@@ -201,7 +213,8 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
     }
     case 'effect':
       if (!('ship' in command.effect)) return false;
-      // There is always room for a present.
+      // Even a present needs a berth.
+      if (!hasBerth(state)) return true;
       newCraft(state, spareName(state), command.effect.ship, ['gun'], state.tick);
       events.push(command);
       return true;
@@ -228,7 +241,7 @@ function takeStock(state: GameState, events: GameEvent[]): void {
     events.push({ type: 'shipLost', name: lost.name });
     if (!isFlagship(lost)) continue;
     fleet.flagship = PLAIN_FLAGSHIP;
-    fleet.ships.unshift({ ...lost, hull: 'scout', parts: ['gun'], whole: 1, at: 0, stays: false, id: state.nextId, ready: state.tick + REPLACED * DAY });
+    fleet.ships.unshift({ ...lost, hull: 'scout', parts: ['gun'], whole: 1, at: 0, stays: false, flown: false, id: state.nextId, ready: state.tick + REPLACED * DAY });
     state.nextId += 1;
   }
 }
@@ -242,20 +255,20 @@ function comeHome(state: GameState, events: GameEvent[]): void {
 }
 
 const craft = shape<Craft>({
-  id: count, name: text, hull: one(...CRAFT_HULLS), parts: list(one(...PART_NAMES)), whole: number, at: orNull(count), ready: count, stays: flag,
+  id: count, name: text, hull: one(...CRAFT_HULLS), parts: list(one(...PART_NAMES)), whole: number, at: orNull(count), ready: count, stays: flag, flown: flag,
 });
 
 export const fleet: System = {
   slice: {
     name: 'fleet',
     whole: shape<FleetState>({
-      flagship: shape<Flagship>({ hull: one(...CRAFT_HULLS), scars: count, medals: count }), ships: list(craft), sunk: list(text), chasedAt: orNull(count),
+      flagship: shape<Flagship>({ hull: one(...CRAFT_HULLS), scars: count, medals: count }), ships: list(craft), sunk: list(text), away: orNull(shape<NonNullable<FleetState['away']>>({ from: count, back: orNull(count) })),
       contempt: orNull(shape<ContemptState>({ hp: (value) => number(value) && Number(value) <= HULLS.contempt.hp, act: count, lair: count, next: orNull(count), dented: count })),
     }),
-    entries: { ships: { parts: [], whole: 1, at: 0, ready: 0, stays: false } },
+    entries: { ships: { parts: [], whole: 1, at: 0, ready: 0, stays: false, flown: false } },
   },
   start(state) {
-    state.fleet = { flagship: PLAIN_FLAGSHIP, ships: [], sunk: [], contempt: newContempt(state), chasedAt: null };
+    state.fleet = { flagship: PLAIN_FLAGSHIP, ships: [], sunk: [], contempt: newContempt(state), away: null };
     if (state.belt.map.length > 0) newCraft(state, FLAGSHIP, PLAIN_FLAGSHIP.hull, ['gun'], 0);
   },
   carryIn(state, { flagship }) {
@@ -266,17 +279,24 @@ export const fleet: System = {
   apply,
   step(state, events) {
     takeStock(state, events);
-    for (const own of state.fleet.ships) if (own.ready === state.tick) events.push({ type: 'shipBuilt', ship: own.id });
+    for (const own of state.fleet.ships) {
+      const here = own.at === null ? undefined : colonyAt(state, own.at);
+      if (own.flown && (here === undefined || !underAttack(here))) own.flown = false;
+      if (own.ready === state.tick) events.push({ type: 'shipBuilt', ship: own.id });
+    }
+    const [anvil] = state.rocks, raided = state.belt.map.length > 0 && underAttack(anvil);
+    const { away } = state.fleet;
+    if (raided && away?.back !== null) state.fleet.away = { from: Math.max(state.tick + 1, away?.back ?? 0), back: null };
+    if (!raided && away?.back === null) state.fleet.away = { ...away, back: Math.max(state.tick, away.from) + RETURNS };
+    // Whoever is ready while a raid is overhead takes off at once.
+    if (raided) scramble(state, anvil, state.fleet.ships.filter(({ ready, at }) => ready === state.tick && at === 0));
     for (const event of [...events]) {
       if (event.type !== 'arrived' || event.journey.kind !== 'fleet') continue;
       const { to, load } = event.journey, colony = colonyAt(state, to), here = state.fleet.ships.filter(({ id }) => load.ships.includes(id));
       if (colony === undefined || here.length === 0) continue;
       for (const own of here) own.at = to;
-      if (colony.owner === 'us') events.push({ type: 'fleetHome', rock: to }); else assault(state, colony, here, events);
+      if (colony.owner === 'us') { events.push({ type: 'fleetHome', rock: to }); if (colony === anvil && raided) scramble(state, anvil, here); } else assault(state, colony, here, events);
     }
-    // Whoever is ready while a raid is overhead takes off at once.
-    const [anvil] = state.rocks;
-    if (state.belt.map.length > 0 && underAttack(anvil) && events.some(({ type }) => type === 'shipBuilt' || type === 'fleetHome')) scramble(state, anvil);
     comeHome(state, events);
     planContempt(state, events);
   },

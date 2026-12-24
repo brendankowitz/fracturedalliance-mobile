@@ -9,10 +9,10 @@ export const MAX_VOICES = 6;
 /** Room kept above that for the things a player must not miss. */
 export const MAX_VOICES_WITH_ALERTS = 9;
 
-const ALERTS: ReadonlySet<CueName> = new Set<CueName>(['siren', 'call', 'boom', 'powerCut', 'won', 'lost']);
+const ALERTS: ReadonlySet<CueName> = new Set<CueName>(['siren', 'call', 'boom', 'powerCut', 'broadside', 'launch', 'won', 'lost']);
 
 /** Seconds before the same cue may sound again. Longest for the ones a busy board repeats most. */
-const GAPS: Partial<Record<CueName, number>> = { dig: 0.35, gun: 0.09, zap: 0.12, boom: 0.12, sell: 0.07, siren: 2 };
+const GAPS: Partial<Record<CueName, number>> = { dig: 0.35, gun: 0.09, zap: 0.12, boom: 0.12, sell: 0.07, siren: 2, falling: 0.2, wreck: 0.15, ripple: 0.12, racks: 0.5, launch: 1 };
 const DEFAULT_GAP = 0.05;
 
 export function isAlert(name: CueName): boolean {

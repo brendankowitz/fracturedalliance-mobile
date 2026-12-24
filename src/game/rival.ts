@@ -38,7 +38,7 @@ function settle(state: GameState, colony: Colony, kinds: readonly Kind[], rng: R
 }
 /** Makes a rock the Annex: silos to fire from, and one more shield, so that nobody flattens it with the first thing they load. */
 export function arm(state: GameState, colony: Colony): void {
-  settle(state, colony, ['silo', 'silo', 'shield'], createRng(mixSeed(state.seed, 2000 + colony.rock)));
+  settle(state, colony, ['silo', 'silo'], createRng(mixSeed(state.seed, 2000 + colony.rock)));
 }
 
 /** The ships that come up to meet an attack, for as long as somebody gives the order. */

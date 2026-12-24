@@ -1,12 +1,14 @@
 /** The one canvas of the game, and whichever scene is on it. */
 import 'pixi.js/unsafe-eval';
-import { Application, loadTextures } from 'pixi.js';
+import { Application, loadTextures, type TextureSource } from 'pixi.js';
 import { loadArt, type Art } from './art';
+import type { GameState } from '@game/state';
 import { Barrage, type BarrageLook } from './Barrage';
 import { Board, type Look } from './Board';
 import { Burn, type BurnLook } from './Burn';
 import { Flight } from './Flight';
 import { BeltMap, type MapLook } from './Map';
+import { neededFor } from './needed';
 import type { Scene } from './scene';
 
 // Plain image elements load everywhere, whatever a page's security policy says about workers and fetches.
@@ -27,6 +29,7 @@ export class Stage {
   scene: Scene<Looks[SceneName]> | null = null;
   flight: Flight | null = null;
   #room = { top: 0, bottom: 0 };
+  readonly #warmed = new Set<TextureSource>();
 
   private constructor(app: Application, art: Art) {
     this.#app = app;
@@ -57,6 +60,18 @@ export class Stage {
   onGraphics(change: (lost: boolean) => void): void {
     this.#app.canvas.addEventListener('webglcontextlost', () => { change(true); });
     this.#app.canvas.addEventListener('webglcontextrestored', () => { change(false); });
+  }
+  /** Fetches whatever this game may need for a fight, long before there is one, and gives it to the graphics chip one sheet a frame, so that no battle starts with a hitch or without its ships. */
+  warm(state: GameState): void {
+    for (const frames of neededFor(state, this.#art)) {
+      const source = frames[0]?.source;
+      if (source === undefined || this.#warmed.has(source)) continue;
+      this.#warmed.add(source);
+      // It would otherwise be thrown out again after a quiet minute.
+      source.autoGarbageCollect = false;
+      this.#app.renderer.texture.initSource(source);
+      return;
+    }
   }
   /** Always starts the scene afresh. */
   show(name: SceneName): void {

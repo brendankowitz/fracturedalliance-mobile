@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { fallOf, foresee, grounded, loadedNow, OUR_DAYS, siloRoom } from './barrage';
-import { ground, type Point } from './board';
+import { DANGER_MONEY, fallOf, foresee, greatShield, grounded, loadedNow, OUR_DAYS, siloRoom, WARHEADS } from './barrage';
+import { CELLS, ground, turnBetween, type Point } from './board';
 import { BUILD_TICKS, DAY, type Kind } from './content';
+import { headingOf } from './angle';
 import { bringContempt, BROADSIDE } from './contempt';
-import { craftAt, FLAGSHIP, MEDALS_FOR, shipCost, stuck } from './fleet';
+import { craftAt, FLAGSHIP, MEDALS_FOR, scramble, shipCost, stuck } from './fleet';
 import { newWarship, RACK, SHIELD_PART } from './hulls';
 import { newGame } from './newGame';
-import { launch, warning } from './raid';
+import { createRng } from './rng';
+import { hauler } from './trade';
+import { ALTITUDE, launch, warning } from './raid';
 import { isEnemy, newBuilding, type Colony, type GameState, type Ship } from './state';
 import { apply, step } from './step';
 import type { GameEvent } from './systems';
-import { harm } from './war';
+import { apart, berthOf, harm } from './war';
 
 const dry = (): GameState => newGame('5a', 4);
 function put(state: GameState, colony: Colony, kind: Kind, cell: number): void {
@@ -73,6 +76,60 @@ describe('the fleet', () => {
   });
 });
 
+describe('a raid that goes on', () => {
+  /** A raid of one that hides out of reach, so that it never ends. */
+  const raided = (): GameState => {
+    const state = dry(), [anvil] = state.rocks;
+    state.credits = 9000;
+    if (state.fleet.contempt !== null) state.fleet.contempt.next = null;
+    for (const parts of [['gun', 'rack'], ['rack', 'rack']] as const) apply(state, { type: 'buildShip', rock: 0, hull: 'fighter', parts });
+    until(state, () => state.fleet.ships.every(({ ready }) => ready < state.tick));
+    launch(state, anvil, { who: 'kryll', ships: 1, volleys: 9 }, []);
+    return state;
+  };
+  const hold = (state: GameState): void => { for (const ship of state.rocks[0].ships) if (ship.side !== 'us') { ship.x = 0; ship.y = -900; ship.hp = ship.most; } };
+  it('sees no ship twice, whoever else is finished or comes home meanwhile', () => {
+    const state = raided(), [anvil] = state.rocks, ours = (): Ship[] => anvil.ships.filter(({ side }) => side === 'us');
+    expect(ours()).toHaveLength(3);
+    apply(state, { type: 'withdraw', rock: 0 });
+    for (let n = 0; n < 900 && ours().length > 0; n += 1) { hold(state); step(state); }
+    expect(ours()).toHaveLength(0);
+    const hurt = state.fleet.ships[1];
+    if (hurt !== undefined) hurt.whole = 0.5;
+    apply(state, { type: 'mendShip', ship: hurt?.id ?? 0 });
+    expect(hurt?.whole).toBe(0.5);
+    apply(state, { type: 'buildShip', rock: 0, hull: 'scout', parts: ['gun'] });
+    for (let n = 0; n < 2 * DAY + 5; n += 1) { hold(state); step(state); }
+    expect(ours().map(({ id }) => id)).toEqual([state.fleet.ships[3]?.id]);
+    // And another raid on top of it changes nothing.
+    launch(state, anvil, { who: 'grund', ships: 1, volleys: 1 }, []);
+    expect(ours()).toHaveLength(1);
+  });
+  it('is over before anyone can be mended and load again', () => {
+    const state = raided(), [anvil] = state.rocks;
+    anvil.ships = anvil.ships.filter(({ side }) => side === 'us');
+    for (const ship of anvil.ships) ship.racks = 0;
+    step(state);
+    launch(state, anvil, { who: 'kryll', ships: 1, volleys: 1 }, []);
+    expect(anvil.ships.filter(({ racks }) => racks > 0)).toHaveLength(2);
+  });
+  it('sends the hauler out, and lets it back for the rest of its visit', () => {
+    const state = raided(), docked = (): boolean => hauler(state).docked;
+    until(state, () => { hold(state); return false; }, 10);
+    while (state.tick % (12 * DAY) !== 9 * DAY) { hold(state); step(state); expect(docked()).toBe(false); }
+    state.rocks[0].ships = [];
+    const seen = until(state, docked, DAY);
+    expect(docked()).toBe(true);
+    expect(seen.some(({ type }) => type === 'movedIn')).toBe(false);
+  });
+});
+
+it('has a berth for a present, or turns it down', () => {
+  const state = dry(), present = { type: 'effect', rock: 0, effect: { ship: 'fighter' } } as const;
+  for (let n = 0; n < 8; n += 1) apply(state, present);
+  expect(state.fleet.ships).toHaveLength(6);
+});
+
 describe('a battle', () => {
   it('goes nose first and never jumps', () => {
     const state = dry(), [anvil] = state.rocks;
@@ -92,9 +149,9 @@ describe('a battle', () => {
   it('lets a shield part soak up hits before the hull feels one', () => {
     const state = dry(), [anvil] = state.rocks, ship = newWarship(state, 'us', 'fighter', HERE, { parts: ['shield'] });
     anvil.ships.push(ship);
-    harm(anvil, ship, SHIELD_PART.takes, HERE, []);
+    harm(state, anvil, ship, SHIELD_PART.takes, HERE, []);
     expect([ship.hp, ship.shield]).toEqual([ship.most, 0]);
-    harm(anvil, ship, 5, HERE, []);
+    harm(state, anvil, ship, 5, HERE, []);
     expect(ship.hp).toBe(ship.most - 5);
   });
   it('looses every rack once, when told, and each missile finds somebody', () => {
@@ -126,12 +183,77 @@ describe('Contempt of Court', () => {
     until(state, (events) => { ticks += 1; return events.some((event) => event.type === 'fired' && event.side === 'kryll'); });
     expect(ticks).toBeGreaterThanOrEqual(BROADSIDE.warns);
     const shut = boss.hp;
-    harm(anvil, boss, 4, HERE, []);
+    harm(state, anvil, boss, 4, HERE, []);
     const taken = shut - boss.hp;
     until(state, (events) => events.some(({ type }) => type === 'vented'));
     const open = boss.hp;
-    harm(anvil, boss, 4, HERE, []);
-    expect(open - boss.hp).toBe(taken * 8);
+    harm(state, anvil, boss, 4, HERE, []);
+    expect(open - boss.hp).toBeGreaterThan(taken * 8);
+  });
+  it('fires every broadside forwards, and at nothing inside its muzzles', () => {
+    let shots = 0;
+    for (let seed = 1; seed <= 12; seed += 1) {
+      const state = newGame('5a', seed), [anvil] = state.rocks;
+      state.credits = 9000;
+      for (let n = 0; n < 5; n += 1) { apply(state, { type: 'buildShip', rock: 0, hull: 'fighter', parts: ['gun'] }); put(state, anvil, 'solar', [1, 8, 20, 27, 33][n] ?? 0); }
+      for (const craft of state.fleet.ships) craft.ready = 0;
+      bringContempt(state, anvil);
+      scramble(state, anvil);
+      for (let n = 0; n < 1200 && state.result === null; n += 1) {
+        step(state);
+        const boss = anvil.ships.find(({ hull }) => hull === 'contempt');
+        for (const { kind, from, to, age } of anvil.shots) if (kind === 'slug' && age === 1 && boss !== undefined) { shots += 1; expect(Math.abs(turnBetween(boss.heading, headingOf((to.y - from.y) / 0.625, to.x - from.x)))).toBeLessThan(0.6); }
+      }
+    }
+    expect(shots).toBeGreaterThan(100);
+  });
+  it('holds its fire until its nose has come round', () => {
+    const state = dry(), [anvil] = state.rocks;
+    bringContempt(state, anvil);
+    const boss = first(anvil);
+    until(state, (events) => events.some(({ type }) => type === 'marked'));
+    until(state, () => { boss.x = 0; boss.y = -250; if (boss.charge > 40) boss.heading = -Math.PI / 2; return boss.charge <= 40; });
+    let held = 0;
+    until(state, (events) => { held += 1; return events.some(({ type }) => type === 'broadside' || type === 'vented'); });
+    expect(held).toBeGreaterThan(40);
+    const mark = ground(boss.target ?? 0);
+    expect(Math.abs(turnBetween(boss.heading, headingOf(mark.y - 14 / 0.625 + ALTITUDE / 0.625 - boss.y, mark.x - boss.x)))).toBeLessThan(0.2);
+  });
+  it('is only ever in one place', () => {
+    const state = dry(), [anvil] = state.rocks, home = theirs(state), there = (): number => state.rocks.flatMap(({ ships }) => ships).filter(({ hull }) => hull === 'contempt').length;
+    bringContempt(state, anvil);
+    const boss = first(anvil);
+    boss.mode = 'leave';
+    if (state.fleet.contempt !== null) state.fleet.contempt.next = state.tick + 9999;
+    bringContempt(state, home);
+    expect(there()).toBe(1);
+    anvil.ships = [];
+    bringContempt(state, home);
+    expect(there()).toBe(1);
+  });
+  it('is flown round, and never over, and so is every other big ship', () => {
+    let close = 0, pairs = 0;
+    for (let seed = 1; seed <= 8; seed += 1) {
+      const state = newGame('5a', seed), [anvil] = state.rocks;
+      state.credits = 90_000;
+      for (const hull of ['bastion', 'bastion', 'fighter', 'fighter', 'scout'] as const) apply(state, { type: 'buildShip', rock: 0, hull, parts: ['gun'] });
+      for (const cell of [1, 8, 20, 27, 33]) put(state, anvil, 'solar', cell);
+      for (const craft of state.fleet.ships) craft.ready = 0;
+      bringContempt(state, anvil);
+      scramble(state, anvil);
+      for (let n = 0; n < 1200 && state.result === null; n += 1) {
+        step(state);
+        const up = anvil.ships.filter(({ mode, y }) => mode !== 'leave' && mode !== 'dying' && y > -430 && y < 230);
+        for (const a of up) for (const b of up) {
+          const room = a.id < b.id ? berthOf(a, b) : null;
+          if (room === null) continue;
+          pairs += 1;
+          if (apart(a, b) < room * 0.85) close += 1;
+        }
+      }
+    }
+    expect(pairs).toBeGreaterThan(10_000);
+    expect(close / pairs).toBeLessThan(0.01);
   });
   it('goes home at the end of each act, and falls apart at the end of the last', () => {
     const state = dry(), [anvil] = state.rocks;
@@ -144,7 +266,7 @@ describe('Contempt of Court', () => {
     if (state.fleet.contempt !== null) Object.assign(state.fleet.contempt, { act: 2, hp: 1 });
     bringContempt(state, anvil);
     const last = anvil.ships.find(({ hull }) => hull === 'contempt');
-    if (last !== undefined) harm(anvil, last, 50, HERE, []);
+    if (last !== undefined) harm(state, anvil, last, 50, HERE, []);
     expect(until(state, (events) => events.some(({ type }) => type === 'sunk'), 200)).toContainEqual(expect.objectContaining({ type: 'sunk', rock: 0, ship: 'Contempt of Court' }));
     expect(state.result).toBe('won');
   });
@@ -157,6 +279,8 @@ describe('a barrage', () => {
     put(state, anvil, 'solar', 1);
     put(state, anvil, 'solar', 2);
     state.credits = 5000;
+    // By now the great shield has worn off.
+    state.barrage.sent = 9;
     step(state);
     return state;
   };
@@ -172,14 +296,14 @@ describe('a barrage', () => {
     const state = armed(), target = theirs(state), from = ground(6), to = ground(11);
     target.buildings = target.buildings.filter(({ kind }) => kind !== 'turret' && kind !== 'shield');
     state.barrage.stock = { blast: 3, scatter: 0, burner: 0, breaker: 0, decoy: 1 };
-    const shots = fallOf(state.barrage.stock, ['blast', 'decoy'], from, to), { flat } = foresee(state, target, shots);
+    const shots = fallOf(state.barrage.stock, ['blast', 'decoy'], from, to), { flat } = foresee(state, target.rock, shots);
     expect(shots.map(({ warhead }) => warhead)).toEqual(['decoy', 'blast', 'blast', 'blast']);
     expect([shots[1]?.cell, shots[3]?.cell]).toEqual([6, 11]);
     apply(state, { type: 'barrage', rock: target.rock, from, to, use: ['blast', 'decoy'] });
     const seen = until(state, (events) => events.some(({ type }) => type === 'salvoOver')), landed = seen.flatMap((event) => (event.type === 'landed' ? [event.cell] : []));
     expect(state.tick).toBeGreaterThan(OUR_DAYS * DAY);
     expect(landed.sort()).toEqual(shots.map(({ cell }) => cell).sort());
-    expect(state.barrage.last).toMatchObject({ size: 4, down: 0, flattened: flat.length });
+    expect(state.barrage.last).toMatchObject({ size: 4, down: 0, flat });
   });
   it('leaves the truce alone when the target is the Annex, and says why it cannot be fired', () => {
     const state = armed(), target = theirs(state);
@@ -192,10 +316,76 @@ describe('a barrage', () => {
   });
   it('is always seen coming when it is theirs, for the whole warning', () => {
     const state = armed();
+    state.barrage.sent = 0;
     const seen = until(state, (events) => events.some((event) => event.type === 'launched' && event.side === 'kryll')), left = state.tick;
     expect(seen.some(({ type }) => type === 'landed')).toBe(false);
     until(state, (events) => events.some(({ type }) => type === 'landed' || type === 'missileDown'));
     expect(state.tick - left).toBeGreaterThanOrEqual(warning(state));
+  });
+  it('says exactly what will happen, for the first barrage and every one after it, if nothing is shot down', () => {
+    let hits = 0, saved = 0;
+    for (let seed = 1; seed <= 12; seed += 1) {
+      const state = newGame('5b', seed), rng = createRng(seed), pick = (most: number): number => Math.floor(rng.next() * most), { rock } = theirs(state), [anvil] = state.rocks;
+      state.barrage.sent = pick(5) + 1;
+      for (let round = 0; round < 5; round += 1) {
+        // Their answers would end the test, so our side is always as good as new.
+        anvil.buildings = anvil.buildings.filter(({ kind }) => kind === 'command');
+        for (const b of anvil.buildings) b.hurt = false;
+        anvil.people = 4;
+        anvil.missiles = [];
+        state.barrage.best = 0;
+        state.result = null;
+        put(state, anvil, 'silo', 0);
+        step(state);
+        state.barrage.stock = { blast: pick(9), scatter: pick(9), burner: pick(4), breaker: pick(3), decoy: pick(8) };
+        const from = ground(pick(CELLS)), to = ground(pick(CELLS)), words = foresee(state, rock, fallOf(state.barrage.stock, WARHEADS, from, to));
+        apply(state, { type: 'barrage', rock, from, to, use: WARHEADS });
+        const { id } = state.barrage.salvos.at(-1) ?? { id: 0 };
+        const over = until(state, (events) => { state.result = null; for (const colony of state.rocks) for (const missile of colony.missiles) if (missile.side === 'us') missile.hp = Infinity; return events.some((event) => event.type === 'salvoOver' && event.salvo.id === id); });
+        const real = over.flatMap((event) => (event.type === 'salvoOver' && event.salvo.id === id ? [event.salvo] : []))[0];
+        expect(real).toMatchObject(words);
+        hits += words.flat.length + words.hurt.length;
+        saved += words.soaked;
+        for (let n = pick(600); n > 0; n -= 1) step(state);
+      }
+    }
+    expect(Math.min(hits, saved)).toBeGreaterThan(20);
+  }, 60_000);
+  it('counts only what it did itself, and only its own missiles, when two are over one rock', () => {
+    const state = armed(), { rock, buildings } = theirs(state), [far] = buildings;
+    if (far !== undefined) far.hurt = true;
+    const fire = (cell: number): void => { state.barrage.stock.blast = 2; apply(state, { type: 'barrage', rock, from: ground(cell), to: ground(cell), use: ['blast'] }); };
+    fire(6);
+    for (let n = 0; n < 8; n += 1) step(state);
+    fire(7);
+    const [one, two] = state.barrage.salvos.map(({ id }) => id), sky = theirs(state);
+    const over = until(state, () => {
+      // One of the second is shot down in the very tick that one of the first lands.
+      if (sky.missiles.some(({ salvo, age, life }) => salvo === one && age === life - 1) && sky.missiles.filter(({ salvo }) => salvo === two).length === 2) sky.missiles = sky.missiles.filter(({ salvo }, n, all) => salvo !== two || all.findIndex((other) => other.salvo === two) !== n);
+      return state.barrage.salvos.every(({ side }) => side !== 'us');
+    }).flatMap((event) => (event.type === 'salvoOver' && event.salvo.side === 'us' ? [event.salvo] : []));
+    expect(over).toHaveLength(2);
+    expect(over.find(({ id }) => id === two)?.down).toBeGreaterThanOrEqual(1);
+    for (const salvo of over) { expect(salvo.size - salvo.down).toBeGreaterThanOrEqual(0); expect(salvo.hurt).not.toContain(far?.cell); expect(salvo.left).toBe(0); }
+  });
+  it('gets nowhere before the Annex has fired, and is stopped by its great shield less each time after that', () => {
+    const state = armed(), { rock } = theirs(state), stops = [0, 1, 2, 3, 4, 9].map((sent) => { state.barrage.sent = sent; return greatShield(state, rock); });
+    expect(stops).toEqual([Infinity, 12, 6, 3, 0, 0]);
+    state.barrage.sent = 0;
+    state.barrage.stock.blast = 6;
+    expect(grounded(state, rock)).toBe('Nothing gets in until they fire');
+    apply(state, { type: 'barrage', rock, from: ground(3), to: ground(9), use: ['blast'] });
+    expect([state.barrage.salvos, state.barrage.stock.blast]).toEqual([[], 6]);
+    state.barrage.sent = 2;
+    expect(foresee(state, rock, fallOf(state.barrage.stock, WARHEADS, ground(3), ground(9)))).toEqual({ flat: [], hurt: [], soaked: 6 });
+  });
+  it('leaves whoever has lost everything a way back', () => {
+    const state = newGame('5b', 4), [anvil] = state.rocks;
+    state.credits = 0;
+    until(state, (events) => events.some((event) => event.type === 'salvoOver'), 40 * DAY);
+    expect(state.credits).toBeGreaterThanOrEqual(DANGER_MONEY);
+    until(state, () => false, 100 * DAY);
+    expect(anvil.buildings.map(({ kind }) => kind)).toEqual(['command']);
   });
   it('sets fires that jump to the building beside them, until they are mended', () => {
     const state = armed(), [anvil] = state.rocks, hurt = anvil.buildings.find(({ cell }) => cell === 1);

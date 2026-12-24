@@ -132,8 +132,8 @@ export function Dock({ session }: { readonly session: Session }): ReactElement {
     <>{hulls}{spend('build', 'Build', cost, () => { session.send({ type: 'buildShip', rock: 0, hull: now.hull, parts: now.parts }); const built = state.fleet.ships.at(-1); if (built !== undefined) setPlan(planFor(built)); }, full)}</>
   ) : (
     <>
-      {changed ? spend('fit', 'Fit it', fit, () => { session.send({ type: 'fitShip', ship: craft.id, parts: now.parts }); }, !home)
-        : craft.whole < 1 && home ? spend('mend', 'Repair', mend, () => { session.send({ type: 'mendShip', ship: craft.id }); })
+      {changed ? spend('fit', 'Fit it', fit, () => { session.send({ type: 'fitShip', ship: craft.id, parts: now.parts }); }, !home || craft.flown)
+        : craft.whole < 1 && home ? spend('mend', 'Repair', mend, () => { session.send({ type: 'mendShip', ship: craft.id }); }, craft.flown)
           : refit !== undefined ? spend('refit', `Refit as ${CRAFTS[refit].name.toLowerCase()}`, 0, () => { session.send({ type: 'refitFlagship', hull: refit }); setPlan({ ...now, hull: refit }); })
             : <button type="button" className="go dim" disabled={!home} aria-pressed={craft.stays} onClick={() => { session.send({ type: 'stay', ship: craft.id }); }}>{craft.stays ? 'On guard' : 'Goes out'}<small>{craft.stays ? 'Tap to let it go' : 'Tap to keep it home'}</small></button>}
       <button type="button" className="go hot" disabled={sailors(state, 0).length === 0} onClick={() => { setSending(true); }}>Send fleet<small>{sailors(state, 0).length} ready</small></button>
@@ -150,7 +150,7 @@ export function Dock({ session }: { readonly session: Session }): ReactElement {
       <Hull plan={now} over={drag?.over === true} take={(mount) => { if (home) change({ ...now, parts: now.parts.filter((_, n) => n !== mount) }); }} />
       <div className="plate-name">
         <h2>{name}{name === FLAGSHIP && <span className="amber">{'★'.repeat(Math.min(5, medals))}</span>}</h2>
-        <p>{craft === undefined ? `${CRAFTS[now.hull].job} ${CRAFTS[now.hull].days} days to build.` : craft.at === null ? 'On its way.' : !isReady(state, craft) ? `Ready in ${days(craft.ready - state.tick)}.` : name === FLAGSHIP && flagship.scars > 0 ? `${flagship.scars} ${flagship.scars === 1 ? 'scar' : 'scars'}, and proud of it.` : CRAFTS[now.hull].job}</p>
+        <p>{craft === undefined ? `${CRAFTS[now.hull].job} ${CRAFTS[now.hull].days} days to build.` : craft.at === null ? 'On its way.' : !isReady(state, craft) ? `Ready in ${days(craft.ready - state.tick)}.` : craft.flown ? 'Back from this raid. The yard opens when it is over.' : name === FLAGSHIP && flagship.scars > 0 ? `${flagship.scars} ${flagship.scars === 1 ? 'scar' : 'scars'}, and proud of it.` : CRAFTS[now.hull].job}</p>
       </div>
       <Worth state={state} hull={now.hull} parts={now.parts} />
       {drag !== null && <img className="held" src={urlOf(PICTURE[drag.part])} alt="" style={{ left: drag.x, top: drag.y }} />}

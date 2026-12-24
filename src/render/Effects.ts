@@ -99,9 +99,9 @@ export class Effects {
     }
   }
 
-  puff(x: number, y: number, size: number, life = 1.8, rise = 46): void {
+  puff(x: number, y: number, size: number, life = 1.8, rise = 46, wind = 0): void {
     if (this.#live.length > CROWDED) return;
-    const lean = (Math.random() - 0.2) * 16 * (rise / 46), from = Math.random() * 6.28;
+    const lean = (Math.random() - 0.2) * 16 * (rise / 46) + wind, from = Math.random() * 6.28;
     this.#add('smoke', this.#art.still('smoke'), { x, y, size, life }, (s, p) => {
       s.position.set(x + lean * p, y - rise * p);
       s.width = s.height = size * (0.5 + p * 1.2);

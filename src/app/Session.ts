@@ -78,7 +78,8 @@ export class Session {
     this.call = nextCall(this.state, this.heard);
     if (this.call !== null) this.changed();
   }
-  canGive(reply: Reply): boolean { return (reply.cost ?? []).every((effect) => affords(this.state, this.state.rocks[0], effect)); }
+  /** Whether it can be paid, and there is room for what it brings. */
+  canGive({ cost = [], then }: Reply): boolean { return [...cost, ...then.flatMap((command) => (command.type === 'effect' ? [command.effect] : []))].every((effect) => affords(this.state, this.state.rocks[0], effect)); }
   answer(reply = this.call?.replies[0]): void {
     if (this.call === null || reply === undefined || !this.canGive(reply)) return;
     this.heard = [...this.heard, this.call.id];

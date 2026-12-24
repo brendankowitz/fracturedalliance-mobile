@@ -19,7 +19,7 @@ function Side({ name, ships, most, blocks, tint }: { readonly name: string; read
 export function BattlePanel({ session, colony }: { readonly session: Session; readonly colony: Colony }): ReactElement {
   const { asked, ask } = useSure<'withdraw'>(), { rock } = colony;
   const enemies = colony.ships.filter((ship) => (colony.owner === 'us' ? isEnemy(colony, ship) : ship.side !== 'us')), ours = colony.ships.filter((ship) => ship.side === 'us');
-  const whole = (ships: readonly Ship[]): number => ships.reduce((sum, ship) => sum + ship.most, 0), boss = enemies.find((ship) => ship.hull === 'contempt'), racks = ours.filter((ship) => ship.racks > 0 && ship.mode !== 'leave').length;
+  const whole = (ships: readonly Ship[]): number => ships.reduce((sum, ship) => sum + ship.most, 0), boss = enemies.find((ship) => ship.hull === 'contempt'), loaded = ours.filter((ship) => ship.racks > 0 && ship.mode !== 'leave'), racks = loaded.length, twice = loaded.some((ship) => ship.racks > 1);
   const going = ours.length > 0 && ours.every((ship) => ship.mode === 'leave');
   return (
     <div className="battle">
@@ -29,7 +29,7 @@ export function BattlePanel({ session, colony }: { readonly session: Session; re
       </div>
       <div className="actions">
         <button type="button" className={`go ${boss !== undefined && boss.vent > 0 && racks > 0 ? 'call-me' : ''}`} data-testid="racks" disabled={racks === 0 || enemies.length === 0} onClick={() => { session.send({ type: 'fireRacks', rock }); }}>
-          Fire racks<small>{racks === 0 ? 'None left' : `${racks} ${racks === 1 ? 'ship' : 'ships'}, once`}</small>
+          Fire racks<small>{racks === 0 ? 'None left' : `${racks} ${racks === 1 ? 'ship' : 'ships'}, ${twice ? 'twice' : 'once'}`}</small>
         </button>
         <button type="button" className={`go ${asked === null ? 'dim' : 'hot'}`} disabled={ours.length === 0 || going} onClick={() => { ask('withdraw', () => { session.send({ type: 'withdraw', rock }); }); }}>
           {going ? 'Going home' : asked === null ? 'Withdraw' : 'Really go?'}<small>{colony.owner === 'us' ? 'Leaves it to the turrets' : 'Everyone comes home'}</small>

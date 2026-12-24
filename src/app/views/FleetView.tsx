@@ -30,7 +30,7 @@ export const fleetView: View<'board'> = {
   tap: tapSky,
   tell({ state }) {
     const battle = fighting(state);
-    return battle === undefined ? 'Drag a part onto the ship, or tap it.' : battleLine(battle);
+    return battle === undefined ? 'Drag a part onto the ship, or tap it.' : battleLine(state, battle);
   },
   wants: (state) => isWar(state) && fighting(state) !== undefined,
 };

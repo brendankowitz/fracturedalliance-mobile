@@ -2,6 +2,7 @@
 import type { Effect } from '../story/types';
 import { COMMAND_CELL, CRATERS, dealSite, touches } from './board';
 import { BUILDINGS, COMFORT, COMMAND, DAY, HOUSING, ORES, REFINERY_REACH, RENT, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
+import { hasBerth } from './fleet';
 import { createRng } from './rng';
 import { at, colonyAt, contractOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
 import type { Command, GameEvent, System } from './systems';
@@ -159,6 +160,7 @@ export function affords(state: GameState, colony: Colony, effect: Effect): boole
   if ('credits' in effect) return state.credits + effect.credits >= 0;
   if ('crates' in effect) return colony.stores[effect.crates.ore] + effect.crates.n >= 0;
   if ('people' in effect) return colony.people + effect.people >= 0;
+  if ('ship' in effect) return hasBerth(state);
   return true;
 }
 
