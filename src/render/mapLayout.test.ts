@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BeltRock } from '@game/belt';
 import { newGame } from '@game/newGame';
 import { SHAPES } from '@game/shapes';
-import { boxFor, boxOver, gapTo, layWords, onMap, scaleOf, sizeOf, SOLID, type Area, type Box, type Wish } from './mapLayout';
+import { boxFor, boxOver, gapTo, layWords, onMap, scaleOf, sizeOf, SOLID, wordRoom, type Area, type Box, type Wish } from './mapLayout';
 
 /** The smallest phone, with the panels of the map view. */
 const WIDE = 360, HIGH = 640, TOP = 100, BOTTOM = 186, FULL = boxFor(WIDE, HIGH, TOP, BOTTOM);
@@ -53,4 +53,11 @@ it('keeps the rock in hand and the one it is reached from above the card, whiche
       expect(y).toBeLessThan(HIGH - BOTTOM - 135 - 50);
     }
   }
+});
+
+it('puts no warning where the card lies while a rock is in hand', () => {
+  const edges = { top: TOP, bottom: HIGH - BOTTOM }, room = wordRoom(WIDE, edges, true), near = { x: 180, y: HIGH - BOTTOM - 20 };
+  expect(wordRoom(WIDE, edges, false).bottom).toBe(edges.bottom);
+  const [place] = layWords([{ near, clear: 36, width: 118, height: 19, first: 'above' }], [], room);
+  expect((place?.y ?? 999) + 9.5).toBeLessThanOrEqual(HIGH - BOTTOM - 135);
 });

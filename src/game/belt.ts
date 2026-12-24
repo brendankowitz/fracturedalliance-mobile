@@ -92,8 +92,8 @@ export type BeltEvent =
 export type ScoutLoad = Readonly<Record<string, never>>;
 export const scoutLoad = shape<ScoutLoad>({});
 /** Only people with a kit can live on a wild rock. The others are moving house, or on their way home. */
-export interface SettlersLoad { readonly people: number; readonly kit: boolean }
-export const settlersLoad = shape<SettlersLoad>({ people: count, kit: flag });
+export interface SettlersLoad { readonly people: number; readonly kit: boolean; /** Whether a mine has gone off under them on this trip. */ readonly struck: boolean }
+export const settlersLoad = shape<SettlersLoad>({ people: count, kit: flag, struck: flag });
 
 /** Steps of the map a day, and what each trip takes. The kit is the command centre that settlers live in. */
 export const SCOUT = { speed: 14 } as const;
@@ -234,7 +234,7 @@ function send(state: GameState, kind: 'scout' | 'settlers', { rock: from, to }: 
   if (kind === 'scout') {
     const slow = minesBetween(state, from, to).length > 0 ? 2 : 1;
     sendOff(state, { kind, side: 'us', from, to, due: state.tick + ticksTo(state, from, to, SCOUT.speed) * slow, load: {} }, events);
-  } else sendOff(state, { kind, side: 'us', from, to, due: state.tick + ticksTo(state, from, to, SETTLERS.speed), load: { people: trip.people, kit } }, events);
+  } else sendOff(state, { kind, side: 'us', from, to, due: state.tick + ticksTo(state, from, to, SETTLERS.speed), load: { people: trip.people, kit, struck: false } }, events);
 }
 
 /** What a scout of ours turns up, and then it comes home. */
@@ -257,7 +257,7 @@ function look(state: GameState, { from, to }: Journey, events: GameEvent[]): voi
 function goBack(state: GameState, kind: 'scout' | 'settlers', from: number, home: number, events: GameEvent[], people = 0): void {
   const to = colonyAt(state, home)?.owner === 'us' ? home : 0;
   if (kind === 'scout') sendOff(state, { kind, side: 'us', from, to, due: state.tick + ticksTo(state, from, to, SCOUT.speed), load: {} }, events);
-  else sendOff(state, { kind, side: 'us', from, to, due: state.tick + ticksTo(state, from, to, SETTLERS.speed), load: { people, kit: false } }, events);
+  else sendOff(state, { kind, side: 'us', from, to, due: state.tick + ticksTo(state, from, to, SETTLERS.speed), load: { people, kit: false, struck: false } }, events);
 }
 
 function landSettlers(state: GameState, { from, to, load }: Extract<Journey, { kind: 'settlers' }>, events: GameEvent[]): void {
@@ -283,14 +283,15 @@ function landSettlers(state: GameState, { from, to, load }: Extract<Journey, { k
 function crossMines(state: GameState, events: GameEvent[]): void {
   if (state.belt.mines.length === 0) return;
   state.belt.journeys = state.belt.journeys.map((trip) => {
-    if (trip.side !== 'us' || trip.from === null || (trip.kind !== 'settlers' && trip.kind !== 'freighter')) return trip;
+    if (trip.side !== 'us' || trip.from === null || (trip.kind !== 'settlers' && trip.kind !== 'freighter') || trip.load.struck) return trip;
     const a = beltRock(state, trip.from), b = beltRock(state, trip.to), [mine] = minesBetween(state, trip.from, trip.to);
     if (a === undefined || b === undefined || mine === undefined) return trip;
     const x = b.x - a.x, y = b.y - a.y, along = Math.max(0.1, Math.min(0.9, ((mine.x - a.x) * x + (mine.y - a.y) * y) / (x * x + y * y)));
-    // The first field on the way is the one that counts, in the one tick that it is crossed.
-    if (Math.floor(trip.left + (trip.due - trip.left) * along) !== state.tick) return trip;
+    // The first field on the way is the one that counts, as it is crossed. On a slow orbit the place moves a little, so that a tick may be skipped or come twice.
+    const past = state.tick - Math.floor(trip.left + (trip.due - trip.left) * along);
+    if (past < 0 || past > 2) return trip;
     const hit = (people: number, crates: number): void => { events.push({ type: 'mined', at: { x: a.x + x * along, y: a.y + y * along }, people, crates }); };
-    if (trip.kind === 'settlers') { const people = Math.max(1, trip.load.people - 1); hit(trip.load.people - people, 0); return { ...trip, load: { ...trip.load, people } }; }
+    if (trip.kind === 'settlers') { const people = Math.max(1, trip.load.people - 1); hit(trip.load.people - people, 0); return { ...trip, load: { ...trip.load, people, struck: true } }; }
     const [halved, lost] = halve(trip.load);
     if (lost > 0) hit(0, lost);
     return { ...trip, load: halved };

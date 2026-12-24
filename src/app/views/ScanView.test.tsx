@@ -17,7 +17,7 @@ function live(state: GameState, id: number): void {
 }
 /** Pulls a line from one rock to another, on a map where a finger's `x` is the rock it is over. */
 function pull(session: Session, from: number, to: number): void {
-  scanView.drag?.(session, { rockAt: ({ x }: { x: number }) => x } as unknown as BeltMap, { from: { x: from, y: 0 }, to: { x: to, y: 0 }, phase: 'drop' });
+  scanView.drag?.(session, { rockAt: ({ x }: { x: number }) => x } as unknown as BeltMap, { from: { x: from, y: 0 }, to: { x: to, y: 0 }, held: from, phase: 'drop' });
 }
 function panel(session: Session, rock: number, from: number | null = null): ReturnType<typeof render> { session.looks.map = { rock, from, pull: null }; return render(<scanView.Panel session={session} />); }
 

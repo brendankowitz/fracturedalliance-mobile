@@ -70,7 +70,7 @@ export function seek(state: GameState, events: GameEvent[]): void {
   const goal = dayOf(state) >= plan.settles ? wanted(state, him.looked) : null;
   if (goal !== null) {
     payToll(state, who, home.id, goal.id, events);
-    sendOff(state, { kind: 'settlers', side: who, from: home.id, to: goal.id, due: state.tick + ticksTo(state, home.id, goal.id, SETTLERS.speed, who), load: { people: SETTLERS.people, kit: true } }, events);
+    sendOff(state, { kind: 'settlers', side: who, from: home.id, to: goal.id, due: state.tick + ticksTo(state, home.id, goal.id, SETTLERS.speed, who), load: { people: SETTLERS.people, kit: true, struck: false } }, events);
     return;
   }
   const next = map.filter((rock) => rock.owner === null && !him.looked.includes(rock.id)).sort((a, b) => distance(a, home) - distance(b, home))[0];

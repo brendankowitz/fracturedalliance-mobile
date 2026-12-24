@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beltRock, homes, moveTrip, scoutTrip, settleTrip, SETTLERS, TOLL, tollFor, type BeltRock } from './belt';
+import { addColony, beltRock, homes, moveTrip, scoutTrip, settleTrip, SETTLERS, siteOf, TOLL, tollFor, type BeltRock } from './belt';
 import { DAY, ORES } from './content';
 import { FREIGHTER, freightTrip, makes, waitsFor } from './freight';
 import { FINDS } from '../story/finds';
@@ -8,7 +8,7 @@ import { isRich, RICH_DAYS } from './finds';
 import { newGame } from './newGame';
 import { PLAIN, type Setup } from './rules';
 import { SHAPES, type ShapeId } from './shapes';
-import { colonyAt, newBuilding, type GameState } from './state';
+import { colonyAt, newBuilding, newColony, type GameState } from './state';
 import { apply, step } from './step';
 import type { GameEvent } from './systems';
 
@@ -243,7 +243,7 @@ describe('what the review found', () => {
     expect(types(days(state, far + 2))).not.toContain('delivered');
     anvil.stores.greyline -= 5;
     expect(types(days(state, 1)).filter((type) => type === 'delivered')).toHaveLength(1);
-    expect([anvil.stores.nightglass, state.belt.routes[0]?.aboard?.nightglass]).toEqual([5, 7]);
+    expect([anvil.stores.nightglass, state.belt.routes[0]?.aboard?.crates.nightglass]).toEqual([5, 7]);
   });
   it('gets to unload whatever fills the store, once the hauler has taken some of it', () => {
     for (const ore of ORES) {
@@ -296,6 +296,64 @@ describe('what the review found', () => {
     days(state, freightTrip(state, 0, to, 'ore').days * 2 + 1);
     expect(state.rocks[0].stores.verdite).toBe(left + 9);
     expect(state.belt.routes).toEqual([]);
+  });
+  /** Twelve crates of nightglass at a berth with a full store: at Anvil, or at the second rock. */
+  function waiting(from: 'second' | 'anvil'): { state: GameState; to: number; far: number } {
+    const { state, to } = settled(), colony = colonyAt(state, to), [anvil] = state.rocks;
+    if (colony === undefined) throw new Error('No colony');
+    const [a, b, store] = from === 'second' ? [to, 0, colony] : [0, to, anvil], full = from === 'second' ? anvil : colony;
+    for (const ore of ORES) anvil.stores[ore] = colony.stores[ore] = 0;
+    store.stores.nightglass = 12;
+    apply(state, { type: 'freight', rock: a, to: b, cargo: 'ore' });
+    days(state, 1);
+    full.stores.greyline = storeSize(full);
+    const far = freightTrip(state, a, b, 'ore').days + 1;
+    days(state, far);
+    expect(state.belt.routes[0]?.aboard).not.toBeNull();
+    return { state, to, far };
+  }
+  it('flies the crates home, all the way, when a rock falls under a waiting freighter', () => {
+    const { state, to, far } = waiting('anvil'), colony = colonyAt(state, to);
+    if (colony !== undefined) colony.buildings = [];
+    step(state);
+    expect(state.rocks[0].stores.nightglass).toBe(0);
+    expect(state.belt.journeys).toContainEqual(expect.objectContaining({ kind: 'freighter', from: to, to: 0 }));
+    days(state, far);
+    expect(state.rocks[0].stores.nightglass).toBe(12);
+    expect(state.belt.routes).toEqual([]);
+  });
+  it('unloads where it lies, also when the rock it was going to has been settled again', () => {
+    const { state, to, far } = waiting('anvil'), [anvil] = state.rocks, colony = colonyAt(state, to), rock = beltRock(state, to);
+    if (colony === undefined || rock === undefined) throw new Error('No colony');
+    colony.buildings = [];
+    anvil.stores.greyline = storeSize(anvil);
+    days(state, far);
+    expect(state.belt.routes[0]?.aboard).not.toBeNull();
+    addColony(state, newColony(to, 'us', siteOf(state, rock), 4, state.nextId));
+    step(state);
+    expect(colonyAt(state, to)?.stores.nightglass).toBe(0);
+    anvil.stores.greyline = 0;
+    step(state);
+    expect(anvil.stores.nightglass).toBe(12);
+  });
+  it('sets a minefield off once for each ship, also while the rocks go round', () => {
+    let met = 0;
+    for (let seed = 1; seed < 400; seed += 1) {
+      const state = newGame('3a', seed, { ...PLAIN, condition: 'minefield' });
+      if (state.belt.shape !== 'orbit') continue;
+      state.belt.seeker = null; state.credits = 9000; state.rocks[0].people = 12;
+      for (const rock of state.belt.map) {
+        if (settleTrip(state, 0, rock.id).trouble === 'Send Late Fee to look first') rock.seen = true;
+        const trip = settleTrip(state, 0, rock.id);
+        if (trip.trouble !== null || trip.risk === null) continue;
+        const copy = JSON.parse(JSON.stringify(state)) as GameState;
+        apply(copy, { type: 'settle', rock: 0, to: rock.id });
+        const bangs = types(days(copy, trip.days)).filter((type) => type === 'mined').length;
+        expect(bangs, `seed ${seed}, rock ${rock.id}`).toBeLessThanOrEqual(1);
+        met += bangs;
+      }
+    }
+    expect(met).toBeGreaterThan(20);
   });
   it('does not let two rocks live for ever on water that neither makes', () => {
     const { state, to } = settled(), colony = colonyAt(state, to);

@@ -41,6 +41,9 @@ export interface Wish {
   readonly height: number;
   readonly first: 'above' | 'below';
 }
+/** Where words may be: the picture, without the part that a card covers. */
+export const wordRoom = (width: number, { top, bottom }: { readonly top: number; readonly bottom: number }, card: boolean): { readonly width: number; readonly top: number; readonly bottom: number } =>
+  ({ width, top, bottom: bottom - (card ? CARD : 0) });
 const EDGE = 4, STEP = 6, FAR = 400;
 /** Further and further out from where words would like to be, all the way round. */
 const ROUND = [[0, 1], [0, -1], [1, 0], [-1, 0], [0.7, 1], [-0.7, 1], [0.7, -1], [-0.7, -1]] as const;

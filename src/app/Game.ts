@@ -12,7 +12,7 @@ import { SoundEngine } from './audio/SoundEngine';
 import { Session } from './Session';
 import { showcase, SHOWCASE_DAYS } from './showcase';
 import { VIEWS } from './views';
-import type { Drag } from './views/view';
+import type { Drag, ViewId } from './views/view';
 
 export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'lost' | 'over' | 'choice' | 'end';
 /** What the last contract came to, for the screens after it. */
@@ -54,7 +54,7 @@ export class Game {
   #owed = 0;
   #ending = 0;
   /** The finger that went down on the picture, and where. Only the same one, lifted there, is a tap. */
-  #finger: { readonly id: number; readonly from: Point; at: Point; dragging: boolean } | null = null;
+  #finger: { readonly id: number; readonly from: Point; readonly view: ViewId; readonly held: number | null; at: Point; dragging: boolean } | null = null;
 
   constructor(store: ProfileStore) {
     this.#store = store;
@@ -69,14 +69,14 @@ export class Game {
     this.sideways = turned.matches;
     turned.addEventListener('change', () => { this.sideways = turned.matches; this.hold(); this.#changed(); });
     // Heard before the picture hears it, so that a finger that goes down on a button is not a tap on the rock later.
-    window.addEventListener('pointerdown', (event) => { if (event.pointerId === this.#finger?.id) this.#finger = null; }, true);
+    window.addEventListener('pointerdown', (event) => { if (event.pointerId === this.#finger?.id) this.#letGo(); }, true);
     // A browser only lets sound start inside a tap.
     window.addEventListener('pointerup', () => { if (this.profile.settings.sound) this.#sound.unlock(); });
   }
 
   readonly watch = (watcher: () => void): (() => void) => { this.#watchers.add(watcher); return () => { this.#watchers.delete(watcher); }; };
   #changed(): void { this.version += 1; for (const watcher of this.#watchers) watcher(); }
-  #go(screen: Screen): void { this.screen = screen; this.#changed(); }
+  #go(screen: Screen): void { this.#letGo(); this.screen = screen; this.#changed(); }
 
   attach(host: HTMLElement): void {
     if (this.#host !== null) return;
@@ -117,6 +117,7 @@ export class Game {
   }
   /** Pauses and saves. The player starts the clock again. */
   hold(): void {
+    this.#letGo();
     if (this.session !== null && this.session.state.result === null) this.session.setSpeed(0);
     this.#save();
   }
@@ -153,7 +154,7 @@ export class Game {
     this.session = session;
     this.#ending = 0;
     this.#stage?.show(VIEWS[session.view].scene);
-    session.watch(() => { if (this.#finger !== null && this.#open === null) this.#letGo(); });
+    session.watch(() => { if (this.#finger !== null && (this.#open === null || this.#finger.view !== session.view)) this.#letGo(); });
     session.listen((events) => {
       this.#stage?.scene?.events(session.state, session.rock, events);
       this.#sound.play(cuesFor(events));
@@ -210,19 +211,27 @@ export class Game {
   }
   startAgain(): void { this.profile = newCharter(this.profile, freshSeed()); this.session = null; this.#save(); this.play(); }
 
-  press(id: number, at: Point): void { this.#finger = { id, from: at, at, dragging: false }; }
+  press(id: number, at: Point): void {
+    // One finger drags at a time. The others wait until it has been lifted.
+    if (this.#finger !== null && this.#finger.dragging && this.#finger.id !== id) return;
+    this.#letGo();
+    const session = this.#open, scene = this.#stage?.scene, view = session?.view ?? 'rock';
+    const held = session === null || scene === null || scene === undefined ? null : VIEWS[view].grab?.(scene as Scenes[SceneName], at) ?? null;
+    this.#finger = { id, from: at, at, view, held, dragging: false };
+  }
   move(id: number, at: Point): void {
     const finger = this.#finger;
     if (finger?.id !== id) return;
     finger.at = at;
     finger.dragging ||= Math.abs(at.x - finger.from.x) + Math.abs(at.y - finger.from.y) > DRAG_PIXELS;
-    if (finger.dragging) this.#drag(finger.from, at, 'move');
+    if (finger.dragging) this.#drag(finger, 'move');
   }
   lift(id: number, at: Point): void {
     const finger = this.#finger;
     if (finger?.id !== id) return;
+    finger.at = at;
     this.#finger = null;
-    if (!finger.dragging || !this.#drag(finger.from, at, 'drop')) this.#tap(at);
+    if (!finger.dragging || !this.#drag(finger, 'drop')) this.#tap(at);
   }
   cancel(id: number, at: Point): void {
     const finger = this.#finger;
@@ -235,17 +244,17 @@ export class Game {
     const finger = this.#finger, { session } = this, scene = this.#stage?.scene;
     this.#finger = null;
     if (finger?.dragging !== true || session === null || scene === null || scene === undefined) return;
-    VIEWS[session.view].drag?.(session, scene as Scenes[SceneName], { from: finger.from, to: finger.at, phase: 'cancel' });
+    VIEWS[finger.view].drag?.(session, scene as Scenes[SceneName], { from: finger.from, to: finger.at, held: finger.held, phase: 'cancel' });
   }
   /** The contract, while nothing lies over its picture. */
   get #open(): Session | null { return this.session === null || this.session.call !== null || this.session.menu ? null : this.session; }
   /** Returns false when the view up now knows nothing of dragging. */
-  #drag(from: Point, to: Point, phase: Drag['phase']): boolean {
+  #drag({ from, at: to, held }: Pick<Drag, 'from' | 'held'> & { readonly at: Point }, phase: Drag['phase']): boolean {
     const session = this.#open, scene = this.#stage?.scene;
     if (session === null || scene === null || scene === undefined) return false;
     const view = VIEWS[session.view];
     if (view.drag === undefined) return false;
-    const cue = view.drag(session, scene as Scenes[SceneName], { from, to, phase });
+    const cue = view.drag(session, scene as Scenes[SceneName], { from, to, held, phase });
     if (cue !== null) this.cue(cue);
     return true;
   }

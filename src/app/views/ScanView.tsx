@@ -40,8 +40,8 @@ function bestFrom(state: GameState, to: number): number {
 
 const hold = (session: Session, rock: number | null, from: number | null = null): void => { session.looks.map = { rock, from, pull: null }; session.changed(); };
 
-function pull(session: Session, map: BeltMap, { from: start, to: finger, phase }: Drag): CueName | null {
-  const { state } = session, from = map.rockAt(start), ours = from !== null && colonyAt(state, from)?.owner === 'us';
+function pull(session: Session, map: BeltMap, { held: from, to: finger, phase }: Drag): CueName | null {
+  const { state } = session, ours = from !== null && colonyAt(state, from)?.owner === 'us';
   if (!ours || phase === 'cancel') {
     if (phase === 'drop') session.say('Lines start at a rock of ours.');
     hold(session, null);
@@ -176,12 +176,13 @@ function Freighters({ session, routes, back, more }: { readonly session: Session
     <Card look="icon-freighter" title={`${CARGO[route.cargo]}, ${nameOf(state, route.from)} to ${nameOf(state, route.to)}`} actions={
       <>
         <button type="button" className="go dim" onClick={back}>Back</button>
-        {routes.length > 1 ? <button type="button" className="go dim" onClick={() => { forget(); setN(n + 1); }}>Next</button> : <button type="button" className="go dim" onClick={more}>Add</button>}
-        <button type="button" className={`go ${hunted && !route.held ? '' : 'dim'}`} data-testid="hold" disabled={route.sold} onClick={() => { session.send({ type: 'hold', route: route.id }); }}>{route.held ? 'Let it go' : 'Hold'}</button>
+        {routes.length > 1 && <button type="button" className="go dim" onClick={() => { forget(); setN(n + 1); }}>Next</button>}
+        <button type="button" className="go dim" onClick={more}>Add</button>
+        <button type="button" className={`go ${hunted && !route.held ? '' : 'dim'}`} data-testid="hold" disabled={route.sold} onClick={() => { session.send({ type: 'hold', route: route.id }); }}>{route.held ? 'Let go' : 'Hold'}</button>
         <button type="button" className={`go ${asked === null ? 'dim' : 'hot'}`} disabled={route.sold} onClick={() => { ask('sell', () => { session.send({ type: 'sell', route: route.id }); }); }}>{asked === null ? 'Sell' : `For ${FREIGHTER.cost / 2}?`}</button>
       </>
     }>
-      {[<p key="doing">{doing(state, route)}</p>, hunted ? <p key="hunted" className="red">Raiders are waiting for it.</p> : null]}
+      {hunted ? <p className="red">Raiders are waiting for it. {route.held ? 'It stays at home until you let it go.' : flightOf(state, route) === undefined ? 'It has not left yet.' : 'It is on its way.'}</p> : <p>{doing(state, route)}</p>}
     </Card>
   );
 }
@@ -240,4 +241,4 @@ function hint(state: GameState): string | null {
   return dark ? 'Pull a line from Anvil into the dark. Late Fee will go and look.' : null;
 }
 
-export const scanView: View<'map'> = { id: 'scan', button: { name: 'Scan', icon: 'scan' }, scene: 'map', Panel: ScanPanel, tap, drag: pull, hint };
+export const scanView: View<'map'> = { id: 'scan', button: { name: 'Scan', icon: 'scan' }, scene: 'map', Panel: ScanPanel, tap, grab: (map, at) => map.rockAt(at), drag: pull, hint };

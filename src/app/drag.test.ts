@@ -5,13 +5,15 @@ import { Game } from './Game';
 
 vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: false }));
 /** A picture on which a finger is always over Anvil. */
-const scene = { rockAt: () => 0, events: () => undefined, draw: () => undefined };
+const over = { rock: 0 };
+const scene = { rockAt: () => over.rock, events: () => undefined, draw: () => undefined };
 vi.mock('@render/Stage', () => ({
   Stage: { create: () => Promise.resolve({ scene, flight: null, shown: 'map', show: () => undefined, onFrame: () => undefined, onGraphics: () => undefined, leave: () => undefined }) },
 }));
 
 let game: Game;
 beforeEach(async () => {
+  over.rock = 0;
   const profile = { ...newProfile(3), flown: true, contract: '3a' as const, heard: ['3a-hello', '3a-scout'], run: newGame('3a', 3) };
   game = new Game({ read: () => JSON.stringify(profile), write: () => undefined });
   game.attach(document.createElement('div'));
@@ -40,4 +42,42 @@ it('lets go of the line when a call comes in the middle of a drag', () => {
 it('lets go of the line when the menu opens', () => {
   game.session?.setMenu(true);
   expect(game.session?.looks.map.pull).toBeNull();
+});
+it('goes on with the first finger, whatever a second one does', () => {
+  const { session } = game;
+  game.press(2, { x: 300, y: 300 });
+  game.move(2, { x: 340, y: 340 });
+  game.lift(2, { x: 340, y: 340 });
+  expect(session?.looks.map.pull?.finger).toEqual({ x: 160, y: 160 });
+  game.move(1, { x: 180, y: 180 });
+  expect(session?.looks.map.pull?.finger).toEqual({ x: 180, y: 180 });
+  game.cancel(1, { x: 180, y: 180 });
+  expect(session?.looks.map.pull).toBeNull();
+});
+it('lets go of the line when the same finger comes down again without having been lifted, on the picture or on a button', () => {
+  game.press(1, { x: 300, y: 300 });
+  expect(game.session?.looks.map.pull).toBeNull();
+  game.move(1, { x: 360, y: 360 });
+  expect(game.session?.looks.map.pull).not.toBeNull();
+  window.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerId: 1 }));
+  expect(game.session?.looks.map.pull).toBeNull();
+});
+it('lets go of the line when the game is put aside, or another view is opened', () => {
+  game.hold();
+  expect(game.session?.looks.map.pull).toBeNull();
+  game.press(1, { x: 100, y: 100 });
+  game.move(1, { x: 160, y: 160 });
+  game.session?.open('rock');
+  game.move(1, { x: 200, y: 200 });
+  game.session?.open('scan');
+  game.move(1, { x: 220, y: 220 });
+  expect(game.session?.looks.map.pull).toBeNull();
+});
+it('starts a line where the finger went down, however the map moves under it', () => {
+  game.cancel(1, { x: 0, y: 0 });
+  game.press(1, { x: 100, y: 100 });
+  // The rock slides away from under the finger, as it does when a card closes.
+  over.rock = 4;
+  game.move(1, { x: 160, y: 160 });
+  expect(game.session?.looks.map.pull?.from).toBe(0);
 });

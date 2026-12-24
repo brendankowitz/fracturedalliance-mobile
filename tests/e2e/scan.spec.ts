@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DAY } from '../../src/game/content';
+import { DAY, HAULER } from '../../src/game/content';
 import { newGame } from '../../src/game/newGame';
 import type { GameState } from '../../src/game/state';
 import { FINDS } from '../../src/story/finds';
 import { apply, step } from '../../src/game/step';
 import { newProfile } from '../../src/progress/profile';
+import { boxFor, boxOver, onMap } from '../../src/render/mapLayout';
 
 const HEARD = ['3a-hello', '3a-scout', '3a-wave', '3a-found', '3a-settled', '3a-offer', '3a-late'];
 
@@ -21,11 +22,11 @@ async function openMap(page: Page, run: GameState): Promise<string[]> {
   await page.waitForTimeout(400);
   return errors;
 }
-/** Where a rock is on the screen, as BeltMap works it out. */
-async function spot(page: Page, state: GameState, id: number): Promise<{ x: number; y: number }> {
+/** Where a rock is on the screen, by the map's own reckoning, also while a card is open on some rocks. */
+async function spot(page: Page, state: GameState, id: number, held: readonly number[] = []): Promise<{ x: number; y: number }> {
   const [board, top, bottom] = await Promise.all([page.getByTestId('board').boundingBox(), page.locator('.top').boundingBox(), page.locator('.footprint').boundingBox()]), rock = state.belt.map.find((other) => other.id === id);
   if (board === null || top === null || bottom === null || rock === undefined) throw new Error('The map is not on the screen');
-  return { x: board.x + 38 + (rock.x / 100) * (board.width - 76), y: top.height + 40 + (rock.y / 140) * Math.max(120, board.height - top.height - bottom.height - 86) };
+  return onMap(boxOver(boxFor(board.width, board.height, top.height, bottom.height), state.belt.map.filter((other) => held.includes(other.id))), rock);
 }
 /** The nearest rock with nightglass. */
 function violet({ belt: { map } }: GameState): number {
@@ -111,4 +112,94 @@ test('shows the longest finds whole on a small phone', async ({ browser }) => {
     expect(await card.evaluate((sheet) => sheet.scrollHeight - sheet.clientHeight), id).toBeLessThanOrEqual(0);
     await context.close();
   }
+});
+
+interface Finger { readonly id: number; readonly x: number; readonly y: number }
+/** Real fingers, as the browser itself hears them. Whoever is not in the list has been lifted. */
+async function touching(page: Page): Promise<(type: 'touchStart' | 'touchMove' | 'touchEnd', fingers: readonly Finger[]) => Promise<void>> {
+  const wire = await page.context().newCDPSession(page);
+  return async (type, fingers) => { await wire.send('Input.dispatchTouchEvent', { type, touchPoints: [...fingers] }); };
+}
+const between = (a: { x: number; y: number }, b: { x: number; y: number }, part: number): { x: number; y: number } => ({ x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part });
+
+for (const [pace, wait] of [['quick', 0], ['slow', 70]] as const) test(`a ${pace} pull with a finger sends something from the rock in hand too`, async ({ page }) => {
+  const state = newGame('3a', 6), dark = [...state.belt.map].filter(({ seen }) => !seen).sort((a, b) => b.y - a.y)[0]?.id ?? 0;
+  await openMap(page, state);
+  const touch = await touching(page), anvil = await spot(page, state, 0);
+  await page.touchscreen.tap(anvil.x, anvil.y);
+  await expect(page.getByTestId('card')).toContainText('Anvil');
+  // The map makes room for the card.
+  await page.waitForTimeout(900);
+  const [from, to] = await Promise.all([spot(page, state, 0, [0]), spot(page, state, dark, [0])]);
+  await touch('touchStart', [{ id: 1, ...from }]);
+  for (let n = 1; n <= 8; n += 1) { await touch('touchMove', [{ id: 1, ...between(from, to, n / 8) }]); await page.waitForTimeout(wait); }
+  await touch('touchEnd', []);
+  await expect(page.getByTestId('note')).toContainText('Late Fee into the dark', { timeout: 2000 });
+});
+
+test('a second finger does not leave the line behind', async ({ page }) => {
+  const state = newGame('3a', 6), dark = [...state.belt.map].filter(({ seen }) => !seen).sort((a, b) => b.y - a.y)[0]?.id ?? 0;
+  await openMap(page, state);
+  const touch = await touching(page), from = await spot(page, state, 0), to = await spot(page, state, dark);
+  const first = (part: number): Finger => ({ id: 1, ...between(from, to, part) }), second = { id: 2, x: 60, y: 200 };
+  await touch('touchStart', [first(0)]);
+  await touch('touchMove', [first(0.5)]);
+  // The other finger comes and goes. The first goes on, and still sends Late Fee.
+  await touch('touchStart', [first(0.5), second]);
+  await touch('touchMove', [first(0.6), { ...second, x: 100 }]);
+  await touch('touchEnd', [first(0.6)]);
+  await touch('touchMove', [first(1)]);
+  await touch('touchEnd', []);
+  await expect(page.getByTestId('note')).toContainText('Late Fee into the dark', { timeout: 2000 });
+});
+
+test('the whole trade sheet fits a small phone under two rows of buttons, with Marlow lending', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const state = newGame('3a', 6);
+  state.belt.seeker = null;
+  while (state.tick < (HAULER.first - 1) * DAY + 30) step(state);
+  state.credits = 80;
+  await openMap(page, state);
+  await page.getByRole('button', { name: 'Trade' }).tap();
+  // The contracts to come have up to five views. They cannot be opened yet, so two more buttons stand in for theirs.
+  await page.locator('.nav:not(.clock)').evaluate((nav: HTMLElement) => { for (const name of ['Fleet', 'Comms']) { const key = nav.lastElementChild?.cloneNode(true); if (key?.lastChild != null) { key.lastChild.textContent = name; nav.append(key); } } nav.style.gridTemplateColumns = 'repeat(5, 1fr)'; });
+  for (const question of [/Borrow/, /Air tank/]) {
+    await page.getByRole('button', { name: question }).tap();
+    const [sheet, nav, note, top, trade] = await Promise.all(['.bottom', '.nav:not(.clock)', '.note', '.top', '.trade'].map((name) => page.locator(name).boundingBox()));
+    expect((nav?.y ?? 0) + (nav?.height ?? 999)).toBeLessThanOrEqual(640);
+    expect(sheet?.y ?? 0).toBeGreaterThanOrEqual((top?.y ?? 0) + (top?.height ?? 999) - 1);
+    expect((trade?.y ?? 0)).toBeGreaterThanOrEqual((note?.y ?? 0) + (note?.height ?? 999));
+    for (const key of await page.locator('.bottom button:visible').all()) expect((await key.boundingBox())?.height ?? 0, await key.textContent() ?? '').toBeGreaterThanOrEqual(44);
+  }
+});
+
+for (const trouble of ['Raiders are waiting', 'is full', 'Carrying'] as const) test(`the card of a freighter has room for everything on a small phone: ${trouble}`, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const state = newGame('3a', 6), to = violet(state), crates = { greyline: 3, ember: 3, verdite: 3, nightglass: 3 };
+  // One of the longest names there are.
+  state.belt.map = state.belt.map.map((rock) => (rock.id === to ? { ...rock, name: 'Old Tooth', seen: true } : rock));
+  state.belt.mines = []; state.belt.seeker = null;
+  state.rocks[0].people = 9; state.credits = 3000;
+  apply(state, { type: 'settle', rock: 0, to });
+  for (let n = 0; n < 12 * DAY; n += 1) step(state);
+  apply(state, { type: 'freight', rock: to, to: 0, cargo: 'ore' });
+  apply(state, { type: 'freight', rock: 0, to, cargo: 'water' });
+  const [ore] = state.belt.routes;
+  if (ore === undefined) throw new Error('No freighter');
+  if (trouble === 'Raiders are waiting') { state.belt.ambush = { route: ore.id, seen: state.tick, due: state.tick + 300, until: state.tick + 900 }; ore.held = true; }
+  else if (trouble === 'is full') { ore.sold = true; ore.aboard = { rock: 0, crates }; }
+  else { state.belt.journeys = [{ id: state.nextId, kind: 'freighter', side: 'us', from: to, to: 0, left: state.tick - 100, due: state.tick + 2000, load: { route: ore.id, crates, tank: null, struck: false } }]; state.nextId += 1; }
+  await openMap(page, state);
+  const rock = await spot(page, state, to);
+  await page.touchscreen.tap(rock.x, rock.y);
+  await page.getByTestId('freight').tap();
+  const fits = async (): Promise<void> => {
+    for (const part of await page.locator('.detail .words, .detail .go').all()) expect(await part.evaluate((box) => Math.max(box.scrollHeight - box.clientHeight, box.scrollWidth - box.clientWidth)), await part.textContent() ?? '').toBeLessThanOrEqual(0);
+  };
+  await expect(page.getByTestId('card')).toContainText(trouble);
+  await fits();
+  await expect(page.getByRole('button', { name: 'Add' })).toBeVisible();
+  await page.getByRole('button', { name: 'Next' }).tap();
+  await expect(page.getByTestId('card')).toContainText('Water');
+  await fits();
 });

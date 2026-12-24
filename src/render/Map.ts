@@ -12,7 +12,7 @@ import type { GameEvent } from '@game/systems';
 import { seamArt, type Art, type Turning } from './art';
 import { RAIDERS, Turned } from './Board';
 import { Effects } from './Effects';
-import { boxFor, boxOver, layWords, lurkAt, gapTo, offMap, onMap, scaleOf, sizeOf, SOLID, type Area, type Box, type Wish } from './mapLayout';
+import { boxFor, boxOver, layWords, lurkAt, gapTo, offMap, onMap, scaleOf, sizeOf, SOLID, wordRoom, type Area, type Box, type Wish } from './mapLayout';
 import type { Scene } from './scene';
 
 /** What the player holds over it: a rock that was tapped, and a line that is being pulled from one of ours. */
@@ -114,6 +114,7 @@ export class BeltMap implements Scene<MapLook> {
   #full: Box = { left: 0, top: 0, width: 1, height: 1 };
   #box: Box = this.#full;
   #edges = { top: 0, bottom: 0 };
+  #reaching = false;
   /** Words that want a place in this picture, and what is to be put there. */
   #wishes: { readonly wish: Wish; readonly put: (at: Point) => void }[] = [];
   /** Rings of light, and bits and pieces that fly off. They have a clock of their own. */
@@ -254,13 +255,15 @@ export class BeltMap implements Scene<MapLook> {
     this.#drawAmbush(state, part);
     this.#drawPull(look);
     this.#drawBursts(dt);
-    this.#layWords(state, dt);
+    this.#layWords(state, look, dt);
     this.#effects.update(dt);
   }
 
   /** Makes room for the card, so that the rock in hand and the one it is reached from stay in sight. The sky follows more slowly, and drifts by itself. */
-  #move(state: GameState, { rock, from }: MapLook, dt: number): void {
-    const goal = boxOver(this.#full, rock === null ? [] : state.belt.map.filter(({ id }) => id === rock || id === from)), ease = this.#still ? 1 : 1 - Math.exp(-dt * 9), { top, height: high } = this.#box;
+  #move(state: GameState, { rock, from, pull }: MapLook, dt: number): void {
+    // Under a finger that is pulling the map keeps still, or what it aims at would slide away. Near the top edge it comes down, to show the rest.
+    this.#reaching = pull !== null && (this.#reaching || pull.finger.y < this.#edges.top + 34);
+    const goal = pull !== null && !this.#reaching ? this.#box : boxOver(this.#full, rock === null ? [] : state.belt.map.filter(({ id }) => id === rock || id === from)), ease = this.#still ? 1 : 1 - Math.exp(-dt * 9), { top, height: high } = this.#box;
     this.#box = Math.abs(goal.top - top) + Math.abs(goal.height - high) < 0.3 ? goal : { ...goal, top: mix(top, goal.top, ease), height: mix(high, goal.height, ease) };
     if (this.#box !== goal) this.#laneWait = 0;
     const lifted = this.#box.top - this.#full.top, drift = this.#still ? 0 : this.#time, { width, height } = this.#app.screen;
@@ -381,13 +384,13 @@ export class BeltMap implements Scene<MapLook> {
     return now;
   }
   /** Every word in this picture gets its place at once: what the finger does first, then warnings, then names. */
-  #layWords({ belt: { map, mines } }: GameState, dt: number): void {
+  #layWords({ belt: { map, mines } }: GameState, { rock: held }: MapLook, dt: number): void {
     this.#ease = this.#still ? 1 : 1 - Math.exp(-dt * 12);
     const rocks = map.map((rock): Area => { const wide = sizeOf(rock.look) * this.#scale * SOLID; return { ...this.#at(rock), width: wide, height: wide }; });
     // Names keep off the mines too: a red light under a word is easily missed.
     for (const mine of mines) rocks.push({ ...this.#at(mine), width: 46, height: 42 });
     const order = [...this.#wishes].sort((a, b) => Number(a.wish.first === 'below') - Number(b.wish.first === 'below'));
-    layWords(order.map(({ wish }) => wish), rocks, { width: this.#app.screen.width, ...this.#edges }).forEach((at, n) => { order[n]?.put(at); });
+    layWords(order.map(({ wish }) => wish), rocks, wordRoom(this.#app.screen.width, this.#edges, held !== null)).forEach((at, n) => { order[n]?.put(at); });
   }
 
   /** Dots along a curve from one part of it to another. They run forward, when anything may move. */
