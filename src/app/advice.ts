@@ -24,8 +24,8 @@ function nextThreat(state: GameState): { readonly what: string; readonly left: n
 
 /** What the header says of raids, all through a contract that has any. Nothing else may take its place. */
 export function raidWatch(state: GameState): RaidWatch | null {
-  const { raids } = contractOf(state), { sent } = state.raid, here = state.rocks.some((colony) => colony.owner === 'us' && underAttack(colony));
-  if (here) return { text: state.rocks.some(({ ships }) => ships.some(({ hull }) => hull === 'contempt')) ? 'Gunship here' : 'Raiders here', near: true };
+  const { raids } = contractOf(state), { sent } = state.raid, here = state.rocks.filter((colony) => colony.owner === 'us' && underAttack(colony));
+  if (here.length > 0) return { text: here.some(({ ships }) => ships.some(({ hull }) => hull === 'contempt')) ? 'Gunship here' : 'Raiders here', near: true };
   const threat = nextThreat(state);
   if (threat !== null) return { text: `${threat.what} ${threat.left <= 0 ? 'here' : `in ${days(threat.left)}`}`, near: threat.near };
   const raid = nextRaid(state), planned = raids[sent];

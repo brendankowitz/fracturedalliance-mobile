@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { bringContempt } from '@game/contempt';
 import { DAY } from '@game/content';
 import { CONTRACTS } from '@game/contracts';
 import { newGame } from '@game/newGame';
-import { planRaid, warning } from '@game/raid';
+import { launch, planRaid, warning } from '@game/raid';
 import { PLAIN } from '@game/rules';
 import { newBuilding, type GameState } from '@game/state';
 import { step } from '@game/step';
@@ -73,6 +74,13 @@ describe('the threats of the war', () => {
     while (!state.rocks[0].ships.some(({ hull }) => hull === 'contempt')) { seen.add(`${raidWatch(state)?.text.replace(/\d+/, 'n') ?? ''} ${String(raidWatch(state)?.near)}`); step(state); }
     expect([...seen].filter((text) => text.includes('days'))).toEqual(['Gunship in n days false', 'Gunship in n days true']);
     expect(raidWatch(state)).toEqual({ text: 'Gunship here', near: true });
+  });
+  it('calls raiders over a rock of ours raiders, while our fleet fights the gunship at its lair', () => {
+    const state = newGame('5a', 4), lair = state.rocks.find(({ owner }) => owner === 'kryll');
+    if (lair === undefined) throw new Error('No lair');
+    bringContempt(state, lair);
+    launch(state, state.rocks[0], { who: 'hollum', ships: 1, volleys: 2 }, []);
+    expect(raidWatch(state)).toEqual({ text: 'Raiders here', near: true });
   });
   it('gives the full warning of missiles, and says that the rings show where they land', () => {
     const state = newGame('5b', 4);
