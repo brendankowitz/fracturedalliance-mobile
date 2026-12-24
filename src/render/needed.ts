@@ -7,14 +7,14 @@ import { hauler } from '@game/trade';
 import { hasPlans } from '@game/turrets';
 import type { Art, Turning } from './art';
 import { gunOf } from './guns';
-import { ARRIVE, DEPART } from './paths';
+import { ARRIVE, haulerPose } from './paths';
 
 /** The biggest sheets come and go. These may be seen within the next day or so, and the graphics chip needs them only then. */
 function soonIn(state: GameState): Set<Turning> {
-  const { fleet: { contempt }, barrage: { stock }, belt: { journeys }, rocks } = state, soon = new Set<Turning>(), { docked, ticks, sinceLeft } = hauler(state);
+  const { fleet: { contempt }, barrage: { stock }, belt: { journeys }, rocks } = state, soon = new Set<Turning>();
   // While our missiles are on their way everybody looks at the other rock, which has a sky and a ground of its own to hold.
   const looksAway = journeys.some((journey) => journey.kind === 'missiles' && journey.side === 'us' && state.tick - journey.left > LAUNCH.climb + LAUNCH.apart * journey.load.shots.length) || rocks.some(({ rock, missiles }) => rock !== 0 && missiles.length > 0);
-  if (!looksAway && (docked || ticks < ARRIVE + DAY || sinceLeft < DEPART)) soon.add('docking');
+  if (!looksAway && (haulerPose(state, 0) !== null || hauler(state).ticks < ARRIVE + DAY)) soon.add('docking');
   // It is on its way or here, or we are going to where it sleeps.
   if (contempt !== null && contempt.hp > 0 && (contempt.next === null || journeys.some(({ kind, to }) => kind === 'fleet' && to === contempt.lair) || rocks.some(({ rock, ships }) => rock === contempt.lair && ships.length > 0))) soon.add('contempt');
   for (const warhead of WARHEADS) if (stock[warhead] > 0) soon.add(warhead);

@@ -114,6 +114,24 @@ describe('the figures', () => {
       expect(Math.abs(takes - taken)).toBeLessThanOrEqual(0.06 * taken);
       expect(paid === 0).toBe(says === 0);
     });
+    it('and count those who will get off the hauler and drink the Elder’s water', () => {
+      const seen = new Set<string>();
+      for (const people of [2, 6, 10, 13]) for (const waters of [1, 2, 3]) for (const lands of [false, true]) {
+        const state = docked(['grund'], {}), [anvil] = state.rocks, add: readonly Kind[] = ['habitat', 'habitat', 'habitat', 'life', 'life', ...Array.from({ length: 6 }, () => 'solar' as const), ...Array.from({ length: waters }, () => 'water' as const)];
+        anvil.buildings.push(...add.map((kind, n) => ({ ...newBuilding(500 + n, kind, 60 + n, DAY), on: true })));
+        Object.assign(anvil, { people });
+        // A little before it lands, or just after, when everybody is off it.
+        state.tick = 31 * DAY - 9;
+        if (lands) while (!hauler(state).docked) step(state);
+        const credits = takings(state).deals[0]?.credits, sheet = render(<MoneySheet session={new Session(state, ['hello', 'hauler', 'grow'], false)} />), have = Number(/to spare, you (?:will )?have (\d+)/.exec([...sheet.container.querySelectorAll('small')].map(({ textContent }) => textContent).join('|'))?.[1]), said: string[] = [];
+        sheet.unmount();
+        while (!said.some((type) => type.startsWith('deal'))) said.push(...step(state).map(({ type }) => type));
+        const kept = said.includes('dealKept');
+        seen.add(`${String(kept)} ${String(said.includes('movedIn'))}`);
+        expect([credits, have >= 6], `${people} people, ${waters} waterworks`).toEqual([kept ? 70 : 0, kept]);
+      }
+      expect(seen).toEqual(new Set(['true true', 'true false', 'false true', 'false false']));
+    });
     it('and say nothing of crates that are not there', () => {
       expect(takings(docked(['kryll'], {}))).toMatchObject({ store: 0, deals: [{ who: 'kryll', credits: 0 }] });
     });
@@ -253,6 +271,10 @@ describe('the advice', () => {
     expect(howToRaise(state, state.rocks[0])).toBe('Sell ore for about 40 credits. Half of it pays Helion’s tab, and at 30 the crew is content again.');
     state.loan = { taken: true, owed: 9 };
     expect(howToRaise(state, state.rocks[0])).toMatch(/^The next 9 crates repay Marlow\. After those, sell ore/);
+    state.loan = { taken: true, owed: 1 };
+    expect(howToRaise(state, state.rocks[0])).toMatch(/^The next crate repays Marlow\. After that, sell ore/);
+    render(<MoneySheet session={new Session(state, ['hello', 'hauler', 'grow', 'tab-full'], false)} />);
+    screen.getByText(/The first repays Marlow/);
   });
   it('counts from the end of a red alert', () => {
     const state = grown(8), [anvil] = state.rocks;

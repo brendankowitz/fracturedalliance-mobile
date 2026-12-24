@@ -100,6 +100,7 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/render/Postcard.ts` | The picture of a finished round, drawn on the phone and sent nowhere |
 | `src/render/Map.ts`, `mapLayout.ts` | Draws the belt, and finds room for its names |
 | `src/render/paths.ts` | How the hauler and the gunship come and go, always nose first |
+| `src/render/Comings.ts` | Lets the hauler fade from one place to another when something changes its way, so that it never jumps |
 | `src/app/Session.ts` | One contract: the clock, and what the player is holding |
 | `src/app/Game.ts` | Screens, saves and sound |
 | `src/app/flight.ts`, `src/render/Flight.ts` | The way to each new place: its beacons, who goes by, and what is said |

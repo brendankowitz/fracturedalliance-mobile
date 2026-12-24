@@ -466,7 +466,7 @@ export const belt: System = {
     crossMines(state, events);
     moveJourneys(state, events);
     for (const event of [...events]) {
-      if (event.type === 'undocked') leave(state, events);
+      if (event.type === 'visitOver') leave(state, events);
       if (event.type !== 'arrived' || event.journey.side !== 'us') continue;
       if (event.journey.kind === 'scout') look(state, event.journey, events);
       if (event.journey.kind === 'settlers') landSettlers(state, event.journey, events);

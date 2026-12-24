@@ -13,7 +13,7 @@ import { createRng } from './rng';
 import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState, type Owner, type Rival } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { newShip, newWarship } from './hulls';
-import { hauler, priceOf, shipOne } from './trade';
+import { hauler, midVisit, priceOf, shipOne } from './trade';
 import { isTurret } from './turrets';
 
 export const RIVALS: readonly Rival[] = ['kryll', 'hollum', 'grund'];
@@ -62,7 +62,7 @@ export interface Waiting {
 }
 export interface StandingDeal {
   readonly who: Rival;
-  /** Crates given to the hauler that is here. */
+  /** Crates given to the hauler that is here, or that waits out a battle and may come back for the rest. */
   sent: number;
   /** In a row. */
   kept: number;
@@ -413,9 +413,8 @@ export function promisedFirst(state: GameState, command: Command, events: GameEv
 function runDeals(state: GameState, events: GameEvent[]): void {
   const { deals } = state.relations;
   if (deals.length === 0) return;
-  const clock = hauler(state);
-  if (!clock.docked) { if (clock.sinceLeft === 0) for (const deal of deals) endHaul(state, deal, events); return; }
-  if (state.tick % DEAL.everyTicks !== 0) return;
+  if (events.some(({ type }) => type === 'visitOver')) for (const deal of deals) endHaul(state, deal, events);
+  if (!hauler(state).docked || state.tick % DEAL.everyTicks !== 0) return;
   for (const deal of deals) sendPromised(state, deal, events);
 }
 
@@ -521,7 +520,7 @@ function obey(state: GameState, command: Parameters<System['apply']>[1], events:
     case 'truce': sign(state, command.who, events); return true;
     case 'deal':
       if (!canDeal(state, command.who)) return true;
-      relations.deals.push({ who: command.who, sent: 0, kept: 0, missed: 0, fresh: hauler(state).docked });
+      relations.deals.push({ who: command.who, sent: 0, kept: 0, missed: 0, fresh: midVisit(state) });
       events.push({ type: 'dealSigned', who: command.who });
       return true;
     case 'present':

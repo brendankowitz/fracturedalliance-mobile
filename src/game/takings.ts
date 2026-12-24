@@ -4,7 +4,7 @@ import { DEALS, sendPromised, spareWater } from './relations';
 import { bank } from './colony';
 import { ORES } from './content';
 import type { GameState, Rival } from './state';
-import { hauler, sell } from './trade';
+import { arrivals, hauler, midVisit, sell } from './trade';
 
 export interface Takings {
   /** What the store brings beyond what was promised of it, with Helion's thanks for a full hold. */
@@ -14,6 +14,12 @@ export interface Takings {
   readonly deals: readonly { readonly who: Rival; readonly credits: number }[];
   /** What the tab takes of all that. */
   readonly tab: number;
+}
+
+/** The water to spare when the hauler leaves, as things are. Whoever is still to get off drinks of it too. */
+export function waterLeft(state: GameState): number {
+  const { docked, ticks } = hauler(state), then = { ...state, tick: state.tick + ticks };
+  return docked || midVisit(state) ? spareWater(state) : spareWater(then) - arrivals(then);
 }
 
 export function takings(state: GameState): Takings {
@@ -31,6 +37,6 @@ export function takings(state: GameState): Takings {
   const store = earned(() => { for (const ore of ORES) sell(copy, anvil, ore, anvil.stores[ore], true, []); });
   const bonus = earned(() => { countFull(copy, [], true); }) > 0 ? FULL_PAY : 0;
   // The Elder's people pay when it leaves.
-  deals.forEach(({ who }, n) => { const terms = DEALS[who], line = paid[n]; if (line !== undefined && 'pay' in terms && spareWater(copy) >= terms.spare) line.credits = earned(() => { bank(copy, terms.pay, []); }); });
+  deals.forEach(({ who }, n) => { const terms = DEALS[who], line = paid[n]; if (line !== undefined && 'pay' in terms && waterLeft(state) >= terms.spare) line.credits = earned(() => { bank(copy, terms.pay, []); }); });
   return { store: store + bonus, bonus, deals: paid, tab: state.tab - copy.tab };
 }
