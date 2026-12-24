@@ -3,7 +3,7 @@ import type { GameState } from '../../src/game/state';
 import { newProfile } from '../../src/progress/profile';
 import { boxFor, onMap } from '../../src/render/mapLayout';
 import { STEADY, fly, ready } from '../balance/rammer';
-import { between, touching } from './fingers';
+import { touching } from './touching';
 
 const KEY = 'fractured-alliance.profile.2';
 /** Opens a game as it stands on a small phone. A reload shows what the game itself saved. */
@@ -24,6 +24,7 @@ async function goBy(page: Page, ticks: number): Promise<void> {
   const now = async (): Promise<number> => Number(await page.getByTestId('play').getAttribute('data-tick')), from = await now();
   await expect.poll(now, { timeout: 30_000 }).toBeGreaterThan(from + ticks);
 }
+const between = (a: { x: number; y: number }, b: { x: number; y: number }, part: number): { x: number; y: number } => ({ x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part });
 /** Nothing in the card is cut off, and every button is big enough for a thumb. */
 async function whole(page: Page): Promise<void> {
   const card = await page.getByTestId('card').evaluate((view) => ({

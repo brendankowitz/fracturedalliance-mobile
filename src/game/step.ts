@@ -2,6 +2,7 @@
 import { burn } from './burn';
 import { share } from './colony';
 import { goalOf } from './goal';
+import { countFull } from './quick';
 import { dayOf, deadlineOf, type GameState } from './state';
 import { SYSTEMS, type Command, type GameEvent } from './systems';
 
@@ -19,6 +20,7 @@ export function apply(state: GameState, command: Command): GameEvent[] {
   const events: GameEvent[] = [];
   if (isOver(state)) return events;
   SYSTEMS.some((system) => system.apply(state, command, events));
+  countFull(state, events);
   for (const colony of state.rocks) share(state, colony);
   judge(state, events);
   return events;

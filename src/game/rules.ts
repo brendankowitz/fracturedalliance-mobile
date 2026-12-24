@@ -5,6 +5,7 @@
 import type { CaptainId } from '../story/captains';
 import type { Rival } from '../story/types';
 import type { Carry } from './carry';
+import type { ShapeId } from './shapes';
 import { BUILDINGS, HAULER, NOISY_HOUSING, RAID_WARNING_DAYS, REPAIR, SOLAR_POWER, START, SUPPLY } from './content';
 
 export const STANDARD = {
@@ -13,8 +14,8 @@ export const STANDARD = {
   /** What buildings cost, as a share of their price. */
   buildCost: 1,
   repairCost: REPAIR as number,
-  /** A destroyed building pays back its price. */
-  insured: false,
+  /** The share of its price that a destroyed building pays back. */
+  payback: 0,
   /** Every so many crates, one goes to Helion unpaid. 0 for never. */
   unpaidEvery: 0,
 
@@ -33,17 +34,41 @@ export const STANDARD = {
   /** Ice seams on a rock beyond the usual two. */
   moreIce: 0,
 
+  /** For how many days a red alert halves the rent. */
+  alertRentDays: 0,
+  /** Nobody pays rent unless they are comfortable. */
+  fussy: false,
+  /** For how many days a mine digs double before its seam runs dry. 0 for the usual mine. */
+  richDays: 0,
+  /** Seams of the dearer ores on a rock, beyond the usual. */
+  moreOre: 0,
+
+  // Trade
+  /** Odo buys at any time, for less than the hauler pays. */
+  sellToOdo: false,
+  /** For how many days prices are high, before they fall below the usual. */
+  rushDays: 0,
+  /** How many days prices take to go up, down and back again. 0 when they only drift. */
+  tideDays: 0,
+
   // Raids
   raidWarningDays: RAID_WARNING_DAYS,
   turretsNeedAlert: false,
   /** Any hit on one of our buildings destroys it. */
   fragile: false,
+  /** Crates left by every raider shot down over a rock of ours. */
+  salvage: 0,
   /** Raiders go for habitats, and not for vaults. */
   vaultsHidden: false,
   /** How fast our ships fly, as a share of the usual. */
   shipSpeed: 1,
   /** How much they can take, as a share of the usual. */
   shipHull: 1,
+
+  /** How fast Anvil flies, as a share of the usual. */
+  engineSpeed: 1,
+  /** One free engine, which burns no ember. */
+  freeEngine: false,
 
   // What rivals think of us when a charter starts
   trustKryll: 1,
@@ -57,26 +82,12 @@ export const STANDARD = {
   deadline: 1,
 
   // Nothing reads these yet. Each is for the system that will need it.
-  /** For how many days a red alert halves the rent. */
-  alertRentDays: 0,
-  /** For how many days a mine digs double before it runs dry. 0 for the usual mine. */
-  richDays: 0,
-  /** Crates left by every ship shot down. */
-  salvage: 0,
   rackVolleys: 1,
   siloHolds: 6,
   scatterSplits: false,
   burners: true,
-  engineSpeed: 1,
-  /** One free engine, which burns no ember. */
-  freeEngine: false,
   scannedRocks: 0,
-  sellToOdo: false,
-  /** For how many days prices are high. */
-  rushDays: 0,
   minefield: false,
-  /** People come twice as fast, and expect to be comfortable. */
-  festival: false,
   noPausing: false,
 };
 export type Rules = Readonly<typeof STANDARD>;
@@ -91,6 +102,8 @@ const CAPTAINS: Readonly<Record<CaptainId, Change>> = {
   debtor: (r) => { r.startCredits += 600; r.unpaidEvery = 10; },
 };
 
+export const CAPTAIN_IDS = Object.keys(CAPTAINS) as readonly CaptainId[];
+
 export type BlueprintId = 'split' | 'hungry' | 'cold' | 'veins' | 'paper' | 'loud' | 'hold' | 'wells' | 'friends' | 'salvage' | 'glass' | 'buried' | 'insured';
 const BLUEPRINTS: Readonly<Record<BlueprintId, Change>> = {
   split: (r) => { r.scatterSplits = true; r.siloHolds = 4; },
@@ -103,11 +116,13 @@ const BLUEPRINTS: Readonly<Record<BlueprintId, Change>> = {
   wells: (r) => { r.waterAnywhere = true; r.waterSupply = 8; },
   // Who the friend is comes with the setup.
   friends: () => undefined,
-  salvage: (r) => { r.salvage = 3; },
+  salvage: (r) => { r.salvage += 3; },
   glass: (r) => { r.rackVolleys = 2; r.shipHull /= 2; },
   buried: (r) => { r.vaultsHidden = true; },
-  insured: (r) => { r.insured = true; r.repairCost *= 2; },
+  insured: (r) => { r.payback = 1.5; },
 };
+
+export const BLUEPRINT_IDS = Object.keys(BLUEPRINTS) as readonly BlueprintId[];
 
 export type ConditionId = 'dust' | 'frost' | 'rush' | 'minefield' | 'festival';
 const CONDITIONS: Readonly<Record<ConditionId, Change>> = {
@@ -115,8 +130,22 @@ const CONDITIONS: Readonly<Record<ConditionId, Change>> = {
   frost: (r) => { r.moreIce = 4; r.habitatPower *= 2; },
   rush: (r) => { r.rushDays = 60; },
   minefield: (r) => { r.minefield = true; },
-  festival: (r) => { r.festival = true; },
+  festival: (r) => { r.seats *= 2; r.fussy = true; },
 };
+
+export const CONDITION_IDS = Object.keys(CONDITIONS) as readonly ConditionId[];
+
+/** What each shape changes in the open belt. When raids come there is in quick.ts. */
+const BELTS: Readonly<Record<ShapeId, Change>> = {
+  ring: () => undefined,
+  clusters: () => undefined,
+  drift: (r) => { r.haulerEvery = 12; r.haulerStays = 5; },
+  core: (r) => { r.moreOre = 3; },
+  wrecks: (r) => { r.salvage += 2; },
+  orbit: (r) => { r.tideDays = 48; },
+};
+/** The open belt's own: a quicker hauler, and crates aboard every raider. */
+const openBelt: Change = (r) => { r.haulerEvery = 10; r.haulerStays = 4; r.salvage += 5; };
 
 export type TermId = 'short' | 'noPausing';
 const TERMS: Readonly<Record<TermId, Change>> = {
@@ -132,10 +161,12 @@ export interface Setup {
   readonly friend: Exclude<Rival, 'kryll'> | null;
   readonly condition: ConditionId | null;
   readonly terms: readonly TermId[];
+  /** Only in the open belt. */
+  readonly shape: ShapeId | null;
   /** What the contracts before this one left behind. It changes no rule: each system takes its own part. */
   readonly carry: Carry | null;
 }
-export const PLAIN: Setup = { captain: null, blueprints: [], friend: null, condition: null, terms: [], carry: null };
+export const PLAIN: Setup = { captain: null, blueprints: [], friend: null, condition: null, terms: [], shape: null, carry: null };
 
 export function rulesFor(setup: Setup): Rules {
   const rules = { ...STANDARD };
@@ -144,6 +175,7 @@ export function rulesFor(setup: Setup): Rules {
   if (setup.friend === 'hollum') rules.leastHollum = 3;
   if (setup.friend === 'grund') rules.leastGrund = 3;
   if (setup.condition !== null) CONDITIONS[setup.condition](rules);
+  if (setup.shape !== null) { openBelt(rules); BELTS[setup.shape](rules); }
   for (const id of setup.terms) TERMS[id](rules);
   return rules;
 }

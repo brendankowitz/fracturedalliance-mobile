@@ -24,8 +24,11 @@ export function worth(colony: Colony, kind: Kind, cell: number): number {
 
 export interface Played { readonly state: GameState; readonly day: number; readonly hits: number }
 
-/** Plays to the end, or to a tick. `pause` is how many days the player takes to notice that something can be built. */
-export function play(state: GameState, list: readonly Kind[], pause = 0.5, alert = true, until = Infinity, { keepEmber = 0, also = (): void => undefined }: { readonly keepEmber?: number; readonly also?: (state: GameState) => void } = {}): Played {
+/**
+ * Plays to the end, or to a tick. `pause` is how many days the player takes to notice that something can be built.
+ * One that `adapts` puts up more solar panels than its list has when the power runs short.
+ */
+export function play(state: GameState, list: readonly Kind[], pause = 0.5, alert = true, until = Infinity, { adapts = false, keepEmber = 0, also = (): void => undefined }: { readonly adapts?: boolean; readonly keepEmber?: number; readonly also?: (state: GameState) => void } = {}): Played {
   const queue = [...list], [anvil] = state.rocks, { rock } = anvil;
   let hits = 0, ready = 0;
   while (state.result === null && state.tick < until) {
@@ -41,7 +44,9 @@ export function play(state: GameState, list: readonly Kind[], pause = 0.5, alert
     if (kind === undefined || !contractOf(state).buildings.includes(kind)) { queue.shift(); continue; }
     const open = Array.from({ length: CELLS }, (_, cell) => cell).filter((cell) => fits(state, anvil, kind, cell));
     if (open.length === 0) { queue.shift(); continue; }
-    if (lacking(state, anvil, kind) !== null) { ready = 0; continue; }
+    const why = lacking(state, anvil, kind);
+    if (adapts && kind !== 'solar' && why?.includes('power') === true) queue.unshift('solar');
+    if (why !== null) { ready = 0; continue; }
     ready += 15;
     if (ready < pause * DAY) continue;
     const cell = open.sort((a, b) => worth(anvil, kind, b) - worth(anvil, kind, a))[0];

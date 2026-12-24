@@ -7,13 +7,14 @@ import { newGame } from '@game/newGame';
 import { lieBeside } from '@game/move';
 import { WAY, canVeer, secondsLeft, type Run } from '@game/ram';
 import { newRival } from '@game/rival';
+import { PLAIN, type Setup } from '@game/rules';
 import { newBuilding, type GameState, type Rival } from '@game/state';
 import { apply, step } from '@game/step';
 
 const STANDING: readonly Kind[] = ['mine', 'mine', 'mine', 'water', 'refinery', 'solar', 'solar', 'solar', 'habitat', 'habitat', 'life', 'turret', 'turret', 'turret', 'vault', 'shield'];
 
-export function ready(seed: number, { who = 'grund', strength, engines }: { readonly who?: Rival; readonly strength: number; readonly engines: number }): GameState {
-  const state = newGame('3a', seed), [anvil] = state.rocks, theirs = state.rocks.find(({ owner }) => owner !== 'us');
+export function ready(seed: number, { who = 'grund', strength, engines }: { readonly who?: Rival; readonly strength: number; readonly engines: number }, setup: Partial<Setup> = {}): GameState {
+  const state = newGame('3a', seed, { ...PLAIN, ...setup }), [anvil] = state.rocks, theirs = state.rocks.find(({ owner }) => owner !== 'us');
   if (theirs === undefined) throw new Error('Nobody to ram');
   const spot = beltRock(state, theirs.rock);
   if (spot !== undefined) spot.owner = who;

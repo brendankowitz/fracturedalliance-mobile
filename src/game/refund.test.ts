@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { ENGINE_CELLS } from './board';
-import { costOf, refundOf } from './colony';
+import { costOf, fits, refundOf } from './colony';
 import { newGame } from './newGame';
 import { strike } from './raid';
+import { PLAIN } from './rules';
 import { newBuilding, type Building, type GameState } from './state';
 import { apply, step } from './step';
 
 const [ONE = 0, OTHER = 0] = ENGINE_CELLS;
 /** Contract 6 with engines to build, power for them, and a blueprint that gives the first one away. */
 function cold(): GameState {
-  const state = newGame('6', 3), [anvil] = state.rocks;
-  Object.assign(state, { rules: { ...state.rules, freeEngine: true } });
+  const state = newGame('6', 3, { ...PLAIN, blueprints: ['cold'] }), [anvil] = state.rocks;
   state.credits = 5000;
   anvil.people = 40;
   for (let n = 0; n < 10; n += 1) anvil.buildings.push(newBuilding(900 + n, 'solar', n, 9999));
@@ -43,9 +43,29 @@ describe('what a building pays back', () => {
     apply(state, { type: 'scrap', rock: 0, cell: OTHER });
     expect(state.credits).toBe(credits + costOf(state, 'engine') / 2);
   });
+  it('is nothing for a gift of the open belt, and a cold engine does not use one up', () => {
+    const state = newGame('3a', 3, PLAIN, 'quick'), [anvil] = state.rocks, cell = anvil.site.seams.findIndex((seam, n) => seam === null && fits(state, anvil, 'solar', n));
+    state.quick.free = ['solar'];
+    const { credits } = state;
+    for (const hurt of [true, false]) {
+      state.quick.free = ['solar'];
+      apply(state, { type: 'build', rock: 0, kind: 'solar', cell });
+      expect(state.quick.free).toEqual([]);
+      for (const b of anvil.buildings) if (b.cell === cell) b.hurt = hurt;
+      apply(state, { type: 'scrap', rock: 0, cell });
+      expect(state.credits).toBe(credits);
+    }
+    const engine = cold();
+    engine.quick.free = ['engine'];
+    apply(engine, { type: 'build', rock: 0, kind: 'engine', cell: ONE });
+    expect(engine.quick.free).toEqual(['engine']);
+    apply(engine, { type: 'build', rock: 0, kind: 'engine', cell: OTHER });
+    expect(engine.quick.free).toEqual([]);
+    expect(engines(engine).map((b) => refundOf(engine, b))).toEqual([0, 0]);
+  });
   it('is no insurance for what was free, and all of it for what was not', () => {
     const state = cold(), [anvil] = state.rocks;
-    Object.assign(state, { rules: { ...state.rules, insured: true } });
+    Object.assign(state, { rules: { ...state.rules, payback: 1 } });
     for (const cell of [ONE, OTHER]) apply(state, { type: 'build', rock: 0, kind: 'engine', cell });
     const { credits } = state;
     for (const cell of [ONE, OTHER]) for (let hit = 0; hit < 2; hit += 1) strike(state, anvil, cell, { x: 0, y: 0 }, []);

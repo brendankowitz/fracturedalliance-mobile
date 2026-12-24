@@ -3,6 +3,7 @@ import { Container, Graphics, Rectangle, Sprite, Texture, type Renderer } from '
 import { FLAT, TAU, type Point } from '@game/board';
 import { slice, type Art } from './art';
 import type { Effects } from './Effects';
+import { motion } from './motion';
 import type { RockPicture } from './Rock';
 import { CRACKS, FRAME, crackLight, cutOut, frame, ragged } from './Shards';
 
@@ -36,18 +37,16 @@ export class Breaking {
   readonly #fires = new Map<number, Sprite>();
   readonly #chips: Chip[] = [];
   readonly #dust: Dust[] = [];
-  readonly #still: boolean;
   #flames: readonly Texture[] = [];
   #age = 0;
   #booms = 0;
 
   /** `blow` is where they touch, in the picture of their rock. */
-  constructor(art: Art, renderer: Renderer, rock: RockPicture, blow: Point, breaks: boolean, still: boolean) {
+  constructor(art: Art, renderer: Renderer, rock: RockPicture, blow: Point, breaks: boolean) {
     this.#art = art;
     this.#rock = rock;
     this.#blow = blow;
     this.#breaks = breaks;
-    this.#still = still;
     this.#light = new Sprite(art.glow);
     this.#light.anchor.set(0.5);
     this.#light.blendMode = 'add';
@@ -55,7 +54,7 @@ export class Breaking {
     this.#crack(renderer);
     this.#scatter(renderer);
     this.front.addChild(this.#light);
-    if (breaks) rock.shatter(renderer, still);
+    if (breaks) rock.shatter(renderer);
     art.later('fire').then((sheet) => { this.#flames = slice(sheet, 8, 1); }, () => undefined);
   }
 
@@ -208,7 +207,7 @@ export class Breaking {
   destroy(): void { for (const texture of this.#textures) texture.destroy(true); }
 
   #glare(since: number, at: Point): void {
-    const strong = this.#still ? 0.4 : 1, burst = since - BREAKS;
+    const strong = motion.calm ? 0.4 : 1, burst = since - BREAKS;
     this.#light.position.set(at.x, at.y);
     if (burst < 0) {
       // Where they touch it is already too bright to look at.

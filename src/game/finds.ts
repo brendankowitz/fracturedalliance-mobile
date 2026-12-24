@@ -2,7 +2,8 @@
  * Strange things that scouts turn up. What they say, cost and bring is in src/story/finds.ts. Here is which one comes,
  * where and when, and the effects that no other system has: double digging, hints and what goes into the archive.
  */
-import { FINDS, type Find } from '../story/finds';
+import { FINDS, type Choice, type Find } from '../story/finds';
+import type { Effect } from '../story/types';
 import { beltRock } from './belt';
 import { count, flag, list, orNull, shape, text } from './check';
 import { DAY } from './content';
@@ -19,7 +20,7 @@ export interface FindsState {
   coming: (Place & { readonly due: number })[];
   /**
    * What finds have unlocked for good, in this contract or before it. Every find seen is there as `find:` and its id,
-   * so that it does not come again until all the others have.
+   * for the archive, and so that it does not come again while there are others.
    */
   unlocks: string[];
   /** Hints about the truth heard in this charter, and whether the last one has still to be read out. */
@@ -43,17 +44,21 @@ export const isRich = (state: GameState, rock: number): boolean => state.finds.r
 /** Where the effects of a find land: on its own rock when we live there, and on Anvil when not. */
 export const landsOn = (state: GameState, rock: number): number => (colonyAt(state, rock)?.owner === 'us' ? rock : 0);
 
-const SEEN = 'find:';
-/** One that has not been seen. Once all have been, they start again. */
+/** What a choice can do in the open belt, where there is no map and nobody keeps count of trust. */
+const works = (effect: Effect): boolean => ['credits', 'crates', 'people', 'tank', 'hurt', 'raid'].some((name) => name in effect);
+const good = ({ effects }: Choice): boolean => effects.every(works);
+/** Whether this choice can be offered. There is no fleet yet to put a ship in, so nobody sells us one. */
+export const isOpen = (mode: GameState['mode'], choice: Choice): boolean => (mode === 'contract' ? !choice.effects.some((effect) => 'ship' in effect)
+  : good(choice) && (choice.next === undefined || findOf(choice.next.find)?.choices.some(good) === true));
+
+export const SEEN = 'find:';
+export const seen = (state: GameState, id: string): boolean => state.finds.unlocks.includes(SEEN + id);
+/** One that has not been seen. Once all have been, it may be any. */
 function pick(state: GameState): string | undefined {
-  const { finds, seed, mode } = state, able = FINDS.filter(({ startable, quick }) => startable && (mode === 'contract' || quick));
-  const waiting = new Set(finds.coming.map(({ id }) => id)), known = finds.unlocks.filter((name) => name.startsWith(SEEN)).length;
-  let open = able.filter(({ id }) => !finds.unlocks.includes(SEEN + id) && !waiting.has(id));
-  if (open.length === 0) {
-    finds.unlocks = finds.unlocks.filter((name) => !name.startsWith(SEEN));
-    open = able.filter(({ id }) => !waiting.has(id));
-  }
-  return open[Math.floor(createRng(mixSeed(mixSeed(seed, 0xf1d), known)).next() * open.length)]?.id;
+  const { finds, seed } = state, able = FINDS.filter(({ startable }) => startable);
+  const idle = able.filter(({ id }) => !finds.coming.some((find) => find.id === id)), fresh = idle.filter(({ id }) => !seen(state, id));
+  const [from, turn] = fresh.length > 0 ? [fresh, able.filter(({ id }) => seen(state, id)).length] : [idle, state.tick];
+  return from[Math.floor(createRng(mixSeed(mixSeed(seed, 0xf1d), turn)).next() * from.length)]?.id;
 }
 
 /** The next step turns up on some other rock. */
@@ -108,7 +113,7 @@ export const finds: System = {
     if (due === undefined) return;
     mine.coming = mine.coming.filter((find) => find !== due);
     mine.open = { id: due.id, rock: due.rock };
-    if (findOf(due.id)?.startable === true) mine.unlocks = [...new Set([...mine.unlocks, SEEN + due.id])];
+    if (!seen(state, due.id)) mine.unlocks.push(SEEN + due.id);
     events.push({ type: 'find', rock: due.rock, id: due.id });
     // Whoever went there to look has lit the place.
     const rock = beltRock(state, due.rock);

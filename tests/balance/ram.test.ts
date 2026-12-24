@@ -4,6 +4,7 @@ import { newGame } from '@game/newGame';
 import { nextRaid, planRaid } from '@game/raid';
 import { canVeer, ramCosts, secondsLeft } from '@game/ram';
 import type { GameState } from '@game/state';
+import type { Setup } from '@game/rules';
 import { apply, step } from '@game/step';
 import { newProfile, parseProfile } from '@progress/profile';
 import { CARELESS, NOBODY, STEADY, fly, ready, type Pilot } from './rammer';
@@ -175,4 +176,17 @@ it('stops all ships from a broken rock, but not from another one that they have'
   expect([...quiet(false)]).toEqual(expect.arrayContaining(['countdown', 'scout', 'raid']));
   expect([...quiet(true)]).toEqual([]);
   expect([...quiet(true, true)]).toEqual(expect.arrayContaining(['countdown', 'scout', 'raid']));
+});
+
+describe('a run with a captain or a blueprint that is about engines', () => {
+  const runs = (setup: Partial<Setup>, engines: number): ReturnType<typeof fly>[] => SEEDS.map((seed) => fly(ready(seed, { strength: 4, engines }, setup), STEADY));
+  const fell = (of: ReturnType<typeof fly>[]): number => of.filter((run) => run.fell).length;
+  it('is quicker and hits harder for the racer', () => {
+    const usual = runs({}, 1), racer = runs({ captain: 'racer' }, 1);
+    expect(mean(racer.map(({ seconds }) => seconds))).toBeLessThan(mean(usual.map(({ seconds }) => seconds)) * 0.9);
+    expect(fell(racer)).toBeGreaterThan(fell(usual));
+  });
+  it('costs no ember with one cold engine, and one less with more', () => {
+    for (const [engines, left] of [[1, 9], [2, 8]] as const) { const state = ready(3, { strength: 4, engines }, { blueprints: ['cold'] }); apply(state, { type: 'ram', rock: state.rocks[1]?.rock ?? 0 }); expect(state.rocks[0].stores.ember).toBe(left); }
+  });
 });

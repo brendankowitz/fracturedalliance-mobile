@@ -46,8 +46,8 @@ export class RockPicture {
   }
 
   /** Takes it apart. It looks the same until its pieces are told to go. */
-  shatter(renderer: Renderer, still: boolean): void {
-    this.shards = new Shards(this.#art, renderer, this.#ground.texture, still);
+  shatter(renderer: Renderer): void {
+    this.shards = new Shards(this.#art, renderer, this.#ground.texture);
     this.shards.pose(0, 0, 0);
     this.view.addChildAt(this.shards.view, 0);
     this.#ground.visible = false;

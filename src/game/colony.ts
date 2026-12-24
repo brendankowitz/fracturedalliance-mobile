@@ -1,7 +1,7 @@
 /** One rock: what it has, needs and may build, and the days going by on it. */
 import type { Effect } from '../story/types';
-import { COMMAND_CELL, CRATERS, ENGINE_CELLS, dealSite, touches } from './board';
-import { BUILDINGS, COMFORT, COMMAND, DAY, HOUSING, ORES, REFINERY_REACH, RENT, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
+import { COMMAND_CELL, CRATERS, ENGINE_CELLS, dealSite, touches, type Point } from './board';
+import { BUILDINGS, COMFORT, COMMAND, DAY, DRILL, HOUSING, ORES, REFINERY_REACH, RENT, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
 import { isRich } from './finds';
 import { createRng } from './rng';
 import { at, colonyAt, contractOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
@@ -17,7 +17,10 @@ export type ColonyCommand =
 export type ColonyEvent =
   | { readonly type: 'placed' | 'built' | 'repaired' | 'scrapped'; readonly rock: number; readonly cell: number }
   | { readonly type: 'dug'; readonly rock: number; readonly cell: number; readonly ore: Ore }
-  | { readonly type: 'full' | 'powerCut' | 'alert'; readonly rock: number };
+  | { readonly type: 'full' | 'powerCut' | 'alert'; readonly rock: number }
+  /** A seam has nothing left in it. */
+  | { readonly type: 'dry'; readonly rock: number; readonly cell: number }
+  | { readonly type: 'salvaged'; readonly rock: number; readonly ore: Ore; readonly crates: number; readonly at: Point };
 
 export const stored = (colony: Colony): number => ORES.reduce((sum, ore) => sum + colony.stores[ore], 0);
 export const storeSize = (colony: Colony): number =>
@@ -28,9 +31,10 @@ export function isNoisy(colony: Colony, cell: number): boolean {
 }
 
 export const costOf = (state: GameState, kind: Kind): number => BUILDINGS[kind].cost * state.rules.buildCost;
-const free = (state: GameState, kind: Kind): boolean => kind === 'engine' && state.rules.freeEngine && !state.rocks[0].buildings.some((b) => b.kind === kind);
-/** What putting one up costs now. */
-export const costToBuild = (state: GameState, kind: Kind): number => (free(state, kind) ? 0 : costOf(state, kind));
+/** The first engine on Anvil, with the blueprint for a cold one. */
+const coldOne = (state: GameState, kind: Kind): boolean => kind === 'engine' && state.rules.freeEngine && !state.rocks[0].buildings.some((b) => b.kind === kind);
+/** What putting one up costs now. The open belt gives some away. */
+export const costToBuild = (state: GameState, kind: Kind): number => (coldOne(state, kind) || state.quick.free.includes(kind) ? 0 : costOf(state, kind));
 /** What scrapping one pays, damaged or not. What was free pays nothing, or it could be built and scrapped for ever. */
 export const refundOf = (state: GameState, b: Building): number => (b.gift === true ? 0 : costOf(state, b.kind) / 2);
 export const powerOf = (state: GameState, kind: Kind): number =>
@@ -70,7 +74,10 @@ export function tightest(s: Supply): Need {
   return s.housing === room ? 'housing' : s.air === room ? 'air' : 'water';
 }
 export const isComfortable = (state: GameState, colony: Colony): boolean => roomIn(supply(state, colony)) - colony.people >= COMFORT;
-export const rent = (state: GameState, colony: Colony): number => colony.people * RENT * (isComfortable(state, colony) ? 2 : 1);
+export function rent(state: GameState, colony: Colony): number {
+  const each = isComfortable(state, colony) ? 2 * RENT : state.rules.fussy ? 0 : RENT;
+  return Math.floor(colony.people * each * (colony.crossUntil > state.tick ? 0.5 : 1));
+}
 /** What is damaged costs nothing to run, so a bad raid cannot bleed a colony dry. */
 export const upkeep = (colony: Colony): number => colony.buildings.filter((b) => b.kind !== 'command' && !b.hurt).length * UPKEEP;
 
@@ -91,14 +98,21 @@ export function oreUnder(colony: Colony, cell: number): Ore | null {
   return seam === undefined || seam === null || seam === 'ice' ? null : seam;
 }
 
-/** Crates a day from one mine: twice as many beside a refinery, and twice that again while the rock is rich. */
-export const digs = (state: GameState, colony: Colony, mine: Building, doubled = doubledMines(colony)): number => (doubled.has(mine.id) ? 2 : 1) * (isRich(state, colony.rock) ? 2 : 1);
+/** Crates a day from one mine that is running: twice as many beside a refinery, in a rich vein, and while the rock is rich. */
+export function digs(state: GameState, colony: Colony, mine: Building, doubled = doubledMines(colony)): number {
+  if (oreUnder(colony, mine.cell) === null) return 0;
+  const { rules: { richDays }, quick: { deep } } = state, twice = (yes: boolean): number => (yes ? 2 : 1);
+  return twice(doubled.has(mine.id)) * twice(richDays > 0 && colony.owner === 'us') * twice(isRich(state, colony.rock)) + (deep.includes(mine.id) ? DRILL.crates : 0);
+}
 /** Crates a day from every mine now working. */
 export function digging(state: GameState, colony: Colony): number {
   if (colony.alert) return 0;
   const doubled = doubledMines(colony);
   return colony.buildings.reduce((sum, b) => sum + (b.kind === 'mine' && b.on ? digs(state, colony, b, doubled) : 0), 0);
 }
+/** How many more days a seam lasts, or null when it lasts for ever. */
+export const daysLeft = (state: GameState, colony: Colony, cell: number): number | null =>
+  (state.rules.richDays === 0 ? null : Math.ceil(state.rules.richDays - (colony.worn[cell] ?? 0) / DAY));
 
 /** Whether the ground suits a building, whatever it costs. */
 export function fits(state: GameState, colony: Colony, kind: Kind, cell: number): boolean {
@@ -124,6 +138,20 @@ export function lacking(state: GameState, colony: Colony, kind: Kind): string | 
 export const canBuild = (state: GameState, colony: Colony, kind: Kind, cell: number): boolean =>
   state.result === null && colony.owner === 'us' && contractOf(state).buildings.includes(kind) && fits(state, colony, kind, cell) && lacking(state, colony, kind) === null;
 
+/** What a building does under the rules of this game, which are not always the usual ones. */
+export function ruleOf({ rules }: GameState, kind: Kind): string {
+  switch (kind) {
+    case 'mine': return `Digs ${rules.richDays > 0 ? 2 : 1} ${rules.richDays > 0 ? 'crates' : 'crate'} a day${rules.richDays > 0 ? `, for ${rules.richDays} days` : ''}. Needs an ore seam.`;
+    case 'solar': return `Makes ${rules.solarPower} power.`;
+    case 'habitat': return rules.noisyHousing < HOUSING ? BUILDINGS.habitat.rule : `Houses ${HOUSING} people, anywhere.`;
+    case 'life': return `Makes air for ${rules.airSupply} people.`;
+    case 'water': return `Makes water for ${rules.waterSupply} people.${rules.waterAnywhere ? '' : ' Needs ice.'}`;
+    case 'vault': return `Stores ${VAULT_STORE} more crates.${rules.vaultsHidden ? ' Raiders cannot find it.' : ' Raiders go for it first.'}`;
+    case 'turret': return rules.turretsNeedAlert ? 'Shoots raiders within 2 cells, but only on red alert.' : BUILDINGS.turret.rule;
+    default: return BUILDINGS[kind].rule;
+  }
+}
+
 /** What standing here would mean, for the ghost. */
 export function effectHere(state: GameState, colony: Colony, kind: Kind, cell: number): string {
   const beside = (of: Kind): Building[] => colony.buildings.filter((b) => b.kind === of && touches(b.cell, cell));
@@ -136,12 +164,12 @@ export function effectHere(state: GameState, colony: Colony, kind: Kind, cell: n
     const mines = Math.min(REFINERY_REACH, beside('mine').filter((b) => !doubled.has(b.id)).length);
     return `${mines === 0 ? 'Touches no mine' : `Doubles ${mines} ${mines === 1 ? 'mine' : 'mines'}`}${beside('habitat').length > 0 ? ', disturbs housing' : ''}`;
   }
-  if (kind === 'mine') return beside('habitat').length > 0 ? 'Disturbs the housing beside it' : BUILDINGS.mine.rule;
+  if (kind === 'mine') return beside('habitat').length > 0 ? 'Disturbs the housing beside it' : ruleOf(state, 'mine');
   if (kind === 'shield') {
     const covered = colony.buildings.filter((b) => touches(b.cell, cell)).length;
     return `Covers ${covered} ${covered === 1 ? 'building' : 'buildings'}`;
   }
-  return BUILDINGS[kind].rule;
+  return ruleOf(state, kind);
 }
 
 /** Shares out power and workers, oldest building first. Returns whether something has just gone off for lack of them. */
@@ -202,6 +230,7 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
     case 'build': {
       if (!canBuild(state, colony, command.kind, command.cell)) break;
       const cost = costToBuild(state, command.kind);
+      if (!coldOne(state, command.kind)) state.quick.free = state.quick.free.filter((kind, n, all) => kind !== command.kind || all.indexOf(kind) !== n);
       colony.buildings.push({ ...newBuilding(state.nextId, command.kind, command.cell), ...(cost === 0 && { gift: true }) });
       state.credits -= cost;
       state.nextId += 1;
@@ -226,6 +255,7 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
     }
     case 'alert':
       colony.alert = !colony.alert;
+      if (colony.alert) colony.crossUntil = state.tick + state.rules.alertRentDays * DAY;
       events.push({ type: 'alert', rock });
       break;
     case 'effect':
@@ -239,12 +269,20 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
 
 function dig(state: GameState, colony: Colony, events: GameEvent[]): void {
   if (colony.alert) return;
-  const doubled = doubledMines(colony), { rock } = colony;
+  const doubled = doubledMines(colony), { rock } = colony, { richDays } = state.rules;
   let room = storeSize(colony) - stored(colony);
   for (const b of colony.buildings) {
     const ore = oreUnder(colony, b.cell);
     if (b.kind !== 'mine' || !b.on || ore === null || room <= 0) continue;
     b.dug += digs(state, colony, b, doubled);
+    if (richDays > 0) {
+      const worn = (colony.worn[b.cell] ?? 0) + 1;
+      colony.worn[b.cell] = worn;
+      if (worn >= richDays * DAY) {
+        colony.site = { ...colony.site, seams: colony.site.seams.map((seam, cell) => (cell === b.cell ? null : seam)) };
+        events.push({ type: 'dry', rock, cell: b.cell });
+      }
+    }
     if (b.dug < DAY) continue;
     b.dug -= DAY;
     colony.stores[ore] += 1;
@@ -277,6 +315,14 @@ function step(state: GameState, events: GameEvent[]): void {
   events.push({ type: 'day' });
 }
 
+/** What is left of a raider shot down over a rock of ours. Its hold had one ore in it. */
+export function salvage(state: GameState, colony: Colony, ship: number, at: Point, events: GameEvent[]): void {
+  const ore = ORES[ship % ORES.length] ?? 'greyline', crates = Math.min(state.rules.salvage, storeSize(colony) - stored(colony));
+  if (colony.owner !== 'us' || crates <= 0) return;
+  colony.stores[ore] += crates;
+  events.push({ type: 'salvaged', rock: colony.rock, ore, crates, at });
+}
+
 /** More would leave too little ground to build on. */
 const MOST_CRATERS = 6;
 /** Makes a crater where something came down too hard. Nothing can stand there again, in this contract or the next. */
@@ -291,7 +337,7 @@ export const colony: System = {
   start: () => undefined,
   carryIn(state, { craters }) {
     const made = craters.filter((cell) => cell !== COMMAND_CELL && !CRATERS.includes(cell)).slice(-MOST_CRATERS);
-    if (made.length > 0) state.rocks[0].site = dealSite(state.seed, { moreIce: state.rules.moreIce, craters: [...CRATERS, ...made] });
+    if (made.length > 0) state.rocks[0].site = dealSite(state.seed, { ...state.rules, craters: [...CRATERS, ...made] });
   },
   carryOut: ({ rocks: [anvil] }) => ({ craters: anvil.site.craters.filter((cell) => !CRATERS.includes(cell)) }),
   apply,

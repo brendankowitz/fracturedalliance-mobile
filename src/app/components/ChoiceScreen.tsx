@@ -1,19 +1,44 @@
-/** The choice between two contracts. Only the plainest one is here: no two that can be chosen between are built yet. */
-import type { ReactElement } from 'react';
-import { CONTRACTS } from '@game/contracts';
+/** The fork in the road: two contracts, and only one of them for this charter. */
+import { useState, type ReactElement } from 'react';
+import { CONTRACTS, type ContractId, type NavView } from '@game/contracts';
 import { goalLine } from '@game/goal';
-import { choicesOf } from '@progress/profile';
+import { choicesOf, conditionOf } from '@progress/profile';
+import { urlOf } from '@render/pictures';
+import { CONTRACT_STORY, FORKS } from '../../story/contracts';
 import type { Game } from '../Game';
+import { CONDITIONS, NEW_VIEWS } from '../names';
+import { SPEAKERS } from '../story';
+import { Deck } from './Deck';
+
+/** What this contract has that none of those already won had. */
+function newIn(id: ContractId, path: readonly ContractId[]): readonly NavView[] {
+  const known = new Set(path.flatMap((won) => CONTRACTS[won].views));
+  return CONTRACTS[id].views.filter((view) => !known.has(view));
+}
 
 export function ChoiceScreen({ game }: { readonly game: Game }): ReactElement {
+  const { profile } = game, choices = choicesOf(profile), [chosen, setChosen] = useState<ContractId | null>(null);
+  const fork = Object.values(FORKS).find(({ paths }) => paths.every(({ to }) => choices.includes(to)));
   return (
-    <div className="over solid">
-      <div className="metal sheet">
-        <div className="led center"><h2>Choose the next contract</h2></div>
-        {choicesOf(game.profile).map((id) => (
-          <button type="button" key={id} className="go whole" onClick={() => { game.choose(id); }}>{CONTRACTS[id].name}<small>{goalLine(CONTRACTS[id].goal)}</small></button>
-        ))}
+    <Deck game={game} label="Choose the next contract">
+      {fork !== undefined && <div className="led speech"><p className="amber">{SPEAKERS[fork.talk.who].name}</p>{fork.talk.lines.map((line) => <p key={line}>{line}</p>)}</div>}
+      <div className="routes">
+        {choices.map((id) => {
+          const sky = conditionOf({ ...profile, contract: id }), views = newIn(id, profile.path), { goal, deadline } = CONTRACTS[id];
+          return (
+            <button type="button" key={id} className={`option route ${id === chosen ? 'on' : ''}`} aria-pressed={id === chosen} onClick={() => { setChosen(id); }}>
+              <b>{CONTRACTS[id].name}</b>
+              <span className="new">{views.map((view) => { const it = NEW_VIEWS[view]; return it === undefined ? null : <span key={view}><img src={urlOf(it.art)} alt="" />{it.name}</span>; })}</span>
+              {/* Marlow names the contract first. Its name is already above. */}
+              <span>{fork?.paths.find(({ to }) => to === id)?.line.replace(`${CONTRACTS[id].name}. `, '')}</span>
+              <span className="green">{goalLine(goal)} by day {deadline}.</span>
+              <i>{CONTRACT_STORY[id].brief[1]}</i>
+              {sky !== null && <em>{CONDITIONS[sky].name}. {CONDITIONS[sky].line}</em>}
+            </button>
+          );
+        })}
       </div>
-    </div>
+      <button type="button" className="go whole" data-testid="route" disabled={chosen === null} onClick={() => { if (chosen !== null) game.choose(chosen); }}>{chosen === null ? 'Choose one. The other will not wait' : `Take ${CONTRACTS[chosen].name}`}</button>
+    </Deck>
   );
 }

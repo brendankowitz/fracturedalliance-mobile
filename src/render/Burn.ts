@@ -11,6 +11,7 @@ import { mouthOf } from './Bells';
 import { RAIDERS, Turned } from './Board';
 import { BREAKS, Breaking } from './Breaking';
 import { Effects } from './Effects';
+import { motion } from './motion';
 import { RockPicture, isTribunal, landOf } from './Rock';
 import type { Scene } from './scene';
 
@@ -39,7 +40,6 @@ export class Burn implements Scene<BurnLook> {
   #left: { readonly sprite: Sprite; readonly life: number; readonly vx: number; readonly vy: number; readonly grow: number; readonly most: number; age: number }[] = [];
   readonly #effects: Effects;
   readonly #flying = new Map<number, Flying>();
-  readonly #still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   #ours: RockPicture | null = null;
   #theirs: RockPicture | null = null;
   #breaking: Breaking | null = null;
@@ -154,10 +154,10 @@ export class Burn implements Scene<BurnLook> {
     if (!crash) for (const rock of [anvil, target]) if (rock !== undefined) { this.#stood.set(rock.rock, rock.buildings); this.#holes.set(rock.rock, rock.site.craters); }
     this.#ours ??= this.#raise(anvil, 'home', this.#near);
     if (target !== undefined) this.#theirs ??= this.#meet(state, target);
-    const push = engines === 0 || crash ? 0 : run.overburn ? 1.6 : 1, x = seen(run.x, run.x, 0).x, smoking = this.#ours.update(crash ? this.#falling(anvil, since, { x, y: 0 }, SIZES.ours) : anvil, dt, push, heat), shiver = this.#still ? 0 : push * 0.8;
+    const push = engines === 0 || crash ? 0 : run.overburn ? 1.6 : 1, x = seen(run.x, run.x, 0).x, smoking = this.#ours.update(crash ? this.#falling(anvil, since, { x, y: 0 }, SIZES.ours) : anvil, dt, push, heat), shiver = motion.calm ? 0 : push * 0.8;
     // Thrown back when they touch, and again when it breaks.
     const back = crash ? 30 * Math.min(1, since * 3) * Math.exp(-since * 0.5) + (since > BREAKS ? 34 * Math.exp(-(since - BREAKS) * 1.1) * Math.min(1, (since - BREAKS) * 6) + 62 * (1 - Math.exp(-(since - BREAKS) * 0.6)) : 0) : 0;
-    this.#ours.view.position.set(x + Math.sin(this.#age * 31) * shiver, Math.sin(this.#age * 1.3) * 3 + (this.#still ? 0 : back));
+    this.#ours.view.position.set(x + Math.sin(this.#age * 31) * shiver, Math.sin(this.#age * 1.3) * 3 + (motion.calm ? 0 : back));
     this.#ours.view.rotation = crash ? 0 : (run.aim - run.x) * 0.0007;
     for (const p of smoking) if (Math.random() < flow * (crash ? 2 : 7)) this.#leave({ x: x + p.x * SIZES.ours, y: p.y * SIZES.ours }, 'smoke', 20, 1.9, 1.1, 24, 0xb0a8a8);
     if (push > 0 && Math.random() < dt * 16 * push) this.#leave({ x: x + (Math.random() - 0.5) * 170 * SIZES.ours, y: 300 * SIZES.ours }, 'smoke', 26, 1.5, 1.2, 30, 0x9a7a6a);
@@ -169,7 +169,7 @@ export class Burn implements Scene<BurnLook> {
     this.#trail(flow);
     this.#effects.update(flow);
     this.#shake = Math.max(0, this.#shake - dt * 2.4);
-    const jolt = this.#still ? 0 : this.#shake + (crash ? 0 : push * 0.12), kick = !crash || this.#still ? 0 : 26 * Math.exp(-since * 5) * Math.cos(since * 14) + (since > BREAKS ? 46 * Math.exp(-(since - BREAKS) * 3.2) * Math.cos((since - BREAKS) * 13) : 0);
+    const jolt = motion.calm ? 0 : this.#shake + (crash ? 0 : push * 0.12), kick = !crash || motion.calm ? 0 : 26 * Math.exp(-since * 5) * Math.cos(since * 14) + (since > BREAKS ? 46 * Math.exp(-(since - BREAKS) * 3.2) * Math.cos((since - BREAKS) * 13) : 0);
     // Steps back from the crash, until both rocks are in the picture.
     const away = crash ? 1 - 0.3 * Math.min(1, Math.max(0, since - BREAKS) / 3.2) ** 0.7 : 1;
     this.#world.scale.set(this.#scale * away);
@@ -229,7 +229,7 @@ export class Burn implements Scene<BurnLook> {
     const here = seen(run.x, run.x, 0), at = { x: here.x * 0.55 + this.#far.x * 0.45, y: -72 };
     if (this.#breaking === null) {
       const blow = { x: Math.max(-110, Math.min(110, (at.x - this.#far.x) / SIZES.theirs)), y: (at.y - this.#far.y) / SIZES.theirs };
-      this.#breaking = new Breaking(this.#art, this.#app.renderer, rock, blow, run.kept?.breaks === true, this.#still);
+      this.#breaking = new Breaking(this.#art, this.#app.renderer, rock, blow, run.kept?.breaks === true);
       this.#far.addChild(this.#breaking.skin);
       this.#world.addChild(this.#breaking.front);
     }

@@ -1,7 +1,8 @@
 import { COMMAND_CELL, type Point, type Site } from './board';
 import { BUILD_TICKS, DAY, ORES, type Kind, type Ore } from './content';
 import { CONTRACTS, OPEN_BELT, type ContractDef, type ContractId } from './contracts';
-import type { Rules } from './rules';
+import type { ConditionId, Rules } from './rules';
+import type { CaptainId } from '../story/captains';
 import type { Rival } from '../story/types';
 import type { BarrageState, Warhead } from './barrage';
 import type { BeltState } from './belt';
@@ -108,6 +109,10 @@ export interface Colony {
   /** The tick each hired tank runs dry. */
   tanks: { air: number; water: number };
   alert: boolean;
+  /** The tick until which people pay half their rent, over a red alert. */
+  crossUntil: number;
+  /** Ticks each seam has been dug while mines dig double, under its cell. It runs dry in the end. */
+  worn: Partial<Record<number, number>>;
   /** The ship every turret should shoot first. */
   focus: number | null;
   ships: Ship[];
@@ -134,7 +139,11 @@ export interface GameState extends Slices {
   readonly mode: 'contract' | 'quick';
   readonly contract: ContractId;
   readonly seed: number;
-  readonly rules: Rules;
+  /** Who the captain is and what the sky is like, for the picture and for whoever calls. What they change is in `rules`. */
+  readonly captain: CaptainId | null;
+  readonly condition: ConditionId | null;
+  /** Only the open belt changes them while a game goes on. */
+  rules: Rules;
   rng: number;
   tick: number;
   nextId: number;
@@ -159,7 +168,7 @@ export const each = <T>(make: () => T): Record<Ore, T> =>
 export function newColony(rock: number, owner: Owner, site: Site, people: number, command: number): Colony {
   return {
     rock, owner, site, people, stores: each(() => 0), buildings: [newBuilding(command, 'command', COMMAND_CELL, BUILD_TICKS)],
-    short: 0, tanks: { air: 0, water: 0 }, alert: false, focus: null, ships: [], shots: [], missiles: [],
+    short: 0, tanks: { air: 0, water: 0 }, alert: false, crossUntil: 0, worn: {}, focus: null, ships: [], shots: [], missiles: [],
   };
 }
 

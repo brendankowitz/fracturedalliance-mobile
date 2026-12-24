@@ -5,6 +5,7 @@ import { BUILD_TICKS, DAY, HAULER, type Kind } from '@game/content';
 import { flightPlan, missesUs, MISSES, lieBeside } from '@game/move';
 import { newGame } from '@game/newGame';
 import { planRaid } from '@game/raid';
+import { BLUEPRINT_IDS, CAPTAIN_IDS, CONDITION_IDS, PLAIN, type Setup } from '@game/rules';
 import { newBuilding, underAttack, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import type { GameEvent } from '@game/systems';
@@ -12,10 +13,10 @@ import { hauler } from '@game/trade';
 import { BALANCED, play } from './player';
 
 /** Contract 6 with engines that run and ember to burn, before the first hauler. */
-function engined(engines: number, ember = 60, seed = 4): GameState {
-  const state = newGame('6', seed), [anvil] = state.rocks;
+function engined(engines: number, ember = 60, seed = 4, setup: Partial<Setup> = {}): GameState {
+  const state = newGame('6', seed, { ...PLAIN, ...setup }), [anvil] = state.rocks;
   for (const cell of ENGINE_CELLS.slice(0, engines)) { anvil.buildings.push({ ...newBuilding(state.nextId, 'engine', cell, BUILD_TICKS), on: true }); state.nextId += 1; }
-  for (let n = 0; n < 3; n += 1) { const cell = anvil.site.seams.findIndex((seam, at) => seam === null && !anvil.site.craters.includes(at) && !anvil.buildings.some((b) => b.cell === at)); anvil.buildings.push({ ...newBuilding(state.nextId, 'solar', cell, BUILD_TICKS), on: true }); state.nextId += 1; }
+  for (let n = 0; n < 5; n += 1) { const cell = anvil.site.seams.findIndex((seam, at) => seam === null && !anvil.site.craters.includes(at) && !anvil.buildings.some((b) => b.cell === at)); anvil.buildings.push({ ...newBuilding(state.nextId, 'solar', cell, BUILD_TICKS), on: true }); state.nextId += 1; }
   anvil.stores.ember = ember;
   return state;
 }
@@ -46,9 +47,7 @@ describe('flying Anvil across the map', () => {
     const daysOf = (state: GameState): number => flightPlan(state, { x: 0, y: 0 }, farRock(state)).days;
     expect(daysOf(engined(3))).toBeLessThan(daysOf(engined(2)));
     expect(daysOf(engined(2))).toBeLessThan(daysOf(engined(1)));
-    const racer = engined(2);
-    Object.assign(racer, { rules: { ...racer.rules, engineSpeed: 1.25 } });
-    expect(daysOf(racer)).toBeLessThan(daysOf(engined(2)));
+    expect(daysOf(engined(2, 60, 4, { captain: 'racer' }))).toBeLessThan(daysOf(engined(2)));
   });
   it('stops where it is when the ember runs out, and said so', () => {
     const state = engined(2, 7), to = farRock(state), plan = flightPlan(state, { x: 0, y: 0 }, to);
@@ -61,9 +60,12 @@ describe('flying Anvil across the map', () => {
     expect(flightPlan(engined(2, 1), { x: 0, y: 0 }, to).trouble).toMatch(/ember/);
   });
   it('burns nothing in one cold engine', () => {
-    const state = engined(1, 0), to = farRock(state);
-    Object.assign(state, { rules: { ...state.rules, freeEngine: true } });
-    expect(flightPlan(state, { x: 0, y: 0 }, to)).toMatchObject({ trouble: null, ember: 0 });
+    const state = engined(1, 0, 4, { blueprints: ['cold'] }), to = farRock(state), plan = flightPlan(state, { x: 0, y: 0 }, to);
+    expect(plan).toMatchObject({ trouble: null, ember: 0, lasts: plan.days });
+    apply(state, { type: 'fly', x: 0, y: 0, beside: to });
+    expect(run(state, 60, ({ type }) => type === 'arrived there').at(-1)).toMatchObject({ type: 'arrived there' });
+    const two = engined(2, 60, 4, { blueprints: ['cold'] }), both = flightPlan(two, { x: 0, y: 0 }, farRock(two));
+    expect(both.ember).toBe(both.days);
   });
   it('lets no hauler land while it burns, and is found again when it lies still', () => {
     const state = engined(1), to = farRock(state);
@@ -149,9 +151,10 @@ describe('a flight on which every engine stops', () => {
 
 describe('what the card promises', () => {
   const seeds = Array.from({ length: 120 }, (_, n) => n);
+  const setups: readonly Partial<Setup>[] = [{}, ...CAPTAIN_IDS.map((captain) => ({ captain })), ...BLUEPRINT_IDS.map((id) => ({ blueprints: [id] })), ...CONDITION_IDS.map((condition) => ({ condition }))];
   /** Some flight, that begins at some tick of some day, with some ember and perhaps with a raid on its way. */
   const some = (seed: number): { state: GameState; to: Point; beside: number | null } => {
-    const state = engined(1 + (seed % 3), 2 + ((seed * 7) % 40), seed), rocks = state.belt.map.filter(({ id }) => id !== 0), rock = rocks[(seed * 5) % rocks.length];
+    const state = engined(1 + (seed % 3), 2 + ((seed * 7) % 40), seed, setups[seed % setups.length]), rocks = state.belt.map.filter(({ id }) => id !== 0), rock = rocks[(seed * 5) % rocks.length];
     // Nobody settles, shoots or digs meanwhile, so that only the flight counts.
     state.belt.seeker = null;
     state.belt.mines = [];
@@ -159,7 +162,7 @@ describe('what the card promises', () => {
     if (seed % 2 === 0) { planRaid(state, { who: 'grund', rock: 0, ships: 2 }, []); for (let n = 0; n <= seed; n += 1) step(state); }
     return { state, to: { x: 10 + ((seed * 31) % 80), y: 10 + ((seed * 53) % 120) }, beside: seed % 5 === 0 ? null : rock?.id ?? 1 };
   };
-  it('is what happens, to the day, the crate and the raid, on every kind of belt', () => {
+  it('is what happens, to the day, the crate and the raid, on every kind of belt, with every captain and blueprint and under every sky', () => {
     const shapes = new Set<string | null>();
     let short = 0, missed = 0, found = 0;
     for (const seed of seeds) {
@@ -186,7 +189,8 @@ describe('what the card promises', () => {
       expect(Math.ceil(over / DAY), `seed ${seed}`).toBe(Math.min(plan.days, plan.lasts));
       expect(events.some(({ type }) => type === 'ranDry'), `seed ${seed}`).toBe(plan.lasts < plan.days);
       expect(before - state.rocks[0].stores.ember, `seed ${seed}`).toBe((plan.ember / plan.days) * plan.lasts);
-      expect(raided, `seed ${seed}`).toBe(plan.found);
+      // Under some skies a raid is seen late, and nobody can promise anything about one that is not in sight yet.
+      if (plan.found !== null) expect(raided, `seed ${seed}`).toBe(plan.found);
       expect(plan.missed, `seed ${seed}`).toBe(haulers);
       shapes.add(state.belt.shape);
       short += Number(plan.lasts < plan.days); missed += Number(raided === false); found += Number(raided === true);

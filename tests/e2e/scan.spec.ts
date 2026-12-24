@@ -5,8 +5,8 @@ import type { GameState } from '../../src/game/state';
 import { FINDS } from '../../src/story/finds';
 import { apply, step } from '../../src/game/step';
 import { newProfile } from '../../src/progress/profile';
-import { between, touching, type Finger } from './fingers';
 import { boxFor, boxOver, onMap } from '../../src/render/mapLayout';
+import { touching, type Finger } from './touching';
 
 const HEARD = ['3a-hello', '3a-scout', '3a-wave', '3a-found', '3a-settled', '3a-offer', '3a-late'];
 
@@ -114,6 +114,8 @@ test('shows the longest finds whole on a small phone', async ({ browser }) => {
     await context.close();
   }
 });
+
+const between = (a: { x: number; y: number }, b: { x: number; y: number }, part: number): { x: number; y: number } => ({ x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part });
 
 for (const [pace, wait] of [['quick', 0], ['slow', 70]] as const) test(`a ${pace} pull with a finger sends something from the rock in hand too`, async ({ page }) => {
   const state = newGame('3a', 6), dark = [...state.belt.map].filter(({ seen }) => !seen).sort((a, b) => b.y - a.y)[0]?.id ?? 0;

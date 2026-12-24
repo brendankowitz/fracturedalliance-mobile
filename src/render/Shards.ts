@@ -2,6 +2,7 @@
 import { Container, Graphics, Rectangle, Sprite, Texture, type Renderer } from 'pixi.js';
 import type { Point } from '@game/board';
 import { place, type Art } from './art';
+import { motion } from './motion';
 
 /** What a rock's picture may fill, buildings and all, about the middle of its board. */
 export const FRAME = { x: -260, y: -250, wide: 520, high: 620 } as const;
@@ -72,17 +73,15 @@ export class Shards {
   readonly #art: Art;
   readonly #renderer: Renderer;
   readonly #rock: Texture;
-  readonly #still: boolean;
   readonly #core: readonly Sprite[];
   readonly #pieces: readonly { readonly view: Container; readonly ground: Sprite; readonly edge: Sprite }[];
   #age = 0;
   #apart = 1;
 
-  constructor(art: Art, renderer: Renderer, rock: Texture, still: boolean) {
+  constructor(art: Art, renderer: Renderer, rock: Texture) {
     this.#art = art;
     this.#renderer = renderer;
     this.#rock = rock;
-    this.#still = still;
     // Its inside glows between the pieces, most in the middle. Further out there is only space between them.
     this.#core = [[430, 0xff3a08], [230, 0xffa040]].map(([wide = 0, tint = 0]) => {
       const sprite = new Sprite(art.glow);
@@ -132,7 +131,7 @@ export class Shards {
 
   /** `apart` is 0 while it still holds together, and 1 at rest. `heat` is how bright it glows, and 1 is what stays. */
   pose(apart: number, dt: number, heat = 1): void {
-    this.#age += this.#still ? 0 : dt;
+    this.#age += motion.calm ? 0 : dt;
     this.#apart = apart;
     const ember = 0.8 + 0.14 * Math.sin(this.#age * 1.7);
     this.#core.forEach((core, n) => { core.alpha = Math.min(1, heat * ember * (n === 0 ? 0.9 : 0.45)); core.visible = apart > 0 && heat > 0; });
