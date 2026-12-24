@@ -57,6 +57,21 @@ the odd thing that somebody left behind.
 
 And every contract turns up a **plate**: a few seconds from the last night of the planet this belt used to be.
 
+## Playing it again
+
+Every charter begins with a choice of three captains, each with a gift and a flaw. After each contract you keep a
+blueprint that bends a rule. The sky, the rocks and the truth about the last night are dealt afresh.
+
+**The open belt** is a round of about twelve minutes. Every hauler asks for more than the one before, and three that
+leave short end it. A belt code of three words gives a friend the same belt, and everyone gets the same belt of the day.
+
+<div align="center">
+<img src="docs/screenshots/captain.jpg" width="24%" alt="Choosing a captain: a portrait, a gift and a flaw" />
+<img src="docs/screenshots/lobby.jpg" width="24%" alt="The open belt before a round: its code, its shape, its captain and its sky" />
+<img src="docs/screenshots/round.jpg" width="24%" alt="Late in a round: a crowded rock, and a hauler that wants a great many crates" />
+<img src="docs/screenshots/postcard.jpg" width="24%" alt="The end of a round: a picture of the colony with the score and the belt code, to share" />
+</div>
+
 ## How far along it is
 
 | | |
@@ -64,7 +79,7 @@ And every contract turns up a **plate**: a few seconds from the last night of th
 | **1. First rock** | Playable. Fly the rock in, build a colony and ship 240 crates |
 | **2. Company** | Playable. The same, with three raids on the way |
 | **3. Unclaimed** | Playable. A map, a second rock, and 20 crates of nightglass to bring home |
-| **Open belt** | In the works. A quick game with a belt of the day |
+| **Open belt** | Playable, once you have won contract 2. A quick game with a belt of the day |
 | **Contracts 4 to 7** | In the works. Rivals to talk to, fleets, missiles, ramming, and who broke the world |
 
 The whole design is in [`docs/functional-design.md`](docs/functional-design.md).
