@@ -3,7 +3,7 @@ import { Container, Graphics, Sprite, type Application } from 'pixi.js';
 import { FLAT, TAU, ground, type Point } from '@game/board';
 import { TICKS_PER_SECOND } from '@game/content';
 import { inPicture } from '@game/raid';
-import { ABOVE, CRASH_TICKS, SIZES, seen, type Run, type Seen, type Threat } from '@game/ram';
+import { ABOVE, CRASH_TICKS, SIZES, WAY, canVeer, secondsLeft, seen, type Run, type Seen, type Threat } from '@game/ram';
 import { colonyAt, type Building, type Colony, type GameState } from '@game/state';
 import type { GameEvent } from '@game/systems';
 import type { Art } from './art';
@@ -21,7 +21,15 @@ export type BurnLook = null;
 const WIDE = 390;
 /** What must stay in sight above the middle of Anvil, and below it. A short screen shows less of the flames, but always their rock. */
 const OVERHEAD = 385, BELOW = 240, LEAST = 0.74;
+/** How high on the screen they touch, and how many seconds before that it is settled where. */
+const TOUCH = -72, SETTLED = 0.6;
 interface Flying { readonly turned: Turned; x: number; y: number }
+
+/** Where they touch, in the picture of their rock, when Anvil is this far to one side. */
+function touching(x: number): Point {
+  const theirs = seen(x, 0, 0, ABOVE);
+  return { x: (0.55 * (seen(x, x, 0).x - theirs.x)) / SIZES.theirs, y: (TOUCH - theirs.y) / SIZES.theirs };
+}
 
 export class Burn implements Scene<BurnLook> {
   readonly #app: Application;
@@ -163,7 +171,7 @@ export class Burn implements Scene<BurnLook> {
     if (push > 0 && Math.random() < dt * 16 * push) this.#leave({ x: x + (Math.random() - 0.5) * 170 * SIZES.ours, y: 300 * SIZES.ours }, 'smoke', 26, 1.5, 1.2, 30, 0x9a7a6a);
     this.#rounds.clear();
     this.#marks.clear();
-    if (target !== undefined && this.#theirs !== null) { this.#loom(run, target, this.#theirs, part, since, dt); if (crash) this.#crash(run, this.#theirs, since, flow); }
+    if (target !== undefined && this.#theirs !== null) { this.#loom(run, target, this.#theirs, part, since, dt); if (crash) this.#crash(run, this.#theirs, since, flow); else if (run.phase === 'flying' && !canVeer(run)) this.#brace(run, this.#theirs); }
     this.#threats(run, target, part, flow);
     this.#trace(dt);
     this.#trail(flow);
@@ -225,15 +233,20 @@ export class Burn implements Scene<BurnLook> {
     // Before the blow has gone through it, its new craters are not there yet.
     return { ...colony, buildings: [...colony.buildings, ...still], site: since < BREAKS ? { ...colony.site, craters: this.#holes.get(colony.rock) ?? colony.site.craters } : colony.site };
   }
+  /** Once nothing can stop it any more, the pictures of the crash are made ahead, one a frame. */
+  #brace(run: Run, rock: RockPicture): void {
+    const breaking = this.#breaking ??= new Breaking(this.#art, this.#app.renderer, rock), left = secondsLeft(run), most = WAY.slide * left;
+    if (left < SETTLED) breaking.aim(touching(run.x + Math.max(-most, Math.min(most, (run.aim - run.x) * (1 - Math.exp(-WAY.turn * left))))));
+    breaking.prepare();
+  }
   #crash(run: Run, rock: RockPicture, since: number, flow: number): void {
-    const here = seen(run.x, run.x, 0), at = { x: here.x * 0.55 + this.#far.x * 0.45, y: -72 };
-    if (this.#breaking === null) {
-      const blow = { x: Math.max(-110, Math.min(110, (at.x - this.#far.x) / SIZES.theirs)), y: (at.y - this.#far.y) / SIZES.theirs };
-      this.#breaking = new Breaking(this.#art, this.#app.renderer, rock, blow, run.kept?.breaks === true);
-      this.#far.addChild(this.#breaking.skin);
-      this.#world.addChild(this.#breaking.front);
+    const breaking = this.#breaking ??= new Breaking(this.#art, this.#app.renderer, rock), blow = breaking.aim(touching(run.x));
+    if (!breaking.met) {
+      breaking.meet(run.kept?.breaks === true);
+      this.#far.addChild(breaking.skin);
+      this.#world.addChild(breaking.front);
     }
-    this.#breaking.draw(since, flow, at, this.#effects);
+    breaking.draw(since, flow, { x: this.#far.x + blow.x * SIZES.theirs, y: TOUCH }, this.#effects);
   }
 
   #threats(run: Run, target: Colony | undefined, part: number, dt: number): void {
@@ -288,7 +301,6 @@ export class Burn implements Scene<BurnLook> {
 
   destroy(): void {
     this.#breaking?.destroy();
-    this.#theirs?.shards?.destroy();
     for (const view of [this.#sky, this.#world]) { this.#app.stage.removeChild(view); view.destroy({ children: true }); }
   }
 }

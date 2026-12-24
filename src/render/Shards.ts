@@ -75,9 +75,15 @@ export class Shards {
   readonly #rock: Texture;
   readonly #core: readonly Sprite[];
   readonly #pieces: readonly { readonly view: Container; readonly ground: Sprite; readonly edge: Sprite }[];
+  #light: Texture | null = null;
+  #holes: { readonly texture: Texture; readonly at: readonly Point[] } = { texture: Texture.EMPTY, at: [] };
+  /** The pieces whose ground, and whose glowing edge, has yet to be cut. */
+  #grounds = SHARDS.map((_, n) => n);
+  #edges = SHARDS.map((_, n) => n);
   #age = 0;
   #apart = 1;
 
+  /** All of its pictures are still to be made, one with each `prepare`. */
   constructor(art: Art, renderer: Renderer, rock: Texture) {
     this.#art = art;
     this.#renderer = renderer;
@@ -94,38 +100,52 @@ export class Shards {
       return sprite;
     });
     this.view.addChild(...this.#core);
-    const light = crackLight(renderer, rock, CRACKS.map((way) => ({ way, wide: 3 }))), glow = new Sprite(light);
-    glow.position.set(FRAME.x, FRAME.y);
-    this.#pieces = SHARDS.map(({ shape, middle }) => {
-      const view = new Container(), ground = this.#cut(shape, []), edge = cutOut(renderer, glow, shape);
+    this.#pieces = SHARDS.map(({ middle }) => {
+      const view = new Container(), ground = new Sprite(Texture.EMPTY), edge = new Sprite(Texture.EMPTY);
       edge.blendMode = 'add';
       view.pivot.set(middle.x, middle.y);
       view.addChild(ground, edge);
       this.view.addChild(view);
       return { view, ground, edge };
     });
-    glow.destroy();
-    light.destroy(true);
     this.pose(1, 0);
   }
 
-  #cut(shape: readonly Point[], holes: readonly Sprite[]): Sprite {
-    const whole = new Container();
-    whole.addChild(place(new Sprite(this.#rock), 'home'), ...holes);
-    const piece = cutOut(this.#renderer, whole, shape);
+  /** Makes one of the pictures that are still missing or out of date. Each takes a moment, so whoever has time makes one a frame. Returns whether there was one to make. */
+  prepare(): boolean {
+    if (this.#light === null) { this.#light = crackLight(this.#renderer, this.#rock, CRACKS.map((way) => ({ way, wide: 3 }))); return true; }
+    const n = this.#grounds.shift(), k = n ?? this.#edges.shift(), shape = SHARDS[k ?? -1]?.shape, piece = this.#pieces[k ?? -1];
+    if (shape === undefined || piece === undefined) return false;
+    const sprite = n === undefined ? piece.edge : piece.ground, old = sprite.texture, whole = new Container();
+    if (n === undefined) { const glow = new Sprite(this.#light); glow.position.set(FRAME.x, FRAME.y); whole.addChild(glow); } else whole.addChild(place(new Sprite(this.#rock), 'home'), ...this.#craters());
+    const cut = cutOut(this.#renderer, whole, shape);
+    sprite.texture = cut.texture;
+    sprite.position.copyFrom(cut.position);
     whole.destroy({ children: true });
-    return piece;
+    cut.destroy();
+    old.destroy(true);
+    return true;
+  }
+  /** Makes them all at once, for a rock that was broken before we came to look. */
+  finish(): this {
+    while (this.prepare());
+    this.#light?.destroy(true);
+    this.#light = Texture.EMPTY;
+    return this;
+  }
+  /** Light along all the cracks, on a rock that has yet to come apart in them. */
+  get light(): Texture { return this.#light ?? Texture.EMPTY; }
+
+  #craters(): Sprite[] {
+    const { texture, at } = this.#holes;
+    return at.map(({ x, y }) => { const hole = place(new Sprite(texture), 'crater-new'); hole.position.set(x, y); return hole; });
   }
   /** Craters, which the cracks go through like everything else. */
-  dig(holes: readonly Point[]): void {
+  dig(at: readonly Point[]): void {
     this.#art.later('crater-new').then((texture) => {
       if (this.view.destroyed) return;
-      this.#pieces.forEach(({ ground }, n) => {
-        const piece = this.#cut(SHARDS[n]?.shape ?? [], holes.map(({ x, y }) => { const hole = place(new Sprite(texture), 'crater-new'); hole.position.set(x, y); return hole; })), old = ground.texture;
-        ground.texture = piece.texture;
-        piece.destroy();
-        old.destroy(true);
-      });
+      this.#holes = { texture, at };
+      this.#grounds = SHARDS.map((_, n) => n);
     }, () => undefined);
   }
 
@@ -153,6 +173,7 @@ export class Shards {
   /** The pictures that were made for it go with it. */
   destroy(): void {
     for (const { ground, edge } of this.#pieces) for (const { texture } of [ground, edge]) texture.destroy(true);
+    this.#light?.destroy(true);
     this.view.destroy({ children: true });
   }
 }

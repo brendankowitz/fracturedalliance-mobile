@@ -45,11 +45,18 @@ export class RockPicture {
     });
   }
 
+  /** The pieces it would come apart in, for whoever makes their pictures ahead of time. */
+  split(renderer: Renderer): Shards {
+    const shards = new Shards(this.#art, renderer, this.#ground.texture);
+    this.#dug = this.#holes.size;
+    if (this.#dug > 0) shards.dig([...this.#holes.values()].map(({ x, y }) => ({ x, y })));
+    return shards;
+  }
   /** Takes it apart. It looks the same until its pieces are told to go. */
-  shatter(renderer: Renderer): void {
-    this.shards = new Shards(this.#art, renderer, this.#ground.texture);
-    this.shards.pose(0, 0, 0);
-    this.view.addChildAt(this.shards.view, 0);
+  shatter(shards: Shards): void {
+    this.shards = shards;
+    shards.pose(0, 0, 0);
+    this.view.addChildAt(shards.view, 0);
     this.#ground.visible = false;
     for (const hole of this.#holes.values()) hole.destroy();
     this.#holes.clear();
@@ -98,6 +105,7 @@ export class RockPicture {
       this.#later(hole, 'crater-new');
       this.#holes.set(cell, hole);
     }
+    shards?.prepare();
     const put = (view: Container, at: Point): Point => {
       if (shards === null) return at;
       const p = shards.carry(at);

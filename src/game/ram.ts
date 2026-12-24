@@ -90,8 +90,8 @@ export type RamEvent =
   | { readonly type: 'ramMissed'; readonly at: Point }
   | { readonly type: 'engineBroke'; readonly rock: number; readonly cell: number };
 
-/** The way there: its length, how far Anvil can go to each side, and how fast. */
-export const WAY = { long: 1800, side: 180, slide: 215 } as const;
+/** The way there: its length, how far Anvil can go to each side, how fast, and how quickly it answers. */
+export const WAY = { long: 1800, side: 180, slide: 215, turn: 3.2 } as const;
 /** How the way is seen: from behind Anvil and above it, with everything drawn smaller the further ahead it is. */
 const FOCUS = 260, HORIZON = 330;
 /** How big the two rocks are drawn, as a share of the usual board, when they are here. */
@@ -390,7 +390,7 @@ export function stepRun(state: GameState, run: Run, events: GameEvent[]): void {
   run.since += 1;
   if (target === undefined || (run.phase === 'veered' && run.since >= VEER_TICKS)) { endRun(state, run, events); return; }
   if (run.phase === 'crash') return;
-  run.x += Math.max(-WAY.slide, Math.min(WAY.slide, (run.aim - run.x) * 3.2)) * PER_TICK;
+  run.x += Math.max(-WAY.slide, Math.min(WAY.slide, (run.aim - run.x) * WAY.turn)) * PER_TICK;
   if (run.phase === 'veered') return;
   burnEngines(state, run, events);
   run.far -= run.speed * PER_TICK;

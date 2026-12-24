@@ -212,6 +212,7 @@ export class Board implements Scene<Look> {
     if (colony === undefined) return;
     this.#time += dt;
     this.#layRock(state, colony);
+    this.#shards?.prepare();
     this.#shards?.pose(1, dt);
     this.#layTiles(state, colony, look);
     this.#stand(state, colony, dt);
@@ -253,7 +254,7 @@ export class Board implements Scene<Look> {
     this.#rock.visible = !broken;
     if (broken) this.#art.later(look).then((texture) => {
       if (this.#laid !== laid || this.#world.destroyed) return;
-      this.#shards = new Shards(this.#art, this.#app.renderer, texture);
+      this.#shards = new Shards(this.#art, this.#app.renderer, texture).finish();
       this.#shards.dig(holes.map((cell) => inPicture(ground(cell))));
       this.#world.addChildAt(this.#shards.view, 0);
     }, () => undefined);

@@ -5,7 +5,7 @@ import { slice, type Art } from './art';
 import type { Effects } from './Effects';
 import { motion } from './motion';
 import type { RockPicture } from './Rock';
-import { CRACKS, FRAME, crackLight, cutOut, frame, ragged } from './Shards';
+import { CRACKS, FRAME, SHARDS, crackLight, cutOut, frame, ragged, type Shards } from './Shards';
 
 /** Seconds after they touch: when it breaks, when the dust is thickest, and when it is nearly gone. */
 export const BREAKS = 1.05;
@@ -26,79 +26,111 @@ export class Breaking {
   readonly front = new Container();
   readonly skin = new Container();
   readonly #art: Art;
+  readonly #renderer: Renderer;
   readonly #rock: RockPicture;
-  readonly #blow: Point;
-  readonly #breaks: boolean;
+  readonly #shards: Shards;
   readonly #light: Sprite;
-  readonly #cracks = new Sprite();
+  readonly #plates = new Container();
+  /** The cracks that it comes apart in, and the small ones round the blow. */
+  readonly #cracks = new Container();
+  readonly #long = new Sprite();
+  readonly #small = new Sprite();
   readonly #reveal = new Graphics();
   readonly #textures: Texture[] = [];
   readonly #flakes: Flake[] = [];
   readonly #fires = new Map<number, Sprite>();
   readonly #chips: Chip[] = [];
   readonly #dust: Dust[] = [];
+  readonly #clouds: Texture[] = [];
+  /** The pictures that are still to be made. Those of its `pieces` are no use on a rock that holds. */
+  #todo: { readonly make: () => void; readonly pieces: boolean }[];
+  #blow: Point | null = null;
+  #breaks = false;
   #flames: readonly Texture[] = [];
   #age = 0;
   #booms = 0;
 
-  /** `blow` is where they touch, in the picture of their rock. */
-  constructor(art: Art, renderer: Renderer, rock: RockPicture, blow: Point, breaks: boolean) {
+  constructor(art: Art, renderer: Renderer, rock: RockPicture) {
     this.#art = art;
+    this.#renderer = renderer;
     this.#rock = rock;
-    this.#blow = blow;
-    this.#breaks = breaks;
+    this.#shards = rock.split(renderer);
     this.#light = new Sprite(art.glow);
     this.#light.anchor.set(0.5);
     this.#light.blendMode = 'add';
-    if (breaks) this.#flake(renderer);
-    this.#crack(renderer);
-    this.#scatter(renderer);
-    this.front.addChild(this.#light);
-    if (breaks) rock.shatter(renderer);
+    for (const sprite of [this.#long, this.#small]) { sprite.position.set(FRAME.x, FRAME.y); sprite.blendMode = 'add'; }
+    this.#cracks.addChild(this.#long, this.#small);
+    this.#cracks.mask = this.#reveal;
+    this.skin.addChild(this.#plates, this.#cracks, this.#reveal);
+    const piece = { make: (): void => { this.#shards.prepare(); }, pieces: true };
+    this.#todo = [
+      { make: () => { this.#shards.prepare(); this.#long.texture = this.#shards.light; }, pieces: false },
+      ...Array.from({ length: CLOUDS.kinds }, (_, kind) => ({ make: (): void => { this.#cloud(kind); }, pieces: false })),
+      ...SHARDS.flatMap(() => [piece, piece]),
+    ];
     art.later('fire').then((sheet) => { this.#flames = slice(sheet, 8, 1); }, () => undefined);
   }
 
-  /** Light runs along the cracks that it will come apart in, and in small ones round the blow. */
-  #crack(renderer: Renderer): void {
-    const { x, y } = this.#blow, small = Array.from({ length: 7 }, (_, n) => {
+  /** Makes one of the pictures. Each takes a moment, and all of them at once would stop the game in its best second. */
+  prepare(): boolean {
+    const next = this.#todo.shift();
+    next?.make();
+    return next !== undefined;
+  }
+  /** Settles where they touch, in the picture of their rock. What is cut round that place can be made from now on, and it stays there. */
+  aim(blow: Point): Point {
+    if (this.#blow !== null) return this.#blow;
+    this.#blow = blow;
+    let whole = Texture.EMPTY;
+    this.#todo.unshift({ make: () => { this.#crack(blow); }, pieces: false });
+    this.#todo.push({ make: () => { whole = this.#keep(this.#renderer.generateTexture({ target: this.#rock.view, frame: frame(), resolution: 2 })); }, pieces: true });
+    for (let k = 0; k < FLAKES; k += 1) this.#todo.push({ make: () => { this.#flake(whole, blow, k); }, pieces: true });
+    return blow;
+  }
+  /** They touch. The cracks have to be there now, and the rest before it breaks. */
+  meet(breaks: boolean): void {
+    this.#breaks = breaks;
+    if (!breaks) this.#todo = this.#todo.filter(({ pieces }) => !pieces);
+    while ((this.#long.texture === Texture.EMPTY || this.#small.texture === Texture.EMPTY) && this.prepare());
+    this.#scatter();
+    this.front.addChild(this.#light);
+  }
+  /** Whether they have touched. */
+  get met(): boolean { return this.#light.parent !== null; }
+  #keep(texture: Texture): Texture { this.#textures.push(texture); return texture; }
+
+  /** Small cracks round the blow, and one to the middle of the rock. */
+  #crack(blow: Point): void {
+    const { x, y } = blow, small = Array.from({ length: 7 }, (_, n) => {
       const turn = -Math.PI * (0.04 + n * 0.153), far = 95 + 60 * Math.abs(Math.sin(n * 4.1)), end = { x: x + Math.cos(turn) * far, y: y + Math.sin(turn) * far };
-      return { way: [...ragged(this.#blow, end, 71 + n * 13), end], wide: 1.8 };
+      return { way: [...ragged(blow, end, 71 + n * 13), end], wide: 1.8 };
     });
-    const heart = CRACKS[0]?.[0] ?? this.#blow;
-    this.#cracks.texture = crackLight(renderer, this.#rock.ground, [...CRACKS.map((way) => ({ way, wide: 3.4 })), { way: [...ragged(this.#blow, heart, 9), heart], wide: 3.4 }, ...small]);
-    this.#textures.push(this.#cracks.texture);
-    this.#cracks.position.set(FRAME.x, FRAME.y);
-    this.#cracks.blendMode = 'add';
-    this.#cracks.mask = this.#reveal;
-    this.skin.addChild(this.#cracks, this.#reveal);
+    const heart = CRACKS[0]?.[0] ?? blow;
+    this.#small.texture = this.#keep(crackLight(this.#renderer, this.#rock.ground, [{ way: [...ragged(blow, heart, 9), heart], wide: 3 }, ...small]));
   }
 
-  /** Cuts the ground round the blow into small plates, which fly off for good. */
-  #flake(renderer: Renderer): void {
-    const texture = renderer.generateTexture({ target: this.#rock.view, frame: frame(), resolution: 2 }), { x: cx, y: cy } = this.#blow;
-    const corner = (k: number): Point => {
-      const n = (k + FLAKES) % FLAKES, turn = (n + 0.3 * Math.sin(n * 5.3)) * (TAU / FLAKES), far = 74 * (1 + 0.3 * Math.sin(n * 3.7));
+  /** Cuts one of the small plates out of the ground round the blow, which fly off for good. */
+  #flake(texture: Texture, blow: Point, k: number): void {
+    const { x: cx, y: cy } = blow, corner = (at: number): Point => {
+      const n = (at + FLAKES) % FLAKES, turn = (n + 0.3 * Math.sin(n * 5.3)) * (TAU / FLAKES), far = 74 * (1 + 0.3 * Math.sin(n * 3.7));
       return { x: cx + Math.cos(turn) * far, y: cy + Math.sin(turn) * far * 0.9 };
     };
-    for (let k = 0; k < FLAKES; k += 1) {
-      const a = corner(k), b = corner(k + 1), side = (end: Point, n: number): Point[] => ragged(this.#blow, end, 11 + ((n + FLAKES) % FLAKES) * 7);
-      const shape = [...side(a, k), ...ragged(a, b, 501 + k * 13), b, ...side(b, k + 1).slice(1).reverse()], middle = { x: (cx + a.x + b.x) / 3, y: (cy + a.y + b.y) / 3 };
-      const view = new Container(), whole = new Sprite(texture);
-      whole.position.set(FRAME.x, FRAME.y);
-      const plate = cutOut(renderer, whole, shape);
-      whole.destroy();
-      this.#textures.push(plate.texture);
-      view.pivot.set(middle.x, middle.y);
-      view.addChild(plate);
-      const dx = middle.x - cx, dy = middle.y - cy, far = Math.max(1, Math.sqrt(dx * dx + dy * dy));
-      this.#flakes.push({ view, out: { x: dx / far, y: dy / far - 0.35 }, spin: (dx / far) * 1.1 + 0.3 * Math.sin(dx) });
-      this.skin.addChild(view);
-    }
-    texture.destroy(true);
+    const a = corner(k), b = corner(k + 1), side = (end: Point, n: number): Point[] => ragged(blow, end, 11 + ((n + FLAKES) % FLAKES) * 7);
+    const shape = [...side(a, k), ...ragged(a, b, 501 + k * 13), b, ...side(b, k + 1).slice(1).reverse()], middle = { x: (cx + a.x + b.x) / 3, y: (cy + a.y + b.y) / 3 };
+    const view = new Container(), whole = new Sprite(texture);
+    whole.position.set(FRAME.x, FRAME.y);
+    const plate = cutOut(this.#renderer, whole, shape);
+    whole.destroy();
+    this.#keep(plate.texture);
+    view.pivot.set(middle.x, middle.y);
+    view.addChild(plate);
+    const dx = middle.x - cx, dy = middle.y - cy, far = Math.max(1, Math.sqrt(dx * dx + dy * dy));
+    this.#flakes.push({ view, out: { x: dx / far, y: dy / far - 0.35 }, spin: (dx / far) * 1.1 + 0.3 * Math.sin(dx) });
+    this.#plates.addChild(view);
   }
 
   /** Stones and dust. What was hit goes on the way it was pushed, in fans, and only a little comes back. */
-  #scatter(renderer: Renderer): void {
+  #scatter(): void {
     const fans = [-2.75, -2.05, -1.5, -0.95, -0.35], kinds = ['pebble-wild', 'pebble-wild', 'boom'] as const;
     for (let n = 0; n < (this.#breaks ? 64 : 36); n += 1) {
       const turn = (fans[n % fans.length] ?? 0) + (Math.random() - 0.5) * 0.3 + (n % 13 === 0 ? Math.PI : 0), pace = 90 + 430 * Math.random() ** 1.6, hot = kinds[n % 3] === 'boom', sprite = new Sprite(hot ? this.#art.glow : this.#art.still('pebble-wild'));
@@ -108,9 +140,8 @@ export class Breaking {
       this.front.addChild(sprite);
       this.#chips.push({ sprite, way: { x: Math.cos(turn) * pace, y: Math.sin(turn) * pace * 0.8 }, size: hot ? 9 + Math.random() * 8 : 7 + 34 * Math.random() ** 2.5, spin: (Math.random() - 0.5) * 3, hot });
     }
-    const clouds = Array.from({ length: CLOUDS.kinds }, () => this.#cloud(renderer));
     for (let n = 0; n < CLOUDS.many; n += 1) {
-      const sprite = new Sprite(clouds[n % clouds.length]), turn = (n * 2.4) % TAU, far = Math.sqrt((n + 0.5) / CLOUDS.many);
+      const sprite = new Sprite(this.#clouds[n % CLOUDS.kinds]), turn = (n * 2.4) % TAU, far = Math.sqrt((n + 0.5) / CLOUDS.many);
       sprite.anchor.set(0.5);
       sprite.rotation = Math.random() * TAU;
       this.front.addChild(sprite);
@@ -118,7 +149,7 @@ export class Breaking {
     }
   }
   /** A few puffs in one picture. As thick to look at as each of them drawn by itself, and far less to draw. */
-  #cloud(renderer: Renderer): Texture {
+  #cloud(kind: number): void {
     const puffs = new Container();
     for (let n = 0; n < 6; n += 1) {
       const puff = new Sprite(this.#art.still('smoke')), size = 70 + Math.random() * 90, room = 118 - size * 0.55;
@@ -130,17 +161,19 @@ export class Breaking {
       puff.tint = TINTS[Math.floor(Math.random() * TINTS.length)] ?? 0xffffff;
       puffs.addChild(puff);
     }
-    const texture = renderer.generateTexture({ target: puffs, frame: new Rectangle(-120, -120, 240, 240), resolution: 1 });
+    const texture = this.#keep(this.#renderer.generateTexture({ target: puffs, frame: new Rectangle(-120, -120, 240, 240), resolution: 1 }));
     puffs.destroy({ children: true });
-    this.#textures.push(texture);
-    return texture;
+    this.#clouds[kind] = texture;
+    this.#dust.forEach(({ sprite }, n) => { if (n % CLOUDS.kinds === kind) sprite.texture = texture; });
   }
 
   /** `at` is where they touch on the screen. */
   draw(since: number, dt: number, at: Point, effects: Effects): void {
     this.#age += dt;
-    const broken = Math.max(0, since - BREAKS), grown = Math.min(1, since / BREAKS), breaks = this.#breaks;
-    if (broken === 0 || !breaks) this.#reveal.clear().circle(this.#blow.x, this.#blow.y, 30 + 620 * grown ** 1.7).fill(0xffffff);
+    this.prepare();
+    const blow = this.#blow ?? at, broken = Math.max(0, since - BREAKS), grown = Math.min(1, since / BREAKS), breaks = this.#breaks;
+    if (breaks && broken > 0 && this.#rock.shards === null) { while (this.prepare()); this.#rock.shatter(this.#shards); }
+    if (broken === 0 || !breaks) this.#reveal.clear().circle(blow.x, blow.y, 30 + 620 * grown ** 1.7).fill(0xffffff);
     // Where it holds, the light goes out again and the cracks close.
     this.#cracks.alpha = (0.55 + 0.45 * Math.random()) * (broken === 0 ? 1 : breaks ? 0 : Math.max(0, 1 - broken / 2.2));
     this.#cracks.visible = this.#reveal.visible = this.#cracks.alpha > FAINT;
@@ -204,7 +237,12 @@ export class Breaking {
   }
 
   /** The pictures that were made for it go with it. */
-  destroy(): void { for (const texture of this.#textures) texture.destroy(true); }
+  destroy(): void {
+    this.front.destroy({ children: true });
+    this.skin.destroy({ children: true });
+    this.#shards.destroy();
+    for (const texture of this.#textures) texture.destroy(true);
+  }
 
   #glare(since: number, at: Point): void {
     const strong = motion.calm ? 0.4 : 1, burst = since - BREAKS;
