@@ -150,7 +150,7 @@ export const pick = (profile: Profile, id: BlueprintId, friend: Friend | null): 
 
 /** What was said between a captain and the others when they first met is not said again in the same charter. */
 export const LASTING = 'captain-';
-const lasting = (heard: readonly string[]): readonly string[] => heard.filter((id) => id.startsWith(LASTING));
+export const lasting = (heard: readonly string[]): readonly string[] => heard.filter((id) => id.startsWith(LASTING));
 
 export function afterWin(profile: Profile, contract: ContractId, day: number): Profile {
   const { plate } = CONTRACTS[contract];

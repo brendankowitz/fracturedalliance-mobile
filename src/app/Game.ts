@@ -9,7 +9,7 @@ import { setupOf } from '@game/quick';
 import type { BlueprintId } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
 import {
-  blueprintsFor, choicesOf, choose, deal, isNewer, isUntouched, newCharter, newProfile, openProfile, pick, settle, unseenFrom,
+  blueprintsFor, choicesOf, choose, deal, isNewer, isUntouched, lasting, newCharter, newProfile, openProfile, pick, settle, unseenFrom,
   type Friend, type Profile, type ProfileStore, type Settings,
 } from '@progress/profile';
 import { motion } from '@render/motion';
@@ -282,12 +282,12 @@ export class Game {
   #finish(state: GameState): void { this.#go(state.mode === 'quick' ? 'beltOver' : state.result === 'won' ? 'plate' : this.profile.licences > 0 ? 'lost' : 'over'); }
   /** Where the charts end there is still a blueprint to choose, for playing the last contract again. */
   afterPlate(): void { if (this.outcome !== null && nextContracts(this.outcome.contract).length === 0) this.#go('end'); else this.play(); }
-  /** The same contract or belt again, on the same rock and from the first day. It costs the days, and nothing else. */
+  /** The same contract or belt again, on the same rock and from the first day. It costs the days, and nothing else. Its calls come again, because some of them ask something. */
   restart(): void {
     const { session } = this;
     if (session === null || session.state.result !== null) return;
     const { state } = session;
-    if (state.mode === 'contract') this.profile = { ...this.profile, heard: session.heard };
+    if (state.mode === 'contract') this.profile = { ...this.profile, heard: lasting(session.heard) };
     this.session = null;
     this.#begin(state.mode === 'quick' ? newGame(state.contract, state.seed, setupOf(state.seed), 'quick') : deal(this.profile), false);
   }

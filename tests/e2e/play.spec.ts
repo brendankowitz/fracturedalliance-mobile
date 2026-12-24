@@ -129,6 +129,8 @@ test('a contract that goes badly can be restarted, without losing a licence', as
   await page.getByRole('button', { name: 'Go back to day 1?' }).tap();
   await expect(page.getByRole('dialog', { name: 'Menu' })).toHaveCount(0);
   await expect(page.getByTestId('day')).toHaveText('1');
+  await expect(page.getByRole('dialog', { name: /Marlow/ })).toBeVisible();
+  await page.getByRole('dialog', { name: /Marlow/ }).getByRole('button').first().tap();
   await page.getByRole('button', { name: 'Menu' }).tap();
   await expect(page.getByRole('img', { name: '1 of 3 licences left' })).toBeVisible();
 });

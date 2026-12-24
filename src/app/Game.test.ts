@@ -65,15 +65,24 @@ describe('the end of a contract', () => {
 describe('restarting', () => {
   it('goes back to the first day of the same rock, and costs no licence', () => {
     const before = nearlyWon(), { game, store } = playing(before);
-    if (game.session !== null) game.session.heard = [...before.heard, 'loan'];
+    if (game.session !== null) game.session.heard = [...before.heard, 'captain-vex'];
     game.session?.setMenu(true);
     game.restart();
     expect(game.screen).toBe('play');
     expect(game.session?.menu).toBe(false);
     expect(game.session?.state).toEqual(deal(before));
-    // It is kept at once, and the calls already heard are not heard again.
-    expect(store.saved).toEqual({ ...JSON.parse(JSON.stringify(before)) as Profile, run: store.saved.run, heard: [...before.heard, 'loan'] });
+    // It is kept at once. What was said when they first met is not said again.
+    expect(store.saved).toEqual({ ...JSON.parse(JSON.stringify(before)) as Profile, run: store.saved.run, heard: ['captain-vex'] });
     expect(store.saved.run?.tick).toBe(0);
+  });
+  it('lets everybody call again, because some calls ask for an answer that counts', () => {
+    const { game } = playing(nearlyWon());
+    game.restart();
+    const first = game.session?.call?.id;
+    expect(first).toBeDefined();
+    game.session?.answer();
+    game.restart();
+    expect(game.session?.call?.id).toBe(first);
   });
   it('can be done on the last licence, and again and again', () => {
     const { game, store } = playing({ ...nearlyWon(), licences: 1 });
