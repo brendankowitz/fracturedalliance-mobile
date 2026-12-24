@@ -28,7 +28,7 @@ export class Pace {
 
   /** Takes the time of one frame at full speed. Returns how fine to draw from now on, or null when nothing changes. */
   frame(ms: number): number | null {
-    if (this.#useless >= TRIES || ms > HITCH_MS) return null;
+    if (ms > HITCH_MS) return null;
     this.#frames.push(ms);
     if (this.#frames.length < WINDOW) return null;
     const middle = this.#frames.sort((a, b) => a - b)[WINDOW / 2] ?? 0, before = this.#before;
@@ -42,7 +42,7 @@ export class Pace {
     this.#slow = middle > SLOW_MS ? this.#slow + 1 : 0;
     this.#fast = middle < FAST_MS ? this.#fast + 1 : 0;
     // A raid may have begun just then and hidden that it did help. So there is a second try, once things have settled.
-    if (this.#slow >= (this.#useless === 0 ? PATIENCE : TRUST) && this.#step < FINENESS.length - 1) {
+    if (this.#slow >= (this.#useless === 0 ? PATIENCE : TRUST) && this.#useless < TRIES && this.#step < FINENESS.length - 1) {
       this.#before = middle;
       this.#failed[this.#step] = (this.#failed[this.#step] ?? 0) + 1;
       return this.#go(this.#step + 1);

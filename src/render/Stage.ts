@@ -92,7 +92,10 @@ export class Stage {
   }
   /** Fetches whatever this game may need for a fight, long before there is one, and gives what is soon to be seen to the graphics chip, one sheet a frame, so that no battle starts with a hitch or without its ships. */
   warm(state: GameState): void {
-    for (const { frames, soon } of neededFor(state, this.#art)) {
+    const needed = neededFor(state, this.#art), wanted = new Set(needed.map(({ frames }) => frames[0]?.source));
+    // A hull that was lost, or the silos of the last contract. Pixi throws them out when nobody has drawn them for a while.
+    for (const [source, soon] of this.#warmed) if (soon && !wanted.has(source)) { this.#warmed.delete(source); source.autoGarbageCollect = true; }
+    for (const { frames, soon } of needed) {
       const source = frames[0]?.source;
       if (source === undefined || this.#warmed.get(source) === soon) continue;
       this.#warmed.set(source, soon);

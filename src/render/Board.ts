@@ -96,6 +96,8 @@ export class Board implements Scene<Look> {
   #fresh = true;
   #shake = 0;
   #middle = 0;
+  /** What each picture was last asked to show. One that is still on its way may come after the player has picked something else. */
+  readonly #faces = new WeakMap<Sprite, string>();
   /** From 0 to 1 as the rock gets under way. */
   #away = 0;
   /** Dust that falls behind while we fly. */
@@ -151,8 +153,8 @@ export class Board implements Scene<Look> {
     this.#sky.x = (width - this.#sky.width) / 2;
   }
 
-  /** From pixels of the canvas to the picture of the rock. */
-  place({ x, y }: Point): Point { return { x: (x - this.#world.x) / this.#world.scale.x, y: (y - this.#middle) / this.#world.scale.y }; }
+  /** From pixels of the canvas to the picture of the rock, wherever that is just now: it rises for a flight, and shakes. */
+  place({ x, y }: Point): Point { return { x: (x - this.#world.x) / this.#world.scale.x, y: (y - this.#world.y) / this.#world.scale.y }; }
 
   tap(x: number, y: number, colony: Colony): Tapped {
     const p = this.place({ x, y });
@@ -375,8 +377,9 @@ export class Board implements Scene<Look> {
   }
 
   #face(sprite: Sprite, name: string): Sprite {
+    this.#faces.set(sprite, name);
     if (!isLate(name)) { sprite.texture = this.#art.still(name); return place(sprite, name); }
-    this.#art.later(name).then((texture) => { if (!sprite.destroyed) { sprite.texture = texture; place(sprite, name); } }, () => undefined);
+    this.#art.later(name).then((texture) => { if (!sprite.destroyed && this.#faces.get(sprite) === name) { sprite.texture = texture; place(sprite, name); } }, () => undefined);
     return place(sprite, name);
   }
 
