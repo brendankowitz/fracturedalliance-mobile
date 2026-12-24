@@ -19,6 +19,7 @@ import { landOf } from './Rock';
 import { Shards } from './Shards';
 import { motion } from './motion';
 import { newSearch, search, type Search } from './searching';
+import { Comings } from './Comings';
 import { DOCK, flybyPose, haulerPose, MOORING, odoPose, type Berth, type Pose } from './paths';
 import { lookOf, skyOf } from './pictures';
 import type { Scene } from './scene';
@@ -82,9 +83,11 @@ export class Board implements Scene<Look> {
   readonly #seams = new Map<number, Sprite>();
   readonly #stood = new Map<number, Stood>();
   readonly #fires = new Map<number, Sprite>();
-  readonly #hauler: Turned;
-  /** When the hauler was last seen for the first time. */
-  #came = 0;
+  /** The hauler, and the one that it was a moment ago, which fades out. */
+  readonly #haulers: readonly Turned[];
+  readonly #comings = new Comings();
+  /** The tick that was last drawn, with its part. */
+  #drawn = 0;
   readonly #beam = new Graphics();
   readonly #visitor: Turned;
   /** Whoever comes to see us and does not fight. */
@@ -135,7 +138,7 @@ export class Board implements Scene<Look> {
     this.#above = new Lights(art.glow);
     this.#flames = new Lights(art.glow);
     this.#far.addChild(this.#flames.view);
-    this.#hauler = new Turned(art, 'docking');
+    this.#haulers = [new Turned(art, 'docking'), new Turned(art, 'docking')];
     this.#visitor = new Turned(art, 'gunship');
     this.#ghost = new Sprite();
     this.#ghost.visible = false;
@@ -149,7 +152,7 @@ export class Board implements Scene<Look> {
     this.#dome.height = 330;
     this.#rock = place(new Sprite(art.still('home')), 'home');
     this.#world.addChild(
-      this.#far, this.#rock, this.#bells.view, this.#craters, this.#tiles, this.#beam, this.#things, this.#missiles.marks, this.#dome, this.over, this.#ships.shadows, this.#below.view, this.#hauler.view,
+      this.#far, this.#rock, this.#bells.view, this.#craters, this.#tiles, this.#beam, this.#things, this.#missiles.marks, this.#dome, this.over, this.#ships.shadows, this.#below.view, ...this.#haulers.map(({ view }) => view),
       this.#ships.view, this.#missiles.view, this.#guests, this.#effects.view, this.#above.view,
     );
     this.#guests.addChild(this.#visitor.view);
@@ -288,7 +291,7 @@ export class Board implements Scene<Look> {
     this.#evening(colony, look.title);
     this.#ships.draw(state, colony, part, dt, look.title === undefined, this.#below, this.#above);
     this.#missiles.draw(state, colony, part, dt, look.title !== undefined, this.#above);
-    this.#visit(state, colony, part, look.title);
+    this.#visit(state, colony, part, dt, look.title);
     this.#shoot(colony, part);
     this.#below.end();
     this.#above.end();
@@ -352,6 +355,7 @@ export class Board implements Scene<Look> {
     this.#laid = laid;
     this.#ships.clear();
     this.#missiles.clear();
+    this.#comings.clear();
     this.#up = this.#in = 0;
     for (const { mark } of this.#ashes) mark.destroy();
     this.#ashes = [];
@@ -589,24 +593,26 @@ export class Board implements Scene<Look> {
     }
   }
 
-  #visit(state: GameState, colony: Colony, part: number, title: TitleLook | undefined): void {
+  #visit(state: GameState, colony: Colony, part: number, dt: number, title: TitleLook | undefined): void {
     // Only Anvil has visitors.
     const home = colony.rock === 0, pose = title !== undefined ? title.hauler : home ? haulerPose(state, part) : null;
-    // Whatever makes it turn up in the middle of its way, it fades in.
-    if (pose !== null && !this.#hauler.view.visible) this.#came = this.#time;
-    this.#hauler.view.visible = pose !== null;
-    this.#hauler.view.alpha = Math.min(1, (this.#time - this.#came) / 0.5);
+    const now = state.tick + part, seen = this.#comings.follow(pose, dt, now - this.#drawn);
+    this.#drawn = now;
     this.#beam.clear();
-    if (pose !== null) {
-      this.#hauler.pose(pose.x, pose.y, pose.heading);
-      this.#hauler.burn(this.#below, pose.thrust, motion.calm ? 0 : Math.random() * 0.25);
-      if (pose.moored > 0) {
-        for (let n = 0; n < 9; n += 1) {
-          const k = 1 - n / 9;
-          this.#beam.poly([DOCK.x - 26 * k, DOCK.y + 14, DOCK.x + 26 * k, DOCK.y + 14, 4 + 62 * k, -10, 4 - 62 * k, -10]).fill({ color: 0xffd68c, alpha: 0.02 * pose.moored });
-        }
+    this.#haulers.forEach((ship, n) => {
+      const shown = seen[n];
+      ship.view.visible = shown !== undefined;
+      if (shown === undefined) return;
+      const { alpha, pose: { x, y, heading, thrust, moored } } = shown;
+      ship.view.alpha = alpha;
+      ship.pose(x, y, heading);
+      ship.burn(this.#below, thrust, motion.calm ? 0 : Math.random() * 0.25);
+      if (moored === 0) return;
+      for (let slice = 0; slice < 9; slice += 1) {
+        const k = 1 - slice / 9;
+        this.#beam.poly([DOCK.x - 26 * k, DOCK.y + 14, DOCK.x + 26 * k, DOCK.y + 14, 4 + 62 * k, -10, 4 - 62 * k, -10]).fill({ color: 0xffd68c, alpha: 0.02 * moored * alpha });
       }
-    }
+    });
     const odo = home ? odoPose(state, part) : null;
     if (this.#odo !== null) this.#odo.view.visible = odo !== null;
     if (odo !== null) {

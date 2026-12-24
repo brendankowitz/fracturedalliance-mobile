@@ -5,6 +5,7 @@ import { newGame } from '@game/newGame';
 import { apply } from '@game/step';
 import { newBuilding, type Colony, type GameState } from '@game/state';
 import { neededFor } from './needed';
+import { DEPART } from './paths';
 
 /** The sheets that the graphics chip is to have by now. */
 const soon = (state: GameState): string[] => neededFor(state, { turning: (name) => [{ label: name } as unknown as Texture], strip: (name) => [{ label: name } as unknown as Texture] }).flatMap(({ frames, soon: now }) => (now ? frames.map(({ label }) => label ?? '') : []));
@@ -44,6 +45,12 @@ it('keeps the big ones off the graphics chip until they are due', () => {
   expect(soon(hunted)).not.toContain('contempt');
   if (hunted.fleet.contempt !== null) hunted.fleet.contempt.next = null;
   expect(soon(hunted)).toContain('contempt');
+});
+it('keeps the hauler on the graphics chip while it turns away from a rock that takes off, and no longer', () => {
+  const state = newGame('4', 4), since = (HAULER.first - 1) * DAY - 60;
+  state.burn.flight = { x: 0, y: 0, beside: null, since, pace: 0.01, stalled: null };
+  const seen = [1, DEPART - 1, DEPART + 1].map((after) => { state.tick = since + after; return soon(state).includes('docking'); });
+  expect(seen).toEqual([true, true, false]);
 });
 it('fetches the turrets that can be built, but gives the graphics chip only those that stand somewhere', () => {
   const state = newGame('5b', 4);
