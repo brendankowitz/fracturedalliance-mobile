@@ -14,6 +14,8 @@ const PAGE = 'index.html';
 const isFixed = (file: string): boolean => file.startsWith('assets/');
 /** How many files are fetched at once, so that a slow line has room for the game itself. */
 const AT_ONCE = 3;
+/** A phone's storage can hang. After this long the net is asked as well, and whoever answers first is believed. */
+const HANGS_MS = 3000;
 
 export class Keeper {
   readonly #scope: URL;
@@ -24,6 +26,7 @@ export class Keeper {
   readonly #family: string;
   readonly #name: string;
 
+  get version(): string { return this.#release.version; }
   constructor(scope: string, release: Release, caches: CacheStorage, fetcher: typeof fetch) {
     this.#scope = new URL(scope);
     this.#release = release;
@@ -46,6 +49,13 @@ export class Keeper {
       left.length = 0;
       if (error instanceof DOMException && error.name === 'QuotaExceededError') await this.#caches.delete(this.#name);
       throw error;
+    }
+  }
+  /** Fetches again what this release has lost, as far as it can still be had. It never throws away what is there. */
+  async mend(): Promise<void> {
+    const cache = await this.#caches.open(this.#name), had = new Set((await cache.keys()).map(({ url }) => url));
+    for (const [file, integrity] of Object.entries(this.#release.files)) {
+      if (!had.has(this.#url(file))) try { await this.#keep(cache, file, integrity); } catch { /* The next start tries again. */ }
     }
   }
   async #keep(cache: Cache, file: string, integrity: string): Promise<void> {
@@ -72,14 +82,19 @@ export class Keeper {
     if (mode === 'navigate') return search !== '?fresh' && (file === '' || file === PAGE) ? PAGE : null;
     return isFixed(file) || Object.hasOwn(this.#release.files, file) ? file : null;
   }
+  async #kept(file: string): Promise<Response | undefined> {
+    const url = this.#url(file);
+    try { return isFixed(file) ? await this.#find(url) : await (await this.#caches.open(this.#name)).match(url, { ignoreVary: true }); } catch { return undefined; }
+  }
   /** Never fails for want of a cache: the net is always asked in the end. */
   async answer(request: Request, file: string): Promise<Response> {
-    let kept: Response | undefined;
-    try { kept = isFixed(file) ? await this.#find(this.#url(file)) : await (await this.#caches.open(this.#name)).match(this.#url(file), { ignoreVary: true }); } catch { /* The net has it. */ }
-    return kept ?? this.#fetch(request);
+    const kept = this.#kept(file), soon = await Promise.race([kept, new Promise<undefined>((late) => { setTimeout(late, HANGS_MS); })]);
+    if (soon !== undefined) return soon;
+    const net = this.#fetch(request), after = kept.then((found) => found ?? net);
+    return Promise.any([net, after]).catch(() => net);
   }
 
-  /** Drops what earlier releases left. A later one, still waiting for its turn, was made after this one. */
+  /** Drops what earlier releases left. Not to be asked while another release waits: after going back to an old one, that may be the earlier. */
   async tidy(): Promise<void> {
     const names = await this.#ours();
     await Promise.all(names.slice(0, Math.max(0, names.indexOf(this.#name))).map((name) => this.#caches.delete(name)));

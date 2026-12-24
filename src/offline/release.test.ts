@@ -74,6 +74,27 @@ describe('a release', () => {
     await keeper(shelf, OLD, again).fill();
     expect(askedOf(again)).toEqual(['assets/rock.webp']);
   });
+  it('is made whole again where the phone has lost some of it, as far as the net allows', async () => {
+    const shelf = new Shelf(), site = net('one', 'index.html');
+    await keeper(shelf, OLD, net('one')).fill();
+    for (const file of ['index.html', 'icon-192.png']) shelf.all.get(`${FAMILY}one`)?.delete(HOME + file);
+    await keeper(shelf, OLD, site).mend();
+    expect(askedOf(site)).toEqual(['icon-192.png', 'index.html']);
+    expect(await read(keeper(shelf, OLD, gone), 'icon-192.png')).toBe('one icon-192.png');
+  });
+  it('comes from the net where the phone does not answer, or from the phone after all if there is no net', async () => {
+    vi.useFakeTimers();
+    let wake = (): void => undefined;
+    const shelf = new Shelf(), awake = new Promise<void>((ready) => { wake = ready; });
+    await keeper(shelf, OLD, net('one')).fill();
+    const slow = { keys: shelf.keys, open: (name: string) => awake.then(() => shelf.open(name)) } as unknown as Shelf;
+    const online = read(keeper(slow, OLD, net('two')), 'index.html'), offline = read(keeper(slow, OLD, gone), 'index.html');
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await online).toBe('two index.html');
+    wake();
+    expect(await offline).toBe('one index.html');
+    vi.useRealTimers();
+  });
   it('leaves nothing on a phone that is full', async () => {
     const shelf = new Shelf();
     shelf.room = 2;
