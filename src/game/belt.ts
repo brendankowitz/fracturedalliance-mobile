@@ -80,7 +80,7 @@ export type BeltEvent =
   | { readonly type: 'odd'; readonly rock: number }
   | { readonly type: 'salvage' | 'toll'; readonly rock: number; readonly credits: number }
   /** An old mine has gone off under a ship of ours. `people` or `crates` is what it cost. */
-  | { readonly type: 'mined'; readonly at: Point; readonly people: number; readonly crates: number }
+  | { readonly type: 'mined'; readonly at: Point; readonly people: number; readonly crates: number; /** Whether it was a tank of air or water, which leaked. */ readonly tank: boolean }
   /** A minefield on the way to this rock is gone. */
   | { readonly type: 'swept'; readonly rock: number; readonly mines: readonly Point[] }
   /** Somebody else has settled it, and `late` when our own settlers were on their way there. */
@@ -266,6 +266,12 @@ function goBack(state: GameState, kind: 'scout' | 'settlers', from: number, home
   else sendOff(state, { kind, side: 'us', from, to, due: state.tick + ticksTo(state, from, to, SETTLERS.speed), load: { people, kit: false, struck: false } }, events);
 }
 
+/** Seen from afar, a rock may still have something odd on it that nobody has been to look at. */
+function lookRound(rock: BeltRock, events: GameEvent[]): void {
+  if (!rock.find) return;
+  rock.find = false;
+  events.push({ type: 'odd', rock: rock.id });
+}
 function landSettlers(state: GameState, { from, to, load }: Extract<Journey, { kind: 'settlers' }>, events: GameEvent[]): void {
   const rock = beltRock(state, to), there = colonyAt(state, to);
   const { people, kit } = load;
@@ -282,6 +288,7 @@ function landSettlers(state: GameState, { from, to, load }: Extract<Journey, { k
     addColony(state, newColony(to, 'us', siteOf(state, rock), people, state.nextId));
     state.nextId += 1;
     events.push({ type: 'settled', rock: to });
+    lookRound(rock, events);
   }
 }
 
@@ -296,10 +303,10 @@ function crossMines(state: GameState, events: GameEvent[]): void {
     // The first field on the way is the one that counts, as it is crossed. On a slow orbit the place moves a little, so that a tick may be skipped or come twice.
     const past = state.tick - Math.floor(trip.left + (trip.due - trip.left) * along);
     if (past < 0 || past > 2) return trip;
-    const hit = (people: number, crates: number): void => { events.push({ type: 'mined', at: { x: a.x + x * along, y: a.y + y * along }, people, crates }); };
+    const hit = (people: number, crates: number, tank = false): void => { events.push({ type: 'mined', at: { x: a.x + x * along, y: a.y + y * along }, people, crates, tank }); };
     if (trip.kind === 'settlers') { const people = Math.max(1, trip.load.people - 1); hit(trip.load.people - people, 0); return { ...trip, load: { ...trip.load, people, struck: true } }; }
     const [halved, lost] = halve(trip.load);
-    if (lost > 0) hit(0, lost);
+    if (lost > 0 || halved.tank !== null) hit(0, lost, halved.tank !== null);
     return { ...trip, load: halved };
   });
 }
@@ -356,6 +363,7 @@ function lend(state: GameState, events: GameEvent[]): void {
   state.belt.routes.push(newRoute(state, rock.id, 0, 'ore', true));
   state.nextId += 1;
   events.push({ type: 'lent', rock: rock.id });
+  lookRound(rock, events);
 }
 
 /** Takes the missing ore out of Anvil, and leaves something plainer there. */

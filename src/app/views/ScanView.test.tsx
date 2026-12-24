@@ -1,7 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { addColony, beltRock, homes, siteOf, type BeltRock } from '@game/belt';
+import { DAY } from '@game/content';
 import { newGame } from '@game/newGame';
+import { homeOf } from '@game/relations';
 import { newColony, type GameState } from '@game/state';
 import type { BeltMap } from '@render/Map';
 import { Session } from '../Session';
@@ -88,4 +90,45 @@ it('says of a hunted freighter only what is true', () => {
   state.belt.journeys = [];
   route.aboard = { rock: 0, crates };
   says(false, 'It waits to unload at Anvil.');
+});
+
+it('lists every rock by name for whoever cannot tap the picture, and opens its card', () => {
+  const state = newGame('3a', 6), session = new Session(state, HEARD, true), { rerender } = render(<scanView.Panel session={session} />);
+  const list = screen.getByRole('navigation', { name: 'Rocks' });
+  expect(list.children).toHaveLength(state.belt.map.length);
+  const dark = rockOf(state, ({ seen, owner }) => !seen && owner === null);
+  fireEvent.click(screen.getByRole('button', { name: `Dark rock ${dark.id}` }));
+  rerender(<scanView.Panel session={session} />);
+  expect(screen.getByTestId('send').textContent).toMatch(/^Send Late Fee/);
+});
+
+it('only tells the panels about a line when it says something new', () => {
+  const state = newGame('3a', 6), session = new Session(state, HEARD, true), map = { rockAt: () => null } as unknown as BeltMap;
+  const move = (x: number): void => { scanView.drag?.(session, map, { from: { x: 0, y: 0 }, to: { x, y: 0 }, held: 0, phase: 'move' }); };
+  move(1);
+  const { version } = session;
+  move(2);
+  expect(session.version).toBe(version);
+  expect(session.looks.map.pull?.finger.x).toBe(2);
+});
+
+it('agrees with Comms about a rival: trust, their raid, a truce, and what an agent has seen', () => {
+  const state = newGame('4', 6), session = new Session(state, [], true), home = homeOf(state, 'kryll')?.rock ?? 0;
+  const says = (what: RegExp, look: boolean): void => {
+    const { unmount } = panel(session, home);
+    expect(screen.getByTestId('card').textContent).toMatch(what);
+    expect(screen.queryByRole('button', { name: 'Have a look' }) !== null).toBe(look);
+    unmount();
+  };
+  says(/Trust 1 of 5.*An agent could tell us/, false);
+  state.relations.known = ['kryll'];
+  says(/Trust 1 of 5/, true);
+  state.relations.truce.kryll = state.tick;
+  says(/Truce holds for 40 days/, true);
+  state.relations.truce.kryll = null;
+  state.raid.coming = [{ who: 'kryll', rock: 0, ships: 2, volleys: 2, due: state.tick + 3 * DAY }];
+  says(/Their raid lands in 3 days/, true);
+  panel(session, home);
+  fireEvent.click(screen.getByRole('button', { name: 'Comms' }));
+  expect(session.view).toBe('comms');
 });

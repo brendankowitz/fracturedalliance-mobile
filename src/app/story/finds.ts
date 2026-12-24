@@ -19,7 +19,9 @@ export function findCall(state: GameState, truth: TruthId): Call | null {
   if (open === null || find === undefined) return null;
   const rock = landsOn(state, open.rock), colony = colonyAt(state, rock) ?? state.rocks[0], name = beltRock(state, open.rock)?.name;
   const call = toCall({ id: `find-${find.id}`, who: 'crew', lines: find.lines, replies: find.choices }, {}, rock);
-  const replies = call.replies.map((reply, choice) => ({ ...reply, then: [...reply.then, { type: 'found', choice } as const] }));
+  const replies = call.replies.map((reply, choice) => ({ ...reply, then: [...reply.then, { type: 'found', choice } as const] }))
+    // There is no fleet yet to put a ship in, so nobody sells us one.
+    .filter((reply) => ![...(reply.cost ?? []).map((effect) => ({ type: 'effect', effect }) as const), ...reply.then].some((command) => command.type === 'effect' && 'ship' in command.effect));
   // Nobody is ever left with nothing to say, however poor they are.
   const useless = (reply: Reply): boolean => allSeen(state) && reply.then.some((command) => command.type === 'effect' && 'scan' in command.effect);
   if (!replies.some((reply) => !useless(reply) && (reply.cost ?? []).every((effect) => affords(state, colony, effect)))) replies.push({ text: 'Not today', likely: 'Costs nothing. Brings nothing.', then: [{ type: 'found', choice: -1 }] });

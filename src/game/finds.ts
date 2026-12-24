@@ -86,7 +86,8 @@ export const finds: System = {
     if (command.type !== 'effect') return false;
     const { effect, rock } = command;
     if ('rich' in effect) {
-      mine.rich = mine.rich.filter((seam) => seam.rock !== rock);
+      // What made them dig double may be on another rock than whoever puts a stop to it.
+      mine.rich = effect.rich ? mine.rich.filter((seam) => seam.rock !== rock) : [];
       if (effect.rich) mine.rich.push({ rock, until: state.tick + RICH_DAYS * DAY });
     } else if ('unlock' in effect) mine.unlocks = [...new Set([...mine.unlocks, effect.unlock])];
     else if ('plateHint' in effect) {

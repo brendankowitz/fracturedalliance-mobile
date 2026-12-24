@@ -80,7 +80,7 @@ html, body, #root { margin: 0; height: 100%; background: #05060d; overflow: hidd
 .need svg { width: 17px; height: 17px; } .need b { font-weight: 700; font-size: 16px; color: #fff; } .need small { grid-column: 1 / 3; text-align: center; font-size: 12px; color: #aeb6c8; }
 .need.tight { box-shadow: inset 0 0 0 1.5px #c98a35; } .need.tight svg, .need.tight b { color: #ffc877; }
 .need.short { background: #3a0f0b; box-shadow: inset 0 0 0 2px #ff5c48; } .need.short svg, .need.short b { color: #ff9a88; }
-.bottom { padding: 12px 10px calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 11px; }
+.bottom { position: relative; padding: 12px 10px calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 11px; }
 .note { min-height: 40px; display: grid; place-items: center; text-align: center; padding: 5px 10px; font-size: 14px; line-height: 1.2; text-shadow: none; }
 .slot { height: 124px; }
 .footprint { position: absolute; bottom: 0; left: 0; width: 1px; height: calc(262px + env(safe-area-inset-bottom)); visibility: hidden; }

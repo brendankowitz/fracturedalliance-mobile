@@ -158,6 +158,18 @@ describe('where a profile is kept', () => {
   it('starts afresh when there is nothing', () => { expect(openProfile(store(null, null), 9)).toEqual({ writable: true, profile: newProfile(9) }); });
 });
 
+it('flies Anvil to every new place, and leaves it there after a loss', () => {
+  const there: Profile = { ...newProfile(1), flown: true }, won = afterWin(there, '1', 80);
+  expect(won.flown).toBe(false);
+  expect(afterLoss(there).flown).toBe(true);
+  expect(newCharter(there, 7).flown).toBe(false);
+  // Won when the charts still ended there: the next place is new. One that was already flown to is not.
+  expect(parseProfile(JSON.stringify({ ...there, contract: '3a', path: ['1', '2', '3a'] }))).toMatchObject({ contract: '4', flown: false });
+  const choosing = parseProfile(JSON.stringify({ ...there, contract: '2', path: ['1', '2'] }));
+  expect(choosing === null ? null : choose(choosing, '3b')).toMatchObject({ contract: '3b', flown: false });
+  expect(parseProfile(JSON.stringify({ ...there, contract: '2', path: ['1'] }))).toMatchObject({ contract: '2', flown: true });
+});
+
 describe('what one contract leaves for the next', () => {
   const won = (change: (run: GameState) => void, profile: Profile = newProfile(3)): Profile => {
     const run = deal(profile);
@@ -182,12 +194,13 @@ describe('what one contract leaves for the next', () => {
     expect(site.seams[9]).toBeNull();
     expect(newCharter(profile, 1)).toMatchObject({ trust: null, craters: [], flagship: { hull: 'scout' }, unlocks: ['archive'] });
   });
-  it('is only what was unlocked when the contract is lost', () => {
+  it('is only what was unlocked and learned when the contract is lost', () => {
     const run = deal(newProfile(3));
     Object.assign(run, { result: 'lost' });
     run.relations.trust.kryll = 4;
     run.finds.unlocks.push('archive');
-    expect(settle(newProfile(3), run)).toMatchObject({ trust: null, unlocks: ['archive'], licences: 2 });
+    run.finds.hints = 2;
+    expect(settle(newProfile(3), run)).toMatchObject({ trust: null, unlocks: ['archive'], hints: 2, licences: 2 });
   });
   it('changes nothing about the second contract after an ordinary first one', () => {
     const profile = won(() => undefined), dealt = deal(profile);
@@ -227,4 +240,14 @@ it('keeps a second rock, its freighter and what is on the map in a save', () => 
   state.finds.coming = [{ id: 'ferry-window', rock: 2, due: 90_000 }];
   expect(state.rocks.filter(({ owner }) => owner === 'us')).toHaveLength(2);
   expect(readRun(JSON.parse(JSON.stringify(state)))).toEqual(state);
+});
+
+it('promises a second rock and a freighter for contract 4 to whoever has had neither, and keeps the promise in a save', () => {
+  const on = (path: readonly contracts.ContractId[]): Profile => ({ ...newProfile(5), contract: '4', path });
+  expect(deal(on(['1', '2', '3a'])).belt.lends).toBeNull();
+  const profile = on(['1', '2', '3b']), run = deal(profile);
+  expect(run.belt.lends).toBe(61 * DAY);
+  expect(parseProfile(JSON.stringify({ ...profile, run }))?.run?.belt.lends).toBe(61 * DAY);
+  Reflect.deleteProperty(run.belt, 'lends');
+  expect(parseProfile(JSON.stringify({ ...profile, run }))?.run?.belt.lends).toBeNull();
 });

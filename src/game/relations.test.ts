@@ -3,7 +3,7 @@ import { PEOPLE } from '../story/people';
 import { DAY } from './content';
 import { newGame } from './newGame';
 import { planRaid, strike, warning } from './raid';
-import { agentDays, AGENTS, atPeace, canSend, DEMAND, dealWith, GIFT, giftFor, homeOf, ifMet, isRaiding, provoke, relations, RIVALS, shipsIfMet, TRUCE, truceLeft } from './relations';
+import { agentDays, AGENTS, atPeace, canSend, DEMAND, dealWith, GIFT, giftFor, homeOf, ifMet, isRaiding, provoke, raidsBy, relations, RIVALS, shipsIfMet, TRUCE, truceLeft } from './relations';
 import { newBuilding, type GameState, type Rival } from './state';
 import { apply, step } from './step';
 import type { GameEvent } from './systems';
@@ -118,6 +118,15 @@ describe('no trust at all', () => {
     const all = [...due].sort((a, b) => a - b);
     expect(all.length).toBeGreaterThan(5);
     all.slice(1).forEach((tick, n) => { expect(tick - (all[n] ?? 0)).toBeGreaterThanOrEqual(8 * DAY); });
+  });
+  it('waits for 8 days after any raid of theirs, also one that something else has sent to another rock', () => {
+    const state = calm(1), rock = state.belt.map.find(({ owner }) => owner === null)?.id ?? 0;
+    state.relations.trust.kryll = 0;
+    state.tick = 35 * DAY;
+    state.raid.coming = [{ who: 'kryll', rock, ships: 2, volleys: 1, due: state.tick + 5 * DAY }];
+    days(state, 1);
+    const [one = 0, other = 0] = raidsBy(state, 'kryll').sort((a, b) => a - b);
+    expect(other - one).toBeGreaterThanOrEqual(8 * DAY);
   });
   it('brings nobody where there is no way to talk to them', () => {
     const state = newGame('2', 3);

@@ -1,5 +1,5 @@
 /** The rock: picking a building and the ground for it, and looking after what stands there. */
-import { useRef, type ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import type { Point } from '@game/board';
 import { beltRock, homes } from '@game/belt';
 import { canBuild, costOf, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, oreUnder, supply } from '@game/colony';
@@ -141,7 +141,9 @@ const SWIPE = 70;
 const turned = (session: Session, x: number): Colony | null => (Math.abs(x) > SWIPE ? neighbour(session, x < 0 ? 1 : -1) : null);
 /** Buttons to our other rocks, with a mark on any that needs somebody. They are in the upper corners, where a rock never reaches. */
 function Hop({ session }: { readonly session: Session }): ReactElement | null {
-  const before = neighbour(session, -1), after = neighbour(session, 1), start = useRef(0);
+  const before = neighbour(session, -1), after = neighbour(session, 1), start = useRef<{ readonly id: number; readonly x: number } | null>(null), swiped = useRef(false), covered = session.call !== null || session.menu;
+  // A call or the menu ends a swipe, as it ends any other drag.
+  useEffect(() => { if (covered) start.current = null; }, [covered]);
   if (before === null || after === null) return null;
   const to = (colony: Colony, back: boolean): ReactElement => {
     const trouble = inTrouble(session.state, colony), name = nameOf(session.state, colony.rock);
@@ -150,9 +152,10 @@ function Hop({ session }: { readonly session: Session }): ReactElement | null {
   // With two rocks both ways lead to the same one, so one button will do.
   return (
     // A swipe that begins on a button is still a swipe, and not a press.
-    <div className="hop" onPointerDown={(event) => { start.current = event.clientX; (event.target as Element).closest('button')?.setPointerCapture(event.pointerId); }}
-      onPointerUp={(event) => { const next = turned(session, event.clientX - start.current); if (next !== null) session.visit(next.rock); }}
-      onClickCapture={(event) => { if (event.detail > 0 && Math.abs(event.clientX - start.current) > SWIPE) event.stopPropagation(); }}>
+    <div className="hop" onPointerDown={(event) => { if (start.current !== null) return; start.current = { id: event.pointerId, x: event.clientX }; swiped.current = false; (event.target as Element).closest('button')?.setPointerCapture(event.pointerId); }}
+      onPointerUp={(event) => { const from = start.current; if (from?.id !== event.pointerId) return; start.current = null; const next = turned(session, event.clientX - from.x); swiped.current = next !== null; if (next !== null) session.visit(next.rock); }}
+      onPointerCancel={(event) => { if (start.current?.id === event.pointerId) start.current = null; }}
+      onClickCapture={(event) => { if (event.detail > 0 && swiped.current) event.stopPropagation(); }}>
       {before !== after && to(before, true)}<h2>{nameOf(session.state, session.rock)}</h2>{to(after, false)}
     </div>
   );
