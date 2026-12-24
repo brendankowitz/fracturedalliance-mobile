@@ -19,7 +19,7 @@ export interface Call {
   readonly who: Speaker;
   readonly lines: readonly string[];
   readonly replies: readonly Reply[];
-  /** The rock that pays and is paid. Anvil when it is not given. */
+  /** The rock that pays and is paid. */
   readonly rock?: number;
   /** A picture instead of the caller, for something found. */
   readonly scene?: { readonly art: string; readonly title: string; readonly where: string };
@@ -33,23 +33,31 @@ export interface ContractCalls {
 
 const isCost = (effect: Effect): boolean => ('credits' in effect && effect.credits < 0) || ('crates' in effect && effect.crates.n < 0) || ('people' in effect && effect.people < 0);
 
-/** Everything a reply brings lands on Anvil, unless another rock is named. */
-export function toCall({ id, who, lines, replies }: Omit<Written, 'when'> & Partial<Written>, deeds: ContractCalls['deeds'] = {}, rock = 0): Call {
-  return {
-    id, who, lines,
-    replies: replies.map(({ text, likely, effects = [], deed }) => {
-      const cost = effects.filter(isCost);
-      return {
-        text, ...(likely === undefined ? {} : { likely }), ...(cost.length === 0 ? {} : { cost }),
-        then: [...effects.filter((effect) => !isCost(effect)).map((effect) => ({ type: 'effect', rock, effect }) as const), ...(deed === undefined ? [] : deeds[deed] ?? [])],
-      };
-    }),
-  };
-}
+/** Ends a call in which every other answer has a price, or brings nothing, so that nobody is ever stuck in one. */
+const NOT_TODAY: Written['replies'][number] = { text: 'Not today', likely: 'Costs nothing, and brings nothing.' };
 
 /** Why an answer could not bring what it says, in words for the player: rocks cannot light up when none are dark, and a ship needs a berth. Null when it can. */
 export function useless(state: GameState, reply: Reply): string | null {
   const effects = reply.then.flatMap((command) => (command.type === 'effect' ? [command.effect] : []));
   if (effects.some((effect) => 'scan' in effect) && allSeen(state)) return 'Every rock is lit already.';
   return effects.some((effect) => 'ship' in effect) && !hasBerth(state) ? 'Every berth is taken.' : null;
+}
+
+interface Around {
+  readonly deeds?: ContractCalls['deeds'];
+  /** Where everything a reply brings lands. Anvil when it is not given. */
+  readonly rock?: number;
+  /** What tells the game that this reply was given, by its place among them. -1 is for "Not today". */
+  readonly close?: (reply: number) => readonly Command[];
+}
+export function toCall(state: GameState, { id, who, lines, replies }: Omit<Written, 'when'>, { deeds = {}, rock = 0, close = () => [] }: Around = {}): Call {
+  const ready = ({ text, likely, effects = [], deed }: Written['replies'][number], n: number): Reply => {
+    const cost = effects.filter(isCost);
+    return {
+      text, ...(likely === undefined ? {} : { likely }), ...(cost.length === 0 ? {} : { cost }),
+      then: [...effects.filter((effect) => !isCost(effect)).map((effect) => ({ type: 'effect', rock, effect }) as const), ...(deed === undefined ? [] : deeds[deed] ?? []), ...close(n)],
+    };
+  };
+  const all = replies.map(ready);
+  return { id, who, lines, rock, replies: all.some((reply) => reply.cost === undefined && useless(state, reply) === null) ? all : [...all, ready(NOT_TODAY, -1)] };
 }

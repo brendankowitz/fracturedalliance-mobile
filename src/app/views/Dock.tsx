@@ -3,7 +3,7 @@ import { useRef, useState, type CSSProperties, type PointerEvent, type ReactElem
 import { createPortal } from 'react-dom';
 import { homes } from '@game/belt';
 import { FLAGSHIP, fitCost, isFlagship, isReady, MEDALS_FOR, mendCost, MOST_SHIPS, sailors, shipCost, type Craft } from '@game/fleet';
-import { CRAFT_HULLS, CRAFTS, fitted, GUN_ADDS, hullOf, OVERDRIVE, PART_NAMES, PARTS, SHIELD_PART, WAR, type CraftHull, type Part } from '@game/hulls';
+import { CRAFT_HULLS, CRAFTS, fitted, GUN_ADDS, hullOf, OVERDRIVE, partDoes, PART_NAMES, PARTS, SHIELD_PART, WAR, type CraftHull, type Part } from '@game/hulls';
 import type { GameState } from '@game/state';
 import { urlOf } from '@render/pictures';
 import { useSure } from '../components/useSure';
@@ -143,7 +143,7 @@ export function Dock({ session }: { readonly session: Session }): ReactElement {
       {spacer !== null && createPortal(board, spacer)}
       <div className="parts" role="group" aria-label="Parts">
         {PART_NAMES.map((part) => (
-          <button type="button" key={part} className="card part" aria-label={`${PARTS[part].name}, ${PARTS[part].cost} cr. ${PARTS[part].does}`}
+          <button type="button" key={part} className="card part" aria-label={`${PARTS[part].name}, ${PARTS[part].cost} cr. ${partDoes(state, part)}`}
             onPointerDown={(event) => {
               // A finger stays with what it came down on by itself.
               if (event.pointerType === 'mouse') event.currentTarget.setPointerCapture(event.pointerId);
@@ -160,7 +160,7 @@ export function Dock({ session }: { readonly session: Session }): ReactElement {
             }}
             onPointerUp={(event) => { if (!busy && down.current?.moved === true && inside(event)) add(part); setDrag(null); }}
             onPointerCancel={() => { down.current = null; setDrag(null); }}
-            onClick={() => { const slid = down.current?.moved === true; down.current = null; if (!slid) { session.say(PARTS[part].does); add(part); session.changed(); } }}>
+            onClick={() => { const slid = down.current?.moved === true; down.current = null; if (!slid) { session.say(partDoes(state, part)); add(part); session.changed(); } }}>
             <img src={urlOf(PICTURE[part])} alt="" draggable={false} /><b>{PARTS[part].name}</b><span className="amber">{PARTS[part].cost}</span>
           </button>
         ))}

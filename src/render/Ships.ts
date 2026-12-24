@@ -8,6 +8,7 @@ import type { Colony, GameState, Ship } from '@game/state';
 import type { Art } from './art';
 import type { Effects } from './Effects';
 import type { Lights } from './Lights';
+import { motion } from './motion';
 import { Turned } from './Turned';
 
 /** How far apart the points of a trail are, and how many there are. */
@@ -23,11 +24,10 @@ export class Ships {
   readonly view = new Container();
   readonly #art: Art;
   readonly #effects: Effects;
-  readonly #still: boolean;
   readonly #shown = new Map<number, Shown>();
   #wrecks: Wreck[] = [];
 
-  constructor(art: Art, effects: Effects, still: boolean) { this.#art = art; this.#effects = effects; this.#still = still; }
+  constructor(art: Art, effects: Effects) { this.#art = art; this.#effects = effects; }
 
   #raise(ship: Ship): Shown {
     const look = lookOf(ship), turned = new Turned(this.#art, look, WAR[look].scale), size = WAR[look].size;
@@ -56,7 +56,7 @@ export class Ships {
     const { x, y } = shown.turned.view;
     // The gunship has already come apart in the sky.
     if (shown.turned.name === 'contempt') { shown.turned.view.destroy({ children: true }); return; }
-    this.#wrecks.push({ turned: shown.turned, x, y, vx: shown.vx * 0.7, vy: shown.vy * 0.7, heading: Math.atan2(shown.vy / FLAT, shown.vx), turn: (id % 2 === 0 ? 1 : -1) * (this.#still ? 1 : 7), age: 0, smoke: 0 });
+    this.#wrecks.push({ turned: shown.turned, x, y, vx: shown.vx * 0.7, vy: shown.vy * 0.7, heading: Math.atan2(shown.vy / FLAT, shown.vx), turn: (id % 2 === 0 ? 1 : -1) * (motion.calm ? 1 : 7), age: 0, smoke: 0 });
   }
   clear(): void {
     for (const shown of this.#shown.values()) { this.#drop(shown); shown.turned.view.destroy({ children: true }); }
@@ -92,7 +92,7 @@ export class Ships {
 
     // Flames grow as it speeds up, and shrink as it brakes into a turn.
     const pace = ship.speed / cruise(state, ship), push = ship.mode === 'dying' ? 0 : Math.max(0.15, Math.min(1.6, (pace - 0.55) * 1.7)) + fitted(ship.parts, 'overdrive') * 0.35;
-    turned.burn(below, push, this.#still ? 0 : Math.random() * 0.25);
+    turned.burn(below, push, motion.calm ? 0 : Math.random() * 0.25);
     this.#trail(trail, turned.spot(-0.6, 0, 0.15), push, ship.side === 'us' ? 0x5fb8ff : enemy ? 0xff6a3a : 0xffb060, size, below);
 
     shown.ripple = Math.max(0, shown.ripple - dt * 2.4);
@@ -131,7 +131,7 @@ export class Ships {
 
   /** The gunship tells everybody what it is about to do. Lamps, then a red line to its mark, then the guns, and then its vents glow. */
   #lamps(colony: Colony, ship: Ship, turned: Turned, lights: Lights): void {
-    const time = performance.now() / 1000, beat = this.#still ? 1 : 0.65 + 0.35 * Math.sin(time * 16);
+    const time = performance.now() / 1000, beat = motion.calm ? 1 : 0.65 + 0.35 * Math.sin(time * 16);
     if (ship.charge > 0) {
       const to = markOf(colony, ship), ready = 1 - Math.max(0, ship.charge - BROADSIDE.shots * BROADSIDE.apart) / BROADSIDE.warns, nose = turned.spot(1.8, 0, 0.2);
       for (const side of [0.13, -0.13]) { const lamp = turned.spot(1.75, side, 0.2); lights.spot(lamp.x, lamp.y, 26 + 34 * ready, 0xff2030, beat); lights.spot(lamp.x, lamp.y, 12 + 10 * ready, 0xffffff, ready); }

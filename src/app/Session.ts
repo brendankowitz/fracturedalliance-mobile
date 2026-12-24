@@ -6,8 +6,7 @@ import { apply, step } from '@game/step';
 import type { Command, GameEvent } from '@game/systems';
 import type { Looks } from '@render/Stage';
 import type { TruthId } from '../story/types';
-import { nextCall, type Call, type Reply } from './story';
-import { useless } from './story/call';
+import { nextCall, useless, type Call, type Reply } from './story';
 import { TELLS } from './tells';
 import type { ViewId } from './views/view';
 
@@ -56,7 +55,9 @@ export class Session {
 
   /** How far it is to the next tick, for drawing things between where they were and will be. */
   get part(): number { return this.stopped ? 0 : this.#owed; }
-  get stopped(): boolean { return this.speed === 0 || this.call !== null || this.menu || this.state.result !== null; }
+  /** Two gifts wait to be chosen between. */
+  get choosing(): boolean { return this.state.quick.gifts.length > 0; }
+  get stopped(): boolean { return this.speed === 0 || this.call !== null || this.menu || this.choosing || this.state.result !== null; }
 
   send(command: Command): boolean {
     const events = apply(this.state, command);
@@ -72,7 +73,8 @@ export class Session {
       const events: GameEvent[] = [];
       while (this.#owed >= 1) { this.#owed -= 1; events.push(...step(this.state)); }
       if (events.length > 0) this.#tell(events);
-      if (colonyAt(this.state, this.rock) === undefined) this.rock = 0;
+      // What was held over a rock that has gone must not end up on Anvil.
+      if (colonyAt(this.state, this.rock) === undefined) { this.rock = 0; this.#putDown(); }
       this.#ring();
     }
     if (this.#noteFor > 0) { this.#noteFor -= seconds; if (this.#noteFor <= 0) { this.note = ''; this.changed(); } }

@@ -6,8 +6,10 @@ import { headingOf } from './angle';
 import { addColony, scoutTrip, siteOf } from './belt';
 import { bringContempt, BROADSIDE } from './contempt';
 import { craftAt, FLAGSHIP, MEDALS_FOR, sailors, scramble, shipCost, stuck } from './fleet';
-import { newWarship, RACK, SHIELD_PART } from './hulls';
+import { stored } from './colony';
+import { newWarship, partDoes, RACK, SHIELD_PART } from './hulls';
 import { newGame } from './newGame';
+import { PLAIN } from './rules';
 import { createRng } from './rng';
 import { hauler } from './trade';
 import { ALTITUDE, launch, warning } from './raid';
@@ -262,6 +264,23 @@ describe('a battle', () => {
     apply(state, { type: 'fireRacks', rock: 0 });
     expect(anvil.rockets).toHaveLength(RACK.missiles);
     expect(until(state, () => anvil.rockets.length === 0).filter(({ type }) => type === 'rocketHit')).toHaveLength(RACK.missiles);
+  });
+  it('looses them twice, from ships that break sooner, for whoever flies a glass cannon', () => {
+    const state = newGame('5a', 4, { ...PLAIN, blueprints: ['glass'] }), [anvil] = state.rocks, ship = newWarship(state, 'us', 'fighter', HERE, { parts: ['rack'] });
+    expect(ship.most).toBe(newWarship(dry(), 'us', 'fighter', HERE, {}).most / 2);
+    expect(partDoes(state, 'rack')).toContain('twice');
+    anvil.ships.push(ship, newWarship(state, 'grund', 'raider', { x: 90, y: -200, heading: 2 }));
+    for (let n = 0; n < 3; n += 1) apply(state, { type: 'fireRacks', rock: 0 });
+    expect(anvil.rockets).toHaveLength(2 * RACK.missiles);
+  });
+  it('leaves something in the hold of whoever is shot down, for those with the rights to it', () => {
+    for (const [blueprints, crates] of [[[], 0], [['salvage'], 3]] as const) {
+      const state = newGame('5a', 4, { ...PLAIN, blueprints }), [anvil] = state.rocks, before = stored(anvil), raider = newWarship(state, 'kryll', 'raider', HERE, {});
+      harm(state, anvil, raider, 99, HERE, []);
+      expect(stored(anvil) - before).toBe(crates);
+      harm(state, anvil, newWarship(state, 'us', 'scout', HERE, {}), 99, HERE, []);
+      expect(stored(anvil) - before).toBe(crates);
+    }
   });
   it('is left by our ships when they are told to withdraw', () => {
     const state = dry(), [anvil] = state.rocks;

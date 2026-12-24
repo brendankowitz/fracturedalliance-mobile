@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CONTRACT_STORY } from '../story/contracts';
 import { FINDS } from '../story/finds';
+import { addColony, siteOf } from '@game/belt';
 import { hasBerth } from '@game/fleet';
 import { newGame } from '@game/newGame';
+import { newColony, type GameState } from '@game/state';
 import { apply } from '@game/step';
 import { Session } from './Session';
 import { useless } from './story/call';
@@ -83,4 +85,16 @@ describe('a find that sells a ship', () => {
       for (const reply of call?.replies ?? []) expect(reply.then.at(-1), id).toEqual({ type: 'found', choice: choices.findIndex((choice) => choice.text === reply.text) });
     }
   });
+});
+
+it('puts down what it held over a rock that is lost, and does not take it to Anvil', () => {
+  const state = newGame('3a', 3), session = new Session(state, [...HEARD, '3a-settled'], false), rock = state.belt.map.find(({ id, owner }) => id !== 0 && owner === null);
+  if (rock === undefined) throw new Error('No free rock');
+  addColony(state, newColony(rock.id, 'us', siteOf(state, rock), 4, state.nextId));
+  state.nextId += 1;
+  session.visit(rock.id);
+  session.looks.board = { kind: 'mine', cell: null };
+  state.rocks = state.rocks.filter((colony) => colony.rock !== rock.id) as GameState['rocks'];
+  session.advance(0.1);
+  expect([session.rock, session.looks.board]).toEqual([0, { kind: null, cell: null }]);
 });

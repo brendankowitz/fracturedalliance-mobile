@@ -83,6 +83,8 @@ export const PARTS: Readonly<Record<Part, PartDef>> = {
   overdrive: { name: 'Overdrive', cost: 220, does: 'A third faster, and nimbler.' },
   ram: { name: 'Drill ram', cost: 160, does: 'Flies straight into them.' },
 };
+/** What a part does under the rules of this game. */
+export const partDoes = ({ rules }: GameState, part: Part): string => (part === 'rack' && rules.rackVolleys > 1 ? '4 missiles, twice a battle.' : PARTS[part].does);
 export const GUN_ADDS = 1;
 export const SHIELD_PART = { takes: 12, rest: 6 * TICKS_PER_SECOND } as const;
 export const RACK = { missiles: 4, damage: 3 } as const;

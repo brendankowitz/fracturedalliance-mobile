@@ -7,6 +7,7 @@ import type { Colony, GameState } from '@game/state';
 import type { Art, Turning } from './art';
 import type { Effects } from './Effects';
 import type { Lights } from './Lights';
+import { motion } from './motion';
 import { Turned } from './Turned';
 
 /** The colour each warhead is marked with, here and on the panel. */
@@ -22,12 +23,11 @@ export class Missiles {
   readonly marks = new Container();
   readonly #art: Art;
   readonly #effects: Effects;
-  readonly #still: boolean;
   readonly #shown = new Map<string, Shown>();
   readonly #rings: Sprite[] = [];
   #time = 0;
 
-  constructor(art: Art, effects: Effects, still: boolean) { this.#art = art; this.#effects = effects; this.#still = still; }
+  constructor(art: Art, effects: Effects) { this.#art = art; this.#effects = effects; }
 
   clear(): void {
     for (const { turned } of this.#shown.values()) { turned.shadow.destroy(); turned.view.destroy({ children: true }); }
@@ -118,7 +118,7 @@ export class Missiles {
       const mark = due[n];
       ring.visible = mark !== undefined;
       if (mark === undefined) return;
-      const p = inPicture(ground(mark.cell)), size = (74 - 16 * mark.near) * (1 + (this.#still ? 0 : 0.09 * Math.sin(this.#time * (4 + 8 * mark.near) + n)));
+      const p = inPicture(ground(mark.cell)), size = (74 - 16 * mark.near) * (1 + (motion.calm ? 0 : 0.09 * Math.sin(this.#time * (4 + 8 * mark.near) + n)));
       ring.position.set(p.x, p.y);
       ring.width = size;
       ring.height = size * FLAT;

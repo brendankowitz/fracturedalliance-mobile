@@ -1,7 +1,7 @@
 import { beltRock } from '@game/belt';
 import { CELLS } from '@game/board';
 import { canBuild, fits, isComfortable, lacking, roomIn, supply, tightest } from '@game/colony';
-import { BUILDINGS, DAY, type Kind } from '@game/content';
+import { BUILDINGS, DAY, ORE, type Kind } from '@game/content';
 import { at, colonyAt, type Colony, type GameState } from '@game/state';
 import { canBorrow, hauler } from '@game/trade';
 import type { Tells } from './tells';
@@ -18,10 +18,12 @@ export const colonyTells: Tells = {
       const colony = colonyAt(state, event.rock), b = colony === undefined ? undefined : at(colony, event.cell);
       return b === undefined ? null : `${BUILDINGS[b.kind].name} is running.`;
     },
+    dry: () => 'A seam has run dry. Scrap the mine that stands on it.',
+    salvaged: (event) => `${event.crates} ${event.crates === 1 ? 'crate' : 'crates'} of ${ORE[event.ore].name.toLowerCase()} saved from the wreck.`,
   },
   cues: {
     placed: { name: 'place' }, built: { name: 'built' }, repaired: { name: 'built', pitch: 3 }, scrapped: { name: 'place', pitch: -5 }, dug: { name: 'dig' },
-    alert: { name: 'siren', pitch: 2 }, powerCut: { name: 'powerCut' },
+    alert: { name: 'siren', pitch: 2 }, powerCut: { name: 'powerCut' }, dry: { name: 'powerCut', pitch: 4 }, salvaged: { name: 'sell', pitch: -3 },
   },
   urgent(state, colony) {
     const now = supply(state, colony), hurt = colony.buildings.some((b) => b.hurt);

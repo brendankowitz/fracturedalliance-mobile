@@ -1,18 +1,21 @@
 /** The hauler, what it pays, what it brings, and the one loan. It only ever lands on Anvil. */
-import { fillTank, roomIn, supply } from './colony';
-import { DAY, HAULER, LOAN, ORE, ORES, PRICE_RETURN, RESERVE_DAYS, SALE_DROP, TANK, type Ore } from './content';
+import { fillTank, roomIn, stored, storeSize, supply } from './colony';
+import { DAY, HAULER, LOAN, ODO, ORE, ORES, PRICE_RETURN, RESERVE_DAYS, RUSH, SALE_DROP, TANK, TIDE, type Ore } from './content';
 import { createRng } from './rng';
 import { colonyAt, type Colony, type GameState } from './state';
 import type { Command, GameEvent, System } from './systems';
 
 export type TradeCommand =
   | { readonly type: 'load'; readonly rock: number; readonly ore: Ore; readonly crates: number }
+  /** From Odo, in the open belt. */
+  | { readonly type: 'buy'; readonly rock: number; readonly ore: Ore; readonly crates: number }
   | { readonly type: 'tank'; readonly rock: number; readonly of: 'air' | 'water' }
   | { readonly type: 'loan' };
 
 export type TradeEvent =
   | { readonly type: 'sold'; readonly rock: number; readonly ore: Ore; readonly credits: number }
   | { readonly type: 'bought'; readonly rock: number }
+  | { readonly type: 'boughtOre'; readonly rock: number; readonly ore: Ore; readonly crates: number }
   | { readonly type: 'docked' | 'undocked' | 'loan' }
   | { readonly type: 'movedIn' | 'left'; readonly rock: number; readonly people: number };
 
@@ -38,15 +41,30 @@ export function hauler(state: GameState): HaulerClock {
 }
 /** Whether crates can be loaded from this rock now. */
 export const canLoad = (state: GameState, colony: Colony): boolean => colony === state.rocks[0] && hauler(state).docked;
+/** Who takes crates here now. The hauler goes first, because it pays more. */
+export const buyer = (state: GameState, colony: Colony): 'hauler' | 'odo' | null =>
+  (canLoad(state, colony) ? 'hauler' : state.rules.sellToOdo && colony === state.rocks[0] ? 'odo' : null);
 
 export const priceOf = (state: GameState, ore: Ore): number => ORE[ore].price * state.prices[ore].level;
+/** What a crate brings here now. Odo pays less than the hauler. */
+export const paidHere = (state: GameState, colony: Colony, ore: Ore): number => priceOf(state, ore) * (buyer(state, colony) === 'odo' ? ODO.pays : 1);
+/** What Odo asks for so many crates, in whole credits. Each one makes the next dearer, as each one sold makes it cheaper. */
+export function askedFor(state: GameState, ore: Ore, crates: number): number {
+  let total = 0, price = priceOf(state, ore) * ODO.asks;
+  for (let n = 0; n < crates; n += 1) { total += price; price /= SALE_DROP; }
+  return Math.ceil(total);
+}
+/** Only in the open belt does Odo sell ore, and never much of it. */
+export const canBuy = (state: GameState, colony: Colony, ore: Ore, crates: number): boolean =>
+  state.mode === 'quick' && state.quick.stock >= crates && colony === state.rocks[0] && storeSize(colony) - stored(colony) >= crates && state.credits >= askedFor(state, ore, crates);
+
 export const canBorrow = (state: GameState): boolean => !state.loan.taken && state.credits < LOAN.below;
 
 function sell(state: GameState, colony: Colony, ore: Ore, crates: number, events: GameEvent[]): void {
-  const { unpaidEvery } = state.rules;
+  const { unpaidEvery } = state.rules, toHauler = buyer(state, colony) === 'hauler';
   for (let n = Math.min(crates, colony.stores[ore]); n > 0; n -= 1) {
-    const owed = state.loan.owed > 0, unpaid = owed || (unpaidEvery > 0 && (state.shipped + 1) % unpaidEvery === 0);
-    const credits = unpaid ? 0 : priceOf(state, ore);
+    const owed = toHauler && state.loan.owed > 0, unpaid = owed || (unpaidEvery > 0 && (state.shipped + 1) % unpaidEvery === 0);
+    const credits = unpaid ? 0 : paidHere(state, colony, ore);
     if (owed) state.loan.owed -= 1;
     if (!unpaid) state.prices[ore].level *= SALE_DROP;
     colony.stores[ore] -= 1;
@@ -65,11 +83,20 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
     events.push({ type: 'loan' });
     return true;
   }
-  if (command.type !== 'load' && command.type !== 'tank') return false;
+  if (command.type !== 'load' && command.type !== 'tank' && command.type !== 'buy') return false;
   const colony = colonyAt(state, command.rock);
-  if (colony === undefined || !canLoad(state, colony)) return true;
-  if (command.type === 'load') sell(state, colony, command.ore, command.crates, events);
-  else if (state.credits >= TANK.cost) {
+  if (colony === undefined) return true;
+  if (command.type === 'buy') {
+    const { ore, crates } = command;
+    if (crates < 1 || !canBuy(state, colony, ore, crates)) return true;
+    state.credits -= askedFor(state, ore, crates);
+    for (let n = 0; n < crates; n += 1) state.prices[ore].level /= SALE_DROP;
+    colony.stores[ore] += crates;
+    state.quick.stock -= crates;
+    events.push({ type: 'boughtOre', rock: colony.rock, ore, crates });
+  } else if (command.type === 'load') {
+    if (buyer(state, colony) !== null) sell(state, colony, command.ore, command.crates, events);
+  } else if (canLoad(state, colony) && state.credits >= TANK.cost) {
     state.credits -= TANK.cost;
     fillTank(state, colony, command.of);
     events.push({ type: 'bought', rock: colony.rock });
@@ -77,11 +104,20 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
   return true;
 }
 
+/** Where prices are drawn to, as a share of the usual. */
+function pull({ rules: { rushDays, tideDays }, tick }: GameState): number {
+  const day = tick / DAY, rush = rushDays === 0 ? 1 : day < rushDays ? RUSH.high : RUSH.low;
+  if (tideDays === 0) return rush;
+  // Up, down and back again, in straight lines.
+  const part = (day / tideDays) % 1;
+  return rush + TIDE * (part < 0.25 ? 4 * part : part < 0.75 ? 2 - 4 * part : 4 * part - 4);
+}
+
 function driftPrices(state: GameState): void {
-  const rng = createRng(state.rng);
+  const rng = createRng(state.rng), usual = pull(state);
   for (const ore of ORES) {
     const price = state.prices[ore];
-    price.level += (1 - price.level) * PRICE_RETURN + (rng.next() * 2 - 1) * ORE[ore].drift;
+    price.level += (usual - price.level) * PRICE_RETURN + (rng.next() * 2 - 1) * ORE[ore].drift;
     price.level = Math.max(0.4, Math.min(1.7, price.level));
     price.history = [...price.history.slice(-19), price.level];
   }
@@ -108,4 +144,10 @@ function step(state: GameState, events: GameEvent[]): void {
   }
 }
 
-export const trade: System = { start: () => undefined, apply, step };
+export const trade: System = {
+  start(state) {
+    if (state.rules.rushDays > 0) for (const ore of ORES) state.prices[ore] = { level: RUSH.high, history: [1, RUSH.high] };
+  },
+  apply,
+  step,
+};

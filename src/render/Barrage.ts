@@ -9,6 +9,7 @@ import type { Art } from './art';
 import { Board } from './Board';
 import { forecast } from './forecast';
 import { WARHEAD_TINT } from './Missiles';
+import { motion } from './motion';
 import type { Scene } from './scene';
 
 /** The line, on the ground of the rock that is up, and the kinds that stay in the silo. */
@@ -20,7 +21,6 @@ export class Barrage implements Scene<BarrageLook> {
   readonly #art: Art;
   readonly #line = new Graphics();
   readonly #rings: Sprite[] = [];
-  readonly #still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   #time = 0;
 
   constructor(app: Application, art: Art) {
@@ -41,7 +41,7 @@ export class Barrage implements Scene<BarrageLook> {
     const colony = colonyAt(state, rock), { from, to, kept } = look;
     const shots = colony === undefined || colony.owner === 'us' || from === null || to === null ? [] : fallOf(state.barrage.stock, WARHEADS.filter((kind) => !kept.includes(kind)), from, to);
     if (colony !== undefined && from !== null && to !== null && shots.length > 0) {
-      const a = inPicture(from, 4), b = inPicture(to, 4), far = Math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2), run = this.#still ? 0 : (this.#time * 26) % 14;
+      const a = inPicture(from, 4), b = inPicture(to, 4), far = Math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2), run = motion.calm ? 0 : (this.#time * 26) % 14;
       for (let n = run; n < far; n += 14) {
         const p = n / Math.max(1, far), q = Math.min(1, (n + 7) / Math.max(1, far));
         this.#line.moveTo(a.x + (b.x - a.x) * p, a.y + (b.y - a.y) * p).lineTo(a.x + (b.x - a.x) * q, a.y + (b.y - a.y) * q);
@@ -68,7 +68,7 @@ export class Barrage implements Scene<BarrageLook> {
       const shot = shots[n];
       ring.visible = shot !== undefined;
       if (shot === undefined) return;
-      const before = on.get(shot.cell) ?? 0, p = inPicture(ground(shot.cell), 2), size = Math.max(20, 76 - before * 18) * (1 + (this.#still ? 0 : 0.05 * Math.sin(this.#time * 5 + n)));
+      const before = on.get(shot.cell) ?? 0, p = inPicture(ground(shot.cell), 2), size = Math.max(20, 76 - before * 18) * (1 + (motion.calm ? 0 : 0.05 * Math.sin(this.#time * 5 + n)));
       on.set(shot.cell, before + 1);
       ring.position.set(p.x, p.y);
       ring.width = size;

@@ -6,12 +6,15 @@ import { effectHere, fits } from '@game/colony';
 import { BUILD_TICKS, type Kind } from '@game/content';
 import { inPicture, isWar, targetsOver, TURRET } from '@game/raid';
 import { colonyAt, finished, type Building, type Colony, type GameState, type Shot, type Side } from '@game/state';
+import { hauler } from '@game/trade';
 import type { GameEvent } from '@game/systems';
 import { frameFor, seamArt, sizeOf, TURNING, type Art } from './art';
 import { Effects } from './Effects';
 import { Lights } from './Lights';
 import { Missiles } from './Missiles';
-import { DOCK, flybyPose, haulerPose } from './paths';
+import { motion } from './motion';
+import { DOCK, flybyPose, haulerPose, MOORING, odoPose } from './paths';
+import { skyOf } from './pictures';
 import type { Scene } from './scene';
 import { Ships } from './Ships';
 import { Turned } from './Turned';
@@ -42,7 +45,7 @@ function place(sprite: Sprite, name: string): Sprite {
 }
 
 interface Ash { readonly x: number; readonly y: number; readonly size: number; readonly mark: Sprite; age: number; smoke: number; burst: number }
-interface Stood { readonly view: Container; readonly body: Sprite; readonly head: Sprite | null; readonly scaffold: Sprite; readonly mask: Graphics; readonly mark: Graphics; recoil: number; smoke: number }
+interface Stood { readonly view: Container; readonly body: Sprite; readonly head: Sprite | null; readonly scaffold: Sprite; readonly mask: Graphics; readonly mark: Graphics; readonly deep: Sprite; recoil: number; smoke: number }
 
 /** One rock from above, and the sky over it. */
 export class Board implements Scene<Look> {
@@ -68,6 +71,10 @@ export class Board implements Scene<Look> {
   readonly #hauler: Turned;
   readonly #beam = new Graphics();
   readonly #visitor: Turned;
+  /** Whoever comes to see us and does not fight. */
+  readonly #guests = new Container();
+  /** Odo's ship, where he deals with whoever is on the rock. */
+  #odo: Turned | null = null;
   readonly #ghost: Sprite;
   /** Where warheads have just come down. */
   #ashes: Ash[] = [];
@@ -85,7 +92,6 @@ export class Board implements Scene<Look> {
   /** Nothing has been drawn on this rock yet. */
   #fresh = true;
   #shake = 0;
-  readonly #still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   #middle = 0;
   #room = { top: 0, bottom: 0 };
   /** From the usual view, at 0, to that of a battle, at 1. */
@@ -96,8 +102,8 @@ export class Board implements Scene<Look> {
     this.#art = art;
     this.#sky = new Sprite(art.still('sky-home'));
     this.#effects = new Effects(art);
-    this.#ships = new Ships(art, this.#effects, this.#still);
-    this.#missiles = new Missiles(art, this.#effects, this.#still);
+    this.#ships = new Ships(art, this.#effects);
+    this.#missiles = new Missiles(art, this.#effects);
     this.#below = new Lights(art.glow);
     this.#above = new Lights(art.glow);
     this.#hauler = new Turned(art, 'hauler');
@@ -115,8 +121,9 @@ export class Board implements Scene<Look> {
     this.#rock = place(new Sprite(art.still('home')), 'home');
     this.#world.addChild(
       this.#rock, this.#craters, this.#tiles, this.#beam, this.#things, this.#missiles.marks, this.#dome, this.over, this.#ships.shadows, this.#below.view, this.#hauler.view,
-      this.#ships.view, this.#missiles.view, this.#visitor.view, this.#effects.view, this.#above.view,
+      this.#ships.view, this.#missiles.view, this.#guests, this.#effects.view, this.#above.view,
     );
+    this.#guests.addChild(this.#visitor.view);
     app.stage.addChild(this.#sky, this.#world);
     this.resize(0, 0);
   }
@@ -157,13 +164,21 @@ export class Board implements Scene<Look> {
       switch (event.type) {
         case 'placed': case 'scrapped': { const p = this.#top(event.cell); this.#effects.puff(p.x, p.y + 10, 46, 0.9); break; }
         case 'built': case 'repaired': { const p = this.#top(event.cell); this.#effects.sparks(p.x, p.y, 10, 34, 0x8fe8ff); this.#effects.flash(p.x, p.y, 90, 0x8fe8ff, 0.3); break; }
+        case 'drilled': { const p = this.#top(event.cell); this.#effects.boom(p.x, p.y + 12, 26); this.#effects.puff(p.x, p.y + 14, 60, 1.5); this.#shake = 0.4; break; }
         case 'dug': { const p = this.#top(event.cell); this.#effects.sparks(p.x, p.y + 12, 4, 20, 0xffd98a); break; }
         case 'sold': {
           const vaults = colony.buildings.filter((b) => b.kind === 'vault' || b.kind === 'command'), store = vaults[state.shipped % vaults.length];
           const from = this.#top(store?.cell ?? 14);
-          this.#effects.crate(this.#art.still(seamArt(event.ore)), from, { x: DOCK.x - 14 + (state.shipped % 4) * 10, y: DOCK.y + 6 });
+          const to = hauler(state).docked ? { x: DOCK.x - 14 + (state.shipped % 4) * 10, y: DOCK.y + 6 } : MOORING;
+          this.#effects.crate(this.#art.still(seamArt(event.ore)), from, to);
           break;
         }
+        case 'boughtOre': case 'salvaged': {
+          const from = event.type === 'salvaged' ? event.at : MOORING, vault = colony.buildings.find((b) => b.kind === 'vault' || b.kind === 'command');
+          this.#effects.crate(this.#art.still(seamArt(event.ore)), from, this.#top(vault?.cell ?? 14));
+          break;
+        }
+        case 'dry': { const p = this.#top(event.cell); this.#effects.puff(p.x, p.y + 10, 60, 1.6); break; }
         case 'fired': {
           this.#effects.flash(event.at.x, event.at.y, event.building === null ? 26 : 34, this.#tint(event.building === null ? 'ship' : 'turret', event.side), 0.1);
           const stood = event.building === null ? undefined : this.#stood.get(event.building);
@@ -230,24 +245,25 @@ export class Board implements Scene<Look> {
     this.#effects.update(dt);
     this.#fresh = false;
     this.#shake = Math.max(0, this.#shake - dt * 3);
-    this.#world.y = this.#middle + Math.sin(this.#time * 60) * (this.#still ? 0 : this.#shake * 4);
+    this.#world.y = this.#middle + Math.sin(this.#time * 60) * (motion.calm ? 0 : this.#shake * 4);
   }
 
   /** Leans back for a battle, and forward again when it is over. */
   #watch(state: GameState, colony: Colony, dt: number): void {
     const to = isWar(state) && colony.ships.length + colony.missiles.length > 0 ? 1 : 0, close = this.near && colony.owner !== 'us' ? 1 : 0;
     if (this.#up === to && this.#in === close) return;
-    const move = (from: number, goal: number): number => (this.#still || this.#fresh ? goal : goal > from ? Math.min(goal, from + dt * ZOOM) : Math.max(goal, from - dt * ZOOM * 0.5));
+    const move = (from: number, goal: number): number => (motion.calm || this.#fresh ? goal : goal > from ? Math.min(goal, from + dt * ZOOM) : Math.max(goal, from - dt * ZOOM * 0.5));
     this.#up = move(this.#up, to);
     this.#in = move(this.#in, close);
     this.resize(this.#room.top, this.#room.bottom);
   }
 
   #layRock(state: GameState, colony: Colony): void {
-    const laid = `${state.seed}|${colony.rock}|${colony.owner}|${colony.site.craters.length}`;
+    const laid = `${state.seed}|${colony.rock}|${colony.owner}|${colony.site.craters.length}|${colony.site.seams.filter((seam) => seam !== null).length}`;
     if (this.#laid === laid) return;
+    const sky = colony.owner === 'us' ? skyOf(state.condition) : 'sky-war';
+    this.#art.later(sky).then((texture) => { if (this.#laid === laid && !this.#sky.destroyed) this.#sky.texture = texture; }, () => undefined);
     this.#laid = laid;
-    this.#sky.texture = this.#art.still(colony.owner === 'us' ? 'sky-home' : 'sky-war');
     this.#ships.clear();
     this.#missiles.clear();
     this.#up = this.#in = 0;
@@ -335,7 +351,12 @@ export class Board implements Scene<Look> {
     }
     view.position.set(p.x, p.y);
     view.zIndex = p.y * 10 + 1;
-    view.addChild(scaffold, body);
+    // A second, smaller tower in front of the first shows a deep drill.
+    const deep = place(new Sprite(this.#art.still('mine')), 'mine');
+    deep.scale.set(deep.scale.x * 0.56, deep.scale.y * 0.56);
+    deep.position.set(-19, 7);
+    deep.visible = false;
+    view.addChild(scaffold, body, deep);
     if (head !== null) view.addChild(head);
     view.addChild(mask, mark);
     this.#things.addChild(view);
@@ -343,7 +364,7 @@ export class Board implements Scene<Look> {
     mark.circle(0, 0, 9).fill({ color: 0x10131c, alpha: 0.92 }).stroke({ color: 0xffb347, width: 1.6 })
       .poly([1.5, -6, -4, 1, -0.5, 1, -1.5, 6, 4, -1, 0.5, -1]).fill(0xffb347);
     mark.position.set(0, -52);
-    return { view, body, head, scaffold, mask, mark, recoil: 0, smoke: Math.random() };
+    return { view, body, head, scaffold, mask, mark, deep, recoil: 0, smoke: Math.random() };
   }
 
   #stand(state: GameState, colony: Colony, dt: number): void {
@@ -374,6 +395,8 @@ export class Board implements Scene<Look> {
       }
       // What has stopped goes dull. What is damaged is scorched, and smokes.
       stood.body.tint = b.hurt ? 0x8d7468 : b.on || !ready ? 0xffffff : 0x8f94a6;
+      stood.deep.visible = state.quick.deep.includes(b.id);
+      stood.deep.tint = stood.body.tint;
       stood.mark.visible = ready && !b.hurt && !b.on;
       if (b.hurt) {
         stood.smoke += dt * 2.6;
@@ -387,7 +410,7 @@ export class Board implements Scene<Look> {
       }
       if (b.kind === 'shield' && b.on && b.restUntil <= state.tick && Math.random() < dt * 1.6) { const p = this.#top(b.cell); this.#effects.flash(p.x, p.y - 14, 34, 0x59d8ff, 0.5); }
       // The tower stands still. Only the point of the drill is busy.
-      if (b.kind === 'mine' && b.on && !colony.alert && !this.#still) {
+      if (b.kind === 'mine' && b.on && !colony.alert && !motion.calm) {
         const pit = inPicture(ground(b.cell), 3);
         if (Math.random() < dt * 0.7) { this.#effects.ember(pit.x, pit.y, 28, 0xffa844, 1.8); this.#effects.sparks(pit.x, pit.y, 2, 11, 0xffc46a); }
         if (Math.random() < dt * 0.3) this.#effects.puff(pit.x + 5, pit.y, 13, 1.5);
@@ -413,7 +436,7 @@ export class Board implements Scene<Look> {
       const hot = Math.max(0, 1 - ash.age / BURNS);
       ash.mark.alpha = 0.9 * Math.min(1, (SCORCHED - ash.age) / 4);
       if (hot === 0) continue;
-      this.#below.spot(ash.x, ash.y, ash.size * (0.7 + 0.5 * hot), 0xff6a1e, hot * (this.#still ? 0.5 : 0.4 + 0.2 * Math.sin(this.#time * 11 + ash.x)));
+      this.#below.spot(ash.x, ash.y, ash.size * (0.7 + 0.5 * hot), 0xff6a1e, hot * (motion.calm ? 0.5 : 0.4 + 0.2 * Math.sin(this.#time * 11 + ash.x)));
       ash.smoke += dt * (1.2 + 3.4 * hot);
       if (ash.smoke > 1) { ash.smoke = 0; this.#effects.puff(ash.x + (Math.random() - 0.5) * ash.size * 0.4, ash.y, 24 + ash.size * 0.3, 2.4, 74, 34); }
       if (Math.random() < dt * 5 * hot) this.#effects.sparks(ash.x, ash.y - 4, 1, 30, 0xffb050);
@@ -430,7 +453,7 @@ export class Board implements Scene<Look> {
     const stops = greatShield(state, colony.rock);
     this.#struck = Math.max(0, this.#struck - dt * 2.5);
     this.#dome.visible = stops > 0;
-    this.#dome.alpha = (0.1 + 0.016 * Math.min(stops, 16)) * (this.#still ? 1 : 0.9 + 0.1 * Math.sin(this.#time * 1.7)) + this.#struck * 0.4;
+    this.#dome.alpha = (0.1 + 0.016 * Math.min(stops, 16)) * (motion.calm ? 1 : 0.9 + 0.1 * Math.sin(this.#time * 1.7)) + this.#struck * 0.4;
   }
 
   /** A ring round whatever the player has marked, in the air or on the ground. */
@@ -439,7 +462,7 @@ export class Board implements Scene<Look> {
     const ship = targetsOver(colony).find(({ id }) => id === colony.focus), building = colony.buildings.find(({ id }) => id === colony.focus);
     const at = ship !== undefined ? inPicture(ship, ship.high) : building !== undefined ? this.#top(building.cell) : null;
     if (at === null) return;
-    const turn = this.#still ? 0 : this.#time * 1.5, size = colony.ships.find(({ id }) => id === colony.focus)?.hull === 'contempt' ? 74 : 36;
+    const turn = motion.calm ? 0 : this.#time * 1.5, size = colony.ships.find(({ id }) => id === colony.focus)?.hull === 'contempt' ? 74 : 36;
     for (let n = 0; n < 4; n += 1) {
       const a = turn + n * (Math.PI / 2);
       this.#above.beam({ x: at.x + Math.cos(a) * size, y: at.y + Math.sin(a) * size }, { x: at.x + Math.cos(a + 0.8) * size, y: at.y + Math.sin(a + 0.8) * size }, 7, 0xffc060, 1);
@@ -463,7 +486,7 @@ export class Board implements Scene<Look> {
       }
       const frame = frames[Math.floor(this.#time * 10 + cell * 3) % 8];
       if (frame !== undefined) { fire.texture = frame; fire.width = 58; fire.height = 72; }
-      this.#below.spot(fire.x, fire.y - 18, 110, 0xff7a2a, this.#still ? 0.4 : 0.35 + 0.1 * Math.sin(this.#time * 9 + cell));
+      this.#below.spot(fire.x, fire.y - 18, 110, 0xff7a2a, motion.calm ? 0.4 : 0.35 + 0.1 * Math.sin(this.#time * 9 + cell));
     }
   }
 
@@ -474,7 +497,7 @@ export class Board implements Scene<Look> {
     this.#beam.clear();
     if (pose !== null) {
       this.#hauler.pose(pose.x, pose.y, pose.heading);
-      this.#hauler.burn(this.#below, pose.thrust, this.#still ? 0 : Math.random() * 0.25);
+      this.#hauler.burn(this.#below, pose.thrust, motion.calm ? 0 : Math.random() * 0.25);
       if (pose.thrust === 0) {
         for (let n = 0; n < 9; n += 1) {
           const k = 1 - n / 9;
@@ -482,11 +505,18 @@ export class Board implements Scene<Look> {
         }
       }
     }
+    const odo = home ? odoPose(state, part) : null;
+    if (this.#odo !== null) this.#odo.view.visible = odo !== null;
+    if (odo !== null) {
+      if (this.#odo === null) { this.#odo = new Turned(this.#art, 'odo'); this.#guests.addChild(this.#odo.view); }
+      this.#odo.pose(odo.x, odo.y, odo.heading);
+      this.#odo.burn(this.#below, odo.thrust, motion.calm ? 0 : Math.random() * 0.25);
+    }
     const visitor = home ? flybyPose(state, part) : null;
     this.#visitor.view.visible = visitor !== null;
     if (visitor === null) { this.#flashed = false; return; }
     this.#visitor.pose(visitor.x, visitor.y, visitor.heading);
-    this.#visitor.burn(this.#below, visitor.thrust, this.#still ? 0 : Math.random() * 0.25);
+    this.#visitor.burn(this.#below, visitor.thrust, motion.calm ? 0 : Math.random() * 0.25);
     if (visitor.flash && !this.#flashed) {
       this.#flashed = true;
       this.#effects.flash(visitor.x + Math.cos(visitor.heading) * 44, visitor.y + Math.sin(visitor.heading) * 34, 520, 0xffffff, 0.5);

@@ -1,0 +1,141 @@
+/** What makes one charter differ from the next: the captain, the blueprints, the sky, and what is kept for ever. */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beltOfDay, CODES } from '@game/code';
+import * as contracts from '@game/contracts';
+import { newGame } from '@game/newGame';
+import { setupOf } from '@game/quick';
+import type { GameState } from '@game/state';
+import { step } from '@game/step';
+import type { TruthId } from '../story/types';
+import { afterLoss, afterWin, blueprintsFor, canSkipAhead, captainsFor, conditionOf, deal, isUntouched, newCharter, newProfile, parseProfile, pick, settle, unseenFrom, type Profile } from './profile';
+
+/** A finished round of the belt of one day. */
+const seed = beltOfDay(20_700), belt = (filled: number): GameState => { const run = newGame('2', seed, setupOf(seed), 'quick'); run.quick.filled = filled; run.finds.unlocks.push('find:moss'); run.result = 'lost'; return run; };
+
+afterEach(() => { vi.restoreAllMocks(); });
+/** As it will be once every contract can be played. */
+const everythingReady = (): void => { for (const id of Object.keys(contracts.CONTRACTS) as contracts.ContractId[]) vi.spyOn(contracts.CONTRACTS[id], 'ready', 'get').mockReturnValue(true); };
+const seeds = Array.from({ length: 300 }, (_, n) => (n * 1361) % CODES);
+
+describe('a new charter', () => {
+  it('offers three captains, the same ones for the same belt code', () => {
+    for (const seed of seeds) { expect(new Set(captainsFor(seed)).size).toBe(3); expect(captainsFor(seed)).toEqual(captainsFor(seed)); }
+    // The last one changes nothing until there is a fleet to race.
+    expect(new Set(seeds.flatMap(captainsFor))).toEqual(new Set(['union', 'smuggler', 'botanist', 'debtor', 'cartographer']));
+  });
+  it('has a truth that nobody has seen, until all six have been', () => {
+    let profile = newProfile(5);
+    const seen: TruthId[] = [];
+    for (let n = 0; n < 6; n += 1) {
+      profile = newCharter(profile, unseenFrom((n * 977) % CODES, profile), 'union');
+      seen.push(profile.truth);
+      profile = { ...profile, truthsSeen: seen };
+    }
+    expect(new Set(seen).size).toBe(6);
+    expect(unseenFrom(12, profile)).toBe(12);
+  });
+  it('is the same for a friend with the same code: truth, rocks and sky', () => {
+    const mine = afterWin(newCharter(newCharter(newProfile(8), 9), 4242, 'debtor'), '1', 80), theirs = afterWin(newCharter(newCharter(newCharter(newProfile(1), 2), 3), 4242, 'union'), '1', 70);
+    expect(theirs.truth).toBe(mine.truth);
+    expect(deal(theirs).rocks[0].site).toEqual(deal(mine).rocks[0].site);
+    expect(conditionOf(theirs)).toBe(conditionOf(mine));
+  });
+  it('counts the first one only once, and plays by its captain\'s rules', () => {
+    const first = newCharter(newProfile(3), 3, 'debtor');
+    expect(first.charter).toBe(1);
+    expect(isUntouched(first)).toBe(false);
+    expect(deal(first).rules.unpaidEvery).toBe(10);
+    expect(newCharter(first, 4, 'union').charter).toBe(2);
+  });
+  it('may start at contract 4 with two blueprints, after one that got that far', () => {
+    const far: Profile = { ...newProfile(3), contract: '5a' };
+    expect(canSkipAhead(far)).toBe(false);
+    everythingReady();
+    expect(canSkipAhead(far)).toBe(true);
+    expect(canSkipAhead({ ...far, contract: '3b' })).toBe(false);
+    expect(newCharter(far, 7, 'union', true)).toMatchObject({ contract: '4', picks: 2, licences: 3 });
+    expect(newCharter(far, 7, 'union')).toMatchObject({ contract: '1', picks: 0 });
+    expect(newCharter({ ...far, contract: '2' }, 7, 'union', true)).toMatchObject({ contract: '1', picks: 0 });
+  });
+});
+
+describe('the sky over a contract', () => {
+  it('is quiet over the first of all, and over about half of the rest', () => {
+    const later = seeds.map((seed) => conditionOf({ ...newCharter(newProfile(seed), seed, 'union'), contract: '2' }));
+    for (const seed of seeds.slice(0, 20)) expect(conditionOf(newCharter(newProfile(seed), seed, 'union'))).toBeNull();
+    const quiet = later.filter((sky) => sky === null).length / later.length;
+    expect(quiet).toBeGreaterThan(0.4);
+    expect(quiet).toBeLessThan(0.6);
+    expect(new Set(later).size).toBe(5);
+    // Mines need a map to lie on.
+    const mapped = seeds.map((seed) => conditionOf({ ...newCharter(newProfile(seed), seed, 'union'), contract: '3a' }));
+    expect([later.includes('minefield'), mapped.includes('minefield')]).toEqual([false, true]);
+  });
+  it('stays the same when the contract is tried again', () => { const profile = { ...newCharter(newProfile(77), 77, 'union'), contract: '2' as const }; expect(conditionOf(afterLoss(profile))).toBe(conditionOf(profile)); });
+});
+
+it('leaves the sky quiet over a charter from before there were captains', () => {
+  for (const seed of seeds.slice(0, 40)) expect(conditionOf({ ...newProfile(seed), contract: '2' })).toBeNull();
+});
+
+describe('blueprints', () => {
+  const won = afterWin(newCharter(newProfile(6), 6, 'union'), '1', 80);
+  it('are three to choose one of after each contract won for the first time', () => {
+    expect(blueprintsFor(won)).toHaveLength(3);
+    const [id] = blueprintsFor(won);
+    if (id === undefined) throw new Error('None');
+    const picked = pick(won, id, null);
+    expect(picked).toMatchObject({ blueprints: [id], picks: 0 });
+    expect(blueprintsFor(picked)).toEqual([]);
+    expect(blueprintsFor(afterWin({ ...picked, contract: '1' }, '1', 70))).toEqual([]);
+    expect(blueprintsFor(afterWin(picked, '2', 70))).not.toContain(id);
+  });
+  it('are not taken when they were not offered', () => { expect(pick(won, 'glass', null)).toBe(won); });
+  it('wait until there is something for them to change', () => {
+    const offered = (): Set<string> => new Set(seeds.flatMap((seed) => blueprintsFor({ ...won, seed })));
+    for (const id of ['glass', 'split', 'cold']) expect(offered()).not.toContain(id);
+    everythingReady();
+    expect(offered().size).toBe(13);
+  });
+  it('remember the friend', () => {
+    everythingReady();
+    const seed = seeds.find((s) => blueprintsFor({ ...won, seed: s }).includes('friends')) ?? 0, picked = pick({ ...won, seed }, 'friends', 'grund');
+    expect(deal({ ...picked, contract: '4' }).relations.trust.grund).toBe(3);
+  });
+});
+
+describe('the open belt', () => {
+  it('keeps the best for its shape, and costs the charter nothing', () => {
+    const before = { ...newProfile(5), licences: 2 }, after = settle(settle(before, belt(9)), belt(4));
+    expect(after).toMatchObject({ licences: 2, attempts: 0, contract: '1', quickRun: null, quickBest: { [setupOf(seed).shape]: 9 }, unlocks: ['find:moss'] });
+  });
+  it('keeps the best of the day only for the belt of that day', () => {
+    const today: Profile = { ...newProfile(5), quickDay: { day: 20_700, best: 0 } };
+    expect(settle(today, belt(6)).quickDay).toEqual({ day: 20_700, best: 6 });
+    expect(settle({ ...today, quickDay: { day: 20_701, best: 0 } }, belt(6)).quickDay).toEqual({ day: 20_701, best: 0 });
+  });
+  it('comes back half played from a save, beside a contract', () => {
+    const quickRun = newGame('2', seed, setupOf(seed), 'quick');
+    for (let n = 0; n < 5000; n += 1) step(quickRun);
+    const saved: Profile = { ...newProfile(5), run: deal(newProfile(5)), quickRun };
+    expect(parseProfile(JSON.stringify(saved))).toEqual(saved);
+    // Neither may stand in for the other.
+    expect(parseProfile(JSON.stringify({ ...saved, run: quickRun, quickRun: saved.run, contract: '2' }))).toMatchObject({ run: null, quickRun: null });
+  });
+});
+
+it('forgets what was said in the last contract, but not who has been met', () => {
+  const profile = { ...newProfile(5), heard: ['hello', 'captain-marlow'] };
+  for (const after of [afterWin(profile, '1', 80), afterLoss(profile)]) expect(after.heard).toEqual(['captain-marlow']);
+  expect(newCharter(profile, 9).heard).toEqual([]);
+});
+
+it('keeps what a quick round turned up while a contract was under way, won or lost', () => {
+  for (const result of ['won', 'lost'] as const) {
+    const start = { ...newProfile(3), unlocks: ['find:cat'] }, run = deal(start), round = belt(4);
+    round.finds.unlocks = ['find:dog'];
+    run.finds.unlocks.push('find:egg');
+    run.result = result;
+    expect([...settle(settle({ ...start, run }, round), run).unlocks].sort()).toEqual(['find:cat', 'find:dog', 'find:egg']);
+  }
+});

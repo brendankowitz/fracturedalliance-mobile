@@ -2,6 +2,7 @@
 import { silos } from '@game/barrage';
 import { DAY } from '@game/content';
 import { nextRaid, warning } from '@game/raid';
+import { STANDARD } from '@game/rules';
 import { contractOf, underAttack, type Colony, type GameState } from '@game/state';
 import { TELLS } from './tells';
 import { days } from './tells/words';
@@ -29,8 +30,10 @@ export function raidWatch(state: GameState): RaidWatch | null {
   if (threat !== null) return { text: `${threat.what} ${threat.left <= 0 ? 'here' : `in ${days(threat.left)}`}`, near: threat.near };
   const raid = nextRaid(state), planned = raids[sent];
   if (raid === null) return raids.length === 0 ? null : { text: 'No more raids', near: false };
+  // Dust and loud neighbours hide a raid until it is close. Otherwise the whole wait is shown.
+  if (state.rules.raidWarningDays < STANDARD.raidWarningDays && raid > warning(state)) return raids.length === 0 ? null : { text: 'No raid in sight', near: false };
   // Only the raids that the contract planned are numbered.
-  return { text: `Raid ${planned !== undefined && raid === (planned.day - 1) * DAY - state.tick ? `${sent + 1} ` : ''}in ${days(raid)}`, near: raid < state.rules.raidWarningDays * DAY };
+  return { text: `Raid ${planned !== undefined && raid === (planned.day - 1) * DAY - state.tick ? `${sent + 1} ` : ''}in ${days(raid)}`, near: raid <= warning(state) };
 }
 
 /** The one line of advice that matters most just now. */

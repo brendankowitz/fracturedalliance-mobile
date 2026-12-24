@@ -6,6 +6,7 @@
 import { cos, headingOf, sin } from './angle';
 import { distance, ground, turnBetween, type Point } from './board';
 import { armourOf, scratch, stepContempt } from './contempt';
+import { salvage } from './colony';
 import { TICKS_PER_SECOND } from './content';
 import { cruise, fitted, GUN_ADDS, hullOf, lookOf, OVERDRIVE, RACK, RAM, SHIELD_PART, WAR } from './hulls';
 import { ALTITUDE, inPicture, pickTarget } from './raid';
@@ -143,6 +144,7 @@ export function harm(state: GameState, colony: Colony, ship: Ship, damage: numbe
   // It keeps a last bit of hull until it has fallen apart, or it would be cleared away with the small wrecks.
   if (ship.hull === 'contempt') { ship.mode = 'dying'; ship.hp = 1; ship.coast = 90; events.push({ type: 'shipHit', rock, ship: ship.id, at: here }); return; }
   events.push({ type: 'shipDown', rock, ship: ship.id, at: here });
+  if (ship.side !== 'us') salvage(state, colony, ship.id, here, events);
 }
 
 function shoot(state: GameState, colony: Colony, ship: Ship, foe: Ship, events: GameEvent[]): void {

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { DAY } from '@game/content';
 import { CONTRACTS } from '@game/contracts';
 import { newGame } from '@game/newGame';
+import { planRaid, warning } from '@game/raid';
+import { PLAIN } from '@game/rules';
 import { newBuilding, type GameState } from '@game/state';
 import { step } from '@game/step';
 import { advice, raidWatch } from './advice';
@@ -34,6 +36,20 @@ describe('the raid watch', () => {
     expect(raidWatch(state)).toEqual({ text: 'Raiders here', near: true });
     state.rocks[0].ships = [];
     expect(raidWatch(state)).toEqual({ text: 'Raid 2 in 23 days', near: false });
+  });
+  it('says nothing of a raid that dust or loud neighbours hide, until it is close', () => {
+    for (const setup of [{ condition: 'dust' }, { blueprints: ['loud'] }] as const) {
+      const state = newGame('2', 4, { ...PLAIN, ...setup }), due = 21 * DAY;
+      state.tick = due - warning(state) - 1;
+      expect(raidWatch(state)).toEqual({ text: 'No raid in sight', near: false });
+      state.tick += 1;
+      expect(raidWatch(state)).toEqual({ text: 'Raid 1 in 2 days', near: true });
+    }
+    const quick = newGame('2', 4, { ...PLAIN, condition: 'dust' }, 'quick');
+    planRaid(quick, { who: 'kryll', rock: 0, ships: 2 }, []);
+    expect(raidWatch(quick)).toBeNull();
+    quick.tick += warning(quick);
+    expect(raidWatch(quick)?.near).toBe(true);
   });
   it('says when the last raid is over, and is silent where there are none', () => {
     expect(raidWatch(battered(80, 3))).toEqual({ text: 'No more raids', near: false });
