@@ -62,7 +62,7 @@ function offers(session: Session, who: Rival, openAgent: () => void): readonly O
   const { state } = session, { relations, rocks: [{ stores }] } = state, name = SHORT[who], trust = relations.trust[who];
   const ore = giftFor(state, who), oreName = ORE[ore].name.toLowerCase(), liked = ore === GIFT.likes[who], gifted = relations.gifted.includes(who);
   const gift: Offer = {
-    name: gifted ? 'Gift sent' : 'Send a gift', able: canGift(state, who, ore), go: () => { session.send({ type: 'gift', who, ore }); },
+    name: gifted ? 'Gift sent' : 'Send a gift', able: canGift(state, who, ore), go: () => { session.send({ type: 'present', who, ore }); },
     line: gifted ? 'One each contract' : trust === MOST_TRUST ? 'No need for gifts' : `${GIFT.crates} ${oreName}, we have ${stores[ore]}`,
     sure: `Send ${GIFT.crates} ${oreName}?`, result: liked ? 'Not shipped, and not paid for. +1 trust' : 'Not what they like. No trust for it',
   };

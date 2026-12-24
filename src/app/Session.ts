@@ -1,12 +1,11 @@
 /** One contract being played: the clock, what the player is holding, and what has just happened. */
-import { allSeen } from '@game/belt';
 import { affords } from '@game/colony';
 import { TICKS_PER_SECOND } from '@game/content';
 import { colonyAt, type Colony, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import type { Command, GameEvent } from '@game/systems';
 import type { Looks } from '@render/Stage';
-import { NO_CHARTER, nextCall, type Call, type Charter, type Reply } from './story';
+import { greeted, isUseless, NO_CHARTER, nextCall, type Call, type Charter, type Reply } from './story';
 import { TELLS } from './tells';
 import type { ViewId } from './views/view';
 
@@ -51,13 +50,15 @@ export class Session {
   /** The rock of ours that the panels are about, also while the player looks at somebody else's. */
   get home(): Colony { return this.colony.owner === 'us' ? this.colony : this.state.rocks[0]; }
   /** Something lies over the game, so whatever was being held is let go of. */
-  get covered(): boolean { return this.call !== null || this.menu; }
+  get covered(): boolean { return this.call !== null || this.menu || this.choosing; }
   say(note: string): void { this.note = note; this.#noteFor = NOTE_SECONDS; }
   hush(): void { this.note = ''; this.#noteFor = 0; }
 
   /** How far it is to the next tick, for drawing things between where they were and will be. */
   get part(): number { return this.stopped ? 0 : this.#owed; }
-  get stopped(): boolean { return this.speed === 0 || this.call !== null || this.menu || this.state.result !== null; }
+  /** Two gifts wait to be chosen between. */
+  get choosing(): boolean { return this.state.quick.gifts.length > 0; }
+  get stopped(): boolean { return this.speed === 0 || this.call !== null || this.menu || this.choosing || this.state.result !== null; }
 
   send(command: Command): boolean {
     const events = apply(this.state, command);
@@ -73,7 +74,8 @@ export class Session {
       const events: GameEvent[] = [];
       while (this.#owed >= 1) { this.#owed -= 1; events.push(...step(this.state)); }
       if (events.length > 0) this.#tell(events);
-      if (colonyAt(this.state, this.rock) === undefined) this.rock = 0;
+      // What was held over a rock that has gone must not end up on Anvil.
+      if (colonyAt(this.state, this.rock) === undefined) { this.rock = 0; this.#putDown(); }
       this.#ring();
     }
     if (this.#noteFor > 0) { this.#noteFor -= seconds; if (this.#noteFor <= 0) { this.note = ''; this.changed(); } }
@@ -87,12 +89,12 @@ export class Session {
     if (this.call !== null) this.changed();
   }
   /** Opens a call that waits under Comms. */
-  take(call: Call): void { this.call = call; this.changed(); }
+  take(call: Call): void { this.call = greeted(this.state, this.heard, call); this.changed(); }
   /** Closes it unanswered. It goes on waiting. */
   putOff(): void { if (this.call?.waits !== true) return; this.call = null; this.#ring(); this.changed(); }
   /** Whether it can be paid for, and brings what it says: rocks cannot light up when none are dark. */
   canGive(reply: Reply): boolean {
-    if (reply.then.some((command) => command.type === 'effect' && 'scan' in command.effect) && allSeen(this.state)) return false;
+    if (isUseless(this.state, reply)) return false;
     return (reply.cost ?? []).every((effect) => affords(this.state, colonyAt(this.state, this.call?.rock ?? 0) ?? this.state.rocks[0], effect));
   }
   answer(reply = this.call?.replies[0]): void {

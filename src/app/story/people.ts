@@ -37,8 +37,8 @@ const TOO_WILLING: readonly (readonly string[])[] = [
 function demandCall(state: GameState, { id, who }: Waiting): Call | null {
   const { made, due } = state.relations.demands, asked = PEOPLE[who].demands[made - 1], then = ifMet(state);
   if (asked === undefined || due === null) return null;
-  const { replies, ...call } = toCall({
-    id: `people-${id}`, who: PEOPLE[who].speaker, when: '', lines: asked.lines,
+  const { replies, ...call } = toCall(state, {
+    id: `people-${id}`, who: PEOPLE[who].speaker, lines: asked.lines,
     replies: [demandReply(then === 'raid' ? { ...asked.meet, likely: withRaid(asked.meet.likely ?? '', shipsIfMet(state)) } : asked.meet), demandReply(asked.refuse, atPeace(state, who) ? ' It ends our truce.' : '')],
   });
   const after: Call = { id: `people-${id}-met`, who: call.who, lines: TOO_WILLING[Math.floor(made / 2) % TOO_WILLING.length] ?? [], waits: true, replies: [{ text: 'I see', then: [] }] };

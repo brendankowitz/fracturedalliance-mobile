@@ -13,6 +13,8 @@ export type Goal =
   | { readonly kind: 'shipOre'; readonly ore: Ore; readonly crates: number }
   | { readonly kind: 'orders'; readonly orders: number }
   | { readonly kind: 'survive'; readonly days: number }
+  /** The open belt's: give every hauler what it asks for. It is never met. */
+  | { readonly kind: 'haulers' }
   | { readonly kind: 'destroyShip'; readonly ship: string }
   /** So many buildings flattened by one barrage. */
   | { readonly kind: 'barrage'; readonly buildings: number }
@@ -41,8 +43,8 @@ export interface ContractDef {
   readonly belt?: BeltPlan;
   /** Special orders, in the order they arrive. */
   readonly orders?: readonly OrderPlan[];
-  /** Who makes demands, from which day, and how many days apart. What they ask is in src/story/people.ts. */
-  readonly demands?: { readonly who: Rival; readonly first: number; readonly every: number };
+  /** Who makes demands, from which day, and how many days apart. What they ask is in src/story/people.ts. However well we parted, they start with `mostTrust` at most. */
+  readonly demands?: { readonly who: Rival; readonly first: number; readonly every: number; readonly mostTrust: number };
   /** Whether rivals at peace with us offer standing deals. */
   readonly deals?: boolean;
   /** The day head office lends a second rock and a freighter to whoever has never had them. */
@@ -94,7 +96,7 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   '4': {
     name: 'The Magistrate', goal: { kind: 'ship', crates: 320 }, deadline: 140, plate: 4, next: ['5a', '5b'], ready: true,
     views: ['scan', 'rock', 'trade', 'comms'], buildings: ARMED, raids: [],
-    demands: { who: 'kryll', first: 10, every: 12 }, deals: true, lends: 62,
+    demands: { who: 'kryll', first: 10, every: 12, mostTrust: 2 }, deals: true, lends: 62,
     orders: [
       { day: 26, who: 'hollum', ore: 'ember', crates: 14, days: 30 },
       { day: 58, who: 'grund', ore: 'verdite', crates: 16, days: 34 },
@@ -130,7 +132,7 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
 
 /** The open belt. It has no end of its own: src/game/quick.ts says when it is over. */
 export const OPEN_BELT: ContractDef = {
-  name: 'Open belt', goal: { kind: 'survive', days: Infinity }, deadline: Infinity, plate: 1, next: [], ready: false,
+  name: 'Open belt', goal: { kind: 'haulers' }, deadline: Infinity, plate: 1, next: [], ready: true,
   views: ['rock', 'trade'], buildings: ARMED, raids: [],
 };
 

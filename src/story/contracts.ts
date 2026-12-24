@@ -95,19 +95,12 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
 
   '3b': {
     id: '3b', name: 'The long haul',
-    brief: ['Fill three special orders before they run out.', 'Every buyer wants the same ore, and the losers remember.'],
+    brief: ['Fill three special orders before they run out.', 'Every buyer wants a different ore, and the losers remember.'],
     opening: [
       { id: '3b-hello', who: 'marlow', when: 'At the start', lines: ['You have customers, captain! Real ones, with names and tempers.', 'Fill three orders before they run out. They pay better than the hauler. The hauler never shouts.'], replies: [{ text: 'Show me the orders' }] },
       { id: '3b-how', who: 'marlow', when: 'The first order arrives', lines: ['Each order wants so many crates of one ore by a certain day. Crates you give one buyer, no other buyer gets.', 'I find it helps to decide early who you are going to upset.'], replies: REPLY.understood },
     ],
     mid: [
-      {
-        id: '3b-clash', who: 'vex', when: 'Vex and Odo both have an order open for greyline', lines: ['It has reached me that the Hollum want the same crates as this court.', 'The court wanted them first. The court has a dated receipt for wanting them.'],
-        replies: [
-          { text: 'You are first in line', likely: 'Vex trusts us more. Costs 1 trust with Odo. If that leaves him at 0, he comes for us.', effects: [{ trust: { who: 'kryll', n: 1 } }, { trust: { who: 'hollum', n: -1 } }] },
-          { text: 'First to pay, first served', likely: 'Nobody is pleased, and nobody is furious. Vex pays 20 credits, to stand nearer the front.', effects: [{ credits: 20 }] },
-        ],
-      },
       {
         id: '3b-odo', who: 'odo', when: 'Odo\'s order has 10 days left', lines: ['How is my order? I am not nervous. I am only calling every hour.', 'If it helps, I can send a man with 60 credits. If it helps you, I mean. Say it helps.'],
         replies: [
@@ -136,7 +129,7 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
         replies: [{ text: 'What do you want?', likely: 'A demand comes every 12 days. Each one met makes Vex trust us more.', effects: [] }, { text: 'Is there a short version?', likely: 'Costs nothing. That was the short version.', effects: [] }],
       },
       { id: '4-orders', who: 'marlow', when: 'Day 8 or later, only if contract 3b was skipped', lines: ['One more thing. Your neighbours may send you orders: so many crates, by such a day, for a good price.', 'Fill one and they will trust you more. Miss one and they will talk about you at dinner.'], replies: REPLY.understood },
-      { id: '4-freight', who: 'marlow', when: 'Day 8 or later, only if contract 3a was skipped', lines: ['Head office is lending you a freighter, and a small second rock to send it to.', 'It carries ore, water or air between the two. Raiders are very fond of it, so do keep an eye out.'], replies: REPLY.understood },
+      { id: '4-freight', who: 'marlow', when: 'Day 62, only if contract 3a was skipped', lines: ['Head office is lending you a freighter, and a small second rock to send it to.', 'It carries ore, water or air between the two. Raiders are very fond of it, so do keep an eye out.'], replies: REPLY.understood },
     ],
     mid: [
       { id: '4-why', who: 'marlow', when: 'After the second demand', lines: ['You can refuse the crab, and be raided. You can pay the crab twice in a row, and be raided for looking rich.', 'I have a chart of which is cheaper. It is on fire. I should build a turret.'], replies: REPLY.onIt },
@@ -298,7 +291,7 @@ export const FORKS: Readonly<Record<'3' | '5', { readonly talk: Talk; readonly p
     talk: { who: 'marlow', lines: ['Two jobs on my desk, captain, and I can only send you to one.', 'One has nobody in it. One has everybody.'] },
     paths: [
       { to: '3a', line: 'Unclaimed. Explore the dark, and settle a second rock.' },
-      { to: '3b', line: 'The long haul. Three buyers, one kind of ore, and a lot of shouting.' },
+      { to: '3b', line: 'The long haul. Three buyers, three kinds of ore, and a lot of shouting.' },
     ],
   },
   '5': {

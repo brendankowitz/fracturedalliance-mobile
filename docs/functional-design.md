@@ -197,7 +197,7 @@ There are nine contracts. You play seven, because twice you choose between two. 
 
 **Unclaimed.** Goal: find and settle a rock with nightglass, then ship 20 crates of it by day 130. New: scouting, settling a second rock, freight. The catch: Odo's scouts are looking too, and Odo waves.
 
-**The long haul.** Goal: fill three special orders before they expire. New: orders, and rivals bidding against the hauler. The catch: every buyer wants the same ore, and the losers remember.
+**The long haul.** Goal: fill three special orders before they expire. New: orders, from rivals who pay more than the hauler. The catch: every buyer wants a different ore, nobody can dig enough of them all, and the losers remember.
 
 - **Plate:** the announcement. Four leaders say their people voted yes.
 
@@ -207,7 +207,7 @@ There are nine contracts. You play seven, because twice you choose between two. 
 
 - **Goal:** ship 320 crates by day 140, while Vex sends a new demand every 12 days.
 - **New:** calls, trust, truces, standing deals.
-- **The catch:** each demand is worse than the last. Obey and you may miss the deadline. Refuse and the raids begin. Pay twice in a row and Vex comes to see what else you have, with twice the ships and after saying so; a refusal, that raid or a truce starts the count again. You choose when peace costs too much.
+- **The catch:** each demand is worse than the last. Obey and you may miss the deadline. Refuse and the raids begin. Pay twice in a row and Vex comes to see what else you have, with twice the ships and after saying so; a refusal, that raid or a truce starts the count again. However friendly you were before, Vex starts with trust 2 at most. You choose when peace costs too much.
 - **Plate:** a frightened engineer asks to stop the engines. Nobody answers.
 
 ### 5. Choose: Dry dock or Answering fire
@@ -393,7 +393,7 @@ You keep one of three after each win. Each changes a rule and most have a price.
 | Salvage rights | Every ship shot down leaves 3 crates |
 | Glass cannon | Racks fire twice a battle. Your ships have half the hull |
 | Buried vaults | Raiders cannot find vaults. They look for habitats |
-| Well insured | Destroyed buildings pay back their full price. Repairs cost double |
+| Well insured | Destroyed buildings pay back their price and half again. It makes up for having no turrets |
 
 ## Captains, finds and crises
 
@@ -437,8 +437,9 @@ Late in a quick game, or in a charter with harder terms, something arrives that 
 
 A game you can start with one tap and finish in 10 to 15 minutes, in the spirit of *Mini Motorways*. It opens after contract 2.
 
-- **One rising demand.** Each hauler asks for more crates than the last. Miss three and the game is over.
-- **One choice, often.** After every second hauler, pick one of two: a blueprint, a free building, more people or a warship.
+- **One rising demand.** Each hauler asks for more crates than the last, and after the seventh far more. Miss three and the game is over. A careful player lasts 11 to 13 minutes, and fills 7 to 10.
+- **One choice, often.** After every second hauler, pick one of two: a blueprint, a free building, more people or a warship. Late gifts are bigger: ten people instead of five, or two deep drills instead of a building.
+- **Somewhere for the money to go.** A deep drill makes a mine dig one more crate a day for good. The first costs 250, and each one after it 100 more. Odo sells up to 15 crates between two haulers, at 2.2 times the price.
 - **One score.** How many haulers you filled. Your best is kept for each belt shape.
 - **A belt of the day.** The same for everyone, and new each morning. Share your result as a picture and a belt code.
 
@@ -448,6 +449,7 @@ That kind of game wears thin when every round asks the same question. So each ro
 
 - **A twist on the rules.** Every round has a captain, a belt shape and often a local condition, and they pull against each other. A dusty belt with little ice is a different game from an ore rush beside Odo.
 - **A middle and an end.** Finds and rivals arrive partway through, and a crisis arrives around the tenth hauler. It never becomes only faster.
+- **A hauler for each shape.** It comes every 10 days, and every 12 on the long drift, where it asks for more and the steep part starts after the fifth.
 - **More than one way to win.** Fill the hauler by mining, by trading, by freight from a second rock, or by taking crates from somebody else.
 - **Something to discover.** Quick games can turn up finds that add to your archive.
 
@@ -485,7 +487,7 @@ The contracts and their goals keep their order, so you always know what you are 
 - **Dust:** solar gives 3 power instead of 4, and raids are seen later.
 - **Deep frost:** ice is everywhere, and habitats use double power.
 - **Ore rush:** prices are high for 60 days, then fall.
-- **Old minefield:** some routes damage ships until you clear them.
+- **Old minefield:** old mines on some routes take people or cargo until you clear them.
 - **Festival:** people arrive twice as fast, and expect to be comfortable.
 - **Quiet sky:** no conditions at all. This is the most common.
 

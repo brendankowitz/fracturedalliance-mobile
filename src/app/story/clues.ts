@@ -22,5 +22,5 @@ export function clueCall(state: GameState, heard: readonly string[], charter: Ch
   const truth = state.mode === 'quick' ? undefined : TRUTHS.find(({ id }) => id === charter.truth);
   if (truth === undefined) return null;
   const due = [...truth.tell.calls, ...truth.falseTrail.calls].find(({ id }) => !heard.includes(id) && CLUES[id]?.(state, charter) === true);
-  return due === undefined ? null : toCall(due);
+  return due === undefined ? null : toCall(state, due);
 }

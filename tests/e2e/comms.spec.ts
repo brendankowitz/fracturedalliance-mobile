@@ -8,7 +8,7 @@ import { step } from '../../src/game/step';
 import { CONTRACT_STORY } from '../../src/story/contracts';
 import { PEOPLE } from '../../src/story/people';
 import { TRUTHS } from '../../src/story/truths';
-import { touching } from './fingers';
+import { touching } from './touching';
 
 const KEY = 'fractured-alliance.profile.2';
 

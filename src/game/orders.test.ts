@@ -37,16 +37,6 @@ describe('an order', () => {
     expect(state.relations.trust.kryll).toBe(trust + 1);
     expect(apply(state, { type: 'deliver', rock: 0, order: id, crates: 9 })).toEqual([]);
   });
-  it('is worth more to a buyer once another wants the same ore', () => {
-    const state = newGame('3b', 4);
-    until(state, 6);
-    // No contract asks for the same ore twice at once, so another order for ember is put in by hand before Odo's.
-    state.orders.open.push({ ...theirs(state, 'kryll'), id: 9, who: 'grund', ore: 'ember' });
-    const { pay } = theirs(state, 'grund'), events = until(state, 13);
-    expect(events.some((event) => event.type === 'outbid')).toBe(true);
-    expect(theirs(state, 'grund').pay).toBeGreaterThan(pay);
-    expect(theirs(state, 'kryll').pay).toBe(pay);
-  });
   it('costs trust when it runs out, but what was sent is paid at the price of the day', () => {
     const state = newGame('3b', 4), [{ stores }] = state.rocks;
     until(state, 6);

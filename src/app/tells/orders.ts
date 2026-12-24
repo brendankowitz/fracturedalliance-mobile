@@ -6,7 +6,6 @@ import { days } from './words';
 export const ordersTells: Tells = {
   notes: {
     ordered: (event) => `${atStart(SHORT[event.who])} has an order for us. Open Comms.`,
-    outbid: (event) => `${atStart(SHORT[event.who])} heard about the other buyer, and now pays ${event.pay}.`,
     orderFilled: (event) => `Order filled! ${atStart(SHORT[event.who])} paid ${event.pay} credits.`,
     orderMissed: (event) => `${atStart(SHORT[event.who])}’s order ran out. That cost 1 trust.`,
   },

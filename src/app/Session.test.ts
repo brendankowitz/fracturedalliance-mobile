@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import { FINDS } from '../story/finds';
+import { addColony, siteOf } from '@game/belt';
 import { newGame } from '@game/newGame';
+import { newColony, type GameState } from '@game/state';
 import { Session } from './Session';
 
 const HEARD = ['3a-hello', '3a-scout', '3a-found'];
@@ -51,7 +53,19 @@ it('sells no ship that nobody can fly yet, and still leaves something to choose'
     const state = newGame('3a', 3), able = choices.filter(({ effects }) => !effects.some((effect) => 'ship' in effect));
     state.credits = 5000;
     state.finds.open = { id, rock: 3 };
-    expect(new Session(state, HEARD, true).call?.replies.map(({ text }) => text), id).toEqual(able.map(({ text }) => text));
+    expect(new Session(state, HEARD, true).call?.replies.filter(({ text }) => text !== 'Not today').map(({ text }) => text), id).toEqual(able.map(({ text }) => text));
     expect(able.length, id).toBeGreaterThan(0);
   }
+});
+
+it('puts down what it held over a rock that is lost, and does not take it to Anvil', () => {
+  const state = newGame('3a', 3), session = new Session(state, [...HEARD, '3a-settled'], false), rock = state.belt.map.find(({ id, owner }) => id !== 0 && owner === null);
+  if (rock === undefined) throw new Error('No free rock');
+  addColony(state, newColony(rock.id, 'us', siteOf(state, rock), 4, state.nextId));
+  state.nextId += 1;
+  session.visit(rock.id);
+  session.looks.board = { kind: 'mine', cell: null };
+  state.rocks = state.rocks.filter((colony) => colony.rock !== rock.id) as GameState['rocks'];
+  session.advance(0.1);
+  expect([session.rock, session.looks.board]).toEqual([0, { kind: null, cell: null }]);
 });

@@ -1,0 +1,95 @@
+/* The screens around a contract: a picture above and a panel below. */
+.deck { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; pointer-events: none; }
+.deck > .bottom { pointer-events: auto; max-height: 100%; overflow-y: auto; scrollbar-width: none; }
+.deck > .bottom::-webkit-scrollbar { display: none; }
+.deck.solid { background: radial-gradient(ellipse at 50% 26%, rgba(42, 54, 84, .82), rgba(5, 6, 13, .95) 70%); }
+.hero { position: relative; flex: 1; min-height: 0; display: grid; place-items: end center; }
+.bust { position: absolute; bottom: -6px; height: min(100%, 420px); max-width: 100%; object-fit: contain; object-position: 50% 100%; filter: drop-shadow(0 0 26px rgba(120, 160, 255, .35)); animation: arrive .28s ease-out; }
+.bust.small { right: -14px; height: 72%; max-width: 62%; }
+@keyframes arrive { from { opacity: 0; transform: translateX(26px); } }
+.about { display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.3; text-shadow: none; }
+.about h2 { display: flex; justify-content: space-between; align-items: baseline; }
+.about h2 span { font-size: 15px; }
+.fa .about h3 { margin: 4px 0 0; font-size: 15px; line-height: 1.1; color: #f4ead2; }
+.about .faint { color: #aeb6c8; }
+.go small { margin-top: 2px; }
+
+/* The captains */
+.faces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 0 3px; }
+.fa .faces button { height: 74px; padding: 0; overflow: hidden; border-radius: 8px; background: radial-gradient(ellipse at 50% 34%, #2a3654, #0c1019 72%); box-shadow: inset 0 0 0 1.5px #3c4966, 0 0 0 2px #15181f, 0 0 0 3px rgba(255, 255, 255, .18); }
+.fa .faces button.on { background: radial-gradient(ellipse at 50% 34%, #8a5420, #1c0f05 74%); box-shadow: inset 0 0 0 2px #ffb347, 0 0 0 2px #15181f, 0 0 14px rgba(255, 170, 60, .45); }
+.faces img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; }
+
+/* One of a few things to choose */
+.fa .option {
+  display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 10px; min-height: 78px; padding: 6px 12px 6px 6px; border-radius: 8px; text-align: left; font-size: 14px; line-height: 1.25; color: #dfe5f5;
+  background: linear-gradient(180deg, #0a0d16, #1a2136); box-shadow: inset 0 0 0 1.5px #3c4966, 0 0 0 2px #15181f, 0 0 0 3px rgba(255, 255, 255, .18);
+}
+.fa .option.on { background: linear-gradient(180deg, #1c0f05, #6d4119); box-shadow: inset 0 0 0 2px #ffb347, 0 0 0 2px #15181f, 0 0 14px rgba(255, 170, 60, .45); }
+.option > img { width: 70px; height: 64px; object-fit: contain; }
+.option b { display: block; font-size: 16px; color: #ffc877; } .option i { display: block; font-style: normal; color: #ff9d8c; }
+.routes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 3px; }
+.fa .option.route { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 7px; padding: 10px; font-size: 13px; }
+.route .new { display: flex; gap: 6px; min-height: 58px; } .route .new span { display: grid; justify-items: center; font-size: 12px; color: #9db4ff; } .route .new img { width: 44px; height: 40px; object-fit: contain; }
+.route em { font-style: normal; color: #ffc877; border-top: 1px solid #3c4966; padding-top: 6px; }
+
+.tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; padding: 3px; border-radius: 9px; background: #07090f; box-shadow: inset 0 2px 6px #000, 0 0 0 2px #20242c, 0 0 0 3px rgba(255, 255, 255, .18); }
+.fa .tabs button { min-height: 44px; border-radius: 7px; padding: 0 4px; background: none; color: #aebfff; font-size: 14px; }
+.fa .tabs button[aria-pressed="true"] { color: #ffd99a; background: radial-gradient(ellipse at 50% 0, #7a4a1e, #2a1408 80%); box-shadow: inset 0 0 0 1.5px #c98a35; }
+
+/* The open belt, before and after */
+.chart { position: absolute; inset: calc(12px + env(safe-area-inset-top)) 14px 10px; border-radius: 12px; overflow: hidden; background: repeating-linear-gradient(0deg, transparent 0 27px, rgba(95, 230, 190, .07) 27px 28px), repeating-linear-gradient(90deg, transparent 0 27px, rgba(95, 230, 190, .07) 27px 28px), radial-gradient(ellipse at 40% 45%, #0f2f2b, #060c12 78%); box-shadow: inset 0 0 0 1.5px rgba(95, 230, 190, .22); }
+.chart img { position: absolute; transform: translate(-50%, -50%); } .chart .ours { filter: drop-shadow(0 0 9px #7ff0b4); }
+.hero .plaque { position: absolute; left: 24px; top: calc(22px + env(safe-area-inset-top)); padding: 7px 12px; font-size: 13px; }
+.code { display: flex; flex-direction: column; gap: 11px; } .code label { display: grid; gap: 4px; font-size: 13px; text-shadow: none; }
+.fa .code input { width: 100%; height: 44px; border: 0; outline: 0; background: none; color: #7ff0b4; font: inherit; font-size: 22px; -webkit-user-select: text; user-select: text; } .code input::placeholder { color: #47506a; }
+.postcard { position: absolute; inset: calc(16px + env(safe-area-inset-top)) 16px 16px; margin: auto; max-width: calc(100% - 32px); max-height: calc(100% - 32px - env(safe-area-inset-top)); border-radius: 12px; box-shadow: 0 0 0 1.5px rgba(255, 200, 119, .5), 0 10px 30px #000; animation: develop .5s ease-out; }
+.waiting { align-self: center; } @keyframes develop { from { opacity: 0; transform: scale(.94); } }
+
+/* What the hauler asks for, in the header */
+.lamps { display: flex; gap: 5px; align-items: center; } .lamps i { width: 11px; height: 17px; border-radius: 4px; background: #2a0f0c; box-shadow: inset 0 0 0 1px #5a2a22; } .lamps i.lit { background: linear-gradient(180deg, #ffd992, #e08a2c); box-shadow: 0 0 8px rgba(255, 170, 60, .6); }
+.ask.late > div { background: linear-gradient(180deg, #e8a44a, #9a5a16); } .ask.full > div { background: linear-gradient(180deg, #7ff0b4, #2b9a66); }
+.goal.ask > span { display: flex; justify-content: center; align-items: center; gap: 9px; } .ask em { display: inline-flex; align-items: center; gap: 2px; font-style: normal; } .ask img { width: 19px; height: 19px; }
+
+
+/* The menu: both sides are as tall, and long lists of blueprints scroll */
+.side { display: flex; flex-direction: column; gap: 5px; height: 196px; overflow-y: auto; } .side:has(.switch) { gap: 11px; justify-content: space-between; } .side p b { color: #ffc877; }
+
+/* Settings */
+.fa .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 6px 12px; border-radius: 8px; text-align: left; background: rgba(6, 8, 13, .84); box-shadow: inset 0 0 0 1px #353d50; }
+.switch b { display: block; font-size: 15px; color: #f4ead2; } .switch small { font-size: 12px; color: #aeb6c8; }
+.switch i { flex: none; position: relative; width: 50px; height: 28px; border-radius: 14px; background: #07090f; box-shadow: inset 0 2px 6px #000, 0 0 0 1.5px #4a5266; }
+.switch i::after { content: ""; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: #5d6676; transition: transform .16s; }
+.switch[aria-checked="true"] i { background: #4a2a0c; box-shadow: inset 0 2px 6px #000, 0 0 0 1.5px #ffb347; } .switch[aria-checked="true"] i::after { transform: translateX(22px); background: #ffc877; box-shadow: 0 0 10px #ffb347; }
+.title .hint { text-align: center; font-size: 13px; color: #e6ebf8; text-shadow: 0 1px 3px #000; }
+.title .nav { gap: 12px; }
+.title .nav .key { font-size: 12px; }
+
+/* Two figures of two digits each fill a small phone from side to side. */
+@media (max-width: 380px) { .fa .needs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; } .fa .need { column-gap: 2px; font-size: 12.5px; } .fa .need b { font-size: 14.5px; } .fa .need svg { width: 14px; } .fa .need { grid-template-columns: 14px auto; } }
+
+/* The archive */
+.shelf { display: flex; flex-direction: column; gap: 11px; min-height: 330px; }
+.slots { display: grid; grid-template-columns: repeat(7, minmax(44px, 1fr)); gap: 4px; } .slots > * { height: 46px; display: grid; place-items: center; border-radius: 5px 11px 6px 9px; font-size: 18px; }
+.slots > span { color: #59627a; background: rgba(6, 8, 13, .84); box-shadow: inset 0 0 0 1.5px #353d50; } .fa .slots button { padding: 0; color: #20160a; background: linear-gradient(150deg, #b9a27a, #7d694a 60%, #4c3f2d); } .fa .slots button.on { box-shadow: 0 0 0 2.5px #ffc877, 0 0 14px rgba(255, 170, 60, .6); }
+.endings { border-collapse: separate; border-spacing: 0 4px; font-size: 13px; line-height: 1.1; } .endings th { font-weight: 600; text-align: left; } .endings thead th { color: #9db4ff; vertical-align: bottom; padding: 0 2px 4px 10px; } .endings thead th + th { text-align: center; padding: 0 2px 4px; width: 19%; }
+.endings tbody th { padding: 0 4px 0 10px; height: 38px; font-size: 15px; color: #ffc877; border-radius: 7px 0 0 7px; } .endings tbody th, .endings td { background: rgba(6, 8, 13, .84); } .endings td { text-align: center; } .endings td:last-child { border-radius: 0 7px 7px 0; }
+.endings .unknown th { color: #7e879c; } .endings td span { display: inline-block; width: 17px; height: 17px; border-radius: 50%; background: #141926; box-shadow: inset 0 0 0 1.5px #3c4966; } .endings td .lit { background: #7ff0b4; box-shadow: 0 0 11px #7ff0b4; }
+.finds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+.fa .finds button { display: flex; flex-direction: column; gap: 4px; padding: 0 0 6px; border-radius: 8px; overflow: hidden; font-size: 12px; line-height: 1.15; background: #0c1019; box-shadow: inset 0 0 0 1.5px #3c4966; } .fa .finds button.on { box-shadow: 0 0 0 2px #ffb347; } .finds img { width: 100%; aspect-ratio: 1.6; object-fit: cover; }
+
+/* For the left hand, rows run the other way. Words do not. */
+.lefty :is(.nav, .actions, .ore, .readouts, .switch, .detail) { direction: rtl; } .lefty :is(.nav, .actions, .ore, .readouts, .switch, .detail) > * { direction: ltr; }
+/* The switch in the settings counts for more than what the phone is set to. */
+.calm .call-me, .calm > .play > .alarm-glow, .calm .bust, .calm .postcard { animation: none; }
+@media (prefers-reduced-motion: reduce) { .lively .call-me { animation: beat .8s infinite alternate; } .lively > .play > .alarm-glow { animation: glow .7s infinite alternate ease-in-out; } }
+
+@media (max-height: 700px) {
+  .about { font-size: 13px; line-height: 1.22; } .fa .faces button { height: 58px; } .fa .option { min-height: 68px; font-size: 13px; } .option > img { height: 54px; }
+  .deck > .bottom .about { padding: 7px 10px; } .sheet:has(.tabs) { gap: 9px; padding-top: 10px; padding-bottom: 10px; } .shelf { min-height: 300px; }
+}
+
+/* On the way to a new place. The words change, and the box must not. */
+.bound { width: 100%; max-width: 420px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 12px; pointer-events: none; } .bound > p { grid-column: 1 / 3; min-height: 2.6em; font-size: 15px; line-height: 1.3; color: #f4ead2; }
+.beacons { display: flex; gap: 8px; } .beacons i { width: 26px; height: 13px; border-radius: 50%; border: 3px solid #6b5426; } .beacons .lit { border-color: #7ff0b4; box-shadow: 0 0 10px #4fc78d; } .beacons .missed { border-color: #4a4f5c; }
+.flight .aside { margin-bottom: 14px; pointer-events: none; }

@@ -34,7 +34,7 @@ function answerCalls(state: GameState, meets: readonly number[], careful = false
 function makeUp(state: GameState, early = false): Ore | null {
   const { trust, gifted } = state.relations, ore = GIFT.likes.kryll;
   if ((trust.kryll > 0 && !early) || gifted.includes('kryll')) return null;
-  apply(state, { type: 'gift', who: 'kryll', ore });
+  apply(state, { type: 'present', who: 'kryll', ore });
   return ore;
 }
 

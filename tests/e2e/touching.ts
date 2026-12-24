@@ -1,8 +1,8 @@
-/** A finger for the phone tests, in every engine. */
+/** Fingers for the tests of every engine. */
 import type { Page } from '@playwright/test';
 
 export interface Finger { readonly id: number; readonly x: number; readonly y: number }
-type Touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', fingers: readonly Finger[]) => Promise<void>;
+export type Touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', fingers: readonly Finger[]) => Promise<void>;
 /**
  * Fingers on the screen. Without any, `touchEnd` lifts them all. Chromium can be given real ones. Other engines hear
  * the pointer events that a finger makes, sent as a browser does: to whatever the finger came down on.

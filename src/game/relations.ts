@@ -113,7 +113,7 @@ export type RelationsCommand =
   | { readonly type: 'heard'; readonly call: number }
   | { readonly type: 'answer'; readonly met: boolean }
   | { readonly type: 'truce' | 'deal'; readonly who: Rival }
-  | { readonly type: 'gift'; readonly who: Rival; readonly ore: Ore }
+  | { readonly type: 'present'; readonly who: Rival; readonly ore: Ore }
   | { readonly type: 'agent'; readonly who: Rival; readonly task: Task };
 export type RelationsEvent =
   /** `n` is how far it really moved, up or down. */
@@ -443,7 +443,7 @@ function obey(state: GameState, command: Parameters<System['apply']>[1], events:
       relations.deals.push({ who: command.who, sent: 0, kept: 0, missed: 0, fresh: hauler(state).docked });
       events.push({ type: 'dealSigned', who: command.who });
       return true;
-    case 'gift':
+    case 'present':
       if (!canGift(state, command.who, command.ore)) return true;
       state.rocks[0].stores[command.ore] -= GIFT.crates;
       // It is the thought that counts, but not for trust, and they still have a proper one to come.
@@ -521,11 +521,12 @@ export const relations: System = {
     };
   },
   carryIn(state, { trust, grudge }) {
-    const { relations: now, rules } = state;
+    const { relations: now, rules } = state, { demands } = contractOf(state);
     now.grudge = { ...grudge };
     if (trust !== null) now.trust = { ...trust };
     now.trust.hollum = Math.max(now.trust.hollum, rules.leastHollum);
     now.trust.grund = Math.max(now.trust.grund, rules.leastGrund);
+    if (demands !== undefined) now.trust[demands.who] = Math.min(now.trust[demands.who], demands.mostTrust);
   },
   carryOut: ({ relations: { trust, grudge } }) => ({ trust: { ...trust }, grudge: { ...grudge } }),
   apply,

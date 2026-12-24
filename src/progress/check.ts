@@ -6,7 +6,7 @@ import { BUILD_TICKS, KINDS, LOAN, ORES, SHIELD, type Ore } from '@game/content'
 import { CONTRACTS, type ContractId } from '@game/contracts';
 import { HULL_NAMES } from '@game/hulls';
 import { newGame } from '@game/newGame';
-import { STANDARD } from '@game/rules';
+import { CAPTAIN_IDS, CONDITION_IDS, STANDARD } from '@game/rules';
 import { newBuilding, newColony, type Building, type Colony, type GameState, type Missile, type Price, type Ship, type Shot, type Slices } from '@game/state';
 import { SYSTEMS } from '@game/systems';
 
@@ -32,10 +32,10 @@ const shot = shape<Shot>({ side, sky: flag, damage: number, from: shape(point), 
 const colony = shape<Colony>({
   rock: count, owner, people: count, stores: perOre(count), buildings: list(building), short: count,
   site: shape<Colony['site']>({ seams: (value) => list(one(null, 'ice', ...ORES))(value) && (value as unknown[]).length === CELLS, craters: list(cell) }),
-  tanks: shape<Colony['tanks']>({ air: count, water: count }), alert: flag, focus: orNull(count), ships: list(ship), shots: list(shot), missiles: list(missile),
+  tanks: shape<Colony['tanks']>({ air: count, water: count }), alert: flag, crossUntil: count, worn: (value) => isRecord(value) && Object.values(value).every(count), focus: orNull(count), ships: list(ship), shots: list(shot), missiles: list(missile),
 });
 const run = shape<Omit<GameState, keyof Slices>>({
-  version: one(2), mode: one('contract', 'quick'), contract: isContract, seed: isSeed, rng: isSeed, tick: count, nextId: count, credits: number,
+  version: one(2), mode: one('contract', 'quick'), contract: isContract, seed: isSeed, rng: isSeed, tick: count, nextId: count, credits: number, captain: one(null, ...CAPTAIN_IDS), condition: one(null, ...CONDITION_IDS),
   rules: shape({ ...Object.fromEntries(Object.entries(STANDARD).map(([key, usual]) => [key, typeof usual === 'boolean' ? flag : number])), haulerEvery: level, seats: count } as Checks<typeof STANDARD>),
   shipped: count, shippedOf: perOre(count), prices: perOre(price), loan: shape<GameState['loan']>({ taken: flag, owed: upTo(LOAN.crates) }),
   rocks: (value) => list(colony)(value) && (value as unknown[]).length > 0, result: one(null, 'won', 'lost'),

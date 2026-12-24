@@ -6,6 +6,7 @@ import { advice } from '../advice';
 import type { Game } from '../Game';
 import type { Session } from '../Session';
 import { VIEWS } from '../views';
+import { GiftSheet } from './Blueprints';
 import { Calling } from './Calling';
 import { Header } from './Header';
 import { Icon } from './icons';
@@ -25,7 +26,7 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
     return () => { watcher.disconnect(); };
   }, [game]);
   const { views, buildings } = contractOf(state), armed = buildings.includes('turret'), danger = underAttack(colony), holding = session.looks.board;
-  const loading = session.view === 'trade' && canLoad(state, colony) && stored(colony) > 0 && !danger;
+  const loading = session.view === 'trade' && state.mode === 'contract' && canLoad(state, colony) && stored(colony) > 0 && !danger;
   // What to do next on the map is worth more than being told of the pause, which the lit button shows as well.
   const hint = view.hint?.(state) ?? null, tell = session.note !== '' ? session.note : holding.kind !== null && holding.cell === null ? 'Tap a lit spot.' : session.speed === 0 && (hint === null || session.view !== 'scan') ? 'Paused. You can still build and trade.' : loading ? 'Hold Load to keep the crates coming.' : hint ?? advice(state, colony);
   // With only the rock and the trade sheet, everything fits one row. After that the clock gets a row of its own.
@@ -58,6 +59,7 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
       {/* What the rock is fitted around. The trade sheet covers more, and must not make the rock jump. */}
       <div ref={bottom} className="footprint" aria-hidden="true" />
       {session.call !== null && <Calling key={session.call.id} session={session} call={session.call} answer={(reply) => { game.cue('tap'); session.answer(reply); }} />}
+      {session.choosing && session.call === null && <GiftSheet session={session} />}
       {session.menu && <MenuSheet game={game} session={session} />}
     </div>
   );

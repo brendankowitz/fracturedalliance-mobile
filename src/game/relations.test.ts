@@ -4,9 +4,11 @@ import { DAY } from './content';
 import { newGame } from './newGame';
 import { planRaid, strike, warning } from './raid';
 import { agentDays, AGENTS, atPeace, canSend, DEMAND, dealWith, GIFT, giftFor, homeOf, ifMet, isRaiding, provoke, raidsBy, relations, RIVALS, shipsIfMet, TRUCE, truceLeft } from './relations';
+import { PLAIN } from './rules';
 import { newBuilding, type GameState, type Rival } from './state';
 import { apply, step } from './step';
 import type { GameEvent } from './systems';
+import { hauler } from './trade';
 
 /** Keeps us standing through every raid, so that a contract can be watched for as long as it takes. */
 const mend = (state: GameState): void => { for (const b of state.rocks[0].buildings) b.hurt = false; };
@@ -214,7 +216,7 @@ describe('gifts and deals', () => {
   it('takes one gift from each contract', () => {
     const state = calm(1), [{ stores }] = state.rocks;
     stores[GIFT.likes.kryll] = 25;
-    for (let n = 0; n < 2; n += 1) apply(state, { type: 'gift', who: 'kryll', ore: GIFT.likes.kryll });
+    for (let n = 0; n < 2; n += 1) apply(state, { type: 'present', who: 'kryll', ore: GIFT.likes.kryll });
     expect(stores[GIFT.likes.kryll]).toBe(15);
     expect(state.relations.trust.kryll).toBe(2);
     expect(state.shipped).toBe(0);
@@ -239,12 +241,12 @@ describe('gifts and deals', () => {
     const state = calm(1), [{ stores }] = state.rocks;
     stores.verdite = 10;
     expect(giftFor(state, 'kryll')).toBe('verdite');
-    apply(state, { type: 'gift', who: 'kryll', ore: 'verdite' });
+    apply(state, { type: 'present', who: 'kryll', ore: 'verdite' });
     expect(stores.verdite).toBe(0);
     expect(state.relations.trust.kryll).toBe(1);
     expect(state.relations.said.kryll?.about).toBe('giftUnwanted');
     stores.greyline = 10;
-    apply(state, { type: 'gift', who: 'kryll', ore: giftFor(state, 'kryll') });
+    apply(state, { type: 'present', who: 'kryll', ore: giftFor(state, 'kryll') });
     expect(state.relations.trust.kryll).toBe(2);
   });
   it('gives the Elder only water that our own buildings make', () => {
@@ -313,4 +315,20 @@ it('sends two ships at trust 5, against anybody but their own', () => {
   while (state.rocks[0].ships.length === 0) step(state);
   expect(state.relations.helper).toBe('hollum');
   expect(state.rocks[0].ships.filter((ship) => ship.side === 'us' && ship.hull === 'raider')).toHaveLength(2);
+});
+
+describe('a smuggler with friends', () => {
+  it('sells to Odo between haulers, which counts for the contract and not for a standing deal', () => {
+    const state = newGame('4', 3, { ...PLAIN, captain: 'smuggler' }), [{ stores }] = state.rocks;
+    while (hauler(state).docked || state.tick < 14 * DAY) step(state);
+    state.relations.trust.hollum = 3;
+    apply(state, { type: 'truce', who: 'hollum' });
+    apply(state, { type: 'deal', who: 'hollum' });
+    stores.ember = 6;
+    const { credits, shipped } = state;
+    apply(state, { type: 'load', rock: 0, ore: 'ember', crates: 6 });
+    expect([stores.ember, state.shipped]).toEqual([0, shipped + 6]);
+    expect(state.credits).toBeGreaterThan(credits);
+    expect(state.relations.deals[0]?.sent).toBe(0);
+  });
 });

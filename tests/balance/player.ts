@@ -35,11 +35,11 @@ function neededFirst(state: GameState, colony: Colony, kind: Kind): Kind | null 
 export interface Played { readonly state: GameState; readonly day: number; readonly hits: number }
 
 /** What a player does besides building: how they sell, and what they say to whom. */
-export interface Manner { readonly manage: (state: GameState) => void; /** The ore they dig first, for as long as they want it. */ readonly want?: (state: GameState) => Ore | undefined; /** Builds first whatever the next building is short of, as anybody would who reads the button. */ readonly sensible?: boolean; /** Credits not to build with. */ readonly keeps?: (state: GameState) => number }
+export interface Manner { readonly manage: (state: GameState) => void; /** The ore they dig first, for as long as they want it. */ readonly want?: (state: GameState) => Ore | undefined; /** Builds first whatever the next building is short of, as anybody would who reads the button. */ readonly sensible?: boolean; /** Puts up more solar panels than its list has when the power runs short. */ readonly adapts?: boolean; /** Credits not to build with. */ readonly keeps?: (state: GameState) => number }
 export function sellAll(state: GameState): void { if (hauler(state).docked) for (const ore of ORES) apply(state, { type: 'load', rock: 0, ore, crates: 5 }); }
 
 /** Plays to the end, or to a tick. `pause` is how many days the player takes to notice that something can be built. */
-export function play(state: GameState, list: readonly Kind[], pause = 0.5, alert = true, until = Infinity, { manage, want, sensible = false, keeps = () => 0 }: Manner = { manage: sellAll }): Played {
+export function play(state: GameState, list: readonly Kind[], pause = 0.5, alert = true, until = Infinity, { manage, want, sensible = false, adapts = false, keeps = () => 0 }: Manner = { manage: sellAll }): Played {
   const queue = [...list], [anvil] = state.rocks, { rock } = anvil;
   let hits = 0, ready = 0;
   while (state.result === null && state.tick < until) {
@@ -56,7 +56,9 @@ export function play(state: GameState, list: readonly Kind[], pause = 0.5, alert
     if (open.length === 0) { queue.shift(); continue; }
     const first = sensible ? neededFirst(state, anvil, kind) : null;
     if (first !== null) { queue.unshift(first); ready = 0; continue; }
-    if (lacking(state, anvil, kind) !== null || state.credits - costOf(state, kind) < keeps(state)) { ready = 0; continue; }
+    const why = lacking(state, anvil, kind);
+    if (adapts && kind !== 'solar' && why?.includes('power') === true) queue.unshift('solar');
+    if (why !== null || state.credits - costOf(state, kind) < keeps(state)) { ready = 0; continue; }
     ready += 15;
     if (ready < pause * DAY) continue;
     const cell = open.sort((a, b) => worth(anvil, kind, b, want?.(state)) - worth(anvil, kind, a, want?.(state)))[0];

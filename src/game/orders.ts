@@ -1,7 +1,6 @@
 /**
  * Special orders: so many crates of one ore for one buyer, by a certain day. They are loaded straight from Anvil's
- * store, whether or not the hauler is in. Every buyer pays more than the hauler, and more still once somebody else
- * wants the same ore.
+ * store, whether or not the hauler is in. Every buyer pays more than the hauler.
  */
 import { count, flag, list, one, shape } from './check';
 import { DAY, ORE, ORES, type Ore } from './content';
@@ -44,11 +43,10 @@ export type OrdersEvent =
   | { readonly type: 'ordered' | 'orderMissed'; readonly who: Rival }
   /** One crate has gone to a buyer. */
   | { readonly type: 'sent'; readonly rock: number; readonly who: Rival; readonly ore: Ore }
-  /** A buyer offers more, because another wants the same. */
-  | { readonly type: 'outbid' | 'orderFilled'; readonly who: Rival; readonly pay: number };
+  | { readonly type: 'orderFilled'; readonly who: Rival; readonly pay: number };
 
-/** What a buyer pays, as a share of the usual price of the crates, and how much is added when another wants the same. */
-const PREMIUM = 1.5, RAISE = 1.1;
+/** What a buyer pays, as a share of the usual price of the crates. */
+const PREMIUM = 1.5;
 const inFives = (credits: number): number => Math.round(credits / 5) * 5;
 /** What the hauler would give for the same crates at today's price. */
 export const haulerPays = (state: GameState, { ore, crates }: Pick<Order, 'ore' | 'crates'>): number => Math.round(priceOf(state, ore) * crates);
@@ -59,10 +57,6 @@ function arrive(state: GameState, { who, ore, crates, days }: OrderPlan, events:
   orders.made += 1;
   // A crate or two either way, so that no two charters ask for quite the same.
   const wants = crates + (mixSeed(state.seed, 500 + id) % 3) - 1;
-  for (const other of orders.open) if (other.ore === ore) {
-    other.pay = inFives(other.pay * RAISE);
-    events.push({ type: 'outbid', who: other.who, pay: other.pay });
-  }
   orders.open.push({ id, who, ore, crates: wants, sent: 0, pay: inFives(wants * ORE[ore].price * PREMIUM), due: state.tick + days * DAY, passed: false });
   events.push({ type: 'ordered', who });
   ring(state, who, 'orderOffer', events);

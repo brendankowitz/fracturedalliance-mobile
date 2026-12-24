@@ -6,7 +6,7 @@ import { FINDS } from '../../src/story/finds';
 import { apply, step } from '../../src/game/step';
 import { newProfile } from '../../src/progress/profile';
 import { boxFor, boxOver, onMap } from '../../src/render/mapLayout';
-import { touching, type Finger } from './fingers';
+import { touching, type Finger } from './touching';
 
 const HEARD = ['3a-hello', '3a-scout', '3a-wave', '3a-found', '3a-settled', '3a-offer', '3a-late'];
 

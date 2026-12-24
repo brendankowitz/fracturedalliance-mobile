@@ -3,8 +3,10 @@ import { DAY } from '@game/content';
 import { newGame } from '@game/newGame';
 import { orderOf } from '@game/orders';
 import { ring, RIVALS } from '@game/relations';
+import { PLAIN } from '@game/rules';
 import type { GameState } from '@game/state';
 import { step } from '@game/step';
+import { CAPTAINS } from '../../story/captains';
 import { PEOPLE } from '../../story/people';
 import { TRUTHS } from '../../story/truths';
 import { Session } from '../Session';
@@ -42,6 +44,19 @@ describe('a demand', () => {
     expect(state.credits).toBe(credits - 40);
     expect(state.relations.trust.kryll).toBe(trust + 1);
     expect(waitingCall(state, 'kryll')).toBeNull();
+  });
+  it('comes after a hello, once, for a captain whom Vex has never spoken to', () => {
+    const state = newGame('4', 8, { ...PLAIN, captain: 'smuggler' });
+    while (state.relations.demands.due === null) step(state);
+    const session = new Session(state, ['captain-marlow', '4-hello', '4-truce', '4-orders'], false), call = waitingCall(state, 'kryll');
+    if (call === null) throw new Error('Vex is not calling');
+    session.take(call);
+    expect(session.call?.lines).toEqual(CAPTAINS.smuggler.hello.vex);
+    session.answer();
+    expect(session.call).toBe(call);
+    session.putOff();
+    session.take(call);
+    expect(session.call).toBe(call);
   });
   it('warns as soon as one is met, and says what meeting the next one too would bring', () => {
     const state = on('4', 10), session = new Session(state, ['4-hello', '4-truce', '4-orders'], false), first = waitingCall(state, 'kryll');

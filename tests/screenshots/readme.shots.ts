@@ -1,9 +1,13 @@
 /** The pictures in the README. A scripted player brings each colony to its moment, and the real game draws it. */
 import { expect, test, type Page } from '@playwright/test';
 import { DAY } from '../../src/game/content';
+import { seedOf } from '../../src/game/code';
 import type { ContractId } from '../../src/game/contracts';
+import type { GameState } from '../../src/game/state';
+import { hauler } from '../../src/game/trade';
 import { deal, newProfile, type Profile } from '../../src/progress/profile';
 import { BALANCED, GUARDED, play } from '../balance/player';
+import { HABITS, playBelt } from '../balance/quick';
 import { SENSIBLE, settle } from '../balance/settler';
 
 const KEY = 'fractured-alliance.profile.2';
@@ -40,7 +44,8 @@ test('title', async ({ page }) => { await open(page); await page.waitForTimeout(
 test('flight', async ({ page }) => {
   await open(page);
   await page.getByTestId('start').tap();
-  await page.waitForTimeout(4300);
+  await page.getByTestId('sign').tap();
+  await page.waitForTimeout(5600);
   await snap(page, 'flight');
 });
 
@@ -131,4 +136,50 @@ test('find', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.waitForTimeout(700);
   await snap(page, 'find');
+});
+
+/** The belt that friends know by these two words and a 42. */
+const belt42 = (words: string): number => seedOf(`${words} 42`) ?? 0;
+
+test('captain', async ({ page }) => {
+  await open(page, newProfile(belt42('Velvet Otter')));
+  await page.getByTestId('start').tap();
+  await expect(page.getByTestId('sign')).toBeVisible();
+  await page.waitForTimeout(900);
+  await snap(page, 'captain');
+});
+
+/** Somebody halfway through a good round of the open belt, with the hauler at the dock. */
+function round(seed: number): Profile {
+  const habit = HABITS[3], seen: { late?: GameState } = {};
+  if (habit === undefined) throw new Error('Nobody to play');
+  playBelt(seed, habit, {}, (state) => { if (state.quick.hauler === 9 && hauler(state).docked && state.quick.call === null && state.finds.open === null && state.quick.gifts.length === 0) seen.late ??= structuredClone(state); });
+  if (seen.late === undefined) throw new Error('The round never got that far');
+  return { ...newProfile(7), contract: '3a', path: ['1', '2'], plates: [1, 2], flown: true, quickBest: { ring: 9, core: 11 }, quickRun: seen.late };
+}
+
+test('lobby', async ({ page }) => {
+  await open(page, { ...round(belt42('Copper Goose')), quickRun: null });
+  await page.getByRole('button', { name: 'Open belt' }).tap();
+  await page.getByRole('button', { name: 'Type a code' }).tap();
+  await page.locator('input').fill('Kettle Moss 42');
+  await page.getByRole('button', { name: 'Use it' }).tap();
+  await expect(page.getByRole('heading', { name: 'Kettle Moss 42' })).toBeVisible();
+  await page.waitForTimeout(700);
+  await snap(page, 'lobby');
+});
+
+test('round and postcard', async ({ page }) => {
+  await open(page, round(belt42('Copper Goose')));
+  await page.getByRole('button', { name: 'Open belt' }).tap();
+  await page.getByTestId('belt-on').tap();
+  await page.waitForTimeout(1200);
+  await snap(page, 'round');
+  await page.getByRole('button', { name: 'Menu' }).tap();
+  await page.getByRole('button', { name: 'End this belt' }).tap();
+  await page.waitForTimeout(400);
+  await page.getByRole('button', { name: /End it here/ }).tap();
+  await expect(page.locator('.postcard')).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(1200);
+  await snap(page, 'postcard');
 });

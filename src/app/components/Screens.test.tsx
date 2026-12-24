@@ -14,12 +14,12 @@ it('names the contract that can be played again, and counts the ones still to co
   game.profile = { ...game.profile, contract: '2' };
   const { unmount } = render(<EndScreen game={game} />);
   screen.getByRole('button', { name: 'Play Company on a new rock' });
-  screen.getByText(/^Five more contracts, the open belt/);
+  screen.getByText(/^Five more contracts are/);
   unmount();
   game.profile = { ...game.profile, contract: '3a' };
   render(<EndScreen game={game} />);
   screen.getByRole('button', { name: 'Play Unclaimed on a new rock' });
-  screen.getByText(/^Four more contracts/);
+  screen.getByText(/^Four more contracts are/);
 });
 
 it('says so when nothing will be saved, and only then', () => {

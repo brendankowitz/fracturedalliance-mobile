@@ -66,7 +66,7 @@ describe('a profile', () => {
     const rock = (damage: object): object => ({ rocks: [{ ...anvil, ...damage }] });
     const filled = ['rules', ...SYSTEMS.flatMap(({ slice }) => slice?.name ?? [])];
     const bad: object[] = [
-      ...Object.keys(run).filter((key) => key !== 'result' && !filled.includes(key)).map((key) => ({ [key]: null })),
+      ...Object.keys(run).filter((key) => !['result', 'captain', 'condition'].includes(key) && !filled.includes(key)).map((key) => ({ [key]: null })),
       ...Object.keys(anvil).filter((key) => key !== 'focus').map((key) => rock({ [key]: null })),
       { rocks: undefined }, { seed: undefined }, { contract: undefined }, rock({ rock: undefined }), rock({ owner: undefined }), rock({ buildings: undefined }),
       { contract: '7' }, { contract: '1' }, { contract: 2 }, { result: 'draw' }, { raid: { sent: 4 } }, { raid: { sent: 0, coming: [{}] } }, { rules: { seats: 'x' } }, { relations: { trust: { kryll: 9 } } },
@@ -163,6 +163,8 @@ it('flies Anvil to every new place, and leaves it there after a loss', () => {
   expect(won.flown).toBe(false);
   expect(afterLoss(there).flown).toBe(true);
   expect(newCharter(there, 7).flown).toBe(false);
+  // Where the charts end, the same rock is played again, and it is there already.
+  expect(afterWin({ ...there, contract: '4', path: ['1', '2', '3a'] }, '4', 80)).toMatchObject({ contract: '4', flown: true });
   // Won when the charts still ended there: the next place is new. One that was already flown to is not.
   expect(parseProfile(JSON.stringify({ ...there, contract: '3a', path: ['1', '2', '3a'] }))).toMatchObject({ contract: '4', flown: false });
   const choosing = parseProfile(JSON.stringify({ ...there, contract: '2', path: ['1', '2'] }));
@@ -250,4 +252,11 @@ it('promises a second rock and a freighter for contract 4 to whoever has had nei
   expect(parseProfile(JSON.stringify({ ...profile, run }))?.run?.belt.lends).toBe(61 * DAY);
   Reflect.deleteProperty(run.belt, 'lends');
   expect(parseProfile(JSON.stringify({ ...profile, run }))?.run?.belt.lends).toBeNull();
+});
+
+it('starts contract 4 with little trust from Vex, however well the last one went, and with whatever the others think of us', () => {
+  const profile: Profile = { ...newProfile(5), contract: '4', path: ['1', '2', '3b'], blueprints: ['friends'], friend: 'grund', trust: { kryll: 5, hollum: 5, grund: 1 } };
+  expect(deal(profile).relations.trust).toEqual({ kryll: 2, hollum: 5, grund: 3 });
+  expect(deal({ ...profile, captain: 'smuggler', trust: null, blueprints: [], friend: null }).relations.trust).toEqual({ kryll: 0, hollum: 2, grund: 2 });
+  expect(deal({ ...profile, contract: '3b', path: ['1', '2'] }).relations.trust.kryll).toBe(5);
 });
