@@ -73,18 +73,18 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
   }, [game]);
   const { views, buildings } = contractOf(state), armed = buildings.includes('turret'), danger = underAttack(colony), holding = session.looks.board;
   const loading = session.view === 'trade' && canLoad(state, colony) && stored(colony) > 0 && !danger;
-  const tell = session.note !== '' ? session.note : holding.kind !== null && holding.cell === null ? 'Tap a lit spot.' : session.speed === 0 ? 'Paused. You can still build and trade.' : loading ? 'Hold Load to keep the crates coming.' : advice(state, colony);
+  const tell = session.note !== '' ? session.note : holding.kind !== null && holding.cell === null ? 'Tap a lit spot.' : session.speed === 0 ? 'Paused. You can still build and trade.' : loading ? 'Hold Load to keep the crates coming.' : view.tell?.(session) ?? advice(state, colony);
   // With only the rock and the trade sheet, everything fits one row. After that the clock gets a row of its own.
   const crowded = views.length > 2;
   const buttons = views.map((id) => {
-    const { button } = VIEWS[id];
-    return button === undefined ? null : <button type="button" key={id} className={`key ${session.view === id ? 'on' : ''}`} onClick={() => { session.open(id); }}><Icon name={button.icon} />{button.name}</button>;
+    const { button } = VIEWS[id], asks = session.view !== id && VIEWS[id].wants?.(state) === true;
+    return button === undefined ? null : <button type="button" key={id} className={`key ${session.view === id ? 'on' : ''} ${asks ? 'call-me' : ''}`} onClick={() => { session.open(id); }}><Icon name={button.icon} />{button.name}</button>;
   });
   const clock = (
     <>
       <button type="button" className={`key ${session.speed === 0 ? 'on' : ''}`} aria-pressed={session.speed === 0} onClick={() => { session.setSpeed(session.speed === 0 ? 1 : 0); }}><Icon name={session.speed === 0 ? 'play' : 'pause'} />{session.speed === 0 ? 'Go' : 'Pause'}</button>
       <button type="button" className={`key ${session.speed === 2 ? 'on' : ''}`} aria-pressed={session.speed === 2} onClick={() => { session.setSpeed(session.speed === 2 ? 1 : 2); }}><Icon name="fast" />Fast</button>
-      {armed && <button type="button" className={`key alarm ${colony.alert ? 'on' : ''} ${danger && !colony.alert ? 'call-me' : ''}`} aria-pressed={colony.alert} onClick={() => { session.send({ type: 'alert', rock: session.rock }); }}><Icon name="alert" />Alert</button>}
+      {armed && colony.owner === 'us' && <button type="button" className={`key alarm ${colony.alert ? 'on' : ''} ${danger && !colony.alert ? 'call-me' : ''}`} aria-pressed={colony.alert} onClick={() => { session.send({ type: 'alert', rock: session.rock }); }}><Icon name="alert" />Alert</button>}
     </>
   );
   return (

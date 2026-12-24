@@ -1,15 +1,32 @@
 /** The line of advice under the rock, and the raid countdown above it. */
+import { silos } from '@game/barrage';
 import { DAY } from '@game/content';
-import { nextRaid } from '@game/raid';
+import { nextRaid, warning } from '@game/raid';
 import { contractOf, underAttack, type Colony, type GameState } from '@game/state';
 import { TELLS } from './tells';
 import { days } from './tells/words';
 
 export interface RaidWatch { readonly text: string; readonly near: boolean }
+/** The gunship, or their next missiles, whichever comes sooner. Each has a timetable that anyone can read. */
+function nextThreat(state: GameState): { readonly what: string; readonly left: number; readonly near: boolean } | null {
+  const { belt: { journeys }, fleet: { contempt }, barrage, tick } = state, due: { what: string; left: number; near: boolean }[] = [];
+  for (const journey of journeys) {
+    if (journey.kind === 'missiles' && journey.side !== 'us') due.push({ what: 'Missiles', left: journey.due - tick, near: true });
+    if (journey.kind === 'raid' && journey.load.contempt === true) due.push({ what: 'Gunship', left: journey.due - tick, near: true });
+  }
+  if (state.rocks.some(({ owner, missiles }) => owner === 'us' && missiles.some(({ side }) => side !== 'us'))) due.push({ what: 'Missiles', left: 0, near: true });
+  if (contempt !== null && contempt.next !== null && contempt.hp > 0) due.push({ what: 'Gunship', left: contempt.next - tick, near: false });
+  const annex = state.rocks.find(({ rock, owner }) => rock === barrage.annex && owner !== 'us');
+  if (annex !== undefined && silos(annex) > 0) due.push({ what: 'Missiles', left: barrage.next + warning(state) - tick, near: false });
+  return due.sort((a, b) => a.left - b.left)[0] ?? null;
+}
+
 /** What the header says of raids, all through a contract that has any. Nothing else may take its place. */
 export function raidWatch(state: GameState): RaidWatch | null {
   const { raids } = contractOf(state), { sent } = state.raid, here = state.rocks.some((colony) => colony.owner === 'us' && underAttack(colony));
-  if (here) return { text: 'Raiders here', near: true };
+  if (here) return { text: state.rocks.some(({ ships }) => ships.some(({ hull }) => hull === 'contempt')) ? 'Gunship here' : 'Raiders here', near: true };
+  const threat = nextThreat(state);
+  if (threat !== null) return { text: `${threat.what} ${threat.left <= 0 ? 'here' : `in ${days(threat.left)}`}`, near: threat.near };
   const raid = nextRaid(state), planned = raids[sent];
   if (raid === null) return raids.length === 0 ? null : { text: 'No more raids', near: false };
   // Only the raids that the contract planned are numbered.

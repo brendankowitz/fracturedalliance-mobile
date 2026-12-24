@@ -1,4 +1,5 @@
 import { isEnemy, type Side } from '@game/state';
+import { battleLine } from './fleet';
 import type { Tells } from './tells';
 
 const NAMES: Readonly<Record<Side, string>> = { us: 'Our', kryll: 'Kryll', hollum: 'Hollum', grund: 'Grund', helion: 'Helion' };
@@ -11,6 +12,7 @@ export const raidTells: Tells = {
   },
   urgent(_, colony) {
     const raider = colony.ships.find((ship) => isEnemy(colony, ship));
+    if (raider?.hull === 'contempt') return battleLine(colony);
     if (raider !== undefined) return colony.alert ? 'Red alert: turrets fire twice as fast, mines stop.' : `${NAMES[raider.side]} raiders! Tap one and every turret goes for it.`;
     return colony.alert ? 'Mines are stopped. End the red alert to dig again.' : null;
   },

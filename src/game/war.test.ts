@@ -145,7 +145,7 @@ describe('Contempt of Court', () => {
     bringContempt(state, anvil);
     const last = anvil.ships.find(({ hull }) => hull === 'contempt');
     if (last !== undefined) harm(anvil, last, 50, HERE, []);
-    expect(until(state, (events) => events.some(({ type }) => type === 'sunk'), 200)).toContainEqual({ type: 'sunk', rock: 0, ship: 'Contempt of Court' });
+    expect(until(state, (events) => events.some(({ type }) => type === 'sunk'), 200)).toContainEqual(expect.objectContaining({ type: 'sunk', rock: 0, ship: 'Contempt of Court' }));
     expect(state.result).toBe('won');
   });
 });

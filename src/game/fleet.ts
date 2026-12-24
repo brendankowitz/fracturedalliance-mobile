@@ -64,7 +64,7 @@ export type FleetEvent =
   | { readonly type: 'rocket'; readonly rock: number; readonly side: GameSide; readonly at: { readonly x: number; readonly y: number } }
   | { readonly type: 'rammed' | 'racks' | 'rocketHit' | 'marked' | 'vented' | 'dented'; readonly rock: number; readonly at: { readonly x: number; readonly y: number } }
   | { readonly type: 'chased'; readonly rock: number }
-  | { readonly type: 'sunk'; readonly rock: number; readonly ship: string };
+  | { readonly type: 'sunk'; readonly rock: number; readonly ship: string; readonly at: { readonly x: number; readonly y: number } };
 type GameSide = Colony['ships'][number]['side'];
 
 /** What a fleet on the way carries, and the check for it in a save. */

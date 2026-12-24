@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import type { Point } from '@game/board';
 import type { NavView } from '@game/contracts';
+import type { GameState } from '@game/state';
 import type { SceneName, Scenes } from '@render/Stage';
 import type { CueName } from '../audio/cues';
 import type { IconName } from '../components/icons';
@@ -20,6 +21,10 @@ export interface View<Name extends SceneName = SceneName> {
   /** Whether its panel may cover more of the scene than the usual one. */
   readonly tall?: boolean;
   readonly Panel: (props: { readonly session: Session }) => ReactElement;
+  /** What it asks of the player, on the line above its panel. Null leaves that to the usual advice. */
+  tell?(session: Session): string | null;
+  /** Whether its button should ask to be pressed. */
+  wants?(state: GameState): boolean;
   /** Points are in pixels of the canvas. Returns the sound it makes. */
   tap?(session: Session, scene: Scenes[Name], at: Point): CueName | null;
   /** A view without this takes every touch for a tap. */

@@ -1,5 +1,6 @@
 /** The rock: picking a building and the ground for it, and looking after what stands there. */
 import type { ReactElement } from 'react';
+import { loadedNow, silos, siloRoom } from '@game/barrage';
 import type { Point } from '@game/board';
 import { canBuild, costOf, digging, doubledMines, effectHere, fits, housesHere, isNoisy, lacking, oreUnder } from '@game/colony';
 import { BUILDINGS, ORE, type Kind } from '@game/content';
@@ -39,6 +40,16 @@ function pick(session: Session, cell: number): boolean {
   }
   session.changed();
   return fine;
+}
+
+/** A tap on the sky, for a view with a panel of its own: one ship for everybody to go for, or over another rock one building. */
+export function tapSky(session: Session, board: Board, { x, y }: Point): CueName | null {
+  const { colony, rock } = session, what = board.tap(x, y, colony);
+  if (what.type === 'ship') { session.send({ type: 'focus', rock, ship: what.ship }); return 'tap'; }
+  const building = what.type === 'cell' && colony.owner !== 'us' ? at(colony, what.cell) : undefined;
+  if (building === undefined) return null;
+  session.send({ type: 'focus', rock, ship: building.id });
+  return 'tap';
 }
 
 /** What a tap does wherever the rock is in sight. Tapping the ground always leads back to the rock's own panel. */
@@ -84,6 +95,7 @@ function Standing({ session, building: b }: { readonly session: Session; readonl
             {sure !== null ? 'Really scrap it?' : `Scrap for ${half}`}
           </button>
         )}
+        {b.kind === 'silo' && b.on && <button type="button" className="go" onClick={() => { session.open('barrage'); }}>Missiles</button>}
         {b.hurt && <button type="button" className="go" disabled={state.credits < repairCost} onClick={() => { session.send({ type: 'repair', rock, cell: b.cell }); }}>Repair, {repairCost}</button>}
       </div>
     </section>
@@ -114,6 +126,11 @@ function RockPanel({ session }: { readonly session: Session }): ReactElement {
   if (look.kind !== null && look.cell !== null) return <Confirm session={session} kind={look.kind} cell={look.cell} />;
   return (
     <div className="tray" role="group" aria-label="Buildings">
+      {silos(colony) > 0 && (
+        <button type="button" className="card" onClick={() => { session.open('barrage'); }}>
+          <img src={urlOf('icon-blast')} alt="" draggable={false} /><b>Missiles</b><span className="green">{loadedNow(state)} of {siloRoom(state)}</span>
+        </button>
+      )}
       {contractOf(state).buildings.map((kind) => {
         const def = BUILDINGS[kind], without = lacking(state, colony, kind), wrong = look.cell !== null && !fits(state, colony, kind, look.cell);
         return (

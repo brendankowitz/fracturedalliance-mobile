@@ -23,7 +23,7 @@ export class Session {
   /** The rock on the screen. Anvil is 0. */
   rock = 0;
   /** What the player is holding over each scene. */
-  readonly looks: Looks = { board: { kind: null, cell: null }, map: null, barrage: null, burn: null };
+  readonly looks: Looks = { board: { kind: null, cell: null }, map: null, barrage: { from: null, to: null, kept: [] }, burn: null };
   call: Call | null = null;
   note = '';
   version = 0;
@@ -99,5 +99,7 @@ export class Session {
 
   setSpeed(speed: Speed): void { this.speed = speed; this.changed(); }
   open(view: ViewId): void { this.view = view; this.looks.board = { kind: null, cell: null }; this.changed(); }
+  /** Puts another rock on the screen. */
+  visit(rock: number): void { if (this.rock !== rock) { this.rock = rock; this.changed(); } }
   setMenu(open: boolean): void { this.menu = open; this.changed(); }
 }

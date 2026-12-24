@@ -123,7 +123,7 @@ function fallApart(state: GameState, colony: Colony, ship: Ship, events: GameEve
   events.push({ type: 'shipDown', rock, ship: ship.id, at: here });
   if (state.fleet.contempt !== null) state.fleet.contempt.hp = 0;
   state.fleet.sunk.push(CONTEMPT);
-  events.push({ type: 'sunk', rock, ship: CONTEMPT });
+  events.push({ type: 'sunk', rock, ship: CONTEMPT, at: here });
 }
 
 export function stepContempt(state: GameState, colony: Colony, ship: Ship, events: GameEvent[]): void {
