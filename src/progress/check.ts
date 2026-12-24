@@ -9,6 +9,7 @@ import { newGame } from '@game/newGame';
 import { CAPTAIN_IDS, CONDITION_IDS, STANDARD } from '@game/rules';
 import { newBuilding, newColony, type Building, type Colony, type GameState, type Missile, type Price, type Rocket, type Ship, type Shot, type Slices } from '@game/state';
 import { SYSTEMS } from '@game/systems';
+import { lastTied } from '@game/trade';
 
 export const isSeed = (value: unknown): value is number => isWhole(value, 0, 0xffffffff);
 /** A contract that can be played in this version of the game. */
@@ -90,5 +91,7 @@ export function readRun(saved: unknown): GameState | null {
     const kept = slice === undefined ? null : whole[slice.name];
     if (isRecord(kept)) for (const [name, usual] of Object.entries(slice?.entries ?? {})) kept[name] = fillEach(kept[name], usual);
   }
-  return isRun(whole) ? whole : null;
+  if (!isRun(whole)) return null;
+  if (isRecord(saved['fleet']) && saved['fleet']['tied'] === undefined) whole.fleet.tied = lastTied(whole);
+  return whole;
 }

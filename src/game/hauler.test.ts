@@ -5,7 +5,7 @@ import { newGame } from './newGame';
 import type { GameState, Rival } from './state';
 import { step } from './step';
 import type { GameEvent } from './systems';
-import { hauler } from './trade';
+import { hauler, lastTied } from './trade';
 
 /** The first visit begins at START, and lasts STAYS. */
 const START = (HAULER.first - 1) * DAY, STAYS = HAULER.stays * DAY, EVERY = HAULER.every * DAY;
@@ -102,4 +102,20 @@ describe('Two raids in one visit', () => {
       expect(settled(seen)).toHaveLength(ties.length > 0 ? 1 : 0);
     }
   });
+});
+
+it('knows from an older save, which kept no `tied`, whether the hauler had been here in this visit', () => {
+  // With a second raid while it is on its way back in, the older save cannot tell a hauler that casts off from one that turns round. All that counts is the same.
+  const counts = (seen: readonly Seen[]): Seen[] => seen.filter(({ type }) => type !== 'undocked');
+  for (const raids of [[], [[200, 400]], [[200, 800]], [[-20, 300]], [[-20, 800]], [[540, 640], [700, 800]], [[100, 120], [400, 420]]] satisfies Raids[]) {
+    for (let at = -100; at < 1000; at += 50) for (const later of [0, 1]) {
+      const kept = quiet(['kryll']);
+      run(kept, at + later, raids);
+      const old = JSON.parse(JSON.stringify(kept)) as GameState;
+      old.fleet.tied = null;
+      old.fleet.tied = lastTied(old);
+      const rest = run(kept, EVERY - 10, raids), again = run(old, EVERY - 10, raids);
+      expect(raids.length > 1 ? counts(again) : again, `${JSON.stringify(raids)} saved at ${at + later}`).toEqual(raids.length > 1 ? counts(rest) : rest);
+    }
+  }
 });

@@ -19,7 +19,7 @@ export interface Wisp { readonly x: number; readonly y: number; readonly size: n
 /** Where a wisp of steam is, so many seconds on. It leans to one side and then to the other on its way up. */
 export function wispAt(time: number, n: number): Wisp {
   const pose = Math.floor((time * POSES) / HELD) * HELD, p = ((pose + (n * RISES) / WISPS) % RISES) / RISES;
-  return { x: POT.x + Math.sin(p * 5 + n * 2) * 4 * p + 4 * p, y: POT.y - 27 * p, size: 9 + 15 * p, alpha: 0.75 * Math.sin(Math.PI * Math.sqrt(p)) };
+  return { x: POT.x + Math.sin(p * 5 + n * 2) * 4 * p + 4 * p, y: POT.y - 34 * p, size: 17 + 21 * p, alpha: 0.6 * Math.sin(Math.PI * Math.sqrt(p)) };
 }
 
 export class Kitchen {
@@ -31,7 +31,7 @@ export class Kitchen {
 
   constructor(dark: Sprite, smoke: Texture) {
     this.#dark = dark;
-    this.#steam = Array.from({ length: WISPS }, () => { const wisp = new Sprite(smoke); wisp.anchor.set(0.5); return wisp; });
+    this.#steam = Array.from({ length: WISPS }, () => { const wisp = new Sprite(smoke); wisp.anchor.set(0.5); wisp.blendMode = 'add'; return wisp; });
     this.view.addChild(dark, ...this.#steam);
   }
   /** `open` is whether anybody cooks. With less movement the sign just shines. */
