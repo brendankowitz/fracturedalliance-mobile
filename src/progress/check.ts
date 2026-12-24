@@ -48,8 +48,8 @@ function isRun(value: unknown): value is GameState {
   const state = value as unknown as GameState, ids = [...state.rocks.flatMap((c) => [...c.buildings, ...c.ships, ...c.missiles]), ...state.belt.journeys].map((thing) => thing.id), [anvil] = state.rocks;
   return differ(ids) && ids.every((id) => id < state.nextId) && differ(state.rocks.map((c) => c.rock)) && state.rocks.every((c) => differ(c.buildings.map((b) => b.cell)))
     && state.raid.sent <= CONTRACTS[state.contract].raids.length && anvil.rock === 0 && anvil.owner === 'us'
-    // Only a lost colony has no command centre.
-    && (state.result === 'lost' || anvil.buildings.some((b) => b.kind === 'command'));
+    // Only a lost colony has no command centre, or one that is still in the crash that took it.
+    && (state.result === 'lost' || state.burn.run?.phase === 'crash' || anvil.buildings.some((b) => b.kind === 'command'));
 }
 
 /** Fields that a save has not got are those the game did not have yet when it was written. They get their usual value, however deep they lie. */

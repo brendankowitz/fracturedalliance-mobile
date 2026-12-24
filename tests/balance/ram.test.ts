@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { canVeer, secondsLeft } from '@game/ram';
 import type { GameState } from '@game/state';
 import { apply, step } from '@game/step';
+import { newProfile, parseProfile } from '@progress/profile';
 import { CARELESS, NOBODY, STEADY, fly, ready, type Pilot } from './rammer';
 
 const SEEDS = Array.from({ length: 12 }, (_, n) => n + 1);
@@ -116,5 +117,14 @@ describe('a contract that a crash decides', () => {
     state.relations.broken = [];
     loseCommand(state);
     expect(goHome(state)).toEqual(['ramOver', 'lost']);
+  });
+  it('is kept in a save made while our command centre is gone and the dust still up', () => {
+    const state = crashed(5), profile = { ...newProfile(3), contract: '3a' as const, flown: true, run: state };
+    Object.assign(state, { contract: '3a' });
+    loseCommand(state);
+    expect(parseProfile(JSON.stringify(profile))?.run?.burn.run?.phase).toBe('crash');
+    // Without a crash under way nothing explains it.
+    state.burn.run = null;
+    expect(parseProfile(JSON.stringify(profile))?.run).toBeNull();
   });
 });
