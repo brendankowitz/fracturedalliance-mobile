@@ -1,12 +1,13 @@
 /** What a contract asks for, in words, and how far along it is. */
 import type { Goal } from './contracts';
-import { loadedNow, OUR_DAYS } from './barrage';
-import { DAY, ORE } from './content';
+import { greatShield, loadedNow, OUR_DAYS, siloRoom } from './barrage';
+import { homes } from './belt';
+import { BUILD_TICKS, DAY, ORE } from './content';
 import { fleetDays, sailors } from './fleet';
 import { runLacks } from './ram';
 import { homeOf, TRUCE, truceLeft } from './relations';
 import { losers, refusedBy } from './sides';
-import { colonyAt, contractOf, dayOf, deadlineOf, type GameState } from './state';
+import { colonyAt, contractOf, dayOf, deadlineOf, finished, type GameState } from './state';
 
 /** As an instruction, to be followed by "by day 100". */
 export function goalLine(goal: Goal): string {
@@ -74,10 +75,20 @@ function canStrike(state: GameState, rock: number, days: number): boolean {
   if (going.length > 0 && fleetDays(state, 0, rock, going) <= days) return true;
   return state.burn.run !== null || state.burn.flight !== null || runLacks(state, rock) === null;
 }
+/** Whether no barrage of ours can be over the Annex in time: it needs the days to land, and before that a silo more, when all we have would burst on the great shield. */
+function tooLateToFire(state: GameState, days: number): string | null {
+  const { annex, salvos } = state.barrage;
+  if (annex === null || salvos.some(({ side }) => side === 'us')) return null;
+  if (days < OUR_DAYS) return 'Missiles take nearly 2 days to land, and there is less than that left.';
+  const building = homes(state).some(({ buildings }) => buildings.some((b) => b.kind === 'silo' && !finished(b)));
+  return building || siloRoom(state) > greatShield(state, annex) || days >= OUR_DAYS + BUILD_TICKS / DAY ? null : `A silo, and missiles from it, cannot be there in the ${Math.ceil(days)} days left.`;
+}
 /** Why the contract cannot be won any more, in words for the player. Null while it can, or while nobody can tell. A kind of goal that can run out of road has its own case here. */
 export function outOfReach(state: GameState): string | null {
   const { goal } = contractOf(state), days = deadlineOf(state) - (state.tick / DAY);
-  if (state.mode !== 'contract' || goal.kind !== 'breakOrPeace' || days >= ENOUGH_DAYS) return null;
+  if (state.mode !== 'contract' || days >= ENOUGH_DAYS) return null;
+  if (goal.kind === 'barrage') return tooLateToFire(state, days);
+  if (goal.kind !== 'breakOrPeace') return null;
   const both = ['hollum', 'grund'] as const, { trust } = state.relations;
   if (losers(state).flatMap((who) => homeOf(state, who) ?? []).some(({ rock }) => canStrike(state, rock, days))) return null;
   // What one is given costs as much with the other, so only the two together can fall short.

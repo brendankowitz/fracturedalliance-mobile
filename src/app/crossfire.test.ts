@@ -4,7 +4,7 @@ import { DAY } from '@game/content';
 import { newGame } from '@game/newGame';
 import { outOfReach } from '@game/goal';
 import { PLAIN } from '@game/rules';
-import type { GameState } from '@game/state';
+import { newBuilding, type GameState } from '@game/state';
 import { Session } from './Session';
 import { lastWord } from './story';
 
@@ -82,6 +82,19 @@ describe('a contract that cannot be won any more', () => {
     expect(outOfReach(near)).toBeNull();
     near.relations.trust.grund = 1;
     expect(outOfReach(near)).not.toBeNull();
+  });
+  it('knows when no barrage can land in time any more, in contract 5b', () => {
+    const at = (day: number): GameState => { const state = newGame('5b', 3, PLAIN); state.tick = Math.round((day - 1) * DAY); state.barrage.sent = 4; return state; };
+    expect(outOfReach(at(145))).toBeNull();
+    // Two and a half days are enough for missiles, but not for a silo and missiles.
+    expect(outOfReach(at(148.6))).toContain('silo');
+    const armed = at(148.6), free = armed.rocks[0].site.seams.findIndex((_, cell) => !armed.rocks[0].buildings.some((b) => b.cell === cell));
+    armed.rocks[0].buildings.push(newBuilding(900, 'silo', free));
+    expect(outOfReach(armed)).toBeNull();
+    armed.tick = Math.round(148.5 * DAY);
+    expect(outOfReach(armed)).toContain('days to land');
+    armed.barrage.salvos.push({ id: 1, side: 'us', rock: armed.barrage.annex ?? 0, size: 6, left: 6, down: 0, soaked: 0, flat: [], hurt: [] });
+    expect(outOfReach(armed)).toBeNull();
   });
   it('has no opinion on any other contract, nor on the open belt', () => {
     for (const id of ['1', '2', '3a', '3b', '4', '5a', '5b'] as const) { const state = newGame(id, 3, PLAIN); state.tick = 90 * DAY; expect(outOfReach(state)).toBeNull(); }
