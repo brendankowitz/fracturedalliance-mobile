@@ -491,19 +491,28 @@ describe('in a war', () => {
     expect(atPeace(state, 'kryll')).toBe(true);
     expect(state.relations.known).toEqual(['kryll']);
   });
-  it('has their turrets hold their fire over the lair for as long as the truce holds, and not a moment longer', () => {
+  it('has their turrets hold their fire over the lair under a truce, unless somebody else is blamed for the attack', () => {
+    for (const framed of [false, true]) {
+      const { state, theirs } = war('5a');
+      homeOf(state, 'kryll')?.buildings.push(newBuilding(900, 'turret', 14, 180));
+      apply(state, { type: 'truce', who: 'kryll' });
+      if (framed) state.relations.blame = { who: 'kryll', on: 'grund', until: null };
+      apply(state, { type: 'sendFleet', from: 0, to: theirs });
+      arrive(state);
+      const fired = days(state, 1).filter((event) => event.type === 'fired' && event.rock === theirs && event.building !== null);
+      expect(fired.length > 0).toBe(framed);
+    }
+  });
+  it('does not silence their turrets by signing in the middle of an attack on them', () => {
     const { state, theirs } = war('5a'), over = homeOf(state, 'kryll');
-    if (over === null || over === undefined) throw new Error('No lair');
+    if (over === undefined) throw new Error('No lair');
     over.buildings.push(newBuilding(900, 'turret', 14, 180));
-    const shot = (n: number): boolean => { let any = false; for (let tick = 0; tick < n; tick += 1) { any ||= step(state).some((event) => event.type === 'fired' && event.rock === theirs && event.building !== null); mend(state); } return any; };
-    apply(state, { type: 'truce', who: 'kryll' });
     apply(state, { type: 'sendFleet', from: 0, to: theirs });
     arrive(state);
-    for (const ship of over.ships) ship.hp = 1e6;
-    expect(shot(300)).toBe(false);
-    // An attack that somebody else is blamed for is an attack all the same.
-    state.relations.blame = { who: 'kryll', on: 'grund', until: state.tick + DAY };
-    expect(shot(150)).toBe(true);
+    over.ships = over.ships.filter(({ side }) => side === 'us');
+    apply(state, { type: 'truce', who: 'kryll' });
+    expect(atPeace(state, 'kryll')).toBe(true);
+    expect(days(state, 1).some((event) => event.type === 'fired' && event.rock === theirs && event.building !== null)).toBe(true);
   });
   it('breaks a truce as soon as the fleet is sent to them while the gunship is out', () => {
     const { state, theirs } = war('5a');

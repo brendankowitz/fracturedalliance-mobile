@@ -303,8 +303,8 @@ function runTurret(state: GameState, colony: Colony, turret: Building, stats: Tu
   const here = ground(turret.cell);
   // Whatever the rounds in the air will finish is left to them.
   const coming = (id: number): number => colony.shots.reduce((sum, shot) => sum + (shot.kind === 'turret' && shot.target === id ? shot.damage : 0), 0);
-  // Under a truce our ships are only here for the gunship. A missile is an attack, whatever was signed.
-  const spared = isSpared(state, colony.owner), near = targetsOver(colony).filter((s) => overhead(s) && (!spared || 'warhead' in s)).sort((a, b) => distance(a, here) - distance(b, here)), left = near.filter((s) => coming(s.id) < s.hp);
+  // Under a truce our ships are here for the gunship alone. A missile is an attack, and so are ships that came with something for the ground before it was signed.
+  const spared = isSpared(state, colony.owner) && !colony.ships.some(({ side, volleys }) => side === 'us' && volleys > 0), near = targetsOver(colony).filter((s) => overhead(s) && (!spared || 'warhead' in s)).sort((a, b) => distance(a, here) - distance(b, here)), left = near.filter((s) => coming(s.id) < s.hp);
   const target = left.find((s) => s.id === colony.focus) ?? left.find((s) => 'warhead' in s && s.warhead === 'decoy') ?? left[0];
   if (target === undefined) return;
   const off = turnBetween(turret.aim, headingTo(inPicture(here, BARREL.high), inPicture(target, target.high)));
