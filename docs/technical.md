@@ -181,19 +181,23 @@ If a published release breaks, "Try again" gets past it. It asks the net for the
 
 ### Speed
 
-`npx playwright test -c tools/measure.config.ts` builds the game and plays six recorded scenes with the processor slowed four and six times. It prints the work in each frame (the middle one and the 95th of a hundred), the orders to the graphics chip, and the memory for textures and for JavaScript, also after ten minutes. `SCENES='raid|map'` picks some, `MINUTES=1` is quicker, and `PORT` moves the server.
+`npx playwright test -c tools/measure.config.ts` builds the game and plays nine recorded scenes with the processor slowed four and six times. It prints the work in each frame (the middle one and the 95th of a hundred), the orders to the graphics chip, and the memory for textures and for JavaScript, also after ten minutes. `SCENES='raid|map'` picks some, `MINUTES=1` is quicker, and `PORT` moves the server.
 
 It measures the processor only. A browser without a screen draws in software, so what the graphics chip needs has to be seen on a phone. The times also swing by half on a busy machine. Compare two versions one after the other, and trust the draws and the memory first.
 
-| | Budget | Title | Rock | Raid of 6 | Map | Late belt | Trade |
-|---|---|---|---|---|---|---|---|
-| 95th frame at 4x, ms | 16 | 7 | 4 | 17 | 15 | 9 | 11 |
-| 95th frame at 6x, ms | 33 | 7 | 5 | 17 | 19 | 10 | 17 |
-| Draws, 95th frame | 30 | 14 | 4 | 16 | 25 | 8 | 8 |
-| Textures, MB | 50 | 36 | 34 | 36 | 43 | 44 | 34 |
-| JavaScript, MB | 12 | 7 | 7 | 8 | 9 | 8 | 8 |
+| | Budget | Title | Rock | Raid of 6 | Map | Late belt | Trade | Battle, 6 to 6 | 18 missiles leave | They land |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 95th frame at 4x, ms | 16 | 7 | 4 | 9 | 15 | 9 | 11 | 8 | 15 | 10 |
+| 95th frame at 6x, ms | 33 | 7 | 5 | 14 | 19 | 10 | 17 | 13 | 18 | 15 |
+| Draws, 95th frame | 30 | 14 | 4 | 4 | 25 | 8 | 8 | 4 | 8 | 4 |
+| Textures, MB | 50 | 36 | 34 | 29 | 43 | 44 | 34 | 46 | 43 | 53 |
+| JavaScript, MB | 12 | 7 | 7 | 9 | 9 | 8 | 8 | 9 | 9 | 10 |
 
-Ten minutes of play add about 1 MB of JavaScript. Pixi takes a texture off the graphics chip when nothing has shown it for a minute, so the rock's are still there just after the map opens. The largest are the hauler (9.5 MB), a sky (5.3), the rock (4.1) and the raiders (3.9). Smoothing the edges of lines costs roughly another 30 MB on top, by reckoning and not by measuring. Without it the beacons and the dotted ways have visible steps.
+The raid and the three scenes of the war were measured later than the rest, each time in milliseconds being the best of a few runs on a busy machine.
+
+The sheets for a fight are fetched long before one, but the hauler, the gunship and the warheads are only given to the graphics chip when they are due (`src/render/needed.ts`). For up to a minute after a barrage has landed, both rocks and the hauler are held at once, which is the 53 MB.
+
+Ten minutes of play add up to 2 MB of JavaScript. Pixi takes a texture off the graphics chip when nothing has shown it for a minute, so the rock's are still there just after the map opens. The largest are the hauler (9.5 MB), a sky (5.3), the rock (4.1) and the raiders (3.9). Smoothing the edges of lines costs roughly another 30 MB on top, by reckoning and not by measuring. Without it the beacons and the dotted ways have visible steps.
 
 ### Publishing
 
