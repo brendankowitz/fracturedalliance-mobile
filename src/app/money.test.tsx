@@ -271,6 +271,10 @@ describe('the advice', () => {
     expect(howToRaise(state, state.rocks[0])).toBe('Sell ore for about 40 credits. Half of it pays Helion’s tab, and at 30 the crew is content again.');
     state.loan = { taken: true, owed: 9 };
     expect(howToRaise(state, state.rocks[0])).toMatch(/^The next 9 crates repay Marlow\. After those, sell ore/);
+    state.loan = { taken: true, owed: 1 };
+    expect(howToRaise(state, state.rocks[0])).toMatch(/^The next crate repays Marlow\. After that, sell ore/);
+    render(<MoneySheet session={new Session(state, ['hello', 'hauler', 'grow', 'tab-full'], false)} />);
+    screen.getByText(/The first repays Marlow/);
   });
   it('counts from the end of a red alert', () => {
     const state = grown(8), [anvil] = state.rocks;

@@ -37,7 +37,8 @@ export const worstOff = (state: GameState): Colony => ours(state).reduce((most, 
 
 /** The one thing that would raise what people pay on a rock, or keep it from falling. */
 export function howToRaise(state: GameState, crossed: Colony): string {
-  if (state.crewUnpaid) return `${state.loan.owed > 0 ? `The next ${state.loan.owed} crates repay Marlow. After those, sell` : 'Sell'} ore for about ${Math.ceil((state.tab - TAB.paid) / TAB.share)} credits. Half of it pays Helion’s tab, and at ${TAB.paid} the crew is content again.`;
+  const { owed } = state.loan;
+  if (state.crewUnpaid) return `${owed === 0 ? 'Sell' : owed === 1 ? 'The next crate repays Marlow. After that, sell' : `The next ${owed} crates repay Marlow. After those, sell`} ore for about ${Math.ceil((state.tab - TAB.paid) / TAB.share)} credits. Half of it pays Helion’s tab, and at ${TAB.paid} the crew is content again.`;
   // A red alert is forgotten before any of this is done.
   const colony = { ...crossed, crossUntil: 0 }, forgotten = daily(state, crossed).halved ? ' once the red alert is forgotten' : '', now = paid(daily(state, colony)), then = paid(daily(state, colony, true)), what = colony.buildings.some(({ kind }) => kind === 'canteen') ? 'what people pay' : 'rent';
   if (!isComfortable(state, colony)) {

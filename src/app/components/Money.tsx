@@ -43,7 +43,7 @@ function EachDay({ state }: { readonly state: GameState }): ReactElement {
 /** What is sold when the hauler is in, and to whom else. */
 function AtHauler({ state }: { readonly state: GameState }): ReactElement {
   const [anvil] = state.rocks, crates = stored(anvil), { loan, relations, orders } = state, { store, bonus, deals, tab } = takings(state);
-  const claim = loan.owed > 0 ? `. The first ${loan.owed} repay Marlow` : deals.some(({ credits }) => credits > 0) ? ', less what deals take' : ', at today’s prices';
+  const claim = loan.owed > 0 ? `. The first ${loan.owed === 1 ? 'repays' : `${loan.owed} repay`} Marlow` : deals.some(({ credits }) => credits > 0) ? ', less what deals take' : ', at today’s prices';
   return (
     <ul className="sums">
       <Sum name="Ore in store" of={`${count(crates, 'crate', 'crates')}${claim}${bonus > 0 ? `. ${bonus} of it for a full hold` : ''}`} n={Math.round(store)} about={store > 0} />

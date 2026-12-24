@@ -58,7 +58,7 @@ function TradePanel({ session }: { readonly session: Session }): ReactElement {
           {buying ? <Buy session={session} ore={ore} /> : <Load session={session} label={`Load ${ORE[ore].name}`} missing={to === null ? 'No hauler' : 'None'} able={to !== null && colony.stores[ore] > 0} load={(crates) => session.send({ type: 'load', rock, ore, crates })} />}
         </div>
       ))}
-      {owed > 0 && <p className="amber">The next {owed} crates repay Marlow. They still count.</p>}
+      {owed > 0 && <p className="amber">{owed === 1 ? 'The next crate repays Marlow. It still counts.' : `The next ${owed} crates repay Marlow. They still count.`}</p>}
       <div className="actions">
         {tank('air', 'Air')}
         {tank('water', 'Water')}
