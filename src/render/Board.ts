@@ -158,7 +158,7 @@ export class Board implements Scene<Look> {
 
   tap(x: number, y: number, colony: Colony): Tapped {
     const p = this.place({ x, y });
-    const ship = targetsOver(colony).map((s) => ({ s, at: inPicture(s, s.high) }))
+    const ship = targetsOver(colony, 'us').map((s) => ({ s, at: inPicture(s, s.high) }))
       .find(({ at }) => (at.x - p.x) ** 2 + (at.y - p.y) ** 2 < 32 ** 2);
     if (ship !== undefined) return { type: 'ship', ship: ship.s.id };
     // A little below the finger's point, because buildings stand up from their cell.
@@ -509,7 +509,7 @@ export class Board implements Scene<Look> {
   /** A ring round whatever the player has marked, in the air or on the ground. */
   #target(colony: Colony): void {
     if (colony.focus === null) return;
-    const ship = targetsOver(colony).find(({ id }) => id === colony.focus), building = colony.buildings.find(({ id }) => id === colony.focus);
+    const ship = targetsOver(colony, 'us').find(({ id }) => id === colony.focus), building = colony.buildings.find(({ id }) => id === colony.focus);
     const at = ship !== undefined ? inPicture(ship, ship.high) : building !== undefined ? this.#top(building.cell) : null;
     if (at === null) return;
     const turn = motion.calm ? 0 : this.#time * 1.5, size = colony.ships.find(({ id }) => id === colony.focus)?.hull === 'contempt' ? 74 : 36;

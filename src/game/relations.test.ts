@@ -4,8 +4,8 @@ import { DAY } from './content';
 import { breaksTruce } from './fleet';
 import { lookOf, WAR } from './hulls';
 import { newGame } from './newGame';
-import { planRaid, strike, warning } from './raid';
-import { agentDays, AGENTS, atPeace, canSend, canVisit, DEMAND, dealWith, GIFT, giftFor, homeOf, ifMet, isRaiding, provoke, raidsBy, relations, RIVALS, shipsIfMet, TRUCE, truceLeft } from './relations';
+import { launch, planRaid, strike, warning } from './raid';
+import { agentDays, AGENTS, atPeace, canSend, canSign, canVisit, DEMAND, dealWith, GIFT, giftFor, homeOf, ifMet, isRaiding, provoke, raidsBy, relations, RIVALS, shipsIfMet, TRUCE, truceLeft } from './relations';
 import { PLAIN, STANDARD } from './rules';
 import { newBuilding, type GameState, type Rival } from './state';
 import { apply, step } from './step';
@@ -470,6 +470,11 @@ describe('in a war', () => {
     expect(atPeace(state, 'kryll')).toBe(true);
     step(state);
     expect(state.rocks[0].ships.some(({ hull }) => hull === 'contempt')).toBe(true);
+    // It covers nobody else: whoever else has ships over the same rock is raiding us.
+    expect(isRaiding(state, 'hollum')).toBe(false);
+    launch(state, state.rocks[0], { who: 'hollum', ships: 1, volleys: 2 }, []);
+    expect(isRaiding(state, 'hollum')).toBe(true);
+    expect(canSign(state, 'hollum')).toBe(false);
     // Raiders of their own are a raid, wherever the gunship is.
     planRaid(state, { who: 'kryll', rock: 0, ships: 2 }, []);
     expect(isRaiding(state, 'kryll')).toBe(true);
@@ -485,6 +490,29 @@ describe('in a war', () => {
     expect(over?.buildings.filter(({ hurt }) => !hurt)).toHaveLength(before ?? 0);
     expect(atPeace(state, 'kryll')).toBe(true);
     expect(state.relations.known).toEqual(['kryll']);
+  });
+  it('has their turrets hold their fire over the lair under a truce, unless somebody else is blamed for the attack', () => {
+    for (const framed of [false, true]) {
+      const { state, theirs } = war('5a');
+      homeOf(state, 'kryll')?.buildings.push(newBuilding(900, 'turret', 14, 180));
+      apply(state, { type: 'truce', who: 'kryll' });
+      if (framed) state.relations.blame = { who: 'kryll', on: 'grund', until: null };
+      apply(state, { type: 'sendFleet', from: 0, to: theirs });
+      arrive(state);
+      const fired = days(state, 1).filter((event) => event.type === 'fired' && event.rock === theirs && event.building !== null);
+      expect(fired.length > 0).toBe(framed);
+    }
+  });
+  it('does not silence their turrets by signing in the middle of an attack on them', () => {
+    const { state, theirs } = war('5a'), over = homeOf(state, 'kryll');
+    if (over === undefined) throw new Error('No lair');
+    over.buildings.push(newBuilding(900, 'turret', 14, 180));
+    apply(state, { type: 'sendFleet', from: 0, to: theirs });
+    arrive(state);
+    over.ships = over.ships.filter(({ side }) => side === 'us');
+    apply(state, { type: 'truce', who: 'kryll' });
+    expect(atPeace(state, 'kryll')).toBe(true);
+    expect(days(state, 1).some((event) => event.type === 'fired' && event.rock === theirs && event.building !== null)).toBe(true);
   });
   it('breaks a truce as soon as the fleet is sent to them while the gunship is out', () => {
     const { state, theirs } = war('5a');

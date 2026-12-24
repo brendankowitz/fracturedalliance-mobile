@@ -273,11 +273,11 @@ function keepApart(colony: Colony, ship: Ship): void {
 export function fireRacks(state: GameState, colony: Colony, events: GameEvent[]): void {
   for (const ship of colony.ships) {
     if (ship.side !== 'us' || ship.racks <= 0 || ship.mode === 'leave' || ship.mode === 'dying') continue;
-    const foes = foesOf(colony, ship).sort((a, b) => distance(a, ship) - distance(b, ship)).slice(0, 3), marked = foes.find((foe) => foe.id === colony.focus) ?? foes.find((foe) => foe.hull === 'contempt');
+    const foes = foesOf(colony, ship).sort((a, b) => distance(a, ship) - distance(b, ship)), near = foes.slice(0, 3), marked = foes.find((foe) => foe.id === colony.focus) ?? foes.find((foe) => foe.hull === 'contempt');
     if (foes.length === 0) continue;
     ship.racks -= 1;
     // All at the one that matters, or shared out among those nearby.
-    fan(state, colony, ship, fitted(ship.parts, 'rack') * RACK.missiles, (n) => (marked ?? foes[n % foes.length])?.id ?? null);
+    fan(state, colony, ship, fitted(ship.parts, 'rack') * RACK.missiles, (n) => (marked ?? near[n % near.length])?.id ?? null);
     events.push({ type: 'racks', rock: colony.rock, at: inPicture(ship, ALTITUDE) });
   }
 }
