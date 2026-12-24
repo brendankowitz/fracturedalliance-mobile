@@ -23,7 +23,7 @@ export class Session {
   /** The rock on the screen. Anvil is 0. */
   rock = 0;
   /** What the player is holding over each scene. */
-  readonly looks: Looks = { board: { kind: null, cell: null }, map: { rock: null, from: null, pull: null }, barrage: { from: null, to: null, kept: [] }, burn: null };
+  readonly looks: Looks = { board: { kind: null, cell: null }, map: { rock: null, from: null, pull: null, spot: null }, barrage: { from: null, to: null, kept: [] }, burn: null };
   call: Call | null = null;
   note = '';
   version = 0;
@@ -40,6 +40,7 @@ export class Session {
     this.#charter = charter;
     this.heard = heard;
     if (paused) this.speed = 0;
+    if (state.burn.run !== null) this.view = 'burn';
     this.#ring();
   }
 
@@ -60,6 +61,9 @@ export class Session {
   get choosing(): boolean { return this.state.quick.gifts.length > 0; }
   get stopped(): boolean { return this.speed === 0 || this.call !== null || this.menu || this.choosing || this.state.result !== null; }
 
+  /** A run is flown by hand, so Fast has to wait until it is over. */
+  get #pace(): number { return this.state.burn.run === null ? this.speed : Math.min(1, this.speed); }
+
   send(command: Command): boolean {
     const events = apply(this.state, command);
     this.#tell(events);
@@ -70,7 +74,7 @@ export class Session {
   /** Moves on by real seconds. */
   advance(seconds: number): void {
     if (!this.stopped) {
-      this.#owed += Math.min(seconds, 0.1) * TICKS_PER_SECOND * this.speed;
+      this.#owed += Math.min(seconds, 0.1) * TICKS_PER_SECOND * this.#pace;
       const events: GameEvent[] = [];
       while (this.#owed >= 1) { this.#owed -= 1; events.push(...step(this.state)); }
       if (events.length > 0) this.#tell(events);
@@ -84,7 +88,8 @@ export class Session {
   }
 
   #ring(): void {
-    if (this.call !== null || this.state.result !== null) return;
+    // Nobody rings during a ramming run.
+    if (this.call !== null || this.state.result !== null || this.state.burn.run !== null) return;
     this.call = nextCall(this.state, this.heard, this.#charter);
     if (this.call !== null) this.changed();
   }
@@ -109,6 +114,8 @@ export class Session {
   }
 
   #tell(events: readonly GameEvent[]): void {
+    if (events.some(({ type }) => type === 'ramBegan')) { this.open('burn'); this.rock = 0; }
+    if (events.some(({ type }) => type === 'ramOver')) this.visit(0);
     for (const event of events) for (const { notes } of TELLS) {
       const note = (notes?.[event.type] as ((event: GameEvent, state: GameState) => string | null) | undefined)?.(event, this.state);
       if (typeof note === 'string') this.say(note);
@@ -129,6 +136,6 @@ export class Session {
   visit(rock: number): void { this.rock = rock; this.view = 'rock'; this.#putDown(); }
   /** Puts another rock on the screen, under the panel that is up. */
   turnTo(rock: number): void { if (this.rock !== rock) { this.rock = rock; this.changed(); } }
-  #putDown(): void { this.looks.board = { kind: null, cell: null }; this.looks.map = { rock: null, from: null, pull: null }; this.changed(); }
+  #putDown(): void { this.looks.board = { kind: null, cell: null }; this.looks.map = { rock: null, from: null, pull: null, spot: null }; this.changed(); }
   setMenu(open: boolean): void { this.menu = open; this.changed(); }
 }

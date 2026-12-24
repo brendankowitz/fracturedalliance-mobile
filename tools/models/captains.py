@@ -34,8 +34,8 @@ class Head:
             for j in range(m): bm.faces.new((g[i][j], g[i + 1][j], g[i + 1][j + 1], g[i][j + 1]))
         return _obj(bm, mat, bevel=0, sharp=80)
     def eye(self, s, iris, r=.2, z=.2, y=.36, look=(1, 0, 0), open_=1.0, sad=0.0, shade=None):
-        p = Vector((self.at(s * y, z).x - r * .52, s * y, z)); eye(tuple(p), r, iris, .12, look, 1.0, '#efe6d6'); m = shade or self.mat; self.eyes.append(p)
-        for way, amax, k in ((1, 1.52 - .5 * open_, 1.13), (-1, 1.02 + .1 * (1 - open_), 1.1)):
+        p = Vector((self.at(s * y, z).x - r * .52, s * y, z)); eye(tuple(p), r, iris, .12, look, 1.0, '#efe6d6'); m = shade or self.mat; self.eyes.append(p); open_ -= lid(s) * (open_ + 1.1)
+        for way, amax, k in ((1, 1.52 - .5 * open_, 1.23 if 0 < lid(s) < 1 else 1.13), (-1, 1.02 + .1 * (1 - open_), 1.1)):
             axis = Vector((.12, s * sad * way, way)).normalized(); o = lathe([(r * k * math.sin(amax * i / 12), r * k * math.cos(amax * i / 12)) for i in range(13)] + [(r * (k - .1) * math.sin(amax), r * (k - .1) * math.cos(amax))], tuple(p), m, 40, axis.to_track_quat('Z', 'Y').to_euler(), sharp=60)
     def brow(self, s, color, z=.52, y0=.14, y1=.62, arch=.06, tilt=0.0, thick=.034, seed=1, n=26):
         q = random.Random(seed); m = plain(color, 0, .75, Sheen_Weight=.4)
@@ -71,6 +71,15 @@ def leaf(p, way, size, mat, roll=0.0):
         for j in range(4): bm.faces.new((u[j], u[j + 1], v[j + 1], v[j]))
     e = Vector(way).to_track_quat('Z', 'Y'); q = e @ Quaternion((0, 0, 1), roll); return _obj(bm, mat, p, q.to_euler(), bevel=0, sharp=80)
 
+def shine(p, r, way, s):
+    """A streak of light on its way across a goggle."""
+    if 'flash' not in POSE: return
+    e = Vector((1, 0, 0)); x = POSE['flash'] + s * .03
+    for off, w in ((0, .035), (.075, .014)):
+        pts = []
+        for i in range(-8, 9): u = i / 8 * .85; y, z = x + off + u * r * .45, u * r; d = r * r - y * y - z * z; d > 0 and pts.append(tuple(Vector(p) + Vector((.45 * math.sqrt(d) * .9 + .1 - z * .32, y, z))))
+        if len(pts) > 2: tube(pts, w, lamp('#fff2d8', 5))
+
 def racer():
     """Leather helmet, goggles up, scarf flying even indoors."""
     s_ = skin('#9a5e3a', '#4a2415'); h = Head(s_, .8, 1.0, .6, .19, .19, .12, .29, lift=.02); hide_ = paint('#7a2f22', .05, .5, .7, '#c98a62', .5); g = BRONZE(); cream = paint('#d9cba6', .05, .55, .3)
@@ -93,10 +102,11 @@ def racer():
     for s in (-1, 1):
         p = Vector((-.02, s * .9, .06)); lathe([(.27, 0), (.28, .06), (.22, .13), (.1, .15), (0, .15)], tuple(p), hide_, 40, (s * -math.pi / 2, 0, 0), sharp=40); torus(.255, .025, tuple(p + Vector((0, s * .05, 0))), g, (math.pi / 2, 0, 0)); ball(.05, tuple(p + Vector((0, s * .16, 0))), g, n=14); q = h.round_(s * 1.0, -.72, .05); tube([(p.x + .1, p.y, -.2), tuple(q), tuple(h.at(s * .2, -.93, .04))], .04, hide_, True)
         # Goggles, pushed up.
-        c = Vector((h.round_(0, .56, 0).x - .02, s * .33, .84)); way = (0, .95, s * .2); lathe([(.245, -.12), (.26, 0), (.25, .1), (.2, .12), (.195, .07)], tuple(c), g, 44, way, sharp=40); f = Vector((.81, s * .16, .56)).normalized(); o = ball(.2, tuple(c + f * .05), glass('#ff9a2e', .03, .15), (1, 1, .45), 30, way); torus(.26, .032, tuple(c - f * .06), paint('#2c2a2e', .1, .6), way); tube([tuple(c + Vector((-.12, s * .22, -.02))), (.5, s * .82, .78), (.05, s * 1.0, .72), (-.4, s * .92, .7)], .05, paint('#2c2a2e', .1, .6), True)
+        c = Vector((h.round_(0, .56, 0).x - .02, s * .33, .84)); way = (0, .95, s * .2); lathe([(.245, -.12), (.26, 0), (.25, .1), (.2, .12), (.195, .07)], tuple(c), g, 44, way, sharp=40); f = Vector((.81, s * .16, .56)).normalized(); o = ball(.2, tuple(c + f * .05), glass('#ff9a2e', .03, .15), (1, 1, .45), 30, way); shine(c + f * .05, .2, way, s); torus(.26, .032, tuple(c - f * .06), paint('#2c2a2e', .1, .6), way); tube([tuple(c + Vector((-.12, s * .22, -.02))), (.5, s * .82, .78), (.05, s * 1.0, .72), (-.4, s * .92, .7)], .05, paint('#2c2a2e', .1, .6), True)
     b = h.round_(0, .56, 0).x; tube([(b + .06, -.12, .9), (b + .1, 0, .92), (b + .06, .12, .9)], .035, g)
     tape = plain('#e8c9a0', 0, .8); 
     for a in (.35, -.6): p = h.at(-.5, -.12, .012); o = box((.02, .3, .085), (0, 0, 0), tape, bevel=.008); o.location = p; o.rotation_euler = (a, -.1, -.5)
+    part('head')
     # Jacket with a sheepskin collar, and the scarf.
     shoulders(hide_, .6); fur = plain('#e2d3b2', 0, .9, Sheen_Weight=.9); q = random.Random(2)
     for i in range(38): a = math.tau * i / 38; ball(.2 + .03 * q.random(), (-.12 + .92 * math.cos(a), 1.0 * math.sin(a), -1.55 + .1 * math.cos(a * 2) * 0 + q.uniform(-.03, .03)), fur, (1, 1, .85), 12)
@@ -110,8 +120,8 @@ def racer():
             for u, v in zip(g_, g_[1:]):
                 for w in range(4): bm.faces.new((u[w], v[w], v[w + 1], u[w + 1]))
             k = _obj(bm, sc if j % 2 else sd, bevel=0, sharp=80).modifiers.new('s', 'SOLIDIFY'); k.thickness = .05
-    tail((.35, .42, -1.16), 0, .32); tail((.2, .45, -1.3), 1.5, .02)
     for s in (-1, 1): button(tuple(on_chest(s * .3, -1.98) + Vector((.02, 0, 0))), g, .07)
+    part('body'); tail((.35, .42, -1.16), 0, .32); tail((.2, .45, -1.3), 1.5, .02); part('scarf')
 
 def union():
     """A hard hat, a broken nose and no intention of moving."""
@@ -120,15 +130,16 @@ def union():
     h.lips('#a0503f', -.5, .3, -.05, 0, .045); g = BRONZE(); grey = plain('#a8a29a', 0, .8, Sheen_Weight=.4); q = random.Random(4)
     # A moustache you could sweep a floor with.
     for s in (-1, 1):
-        for i in range(60): y = .02 + .4 * (i / 59); k = q.random(); a = h.at(s * y, -.3 - .05 * k - .06 * (i / 59), .02); b = a + Vector((.1 - .07 * (i / 59), s * (.07 + .1 * i / 59), -.2 - .05 * k + .02 * (i / 59))); tube([tuple(a), tuple((a + b) / 2 + Vector((.07, 0, .02))), tuple(b)], .034, grey, True, .3)
+        for i in range(60): y = .02 + .4 * (i / 59); k = q.random(); up = .17 * (i / 59) * (1 if POSE.get('twitch', 0) == s else -.25 if 'twitch' in POSE else 0); a = h.at(s * y, -.3 - .05 * k - .06 * (i / 59) + up * .4, .02); b = a + Vector((.1 - .07 * (i / 59), s * (.07 + .1 * i / 59), -.2 - .05 * k + .02 * (i / 59) + up)); tube([tuple(a), tuple((a + b) / 2 + Vector((.07, 0, .02))), tuple(b)], .034, grey, True, .3)
     for s in (-1, 1):
         for i in range(70): a = q.uniform(1.05, 1.9); z = q.uniform(-.45, .52); p = h.round_(s * a, z, .0); abs(z - .05) < .26 and 1.35 < a < 1.75 or tube([tuple(p), tuple(p + Vector((-.02, s * .04, -.1)))], .026, grey, tip=.3)
+    part('head')
     # The hat: ribs, a dent, a lamp, and a brim that has met a girder.
     shell_ = paint('#e8a020', .1, .4, 1.4, '#efe0b8'); prof = [(1.04, 0), (1.06, .06), (1.03, .3), (.9, .56), (.6, .76), (.25, .84), (0, .85)]; o = lathe(prof, (-.06, 0, .6), shell_, 72, (0, -.1, 0), sharp=60)
     lathe([(1.02, 0), (1.3, -.03), (1.32, .0), (1.28, .04), (1.04, .08)], (-.02, 0, .6), shell_, 72, (0, -.07, 0), sharp=60)
     for y in (-.26, 0, .26): tube([(-.06 + 1.01 * math.cos(t) * math.sqrt(1 - (y / 1.05) ** 2) - .1 * math.sin(t) * .8, y, .68 + .82 * math.sin(t) * (1 - abs(y) * .16) + .1 * math.cos(t)) for t in (.12 + 2.7 * i / 24 for i in range(25))], .06 if y == 0 else .04, shell_, True)
-    lathe([(.2, -.1), (.22, 0), (.22, .14), (.18, .17), (.17, .1), (0, .1)], (.92, 0, .98), DARK(), 32, (0, 1.35, 0), sharp=40); ball(.16, (1.06, 0, 1.0), lamp('#fff0c4', 3.2), (.4, 1, 1), 22); torus(.21, .025, (1.06, 0, 1.01), g, (0, 1.35, 0)); box((.03, .22, .2), (.76, .55, .92), paint('#2f7f78', .1, .5), (-.1, -.42, .62), .015); box((.03, .16, .13), (.76, -.56, .93), paint('#a8332a', .1, .5), (.2, -.42, -.62), .015)
-    tube([(.1, 1.02, .22), (.55, 1.0, .32)], .035, paint('#d8782a', .05, .5)); lathe([(.035, 0), (.01, .09), (0, .1)], (.55, 1.0, .32), plain('#e0c8a0', 0, .7), 12, (0, 1.35, 0))
+    lathe([(.2, -.1), (.22, 0), (.22, .14), (.18, .17), (.17, .1), (0, .1)], (.92, 0, .98), DARK(), 32, (0, 1.35, 0), sharp=40); ball(.16, (1.06, 0, 1.0), lamp('#fff0c4', .12 if 'dark' in POSE else 3.2), (.4, 1, 1), 22); torus(.21, .025, (1.06, 0, 1.01), g, (0, 1.35, 0)); box((.03, .22, .2), (.76, .55, .92), paint('#2f7f78', .1, .5), (-.1, -.42, .62), .015); box((.03, .16, .13), (.76, -.56, .93), paint('#a8332a', .1, .5), (.2, -.42, -.62), .015); part('hat')
+    tube([(.1, 1.02, .22), (.55, 1.0, .32)], .035, paint('#d8782a', .05, .5)); lathe([(.035, 0), (.01, .09), (0, .1)], (.55, 1.0, .32), plain('#e0c8a0', 0, .7), 12, (0, 1.35, 0)); part('head')
     # Orange vest, silver tape, a whistle and a badge with a cog on it.
     shoulders(paint('#3d4a5c', .02, .75, .1), .72, 1.1); vest = cloth('#e8641e', .3); tape = plain('#dfe6ea', .3, .3, Coat_Weight=.5)
     for s in (-1, 1):
@@ -149,8 +160,10 @@ def smuggler():
     # The patch is brass and opens like a shutter.
     p = h.at(.34, .2, .02); lathe([(.25, 0), (.26, .04), (.22, .07), (.07, .1), (0, .1)], tuple(p + Vector((-.04, .01, 0))), paint('#3a2a2c', .2, .45), 40, (0, math.pi / 2, .22), sharp=40); torus(.25, .024, tuple(p + Vector((-.02, .01, 0))), g, (0, math.pi / 2, .22))
     for i in range(6): a = math.tau * i / 6; tube([tuple(p + Vector((.055, .07 * math.cos(a), .07 * math.sin(a)))), tuple(p + Vector((.02 - .04 * math.cos(a + .5), .215 * math.cos(a + .5), .215 * math.sin(a + .5))))], .011, g)
-    ball(.035, tuple(p + Vector((.07, .015, 0))), lamp('#ff5a3c', 3), n=12); tube([tuple(h.round_(a, .27 + .32 * (math.pi / 2 - a if a < 1.2 else .37), .02)) for a in (.62, .8, 1.0, 1.2, 1.4)], .024, paint('#241a1c', .1, .6)); tube([tuple(h.round_(a, .33 - .42 * (a - .25), .02)) for a in (.12, 0, -.2, -.45, -.7, -.95, -1.2)], .024, paint('#241a1c', .1, .6))
-    h.lips('#8f4a3c', -.46, .29, .04, .085, .036, .075, teeth=1.0); t = h.at(.11, -.385, .045); box((.03, .068, .062), tuple(t - Vector((0, 0, .035))), plain('#ffc23a', 1, .15), bevel=.01)
+    dy, power = POSE.get('lamp', (0, 3)); ball(.035 if power <= 3 else .045, tuple(p + Vector((.07 - dy * .22, .015 + dy, 0))), lamp('#ff5a3c', power) if power else plain('#3a0f0c', 0, .2), n=12); tube([tuple(h.round_(a, .27 + .32 * (math.pi / 2 - a if a < 1.2 else .37), .02)) for a in (.62, .8, 1.0, 1.2, 1.4)], .024, paint('#241a1c', .1, .6)); tube([tuple(h.round_(a, .33 - .42 * (a - .25), .02)) for a in (.12, 0, -.2, -.45, -.7, -.95, -1.2)], .024, paint('#241a1c', .1, .6))
+    h.lips('#8f4a3c', -.46, .29, .04, .085, .036, .075, teeth=1.0); t = h.at(.11, -.385, .045); box((.03, .068, .062), tuple(t - Vector((0, 0, .035))), lamp('#ffd873', 2.4) if 'glint' in POSE else plain('#ffc23a', 1, .15), bevel=.01)
+    for l, w in ((.13, .011), (.075, .008)) if 'glint' in POSE else ():
+        for a in ((0, math.pi / 2) if l > .1 else (.785, 2.356)): d = Vector((0, math.cos(a), math.sin(a))) * l; c = t + Vector((.06, .012, -.012)); [tube([tuple(c), tuple(c + d * k)], w, lamp('#fff6dc', 5), tip=.05) for k in (-1, 1)]
     h.stubble('#2a1d18', 520, 8, -.32, 1.0, .3)
     for i in range(90):  # hair swept across, out from under the hood
         y = q.uniform(-.55, .6); a = Vector((.35 + q.uniform(-.1, .1), y, .98 + q.uniform(-.05, .12))); e = Vector((.82 - abs(y + .1) * .3, y + .34, .62 + .32 * q.random() + (.12 if y > .1 else 0))); tube([tuple(a), tuple(a.lerp(e, .55) + Vector((.2, 0, .16))), tuple(e)], .045, hair, True, .15)
@@ -168,12 +181,13 @@ def smuggler():
         for i in range(40): bm.faces.new((u[i], u[i + 1], v[i + 1], v[i]))
     o = _obj(bm, hood, bevel=0, sharp=80); k = o.modifiers.new('s', 'SOLIDIFY'); k.thickness = .05
     for s in (-1, 1): torus(.11, .02, (.16, s * .86, -.32), g, (0, .15, s * .5 + math.pi / 2), 30) if s < 0 else None
+    part('head')
     # A coat with more inside than outside.
     shoulders(paint('#4a3a2a', .02, .6, .3, '#a08560'), .66, 1.02); folds = [cloth('#3a2350', .9), cloth('#4a2d64', .9)]
     for i in range(4): torus(.74 + i * .1, .15, (-.08, 0, -1.2 - i * .12), folds[i % 2], (.06 * (-1) ** i, .16 + .03 * i, 0))
     for n, (y, z) in enumerate(((.52, -1.72), (.86, -1.86), (.5, -2.05), (-.62, -1.8))): p = on_chest(y, z, 1.02) + Vector((.09, 0, .03)); lathe([(.12, 0), (.125, .03), (.1, .045), (0, .045)], tuple(p), g, 30, (0, 1.2, .35), sharp=40); ball(.085, tuple(p + Vector((.035, .012, .01))), plain('#f0e8d2', 0, .2, Coat_Weight=1), (.3, 1, 1), 18); tube([tuple(p + Vector((.065, .012, .012))), tuple(p + Vector((.066, .012 + .05 * math.cos(n * 2), .012 + .05 * math.sin(n * 2))))], .008, DARK()); tube([tuple(p + Vector((0, 0, .12))), tuple(p + Vector((-.06, -.06, .3)))], .01, g)
 
-def botanist():
+def botanist(sprouting=False):
     """Things grow on them. They have stopped noticing."""
     s_ = skin('#6a3d26', '#2a130b', '#8a3a24'); h = Head(s_, .84, .97, .62, .2, .22, .12, .32, .19); g = BRONZE(); q = random.Random(11); dark_ = plain('#1a0f0b', 0, .6, Sheen_Weight=.5)
     for s in (-1, 1): h.eye(s, '#5a3a14', .2, .18, .36, (1, 0, .05), .95, .05); h.brow(s, '#1a0f0b', .53, .14, .6, .07, -.05, .034, s + 9)
@@ -193,20 +207,22 @@ def botanist():
     # Spectacles, thick and round, one side mended with twine.
     for s in (-1, 1): p = Vector((h.at(s * .37, .18).x + .15, s * .375, .17)); torus(.295, .032, tuple(p), g, (0, math.pi / 2, s * .16), 60); o = ball(.285, tuple(p), glass('#e8fbff', .01, 1.0), (.1, 1, 1), 32, (0, 0, s * .16)); o.visible_shadow = False; tube([tuple(p + Vector((-.05, s * .29, .04))), (.4, s * .86, .2), (0, s * .9, .17)], .026, g, True)
     m = h.at(0, .2); tube([(m.x + .13, -.1, .22), (m.x + .2, 0, .26), (m.x + .13, .1, .22)], .03, g, True); p = Vector((h.at(.37, .18).x + .1, .66, .2)); [torus(.045, .012, tuple(p + Vector((-.02 * i, .008 * i, 0))), plain('#d8c08a', 0, .9), (0, math.pi / 2, 1.0), 16) for i in range(5)]
-    mud = plain('#3a2417', 0, .95); h.patch(lambda y: -.2 + .05 * math.sin(y * 20), lambda y: -.27 + .03 * math.cos(y * 14), .5, .7, mud, .008)
+    mud = plain('#3a2417', 0, .95); h.patch(lambda y: -.2 + .05 * math.sin(y * 20), lambda y: -.27 + .03 * math.cos(y * 14), .5, .7, mud, .008); part('head')
     shoulders(paint('#c9b98e', .02, .8, .1), .6); denim = paint('#3f6b4a', .02, .7, .5, '#9ab08a')
     for s in (-1, 1): tube([tuple(on_chest(s * y, z) + Vector((.03, 0, .02))) for y, z in ((.66, -1.4), (.58, -1.6), (.5, -1.86))], .085, denim, True); button(tuple(on_chest(s * .5, -1.84) + Vector((.1, 0, 0))), g, .075)
     bm = bmesh.new(); g_ = [[bm.verts.new(on_chest(y, z) + Vector((.05, 0, 0))) for z in (-1.8, -2.0, -2.5, -3.1)] for y in (-.62 + 1.24 * i / 12 for i in range(13))]
     for u, v in zip(g_, g_[1:]):
         for j in range(3): bm.faces.new((u[j], v[j], v[j + 1], u[j + 1]))
     o = _obj(bm, denim, bevel=0, sharp=80); k = o.modifiers.new('s', 'SOLIDIFY'); k.thickness = .06; torus(.62, .1, (-.12, 0, -1.34), paint('#e2d6b4', .02, .8, .1), (0, .12, 0))
-    p = Vector((.35, -1.12, -1.68)); lathe([(.14, 0), (.2, .26), (.225, .27), (.225, .33), (.17, .33), (.17, .28), (0, .28)], tuple(p), COPPER(), 32, sharp=40); ball(.17, tuple(p + Vector((0, 0, .28))), plain('#2b1a10', 0, .95), (1, 1, .3), 18)   # a pot that rides on the shoulder
+    p = Vector((.35, -1.12, -1.68)); lathe([(.14, 0), (.2, .26), (.225, .27), (.225, .33), (.17, .33), (.17, .28), (0, .28)], tuple(p), COPPER(), 32, sharp=40); ball(.17, tuple(p + Vector((0, 0, .28))), plain('#2b1a10', 0, .95), (1, 1, .3), 18); part('body')   # a pot that rides on the shoulder
     for i in range(7): a = i * 2.4; leaf(tuple(p + Vector((.03 * math.cos(a), .03 * math.sin(a), .3))), Vector((.5 * math.cos(a), .5 * math.sin(a), .85)).normalized(), .34 + .05 * (i % 3), greens[i % 3], a)
+    part('leaves')
+    if sprouting: q0 = p + Vector((.1, .03, .33)); tube([tuple(q0), tuple(q0 + Vector((.02, .03, .2))), tuple(q0 + Vector((.02, .1, .34)))], .018, greens[1], True); leaf(tuple(q0 + Vector((.02, .1, .32))), (.35, .75, .5), .3, greens[1], 1.2); leaf(tuple(q0 + Vector((.02, .09, .31))), (.35, -.5, .75), .22, greens[0], -1.2); part('sprout')
 
 def cartographer():
     """Draws the belt from memory and is usually right. White hair, long nose, four lenses."""
     s_ = skin('#dba98a', '#8a4e3a', '#c8604a'); h = Head(s_, .74, 1.08, .5, .17, .2, .14, .26, .19, lift=-.03, extra=((.16, (1.12, 0, -.14), (1.1, .75, .7)),)); g = BRONZE(); q = random.Random(13); white = [plain(c, 0, .45, Sheen_Weight=.5) for c in ('#e9e4da', '#cfc8bc')]
-    h.eye(-1, '#4a6fa8', .19, .2, .33, (1, .05, -.06), .85, .05); h.eye(1, '#4a6fa8', .2, .2, .33, (1, -.03, -.04), 1.0)
+    h.eye(-1, '#4a6fa8', .19, .2, .33, (1, .05, -.06), .85, .05); near = POSE.get('focus', 0); h.eye(1, '#4a6fa8', .2 + .028 * near, .2, .33, (1, -.03, -.04), 1.0 + .06 * near)
     for s in (-1, 1): h.brow(s, '#d8d2c6', .54, .12, .58, .09 + (s > 0) * .03, -.03, .04, s + 14, 28)
     h.lips('#b05a4c', -.5, .19, .03, 0, .045, .02)
     for s in (-1, 1):  # lines of someone who squints for a living
@@ -219,8 +235,9 @@ def cartographer():
     for (y, z, x), (dy, dz), m in (((-.55, 1.72, -.3), (1.0, -.42), paint('#d8982a', .05, .5)), ((.5, 1.85, -.3), (-.9, -.7), paint('#2f7f78', .05, .5))): a, b = Vector((x, y, z)), Vector((x - .1, y + dy, z + dz)); tube([tuple(a), tuple(b)], .042, m); way = (a - b).normalized(); lathe([(.042, 0), (.012, .12), (0, .13)], tuple(a), plain('#e8cfa0', 0, .7), 12, way.to_track_quat('Z', 'Y').to_euler(), sharp=60); ball(.05, tuple(b), COPPER(), n=12)
     # The loupe: a headband, an arm, and lenses that swing down one behind another.
     h.band(.66, .045, paint('#4a2f22', .05, .5, .5), .05, .07, 60); e = h.at(.33, .2); c = Vector((e.x + .2, .34, .2))
-    for i, (r, off, col) in enumerate(((.27, 0, '#f4fbff'), (.23, .17, '#fff0d0'))): p = c + Vector((off, .012 * i, 0)); torus(r, .03 - i * .004, tuple(p), g, (0, math.pi / 2, .05), 48); o = ball(r * .97, tuple(p), glass(col, .01, 1.0), (.14, 1, 1), 28); o.visible_shadow = False; tube([tuple(p + Vector((0, r, .04))), tuple(p + Vector((-.06, .36, .2))), tuple(h.round_(.72, .62, .12))], .02, g, True)
+    for i, (r, off, col) in enumerate(((.27, 0, '#f4fbff'), (.23, .17, '#fff0d0'))): r += (.014 if i else .008) * near; p = c + Vector((off + .05 * near * i, .012 * i, 0)); torus(r, .03 - i * .004, tuple(p), g, (0, math.pi / 2, .05), 48); o = ball(r * .97, tuple(p), glass(col, .01, 1.0), (.14, 1, 1), 28); o.visible_shadow = False; tube([tuple(p + Vector((0, r, .04))), tuple(p + Vector((-.06, .36, .2))), tuple(h.round_(.72, .62, .12))], .02, g, True)
     p = h.round_(.72, .64, .12); lathe([(.1, 0), (.11, .05), (.06, .09), (0, .09)], tuple(p), g, 24, (0, math.pi / 2, .72), sharp=40); torus(.19, .024, tuple(h.at(-.2, .98, .12) + Vector((.05, -.25, 0))), g, (0, 1.1, -.4)); o = ball(.18, tuple(h.at(-.2, .98, .12) + Vector((.05, -.25, 0))), glass('#ffb0a0', .01, .9), (1, 1, .14), 24, (0, 1.1, -.4))
+    part('head')
     # Navy coat; the collar is a chart, folded and pressed.
     shoulders(paint('#22365c', .03, .65, .3, '#7a8cb0'), .58); paper = plain('#eadfc0', 0, .8, Subsurface_Weight=.1); ink = plain('#7a5a3a', 0, .8); red = plain('#c0402c', 0, .7)
     n = 64; fold = lambda i, t: Vector((-.1 + (.66 + .3 * t + (.05 + .03 * t) * (-1) ** i) * math.cos(math.tau * i / n), (.66 + .3 * t + (.05 + .03 * t) * (-1) ** i) * math.sin(math.tau * i / n), -1.5 + .56 * t)); bm = bmesh.new(); g_ = [[bm.verts.new(fold(i, t)) for t in (0, .5, 1)] for i in range(n)]
@@ -249,17 +266,21 @@ def debtor():
         c = Vector(((.875, .8, .62)[k], (-.34, .4, -.05)[k], (.95, 1.0, 1.23)[k]))
         for j in range(8): a = math.tau * j / 8; ball(.014, tuple(c + Vector((-.13 * math.sin(a) * (.4 + .2 * k) + .03, .125 * math.cos(a), .115 * math.sin(a)))), plain('#e8dcc0', 0, .8), n=6)
     tube([(-.2, .9, .8), (.05, 1.12, .55), (.1, 1.08, .2), (.2, 1.2, -.1), (.12, 1.14, -.4)], .02, wool, True)
-    tag = plain('#e6d6ac', 0, .8); p = Vector((.5, -.95, .52)); tube([(.42, -.86, .78), tuple(p + Vector((.04, 0, .1)))], .009, plain('#cdb27c', 0, .9)); prism([(-.13, -.2), (.13, -.2), (.13, .1), (.06, .19), (-.06, .19), (-.13, .1)], .018, tuple(p - Vector((0, 0, .12))), tag, (math.pi / 2, .16, math.pi / 2 - .5), .004)
+    part('head'); tag = plain('#e6d6ac', 0, .8); p = Vector((.5, -.95, .52)); tube([(.42, -.86, .78), tuple(p + Vector((.04, 0, .1)))], .009, plain('#cdb27c', 0, .9)); prism([(-.13, -.2), (.13, -.2), (.13, .1), (.06, .19), (-.06, .19), (-.13, .1)], .018, tuple(p - Vector((0, 0, .12))), tag, (math.pi / 2, .16, math.pi / 2 - .5), .004); part('tag')
     # A coat bought from three people, a turned-up collar, and the company's chain.
     shoulders(paint('#6a5a44', .02, .85, .4, '#a8967a'), .56, .96)
     for i in range(3): torus(.62 + i * .1, .1, (-.12, 0, -1.2 - i * .1), paint(('#8f8468', '#7a6850', '#8a7a5c')[i], .02, .85, .3, '#b8a88a'), (.05 * (-1) ** i, .1, 0))
     for y, z, w, m, r in ((.8, -1.8, .4, '#3f6a5a', .2), (-.92, -1.95, .36, '#8f4a34', -.25), (-.66, -1.62, .22, '#b8862c', .4)): p = on_chest(y, z, .96) + Vector((.0, 0, 0)); n = Vector((p.x + .18, p.y, .55)).normalized(); o = box((w, w * .9, .04), tuple(p), cloth(m, .4), tuple((n.to_track_quat('Z', 'Y') @ Quaternion((0, 0, 1), r)).to_euler()), .01)
     c = [on_chest(y, z, .96) + Vector((.1, 0, .04)) for y, z in ((-.74 + 1.48 * i / 22, -1.44 - .3 * math.sin(math.pi * i / 22)) for i in range(23))]
     for i, p in enumerate(c): o = torus(.062, .021, tuple(p), STEEL(), (0 if i % 2 else math.pi / 2, .7, 0), 18); o.scale = (1.25, .85, 1)
-    p = Vector((1.36, 0, -1.94)); box((.16, .4, .34), tuple(p - Vector((0, 0, .17))), g, bevel=.04); tube([tuple(p + Vector((0, y, z))) for y, z in ((-.12, .14), (-.12, .28), (0, .36), (.12, .28), (.12, .14))], .035, STEEL(), True); lathe([(.1, 0), (.1, .02), (0, .02)], tuple(p + Vector((.08, 0, .0))), lamp('#ffb84a', 1.4), 28, (0, math.pi / 2, 0)); ring(10, .135, lambda x, y, a: box((.02, .035, .014), tuple(p + Vector((.085, x, y))), lamp('#ffb84a', 1.2), (a, 0, 0), .003))
+    part('body'); p = Vector((1.36, 0, -1.94)); box((.16, .4, .34), tuple(p - Vector((0, 0, .17))), g, bevel=.04); tube([tuple(p + Vector((0, y, z))) for y, z in ((-.12, .14), (-.12, .28), (0, .36), (.12, .28), (.12, .14))], .035, STEEL(), True); lathe([(.1, 0), (.1, .02), (0, .02)], tuple(p + Vector((.08, 0, .0))), lamp('#ffb84a', 1.4 + 2.2 * POSE.get('lit', 0)), 28, (0, math.pi / 2, 0)); ring(10, .135, lambda x, y, a: box((.02, .035, .014), tuple(p + Vector((.085, x, y))), lamp('#ffb84a', 1.2 + 3 * POSE.get('lit', 0)), (a, 0, 0), .003)); part('lock')
 
 LIGHT = {'racer': '#ff8a3a', 'union': '#ffb03a', 'smuggler': '#9a4aff', 'botanist': '#5fd06a', 'cartographer': '#3fa0ff', 'debtor': '#ff6a5a'}
 def setup(name):
-    who = name.partition('-')[2]; globals()[who](); stage(256, 256, 128, 114, elev=math.radians(5), azim=0, samples=int(os.environ.get('SPP', 160)), scale=2, ground=False, px=61, sun=2.6, exposure=.3)
+    who, _, what = name.partition('@'); pose(who, what)
+    if what == 'sprout': botanist(True)
+    else: globals()[who]()
+    w, h, ox, oy, px, scale = frame(who); stage(w, h, ox, oy, elev=math.radians(5), azim=0, samples=int(os.environ.get('SPP', 160)), scale=scale, ground=False, px=px, sun=2.6, exposure=.3)
+    layer(who, what)
     for p, col, e, z in (((-3, 3.4, 2.2), LIGHT[who], 420, 1.6), ((-3, -3.4, .5), '#3a7aff', 160, 1.6), ((5, -3.5, 3), '#ffe2bd', 190, 2.0)):
         l = bpy.data.lights.new('a', 'AREA'); l.energy = e; l.color = _hex(col)[:3]; l.size = z; o = bpy.data.objects.new('a', l); bpy.context.collection.objects.link(o); o.location = p; o.rotation_euler = (-Vector(p)).to_track_quat('-Z', 'Y').to_euler()

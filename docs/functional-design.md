@@ -365,7 +365,7 @@ These words mean the same thing everywhere in the game.
 
 Small things make this world believable, so these are requirements, not polish.
 
-- **Turrets** turn to face their target and only fire once they are pointing at it. Shots leave the barrels, which kick back.
+- **Turrets** search the sky while it is empty: a slow turn, a rest, another turn. When somebody comes they turn to face their target, and only fire once they are pointing at it. Shots leave the barrels, which kick back.
 - **Ships** fly nose first and curve through turns. They swing round to attack, and their guns fire forwards. Engines flare when they speed up.
 - **Missiles** climb out of the silo, tip over and fly nose first all the way down.
 - **Haulers** arrive nose first, settle, and turn before they leave.

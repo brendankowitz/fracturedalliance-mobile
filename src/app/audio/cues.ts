@@ -2,7 +2,7 @@
 import type { GameEvent } from '@game/systems';
 import { TELLS } from '../tells';
 
-export type CueName = 'tap' | 'refuse' | 'place' | 'built' | 'dig' | 'sell' | 'dock' | 'call' | 'siren' | 'gun' | 'zap' | 'boom' | 'shield' | 'gate' | 'powerCut' | 'racks' | 'launch' | 'falling' | 'broadside' | 'vents' | 'ripple' | 'wreck' | 'won' | 'lost';
+export type CueName = 'tap' | 'refuse' | 'place' | 'built' | 'dig' | 'sell' | 'dock' | 'call' | 'siren' | 'gun' | 'zap' | 'boom' | 'shield' | 'gate' | 'powerCut' | 'racks' | 'launch' | 'falling' | 'broadside' | 'vents' | 'ripple' | 'wreck' | 'roar' | 'cough' | 'whoosh' | 'impact' | 'won' | 'lost';
 export interface Cue { readonly name: CueName; readonly pitch?: number; readonly strength?: number }
 
 export function cuesFor(events: readonly GameEvent[]): Cue[] {

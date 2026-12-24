@@ -74,9 +74,10 @@ export function moveJourneys(state: GameState, events: GameEvent[]): void {
 
 /** Where ships come from that have no rock on the map. In a wreck field that is any side of it. */
 const BEYOND: readonly [Point, ...Point[]] = [{ x: 50, y: -12 }, { x: 112, y: 40 }, { x: -12, y: 70 }, { x: 112, y: 100 }, { x: -12, y: 20 }];
-export function endsOf({ belt: { map, shape: kind } }: GameState, { id, from, to }: Journey): readonly [Point, Point] {
+export function endsOf({ belt: { map, shape: kind }, burn: { aims } }: GameState, { id, from, to }: Journey): readonly [Point, Point] {
   const place = (rock: number | null): Point => map.find((other) => other.id === rock) ?? BEYOND[kind === 'wrecks' ? id % BEYOND.length : 0] ?? BEYOND[0];
-  return [place(from), place(to)];
+  // A raid goes to where we were, and not to where we have flown since.
+  return [place(from), aims.find((aim) => aim.id === id) ?? place(to)];
 }
 /** Where on the map it is now. `part` is how far it is to the next tick. */
 export function whereIs(state: GameState, journey: Journey, part = 0): Point {

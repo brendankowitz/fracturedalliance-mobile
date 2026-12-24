@@ -38,7 +38,7 @@ it('lets go of the line when a call comes in the middle of a drag', () => {
   session.answer(session.call?.replies.at(-1));
   game.move(1, { x: 200, y: 200 });
   game.lift(1, { x: 200, y: 200 });
-  expect(session.looks.map).toEqual({ rock: null, from: null, pull: null });
+  expect(session.looks.map).toEqual({ rock: null, from: null, pull: null, spot: null });
 });
 it('lets go of the line when the menu opens', () => {
   game.session?.setMenu(true);

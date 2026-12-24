@@ -1,0 +1,12 @@
+/* alive.ts moves these, pose by pose. Only transforms and opacity change, so no piece is drawn again. */
+.figure, .figure div { position: absolute; inset: 0; }
+.figure div { will-change: transform; }
+.figure i { position: absolute; background-repeat: no-repeat; }
+.figure .passing { opacity: 0; }
+/* The shoulders stay where they are at the bottom. */
+[data-piece="chest"] { transform-origin: 50% 100%; }
+[data-piece="nod"], [data-piece="bob"] { transform-origin: 50% 77%; }
+[data-piece="lean"] { transform-origin: 50% 97%; }
+/* Not at once, or it would flash by whenever the picture is quick. */
+.faceless { position: absolute; inset: 0; display: grid; place-items: center; padding: 6px; animation: faceless .6s step-end; }
+@keyframes faceless { from { opacity: 0; } }

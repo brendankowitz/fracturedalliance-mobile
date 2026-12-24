@@ -18,17 +18,18 @@ import { contract5b } from './contract-5b';
 import { contract6 } from './contract-6';
 import { contract7 } from './contract-7';
 import { findCall } from './finds';
+import { isSilent } from './people';
 import { quickCall } from './quick';
 
 export { NO_CHARTER, useless, type Call, type Charter, type Reply } from './call';
 
-export const SPEAKERS: Readonly<Record<Speaker, { readonly name: string; readonly from: string; readonly art: string | null }>> = {
-  marlow: { name: 'Marlow', from: 'Helion head office', art: null },
-  vex: { name: 'Magistrate Vex', from: 'The Kryll', art: 'kryll' },
-  odo: { name: 'Uncle Odo', from: 'The Hollum', art: 'motkaj' },
-  elder: { name: 'The Elder', from: 'The Grund', art: 'brakkat' },
-  crew: { name: 'Your crew', from: 'Anvil', art: null },
-  helion: { name: 'Helion', from: 'Head office', art: null },
+export const SPEAKERS: Readonly<Record<Speaker, { readonly name: string; readonly from: string }>> = {
+  marlow: { name: 'Marlow', from: 'Helion head office' },
+  vex: { name: 'Magistrate Vex', from: 'The Kryll' },
+  odo: { name: 'Uncle Odo', from: 'The Hollum' },
+  elder: { name: 'The Elder', from: 'The Grund' },
+  crew: { name: 'Your crew', from: 'Anvil' },
+  helion: { name: 'Helion', from: 'Head office' },
 };
 
 export const CONTRACT_CALLS: Readonly<Record<ContractId, ContractCalls>> = {
@@ -49,7 +50,7 @@ export function greeted(state: GameState, heard: readonly string[], call: Call):
 /** What the story rings by itself. The contract's own calls come first, then what gives the truth away. */
 function storyCall(state: GameState, heard: readonly string[], charter: Charter): Call | null {
   const { opening, mid } = CONTRACT_STORY[state.contract], { when, deeds } = CONTRACT_CALLS[state.contract];
-  const due = [...opening, ...mid].find(({ id }) => !heard.includes(id) && when[id]?.(state, charter) === true), call = due === undefined ? clueCall(state, heard, charter) : toCall(state, due, { deeds });
+  const due = [...opening, ...mid].find(({ id, who }) => !heard.includes(id) && !isSilent(state, who) && when[id]?.(state, charter) === true), call = due === undefined ? clueCall(state, heard, charter) : toCall(state, due, { deeds });
   return call === null ? null : helloFrom(call.who, state, heard) ?? call;
 }
 /**

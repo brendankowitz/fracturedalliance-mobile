@@ -1,6 +1,6 @@
 /** One rock: what it has, needs and may build, and the days going by on it. */
 import type { Effect } from '../story/types';
-import { COMMAND_CELL, CRATERS, dealSite, touches, type Point } from './board';
+import { COMMAND_CELL, CRATERS, ENGINE_CELLS, dealSite, touches, type Point } from './board';
 import { BUILDINGS, COMFORT, COMMAND, DAY, DRILL, HOUSING, ORES, REFINERY_REACH, RENT, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
 import { isRich } from './finds';
 import { createRng } from './rng';
@@ -31,8 +31,12 @@ export function isNoisy(colony: Colony, cell: number): boolean {
 }
 
 export const costOf = (state: GameState, kind: Kind): number => BUILDINGS[kind].cost * state.rules.buildCost;
+/** The first engine on Anvil, with the blueprint for a cold one. */
+const coldOne = (state: GameState, kind: Kind): boolean => kind === 'engine' && state.rules.freeEngine && !state.rocks[0].buildings.some((b) => b.kind === kind);
 /** What putting one up costs now. The open belt gives some away. */
-export const costToBuild = (state: GameState, kind: Kind): number => (state.quick.free.includes(kind) ? 0 : costOf(state, kind));
+export const costToBuild = (state: GameState, kind: Kind): number => (coldOne(state, kind) || state.quick.free.includes(kind) ? 0 : costOf(state, kind));
+/** What scrapping one pays, damaged or not. What was free pays nothing, or it could be built and scrapped for ever. */
+export const refundOf = (state: GameState, b: Building): number => (b.gift === true ? 0 : costOf(state, b.kind) / 2);
 export const powerOf = (state: GameState, kind: Kind): number =>
   kind === 'habitat' ? state.rules.habitatPower : kind === 'turret' ? state.rules.turretPower : BUILDINGS[kind].power;
 /** What one building houses here. */
@@ -115,6 +119,8 @@ export function fits(state: GameState, colony: Colony, kind: Kind, cell: number)
   const seam = colony.site.seams[cell];
   if (at(colony, cell) !== undefined || colony.site.craters.includes(cell)) return false;
   if (kind === 'mine') return oreUnder(colony, cell) !== null;
+  // It sits right on top of its bell, whatever lies there. No other rock has bells.
+  if (kind === 'engine') return colony.rock === 0 && ENGINE_CELLS.includes(cell);
   if (kind === 'water') return seam === 'ice' || (state.rules.waterAnywhere && seam === null);
   return seam === null;
 }
@@ -226,14 +232,16 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
   const { rock } = command, colony = colonyAt(state, rock);
   if (colony?.owner !== 'us') return true;
   switch (command.type) {
-    case 'build':
+    case 'build': {
       if (!canBuild(state, colony, command.kind, command.cell)) break;
-      state.credits -= costToBuild(state, command.kind);
-      state.quick.free = state.quick.free.filter((kind, n, all) => kind !== command.kind || all.indexOf(kind) !== n);
-      colony.buildings.push(newBuilding(state.nextId, command.kind, command.cell));
+      const cost = costToBuild(state, command.kind);
+      if (!coldOne(state, command.kind)) state.quick.free = state.quick.free.filter((kind, n, all) => kind !== command.kind || all.indexOf(kind) !== n);
+      colony.buildings.push({ ...newBuilding(state.nextId, command.kind, command.cell), ...(cost === 0 && { gift: true }) });
+      state.credits -= cost;
       state.nextId += 1;
       events.push({ type: 'placed', rock, cell: command.cell });
       break;
+    }
     case 'repair': {
       const b = at(colony, command.cell);
       if (b === undefined || !b.hurt || state.credits < state.rules.repairCost) break;
@@ -245,7 +253,7 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
     case 'scrap': {
       const b = at(colony, command.cell);
       if (b === undefined || b.kind === 'command') break;
-      state.credits += costOf(state, b.kind) / 2;
+      state.credits += refundOf(state, b);
       colony.buildings = colony.buildings.filter((other) => other !== b);
       events.push({ type: 'scrapped', rock, cell: command.cell });
       break;

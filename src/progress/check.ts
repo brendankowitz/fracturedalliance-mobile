@@ -21,7 +21,7 @@ const point = { x: number, y: number };
 const level: Check = (value) => number(value) && Number(value) > 0;
 const price = shape<Price>({ level, history: (value) => list(level)(value) && (value as unknown[]).length > 0 });
 const building = shape<Building>({
-  id: count, kind: one(...KINDS), cell, built: upTo(BUILD_TICKS), hurt: flag, on: flag, aim: number, cool: count, dug: count, hits: upTo(SHIELD.hits), restUntil: count,
+  id: count, kind: one(...KINDS), cell, built: upTo(BUILD_TICKS), hurt: flag, on: flag, aim: number, cool: count, dug: count, hits: upTo(SHIELD.hits), restUntil: count, gift: one(true, undefined),
 });
 const ship = shape<Ship>({
   ...point, id: count, side, hull: one(...HULL_NAMES), flagship: flag, heading: number, speed: number, hp: number, cool: number, volleys: number,
@@ -50,8 +50,8 @@ function isRun(value: unknown): value is GameState {
   const state = value as unknown as GameState, ids = [...state.rocks.flatMap((c) => [...c.buildings, ...c.ships, ...c.missiles, ...c.rockets]), ...state.belt.journeys].map((thing) => thing.id), [anvil] = state.rocks;
   return differ(ids) && ids.every((id) => id < state.nextId) && differ(state.rocks.map((c) => c.rock)) && state.rocks.every((c) => differ(c.buildings.map((b) => b.cell)))
     && state.raid.sent <= CONTRACTS[state.contract].raids.length && anvil.rock === 0 && anvil.owner === 'us'
-    // Only a lost colony has no command centre.
-    && (state.result === 'lost' || anvil.buildings.some((b) => b.kind === 'command'));
+    // Only a colony whose story is over has no command centre, or one that is still in the crash that took it. It can even have won in that crash.
+    && (state.result !== null || state.burn.run?.phase === 'crash' || anvil.buildings.some((b) => b.kind === 'command'));
 }
 
 /** Fields that a save has not got are those the game did not have yet when it was written. They get their usual value, however deep they lie. */
