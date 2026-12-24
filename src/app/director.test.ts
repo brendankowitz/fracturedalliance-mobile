@@ -130,6 +130,10 @@ it('shows nobody fighting to whoever wants less movement, also from the middle o
   const show = new Show(6);
   for (let n = 0; n < 8 * TICKS_PER_SECOND; n += 1) show.step(HERE);
   show.calm = true;
+  const held: (readonly string[])[] = [];
+  show.step((sheets) => { held.push(sheets); return true; });
+  // The pictures of the battle may go.
+  expect(held).toEqual([[]]);
   for (let n = 0; n < 100 * TICKS_PER_SECOND; n += 1) {
     show.step(HERE);
     const [{ ships, missiles, shots }] = show.state.rocks;
@@ -146,4 +150,9 @@ it('leaves longer pauses once nobody has touched the phone for a while', () => {
     return ticks;
   };
   expect(quiet(true)).toBeGreaterThan(quiet(false) * 2);
+});
+
+it('never gives a building that is put up again the number of another', () => {
+  const show = new Show(4), ids = show.state.rocks[0].buildings.map(({ id }) => id);
+  expect(show.state.nextId).toBeGreaterThan(Math.max(...ids));
 });

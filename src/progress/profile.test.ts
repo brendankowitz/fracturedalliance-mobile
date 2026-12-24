@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CRATERS, goodCorners } from '@game/board';
 import { addCrater, fits } from '@game/colony';
-import { DAY } from '@game/content';
+import { DAY, HAULER } from '@game/content';
 import * as contracts from '@game/contracts';
 import { newShip } from '@game/hulls';
 import { newGame } from '@game/newGame';
@@ -9,7 +9,7 @@ import { newBuilding, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { SYSTEMS } from '@game/systems';
 import { readRun } from './check';
-import { afterLoss, afterWin, choicesOf, choose, deal, newCharter, newProfile, openProfile, parseProfile, settle, type Profile, type ProfileStore } from './profile';
+import { afterLoss, afterWin, choicesOf, choose, deal, lasting, newCharter, newProfile, openProfile, parseProfile, settle, type Profile, type ProfileStore } from './profile';
 
 /** The second contract in the middle of its first raid, with rounds in the air. */
 function raided(): GameState {
@@ -147,6 +147,8 @@ it('gives the plans for the twin turret to whoever could already build one befor
   const kept = old({ ...newProfile(4), contract: '2', path: ['1'], run });
   expect(kept?.run?.plans.owned).toEqual(['turret']);
   expect(kept?.run?.rocks[0].buildings).toEqual(anvil.buildings);
+  // It is dealt again from the profile, and that one has them too.
+  expect(kept?.plans).toEqual(['turret']);
   // Between two contracts, and in the first, where nobody had a turret yet.
   expect(old({ ...newProfile(4), contract: '3a', path: ['1', '2'] })?.plans).toEqual(['turret']);
   expect(old({ ...newProfile(4), contract: '2', path: ['1'] })?.plans).toEqual([]);
@@ -155,6 +157,22 @@ it('gives the plans for the twin turret to whoever could already build one befor
   expect(old({ ...newProfile(4), contract: '2', path: ['1'], attempts: 3 })?.plans).toEqual(['turret']);
   expect(old({ ...newProfile(4), contract: '2', path: ['1'], attempts: 1 })?.plans).toEqual([]);
   expect(old({ ...newProfile(4), contract: '1', attempts: 3 })?.plans).toEqual([]);
+});
+it('settles a deal once when an older game had done so already, as a raid drove the hauler off', () => {
+  const run = newGame('5a', 4), visit = (HAULER.first - 1) * DAY, events: string[] = [];
+  if (run.fleet.contempt !== null) run.fleet.contempt.next = null;
+  run.relations.deals = [{ who: 'kryll', sent: 0, kept: 1, missed: 0, fresh: false }];
+  Object.assign(run, { tick: visit + 300 });
+  run.fleet.away = { from: visit + 200, back: visit + 562 };
+  const read = readRun(JSON.parse(JSON.stringify(run, (key, value: unknown) => (key === 'tied' ? undefined : value))));
+  if (read === null) throw new Error('The save was refused');
+  while (read.tick < visit + HAULER.stays * DAY + 10) { read.rocks[0].stores.greyline = 0; events.push(...step(read).map(({ type }) => type)); }
+  expect(events).toContain('visitOver');
+  expect(events).not.toContain('dealMissed');
+  expect(read.relations.deals).toMatchObject([{ kept: 1, missed: 0, fresh: false }]);
+});
+it('remembers through a win, a loss and a restart that the full tab was explained', () => {
+  expect(lasting(['guard', 'tab-full', 'captain-vex'])).toEqual(['tab-full', 'captain-vex']);
 });
 it('keeps plans that are still on their way, in a save and after a contract that was lost', () => {
   const run = raided();

@@ -6,12 +6,17 @@ import { newBuilding, type Building, type Colony, type GameState } from '@game/s
 import { arrivals, buyer, canBorrow, hauler } from '@game/trade';
 import { days } from './tells/words';
 
-export const signed = (n: number): string => `${n < 0 ? '−' : n > 0 ? '+' : ''}${Math.abs(n).toLocaleString('en')}`;
+export const signed = (n: number): string => { const tenths = Math.round(n * 10) / 10; return `${tenths < 0 ? '−' : tenths > 0 ? '+' : ''}${Math.abs(tenths).toLocaleString('en')}`; };
 /** What each person pays, as it is read. */
 export const rate = (each: number): string => (each === 0.5 ? '½' : `${each}`);
 export const ours = (state: GameState): readonly Colony[] => state.rocks.filter(({ owner }) => owner === 'us');
 /** What all our rocks bring or cost in a day, before anything is sold. */
 export const balanceOf = (state: GameState): number => ours(state).reduce((sum, colony) => { const { rent, canteen, upkeep } = daily(state, colony); return sum + rent + canteen - upkeep; }, 0);
+
+/** What Helion's tab takes of a good day. */
+export const dueOf = (state: GameState): number => Math.min(state.tab, Math.max(0, balanceOf(state)) * TAB.share);
+/** What is left of that in our own pocket. */
+export const banked = (state: GameState): number => balanceOf(state) - dueOf(state);
 
 export const MAKES: Readonly<Record<Need, Kind>> = { housing: 'habitat', air: 'life', water: 'water' };
 /** "3 more places in housing and 2 in air". */
