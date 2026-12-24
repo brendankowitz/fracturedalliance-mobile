@@ -80,6 +80,7 @@ export function Dock({ session }: { readonly session: Session }): ReactElement {
   const [plan, setPlan] = useState<Plan>(() => (first === undefined ? FRESH : planFor(first)));
   const [drag, setDrag] = useState<{ readonly part: Part; readonly x: number; readonly y: number; readonly over: boolean } | null>(null);
   const { asked, ask, forget } = useSure<'build' | 'fit' | 'mend' | 'refit'>(), stage = useRef<HTMLDivElement>(null), down = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const busy = session.call !== null || session.menu;
   const craft = ships.find(({ id }) => id === plan.craft), room = CRAFTS[plan.hull].mounts, spacer = document.querySelector('.play > .spacer');
   // A ship can be lost while it is on the drawing board.
   const now: Plan = plan.craft !== null && craft === undefined ? FRESH : plan, home = craft === undefined || craft.at === 0;
@@ -125,13 +126,13 @@ export function Dock({ session }: { readonly session: Session }): ReactElement {
         {ships.map((own) => <Berth key={own.id} state={state} craft={own} on={own.id === now.craft} pick={() => { change(planFor(own)); }} />)}
         {!full && <button type="button" className={`berth new ${now.craft === null ? 'on' : ''}`} aria-label="New ship" aria-pressed={now.craft === null} onClick={() => { change(FRESH); }}>+</button>}
       </div>
-      <Hull plan={now} over={drag?.over === true} take={(mount) => { if (home) change({ ...now, parts: now.parts.filter((_, n) => n !== mount) }); }} />
+      <Hull plan={now} over={!busy && drag?.over === true} take={(mount) => { if (home) change({ ...now, parts: now.parts.filter((_, n) => n !== mount) }); }} />
       <div className="plate-name">
         <h2>{name}{name === FLAGSHIP && <span className="amber">{'★'.repeat(Math.min(5, medals))}</span>}</h2>
         <p>{craft === undefined ? `${CRAFTS[now.hull].job} ${CRAFTS[now.hull].days} days to build.` : craft.at === null ? 'On its way.' : craft.at !== 0 ? `At ${nameOf(state, craft.at)}. Pull a line on the map to bring it home.` : !isReady(state, craft) ? `Ready in ${days(craft.ready - state.tick)}.` : craft.flown ? 'Back from this raid. The yard opens when it is over.' : name === FLAGSHIP && flagship.scars > 0 ? `${flagship.scars} ${flagship.scars === 1 ? 'scar' : 'scars'}, and proud of it.` : CRAFTS[now.hull].job}</p>
       </div>
       <Worth state={state} hull={now.hull} parts={now.parts} />
-      {drag !== null && <img className="held" src={urlOf(PICTURE[drag.part])} alt="" style={{ left: drag.x, top: drag.y }} />}
+      {drag !== null && !busy && <img className="held" src={urlOf(PICTURE[drag.part])} alt="" style={{ left: drag.x, top: drag.y }} />}
     </div>
   );
   return (
@@ -141,17 +142,20 @@ export function Dock({ session }: { readonly session: Session }): ReactElement {
         {PART_NAMES.map((part) => (
           <button type="button" key={part} className="card part" aria-label={`${PARTS[part].name}, ${PARTS[part].cost} cr. ${PARTS[part].does}`}
             onPointerDown={(event) => {
-                  // A finger stays with what it came down on by itself.
-                  if (event.pointerType === 'mouse') event.currentTarget.setPointerCapture(event.pointerId);
-                  down.current = { x: event.clientX, y: event.clientY, moved: false }; }}
+              // A finger stays with what it came down on by itself.
+              if (event.pointerType === 'mouse') event.currentTarget.setPointerCapture(event.pointerId);
+              down.current = { x: event.clientX, y: event.clientY, moved: false };
+            }}
             onPointerMove={(event) => {
               const from = down.current;
               if (from === null) return;
+              // A call or the menu takes the part out of the hand. The same finger does not get it back.
+              if (busy) { down.current = null; setDrag(null); return; }
               from.moved ||= Math.abs(event.clientX - from.x) + Math.abs(event.clientY - from.y) > SLIP;
               const box = stage.current?.getBoundingClientRect();
               if (from.moved && box !== undefined) setDrag({ part, x: event.clientX - box.left, y: event.clientY - box.top, over: inside(event) });
             }}
-            onPointerUp={(event) => { if (down.current?.moved === true && inside(event)) add(part); setDrag(null); }}
+            onPointerUp={(event) => { if (!busy && down.current?.moved === true && inside(event)) add(part); setDrag(null); }}
             onPointerCancel={() => { down.current = null; setDrag(null); }}
             onClick={() => { const slid = down.current?.moved === true; down.current = null; if (!slid) { session.say(PARTS[part].does); add(part); session.changed(); } }}>
             <img src={urlOf(PICTURE[part])} alt="" draggable={false} /><b>{PARTS[part].name}</b><span className="amber">{PARTS[part].cost}</span>

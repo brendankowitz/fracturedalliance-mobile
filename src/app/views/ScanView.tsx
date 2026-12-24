@@ -66,7 +66,7 @@ function pull(session: Session, map: BeltMap, { held: from, to: finger, phase }:
   // Whatever the line last said is what goes, even if the map has moved since.
   const near = phase === 'drop' ? session.looks.map.pull?.to ?? null : map.rockAt(finger, 60), to = near === from ? null : near, offer = to === null ? null : offerOf(state, from, to);
   if (phase === 'move') {
-    const more = offer === null ? (to === null ? 'Pull it to a rock' : LIVES[beltRock(state, to)?.owner ?? 'us']) : offer.trip.trouble ?? `${away(offer.trip.days)}, ${price(offer.trip.credits)}${offer.trip.risk === null ? '' : state.belt.shape === 'orbit' ? ', maybe mines' : ', mines'}`;
+    const more = offer === null ? (to === null ? 'Pull it to a rock' : LIVES[beltRock(state, to)?.owner ?? 'us']) : offer.trip.trouble ?? `${away(offer.trip.days)}${offer.send?.type === 'sendFleet' ? '' : `, ${price(offer.trip.credits)}`}${offer.trip.risk === null ? '' : state.belt.shape === 'orbit' ? ', maybe mines' : ', mines'}`;
     // While it is pulled, no card covers the map.
     const before = session.looks.map.pull, now = { from, to, finger, says: offer?.says ?? (to === null ? nameOf(state, from) : nameOf(state, to)), more: to !== null && offer === null && beltRock(state, to)?.owner === null ? 'Nothing left to do there' : more, able: offer !== null && offer.trip.trouble === null };
     session.looks.map = { rock: null, from: null, pull: now };
@@ -280,6 +280,7 @@ function ScanPanel({ session }: { readonly session: Session }): ReactElement | n
 function hint(state: GameState): string | null {
   const hit = homes(state).find(underAttack);
   if (hit !== undefined) return `Raiders at ${nameOf(state, hit.rock)}! Tap it, and go there.`;
+  if (hasFleet(state) && sailors(state, 0).length > 0) return 'Pull a line from Anvil to send the fleet, or Late Fee into the dark.';
   const { goal } = contractOf(state), { map, journeys } = state.belt, wanted = goal.kind === 'shipOre' ? map.filter(({ rich }) => rich.includes(goal.ore)) : [];
   if (state.belt.ambush !== null || homes(state).length > 1) return null;
   const free = wanted.find(({ seen, owner }) => seen && owner === null), dark = map.some(({ seen }) => !seen);

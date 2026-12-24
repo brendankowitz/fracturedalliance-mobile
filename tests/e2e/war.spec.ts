@@ -58,6 +58,8 @@ test('a barrage: draw the line, see what it does, launch it and read the count',
     for (const kind of ['solar', 'solar', 'silo'] satisfies Kind[]) { anvil.buildings.push(newBuilding(run.nextId, kind, free(), BUILD_TICKS)); run.nextId += 1; }
     step(run);
     run.credits = 2000;
+    // Nothing gets through their great shield before they have fired, and less and less of it is left each time.
+    run.barrage.sent = 9;
     apply(run, { type: 'loadSilo', add: ['blast', 'blast', 'blast', 'blast', 'decoy', 'decoy'] });
   });
   await page.getByRole('button', { name: /^Missiles/ }).tap();

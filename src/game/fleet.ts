@@ -77,7 +77,7 @@ export const MOST_SHIPS = 6;
 /** How often each of our ships goes for a building before it comes home. */
 const PASSES = 3;
 /** Steps of the map a day, for each unit of a ship's own speed. */
-const MAP_SPEED = 0.13;
+const MAP_SPEED = 0.2;
 /** Ticks the hauler takes to come back once the sky is clear. */
 const RETURNS = 0.9 * DAY;
 /** Days until Helion sends another Late Fee. */
