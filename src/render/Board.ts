@@ -3,7 +3,7 @@ import { Application, Container, Graphics, Sprite } from 'pixi.js';
 import { CELLS, COMMAND_CELL, CRATERS, FLAT, cellAt, ground, type Point } from '@game/board';
 import { greatShield, type Warhead } from '@game/barrage';
 import { beltRock } from '@game/belt';
-import { effectHere, fits } from '@game/colony';
+import { effectHere, openTo } from '@game/colony';
 import { BUILD_TICKS, type Kind } from '@game/content';
 import { inPicture, isWar, targetsOver } from '@game/raid';
 import { colonyAt, finished, type Building, type Colony, type GameState, type Shot, type Side } from '@game/state';
@@ -357,18 +357,14 @@ export class Board implements Scene<Look> {
   }
 
   #layTiles(state: GameState, colony: Colony, look: Look): void {
-    const key = `${look.kind ?? ''}|${look.cell ?? ''}|${colony.buildings.length}|${this.#laid}`;
+    const key = `${look.kind ?? ''}|${look.cell ?? ''}|${state.plans.owned.length}|${colony.buildings.length}|${this.#laid}`;
     const p = look.cell === null ? null : this.#spot(look.cell);
     this.#ghost.visible = look.kind !== null && p !== null;
     if (p !== null) this.#ghost.y = p.y - 5 - 2 * Math.sin(this.#time * 4);
     if (key === this.#look) return;
     this.#look = key;
     this.#tiles.clear();
-    if (look.kind !== null) {
-      for (let cell = 0; cell < CELLS; cell += 1) {
-        if (fits(state, colony, look.kind, cell)) this.#dish(cell, 0.45).fill({ color: 0xffc460, alpha: 0.2 }).stroke({ color: 0xffd68c, width: 1.8, alpha: 0.95 });
-      }
-    }
+    for (const cell of look.kind === null ? [] : openTo(state, colony, look.kind)) this.#dish(cell, 0.45).fill({ color: 0xffc460, alpha: 0.2 }).stroke({ color: 0xffd68c, width: 1.8, alpha: 0.95 });
     if (look.cell === null || p === null) return;
     const kind = look.kind ?? colony.buildings.find((b) => b.cell === look.cell)?.kind;
     if (kind === 'refinery' || kind === 'shield' || kind === 'habitat') this.#dish(look.cell, 1.48).fill({ color: 0x78f0dc, alpha: 0.07 }).stroke({ color: 0x96fae6, width: 1.6, alpha: 0.6 });

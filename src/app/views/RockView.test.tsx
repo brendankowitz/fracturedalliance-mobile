@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import type { Board } from '@render/Board';
 import { expect, it, vi } from 'vitest';
 import { fits } from '@game/colony';
 import { BUILD_TICKS, DAY } from '@game/content';
@@ -7,7 +8,7 @@ import { PLAIN } from '@game/rules';
 import { newBuilding } from '@game/state';
 import { step } from '@game/step';
 import { Session } from '../Session';
-import { rockView } from './RockView';
+import { rockView, tapRock } from './RockView';
 
 it('says for how many days a deep vein still lasts', () => {
   const state = newGame('2', 4, { ...PLAIN, blueprints: ['veins'] }), [anvil] = state.rocks, cell = anvil.site.seams.findIndex((ore) => ore !== null);
@@ -26,7 +27,16 @@ it('shows how far off the plans are wherever they are waited for, and lights the
   anvil.buildings.push(newBuilding(99, 'popgun', cell, BUILD_TICKS));
   again('turret');
   expect(screen.getByTestId('plans').textContent).toBe('Order the plans, 300Lands in 7 days');
+  screen.getByText('Then 300 each, or 150 on a pop gun');
+  // The first tap only asks, and it can be thought better of.
   act(() => { fireEvent.click(screen.getByTestId('plans')); });
+  act(() => { fireEvent.click(screen.getByText('Not yet')); });
+  expect(state.credits).toBe(900);
+  act(() => { fireEvent.click(screen.getByTestId('plans')); });
+  const now = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 400);
+  act(() => { fireEvent.click(screen.getByTestId('pay')); });
+  now.mockRestore();
+  expect(state.credits).toBe(600);
   again('turret');
   expect(screen.getByTestId<HTMLButtonElement>('plans').disabled).toBe(true);
   again(null, cell);
@@ -40,4 +50,15 @@ it('shows how far off the plans are wherever they are waited for, and lights the
   again(null);
   expect(session.note).toBe('The twin turret plans are here.');
   expect(twin().classList).toContain('fresh');
+});
+
+it('holds no ground for what has no plans yet: a tap there lets go of the plans', () => {
+  const state = newGame('2', 4), [anvil] = state.rocks, session = new Session(state, [], false), cell = anvil.site.seams.findIndex((seam, n) => seam === null && fits(state, anvil, 'popgun', n));
+  const board = { tap: () => ({ type: 'cell', cell }) } as unknown as Board;
+  session.looks.board = { kind: null, cell };
+  render(<rockView.Panel session={session} />);
+  fireEvent.click(screen.getByRole('button', { name: /^Twin turret/ }));
+  expect(session.looks.board).toEqual({ kind: 'turret', cell: null });
+  tapRock(session, board, { x: 0, y: 0 });
+  expect(session.looks.board).toEqual({ kind: null, cell });
 });

@@ -13,7 +13,7 @@ export interface PlansOrder { readonly kind: Kind; readonly after: number | null
 export interface PlansState {
   owned: readonly Kind[];
   coming: readonly PlansOrder[];
-  /** When a copy was first bought from Odo in this contract. */
+  /** When a copy was first bought from Odo, or 0 when that was in an earlier contract. */
   copied: number | null;
 }
 export type PlansCommand =
@@ -58,9 +58,9 @@ export function upgradeLacks(state: GameState, colony: Colony): string | null {
 export const plans: System = {
   slice: { name: 'plans', whole: shape<PlansState>({ owned: list(one(...PLANNED)), coming: list(shape<PlansOrder>({ kind: one(...PLANNED), after: orNull(count) })), copied: orNull(count) }) },
   start(state) { state.plans = { owned: [], coming: [], copied: null }; },
-  carryIn(state, carry) { state.plans.owned = carry.plans; },
+  carryIn(state, carry) { state.plans.owned = carry.plans; state.plans.copied = carry.copied ? 0 : null; },
   // What is still on its way when a contract ends is there when the next one begins.
-  carryOut: ({ plans: { owned, coming } }) => ({ plans: [...owned, ...coming.map(({ kind }) => kind)] }),
+  carryOut: ({ plans: { owned, coming, copied } }) => ({ plans: [...owned, ...coming.map(({ kind }) => kind)], copied: copied !== null }),
   apply(state, command, events) {
     if (command.type === 'buyPlans') {
       const { kind } = command, cost = plansCost(kind);

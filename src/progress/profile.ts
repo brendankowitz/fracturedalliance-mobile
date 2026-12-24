@@ -83,10 +83,10 @@ export function unseenFrom(seed: number, { truthsSeen }: Profile): number {
   return from;
 }
 
-type Charter = Pick<Profile, 'licences' | 'contract' | 'path' | 'attempts' | 'heard' | 'run' | 'flown' | 'truth' | 'captain' | 'blueprints' | 'picks' | 'friend' | 'trust' | 'grudge' | 'flagship' | 'craters' | 'plans' | 'hints'>;
+type Charter = Pick<Profile, 'licences' | 'contract' | 'path' | 'attempts' | 'heard' | 'run' | 'flown' | 'truth' | 'captain' | 'blueprints' | 'picks' | 'friend' | 'trust' | 'grudge' | 'flagship' | 'craters' | 'plans' | 'copied' | 'hints'>;
 const freshCharter = (seed: number): Charter => ({
   licences: LICENCES, contract: '1', path: [], attempts: 0, heard: [], run: null, flown: false, truth: truthOf(seed), captain: null, blueprints: [], picks: 0, friend: null,
-  trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: PLAIN_FLAGSHIP, craters: [], plans: [], hints: 0,
+  trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: PLAIN_FLAGSHIP, craters: [], plans: [], copied: false, hints: 0,
 });
 export const newProfile = (seed: number): Profile => ({
   version: 2, seed, charter: 1, ...freshCharter(seed), plates: [], truthsSeen: [], endings: [], unlocks: [], best: {}, quickBest: {}, quickRun: null, quickDay: null,
@@ -99,7 +99,7 @@ const SKIES_WITH_MAP: typeof SKIES = [...SKIES, null, 'minefield'];
 /** Under demands every 12 days a crowd that has to be housed cannot be paid for, and trying again would bring the same sky. */
 const NO_FESTIVAL: readonly ContractId[] = ['4'];
 
-const carryOf = ({ trust, grudge, flagship, craters, plans, unlocks, hints }: Profile): Carry => ({ trust, grudge, flagship, craters, plans, unlocks, hints });
+const carryOf = ({ trust, grudge, flagship, craters, plans, copied, unlocks, hints }: Profile): Carry => ({ trust, grudge, flagship, craters, plans, copied, unlocks, hints });
 
 /** Where the ore is found again after a loss, and what the sky is like, come from the charter's own number. */
 function siteOf(profile: Profile): { readonly seed: number; readonly condition: ConditionId | null } {
@@ -178,7 +178,7 @@ export function settle(profile: Profile, run: GameState): Profile {
   }
   // A quick round played in the meantime may have turned up things that this contract knows nothing of.
   const carry = carryFrom(run, carryOf(profile)), unlocks = [...new Set([...profile.unlocks, ...carry.unlocks])];
-  return run.result === 'won' ? { ...afterWin(profile, run.contract, dayOf(run)), ...carry, unlocks } : { ...afterLoss(profile), unlocks, hints: carry.hints, plans: carry.plans };
+  return run.result === 'won' ? { ...afterWin(profile, run.contract, dayOf(run)), ...carry, unlocks } : { ...afterLoss(profile), unlocks, hints: carry.hints, plans: carry.plans, copied: carry.copied };
 }
 /** Whether nothing has been done in this charter yet, not even a captain chosen. */
 export const isUntouched = ({ captain, contract, attempts, run, path }: Profile): boolean => captain === null && contract === '1' && attempts === 0 && run === null && path.length === 0;
@@ -243,8 +243,9 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
     craters: those(data['craters'], isCell),
     flown: typeof flown === 'boolean' ? flown : fresh.flown,
     endings: Array.isArray(data['endings']) ? data['endings'].flatMap((e: unknown) => (isRecord(e) && isTruth(e['truth']) && isEnding(e['ending']) ? [{ truth: e['truth'], ending: e['ending'] }] : [])) : [],
-    // Before there were plans anybody could build the twin turret from contract 2 on.
-    plans: data['plans'] === undefined && path.some((id) => id !== '1') ? ['turret'] : those(data['plans'], isPlan),
+    // Before there were plans anybody could build the twin turret from contract 2 on, also whoever lost that one. More tries than wins tell of a loss.
+    plans: data['plans'] === undefined && (path.some((id) => id !== '1') || (playing !== '1' && isWhole(attempts, path.length + 1))) ? ['turret'] : those(data['plans'], isPlan),
+    copied: flag(data, 'copied', false),
     unlocks: those(data['unlocks'], isText),
     hints: amount(data, 'hints', 0, 4),
     // Also of contracts that only a later version can play, so that going back to this one loses nothing.

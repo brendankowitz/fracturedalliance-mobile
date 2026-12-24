@@ -151,6 +151,10 @@ it('gives the plans for the twin turret to whoever could already build one befor
   expect(old({ ...newProfile(4), contract: '3a', path: ['1', '2'] })?.plans).toEqual(['turret']);
   expect(old({ ...newProfile(4), contract: '2', path: ['1'] })?.plans).toEqual([]);
   expect(old(newProfile(4))?.plans).toEqual([]);
+  // Somebody who has played the second contract and lost it, with nothing begun since. The first was won at the first try.
+  expect(old({ ...newProfile(4), contract: '2', path: ['1'], attempts: 3 })?.plans).toEqual(['turret']);
+  expect(old({ ...newProfile(4), contract: '2', path: ['1'], attempts: 1 })?.plans).toEqual([]);
+  expect(old({ ...newProfile(4), contract: '1', attempts: 3 })?.plans).toEqual([]);
 });
 it('keeps plans that are still on their way, in a save and after a contract that was lost', () => {
   const run = raided();
