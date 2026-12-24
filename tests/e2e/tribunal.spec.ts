@@ -78,6 +78,19 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) t
     expect(errors).toEqual([]);
   });
 
+  test('with no engine left the rock can still be flown into it', async ({ page }) => {
+    const state = door();
+    state.rocks[0].buildings = state.rocks[0].buildings.filter(({ kind }) => kind !== 'engine');
+    const errors = await open(page, state), next = page.getByTestId('next'), way = page.getByTestId('way-ram');
+    while (!await way.isVisible()) await next.tap();
+    await expect(way).toContainText('No engine runs');
+    await way.tap();
+    await expectWhole(page);
+    await page.getByTestId('decide').tap();
+    await expect(page.getByRole('button', { name: 'No, wait' })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   for (const how of ['ram', 'tell', 'sell'] as const) test(`${how}: goes on to the last words, and from there to a new charter`, async ({ page }) => {
     test.slow();
     const errors = await open(page, nearly(how)), go = page.getByRole('button', { name: /^(Go|Carry on)$/ });

@@ -238,7 +238,7 @@ There are nine contracts. You play seven, because twice you choose between two. 
 - **On the way:** patrols set out for you from day 24, every 20 days.
 - **At the courthouse:** the clock stops, and the guard rises in two halves. Friends who trust you 3 or more bring ships of their own. So do the enemies, and whoever you refused in Crossfire is one of them.
 - **At the door:** nobody attacks, so there is time to build before you choose. A choice can be taken back until it is confirmed.
-- **Ram it:** the ending comes however well the last run is flown, because nobody else is on board to be lost. Veering off leads back to the door.
+- **Ram it:** the ending comes however well the last run is flown, because nobody else is on board to be lost. It needs no engine: this close, the rock falls in by itself. So whoever got through the guard can always finish. Veering off leads back to the door.
 - **Tell everyone:** 20 days on the air, with four raids that can all be seen coming. The rock cannot move meanwhile.
 - **Sell it:** Helion's ship waits as far away as there is room, and two ships come after you every 5 days.
 - **The catch:** friends you made come to help. So do the enemies.

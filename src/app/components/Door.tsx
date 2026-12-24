@@ -18,7 +18,7 @@ const ALL = Object.keys(ENDINGS) as EndingId[];
 function looks(state: GameState, how: EndingId): { readonly line: string; readonly good: boolean } {
   const engines = enginesOn(state), turrets = state.rocks[0].buildings.filter(({ kind, on }) => kind === 'turret' && on).length, guns = `We have ${turrets === 0 ? 'no turrets' : turrets === 1 ? '1 turret' : `${turrets} turrets`}.`;
   switch (how) {
-    case 'ram': return engines === 0 ? { line: 'It needs a working engine. We have none.', good: false } : { line: 'One flight. Any engine that runs will do.', good: true };
+    case 'ram': return { line: engines === 0 ? 'One flight. No engine runs, but from here we fall in by ourselves.' : 'One flight. Any engine that runs will do.', good: true };
     case 'tell': return { line: `4 raids in ${BROADCAST_DAYS} days, the last of 4 ships. ${guns}`, good: turrets >= 3 };
     case 'sell': return { line: engines === 0 ? 'We have to fly there, and no engine runs.' : `A flight across the map, and 2 ships after us every 5 days. ${guns}`, good: engines > 0 && turrets >= 2 };
   }
@@ -39,7 +39,7 @@ function Choice({ session }: { readonly session: Session }): ReactElement {
           return <button type="button" key={id} className={`option way ${id === chosen ? 'on' : ''}`} aria-pressed={id === chosen} data-testid={`way-${id}`} onClick={() => { choose(id); }}><b>{name}</b><span>{called(means)}</span><small className={good ? 'green' : 'amber'}>{line}</small></button>;
         })}
       </div>
-      <button type="button" className="go whole" data-testid="decide" disabled={chosen === null || (chosen === 'ram' && enginesOn(state) === 0)} onClick={() => { setSure(true); }}>{chosen === null ? 'Choose how it ends' : ENDINGS[chosen].name}</button>
+      <button type="button" className="go whole" data-testid="decide" disabled={chosen === null} onClick={() => { setSure(true); }}>{chosen === null ? 'Choose how it ends' : ENDINGS[chosen].name}</button>
       <button type="button" className="go dim whole" data-testid="not-yet" onClick={() => { session.leaveDoor(); }}>Not yet<small>The clock has stopped counting. We can build first</small></button>
     </>
   );

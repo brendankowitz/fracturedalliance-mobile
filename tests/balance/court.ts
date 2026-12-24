@@ -36,6 +36,8 @@ export const usual = (seed: number): Past => {
 /** The first patrol is announced long before it is here, so whoever looks has a turret by then. */
 const STRONG: readonly Kind[] = [...COLONY.slice(0, 7), 'turret', ...COLONY.slice(7, 12), 'engine', 'turret', ...COLONY.slice(12), 'habitat', 'solar', 'mine', 'solar', 'engine', 'refinery', 'turret', 'solar', 'vault', 'shield', 'turret', 'mine'];
 const WEAK: readonly Kind[] = [...COLONY, 'solar', 'engine', 'habitat', 'solar', 'turret', 'mine', 'solar', 'turret'];
+/** The clock stops at the door, so somebody with no money and no engine could wait there for ever. */
+const GIVES_UP = 250;
 /** The day on which the steady one goes with whatever there is. */
 const LEAVES = 70;
 /** For how many days the steady one gets ready at the door. */
@@ -52,7 +54,7 @@ export function tribunal(hand: Hand, how: EndingId, seed: number, past: Past = u
     const plan = flightPlan(state, { x: 0, y: 0 }, to), a = burnsADay(state);
     if (plan.trouble === null && anvil.stores.ember >= Math.min(steady ? 18 : 6, plan.ember + a)) apply(state, { type: 'fly', x: 0, y: 0, beside: to });
   };
-  const played = play(state, steady ? STRONG : WEAK, steady ? 0.5 : 2, steady, Infinity, {
+  const played = play(state, steady ? STRONG : WEAK, steady ? 0.5 : 2, steady, GIVES_UP * DAY, {
     adapts: true, sensible: true, spare: ENGINE_CELLS,
     want: () => (anvil.buildings.length > 9 && anvil.stores.ember < 30 ? 'ember' : undefined),
     manage(now) {
@@ -72,7 +74,7 @@ export function tribunal(hand: Hand, how: EndingId, seed: number, past: Past = u
       if (phase === 'guard') reached ??= dayOf(now);
       if (phase === 'sell' && buyer !== null) go(buyer);
       // The clock has stopped, so there is time to get ready for what comes next.
-      if (phase !== 'door' || (steady && now.tick - now.court.since < PATIENCE * DAY && (!whole || count('turret') < 4 || (how === 'sell' && anvil.stores.ember < 18))) || (how !== 'tell' && count('engine') === 0)) return;
+      if (phase !== 'door' || (steady && now.tick - now.court.since < PATIENCE * DAY && (!whole || count('turret') < 4 || (how === 'sell' && anvil.stores.ember < 18))) || (how === 'sell' && count('engine') === 0)) return;
       chose ??= dayOf(now);
       apply(now, { type: 'finish', how });
     },

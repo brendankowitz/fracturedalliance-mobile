@@ -54,7 +54,7 @@ describe('the guard', () => {
 });
 
 describe('the end', () => {
-  it.each([['straight', 0, 3], ['as far off as it can', 1, 1]] as const)('comes by ramming, however it is flown: %s', (_, across, engines) => {
+  it.each([['straight', 0, 3], ['as far off as it can', 1, 1], ['with no engine left', 0, 0], ['with no engine left, as far off as it can', 1, 0]] as const)('comes by ramming, however it is flown: %s', (_, across, engines) => {
     const state = at('door');
     state.rocks[0].buildings = state.rocks[0].buildings.filter(({ kind }, n, all) => kind !== 'engine' || all.slice(0, n).filter((b) => b.kind === 'engine').length < engines);
     apply(state, { type: 'finish', how: 'ram' });
