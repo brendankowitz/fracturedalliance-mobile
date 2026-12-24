@@ -51,7 +51,7 @@ the odd thing that somebody left behind.
 
 <div align="center">
 <img src="docs/screenshots/map.jpg" width="24%" alt="The belt map: two settled rocks, a scout on its way through the dark, and rocks nobody has looked at yet" />
-<img src="docs/screenshots/second.jpg" width="24%" alt="A second rock called Ladle, with two mines on its nightglass" />
+<img src="docs/screenshots/second.jpg" width="24%" alt="A second rock called Thimble, with two mines on its nightglass" />
 <img src="docs/screenshots/find.jpg" width="24%" alt="A find: a cracked dome with a garden still growing in it, and three things to do about it" />
 </div>
 
@@ -106,6 +106,8 @@ leave short end it. A belt code of three words gives a friend the same belt, and
 | **5. Answering fire** | Playable, in place of the other one. Flatten six buildings in one barrage, while they fire on you |
 | **Open belt** | Playable, once you have won contract 2. A quick game with a belt of the day |
 | **Contracts 6 and 7** | In the works. Taking sides, ramming, and who broke the world |
+
+After one visit it also plays without a connection. Add it to the home screen, and it fills the whole screen.
 
 The whole design is in [`docs/functional-design.md`](docs/functional-design.md).
 

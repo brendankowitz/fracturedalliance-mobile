@@ -40,6 +40,7 @@ if (RETIRED) {
   here.addEventListener('message', (event) => {
     // Sent when the player taps "A new version is ready", and before that is shown, to know whether it is one.
     if (event.data === 'take over') event.waitUntil(here.skipWaiting());
+    else if (event.data === 'mend') event.waitUntil(keeper.mend());
     else if (event.data === 'which') event.ports[0]?.postMessage(keeper.version);
   });
   here.addEventListener('fetch', (event) => {

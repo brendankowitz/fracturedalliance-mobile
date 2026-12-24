@@ -111,7 +111,7 @@ test('plate', async ({ page }) => {
 
 /** The third contract, once a freighter goes to and fro between two rocks. */
 function belt(day: number): Profile {
-  const profile: Profile = { ...newProfile(7), contract: '3a', path: ['1', '2'], flown: true, heard: ['3a-hello', '3a-scout', '3a-wave', '3a-found', '3a-settled', '3a-offer', '3a-late'] };
+  const profile: Profile = { ...newProfile(7), contract: '3a', path: ['1', '2'], flown: true, heard: allHeard('3a') };
   const run = deal(profile);
   settle(run, SENSIBLE, Math.round((day - 1) * DAY));
   run.rocks.forEach((rock) => { rock.alert = false; });

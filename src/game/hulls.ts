@@ -90,7 +90,8 @@ export const GUN_ADDS = 1;
 export const SHIELD_PART = { takes: 12, rest: 6 * TICKS_PER_SECOND } as const;
 export const RACK = { missiles: 4, damage: 3 } as const;
 export const OVERDRIVE = { speed: 1.33, turn: 1.25 } as const;
-export const RAM = { damage: 12, hurts: 2 } as const;
+/** `dents` is the share of it that the gunship feels, whether its vents are open or not. A drill cannot find them. */
+export const RAM = { damage: 12, dents: 0.05, hurts: 2 } as const;
 export const fitted = (parts: readonly Part[], part: Part): number => parts.filter((p) => p === part).length;
 
 /** Puts a ship together for a contract without a map. Only the caller decides which rock it flies over. */

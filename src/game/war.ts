@@ -131,7 +131,7 @@ function goRound(ship: Ship, big: Ship, room: number): void {
 }
 
 /** One hit on a ship. A shield part takes it first. */
-export function harm(state: GameState, colony: Colony, ship: Ship, damage: number, from: Point, events: GameEvent[], by: 'gun' | 'rocket' = 'gun'): void {
+export function harm(state: GameState, colony: Colony, ship: Ship, damage: number, from: Point, events: GameEvent[], by: 'gun' | 'rocket' | 'ram' = 'gun'): void {
   if (ship.mode === 'dying' || ship.hp <= 0) return;
   const { rock } = colony, here = inPicture(ship, ALTITUDE);
   if (ship.shield > 0) {
@@ -140,7 +140,7 @@ export function harm(state: GameState, colony: Colony, ship: Ship, damage: numbe
     events.push({ type: 'rippled', rock, ship: ship.id, at: from });
     return;
   }
-  ship.hp -= ship.hull === 'contempt' ? damage * armourOf(state, ship, by) : damage;
+  ship.hp -= ship.hull === 'contempt' ? damage * (by === 'ram' ? RAM.dents * scratch(state, ship) : armourOf(state, ship, by)) : damage;
   if (ship.hp > 0) { events.push({ type: 'shipHit', rock, ship: ship.id, at: here }); return; }
   // It keeps a last bit of hull until it has fallen apart, or it would be cleared away with the small wrecks.
   if (ship.hull === 'contempt') { ship.mode = 'dying'; ship.hp = 1; ship.coast = 90; events.push({ type: 'shipHit', rock, ship: ship.id, at: here }); return; }
@@ -172,7 +172,7 @@ function hunt(state: GameState, colony: Colony, ship: Ship, foe: Ship, events: G
   if (off < stats.aim && far < stats.range + (room === null ? 0 : prey.reach) && ship.cool === 0) shoot(state, colony, ship, foe, events);
   ship.coast -= 1;
   if (drills > 0 && far < prey.size + 6) {
-    harm(state, colony, foe, RAM.damage * drills, inPicture(ship, ALTITUDE), events);
+    harm(state, colony, foe, RAM.damage * drills, inPicture(ship, ALTITUDE), events, 'ram');
     events.push({ type: 'rammed', rock: colony.rock, at: inPicture({ x: (ship.x + foe.x) / 2, y: (ship.y + foe.y) / 2 }, ALTITUDE) });
     harm(state, colony, ship, RAM.hurts, inPicture(foe, ALTITUDE), events);
     breakOff(state, ship);
@@ -273,11 +273,11 @@ function keepApart(colony: Colony, ship: Ship): void {
 export function fireRacks(state: GameState, colony: Colony, events: GameEvent[]): void {
   for (const ship of colony.ships) {
     if (ship.side !== 'us' || ship.racks <= 0 || ship.mode === 'leave' || ship.mode === 'dying') continue;
-    const foes = foesOf(colony, ship).sort((a, b) => distance(a, ship) - distance(b, ship)).slice(0, 3), marked = foes.find((foe) => foe.id === colony.focus) ?? foes.find((foe) => foe.hull === 'contempt');
+    const foes = foesOf(colony, ship).sort((a, b) => distance(a, ship) - distance(b, ship)), near = foes.slice(0, 3), marked = foes.find((foe) => foe.id === colony.focus) ?? foes.find((foe) => foe.hull === 'contempt');
     if (foes.length === 0) continue;
     ship.racks -= 1;
     // All at the one that matters, or shared out among those nearby.
-    fan(state, colony, ship, fitted(ship.parts, 'rack') * RACK.missiles, (n) => (marked ?? foes[n % foes.length])?.id ?? null);
+    fan(state, colony, ship, fitted(ship.parts, 'rack') * RACK.missiles, (n) => (marked ?? near[n % near.length])?.id ?? null);
     events.push({ type: 'racks', rock: colony.rock, at: inPicture(ship, ALTITUDE) });
   }
 }

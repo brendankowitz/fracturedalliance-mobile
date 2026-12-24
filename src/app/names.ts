@@ -1,4 +1,5 @@
 /** What blueprints, local conditions, belt shapes and gifts are called, and what each of them changes. The rules themselves are in src/game/rules.ts. */
+import type { Kind } from '@game/content';
 import { ruleOf } from '@game/colony';
 import { BUILDINGS, DRILL } from '@game/content';
 import type { NavView } from '@game/contracts';
@@ -75,8 +76,8 @@ export function giftCard(state: GameState, gift: Gift): Card {
 }
 
 /** What a contract can bring that was not there before. */
-export const NEW_VIEWS: Readonly<Partial<Record<NavView, { readonly name: string; readonly art: string }>>> = {
-  scan: { name: 'The map', art: 'icon-scan' }, fleet: { name: 'A fleet', art: 'icon-fleet' }, comms: { name: 'Deals', art: 'icon-comms' },
+export const NEW_THINGS: Readonly<Partial<Record<NavView | Kind, { readonly name: string; readonly art: string }>>> = {
+  scan: { name: 'The map', art: 'icon-scan' }, fleet: { name: 'A fleet', art: 'icon-fleet' }, comms: { name: 'Deals', art: 'icon-comms' }, silo: { name: 'Silos', art: 'icon-silo' },
 };
 
 /** Flaws that change nothing in the first contracts: nobody hears from Vex before contract 3, and there are no missiles before contract 5. */

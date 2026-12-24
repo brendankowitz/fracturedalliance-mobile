@@ -32,3 +32,10 @@ it('can draw its line with keys alone, and shows the rock that it is aimed at un
   expect(session.looks.barrage.from).not.toBeNull();
   expect(barrageView.hint?.(session)).not.toContain('Drag');
 });
+it('says to wait when there is too little left of the Annex, and what the wait is good for', () => {
+  const session = aiming(), { state } = session, annex = state.rocks.find(({ owner }) => owner !== 'us');
+  state.barrage.sent = 0;
+  expect(barrageView.hint?.(session)).toContain('Each launch weakens it');
+  annex?.buildings.splice(5);
+  expect(barrageView.hint?.(session)).toBe('Only 5 left standing. Wait, and they will build more.');
+});

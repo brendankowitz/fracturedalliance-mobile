@@ -30,7 +30,7 @@ export function newRival(state: GameState, rock: number, who: Rival, strength: n
 function settle(state: GameState, colony: Colony, kinds: readonly Kind[], rng: Rng): void {
   for (const kind of kinds) {
     const open = Array.from({ length: CELLS }, (_, cell) => cell).filter((cell) => fits(state, colony, kind, cell));
-    // Whatever defends stands close to what it defends. In a war turrets stand apart, so that together they reach the whole rock.
+    // Whatever defends stands close to what it defends. In a war turrets stand apart, so that one warhead does not take two.
     const others = colony.buildings.filter((b) => b.kind === 'turret'), apart = open.filter((cell) => !others.some((b) => touches(b.cell, cell)));
     const near = kind === 'turret' && isWar(state) ? apart : kind === 'turret' || kind === 'shield' ? open.filter((cell) => touches(cell, COMMAND_CELL)) : open, from = near.length > 0 ? near : open;
     const cell = from[Math.floor(rng.next() * from.length)];

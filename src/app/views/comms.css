@@ -9,8 +9,10 @@
 .rival .act { padding: 5px 9px 8px 10px; display: grid; }
 .rival .go { min-height: 44px; }
 .about h2 { white-space: nowrap; } .people { font-size: 13px; line-height: 1; }
-.rival .about p { font-size: 14px; line-height: 1.22; color: #dfe4f2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.rival .about p { font-size: 13.5px; line-height: 1.26; color: #dfe4f2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .marks { display: flex; align-items: center; gap: 6px; margin-top: 1px; } .marks > small { white-space: nowrap; font-size: 13px; color: #aeb6c8; }
+/* The words beside the marks can be 'A true friend', and a phone may draw letters a little wider than here. */
+.rival .marks { gap: 4px; } .rival .trust { gap: 3px; } .rival .trust i { width: 11px; }
 .answer { animation: beat .8s infinite alternate; }
 
 .order-bar { position: relative; flex: none; height: 20px; margin-top: 1px; border-radius: 5px; background: #07090f; box-shadow: inset 0 2px 5px #000, 0 0 0 1px #353d50; }

@@ -75,7 +75,7 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   '2': {
     name: 'Company', goal: { kind: 'ship', crates: 240 }, deadline: 120, plate: 2, next: ['3a', '3b'], ready: true,
     views: ['rock', 'trade'], buildings: GUARDED,
-    raids: [{ day: 22, ships: 2, volleys: 2 }, { day: 45, ships: 4, volleys: 3 }, { day: 68, ships: 5, volleys: 4 }],
+    raids: [{ day: 22, ships: 2, volleys: 2 }, { day: 45, ships: 3, volleys: 5 }, { day: 68, ships: 4, volleys: 5 }],
   },
 
   '3a': {

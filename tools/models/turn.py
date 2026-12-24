@@ -18,6 +18,7 @@ SHIPS = {'scout': (ships.scout, 64, 180, 1), 'fighter': (ships.fighter, 92, 180,
          'raider': (ships.raider, 92, 0, 1), 'gunship': (ships.gunship, 150, 0, 1), 'hauler': (ships.hauler, 172, 180, 1.3),
          'freighter': (hulls.freighter, 160, 180, 1), 'odo': (hulls.odo, 104, 180, 1), 'grund': (hulls.grund, 156, 180, 1),
          'contempt': (hulls.contempt, 204, 0, 1), 'helion': (hulls.helion, 128, 180, 1)}
+GUNS = ('turret', 'popgun', 'catcher')
 MISSILES = ('blast', 'scatter', 'burner', 'breaker', 'decoy')
 
 
@@ -71,8 +72,8 @@ def turn(out, name):
         def pose(a):
             handle.rotation_quaternion = Quaternion(view @ Vector((0, 0, 1)), -a - math.pi / 2) @ Vector((0, 0, 1)).rotation_difference(up)
         return sheet(out, name, 64, pose)
-    if name == 'turret':
-        buildings.turret_head(0)
+    if name in GUNS:
+        getattr(buildings, name + '_head')(0)
         handle = rig()
         forge.stage(88, 88, 44, 58, samples=spp, ground=False, exposure=.35, scale=3)
         azim, nose = 45, 0
