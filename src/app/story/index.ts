@@ -64,8 +64,12 @@ function storyCall(state: GameState, heard: readonly string[], charter: Charter)
 export const nextCall = (state: GameState, heard: readonly string[], charter: Charter): Call | null =>
   (state.mode === 'quick' ? quickCall(state) : storyCall(state, heard, charter)) ?? findCall(state, charter.truth ?? 'clerk') ?? tabCall(state, heard);
 
-/** Marlow, the first time the crew goes unpaid. */
-const tabCall = (state: GameState, heard: readonly string[]): Call | null => (state.crewUnpaid && !heard.includes(TAB_CALL.id) ? toCall(state, TAB_CALL) : null);
+/** Marlow, the first time the crew goes unpaid in a charter, and in each belt. */
+function tabCall(state: GameState, heard: readonly string[]): Call | null {
+  const quick = state.mode === 'quick';
+  if (!state.crewUnpaid || (quick ? state.quick.tabHeard : heard.includes(TAB_CALL.id))) return null;
+  return toCall(state, TAB_CALL, quick ? { close: () => [{ type: 'tabHeard' }] } : {});
+}
 
 /** What somebody has to say about how a contract ended. */
 export function lastWord(contract: ContractId, how: 'won' | 'late' | 'command'): Talk {

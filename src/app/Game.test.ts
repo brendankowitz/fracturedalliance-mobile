@@ -228,6 +228,28 @@ describe('the open belt', () => {
     game.carryOnBelt();
     expect(game.session?.state.mode).toBe('quick');
   });
+  it('rings about a full tab once in a belt, also after a reload, and whoever heard it in a contract hears it here too', () => {
+    const profile = nearlyWon(), { game, store } = playing({ ...profile, heard: [...profile.heard, 'tab-full'] });
+    game.offerBelt(77);
+    game.startBelt();
+    const { session } = game;
+    if (session === null) throw new Error('The belt did not start');
+    Object.assign(session.state, { tab: 60, crewUnpaid: true });
+    session.advance(0.1);
+    expect(session.call?.id).toBe('tab-full');
+    // Put away before it is answered, it is not lost.
+    game.hold();
+    const again = (): Game => { const next = new Game(keep(store.saved)); next.carryOnBelt(); next.session?.advance(0.1); return next; };
+    expect(again().session?.call?.id).toBe('tab-full');
+    session.answer();
+    game.hold();
+    const later = again();
+    expect(later.session?.state.crewUnpaid).toBe(true);
+    expect(later.session?.call).toBeNull();
+    // A belt from before this was kept is whole all the same.
+    const { quickRun } = store.saved;
+    expect(parseProfile(JSON.stringify({ ...store.saved, quickRun: { ...quickRun, quick: { ...quickRun?.quick, tabHeard: undefined } } }))?.quickRun?.quick.tabHeard).toBe(false);
+  });
   it('keeps the best for its shape and for today, and costs no licence', () => {
     const { game, store } = playing({ ...nearlyWon(), licences: 1 });
     game.offerBelt(beltOfDay(game.today));
