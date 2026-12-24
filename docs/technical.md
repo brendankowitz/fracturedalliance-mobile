@@ -81,18 +81,26 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 
 | File | Job |
 |---|---|
-| `src/game/content.ts` | Every cost, need and date. Balance changes happen here and nowhere else |
+| `src/game/content.ts` | Every cost, need and date that is the same for everyone |
+| `src/game/rules.ts` | The numbers a captain, a blueprint or a local condition changes, worked out once when a game starts |
+| `src/game/contracts.ts`, `goal.ts` | The contracts as data, and how far along a goal is |
+| `src/game/systems.ts` | The systems in the order they take their turn. Each is one file with its own part of the state, commands and events |
 | `src/game/step.ts` | The only two ways the game moves on: a command, or one tick |
-| `src/game/raid.ts` | Raiders, turrets and rounds in the air |
+| `src/game/raid.ts`, `hulls.ts` | Ships over a rock, turrets and rounds in the air, and what each hull can take |
+| `src/game/belt.ts`, `journeys.ts`, `rival.ts` | The map of rocks, whatever flies between them, and the rivals' colonies |
+| `src/game/carry.ts` | What goes with you from one contract to the next |
 | `src/render/Board.ts` | Draws the rock from the state |
 | `src/render/paths.ts` | How the hauler and the gunship come and go, always nose first |
 | `src/app/Session.ts` | One contract: the clock, and what the player is holding |
 | `src/app/Game.ts` | Screens, saves and sound |
-| `src/app/story.ts` | Every call, plate and line of advice |
+| `src/app/views` | One file for each button under the thumb |
+| `src/app/tells` | What each system says, sounds like and advises |
+| `src/app/story` | When each call in `src/story` comes, and what a reply does |
+| `src/story` | Every word people say, as plain data |
 | `src/progress/profile.ts` | Licences, plates and saves. An app can pass in its own store |
-| `src/progress/check.ts` | Checks every field of a save, repairs what it can and drops a run it cannot trust |
+| `src/progress/check.ts` | Checks every field of a save, fills in what is new and drops a run it cannot trust |
 
-A day is 180 ticks of a thirtieth of a second. The game saves every day, and when it is put away.
+A day is 180 ticks of a thirtieth of a second. The game saves every day, and when it is put away. Saves are at version 2, under the key `fractured-alliance.profile.2`. A version 1 save is read once and left as it was, and a save from a newer game is never written over.
 
 ### Balance
 
