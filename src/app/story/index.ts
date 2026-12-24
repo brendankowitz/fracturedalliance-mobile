@@ -39,7 +39,7 @@ function contractCall(state: GameState, heard: readonly string[]): Call | null {
   return due === undefined ? null : toCall(due, deeds);
 }
 /** The contract's own calls come first. The others wait, and so must leave the state as they are answered. */
-export const nextCall = (state: GameState, heard: readonly string[]): Call | null => contractCall(state, heard) ?? peopleCall(state) ?? findCall(state);
+export const nextCall = (state: GameState, heard: readonly string[], truth: TruthId): Call | null => contractCall(state, heard) ?? peopleCall(state) ?? findCall(state, truth);
 
 export function plateOf(contract: ContractId, truth: TruthId): Plate {
   const { plate } = CONTRACTS[contract];

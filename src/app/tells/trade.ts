@@ -10,7 +10,7 @@ export const tradeTells: Tells = {
   urgent(state, colony) {
     const clock = hauler(state);
     if (canLoad(state, colony) && stored(colony) > 0) return `Hauler here for ${days(state.rules.haulerStays * DAY - clock.ticks)}. Open Trade to load it.`;
-    return stored(colony) >= storeSize(colony) && digging(colony) > 0 ? `The store is full. Next hauler in ${days(clock.ticks)}.` : null;
+    return stored(colony) >= storeSize(colony) && digging(state, colony) > 0 ? `The store is full. Next hauler in ${days(clock.ticks)}.` : null;
   },
   calm(state) {
     const clock = hauler(state);

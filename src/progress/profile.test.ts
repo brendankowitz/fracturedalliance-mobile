@@ -7,6 +7,7 @@ import { newGame } from '@game/newGame';
 import { newBuilding, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { SYSTEMS } from '@game/systems';
+import { readRun } from './check';
 import { afterLoss, afterWin, choicesOf, choose, deal, newCharter, newProfile, openProfile, parseProfile, settle, type Profile, type ProfileStore } from './profile';
 
 /** The second contract in the middle of its first raid, with rounds in the air. */
@@ -202,11 +203,28 @@ describe('what one contract leaves for the next', () => {
 });
 
 it('waits for a choice where two contracts can follow, and not where one can', () => {
+  // Whichever of them can be played in this version.
+  const next = vi.spyOn(contracts, 'nextContracts').mockReturnValue(['3a']);
+  expect(afterWin(newProfile(1), '2', 80).contract).toBe('3a');
+  expect(choicesOf(afterWin(newProfile(1), '2', 80))).toEqual([]);
+  next.mockReturnValue(['3a', '3b']);
   const profile = afterWin(newProfile(1), '2', 80);
-  expect(choicesOf(profile)).toEqual([]);
-  vi.spyOn(contracts, 'nextContracts').mockReturnValue(['3a', '3b']);
   expect(choicesOf(profile)).toEqual(contracts.CONTRACTS['2'].next);
   expect(choose(profile, '3b').contract).toBe('3b');
   expect(choose(profile, '7').contract).toBe('2');
   vi.restoreAllMocks();
+});
+
+it('keeps a second rock, its freighter and what is on the map in a save', () => {
+  const state = newGame('3a', 5), rock = state.belt.map.find(({ owner }) => owner === null);
+  if (rock === undefined) throw new Error('No rock to settle');
+  rock.seen = true; state.belt.mines = [{ x: 3.5, y: 90 }]; state.credits = 5000; state.rocks[0].people = 12;
+  apply(state, { type: 'settle', rock: 0, to: rock.id });
+  for (let n = 0; n < 15 * DAY; n += 1) step(state);
+  apply(state, { type: 'freight', rock: rock.id, to: 0, cargo: 'ore' });
+  apply(state, { type: 'scout', rock: 0, to: state.belt.map.find(({ seen }) => !seen)?.id ?? 0 });
+  state.belt.ambush = { route: 1, seen: 2, due: 3, until: 4 };
+  state.finds.coming = [{ id: 'ferry-window', rock: 2, due: 90_000 }];
+  expect(state.rocks.filter(({ owner }) => owner === 'us')).toHaveLength(2);
+  expect(readRun(JSON.parse(JSON.stringify(state)))).toEqual(state);
 });

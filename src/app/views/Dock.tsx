@@ -1,13 +1,13 @@
 /** The space dock: a hull on the drawing board, and parts that are dragged onto it. */
 import { useRef, useState, type CSSProperties, type PointerEvent, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
-import { daysTo } from '@game/belt';
-import { FLAGSHIP, fitCost, fleetDays, isFlagship, isReady, MEDALS_FOR, mendCost, MOST_SHIPS, sailors, shipCost, stuck, type Craft } from '@game/fleet';
+import { FLAGSHIP, fitCost, isFlagship, isReady, MEDALS_FOR, mendCost, MOST_SHIPS, sailors, shipCost, type Craft } from '@game/fleet';
 import { CRAFT_HULLS, CRAFTS, fitted, GUN_ADDS, hullOf, OVERDRIVE, PART_NAMES, PARTS, SHIELD_PART, WAR, type CraftHull, type Part } from '@game/hulls';
 import type { GameState } from '@game/state';
 import { urlOf } from '@render/pictures';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
+import { nameOf } from '../tells/belt';
 import { days } from '../tells/words';
 
 /** What each part looks like on the drawing board. */
@@ -42,7 +42,7 @@ const FRESH: Plan = { craft: null, hull: 'fighter', parts: ['gun'] };
 const planFor = ({ id, hull, parts }: Craft): Plan => ({ craft: id, hull, parts });
 
 function Berth({ state, craft, on, pick }: { readonly state: GameState; readonly craft: Craft; readonly on: boolean; readonly pick: () => void }): ReactElement {
-  const ready = isReady(state, craft), away = craft.at === null;
+  const ready = isReady(state, craft), away = craft.at !== 0;
   return (
     <button type="button" className={`berth ${on ? 'on' : ''}`} aria-pressed={on} aria-label={`${craft.name}${ready ? '' : ', being built'}${away ? ', away' : ''}`} onClick={pick}>
       <img src={urlOf(`icon-${craft.hull}`)} alt="" className={ready && !away ? '' : 'dull'} />
@@ -75,31 +75,9 @@ function Hull({ plan, take, over }: { readonly plan: Plan; readonly take: (mount
   );
 }
 
-/** Where the fleet can go, and what waits there. */
-function Orders({ session, done }: { readonly session: Session; readonly done: () => void }): ReactElement {
-  const { state } = session, { asked, ask } = useSure<string>(), going = sailors(state, 0);
-  const targets = state.rocks.filter(({ owner }) => owner !== 'us').map((colony) => {
-    const place = state.belt.map.find(({ id }) => id === colony.rock), hunted = state.fleet.contempt?.lair === colony.rock && state.fleet.contempt.hp > 0, turrets = colony.buildings.filter(({ kind }) => kind === 'turret').length;
-    return { rock: colony.rock, name: place?.name ?? '', waits: hunted ? 'The gunship sleeps here.' : `${turrets} ${turrets === 1 ? 'turret' : 'turrets'}.`, near: daysTo(state, 0, colony.rock, 1) };
-  }).sort((a, b) => a.near - b.near);
-  return (
-    <div className="orders">
-      {targets.slice(0, 2).map(({ rock, name, waits }) => {
-        const why = stuck(state, 0, rock), sure = asked === name;
-        return (
-          <button type="button" key={rock} className={`go ${sure ? 'hot' : ''}`} disabled={why !== null} onClick={() => { ask(name, () => { session.send({ type: 'sendFleet', from: 0, to: rock }); done(); }); }}>
-            {sure ? `Attack ${name}?` : name}<small>{why ?? `${waits} ${Math.ceil(fleetDays(state, 0, rock, going))} days. ${going.length} go.`}</small>
-          </button>
-        );
-      })}
-      <button type="button" className="go dim" onClick={done}>Stay here</button>
-    </div>
-  );
-}
-
 export function Dock({ session }: { readonly session: Session }): ReactElement {
   const { state } = session, { fleet: { ships, flagship } } = state, first = ships[0];
-  const [plan, setPlan] = useState<Plan>(() => (first === undefined ? FRESH : planFor(first))), [sending, setSending] = useState(false);
+  const [plan, setPlan] = useState<Plan>(() => (first === undefined ? FRESH : planFor(first)));
   const [drag, setDrag] = useState<{ readonly part: Part; readonly x: number; readonly y: number; readonly over: boolean } | null>(null);
   const { asked, ask, forget } = useSure<'build' | 'fit' | 'mend' | 'refit'>(), stage = useRef<HTMLDivElement>(null), down = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const craft = ships.find(({ id }) => id === plan.craft), room = CRAFTS[plan.hull].mounts, spacer = document.querySelector('.play > .spacer');
@@ -136,7 +114,7 @@ export function Dock({ session }: { readonly session: Session }): ReactElement {
         : craft.whole < 1 && home ? spend('mend', 'Repair', mend, () => { session.send({ type: 'mendShip', ship: craft.id }); }, craft.flown)
           : refit !== undefined ? spend('refit', `Refit as ${CRAFTS[refit].name.toLowerCase()}`, 0, () => { session.send({ type: 'refitFlagship', hull: refit }); setPlan({ ...now, hull: refit }); })
             : <button type="button" className="go dim" disabled={!home} aria-pressed={craft.stays} onClick={() => { session.send({ type: 'stay', ship: craft.id }); }}>{craft.stays ? 'On guard' : 'Goes out'}<small>{craft.stays ? 'Tap to let it go' : 'Tap to keep it home'}</small></button>}
-      <button type="button" className="go hot" disabled={sailors(state, 0).length === 0} onClick={() => { setSending(true); }}>Send fleet<small>{sailors(state, 0).length} ready</small></button>
+      <button type="button" className="go hot" disabled={sailors(state, 0).length === 0} onClick={() => { session.open('scan'); session.say('Pull a line from Anvil to any rock.'); session.changed(); }}>Send fleet<small>{sailors(state, 0).length} ready</small></button>
     </>
   );
 
@@ -144,13 +122,13 @@ export function Dock({ session }: { readonly session: Session }): ReactElement {
   const board = (
     <div className="dock" ref={stage}>
       <div className="berths" role="group" aria-label="Your ships">
-        {ships.map((own) => <Berth key={own.id} state={state} craft={own} on={own.id === now.craft} pick={() => { change(planFor(own)); setSending(false); }} />)}
-        {!full && <button type="button" className={`berth new ${now.craft === null ? 'on' : ''}`} aria-label="New ship" aria-pressed={now.craft === null} onClick={() => { change(FRESH); setSending(false); }}>+</button>}
+        {ships.map((own) => <Berth key={own.id} state={state} craft={own} on={own.id === now.craft} pick={() => { change(planFor(own)); }} />)}
+        {!full && <button type="button" className={`berth new ${now.craft === null ? 'on' : ''}`} aria-label="New ship" aria-pressed={now.craft === null} onClick={() => { change(FRESH); }}>+</button>}
       </div>
       <Hull plan={now} over={drag?.over === true} take={(mount) => { if (home) change({ ...now, parts: now.parts.filter((_, n) => n !== mount) }); }} />
       <div className="plate-name">
         <h2>{name}{name === FLAGSHIP && <span className="amber">{'★'.repeat(Math.min(5, medals))}</span>}</h2>
-        <p>{craft === undefined ? `${CRAFTS[now.hull].job} ${CRAFTS[now.hull].days} days to build.` : craft.at === null ? 'On its way.' : !isReady(state, craft) ? `Ready in ${days(craft.ready - state.tick)}.` : craft.flown ? 'Back from this raid. The yard opens when it is over.' : name === FLAGSHIP && flagship.scars > 0 ? `${flagship.scars} ${flagship.scars === 1 ? 'scar' : 'scars'}, and proud of it.` : CRAFTS[now.hull].job}</p>
+        <p>{craft === undefined ? `${CRAFTS[now.hull].job} ${CRAFTS[now.hull].days} days to build.` : craft.at === null ? 'On its way.' : craft.at !== 0 ? `At ${nameOf(state, craft.at)}. Pull a line on the map to bring it home.` : !isReady(state, craft) ? `Ready in ${days(craft.ready - state.tick)}.` : craft.flown ? 'Back from this raid. The yard opens when it is over.' : name === FLAGSHIP && flagship.scars > 0 ? `${flagship.scars} ${flagship.scars === 1 ? 'scar' : 'scars'}, and proud of it.` : CRAFTS[now.hull].job}</p>
       </div>
       <Worth state={state} hull={now.hull} parts={now.parts} />
       {drag !== null && <img className="held" src={urlOf(PICTURE[drag.part])} alt="" style={{ left: drag.x, top: drag.y }} />}
@@ -159,29 +137,25 @@ export function Dock({ session }: { readonly session: Session }): ReactElement {
   return (
     <>
       {spacer !== null && createPortal(board, spacer)}
-      {sending ? <Orders session={session} done={() => { setSending(false); }} /> : (
-        <>
-          <div className="parts" role="group" aria-label="Parts">
-            {PART_NAMES.map((part) => (
-              <button type="button" key={part} className="card part" aria-label={`${PARTS[part].name}, ${PARTS[part].cost} cr. ${PARTS[part].does}`}
-                onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); down.current = { x: event.clientX, y: event.clientY, moved: false }; }}
-                onPointerMove={(event) => {
-                  const from = down.current;
-                  if (from === null) return;
-                  from.moved ||= Math.abs(event.clientX - from.x) + Math.abs(event.clientY - from.y) > SLIP;
-                  const box = stage.current?.getBoundingClientRect();
-                  if (from.moved && box !== undefined) setDrag({ part, x: event.clientX - box.left, y: event.clientY - box.top, over: inside(event) });
-                }}
-                onPointerUp={(event) => { if (down.current?.moved === true && inside(event)) add(part); setDrag(null); }}
-                onPointerCancel={() => { down.current = null; setDrag(null); }}
-                onClick={() => { const slid = down.current?.moved === true; down.current = null; if (!slid) { session.say(PARTS[part].does); add(part); session.changed(); } }}>
-                <img src={urlOf(PICTURE[part])} alt="" draggable={false} /><b>{PARTS[part].name}</b><span className="amber">{PARTS[part].cost}</span>
-              </button>
-            ))}
-          </div>
-          <div className="actions">{actions}</div>
-        </>
-      )}
+      <div className="parts" role="group" aria-label="Parts">
+        {PART_NAMES.map((part) => (
+          <button type="button" key={part} className="card part" aria-label={`${PARTS[part].name}, ${PARTS[part].cost} cr. ${PARTS[part].does}`}
+            onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); down.current = { x: event.clientX, y: event.clientY, moved: false }; }}
+            onPointerMove={(event) => {
+              const from = down.current;
+              if (from === null) return;
+              from.moved ||= Math.abs(event.clientX - from.x) + Math.abs(event.clientY - from.y) > SLIP;
+              const box = stage.current?.getBoundingClientRect();
+              if (from.moved && box !== undefined) setDrag({ part, x: event.clientX - box.left, y: event.clientY - box.top, over: inside(event) });
+            }}
+            onPointerUp={(event) => { if (down.current?.moved === true && inside(event)) add(part); setDrag(null); }}
+            onPointerCancel={() => { down.current = null; setDrag(null); }}
+            onClick={() => { const slid = down.current?.moved === true; down.current = null; if (!slid) { session.say(PARTS[part].does); add(part); session.changed(); } }}>
+            <img src={urlOf(PICTURE[part])} alt="" draggable={false} /><b>{PARTS[part].name}</b><span className="amber">{PARTS[part].cost}</span>
+          </button>
+        ))}
+      </div>
+      <div className="actions">{actions}</div>
     </>
   );
 }

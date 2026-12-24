@@ -17,8 +17,8 @@ const fighting = (state: GameState): Colony | undefined => battleAt(state) ?? st
 function FleetPanel({ session }: { readonly session: Session }): ReactElement {
   const battle = fighting(session.state), rock = battle?.rock ?? 0;
   // The picture goes wherever the fighting is, and home again after it.
-  useEffect(() => { session.visit(rock); }, [session, rock]);
-  useEffect(() => () => { session.visit(0); }, [session]);
+  useEffect(() => { session.turnTo(rock); }, [session, rock]);
+  useEffect(() => () => { if (session.colony.owner !== 'us') session.turnTo(0); }, [session]);
   return <div className="slot fleet">{battle === undefined ? <Dock session={session} /> : <BattlePanel session={session} colony={battle} />}</div>;
 }
 
@@ -28,7 +28,7 @@ export const fleetView: View<'board'> = {
   scene: 'board',
   Panel: FleetPanel,
   tap: tapSky,
-  tell({ state }) {
+  hint({ state }) {
     const battle = fighting(state);
     return battle === undefined ? 'Drag a part onto the ship, or tap it.' : battleLine(state, battle);
   },

@@ -98,8 +98,8 @@ function BarragePanel({ session }: { readonly session: Session }): ReactElement 
   const { last } = state.barrage, landed = air === null && last !== null && shown === last.id && session.looks.barrage.from === null ? last : null, aloft = air?.salvo.id;
   if (aloft !== undefined && aloft !== shown) setShown(aloft);
   const rock = air !== null ? (air.climbing ? 0 : air.salvo.rock) : landed !== null ? landed.rock : aiming ? target?.rock ?? 0 : 0;
-  useEffect(() => { session.visit(rock); }, [session, rock]);
-  useEffect(() => () => { session.looks.barrage = { ...session.looks.barrage, ...NO_LINE }; session.visit(0); }, [session]);
+  useEffect(() => { session.turnTo(rock); }, [session, rock]);
+  useEffect(() => () => { session.looks.barrage = { ...session.looks.barrage, ...NO_LINE }; session.turnTo(0); }, [session]);
   const name = state.belt.map.find(({ id }) => id === target?.rock)?.name ?? '';
   return (
     <div className="slot strike">
@@ -125,7 +125,7 @@ export const barrageView: View<'barrage'> = {
   id: 'barrage',
   scene: 'barrage',
   Panel: BarragePanel,
-  tell(session) {
+  hint(session) {
     const { state, colony, looks: { barrage: { from, to } } } = session;
     const stopped = session.speed === 0;
     if (airborne(state) !== null) return stopped ? 'The clock is stopped. Tap Go to let them fly.' : 'Hold on to something.';
@@ -138,8 +138,11 @@ export const barrageView: View<'barrage'> = {
     return distance(from, to) < 110 ? 'A short line. It hits hard.' : 'A long line. It hits wide.';
   },
   drag(session, scene, { from, to, phase }) {
-    if (session.colony.owner === 'us' || phase === 'cancel' || airborne(session.state) !== null) return;
-    session.looks.barrage = { ...session.looks.barrage, from: scene.aim(from), to: scene.aim(to) };
+    if (session.colony.owner === 'us' || airborne(session.state) !== null) return null;
+    // Half a line is no line. The finger never got to say where it ends.
+    const line = phase === 'cancel' ? NO_LINE : { from: scene.aim(from), to: scene.aim(to) };
+    session.looks.barrage = { ...session.looks.barrage, ...line };
     session.changed();
+    return null;
   },
 };

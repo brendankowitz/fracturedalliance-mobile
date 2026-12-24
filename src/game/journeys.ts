@@ -5,9 +5,10 @@
  */
 import type { Point } from './board';
 import { missilesLoad, type MissilesLoad } from './barrage';
-import { freighterLoad, scoutLoad, settlersLoad, type FreighterLoad, type ScoutLoad, type SettlersLoad } from './belt';
+import { scoutLoad, settlersLoad, type ScoutLoad, type SettlersLoad } from './belt';
 import { count, isRecord, one, orNull, shape, type Check } from './check';
 import { fleetLoad, type FleetLoad } from './fleet';
+import { freighterLoad, type FreighterLoad } from './freight';
 import { raidLoad, type RaidLoad } from './raid';
 import { agentLoad, type AgentLoad } from './relations';
 import type { GameState, Side } from './state';
@@ -55,7 +56,8 @@ const outline = shape<Journey>({
 export function journey(value: unknown): boolean { return outline(value) && loads()[(value as Journey).kind]((value as Journey).load); }
 
 export function sendOff(state: GameState, plan: Plan, events: GameEvent[]): Journey {
-  const sent: Journey = { ...plan, id: state.nextId, left: state.tick };
+  // In a wreck field raiders come from anywhere, whoever sends them.
+  const from = plan.kind === 'raid' && state.belt.shape === 'wrecks' ? null : plan.from, sent: Journey = { ...plan, from, id: state.nextId, left: state.tick };
   state.nextId += 1;
   state.belt.journeys.push(sent);
   events.push({ type: 'setOff', journey: sent });
@@ -70,12 +72,15 @@ export function moveJourneys(state: GameState, events: GameEvent[]): void {
   for (const done of journeys) if (done.due <= state.tick) events.push({ type: 'arrived', journey: done });
 }
 
-/** Where ships come from that have no rock on the map. */
-const BEYOND: Point = { x: 50, y: -12 };
+/** Where ships come from that have no rock on the map. In a wreck field that is any side of it. */
+const BEYOND: readonly [Point, ...Point[]] = [{ x: 50, y: -12 }, { x: 112, y: 40 }, { x: -12, y: 70 }, { x: 112, y: 100 }, { x: -12, y: 20 }];
+export function endsOf({ belt: { map, shape: kind } }: GameState, { id, from, to }: Journey): readonly [Point, Point] {
+  const place = (rock: number | null): Point => map.find((other) => other.id === rock) ?? BEYOND[kind === 'wrecks' ? id % BEYOND.length : 0] ?? BEYOND[0];
+  return [place(from), place(to)];
+}
 /** Where on the map it is now. `part` is how far it is to the next tick. */
-export function whereIs(state: GameState, { from, to, left, due }: Journey, part = 0): Point {
-  const place = (id: number | null): Point => state.belt.map.find((rock) => rock.id === id) ?? BEYOND;
-  const a = place(from), b = place(to), gone = Math.min(1, (state.tick + part - left) / Math.max(1, due - left));
+export function whereIs(state: GameState, journey: Journey, part = 0): Point {
+  const { left, due } = journey, [a, b] = endsOf(state, journey), gone = Math.min(1, (state.tick + part - left) / Math.max(1, due - left));
   return { x: a.x + (b.x - a.x) * gone, y: a.y + (b.y - a.y) * gone };
 }
 

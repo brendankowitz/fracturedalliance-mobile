@@ -60,17 +60,17 @@ function pickTruth(seed: number, seen: readonly TruthId[]): TruthId {
   return open[mixSeed(seed, 7) % open.length] ?? 'engineer';
 }
 
-type Charter = Pick<Profile, 'licences' | 'contract' | 'path' | 'attempts' | 'heard' | 'run' | 'truth' | 'captain' | 'blueprints' | 'trust' | 'grudge' | 'flagship' | 'craters'>;
+type Charter = Pick<Profile, 'licences' | 'contract' | 'path' | 'attempts' | 'heard' | 'run' | 'truth' | 'captain' | 'blueprints' | 'trust' | 'grudge' | 'flagship' | 'craters' | 'hints'>;
 const freshCharter = (seed: number, seen: readonly TruthId[]): Charter => ({
   licences: LICENCES, contract: '1', path: [], attempts: 0, heard: [], run: null, truth: pickTruth(seed, seen), captain: null, blueprints: [],
-  trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: PLAIN_FLAGSHIP, craters: [],
+  trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: PLAIN_FLAGSHIP, craters: [], hints: 0,
 });
 export const newProfile = (seed: number): Profile => ({
   version: 2, seed, charter: 1, ...freshCharter(seed, []), flown: false, plates: [], truthsSeen: [], endings: [], unlocks: [], best: {}, quickBest: {},
   settings: { sound: true, leftHanded: false, reducedMotion: false },
 });
 
-const carryOf = ({ trust, grudge, flagship, craters, unlocks }: Profile): Carry => ({ trust, grudge, flagship, craters, unlocks });
+const carryOf = ({ trust, grudge, flagship, craters, unlocks, hints }: Profile): Carry => ({ trust, grudge, flagship, craters, unlocks, hints });
 
 export function deal(profile: Profile): GameState {
   const first = profile.charter === 1 && profile.contract === '1' && profile.attempts === 0;
@@ -166,6 +166,7 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
     flown: typeof flown === 'boolean' ? flown : fresh.flown,
     endings: Array.isArray(data['endings']) ? data['endings'].flatMap((e: unknown) => (isRecord(e) && isTruth(e['truth']) && isEnding(e['ending']) ? [{ truth: e['truth'], ending: e['ending'] }] : [])) : [],
     unlocks: those(data['unlocks'], isText),
+    hints: amount(data, 'hints', 0, 4),
     // Also of contracts that only a later version can play, so that going back to this one loses nothing.
     best: numbers(data['best'], (id) => Object.hasOwn(CONTRACTS, id), 1),
     quickBest: numbers(data['quickBest'], () => true, 0),

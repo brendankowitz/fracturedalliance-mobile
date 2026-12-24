@@ -10,6 +10,8 @@ export function cuesFor(events: readonly GameEvent[]): Cue[] {
     if (event.type === 'fired') return [{ name: event.side === 'us' ? 'gun' : 'zap' } satisfies Cue];
     // Theirs is a warning, and ours is a joy.
     if (event.type === 'launched') return [{ name: event.side === 'us' ? 'launch' : 'siren', pitch: event.side === 'us' ? 0 : -3 } satisfies Cue];
+    // What is on its way to us is heard before it is here. Our own only hum. Missiles and fleets have said so already.
+    if (event.type === 'setOff') { const { kind, side } = event.journey; return kind === 'missiles' || kind === 'fleet' ? [] : side === 'us' ? (kind === 'freighter' ? [] : [{ name: 'dock', pitch: 5 }]) : kind === 'raid' ? [{ name: 'siren' }] : []; }
     return TELLS.flatMap(({ cues }) => cues?.[event.type] ?? []);
   });
 }

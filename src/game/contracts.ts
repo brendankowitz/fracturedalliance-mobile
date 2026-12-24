@@ -63,9 +63,9 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   },
 
   '3a': {
-    name: 'Unclaimed', goal: { kind: 'shipOre', ore: 'nightglass', crates: 20 }, deadline: 130, plate: 3, next: ['4'], ready: false,
+    name: 'Unclaimed', goal: { kind: 'shipOre', ore: 'nightglass', crates: 20 }, deadline: 130, plate: 3, next: ['4'], ready: true,
     views: ['scan', 'rock', 'trade'], buildings: ARMED, raids: [],
-    belt: { rocks: 7, rivals: [{ who: 'hollum', strength: 1 }] },
+    belt: { rocks: 7, rivals: [{ who: 'hollum', strength: 1 }], missing: 'nightglass', seeker: { who: 'hollum', from: 8, settles: 44 } },
   },
 
   '3b': {
@@ -80,13 +80,13 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   },
 
   '5a': {
-    name: 'Dry dock', grant: 700, goal: { kind: 'destroyShip', ship: 'Contempt of Court' }, deadline: 150, plate: 5, next: ['6'], ready: true,
+    name: 'Dry dock', grant: 700, goal: { kind: 'destroyShip', ship: 'Contempt of Court' }, deadline: 150, plate: 5, next: ['6'], ready: false,
     views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: ARMED, raids: [],
     belt: { rocks: 8, rivals: [{ who: 'kryll', strength: 3 }] },
   },
 
   '5b': {
-    name: 'Answering fire', grant: 700, goal: { kind: 'barrage', buildings: 6 }, deadline: 150, plate: 5, next: ['6'], ready: true,
+    name: 'Answering fire', grant: 700, goal: { kind: 'barrage', buildings: 6 }, deadline: 150, plate: 5, next: ['6'], ready: false,
     views: ['scan', 'rock', 'trade', 'comms'], buildings: [...ARMED, 'silo'], raids: [],
     belt: { rocks: 8, rivals: [{ who: 'kryll', strength: 3 }] },
   },

@@ -35,7 +35,7 @@ describe('the map', () => {
   it('has room for a finger between its rocks, every ore on some free rock, and ice on one', () => {
     for (const id of MAPPED) for (let seed = 0; seed < 60; seed += 1) {
       const { belt: { map } } = newGame(id, seed), free = map.filter((rock) => rock.owner === null);
-      expect(map).toHaveLength(CONTRACTS[id].belt?.rocks ?? 0);
+      expect(map.filter((rock) => rock.look !== 'map-wreck')).toHaveLength(CONTRACTS[id].belt?.rocks ?? 0);
       expect(map[0]).toMatchObject({ id: 0, name: 'Anvil', owner: 'us' });
       expect(new Set(map.map((rock) => rock.name)).size).toBe(map.length);
       for (const a of map) {
@@ -70,7 +70,7 @@ describe('the map', () => {
 describe('journeys', () => {
   it('cross the map in a straight line, and arrive once, on their day', () => {
     const state = newGame('3a', 8), events: GameEvent[] = [], to = 2;
-    const sent = sendOff(state, { kind: 'settlers', side: 'us', from: 0, to, due: 3 * DAY, load: { people: 4 } }, events);
+    const sent = sendOff(state, { kind: 'settlers', side: 'us', from: 0, to, due: 3 * DAY, load: { people: 4, kit: true, struck: false } }, events);
     expect(events).toEqual([{ type: 'setOff', journey: sent }]);
     expect(whereIs(state, sent)).toMatchObject({ x: beltRock(state, 0)?.x, y: beltRock(state, 0)?.y });
     expect(run(state, 3 * DAY - 1).filter((event) => event.type === 'arrived')).toEqual([]);

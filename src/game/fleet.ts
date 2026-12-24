@@ -5,6 +5,7 @@ import { DAY } from './content';
 import { daysTo } from './belt';
 import { CRAFT_HULLS, CRAFTS, cruise, fitted, HULL_NAMES, HULLS, hullOf, newShip, newWarship, PART_NAMES, PARTS, racksOf, type CraftHull, type Hull, type Part } from './hulls';
 import { sendOff } from './journeys';
+import { isWar } from './raid';
 import { provoke } from './relations';
 import { garrison } from './rival';
 import { colonyAt, underAttack, type Colony, type GameState, type Ship } from './state';
@@ -95,6 +96,15 @@ export function fitCost(craft: Craft, parts: readonly Part[]): number {
 }
 export const mendCost = (craft: Craft): number => Math.ceil(((1 - craft.whole) * (CRAFTS[craft.hull].cost * 0.4 + 40)) / 10) * 10;
 
+/** Late Fee, where there is a war for it to fly in. Elsewhere it only scouts. */
+export const lateFeeOf = (state: GameState): Craft | undefined => state.fleet.ships.find(isFlagship);
+/** Why it cannot go scouting from a rock, in words for the player. Null when it can. */
+export function lateFeeStays(state: GameState, from: number): string | null {
+  const own = lateFeeOf(state);
+  if (own === undefined) return null;
+  return !isReady(state, own) ? 'Late Fee is not ready yet' : own.at === null || flying(state, own.id) ? 'Late Fee is with the fleet' : own.at !== from ? 'Late Fee is on another rock' : null;
+}
+
 /** Who goes when the fleet is sent from a rock. */
 export const sailors = (state: GameState, from: number): Craft[] => craftAt(state, from).filter((craft) => isReady(state, craft) && !craft.stays);
 /** Days for a fleet to get there, at the pace of its slowest ship. */
@@ -112,17 +122,21 @@ function newCraft(state: GameState, name: string, hull: CraftHull, parts: readon
 }
 const spareName = (state: GameState): string => NAMES.find((name) => !state.fleet.ships.some((craft) => craft.name === name)) ?? 'Cold Call';
 
-/** Everyone at a rock of ours takes off to defend it, but for those who have already flown in this raid. Without a map there is only Late Fee, and whatever a call has brought. */
+/** Everyone at a rock of ours takes off to defend it, but for those who have already flown in this raid. Where there is no yard, whoever is still whole enough to fly comes back as new. */
 export function scramble(state: GameState, colony: Colony, who: readonly Craft[] = craftAt(state, colony.rock)): void {
-  const crafts = who.filter((craft) => isReady(state, craft) && !craft.flown);
-  if (state.belt.map.length === 0) {
+  if (!isWar(state)) {
     // Late Fee turns back if it was on its way home from the raid before.
     const here = colony.ships.find((ship) => ship.flagship);
     if (here !== undefined) here.mode = 'attack';
     else colony.ships.push({ ...newShip(state, 'us', state.fleet.flagship.hull, { x: -330, y: 170, heading: -0.5 }), flagship: true });
-    crafts.forEach(({ hull }, n) => { colony.ships.push(newShip(state, 'us', hull, { x: -330 - n * 40, y: 120 - n * 40, heading: -0.5 })); });
+    who.forEach(({ id, hull }, n) => {
+      const ship = colony.ships.find((other) => other.id === id);
+      if (ship !== undefined) ship.mode = 'attack';
+      else colony.ships.push({ ...newShip(state, 'us', hull, { x: -330 - (n + 1) * 40, y: 120 - n * 40, heading: -0.5 }), id });
+    });
     return;
   }
+  const crafts = who.filter((craft) => isReady(state, craft) && !craft.flown);
   // Whoever is still on the way home from the raid before turns round.
   const aloft = (craft: Craft): Ship | undefined => colony.ships.find((ship) => ship.id === craft.id);
   for (const craft of crafts) {
@@ -246,12 +260,21 @@ function takeStock(state: GameState, events: GameEvent[]): void {
   }
 }
 
-/** Ships over a rock of somebody else's with nothing left to do there fly home. */
+/** Ships are back at a rock of ours, and take off again at once if it is being raided. */
+function land(state: GameState, rock: number, crafts: readonly Craft[]): void {
+  const colony = colonyAt(state, rock);
+  for (const own of crafts) own.at = rock;
+  if (colony !== undefined && underAttack(colony)) scramble(state, colony, crafts);
+}
+
+/** Ships over a rock of somebody else's with nothing left to do there fly home, and so do those whose rock we have lost. */
 function comeHome(state: GameState, events: GameEvent[]): void {
   for (const { rock, owner, ships } of state.rocks) {
     const here = owner === 'us' || ships.some((ship) => ship.side === 'us') ? [] : craftAt(state, rock);
     if (here.length > 0) depart(state, here, rock, 0, events);
   }
+  const lost = state.fleet.ships.find(({ at }) => at !== null && colonyAt(state, at) === undefined)?.at ?? null;
+  if (lost !== null) depart(state, craftAt(state, lost), lost, 0, events);
 }
 
 const craft = shape<Craft>({
@@ -269,7 +292,7 @@ export const fleet: System = {
   },
   start(state) {
     state.fleet = { flagship: PLAIN_FLAGSHIP, ships: [], sunk: [], contempt: newContempt(state), away: null };
-    if (state.belt.map.length > 0) newCraft(state, FLAGSHIP, PLAIN_FLAGSHIP.hull, ['gun'], 0);
+    if (isWar(state)) newCraft(state, FLAGSHIP, PLAIN_FLAGSHIP.hull, ['gun'], 0);
   },
   carryIn(state, { flagship }) {
     state.fleet.flagship = flagship;
@@ -284,18 +307,23 @@ export const fleet: System = {
       if (own.flown && (here === undefined || !underAttack(here))) own.flown = false;
       if (own.ready === state.tick) events.push({ type: 'shipBuilt', ship: own.id });
     }
-    const [anvil] = state.rocks, raided = state.belt.map.length > 0 && underAttack(anvil);
+    const [anvil] = state.rocks, raided = isWar(state) && underAttack(anvil);
     const { away } = state.fleet;
     if (raided && away?.back !== null) state.fleet.away = { from: Math.max(state.tick + 1, away?.back ?? 0), back: null };
     if (!raided && away?.back === null) state.fleet.away = { ...away, back: Math.max(state.tick, away.from) + RETURNS };
     // Whoever is ready while a raid is overhead takes off at once.
     if (raided) scramble(state, anvil, state.fleet.ships.filter(({ ready, at }) => ready === state.tick && at === 0));
+    const late = lateFeeOf(state);
     for (const event of [...events]) {
-      if (event.type !== 'arrived' || event.journey.kind !== 'fleet') continue;
+      if (event.type !== 'arrived' || event.journey.side !== 'us') continue;
+      // Late Fee is back from scouting, and may land in the middle of a raid.
+      if (event.journey.kind === 'scout' && late !== undefined && colonyAt(state, event.journey.to)?.owner === 'us') land(state, event.journey.to, [late]);
+      if (event.journey.kind !== 'fleet') continue;
       const { to, load } = event.journey, colony = colonyAt(state, to), here = state.fleet.ships.filter(({ id }) => load.ships.includes(id));
       if (colony === undefined || here.length === 0) continue;
+      if (colony.owner === 'us') { events.push({ type: 'fleetHome', rock: to }); land(state, to, here); continue; }
       for (const own of here) own.at = to;
-      if (colony.owner === 'us') { events.push({ type: 'fleetHome', rock: to }); if (colony === anvil && raided) scramble(state, anvil, here); } else assault(state, colony, here, events);
+      assault(state, colony, here, events);
     }
     comeHome(state, events);
     planContempt(state, events);

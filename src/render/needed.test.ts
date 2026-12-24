@@ -18,7 +18,7 @@ it('asks for a hull as soon as it is on order, and for the gunship long before i
   apply(state, { type: 'buildShip', rock: 0, hull: 'bastion', parts: [] });
   expect(asked(state)).toContain('bastion');
 });
-it('asks for every warhead where there are silos, and for nothing where there is no war', () => {
+it('asks for every warhead where there are silos, and for little where there is no war', () => {
   expect(asked(newGame('5b', 4))).toEqual(expect.arrayContaining(['blast', 'scatter', 'burner', 'breaker', 'decoy', 'fire']));
-  expect(asked(newGame('2', 4))).toEqual([]);
+  expect(asked(newGame('2', 4)).sort()).toEqual(['blast', 'hauler', 'raider', 'scout']);
 });

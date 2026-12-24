@@ -38,11 +38,10 @@
 .pips { display: flex; align-items: center; gap: 5px; } .pips i { display: flex; gap: 2px; } .pips b { width: 8px; height: 11px; border-radius: 2px; background: #24345c; } .pips b.lit { background: #6ff0b0; }
 .held { position: absolute; width: 74px; height: 74px; margin: -62px 0 0 -37px; object-fit: contain; pointer-events: none; filter: drop-shadow(0 12px 10px rgba(0, 0, 0, .7)); z-index: 3; }
 .fleet { display: flex; flex-direction: column; gap: 8px; }
-.parts, .orders { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 0 2px; }
+.parts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 0 2px; }
 .fa .card.part { width: auto; height: 68px; min-width: 0; font-size: 12px; padding: 0 1px 3px; touch-action: none; line-height: 1.05; }
 .fa .part img { width: 40px; height: 34px; margin: 0; object-fit: contain; pointer-events: none; }
 .fleet .actions { gap: 8px; align-items: center; } .fleet .actions .go { min-height: 48px; }
-.orders { grid-template-columns: 1fr; gap: 9px; height: 124px; align-content: center; } .orders:has(:nth-child(3)) { grid-template-columns: 1fr 1fr; } .orders .dim { grid-column: 1 / -1; }
 .battle { display: flex; flex-direction: column; gap: 9px; height: 124px; }
 .sides { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: center; padding: 6px 11px; text-shadow: none; }
 .side { min-width: 0; } .side b { display: block; font-size: 14px; white-space: nowrap; margin-bottom: 4px; }

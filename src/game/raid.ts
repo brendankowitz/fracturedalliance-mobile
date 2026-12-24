@@ -138,8 +138,8 @@ function setOff(state: GameState, events: GameEvent[]): void {
 /** What a turret does to the gunship, as a share. Its belly is all plate, so it takes ships to finish it. */
 const BELLY = 0.3;
 
-/** Contracts without a map were released first, and their raiders take no notice of our ships. */
-export const isWar = (state: GameState): boolean => state.belt.map.length > 0;
+/** Whether there is a dock or a silo to fight with. The other contracts were released first, and their raiders take no notice of our ships. */
+export function isWar(state: GameState): boolean { const { views, buildings } = contractOf(state); return views.includes('fleet') || buildings.includes('silo'); }
 
 /** Brings ships in over a rock to attack it. */
 export function launch(state: GameState, colony: Colony, { who, ships, volleys, hull = 'raider' }: { readonly who: Side; readonly ships: number; readonly volleys: number; readonly hull?: Hull }, events: GameEvent[]): void {
