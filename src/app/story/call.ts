@@ -1,9 +1,10 @@
 /** A call as the game rings it: the words from src/story, with when it comes and what each reply does. */
 import { allSeen } from '@game/belt';
+import type { ContractId } from '@game/contracts';
 import { hasBerth } from '@game/fleet';
 import type { GameState } from '@game/state';
 import type { Command } from '@game/systems';
-import type { Call as Written, Deed, Effect, Speaker } from '../../story/types';
+import type { Call as Written, Deed, Effect, Speaker, TruthId } from '../../story/types';
 
 export interface Reply {
   readonly text: string;
@@ -13,21 +14,35 @@ export interface Reply {
   readonly cost?: readonly Effect[];
   /** What it sets in motion, once it is paid for. */
   readonly then: readonly Command[];
+  /** What they say to that, at once. */
+  readonly after?: Call;
 }
 export interface Call {
   readonly id: string;
   readonly who: Speaker;
   readonly lines: readonly string[];
   readonly replies: readonly Reply[];
-  /** The rock that pays and is paid. */
+  /** One that waits under Comms, and can be put off. The others ring until they are answered. */
+  readonly waits?: boolean;
+  /** By when it must be answered, in words. */
+  readonly until?: string;
+  /** Something about whoever is calling is slightly wrong. */
+  readonly odd?: boolean;
+  /** The rock that pays and is paid. Anvil when it is not given. */
   readonly rock?: number;
   /** A picture instead of the caller, for something found. */
   readonly scene?: { readonly art: string; readonly title: string; readonly where: string };
 }
 
+/** What the story so far has to do with who calls. */
+export interface Charter { readonly truth: TruthId | null; readonly path: readonly ContractId[] }
+/** For a contract that stands by itself. */
+export const NO_CHARTER: Charter = { truth: null, path: [] };
+export type When = (state: GameState, charter: Charter) => boolean;
+
 /** What one contract adds to its calls in src/story/contracts.ts. A call that is not in `when` never comes. */
 export interface ContractCalls {
-  readonly when: Readonly<Record<string, (state: GameState) => boolean>>;
+  readonly when: Readonly<Record<string, When>>;
   readonly deeds?: Readonly<Partial<Record<Deed, readonly Command[]>>>;
 }
 

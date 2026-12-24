@@ -87,7 +87,7 @@ describe('a profile', () => {
     // Without these there is no telling which thing it was, or where.
     const itself = ['id', 'kind', 'cell', 'side', 'target', 'x', 'y', 'from', 'to', 'rock', 'owner', 'buildings', 'site'];
     const levels: [string, (copy: GameState) => object | undefined][] = [
-      ['run', (s) => s], ['rules', (s) => s.rules], ['belt', (s) => s.belt], ['relations.trust', (s) => s.relations.trust], ['fleet.flagship', (s) => s.fleet.flagship], ['loan', (s) => s.loan], ['prices.ember', (s) => s.prices.ember],
+      ['run', (s) => s], ['rules', (s) => s.rules], ['belt', (s) => s.belt], ['relations.trust', (s) => s.relations.trust], ['relations.demands', (s) => s.relations.demands], ['fleet.flagship', (s) => s.fleet.flagship], ['loan', (s) => s.loan], ['prices.ember', (s) => s.prices.ember],
       ['colony', (s) => s.rocks[0]], ['tanks', (s) => s.rocks[0].tanks], ['building', (s) => s.rocks[0].buildings[1]], ['ship', (s) => s.rocks[0].ships[0]], ['shot', (s) => s.rocks[0].shots[0]], ['missile', (s) => s.rocks[0].missiles[0]],
     ];
     for (const [name, find] of levels) for (const key of Object.keys(find(run) ?? {}).filter((k) => !itself.includes(k) && !(name === 'run' && ['contract', 'seed', 'rocks', 'nextId', 'raid'].includes(k)))) {
@@ -164,9 +164,11 @@ it('flies Anvil to every new place, and leaves it there after a loss', () => {
   expect(afterLoss(there).flown).toBe(true);
   expect(newCharter(there, 7).flown).toBe(false);
   // Where the charts end, the same rock is played again, and it is there already.
-  expect(afterWin({ ...there, contract: '3a', path: ['1', '2'] }, '3a', 80)).toMatchObject({ contract: '3a', flown: true });
+  expect(afterWin({ ...there, contract: '4', path: ['1', '2', '3a'] }, '4', 80)).toMatchObject({ contract: '4', flown: true });
   // Won when the charts still ended there: the next place is new. One that was already flown to is not.
-  expect(parseProfile(JSON.stringify({ ...there, contract: '2', path: ['1', '2'] }))).toMatchObject({ contract: '3a', flown: false });
+  expect(parseProfile(JSON.stringify({ ...there, contract: '3a', path: ['1', '2', '3a'] }))).toMatchObject({ contract: '4', flown: false });
+  const choosing = parseProfile(JSON.stringify({ ...there, contract: '2', path: ['1', '2'] }));
+  expect(choosing === null ? null : choose(choosing, '3b')).toMatchObject({ contract: '3b', flown: false });
   expect(parseProfile(JSON.stringify({ ...there, contract: '2', path: ['1'] }))).toMatchObject({ contract: '2', flown: true });
 });
 
@@ -240,4 +242,21 @@ it('keeps a second rock, its freighter and what is on the map in a save', () => 
   state.finds.coming = [{ id: 'ferry-window', rock: 2, due: 90_000 }];
   expect(state.rocks.filter(({ owner }) => owner === 'us')).toHaveLength(2);
   expect(readRun(JSON.parse(JSON.stringify(state)))).toEqual(state);
+});
+
+it('promises a second rock and a freighter for contract 4 to whoever has had neither, and keeps the promise in a save', () => {
+  const on = (path: readonly contracts.ContractId[]): Profile => ({ ...newProfile(5), contract: '4', path });
+  expect(deal(on(['1', '2', '3a'])).belt.lends).toBeNull();
+  const profile = on(['1', '2', '3b']), run = deal(profile);
+  expect(run.belt.lends).toBe(61 * DAY);
+  expect(parseProfile(JSON.stringify({ ...profile, run }))?.run?.belt.lends).toBe(61 * DAY);
+  Reflect.deleteProperty(run.belt, 'lends');
+  expect(parseProfile(JSON.stringify({ ...profile, run }))?.run?.belt.lends).toBeNull();
+});
+
+it('starts contract 4 with little trust from Vex, however well the last one went, and with whatever the others think of us', () => {
+  const profile: Profile = { ...newProfile(5), contract: '4', path: ['1', '2', '3b'], blueprints: ['friends'], friend: 'grund', trust: { kryll: 5, hollum: 5, grund: 1 } };
+  expect(deal(profile).relations.trust).toEqual({ kryll: 2, hollum: 5, grund: 3 });
+  expect(deal({ ...profile, captain: 'smuggler', trust: null, blueprints: [], friend: null }).relations.trust).toEqual({ kryll: 0, hollum: 2, grund: 2 });
+  expect(deal({ ...profile, contract: '3b', path: ['1', '2'] }).relations.trust.kryll).toBe(5);
 });

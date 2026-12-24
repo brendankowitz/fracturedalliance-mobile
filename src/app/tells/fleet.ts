@@ -1,6 +1,6 @@
 import { FLAGSHIP } from '@game/fleet';
 import { CONTEMPT } from '@game/contempt';
-import type { Colony, GameState } from '@game/state';
+import { colonyAt, type Colony, type GameState } from '@game/state';
 import { nameOf } from './belt';
 import type { Tells } from './tells';
 
@@ -20,7 +20,7 @@ export const fleetTells: Tells = {
     shipBuilt: (event, state) => `${state.fleet.ships.find(({ id }) => id === event.ship)?.name ?? 'A new ship'} is ready to fly.`,
     shipLost: (event) => (event.name === FLAGSHIP ? 'Late Fee is gone. Helion will send another, with a bill.' : `We lost ${event.name}.`),
     fleetSent: () => 'The fleet is on its way.', fleetHome: () => 'The fleet is home.', withdrawn: () => 'Everyone is coming home.',
-    fleetTurned: ({ rock }, state) => `Nobody is left on ${nameOf(state, rock)}. The fleet is coming home.`,
+    fleetTurned: ({ rock }, state) => (colonyAt(state, rock) === undefined ? `Nobody is left on ${nameOf(state, rock)}. The fleet is coming home.` : 'The gunship is out, and there is a truce. The fleet is coming home.'),
     dented: (_, state) => (state.fleet.contempt?.act === 2 ? 'It runs home for thicker plates. Next time only ships with twin guns will hurt it.' : 'It is hurt, and running for home!'),
   },
   cues: {

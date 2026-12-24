@@ -4,7 +4,7 @@ import { FLAT, type Point } from '@game/board';
 import { BROADSIDE, markOf } from '@game/contempt';
 import { cruise, fitted, lookOf, WAR } from '@game/hulls';
 import { ALTITUDE } from '@game/raid';
-import type { Colony, GameState, Ship } from '@game/state';
+import type { Colony, GameState, Rival, Ship } from '@game/state';
 import type { Art } from './art';
 import type { Effects } from './Effects';
 import type { Lights } from './Lights';
@@ -29,8 +29,8 @@ export class Ships {
 
   constructor(art: Art, effects: Effects) { this.#art = art; this.#effects = effects; }
 
-  #raise(ship: Ship): Shown {
-    const look = lookOf(ship), turned = new Turned(this.#art, look, WAR[look].scale), size = WAR[look].size;
+  #raise(ship: Ship, helper: Rival | null): Shown {
+    const look = lookOf(ship, helper), turned = new Turned(this.#art, look, WAR[look].scale), size = WAR[look].size;
     const bubble = new Sprite(this.#art.bubble), back = new Sprite(Texture.WHITE), bar = new Sprite(Texture.WHITE);
     bubble.anchor.set(0.5);
     bubble.blendMode = 'add';
@@ -74,14 +74,14 @@ export class Ships {
     }
     for (const ship of colony.ships) {
       let shown = this.#shown.get(ship.id);
-      if (shown === undefined) { shown = this.#raise(ship); this.#shown.set(ship.id, shown); }
+      if (shown === undefined) { shown = this.#raise(ship, state.relations.helper); this.#shown.set(ship.id, shown); }
       this.#pose(state, colony, ship, shown, part, dt, below, above);
     }
     this.#fall(dt, above);
   }
 
   #pose(state: GameState, colony: Colony, ship: Ship, shown: Shown, part: number, dt: number, below: Lights, above: Lights): void {
-    const { turned, trail } = shown, step = (ship.speed / 30) * part, heading = ship.heading + ship.spin * part, look = lookOf(ship), { size } = WAR[look];
+    const { turned, trail } = shown, step = (ship.speed / 30) * part, heading = ship.heading + ship.spin * part, look = lookOf(ship, state.relations.helper), { size } = WAR[look];
     const x = ship.x + Math.cos(heading) * step, ground = (ship.y + Math.sin(heading) * step) * FLAT, y = ground - ALTITUDE, enemy = ship.side !== 'us';
     turned.pose(x, y, heading);
     shown.vx = Math.cos(heading) * ship.speed;

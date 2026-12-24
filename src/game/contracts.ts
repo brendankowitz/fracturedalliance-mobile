@@ -1,6 +1,8 @@
 /** The nine contracts as data. What people say in them is in src/story, and when they say it in src/app/story. */
 import type { BeltPlan } from './belt';
 import type { Kind, Ore } from './content';
+import type { OrderPlan } from './orders';
+import type { Rival } from './state';
 
 export type ContractId = '1' | '2' | '3a' | '3b' | '4' | '5a' | '5b' | '6' | '7';
 /** The five buttons under the thumb. */
@@ -39,6 +41,16 @@ export interface ContractDef {
   readonly flyby?: number;
   /** Its map. Without one there is no belt to see. */
   readonly belt?: BeltPlan;
+  /** Special orders, in the order they arrive. */
+  readonly orders?: readonly OrderPlan[];
+  /** Who makes demands, from which day, and how many days apart. What they ask is in src/story/people.ts. However well we parted, they start with `mostTrust` at most. */
+  readonly demands?: { readonly who: Rival; readonly first: number; readonly every: number; readonly mostTrust: number };
+  /** Whether rivals at peace with us offer standing deals. */
+  readonly deals?: boolean;
+  /** Whether an agent can be hired. Where they can, nobody sees a rival's rock before one has been there. */
+  readonly agents?: boolean;
+  /** The day head office lends a second rock and a freighter to whoever has never had them. */
+  readonly lends?: number;
   /** The piece of the recorder that winning it turns up. */
   readonly plate: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   /** What can be played after it. Two means a choice. */
@@ -71,25 +83,41 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   },
 
   '3b': {
-    name: 'The long haul', goal: { kind: 'orders', orders: 3 }, deadline: 130, plate: 3, next: ['4'], ready: false,
+    name: 'The long haul', goal: { kind: 'orders', orders: 3 }, deadline: 130, plate: 3, next: ['4'], ready: true,
     views: ['rock', 'trade', 'comms'], buildings: ARMED, raids: [],
+    // Two rounds of all three buyers, each after the ore they like best. Nobody can fill every one, so somebody is always
+    // let down. The first is there from the start, because it decides what to dig.
+    orders: [
+      { day: 1, who: 'kryll', ore: 'greyline', crates: 20, days: 40 },
+      { day: 12, who: 'hollum', ore: 'ember', crates: 24, days: 46 },
+      { day: 20, who: 'grund', ore: 'verdite', crates: 24, days: 54 },
+      { day: 62, who: 'kryll', ore: 'greyline', crates: 100, days: 58 },
+      { day: 66, who: 'hollum', ore: 'ember', crates: 100, days: 58 },
+      { day: 70, who: 'grund', ore: 'verdite', crates: 100, days: 58 },
+    ],
   },
 
   '4': {
-    name: 'The Magistrate', goal: { kind: 'ship', crates: 250 }, deadline: 140, plate: 4, next: ['5a', '5b'], ready: false,
+    name: 'The Magistrate', goal: { kind: 'ship', crates: 320 }, deadline: 140, plate: 4, next: ['5a', '5b'], ready: true,
     views: ['scan', 'rock', 'trade', 'comms'], buildings: ARMED, raids: [],
+    demands: { who: 'kryll', first: 10, every: 12, mostTrust: 2 }, deals: true, agents: true, lends: 62,
+    orders: [
+      { day: 26, who: 'hollum', ore: 'ember', crates: 14, days: 30 },
+      { day: 58, who: 'grund', ore: 'verdite', crates: 16, days: 34 },
+      { day: 94, who: 'hollum', ore: 'ember', crates: 20, days: 32 },
+    ],
     belt: { rocks: 7, rivals: [{ who: 'kryll', strength: 2 }] },
   },
 
   '5a': {
-    name: 'Dry dock', grant: 700, goal: { kind: 'destroyShip', ship: 'Contempt of Court' }, deadline: 150, plate: 5, next: ['6'], ready: false,
-    views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: ARMED, raids: [],
+    name: 'Dry dock', grant: 700, goal: { kind: 'destroyShip', ship: 'Contempt of Court' }, deadline: 150, plate: 5, next: ['6'], ready: true,
+    views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: ARMED, raids: [], agents: true,
     belt: { rocks: 8, rivals: [{ who: 'kryll', strength: 3 }] },
   },
 
   '5b': {
-    name: 'Answering fire', grant: 700, goal: { kind: 'barrage', buildings: 6 }, deadline: 150, plate: 5, next: ['6'], ready: false,
-    views: ['scan', 'rock', 'trade', 'comms'], buildings: [...ARMED, 'silo'], raids: [],
+    name: 'Answering fire', grant: 700, goal: { kind: 'barrage', buildings: 6 }, deadline: 150, plate: 5, next: ['6'], ready: true,
+    views: ['scan', 'rock', 'trade', 'comms'], buildings: [...ARMED, 'silo'], raids: [], agents: true,
     belt: { rocks: 8, rivals: [{ who: 'kryll', strength: 3 }] },
   },
 

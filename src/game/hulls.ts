@@ -1,7 +1,7 @@
 /** Every hull there is, ours and theirs, and what can be bolted onto one. The numbers here are balance, and nothing else repeats one. */
 import type { Point } from './board';
 import { TICKS_PER_SECOND } from './content';
-import type { GameState, Ship, Side } from './state';
+import type { GameState, Rival, Ship, Side } from './state';
 
 const PER_TICK = 1 / TICKS_PER_SECOND;
 
@@ -35,7 +35,8 @@ export const HULL_NAMES = Object.keys(HULLS) as readonly Hull[];
 /** What a ship looks like. A raider's look says who sent it. */
 export type Look = Exclude<Hull, 'raider'> | 'raider' | 'odo' | 'grund' | 'helion';
 const RAIDERS: Readonly<Record<Side, Look>> = { us: 'raider', kryll: 'raider', hollum: 'odo', grund: 'grund', helion: 'helion' };
-export const lookOf = ({ hull, side }: Pick<Ship, 'hull' | 'side'>): Look => (hull === 'raider' ? RAIDERS[side] : hull);
+/** Whoever has sent ships to help us flies them on our side, in their own colours. */
+export const lookOf = ({ hull, side }: Pick<Ship, 'hull' | 'side'>, helper: Rival | null = null): Look => (hull === 'raider' ? RAIDERS[side === 'us' ? helper ?? side : side] : hull);
 
 export interface WarStats extends HullStats {
   /** How close it comes before it turns away. */

@@ -23,6 +23,8 @@ export interface View<Name extends SceneName = SceneName> {
   readonly id: ViewId;
   /** Its button, if it has one. */
   readonly button?: { readonly name: string; readonly icon: IconName };
+  /** Whether something there waits for the player. Its button then glows. */
+  readonly rings?: (session: Session) => boolean;
   readonly scene: Name;
   /** Whether its panel may cover more of the scene than the usual one. */
   readonly tall?: boolean;
@@ -30,7 +32,7 @@ export interface View<Name extends SceneName = SceneName> {
   /** Buttons that lie over the picture itself. */
   readonly Over?: (props: { readonly session: Session }) => ReactElement | null;
   /** Whether its button should ask to be pressed. */
-  wants?(state: GameState): boolean;
+  readonly wants?: (state: GameState) => boolean;
   /** Points are in pixels of the canvas. Returns the sound it makes. */
   tap?(session: Session, scene: Scenes[Name], at: Point): CueName | null;
   /** What lies under a finger that goes down, for a drag that starts from something. Asked once. */

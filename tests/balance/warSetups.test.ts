@@ -5,7 +5,7 @@ import { newGame } from '@game/newGame';
 import { PLAIN, type Setup } from '@game/rules';
 import type { GameState } from '@game/state';
 import { admiral, COLONY, SILOS, strategist, type Order } from './captain';
-import { play } from './player';
+import { besides, play } from './player';
 
 const SEEDS = [1, 2, 3, 4, 5, 6];
 const RACKED: Order = ['fighter', ['gun', 'rack']], SHIELDED: Order = ['fighter', ['gun', 'shield']];
@@ -24,6 +24,6 @@ const WARS: readonly (readonly [string, ContractId, Partial<Setup>, () => (state
   ['5b with hungry guns', '5b', { blueprints: ['hungry'] }, strategist],
 ];
 it.each(WARS)('is no trap: %s', (_, contract, setup, how) => {
-  const won = SEEDS.filter((seed) => play(newGame(contract, seed, { ...PLAIN, ...setup }), contract === '5a' ? COLONY : SILOS, 0.5, true, Infinity, how(), true).state.result === 'won');
+  const won = SEEDS.filter((seed) => play(newGame(contract, seed, { ...PLAIN, ...setup }), contract === '5a' ? COLONY : SILOS, 0.5, true, Infinity, besides(how(), true)).state.result === 'won');
   expect(won.length).toBeGreaterThanOrEqual(4);
 }, 90_000);

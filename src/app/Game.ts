@@ -26,7 +26,7 @@ import type { Drag, ViewId } from './views/view';
 export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'lost' | 'over' | 'choice' | 'end'
   | 'captain' | 'blueprint' | 'belt' | 'beltOver' | 'archive' | 'settings';
 /** What the last contract came to, for the screens after it. */
-export interface Outcome { readonly contract: ContractId; readonly day: number; readonly goal: Progress; readonly reason: 'late' | 'command' }
+export interface Outcome { readonly contract: ContractId; readonly day: number; readonly goal: Progress; readonly reason: 'late' | 'command' | 'gaveUp' }
 
 /** What a round of the open belt came to. */
 export interface BeltOutcome { readonly state: GameState; readonly best: number;
@@ -206,7 +206,7 @@ export class Game {
   landed(): void { this.profile = { ...this.profile, flown: true }; this.#begin(deal(this.profile), false); }
 
   #begin(state: GameState, paused: boolean): void {
-    const session = new Session(state, this.profile.heard, paused, this.profile.truth);
+    const session = new Session(state, this.profile.heard, paused, this.profile);
     this.#demo = null;
     this.session = session;
     this.#ending = 0;
@@ -252,7 +252,7 @@ export class Game {
     }
   }
 
-  #settle(state: GameState): void {
+  #settle(state: GameState, gaveUp = false): void {
     if (state.mode === 'quick') {
       const { quickBest, quickDay } = this.profile;
       this.belt = { state, best: quickBest[state.quick.shape] ?? 0, day: quickDay !== null && state.seed === beltOfDay(quickDay.day) ? quickDay.day : null };
@@ -261,7 +261,7 @@ export class Game {
       return;
     }
     this.profile = { ...this.profile, heard: this.session?.heard ?? [] };
-    this.outcome = { contract: state.contract, day: dayOf(state), goal: goalOf(state), reason: state.rocks[0].buildings.some((b) => b.kind === 'command') ? 'late' : 'command' };
+    this.outcome = { contract: state.contract, day: dayOf(state), goal: goalOf(state), reason: gaveUp ? 'gaveUp' : state.rocks[0].buildings.some((b) => b.kind === 'command') ? 'late' : 'command' };
     this.profile = settle(this.profile, state);
     this.#save();
   }
@@ -272,7 +272,7 @@ export class Game {
     const state = this.session?.state;
     if (state === undefined || state.result !== null) return;
     state.result = 'lost';
-    this.#settle(state);
+    this.#settle(state, true);
     this.#finish(state);
   }
 

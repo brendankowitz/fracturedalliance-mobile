@@ -5,8 +5,7 @@ import { colonyAt, type Colony, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import type { Command, GameEvent } from '@game/systems';
 import type { Looks } from '@render/Stage';
-import type { TruthId } from '../story/types';
-import { nextCall, useless, type Call, type Reply } from './story';
+import { greeted, NO_CHARTER, nextCall, useless, type Call, type Charter, type Reply } from './story';
 import { TELLS } from './tells';
 import type { ViewId } from './views/view';
 
@@ -29,16 +28,16 @@ export class Session {
   note = '';
   version = 0;
   menu = false;
-  readonly #truth: TruthId;
+  readonly #charter: Charter;
   #noteFor = 0;
   #owed = 0;
   #sinceDraw = 0;
   readonly #watchers = new Set<() => void>();
   readonly #listeners = new Set<Listener>();
 
-  constructor(state: GameState, heard: readonly string[], paused: boolean, truth: TruthId = 'clerk') {
+  constructor(state: GameState, heard: readonly string[], paused: boolean, charter: Charter = NO_CHARTER) {
     this.state = state;
-    this.#truth = truth;
+    this.#charter = charter;
     this.heard = heard;
     if (paused) this.speed = 0;
     this.#ring();
@@ -50,6 +49,8 @@ export class Session {
   get colony(): Colony { return colonyAt(this.state, this.rock) ?? this.state.rocks[0]; }
   /** The rock of ours that the panels are about, also while the player looks at somebody else's. */
   get home(): Colony { return this.colony.owner === 'us' ? this.colony : this.state.rocks[0]; }
+  /** Something lies over the game, so whatever was being held is let go of. */
+  get covered(): boolean { return this.call !== null || this.menu || this.choosing; }
   say(note: string): void { this.note = note; this.#noteFor = NOTE_SECONDS; }
   hush(): void { this.note = ''; this.#noteFor = 0; }
 
@@ -84,18 +85,23 @@ export class Session {
 
   #ring(): void {
     if (this.call !== null || this.state.result !== null) return;
-    this.call = nextCall(this.state, this.heard, this.#truth);
+    this.call = nextCall(this.state, this.heard, this.#charter);
     if (this.call !== null) this.changed();
   }
+  /** Opens a call that waits under Comms. */
+  take(call: Call): void { this.call = greeted(this.state, this.heard, call); this.changed(); }
+  /** Closes it unanswered. It goes on waiting. */
+  putOff(): void { if (this.call?.waits !== true) return; this.call = null; this.#ring(); this.changed(); }
   /** Whether it can be paid for, and brings what it says. */
   canGive(reply: Reply): boolean {
     return useless(this.state, reply) === null && (reply.cost ?? []).every((effect) => affords(this.state, colonyAt(this.state, this.call?.rock ?? 0) ?? this.state.rocks[0], effect));
   }
   answer(reply = this.call?.replies[0]): void {
     if (this.call === null || reply === undefined || !this.canGive(reply)) return;
-    const { id, rock = 0 } = this.call;
-    this.heard = [...this.heard, id];
-    this.call = null;
+    const { id, rock = 0, waits = false } = this.call;
+    // One that waits leaves the state when it is answered, and may come again.
+    if (!waits) this.heard = [...this.heard, id];
+    this.call = reply.after ?? null;
     for (const effect of reply.cost ?? []) this.send({ type: 'effect', rock, effect });
     for (const command of reply.then) this.send(command);
     this.#ring();
@@ -113,8 +119,8 @@ export class Session {
   setSpeed(speed: Speed): void { this.speed = speed; this.changed(); }
   open(view: ViewId): void {
     this.view = view;
-    // The hauler only calls at Anvil.
-    if (view === 'trade') this.rock = 0;
+    // The hauler only calls at Anvil, and only Anvil's store is for gifts and orders.
+    if (view === 'trade' || view === 'comms') this.rock = 0;
     this.#putDown();
   }
   /** Opens the map, where the next line between two rocks of ours is for the fleet. */

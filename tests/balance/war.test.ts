@@ -2,13 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Warhead } from '@game/barrage';
 import { DAY, type Kind } from '@game/content';
-import { CONTRACTS } from '@game/contracts';
 import { newGame } from '@game/newGame';
 import type { GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { readRun } from '@progress/check';
 import { admiral, COLONY, gunner, SILOS, strategist, type Order } from './captain';
-import { play } from './player';
+import { besides, play } from './player';
 
 const SEEDS = Array.from({ length: 12 }, (_, n) => n + 1);
 const RACKED: Order = ['fighter', ['gun', 'rack']];
@@ -16,7 +15,7 @@ const wins = (days: readonly number[]): number => days.filter((day) => day < Inf
 
 describe('5a, Dry dock', () => {
   const played = (list: readonly Kind[], orders: readonly Order[], after: number): number[] => SEEDS.map((seed) => {
-    const { state, day } = play(newGame('5a', seed), list, 0.5, true, Infinity, admiral(orders, { after, minds: orders.length > 0 }));
+    const { state, day } = play(newGame('5a', seed), list, 0.5, true, Infinity, besides(admiral(orders, { after, minds: orders.length > 0 })));
     return state.result === 'won' ? day : Infinity;
   });
   const MINES = ['mine', 'mine', 'solar'] as const, five = (order: Order): Order[] => Array.from({ length: 5 }, () => order);
@@ -39,7 +38,7 @@ describe('5a, Dry dock', () => {
 
 describe('5b, Answering fire', () => {
   const answered = (list: readonly Kind[], also: () => (state: GameState) => void): number[] => SEEDS.map((seed) => {
-    const { state, day } = play(newGame('5b', seed), list, 0.5, true, Infinity, also());
+    const { state, day } = play(newGame('5b', seed), list, 0.5, true, Infinity, besides(also()));
     return state.result === 'won' ? day : Infinity;
   });
   it('is won with days to spare by whoever sends decoys into the great shield, then scatter, then blasts', () => {
@@ -62,7 +61,7 @@ describe('5b, Answering fire', () => {
     ['two mines and two silos', ['mine', 'mine', 'solar', 'silo', 'solar', 'silo'], ['decoy', 'scatter'], ['decoy', 'blast']],
   ];
   it.each(RUSHES)('is not won before day 45 by %s', (_, list, wide, hard) => {
-    for (const waits of [1, 6, 12]) for (const seed of SEEDS) expect(play(newGame('5b', seed), list, 0.1, true, 44 * DAY, gunner(wide, hard, { waits })).state.result).not.toBe('won');
+    for (const waits of [1, 6, 12]) for (const seed of SEEDS) expect(play(newGame('5b', seed), list, 0.1, true, 44 * DAY, besides(gunner(wide, hard, { waits }))).state.result).not.toBe('won');
   }, 120_000);
   it('leaves whoever has lost the only silo time to build up again', () => {
     const won = SEEDS.filter((seed) => {
@@ -71,7 +70,7 @@ describe('5b, Answering fire', () => {
       while (state.tick < 32 * DAY) step(state);
       state.credits = 0;
       apply(state, { type: 'loan' });
-      return play(state, ['mine', 'solar', 'mine', 'habitat', 'mine', 'solar', 'turret', 'solar', 'silo', 'mine', 'silo', 'solar', 'shield'], 0.5, true, Infinity, strategist()).state.result === 'won';
+      return play(state, ['mine', 'solar', 'mine', 'habitat', 'mine', 'solar', 'turret', 'solar', 'silo', 'mine', 'silo', 'solar', 'shield'], 0.5, true, Infinity, besides(strategist())).state.result === 'won';
     });
     expect(won.length).toBeGreaterThanOrEqual(6);
   }, 90_000);
@@ -79,12 +78,10 @@ describe('5b, Answering fire', () => {
 
 it('can be saved and read back at any moment of the war', () => {
   const saved = (contract: '5a' | '5b', list: readonly Kind[], also: ReturnType<typeof admiral>): void => {
-    // A save of a contract that is not open yet is turned away, and this is about its contents.
-    Object.assign(CONTRACTS[contract], { ready: true });
-    play(newGame(contract, 7), list, 0.5, true, 70 * DAY, (state) => {
+    play(newGame(contract, 7), list, 0.5, true, 70 * DAY, besides((state) => {
       also(state);
       if (state.tick % 30 === 0 && state.result === null) { const text = JSON.stringify(state); expect(JSON.stringify(readRun(JSON.parse(text)))).toBe(text); }
-    });
+    }));
   };
   saved('5a', COLONY, admiral([RACKED, ['bastion', ['gun', 'shield', 'ram']]]));
   saved('5b', SILOS, gunner(['scatter'], ['blast'], { waits: 12 }));

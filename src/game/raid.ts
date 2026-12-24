@@ -249,7 +249,8 @@ export const targetsOver = (colony: Colony): (Point & { readonly id: number; rea
 
 function runTurret(state: GameState, colony: Colony, turret: Building, events: GameEvent[]): void {
   turret.cool = Math.max(0, turret.cool - (colony.alert ? 2 : 1));
-  if (!turret.on || (colony.owner === 'us' && state.rules.turretsNeedAlert && !colony.alert)) return;
+  // An agent can put a turret to sleep for a while.
+  if (!turret.on || turret.restUntil > state.tick || (colony.owner === 'us' && state.rules.turretsNeedAlert && !colony.alert)) return;
   const here = ground(turret.cell);
   const near = targetsOver(colony).filter((s) => distance(s, here) < TURRET.range)
     .sort((a, b) => distance(a, here) - distance(b, here));

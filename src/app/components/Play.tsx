@@ -2,67 +2,17 @@ import { useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from
 import { stored } from '@game/colony';
 import { contractOf, underAttack } from '@game/state';
 import { canLoad } from '@game/trade';
-import { urlOf } from '@render/pictures';
 import { advice } from '../advice';
 import type { Game } from '../Game';
 import type { Session } from '../Session';
-import { SPEAKERS, type Call, type Reply } from '../story';
-import { useless } from '../story/call';
 import { VIEWS } from '../views';
 import { GiftSheet } from './Blueprints';
+import { Calling } from './Calling';
 import { Header } from './Header';
 import { Icon } from './icons';
 import { MenuSheet } from './Screens';
-import { useSure } from './useSure';
 
 export function useSession(session: Session): void { useSyncExternalStore(session.watch, () => session.version); }
-
-/** The company's badge, for somebody who only ever sends a voice. */
-function Badge(): ReactElement {
-  return (
-    <svg className="face" viewBox="0 0 100 100" aria-hidden="true">
-      <circle cx="50" cy="50" r="44" fill="#1a1f2e" stroke="#ffb347" strokeWidth="4" />
-      {Array.from({ length: 12 }, (_, n) => <path key={n} d="M50 14v11" stroke="#ffb347" strokeWidth="5" strokeLinecap="round" transform={`rotate(${n * 30} 50 50)`} />)}
-      <circle cx="50" cy="50" r="17" fill="#ffc877" /><path d="M42 40v20M58 40v20M42 50h16" stroke="#1a1f2e" strokeWidth="5" />
-    </svg>
-  );
-}
-
-/** What there is to say. A reply that costs something asks first, and one that cannot be paid for is greyed out. */
-function Replies({ session, call, answer }: { readonly session: Session; readonly call: Call; readonly answer: (reply: Reply) => void }): ReactElement {
-  const { asked, ask } = useSure<string>();
-  return (
-    <>
-      {call.replies.map((reply, n) => {
-        const sure = asked === reply.text, give = (): void => { answer(reply); };
-        return (
-          <button type="button" key={reply.text} className={`go whole ${sure ? 'hot' : n > 0 ? 'dim' : ''}`} data-testid="answer" autoFocus={n === 0} disabled={!session.canGive(reply)}
-            onClick={() => { if (reply.cost === undefined) give(); else ask(reply.text, give); }}>
-            {sure ? `Really? ${reply.text}` : reply.text}{reply.likely !== undefined && <small>{useless(session.state, reply) ?? reply.likely}</small>}
-          </button>
-        );
-      })}
-    </>
-  );
-}
-
-function Calling({ session, call, answer }: { readonly session: Session; readonly call: Call; readonly answer: (reply: Reply) => void }): ReactElement {
-  const who = SPEAKERS[call.who], { scene } = call;
-  return (
-    <div className="over" role="dialog" aria-modal="true" aria-label={call.scene?.title ?? `Call from ${who.name}`}>
-      <div className="metal sheet call">
-        {scene === undefined ? (
-          <div className="led caller">
-            {who.art === null ? <Badge /> : <img className="face" src={urlOf(who.art)} alt="" />}
-            <div><h2>{who.name}</h2><p className="blue">{who.from}</p></div>
-          </div>
-        ) : <figure className="found"><img src={urlOf(scene.art)} alt="" /><figcaption><h2>{scene.title}</h2><p className="blue">{scene.where}</p></figcaption></figure>}
-        <div className="led speech">{call.lines.map((line) => <p key={line}>{line}</p>)}</div>
-        <Replies key={call.id} session={session} call={call} answer={answer} />
-      </div>
-    </div>
-  );
-}
 
 export function Play({ game, session }: { readonly game: Game; readonly session: Session }): ReactElement {
   useSession(session);
@@ -82,8 +32,8 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
   // With only the rock and the trade sheet, everything fits one row. After that the clock gets a row of its own.
   const crowded = views.length > 2;
   const buttons = views.map((id) => {
-    const { button } = VIEWS[id], asks = session.view !== id && VIEWS[id].wants?.(state) === true;
-    return button === undefined ? null : <button type="button" key={id} className={`key ${session.view === id ? 'on' : ''} ${asks ? 'call-me' : ''}`} onClick={() => { session.open(id); }}><Icon name={button.icon} />{button.name}</button>;
+    const { button, rings, wants } = VIEWS[id], calls = rings?.(session) === true, asks = session.view !== id && wants?.(state) === true;
+    return button === undefined ? null : <button type="button" key={id} className={`key ${session.view === id ? 'on' : ''} ${calls ? 'rings' : ''} ${asks ? 'call-me' : ''}`} onClick={() => { session.open(id); }}><Icon name={button.icon} />{button.name}</button>;
   });
   const clock = (
     <>
