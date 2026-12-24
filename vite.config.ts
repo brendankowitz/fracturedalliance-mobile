@@ -12,10 +12,13 @@ function listRelease(): Plugin {
     name: 'list-release', apply: 'build',
     writeBundle({ dir = 'dist' }) {
       const hash = (text: Buffer | string): Buffer => createHash('sha256').update(text).digest(), worker = join(dir, 'sw.js');
-      const files = Object.fromEntries(readdirSync(dir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
+      const page = join(dir, 'index.html'), list = (): Record<string, string> => Object.fromEntries(readdirSync(dir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
         .map((entry) => join(entry.parentPath, entry.name)).filter((path) => path !== worker).sort()
         .map((path) => [relative(dir, path).split(sep).join('/'), `sha256-${hash(readFileSync(path)).toString('base64')}`]));
-      const release = { version: hash(JSON.stringify(files)).toString('hex').slice(0, 12), files };
+      // The page says which release it is, so that it knows a new one from its own.
+      const version = hash(JSON.stringify(list())).toString('hex').slice(0, 12);
+      writeFileSync(page, readFileSync(page, 'utf8').replace('<head>', `<head>\n    <meta name="release" content="${version}" />`));
+      const release = { version, files: list() };
       writeFileSync(worker, readFileSync(worker, 'utf8').replace('__RELEASE__', () => JSON.stringify(release)));
     },
   };

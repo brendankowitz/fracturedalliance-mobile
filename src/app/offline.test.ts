@@ -1,13 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Offline } from './offline';
 
-class Worker extends EventTarget { state = 'installing'; postMessage = vi.fn(); become(state: string): void { this.state = state; this.dispatchEvent(new Event('statechange')); } }
+class Worker extends EventTarget {
+  state = 'installing';
+  constructor(readonly version: string) { super(); }
+  postMessage = vi.fn((asked: string, [port]: MessagePort[] = []) => { if (asked === 'which') port?.postMessage(this.version); });
+  become(state: string): void { this.state = state; this.dispatchEvent(new Event('statechange')); }
+}
 class Registration extends EventTarget {
   active: Worker | null = null; waiting: Worker | null = null; installing: Worker | null = null;
   update = vi.fn(() => Promise.resolve());
   /** A new worker is found, and has fetched everything. */
-  arrive(): Worker {
-    const worker = this.installing = new Worker();
+  arrive(version = 'two'): Worker {
+    const worker = this.installing = new Worker(version);
     this.dispatchEvent(new Event('updatefound'));
     if (this.active === null) this.active = worker; else this.waiting = worker;
     worker.become('installed');
@@ -19,6 +24,7 @@ beforeEach(() => {
   registration = new Registration();
   register = vi.fn(() => Promise.resolve(registration));
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  document.head.innerHTML = '<meta name="release" content="one">';
   Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: Object.assign(new EventTarget(), { register }) });
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); Reflect.deleteProperty(navigator, 'serviceWorker'); });
@@ -37,6 +43,8 @@ it('does without one where there is none, where it is forbidden, and in a wrappe
   register.mockRejectedValue(new Error('Not in a private window'));
   await expect(new Offline().start()).resolves.toBeUndefined();
   Reflect.deleteProperty(navigator, 'serviceWorker');
+  await expect(new Offline().start()).resolves.toBeUndefined();
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, get: () => { throw new DOMException('Forbidden', 'SecurityError'); } });
   await expect(new Offline().start()).resolves.toBeUndefined();
 });
 it('tries again when the net comes back before everything had arrived', async () => {
@@ -61,18 +69,45 @@ describe('a new version', () => {
     await offline.start();
     offline.watch(told);
     const worker = registration.arrive();
-    expect(offline.ready).toBe(true);
+    await vi.waitFor(() => { expect(offline.ready).toBe(true); });
     expect(told).toHaveBeenCalledOnce();
-    expect(worker.postMessage).not.toHaveBeenCalled();
+    expect(worker.postMessage).not.toHaveBeenCalledWith('take over');
     offline.takeOver();
     expect(worker.postMessage).toHaveBeenCalledWith('take over');
+  });
+  it('is none when what waits is the release that the page is from', async () => {
+    const offline = new Offline();
+    registration.arrive();
+    await offline.start();
+    registration.arrive();
+    await vi.waitFor(() => { expect(offline.ready).toBe(true); });
+    registration.arrive('one');
+    await vi.waitFor(() => { expect(offline.ready).toBe(false); });
+  });
+  it('covers the screen while it takes over, and never starts the page afresh once the player has gone on', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    const offline = new Offline();
+    registration.arrive();
+    await offline.start();
+    registration.arrive();
+    await vi.waitFor(() => { expect(offline.ready).toBe(true); });
+    vi.useFakeTimers();
+    offline.takeOver();
+    expect(offline.leaving).toBe(true);
+    navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
+    expect(reload).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(10_000);
+    expect(offline.leaving).toBe(false);
+    navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
+    expect(reload).toHaveBeenCalledOnce();
   });
   it('is told of when it was already waiting', async () => {
     registration.arrive();
     registration.arrive();
     const offline = new Offline();
     await offline.start();
-    expect(offline.ready).toBe(true);
+    await vi.waitFor(() => { expect(offline.ready).toBe(true); });
   });
   it('is looked for at every start and when the game is taken up again after hours, and not each time', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });

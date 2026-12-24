@@ -21,7 +21,8 @@ export function HomeScreen(): ReactElement | null {
 
 /** Only on the title, where nothing is being played. */
 export function NewVersion(): ReactElement | null {
-  const ready = useSyncExternalStore(offline.watch, () => offline.ready), [going, setGoing] = useState(false);
+  const ready = useSyncExternalStore(offline.watch, () => offline.ready), leaving = useSyncExternalStore(offline.watch, () => offline.leaving);
+  if (leaving) return <div className="over cover" role="status"><div className="loading"><p>Starting the new version</p></div></div>;
   if (!ready) return null;
-  return <button type="button" className="go dim fresh" disabled={going} data-testid="fresh" onClick={() => { setGoing(true); offline.takeOver(); }}>A new version is ready<small>Tap to start it. Your game is saved</small></button>;
+  return <button type="button" className="go dim fresh" data-testid="fresh" onClick={() => { offline.takeOver(); }}>A new version is ready<small>Tap to start it. Your game is saved</small></button>;
 }
