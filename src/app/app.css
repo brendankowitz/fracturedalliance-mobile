@@ -134,7 +134,7 @@ html, body, #root { margin: 0; height: 100%; background: #05060d; overflow: hidd
 .face { width: 104px; height: 104px; flex: none; object-fit: cover; object-position: 50% 20%; border-radius: 6px; }
 .speech { display: flex; flex-direction: column; gap: 8px; font-size: 16px; line-height: 1.35; color: #f4ead2; }
 .licences { display: flex; gap: 8px; justify-content: center; } .licences .gone { color: #4a4f5c; } .licences .amber svg { fill: rgba(255, 200, 119, .3); }
-.plate { padding: 16px; border-radius: 5px 16px 7px 13px; background: linear-gradient(150deg, #b9a27a, #7d694a 48%, #4c3f2d); color: #20160a; font-size: 17px; line-height: 1.4; box-shadow: inset 0 2px 0 rgba(255, 240, 210, .6), inset 0 -26px 40px rgba(20, 10, 0, .5), 0 4px 10px rgba(0, 0, 0, .6); }
+.plate { padding: 16px; border-radius: 5px 16px 7px 13px; background: linear-gradient(150deg, #bda67e, #a8926b 52%, #967f5c); color: #20160a; font-size: 17px; line-height: 1.4; box-shadow: inset 0 2px 0 rgba(255, 240, 210, .6), inset 0 -5px 10px rgba(20, 10, 0, .35), 0 4px 10px rgba(0, 0, 0, .6); }
 .fa .plate h2 { color: #20160a; } .plate p + p { margin-top: 6px; } .plate .faint { font-size: 14px; }
 .aside { font-size: 14px; background: rgba(6, 8, 13, .84); border-radius: 6px; padding: 8px 10px; }
 .title { position: absolute; inset: 0; display: flex; flex-direction: column; padding-top: calc(34px + env(safe-area-inset-top)); pointer-events: none; }
