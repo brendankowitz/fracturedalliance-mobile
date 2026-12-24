@@ -57,6 +57,21 @@ it('stays still, with its eyes open, for whoever asked for less movement', () =>
   vi.advanceTimersByTime(60_000);
   expect(moves).toEqual([]);
 });
+it('stops in the middle of it when the player asks for less movement, and goes on when they change their mind', async () => {
+  const { container } = render(<main className="lively"><Figure who="racer" /></main>), game = container.querySelector('main');
+  vi.advanceTimersByTime(20_000);
+  const before = moves.length;
+  expect(before).toBeGreaterThan(0);
+  game?.setAttribute('class', 'calm');
+  await Promise.resolve();
+  expect(cancelled).toBe(before);
+  vi.advanceTimersByTime(30_000);
+  expect(moves.length).toBe(before);
+  game?.setAttribute('class', 'lively');
+  await Promise.resolve();
+  vi.advanceTimersByTime(20_000);
+  expect(moves.length).toBeGreaterThan(before);
+});
 it('stares when it has something to hide', () => {
   render(<Figure who="kryll" still />);
   vi.advanceTimersByTime(60_000);

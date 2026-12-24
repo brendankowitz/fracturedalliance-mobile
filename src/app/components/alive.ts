@@ -96,7 +96,10 @@ export function enliven(face: HTMLElement, who: FigureId, habit: boolean): () =>
     busy = 0;
   };
   const seen = (): void => { stop(); start(false); };
+  // The player may ask for less movement while they are in the middle of something. The name of the class is on the whole game.
+  const game = face.closest('main'), asked = new MutationObserver(() => { if (game?.classList.contains('calm') === true) seen(); });
+  if (game !== null) asked.observe(game, { attributeFilter: ['class'] });
   start(true);
   document.addEventListener('visibilitychange', seen);
-  return () => { document.removeEventListener('visibilitychange', seen); stop(); };
+  return () => { asked.disconnect(); document.removeEventListener('visibilitychange', seen); stop(); };
 }
