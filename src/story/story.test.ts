@@ -139,7 +139,7 @@ describe('the mystery', () => {
   });
 
   it('keeps every habit out of what is said in all charters, except "lovely"', () => {
-    const always = said({ finds, people, contracts, captains, crises });
+    const always = said({ finds, people, contracts, copies, captains, crises });
     for (const truth of TRUTHS) for (const phrase of [truth.tell.phrase, truth.falseTrail.phrase]) if (phrase !== 'lovely') expect(always).not.toContain(phrase.toLowerCase());
   });
 

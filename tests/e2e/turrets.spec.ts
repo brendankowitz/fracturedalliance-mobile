@@ -106,5 +106,5 @@ for (const [width, height] of [[390, 844], [360, 640]] as const) test(`both ways
   await expect(card).toContainText('260 cr');
   // He has something to say about it as soon as time goes on.
   await page.getByRole('button', { name: 'Go', exact: true }).tap();
-  await expect(page.getByText(/page two/)).toBeVisible();
+  await expect(page.getByText(/build around it/)).toBeVisible();
 });
