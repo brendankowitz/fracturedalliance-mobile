@@ -8,7 +8,7 @@ import { dealSite, distance, type Point, type Site } from './board';
 import { count, flag, list, number, one, orNull, shape, text } from './check';
 import { roomIn, supply } from './colony';
 import { DAY, ORES, RESERVE_DAYS, type Ore, type Seam } from './content';
-import { ambush, freightTrip, route, runFreight, type Ambush, type Cargo, type Route } from './freight';
+import { ambush, freightTrip, halve, route, runFreight, type Ambush, type Cargo, type Route } from './freight';
 import { journey, moveJourneys, sendOff, type Journey } from './journeys';
 import { newRival, rebuild } from './rival';
 import { mixSeed } from './rng';
@@ -77,6 +77,8 @@ export type BeltEvent =
   /** A scout has come upon something strange. */
   | { readonly type: 'odd'; readonly rock: number }
   | { readonly type: 'salvage' | 'toll'; readonly rock: number; readonly credits: number }
+  /** An old mine has gone off under a ship of ours. `people` or `crates` is what it cost. */
+  | { readonly type: 'mined'; readonly at: Point; readonly people: number; readonly crates: number }
   /** A minefield on the way to this rock is gone. */
   | { readonly type: 'swept'; readonly rock: number }
   /** Somebody else has settled it, and `late` when our own settlers were on their way there. */
@@ -257,7 +259,7 @@ function goBack(state: GameState, kind: 'scout' | 'settlers', from: number, home
 
 function landSettlers(state: GameState, { from, to, load }: Extract<Journey, { kind: 'settlers' }>, events: GameEvent[]): void {
   const rock = beltRock(state, to), there = colonyAt(state, to);
-  const people = Math.max(1, load.people - (from !== null && minesBetween(state, from, to).length > 0 ? 1 : 0));
+  const { people } = load;
   if (there?.owner === 'us') {
     there.people += people;
     events.push({ type: 'movedIn', rock: to, people });
@@ -271,6 +273,24 @@ function landSettlers(state: GameState, { from, to, load }: Extract<Journey, { k
     state.nextId += 1;
     events.push({ type: 'settled', rock: to });
   }
+}
+
+/** Whoever flies through an old minefield loses something in it: settlers one of their number, and a freighter half its load. */
+function crossMines(state: GameState, events: GameEvent[]): void {
+  if (state.belt.mines.length === 0) return;
+  state.belt.journeys = state.belt.journeys.map((trip) => {
+    if (trip.side !== 'us' || trip.from === null || (trip.kind !== 'settlers' && trip.kind !== 'freighter')) return trip;
+    const a = beltRock(state, trip.from), b = beltRock(state, trip.to), [mine] = minesBetween(state, trip.from, trip.to);
+    if (a === undefined || b === undefined || mine === undefined) return trip;
+    const x = b.x - a.x, y = b.y - a.y, along = Math.max(0.1, Math.min(0.9, ((mine.x - a.x) * x + (mine.y - a.y) * y) / (x * x + y * y)));
+    // The first field on the way is the one that counts, in the one tick that it is crossed.
+    if (Math.floor(trip.left + (trip.due - trip.left) * along) !== state.tick) return trip;
+    const hit = (people: number, crates: number): void => { events.push({ type: 'mined', at: { x: a.x + x * along, y: a.y + y * along }, people, crates }); };
+    if (trip.kind === 'settlers') { const people = Math.max(1, trip.load.people - 1); hit(trip.load.people - people, 0); return { ...trip, load: { people } }; }
+    const [halved, lost] = halve(trip.load);
+    if (lost > 0) hit(0, lost);
+    return { ...trip, load: halved };
+  });
 }
 
 /** Rocks of ours whose command centre has gone. Whoever is left comes home to Anvil. */
@@ -326,7 +346,7 @@ export const belt: System = {
     whole: (value) => shape<BeltState>({
       shape: one(null, ...SHAPES), map: list(rock), journeys: list(journey), reached: list(text), mines: list(shape<Point>(place)), routes: list(route), ambush: orNull(ambush), seeker: orNull(seeker),
     })(value),
-    entries: { map: { seen: false, rich: [], ice: false, find: false, salvage: 0 }, journeys: {} },
+    entries: { map: { seen: false, rich: [], ice: false, find: false, salvage: 0 }, journeys: {}, routes: { aboard: null } },
   },
   start(state) {
     const plan = contractOf(state).belt, { rules } = state;
@@ -360,7 +380,7 @@ export const belt: System = {
         const { rock: from, to, cargo } = command, trip = freightTrip(state, from, to, cargo);
         if (trip.trouble !== null) return true;
         state.credits -= trip.credits;
-        state.belt.routes.push({ id: state.nextId, from, to, cargo, held: false, since: state.tick, hunted: state.tick + 14 * DAY });
+        state.belt.routes.push({ id: state.nextId, from, to, cargo, held: false, since: state.tick, hunted: state.tick + 14 * DAY, aboard: null });
         events.push({ type: 'freighter', route: state.nextId });
         state.nextId += 1;
         return true;
@@ -387,6 +407,7 @@ export const belt: System = {
   step(state, events) {
     if (state.belt.map.length === 0) return;
     drift(state);
+    crossMines(state, events);
     moveJourneys(state, events);
     for (const event of [...events]) {
       if (event.type === 'undocked') leave(state, events);

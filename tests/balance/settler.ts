@@ -67,7 +67,7 @@ export function settle(state: GameState, { list, pause, scouts, settles }: Manne
     }
     if (second !== undefined) {
       const mines = second.buildings.filter((b) => b.kind === 'mine').length;
-      if (mines < 2) { if (build(second, 'mine', (cell) => (second.site.seams[cell] === 'nightglass' ? 9 : 0))) ready = 0; continue; }
+      if (mines < Math.min(2, Math.floor(second.people / 2))) { if (build(second, 'mine', (cell) => (second.site.seams[cell] === 'nightglass' ? 9 : 0))) ready = 0; continue; }
       if (state.belt.routes.length === 0) { if (freightTrip(state, second.rock, 0, 'ore').trouble === null) { act({ type: 'freight', rock: second.rock, to: 0, cargo: 'ore' }); ready = 0; } continue; }
     }
     const kind = queue[0];

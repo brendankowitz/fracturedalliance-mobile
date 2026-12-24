@@ -26,8 +26,9 @@ export interface Route {
   since: number;
   /** The tick raiders next think of it. */
   hunted: number;
+  /** What it still has aboard at the far end, until the store there has room. Null when it is anywhere else. */
+  aboard: Readonly<Record<Ore, number>> | null;
 }
-export const route = shape<Route>({ id: count, from: count, to: count, cargo: one(...CARGOES), held: flag, since: count, hunted: count });
 /** Raiders on the way of one freighter. */
 export interface Ambush {
   readonly route: number;
@@ -42,6 +43,7 @@ export const ambush = shape<Ambush>({ route: count, seen: count, due: count, unt
 export interface FreighterLoad { readonly route: number; readonly crates: Readonly<Record<Ore, number>>; readonly tank: 'air' | 'water' | null }
 const crates = shape<Record<Ore, number>>(Object.fromEntries(ORES.map((ore) => [ore, count])) as Checks<Record<Ore, number>>);
 export const freighterLoad: Check = shape<FreighterLoad>({ route: count, crates, tank: orNull(one('air', 'water')) });
+export const route = shape<Route>({ id: count, from: count, to: count, cargo: one(...CARGOES), held: flag, since: count, hunted: count, aboard: orNull(crates) });
 const NOTHING = { crates: each(() => 0), tank: null } as const;
 
 export const FREIGHTER = { speed: 11, cost: 300, crates: 12 } as const;
@@ -60,7 +62,7 @@ export function freightTrip(state: GameState, from: number, to: number, cargo: C
     : toll.trouble ?? (credits > state.credits ? `Short ${Math.ceil(credits - state.credits)} cr` : null);
   return {
     days: Math.max(1, Math.ceil(ticksTo(state, from, to, FREIGHTER.speed) / DAY)), credits, people: 0, trouble,
-    risk: minesBetween(state, from, to).length > 0 ? 'Mines on the way: half of every load is lost' : toll.credits > 0 ? `Pays a toll of ${toll.credits} cr each way` : null,
+    risk: minesBetween(state, from, to).length > 0 ? 'Mines on the way: half the load is lost' : toll.credits > 0 ? `Pays a toll of ${toll.credits} cr each way` : null,
   };
 }
 
@@ -68,9 +70,9 @@ export const flightOf = (state: GameState, { id }: Route): Extract<Journey, { ki
   state.belt.journeys.find((trip): trip is Extract<Journey, { kind: 'freighter' }> => trip.kind === 'freighter' && trip.load.route === id);
 
 /** What the contract asks for goes first, and then whatever sells for most. */
-function load(state: GameState, from: Colony, room: number): Record<Ore, number> {
+function load(state: GameState, from: Colony): Record<Ore, number> {
   const { goal } = contractOf(state), worth = (ore: Ore): number => (goal.kind === 'shipOre' && goal.ore === ore ? Infinity : ORE[ore].price), hold = each(() => 0);
-  let left = Math.min(room, FREIGHTER.crates);
+  let left: number = FREIGHTER.crates;
   for (const ore of [...ORES].sort((a, b) => worth(b) - worth(a))) {
     hold[ore] = Math.min(left, from.stores[ore]);
     left -= hold[ore];
@@ -79,22 +81,30 @@ function load(state: GameState, from: Colony, room: number): Record<Ore, number>
 }
 const total = (hold: Readonly<Record<Ore, number>>): number => ORES.reduce((sum, ore) => sum + hold[ore], 0);
 
+/** What is left of a load after a mine, and how many crates that cost. */
+export function halve(load: FreighterLoad): [FreighterLoad, number] {
+  const crates = { ...load.crates };
+  for (const ore of ORES) crates[ore] = Math.ceil(crates[ore] / 2);
+  return [{ ...load, crates }, total(load.crates) - total(crates)];
+}
+
 /** Why a freighter at home is not leaving, in words for the player. Null when it is about to. */
-export function waitsFor(state: GameState, { from, to, cargo, held }: Route): string | null {
+export function waitsFor(state: GameState, { from, to, cargo, held, aboard }: Route): string | null {
   const a = colonyAt(state, from), b = colonyAt(state, to);
   if (a === undefined || b === undefined) return null;
   const name = beltRock(state, from)?.name ?? '', there = beltRock(state, to)?.name ?? '';
+  if (aboard !== null) return `Waiting for room in the store at ${there}`;
   if (held) return `Held at ${name}`;
   if (cargo !== 'ore') return !makes(state, a, cargo) ? `No ${cargo} to spare at ${name}` : b.tanks[cargo] - state.tick > ticksTo(state, from, to, FREIGHTER.speed) + 2 * DAY ? `Enough ${cargo} at ${there} for now` : null;
-  return stored(a) === 0 ? `Nothing to load at ${name}` : storeSize(b) <= stored(b) ? `The store at ${there} is full` : `Loading at ${name}`;
+  return stored(a) === 0 ? `Nothing to load at ${name}` : `Loading at ${name}`;
 }
 
 function setOut(state: GameState, mine: Route, events: GameEvent[]): void {
   const { id, from, to, cargo, held, since } = mine, a = colonyAt(state, from), b = colonyAt(state, to);
-  if (a === undefined || b === undefined || held || tollFor(state, from, to).trouble !== null) return;
+  if (a === undefined || b === undefined || held || mine.aboard !== null || tollFor(state, from, to).trouble !== null) return;
   let hold: Omit<FreighterLoad, 'route'> = { crates: each(() => 0), tank: cargo === 'ore' ? null : cargo };
   if (cargo === 'ore') {
-    hold = { crates: load(state, a, storeSize(b) - stored(b)), tank: null };
+    hold = { crates: load(state, a), tank: null };
     const many = total(hold.crates);
     if (many === 0 || (many < FREIGHTER.crates && state.tick - since < WAIT)) return;
     for (const ore of ORES) a.stores[ore] -= hold.crates[ore];
@@ -104,28 +114,36 @@ function setOut(state: GameState, mine: Route, events: GameEvent[]): void {
 }
 
 /** Puts as many crates in a store as there is room for, and returns the rest. */
-function unload(colony: Colony, hold: Readonly<Record<Ore, number>>, share: number): Record<Ore, number> {
+function unload(colony: Colony, hold: Readonly<Record<Ore, number>>): Record<Ore, number> {
   const rest = each(() => 0);
   let room = storeSize(colony) - stored(colony);
   for (const ore of ORES) {
-    const safe = Math.ceil(hold[ore] * share), in_ = Math.min(room, safe);
+    const in_ = Math.min(room, hold[ore]);
     colony.stores[ore] += in_;
     room -= in_;
-    rest[ore] = safe - in_;
+    rest[ore] = hold[ore] - in_;
   }
   return rest;
 }
 
-function dock(state: GameState, { from, to, load: hold }: Extract<Journey, { kind: 'freighter' }>, events: GameEvent[]): void {
-  const mine = state.belt.routes.find(({ id }) => id === hold.route), there = colonyAt(state, to), mined = from !== null && minesBetween(state, from, to).length > 0 ? 0.5 : 1;
+function dock(state: GameState, { to, load: hold }: Extract<Journey, { kind: 'freighter' }>, events: GameEvent[]): void {
+  const mine = state.belt.routes.find(({ id }) => id === hold.route), there = colonyAt(state, to);
   if (there?.owner !== 'us') return;
-  const rest = unload(there, hold.crates, mined), full = total(hold.crates) > 0 || hold.tank !== null;
-  if (hold.tank !== null) there.tanks[hold.tank] = Math.max(state.tick, there.tanks[hold.tank]) + TANK.days * DAY * mined;
+  if (hold.tank !== null) there.tanks[hold.tank] = Math.max(state.tick, there.tanks[hold.tank]) + TANK.days * DAY;
   // One that has been sold in the meantime makes this its last trip.
-  if (mine === undefined) return;
+  if (mine === undefined) { unload(there, hold.crates); return; }
   if (to === mine.from) { mine.since = state.tick; return; }
-  if (full) events.push({ type: 'delivered', route: mine.id });
-  sendOff(state, { kind: 'freighter', side: 'us', from: to, to: mine.from, due: state.tick + ticksTo(state, to, mine.from, FREIGHTER.speed), load: { route: mine.id, crates: rest, tank: null } }, events);
+  if (total(hold.crates) > 0 || hold.tank !== null) events.push({ type: 'delivered', route: mine.id });
+  mine.aboard = hold.crates;
+}
+/** At the far end it waits for room, however long that takes, and never carries anything home again. */
+function empty(state: GameState, mine: Route, events: GameEvent[]): void {
+  const there = colonyAt(state, mine.to);
+  if (mine.aboard === null || there === undefined) return;
+  mine.aboard = unload(there, mine.aboard);
+  if (total(mine.aboard) > 0) return;
+  mine.aboard = null;
+  sendOff(state, { kind: 'freighter', side: 'us', from: mine.to, to: mine.from, due: state.tick + ticksTo(state, mine.to, mine.from, FREIGHTER.speed), load: { route: mine.id, ...NOTHING } }, events);
 }
 
 /** Hired raiders. Nobody knows who hires them, but they leave Odo's friends alone. */
@@ -155,6 +173,7 @@ function hunt(state: GameState, events: GameEvent[]): void {
 export function runFreight(state: GameState, events: GameEvent[]): void {
   if (state.belt.routes.length === 0 || homes(state).length < 2) return;
   for (const event of [...events]) if (event.type === 'arrived' && event.journey.kind === 'freighter') dock(state, event.journey, events);
+  for (const mine of state.belt.routes) empty(state, mine, events);
   for (const mine of state.belt.routes) if (flightOf(state, mine) === undefined) setOut(state, mine, events);
   hunt(state, events);
 }

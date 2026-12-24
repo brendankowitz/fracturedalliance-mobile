@@ -3,7 +3,7 @@ import { beltRock, homes, moveTrip, scoutTrip, settleTrip, SETTLERS, TOLL, tollF
 import { DAY } from './content';
 import { FREIGHTER, freightTrip, waitsFor } from './freight';
 import { FINDS } from '../story/finds';
-import { digging } from './colony';
+import { digging, storeSize } from './colony';
 import { isRich, RICH_DAYS } from './finds';
 import { newGame } from './newGame';
 import { PLAIN, type Setup } from './rules';
@@ -168,6 +168,33 @@ describe('freight', () => {
     expect(credits - state.credits).toBe(FREIGHTER.cost);
     expect(types(days(state, freightTrip(state, to, 0, 'ore').days + 1))).toContain('delivered');
     expect(state.rocks[0].stores.nightglass).toBe(room + FREIGHTER.crates);
+  });
+  it('waits for room at the far end, and brings nothing home again', () => {
+    const { state, to } = settled(), colony = colonyAt(state, to), [anvil] = state.rocks;
+    if (colony === undefined) throw new Error('No colony');
+    colony.stores.nightglass = 12;
+    apply(state, { type: 'freight', rock: to, to: 0, cargo: 'ore' });
+    days(state, 1);
+    anvil.stores.greyline = storeSize(anvil);
+    days(state, freightTrip(state, to, 0, 'ore').days + 3);
+    const [route] = state.belt.routes;
+    if (route === undefined) throw new Error('No route');
+    expect(anvil.stores.nightglass).toBe(0);
+    expect(waitsFor(state, route)).toContain('Waiting for room');
+    anvil.stores.greyline = 0;
+    days(state, 1);
+    expect(anvil.stores.nightglass).toBe(12);
+    expect(route.aboard).toBeNull();
+  });
+  it('loses half a load to an old mine, once, where the mine is', () => {
+    const { state, to } = settled(), colony = colonyAt(state, to), a = beltRock(state, 0), b = beltRock(state, to);
+    if (colony === undefined || a === undefined || b === undefined) throw new Error('No colony');
+    colony.stores.nightglass = 12;
+    state.belt.mines = [{ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }];
+    apply(state, { type: 'freight', rock: to, to: 0, cargo: 'ore' });
+    const bangs = days(state, freightTrip(state, to, 0, 'ore').days + 1).filter(({ type }) => type === 'mined');
+    expect(bangs).toEqual([expect.objectContaining({ people: 0, crates: 6 })]);
+    expect(state.rocks[0].stores.nightglass).toBe(6);
   });
   it('carries water only from a rock that has some to spare', () => {
     const { state, to } = settled(), colony = colonyAt(state, to);

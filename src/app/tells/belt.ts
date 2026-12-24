@@ -23,6 +23,7 @@ export const beltTells: Tells = {
     salvage: ({ rock, credits }, state) => `Scrap on ${nameOf(state, rock)}: ${credits} credits.`,
     settled: ({ rock }, state) => `We have landed on ${nameOf(state, rock)}. It needs air, water and power.`,
     swept: ({ rock }, state) => `Late Fee has cleared the mines on the way to ${nameOf(state, rock)}.`,
+    mined: ({ people, crates }) => `An old mine went off. ${people > 0 ? `${people} of the settlers will not arrive.` : crates > 0 ? `${crates} crates are now stars.` : 'Nobody was hurt.'}`,
     toll: ({ rock, credits }, state) => (credits < 0 ? `${nameOf(state, rock)} took a toll of ${-credits} credits.` : `Somebody paid us a toll of ${credits} credits at ${nameOf(state, rock)}.`),
     claimed: ({ rock, who }, state) => `${OWNERS[who].replace('the', 'The')} has settled ${nameOf(state, rock)}.`.replace('Kryll has', 'Kryll have'),
     late: ({ rock }, state) => `Somebody got to ${nameOf(state, rock)} first. Our people are coming home.`,
@@ -32,7 +33,7 @@ export const beltTells: Tells = {
     setOff: ({ journey: { kind, side, to } }, state) => (kind === 'raid' && side !== 'us' && colonyAt(state, to)?.owner === 'us' ? `Raiders are on their way to ${nameOf(state, to)}!` : null),
   },
   cues: {
-    lit: { name: 'gate' }, salvage: { name: 'sell' }, settled: { name: 'built', pitch: -3 }, swept: { name: 'boom', pitch: 5 }, toll: { name: 'sell', pitch: -6 }, claimed: { name: 'call', pitch: -4 }, late: { name: 'refuse' },
+    lit: { name: 'gate' }, salvage: { name: 'sell' }, settled: { name: 'built', pitch: -3 }, swept: { name: 'boom', pitch: 5 }, mined: { name: 'boom', pitch: 1 }, toll: { name: 'sell', pitch: -6 }, claimed: { name: 'call', pitch: -4 }, late: { name: 'refuse' },
     'given up': { name: 'boom', pitch: -6 }, robbed: { name: 'boom', pitch: 2 }, ambush: { name: 'siren', pitch: -2 }, delivered: { name: 'sell', pitch: 2 }, freighter: { name: 'dock', pitch: 2 },
   },
   urgent(state, colony) {
