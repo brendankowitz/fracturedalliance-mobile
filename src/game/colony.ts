@@ -1,6 +1,6 @@
 /** One rock: what it has, needs and may build, and the days going by on it. */
 import type { Effect } from '../story/types';
-import { COMMAND_CELL, CRATERS, ENGINE_CELLS, dealSite, touches, type Point } from './board';
+import { CELLS, COMMAND_CELL, CRATERS, ENGINE_CELLS, dealSite, touches, type Point } from './board';
 import { BUILD_TICKS, BUILDINGS, CANTEEN, COMFORT, COMMAND, DAY, DRILL, HOUSING, ORES, REFINERY_REACH, RENT, TAB, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
 import { isRich } from './finds';
 import { createRng } from './rng';
@@ -189,6 +189,13 @@ export function canteenHere(state: GameState, colony: Colony, cell: number): Can
   const brings = left(daily(state, { ...colony, buildings: [...colony.buildings, built] })) - left(daily(state, colony));
   const days = brings > 0 ? BUILD_TICKS / DAY + Math.ceil(costToBuild(state, 'canteen') / brings) : Infinity;
   return { brings, days, late: dayOf(state) + days > deadlineOf(state) };
+}
+
+/** The best spot for a canteen that could go up now and would pay for itself in time, or null. The open belt has no last day to count to, so nobody can promise it there. */
+export function canteenSpot(state: GameState, colony: Colony): number | null {
+  if (deadlineOf(state) === Infinity) return null;
+  const all = Array.from({ length: CELLS }, (_, cell) => cell).filter((cell) => canBuild(state, colony, 'canteen', cell)).map((cell) => ({ cell, ...canteenHere(state, colony, cell) }));
+  return all.filter(({ late }) => !late).sort((a, b) => b.brings - a.brings)[0]?.cell ?? null;
 }
 
 /** What standing here would mean, for the ghost. */

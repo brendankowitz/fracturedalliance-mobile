@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { CELLS, COMMAND_CELL, touches } from '@game/board';
 import { canteenHere, daily, effectHere } from '@game/colony';
 import { DAY, ORE, TAB } from '@game/content';
-import { CONTRACTS, OPEN_BELT } from '@game/contracts';
+import { CONTRACTS, OPEN_BELT, type ContractId } from '@game/contracts';
 import { newGame } from '@game/newGame';
 import { PLAIN, type Setup } from '@game/rules';
 import { newBuilding, type GameState } from '@game/state';
@@ -177,6 +177,24 @@ describe('the canteen', () => {
     const state = served(12), [anvil] = state.rocks, canteen = anvil.buildings.pop(), before = balanceOf(state), { brings } = canteenHere(state, anvil, canteen?.cell ?? 0);
     if (canteen !== undefined) anvil.buildings.push(canteen);
     expect(balanceOf(state) - before).toBe(brings);
+  });
+  it('is advised only where it can go up now, and pays for itself before the contract ends', () => {
+    const tip = (contract: ContractId | null, day: number, change: (state: GameState) => void = () => undefined): string => {
+      const state = served(12), [anvil] = state.rocks;
+      Object.assign(state, contract === null ? { mode: 'quick' } : { contract }, { tick: day * DAY, credits: 300 });
+      anvil.buildings.pop();
+      // Room, air and water for all who may still come.
+      const { cell = 0 } = anvil.buildings[1] ?? {};
+      for (const kind of ['solar', 'solar', 'solar', 'life', 'life', 'life', 'water', 'water', 'water'] as const) { anvil.buildings.push({ ...newBuilding(state.nextId, kind, cell, DAY), on: true }); state.nextId += 1; }
+      state.rules = { ...state.rules, seats: 0 };
+      change(state);
+      return howToRaise(state, anvil);
+    };
+    expect(tip('3b', 30)).toBe('A canteen in the right spot would bring 5 a day after upkeep, and pay for itself in 41 days.');
+    expect(tip('3b', 88)).toMatch(/^A canteen/);
+    for (const [contract, day] of [['3b', 89], ['3b', 120], ['2', 30], [null, 30]] as const) expect(tip(contract, day), `${contract ?? 'belt'} on day ${day}`).not.toMatch(/canteen/i);
+    expect(tip('3b', 30, (state) => { state.credits = 199; })).not.toMatch(/canteen/i);
+    expect(tip('3b', 30, (state) => { state.rules = { ...state.rules, deadline: 0.5 }; })).not.toMatch(/canteen/i);
   });
   it('can be built from the third contract on, and has a line in the sheet', () => {
     expect([CONTRACTS['1'], CONTRACTS['2'], CONTRACTS['3a'], CONTRACTS['3b'], CONTRACTS['5b'], OPEN_BELT].map(({ buildings }) => buildings.includes('canteen'))).toEqual([false, false, true, true, true, true]);

@@ -1,6 +1,6 @@
 /** Why the credits go up or down, in words: for the sheet behind the Credits box, and for the line of advice. */
 import { BUILDINGS, LOAN, type Kind } from '@game/content';
-import { daily, digging, isComfortable, rentsOf, stored, supply, wanting, type Daily, type Lack, type Need } from '@game/colony';
+import { canteenHere, canteenSpot, daily, digging, isComfortable, rentsOf, stored, supply, wanting, type Daily, type Lack, type Need } from '@game/colony';
 import type { Colony, GameState } from '@game/state';
 import { arrivals, buyer, canBorrow, hauler } from '@game/trade';
 import { days } from './tells/words';
@@ -43,6 +43,8 @@ export function howToRaise(state: GameState, colony: Colony): string {
   }
   // The hauler only lands on Anvil, and whoever gets off takes the room that made the others comfortable.
   const come = colony.rock === 0 ? arrivals(state) : 0, next = { ...colony, people: colony.people + come }, after = paid(daily(state, next));
+  const spot = after < now ? null : canteenSpot(state, colony);
+  if (spot !== null) { const { brings, days: paidIn } = canteenHere(state, colony, spot); return `A canteen in the right spot would bring ${brings} a day after upkeep, and pay for itself in ${paidIn} days.`; }
   if (come === 0) return 'Nothing more for now. More people would pay more rent.';
   if (after >= now) return `Nothing for now. The next hauler brings ${plenty(come)}, and ${what} goes from ${now} to ${after} a day.`;
   return `The next hauler brings ${plenty(come)}, and it gets crowded: ${what} falls from ${now} to ${after} a day. Make ${places(wanting({ ...colony, people: colony.people + state.rules.seats }, supply(state, colony, true)))} to stay comfortable.`;
