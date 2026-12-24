@@ -63,6 +63,12 @@ def icon(img, size=160):
     return fade(square, square.getchannel('A'), 18)
 
 
+GUNS = ('turn-turret', 'turn-popgun', 'turn-catcher')
+
+
+def grid(name): return (9, 8) if name in GUNS else (6, 4)  # as turn.py lays them out
+
+
 def turning(sheet, cols=6, rows=4, density=2.2, margin=0):
     """A sheet of headings: every frame gets its own glow, at the detail a phone can show."""
     w, h, m = sheet.width // cols, sheet.height // rows, margin * 3
@@ -169,7 +175,7 @@ for f in sorted(src.iterdir()):
     if f.suffix == '.png' and '@' not in f.stem:
         img, small = Image.open(f).convert('RGBA'), {'quality': 88, 'method': 6}
         if f.stem.startswith('turn-'):
-            img = turning(img, density=DENSITY.get(f.stem, 2.2), margin=MARGIN.get(f.stem, 0))
+            img = turning(img, *grid(f.stem), density=DENSITY.get(f.stem, 2.2), margin=MARGIN.get(f.stem, 0))
             if f.stem in DENSITY:
                 small = {'quality': 82, 'alpha_quality': 85, 'method': 6}
         elif f.stem.startswith('find-'):
@@ -197,7 +203,7 @@ bad = []
 for f in sorted(src.glob('*.png')):
     if '@' in f.stem:
         continue
-    sheets = [(f.stem, 6, 4)] if f.stem.startswith('turn-') else [(f.stem, EFFECTS.get(f.stem, 1), 1)] if f.stem in EFFECTS or f.stem.startswith('icon-') else [(f'icon-{f.stem}', 1, 1)]
+    sheets = [(f.stem, *grid(f.stem))] if f.stem.startswith('turn-') else [(f.stem, EFFECTS.get(f.stem, 1), 1)] if f.stem in EFFECTS or f.stem.startswith('icon-') else [(f'icon-{f.stem}', 1, 1)]
     bad += [name for name, cols, rows in sheets if (dst / f'{name}.webp').exists() and cut(dst / f'{name}.webp', cols, rows)]
 print(len(list(dst.iterdir())), 'files,', sum(f.stat().st_size for f in dst.iterdir()) // 1024, 'kB')
 if bad:

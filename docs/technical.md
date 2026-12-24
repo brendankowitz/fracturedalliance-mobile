@@ -55,7 +55,7 @@ tools/models/fx.py          fire, smoke, exhaust, sky and console metal
 tools/models/pack.py        trims, adds bloom to lamps, writes the small files
 ```
 
-`turn.py` renders everything that aims or flies at 24 headings with the light held still. Turning a finished picture would turn its shadows too.
+`turn.py` renders everything that aims or flies at 24 headings with the light held still. Turrets get 72, because they turn slowly on the spot, where bigger steps show. Turning a finished picture would turn its shadows too.
 
 `bake-all.sh` renders them with Blender's Cycles engine to transparent sprites. The game loads only the images, so **neither the app nor its players need Blender**. Changing a model means editing a few lines and baking again.
 

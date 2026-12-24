@@ -31,6 +31,9 @@ export function place(sprite: Sprite, name: string): Sprite {
 }
 
 const HEADINGS = 24, COLUMNS = 6, ROWS = 4;
+/** Turrets turn slowly and on the spot, where steps of 15 degrees would show. They have a picture for every 5. */
+export const GUN_HEADINGS = 72;
+const GUN_COLUMNS = 9, GUN_ROWS = 8;
 /** The first five come with the game, and the others when something first asks for them. */
 const AT_ONCE = ['turret', 'raider', 'hauler', 'scout', 'gunship'] as const;
 export type Turning = (typeof AT_ONCE)[number] | 'popgun' | 'catcher' | 'odo' | 'grund' | 'helion' | 'fighter' | 'bastion' | 'freighter' | 'contempt' | 'blast' | 'scatter' | 'burner' | 'breaker' | 'decoy';
@@ -53,10 +56,12 @@ export const TURNING: Readonly<Record<Turning, Placed>> = {
   blast: MISSILE, scatter: MISSILE, burner: MISSILE, breaker: MISSILE, decoy: MISSILE,
 };
 
-export const frameFor = (heading: number): number => ((Math.round((heading / TAU) * HEADINGS) % HEADINGS) + HEADINGS) % HEADINGS;
+export const frameFor = (heading: number, headings = HEADINGS): number => ((Math.round((heading / TAU) * headings) % headings) + headings) % headings;
 /** The angle in the picture of something on the board that points along a heading. */
 export const seenAt = (heading: number): number => Math.atan2(Math.sin(heading) * FLAT, Math.cos(heading));
 
+/** The frames of a turning sheet. */
+const headingsOf = (name: Turning, sheet: Texture): Texture[] => (TURNING[name] === GUN ? slice(sheet, GUN_COLUMNS, GUN_ROWS) : slice(sheet, COLUMNS, ROWS));
 export function slice(sheet: Texture, columns: number, rows: number): Texture[] {
   const w = sheet.width / columns, h = sheet.height / rows;
   return Array.from({ length: columns * rows }, (_, n) =>
@@ -112,7 +117,7 @@ async function load(progress?: (done: number) => void): Promise<Art> {
   await Assets.load(names.map((name) => ({ alias: name, src: urlOf(name) })), progress);
   const still = (name: string): Texture => Assets.get<Texture>(name);
   const later = (name: string): Promise<Texture> => Assets.load<Texture>({ alias: name, src: urlOf(name) });
-  const sheets = new Map<Turning, Texture[]>(AT_ONCE.map((name) => [name, slice(still(`turn-${name}`), COLUMNS, ROWS)]));
+  const sheets = new Map<Turning, Texture[]>(AT_ONCE.map((name) => [name, headingsOf(name, still(`turn-${name}`))]));
   const strips = new Map<string, Texture[]>();
   const strip = (name: string, frames: number): readonly Texture[] => {
     const known = strips.get(name);
@@ -130,7 +135,7 @@ async function load(progress?: (done: number) => void): Promise<Art> {
     if (asked.has(name)) return frames;
     asked.add(name);
     // Without the picture the ship cannot be seen, but the fight goes on. The next ship asks again.
-    later(`turn-${name}`).then((sheet) => { frames.push(...slice(sheet, COLUMNS, ROWS)); }, () => { asked.delete(name); });
+    later(`turn-${name}`).then((sheet) => { frames.push(...headingsOf(name, sheet)); }, () => { asked.delete(name); });
     return frames;
   };
   return {

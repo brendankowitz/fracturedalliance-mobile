@@ -1,6 +1,6 @@
-"""Renders a model at 24 headings, with the light held still, into one sheet of 6 x 4 frames.
+"""Renders a model at 24 headings, with the light held still, into one sheet of 6 x 4 frames. Turret heads get 72, in 9 x 8.
 
-Usage: turn.py <out dir> <name> ...      Frame n points n x 15 degrees clockwise from the right of the screen.
+Usage: turn.py <out dir> <name> ...      Frame n points n x 15 degrees (a turret 5) clockwise from the right of the screen.
 
 Ships and turret heads turn on the ground plane, so a heading is a direction across the board. Missiles
 climb and dive as well, so theirs is the direction on the screen itself, and the nose always follows the path.
@@ -12,6 +12,7 @@ from PIL import Image
 import buildings, forge, hulls, ships
 
 FRAMES, COLS = 24, 6
+GUN_FRAMES, GUN_COLS = 72, 9  # they turn slowly on the spot, where a step of 15 degrees shows
 SHIP_ELEV = math.radians(52)
 # name: (model, frame size in board px, which way the model's nose points, px per unit)
 SHIPS = {'scout': (ships.scout, 64, 180, 1), 'fighter': (ships.fighter, 92, 180, 1), 'bastion': (ships.bastion, 168, 180, 1),
@@ -35,19 +36,19 @@ def rig():
     return handle
 
 
-def sheet(out, name, size, pose):
+def sheet(out, name, size, pose, count=FRAMES, cols=COLS):
     scene = bpy.context.scene
     scene.render.use_persistent_data = True
     with tempfile.TemporaryDirectory() as tmp:
         frames = []
-        for n in range(int(os.environ.get('ONLY', FRAMES))):
-            pose(math.tau * n / FRAMES)
+        for n in range(int(os.environ.get('ONLY', count))):
+            pose(math.tau * n / count)
             forge.render(f'{tmp}/{n}.png')
             frames.append(Image.open(f'{tmp}/{n}.png').convert('RGBA'))
         w, h = frames[0].size
-        img = Image.new('RGBA', (w * COLS, h * -(-FRAMES // COLS)))
+        img = Image.new('RGBA', (w * cols, h * -(-count // cols)))
         for n, f in enumerate(frames):
-            img.paste(f, (n % COLS * w, n // COLS * h))
+            img.paste(f, (n % cols * w, n // cols * h))
         img.save(f'{out}/turn-{name}.png')
 
 
@@ -86,7 +87,7 @@ def turn(out, name):
 
     def pose(a):
         handle.rotation_euler = (0, 0, math.radians(90 - azim - nose) - a)
-    sheet(out, name, 0, pose)
+    sheet(out, name, 0, pose, *((GUN_FRAMES, GUN_COLS) if name in GUNS else ()))
 
 
 if __name__ == '__main__':
