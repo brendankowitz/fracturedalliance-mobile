@@ -4,9 +4,13 @@ import { DAY } from '../../src/game/content';
 import { seedOf } from '../../src/game/code';
 import type { ContractId } from '../../src/game/contracts';
 import type { GameState } from '../../src/game/state';
+import { step } from '../../src/game/step';
 import { hauler } from '../../src/game/trade';
+import { CONTRACT_STORY } from '../../src/story/contracts';
+import { TRUTHS } from '../../src/story/truths';
 import { deal, newProfile, type Profile } from '../../src/progress/profile';
 import { BALANCED, GUARDED, play } from '../balance/player';
+import { FILLER, GOOD_TURRETS, MIX, talker } from '../balance/people';
 import { HABITS, playBelt } from '../balance/quick';
 import { SENSIBLE, settle } from '../balance/settler';
 
@@ -182,4 +186,39 @@ test('round and postcard', async ({ page }) => {
   await expect(page.locator('.postcard')).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(1200);
   await snap(page, 'postcard');
+});
+
+/** A contract with neighbours to talk to, played by somebody who does. */
+function talking(contract: '3b' | '4', day: number): Profile {
+  const { opening, mid } = CONTRACT_STORY[contract], profile: Profile = { ...newProfile(7), contract, path: ['1', '2'], plates: [1, 2], flown: true, heard: [...opening, ...mid, ...TRUTHS.flatMap(({ tell, falseTrail }) => [...tell.calls, ...falseTrail.calls])].map(({ id }) => id) }, run = deal(profile);
+  play(run, contract === '4' ? GOOD_TURRETS : BALANCED, 0.5, true, Math.round((day - 1) * DAY), contract === '4' ? talker(MIX, false) : FILLER);
+  run.rocks[0].alert = false;
+  return { ...profile, run };
+}
+
+test('choice', async ({ page }) => {
+  await open(page, { ...newProfile(7), contract: '2', path: ['1', '2'], plates: [1, 2], flown: true });
+  await page.getByTestId('start').tap();
+  await page.getByRole('button', { name: /The long haul/ }).tap();
+  await page.waitForTimeout(700);
+  await snap(page, 'choice');
+});
+
+test('comms', async ({ page }) => {
+  await carryOn(page, talking('3b', 32), false);
+  await page.getByRole('button', { name: 'Comms', exact: true }).tap();
+  await page.waitForTimeout(900);
+  await snap(page, 'comms');
+});
+
+test('demand', async ({ page }) => {
+  const profile = talking('4', 60), { run } = profile, waits = (): boolean => run?.relations.calls.some(({ about }) => about === 'demand') ?? true;
+  if (run === null) throw new Error('Nobody to ask');
+  while (!waits() && run.result === null) step(run);
+  run.credits = 640;
+  await carryOn(page, profile, false);
+  await page.getByRole('button', { name: 'Comms', exact: true }).tap();
+  await page.getByRole('button', { name: 'Answer' }).first().tap();
+  await page.waitForTimeout(900);
+  await snap(page, 'demand');
 });
