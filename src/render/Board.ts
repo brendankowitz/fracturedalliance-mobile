@@ -1,5 +1,5 @@
 /** Draws the rock and everything on and above it. It reads the game's state and never changes it. */
-import { Application, Container, Graphics, Sprite, Texture } from 'pixi.js';
+import { Application, Container, Graphics, Sprite } from 'pixi.js';
 import { CELLS, CRATERS, FLAT, cellAt, ground, type Point } from '@game/board';
 import { greatShield, type Warhead } from '@game/barrage';
 import { beltRock } from '@game/belt';
@@ -9,9 +9,10 @@ import { inPicture, isWar, targetsOver, TURRET } from '@game/raid';
 import { colonyAt, finished, type Building, type Colony, type GameState, type Shot, type Side } from '@game/state';
 import { hauler } from '@game/trade';
 import type { GameEvent } from '@game/systems';
-import { isLate, pictureFor, place, seamArt, sizeOf, TURNING, type Art } from './art';
+import { isLate, place, seamArt, sizeOf, type Art } from './art';
 import { Bells, firesOf } from './Bells';
 import { Effects } from './Effects';
+import { gunOf, headOf, muzzlesOf, pointHead, type Gun } from './guns';
 import { Lights } from './Lights';
 import { Missiles } from './Missiles';
 import { landOf } from './Rock';
@@ -43,10 +44,8 @@ const BURNS = 6, SCORCHED = 12;
 /** The same during a battle, which needs more sky, and how much of the way the view moves there in a second. */
 const BATTLE = 322, ZOOM = 1.6;
 
-/** How far above the ground the middle of a turret's dome is. It is tilted about that point, or it would slide about on its base. */
-const DOME = 14;
 interface Ash { readonly x: number; readonly y: number; readonly size: number; readonly mark: Sprite; age: number; smoke: number; burst: number }
-interface Stood { readonly view: Container; readonly body: Sprite; readonly head: Sprite | null; readonly scaffold: Sprite; readonly mask: Graphics; readonly mark: Graphics; readonly deep: Sprite; recoil: number; smoke: number; readonly search: Search }
+interface Stood { readonly view: Container; readonly body: Sprite; readonly gun: Gun | undefined; readonly head: Sprite | null; readonly scaffold: Sprite; readonly mask: Graphics; readonly mark: Graphics; readonly deep: Sprite; recoil: number; smoke: number; readonly search: Search }
 
 /** One rock from above, and the sky over it. */
 export class Board implements Scene<Look> {
@@ -190,8 +189,9 @@ export class Board implements Scene<Look> {
         }
         case 'dry': { const p = this.#top(event.cell); this.#effects.puff(p.x, p.y + 10, 60, 1.6); break; }
         case 'fired': {
-          this.#effects.flash(event.at.x, event.at.y, event.building === null ? 26 : 34, this.#tint(event.building === null ? 'ship' : 'turret', event.side), 0.1);
-          const stood = event.building === null ? undefined : this.#stood.get(event.building);
+          const b = colony.buildings.find(({ id }) => id === event.building), stood = b && this.#stood.get(b.id);
+          const at = b === undefined ? event.at : this.#barrel(b, event.at);
+          this.#effects.flash(at.x, at.y, event.building === null ? 26 : 34, this.#tint(event.building === null ? 'ship' : 'turret', event.side), 0.1);
           if (stood !== undefined) { stood.recoil = 1; stood.search.off = stood.search.to = 0; }
           break;
         }
@@ -224,6 +224,12 @@ export class Board implements Scene<Look> {
     return { x, y: y - high };
   }
   #top(cell: number): Point { return this.#spot(cell, 18); }
+  /** The end of the barrel, as it is drawn, that a shot from here left. */
+  #barrel(b: Building, from: Point): Point {
+    const gun = gunOf(b.kind), p = this.#spot(b.cell), far = (q: Point): number => (q.x - from.x) ** 2 + (q.y - from.y) ** 2;
+    const ends = gun === undefined ? [] : muzzlesOf(gun, b.aim).map(({ x, y }) => ({ x: p.x + x, y: p.y + y }));
+    return ends.reduce((best, q) => (far(q) < far(best) ? q : best), ends[0] ?? from);
+  }
   /** What a warhead does to the ground and the air. What it does to a building follows from the hits it makes. */
   #land(cell: number, warhead: Warhead): void {
     const p = this.#spot(cell, 6);
@@ -361,7 +367,7 @@ export class Board implements Scene<Look> {
     if (kind === 'refinery' || kind === 'shield' || kind === 'habitat') this.#dish(look.cell, 1.48).fill({ color: 0x78f0dc, alpha: 0.07 }).stroke({ color: 0x96fae6, width: 1.6, alpha: 0.6 });
     this.#dish(look.cell, 0.49).fill({ color: 0x82f5e1, alpha: 0.28 }).stroke({ color: 0xb9fff0, width: 2.4 });
     if (look.kind !== null) {
-      this.#face(this.#ghost, look.kind === 'turret' ? 'turret_base' : look.kind);
+      this.#face(this.#ghost, gunOf(look.kind)?.base ?? look.kind);
       this.#ghost.x = p.x;
       this.#ghost.zIndex = p.y * 10 + 2;
       this.#ghost.alpha = effectHere(state, colony, look.kind, look.cell).startsWith('Touches no') ? 0.6 : 0.88;
@@ -376,17 +382,10 @@ export class Board implements Scene<Look> {
   }
 
   #raise(b: Building): Stood {
-    const view = new Container(), p = this.#spot(b.cell), name = b.kind === 'turret' ? 'turret_base' : b.kind;
+    const view = new Container(), p = this.#spot(b.cell), gun = gunOf(b.kind), name = gun?.base ?? b.kind;
     const body = this.#face(new Sprite(), name), scaffold = place(new Sprite(this.#art.still('scaffold')), 'scaffold');
     const mask = new Graphics(), mark = new Graphics();
-    let head: Sprite | null = null;
-    if (b.kind === 'turret') {
-      const size = TURNING.turret;
-      head = new Sprite(this.#art.turning('turret')[0] ?? Texture.EMPTY);
-      head.anchor.set(size.x / size.width, (size.y - DOME) / size.height);
-      head.width = size.width;
-      head.height = size.height;
-    }
+    const head = gun === undefined ? null : headOf(gun);
     view.position.set(p.x, p.y);
     view.zIndex = p.y * 10 + 1;
     // A second, smaller tower in front of the first shows a deep drill.
@@ -402,7 +401,7 @@ export class Board implements Scene<Look> {
     mark.circle(0, 0, 9).fill({ color: 0x10131c, alpha: 0.92 }).stroke({ color: 0xffb347, width: 1.6 })
       .poly([1.5, -6, -4, 1, -0.5, 1, -1.5, 6, 4, -1, 0.5, -1]).fill(0xffb347);
     mark.position.set(0, -52);
-    return { view, body, head, scaffold, mask, mark, deep, recoil: 0, smoke: Math.random(), search: newSearch() };
+    return { view, body, gun, head, scaffold, mask, mark, deep, recoil: 0, smoke: Math.random(), search: newSearch() };
   }
 
   #stand(state: GameState, colony: Colony, dt: number): void {
@@ -444,16 +443,12 @@ export class Board implements Scene<Look> {
         stood.smoke += dt * 2.6;
         if (stood.smoke > 1) { stood.smoke = 0; const p = this.#top(b.cell); this.#effects.puff(p.x + 2, p.y - 6, 40, 1.9); this.#effects.flash(p.x, p.y + 6, 40, 0xff6a20, 0.45); }
       }
-      if (stood.head !== null) {
+      if (stood.head !== null && stood.gun !== undefined) {
         stood.recoil = Math.max(0, stood.recoil - dt * 9);
         const awake = ready && !b.hurt && b.on && b.restUntil <= state.tick && !(colony.owner === 'us' && state.rules.turretsNeedAlert && !colony.alert);
-        search(stood.search, !awake ? 'still' : busy ? 'alarm' : motion.calm ? 'still' : 'idle', dt);
-        const aim = b.aim + stood.search.off, { frame, tilt } = pictureFor(aim);
-        stood.head.texture = this.#art.turning('turret')[frame] ?? stood.head.texture;
-        // The picture turns in steps of 15 degrees. The rest is made up by tilting it.
-        stood.head.rotation = tilt;
+        search(stood.search, !awake ? 'still' : busy ? 'alarm' : motion.calm ? 'still' : 'idle', dt, stood.gun.pace);
+        pointHead(stood.head, this.#art, stood.gun, b.aim + stood.search.off, stood.recoil);
         stood.head.tint = stood.body.tint;
-        stood.head.position.set(-Math.cos(aim) * 3.5 * stood.recoil, -DOME - Math.sin(aim) * 3.5 * FLAT * stood.recoil);
       }
       // An engine that burns glows from inside, and steams. One that waits only has its lamp.
       if (b.kind === 'engine' && b.on && !b.hurt && state.burn.flight !== null) {
