@@ -10,6 +10,7 @@ import { GiftSheet } from './Blueprints';
 import { Calling } from './Calling';
 import { Header } from './Header';
 import { Icon } from './icons';
+import { MoneySheet } from './Money';
 import { MenuSheet } from './Screens';
 
 export function useSession(session: Session): void { useSyncExternalStore(session.watch, () => session.version); }
@@ -61,6 +62,7 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
       {session.call !== null && <Calling key={session.call.id} session={session} call={session.call} answer={(reply) => { game.cue('tap'); session.answer(reply); }} />}
       {session.choosing && session.call === null && <GiftSheet session={session} />}
       {session.menu && <MenuSheet game={game} session={session} />}
+      {session.money && <MoneySheet session={session} />}
     </div>
   );
 }

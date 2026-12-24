@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { rent, stored, supply, upkeep } from '@game/colony';
+import { stored, supply } from '@game/colony';
 import { DAY, ORE } from '@game/content';
 import { goalOf } from '@game/goal';
 import { aboard, askOf, MISSES } from '@game/quick';
@@ -7,6 +7,7 @@ import { contractOf, dayOf, deadlineOf } from '@game/state';
 import { hauler } from '@game/trade';
 import { seamArt, urlOf } from '@render/pictures';
 import { raidWatch } from '../advice';
+import { balanceOf, signed } from '../money';
 import type { Session } from '../Session';
 import { Icon, type IconName } from './icons';
 
@@ -38,15 +39,14 @@ function Haulers({ session: { state, colony } }: { readonly session: Session }):
 
 export function Header({ session }: { readonly session: Session }): ReactElement {
   const { state, home: colony } = session, goal = goalOf(state), deadline = deadlineOf(state), s = supply(state, colony), ships = contractOf(state).goal.kind === 'ship';
-  const balance = state.rocks.reduce((sum, c) => (c.owner === 'us' ? sum + rent(state, c) - upkeep(c) : sum), 0);
-  const left = deadline - dayOf(state), raid = raidWatch(state);
+  const balance = balanceOf(state), left = deadline - dayOf(state), raid = raidWatch(state);
   const quick = state.mode === 'quick', clock = hauler(state), wait = Math.ceil((clock.docked ? state.rules.haulerStays * DAY - clock.ticks : clock.ticks) / DAY);
   return (
     <header className="metal top">
       <div className="readouts">
         {quick ? <div className={`led ${clock.docked ? 'green' : 'amber'}`}><small>Hauler {state.quick.hauler}</small><b data-testid="hauler">{wait}</b><i>{wait === 1 ? 'day' : 'days'} {clock.docked ? 'left' : 'away'}</i></div>
           : <div className={`led ${left < 15 ? 'red' : 'amber'}`}><small>Day</small><b data-testid="day">{Math.min(deadline, dayOf(state))}</b><i>of {deadline}</i></div>}
-        <div className="led green"><small>Credits</small><b data-testid="credits">{Math.floor(state.credits).toLocaleString('en')}</b><i className={balance < 0 ? 'red' : ''}>{balance < 0 ? '−' : '+'}{Math.abs(balance)} a day</i></div>
+        <button type="button" className="led green purse" aria-haspopup="dialog" onClick={() => { session.setMoney(true); }}><small>Credits</small><b data-testid="credits">{Math.floor(state.credits).toLocaleString('en')}</b><i className={balance < 0 ? 'red' : ''}>{signed(balance)} a day</i></button>
         <button type="button" className="key small" aria-label="Menu" onClick={() => { session.setMenu(true); }}><Icon name="menu" /></button>
       </div>
       <div className="progress">

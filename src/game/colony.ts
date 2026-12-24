@@ -73,13 +73,29 @@ export function tightest(s: Supply): Need {
   const room = roomIn(s);
   return s.housing === room ? 'housing' : s.air === room ? 'air' : 'water';
 }
-export const isComfortable = (state: GameState, colony: Colony): boolean => roomIn(supply(state, colony)) - colony.people >= COMFORT;
-export function rent(state: GameState, colony: Colony): number {
-  const each = isComfortable(state, colony) ? 2 * RENT : state.rules.fussy ? 0 : RENT;
-  return Math.floor(colony.people * each * (colony.crossUntil > state.tick ? 0.5 : 1));
+export interface Lack { readonly need: Need; readonly places: number }
+/** What people here still want before they are comfortable: the most places first, and nothing once they are. */
+export function wanting(colony: Colony, s: Supply): readonly Lack[] {
+  return (['housing', 'air', 'water'] as const).map((need) => ({ need, places: colony.people + COMFORT - s[need] })).filter(({ places }) => places > 0).sort((a, b) => b.places - a.places);
 }
-/** What is damaged costs nothing to run, so a bad raid cannot bleed a colony dry. */
-export const upkeep = (colony: Colony): number => colony.buildings.filter((b) => b.kind !== 'command' && !b.hurt).length * UPKEEP;
+export const isComfortable = (state: GameState, colony: Colony): boolean => wanting(colony, supply(state, colony)).length === 0;
+
+/** What one rock brings and costs a day. The rules pay by it, and the player reads the same figures. */
+export interface Daily {
+  /** What each person pays. */
+  readonly each: number;
+  /** A red alert has halved it. */
+  readonly halved: boolean;
+  readonly rent: number;
+  /** Buildings that cost something. What is damaged costs nothing to run, so a bad raid cannot bleed a colony dry. */
+  readonly running: number;
+  readonly upkeep: number;
+}
+export function daily(state: GameState, colony: Colony, comfortable = isComfortable(state, colony)): Daily {
+  const each = comfortable ? 2 * RENT : state.rules.fussy ? 0 : RENT, halved = colony.crossUntil > state.tick;
+  const running = colony.buildings.filter((b) => b.kind !== 'command' && !b.hurt).length;
+  return { each, halved, rent: Math.floor(colony.people * each * (halved ? 0.5 : 1)), running, upkeep: running * UPKEEP };
+}
 
 /** The mines that refineries double: each refinery takes the oldest it touches that no other has. */
 export function doubledMines(colony: Colony): ReadonlySet<number> {
@@ -315,7 +331,7 @@ function step(state: GameState, events: GameEvent[]): void {
   if (state.tick % DAY !== 0) return;
   // Upkeep stops at nothing, so nobody slides into debt.
   let credits = state.credits;
-  for (const colony of ours) credits = credits + rent(state, colony) - upkeep(colony);
+  for (const colony of ours) { const { rent, upkeep } = daily(state, colony); credits = credits + rent - upkeep; }
   state.credits = Math.max(Math.min(state.credits, 0), credits);
   events.push({ type: 'day' });
 }

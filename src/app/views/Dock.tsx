@@ -83,7 +83,7 @@ export function Dock({ session }: { readonly session: Session }): ReactElement {
   const { asked, ask, forget } = useSure<'build' | 'fit' | 'mend' | 'refit'>(), stage = useRef<HTMLDivElement>(null), down = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   // Wherever there is somebody to send.
   const port = homes(state).find(({ rock }) => sailors(state, rock).length > 0)?.rock ?? 0;
-  const busy = session.call !== null || session.menu;
+  const busy = session.covered;
   const craft = ships.find(({ id }) => id === plan.craft), room = CRAFTS[plan.hull].mounts, spacer = document.querySelector('.play > .spacer');
   // A ship can be lost while it is on the drawing board.
   const now: Plan = plan.craft !== null && craft === undefined ? FRESH : plan, home = craft === undefined || craft.at === 0;

@@ -6,6 +6,7 @@ import { CAPTAINS } from '../../story/captains';
 import { CONTRACT_STORY } from '../../story/contracts';
 import { EVIDENCE, PLATES, WHOLE_NIGHT, type Plate } from '../../story/plates';
 import type { Speaker, Talk, TruthId } from '../../story/types';
+import { CONDITIONS } from '../names';
 import { toCall, type Call, type Charter, type ContractCalls } from './call';
 import { clueCall } from './clues';
 import { contract1 } from './contract-1';
@@ -51,7 +52,9 @@ export function greeted(state: GameState, heard: readonly string[], call: Call):
 function storyCall(state: GameState, heard: readonly string[], charter: Charter): Call | null {
   const { opening, mid } = CONTRACT_STORY[state.contract], { when, deeds } = CONTRACT_CALLS[state.contract];
   const due = [...opening, ...mid].find(({ id, who }) => !heard.includes(id) && !isSilent(state, who) && when[id]?.(state, charter) === true), call = due === undefined ? clueCall(state, heard, charter) : toCall(state, due, { deeds });
-  return call === null ? null : helloFrom(call.who, state, heard) ?? call;
+  if (call === null) return null;
+  const sky = due === opening[0] && state.condition !== null ? CONDITIONS[state.condition] : null;
+  return helloFrom(call.who, state, heard) ?? (sky === null ? call : { ...call, sky: `${sky.name}: ${sky.line}` });
 }
 /**
  * What rings by itself. Finds come last, and so must leave the state as they are answered. In a contract, calls from

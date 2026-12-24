@@ -70,6 +70,9 @@ function close(state: GameState, order: Order): void {
   forgetCalls(state, order.who, 'orderOffer');
 }
 
+/** What filling it will bring. What a debtor's creditors had a claim on is paid to them. */
+export const payFor = ({ pay, unpaid, crates }: Order): number => Math.round(pay * (1 - unpaid / crates));
+
 function deliver(state: GameState, { order: id, crates }: OrdersCommand, events: GameEvent[]): void {
   const order = state.orders.open.find((other) => other.id === id), [{ stores, rock }] = state.rocks;
   if (order === undefined) return;
@@ -84,7 +87,7 @@ function deliver(state: GameState, { order: id, crates }: OrdersCommand, events:
   close(state, order);
   state.orders.filled += 1;
   for (const other of state.orders.open) other.passed = true;
-  const pay = Math.round(order.pay * (1 - order.unpaid / order.crates));
+  const pay = payFor(order);
   state.credits += pay;
   speak(state, order.who, 'orderFilled');
   changeTrust(state, order.who, 1, events);

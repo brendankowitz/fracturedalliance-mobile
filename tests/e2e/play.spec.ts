@@ -202,6 +202,24 @@ test('losing the graphics pauses and saves, and the game goes on when they retur
   expect(errors).toEqual([]);
 });
 
+test('the credits box opens a sheet that stops the clock and fits a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open(page, later(5 * DAY, (p) => { if (p.run !== null) Object.assign(p.run, { condition: 'festival', rules: { ...p.run.rules, fussy: true } }); }));
+  await page.getByTestId('start').tap();
+  await page.getByRole('button', { name: 'Go' }).tap();
+  const purse = page.getByRole('button', { name: /^Credits/ }), sheet = page.getByRole('dialog', { name: 'Credits' }), play = page.getByTestId('play');
+  expect((await purse.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await purse.tap();
+  await expect(sheet).toContainText('4 people, 0 each');
+  const tick = await play.getAttribute('data-tick') ?? '', back = sheet.getByRole('button', { name: 'Back to the rock' }), box = await back.boundingBox();
+  expect((box?.y ?? 0) + (box?.height ?? 999)).toBeLessThanOrEqual(640);
+  await page.waitForTimeout(400);
+  await expect(play).toHaveAttribute('data-tick', tick);
+  await back.tap();
+  await expect(sheet).toHaveCount(0);
+  await expect(play).not.toHaveAttribute('data-tick', tick);
+});
+
 test('the whole trade sheet fits a small phone, even with a question open', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await open(page, later((HAULER.first - 1) * DAY + 30, (p) => { if (p.run !== null) p.run.credits = 80; }));

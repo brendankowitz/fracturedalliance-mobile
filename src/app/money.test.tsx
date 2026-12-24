@@ -1,0 +1,100 @@
+/** What the player reads about money has to be what the rules do. */
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { DAY } from '@game/content';
+import { newGame } from '@game/newGame';
+import { PLAIN, type Setup } from '@game/rules';
+import { newBuilding, type GameState } from '@game/state';
+import { apply, step } from '@game/step';
+import { hauler, worthOfStore } from '@game/trade';
+import { advice } from './advice';
+import { MoneySheet } from './components/Money';
+import { balanceOf, howToRaise } from './money';
+import { Session } from './Session';
+
+/** Anvil on day 30 with habitats, a mine and the power for them, everything running. The next hauler is a day away. */
+function grown(people: number, setup: Partial<Setup> = {}, more: readonly ('habitat' | 'life' | 'water')[] = []): GameState {
+  const state = newGame('1', 4, { ...PLAIN, ...setup }), [anvil] = state.rocks;
+  for (const kind of ['solar', 'solar', 'habitat', 'mine', ...more] as const) {
+    const ground = kind === 'mine' ? (seam: string | null): boolean => seam !== null && seam !== 'ice' : kind === 'water' ? (seam: string | null): boolean => seam === 'ice' : (seam: string | null): boolean => seam === null;
+    const cell = anvil.site.seams.findIndex((seam, at) => ground(seam) && !anvil.site.craters.includes(at) && anvil.buildings.every((b) => b.cell !== at));
+    anvil.buildings.push({ ...newBuilding(state.nextId, kind, cell, DAY), on: true });
+    state.nextId += 1;
+  }
+  return Object.assign(state, { tick: 30 * DAY, credits: 100, rocks: [Object.assign(anvil, { people }), ...state.rocks.slice(1)] });
+}
+const says = (state: GameState): string => advice(state, state.rocks[0]);
+
+describe('the figures', () => {
+  it('are what a day really brings', () => {
+    for (const setup of [{}, { condition: 'festival' }, { captain: 'union' }] as const) for (const people of [2, 5, 8]) {
+      const state = grown(people, setup);
+      if ('captain' in setup) apply(state, { type: 'alert', rock: 0 });
+      const before = state.credits, balance = balanceOf(state);
+      state.tick -= 1;
+      step(state);
+      expect(state.credits - before, JSON.stringify({ setup, people })).toBe(balance);
+    }
+  });
+  it('and the store is worth what the hauler gives for it, less what repays Marlow', () => {
+    const state = grown(5);
+    state.tick = 32 * DAY;
+    expect(hauler(state).docked).toBe(true);
+    Object.assign(state.rocks[0].stores, { greyline: 7, ember: 3 });
+    state.loan = { taken: true, owed: 4 };
+    const worth = worthOfStore(state), before = state.credits;
+    expect(state.rocks[0].stores.greyline).toBe(7);
+    for (const ore of ['greyline', 'ember'] as const) apply(state, { type: 'load', rock: 0, ore, crates: 9 });
+    expect(state.credits - before).toBeCloseTo(worth, 9);
+    expect(worth).toBeGreaterThan(0);
+  });
+  it('make true what the sheet promises for more room', () => {
+    const state = grown(8), [anvil] = state.rocks, upkeep = 4;
+    expect(howToRaise(state, anvil)).toMatch(/^Make 2 more places in air and 2 in water\. .* from 8 to 16 a day\./);
+    anvil.tanks = { air: state.tick + 9 * DAY, water: state.tick + 9 * DAY };
+    expect(balanceOf(state)).toBe(16 - upkeep);
+    // Two of the next hauler's six find room, and nobody is comfortable any more.
+    expect(howToRaise(state, anvil)).toMatch(/brings 2 more people.* rent falls from 16 to 10 a day\. Make 6 more places in housing to stay/);
+    anvil.people += 2;
+    expect(balanceOf(state)).toBe(10 - upkeep);
+  });
+});
+
+describe('the advice', () => {
+  it('says why nobody pays at a festival, and what to add', () => {
+    expect(says(grown(8, { condition: 'festival' }))).toBe('Nobody pays rent at a festival until 2 places are free. Add a life dome.');
+  });
+  it('says so when more goes out than comes in', () => {
+    expect(says(grown(2, {}, ['life', 'life']))).toContain('Losing');
+  });
+  it('says at nothing what there is to sell, and when', () => {
+    const state = grown(8);
+    state.credits = 0;
+    state.rocks[0].stores.greyline = 9;
+    expect(says(state)).toBe('No credits left. You have 9 crates to sell when the hauler lands, in 1 day.');
+    state.rocks[0].stores.greyline = 0;
+    expect(says(state)).toBe('No credits left. Your mines are digging for the next hauler, in 1 day.');
+    state.rocks[0].buildings = state.rocks[0].buildings.filter(({ kind }) => kind !== 'mine');
+    expect(says(state)).toContain('Marlow will lend you 300');
+  });
+});
+
+it('the sheet stops the clock, names the sky, and lets go of both', () => {
+  const session = new Session(grown(8, { condition: 'festival' }), ['hello', 'hauler', 'grow'], false);
+  session.setMoney(true);
+  expect(session.stopped).toBe(true);
+  render(<MoneySheet session={session} />);
+  for (const text of [/8 people, 0 each/, /4 buildings, 1 each/, 'Festival', /At a festival nobody pays/]) screen.getByText(text);
+  fireEvent.click(screen.getByRole('button', { name: 'Back to the rock' }));
+  expect(session.stopped).toBe(false);
+});
+it('the first call of a contract names the sky over it, and no other call does', () => {
+  const session = new Session(newGame('2', 4, { ...PLAIN, condition: 'frost' }), [], false);
+  expect(session.call).toMatchObject({ id: 'notice', sky: 'Deep frost: Ice is everywhere. Habitats use double power.' });
+  session.answer();
+  session.state.tick = 2 * DAY;
+  session.advance(0.1);
+  expect(session.call?.id).toBe('guard');
+  expect(session.call?.sky).toBeUndefined();
+  expect(new Session(newGame('2', 4), [], false).call?.sky).toBeUndefined();
+});

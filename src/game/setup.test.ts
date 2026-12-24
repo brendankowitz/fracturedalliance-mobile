@@ -1,7 +1,7 @@
 /** What captains, blueprints, local conditions and belt shapes do. Those of the fleet, missiles, engines and map are tested with those. */
 import { describe, expect, it } from 'vitest';
 import { touches } from './board';
-import { canBuild, costOf, daysLeft, digging, effectHere, fits, housesHere, isComfortable, lacking, rent, salvage, supply } from './colony';
+import { canBuild, costOf, daysLeft, digging, effectHere, fits, housesHere, isComfortable, lacking, daily, salvage, supply } from './colony';
 import { BUILD_TICKS, BUILDINGS, DAY, HAULER, HOUSING, ODO, ORES, RUSH, type Kind } from './content';
 import { PLAIN_FLAGSHIP } from './fleet';
 import { newGame } from './newGame';
@@ -26,12 +26,12 @@ const run = (state: GameState, ticks: number): GameEvent[] => Array.from({ lengt
 
 describe('captains', () => {
   it('the union rep: nine to a hauler, and half the rent for ten days after an alert', () => {
-    const state = game({ captain: 'union' }), [anvil] = state.rocks, usual = rent(state, anvil);
+    const state = game({ captain: 'union' }), [anvil] = state.rocks, usual = daily(state, anvil).rent;
     apply(state, { type: 'alert', rock: 0 });
     apply(state, { type: 'alert', rock: 0 });
-    expect(rent(state, anvil)).toBe(Math.floor(usual / 2));
+    expect(daily(state, anvil).rent).toBe(Math.floor(usual / 2));
     state.tick += 10 * DAY;
-    expect(rent(state, anvil)).toBe(usual);
+    expect(daily(state, anvil).rent).toBe(usual);
     expect(state.rules.seats).toBe(9);
   });
   it('the smuggler: sells to Odo when no hauler is in, for less, and is trusted less by Vex', () => {
@@ -177,7 +177,7 @@ describe('local conditions', () => {
     expect(state.rules.seats).toBe(2 * game().rules.seats);
     anvil.people = 60;
     expect(isComfortable(state, anvil)).toBe(false);
-    expect(rent(state, anvil)).toBe(0);
+    expect(daily(state, anvil).rent).toBe(0);
   });
 });
 
