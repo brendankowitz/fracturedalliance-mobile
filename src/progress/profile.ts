@@ -185,7 +185,7 @@ export interface ProfileStore {
 }
 
 /** Whether a save was written by a later game than this one. It is not ours to change. */
-function isNewer(text: string | null): boolean {
+export function isNewer(text: string | null): boolean {
   if (text === null) return false;
   try { const data: unknown = JSON.parse(text); return isRecord(data) && Number(data['version']) > 2; } catch { return false; }
 }
