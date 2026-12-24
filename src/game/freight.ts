@@ -26,6 +26,8 @@ export interface Route {
   since: number;
   /** The tick raiders next think of it. */
   hunted: number;
+  /** Head office's own. It cost nothing, so giving it back brings nothing. */
+  readonly lent: boolean;
   /** Sold, or without one of its rocks. It is gone as soon as whatever it carries has been delivered. */
   sold: boolean;
   /** What it still has aboard, and the rock it is docked at, until the store there has room. Null when it is anywhere else. */
@@ -45,7 +47,7 @@ export const ambush = shape<Ambush>({ route: count, seen: count, due: count, unt
 export interface FreighterLoad { readonly route: number; readonly crates: Readonly<Record<Ore, number>>; readonly tank: 'air' | 'water' | null; /** Whether a mine has gone off under it on this trip. */ readonly struck: boolean }
 const crates = shape<Record<Ore, number>>(Object.fromEntries(ORES.map((ore) => [ore, count])) as Checks<Record<Ore, number>>);
 export const freighterLoad: Check = shape<FreighterLoad>({ route: count, crates, tank: orNull(one('air', 'water')), struck: flag });
-export const route = shape<Route>({ id: count, from: count, to: count, cargo: one(...CARGOES), held: flag, since: count, hunted: count, sold: flag, aboard: orNull(shape({ rock: count, crates })) });
+export const route = shape<Route>({ id: count, from: count, to: count, cargo: one(...CARGOES), held: flag, since: count, hunted: count, lent: flag, sold: flag, aboard: orNull(shape({ rock: count, crates })) });
 const NOTHING = { crates: each(() => 0), tank: null, struck: false } as const;
 
 export const FREIGHTER = { speed: 11, cost: 300, crates: 12 } as const;
@@ -68,6 +70,12 @@ export function freightTrip(state: GameState, from: number, to: number, cargo: C
     risk: mineRisk(state, from, to, 'half the load is lost') ?? (toll > 0 ? `Pays a toll of ${toll} cr each way` : null),
   };
 }
+
+/** A freighter that has yet to leave for the first time. */
+export const newRoute = (state: GameState, from: number, to: number, cargo: Cargo, lent: boolean): Route =>
+  ({ id: state.nextId, from, to, cargo, held: false, since: state.tick, hunted: state.tick + 14 * DAY, lent, sold: false, aboard: null });
+/** What selling it brings. */
+export const resale = ({ lent }: Route): number => (lent ? 0 : FREIGHTER.cost / 2);
 
 export const flightOf = (state: GameState, { id }: Route): Extract<Journey, { kind: 'freighter' }> | undefined =>
   state.belt.journeys.find((trip): trip is Extract<Journey, { kind: 'freighter' }> => trip.kind === 'freighter' && trip.load.route === id);

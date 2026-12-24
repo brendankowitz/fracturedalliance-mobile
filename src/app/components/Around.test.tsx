@@ -40,7 +40,7 @@ it('says from when a flaw matters, and does not show it in red before that', () 
   const seed = Array.from({ length: 50 }, (_, n) => n).find((n) => captainsFor(n)[0] === 'smuggler') ?? 0, game = gameWith({});
   game.offer = seed;
   render(<CaptainScreen game={game} />);
-  expect(screen.getByText('From contract 4: Vex starts at trust 0.').className).toBe('faint');
+  expect(screen.getByText('From contract 3: Vex starts at trust 0.').className).toBe('faint');
 });
 
 it('asks before another belt is thrown away, and only then', () => {

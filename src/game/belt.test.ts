@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addColony, beltRock, homes, moveTrip, scoutTrip, settleTrip, SETTLERS, siteOf, TOLL, tollFor, type BeltRock } from './belt';
+import { addColony, beltRock, homes, moveTrip, promise, scoutTrip, settleTrip, SETTLERS, siteOf, TOLL, tollFor, type BeltRock } from './belt';
 import { DAY, ORES, TANK } from './content';
 import { FREIGHTER, freightTrip, halve, makes, waitsFor } from './freight';
 import { FINDS } from '../story/finds';
@@ -446,7 +446,7 @@ describe('what a reader of the code found', () => {
     const { state, to } = settled(), there = colonyAt(state, to);
     if (there === undefined) throw new Error('No colony');
     there.stores.greyline = storeSize(there) + 30;
-    state.belt.routes = [{ id: 90, from: 0, to, cargo: 'ore', held: true, since: 0, hunted: Infinity, sold: false, aboard: { rock: to, crates: { ...each(() => 0), ember: 5 } } }];
+    state.belt.routes = [{ id: 90, from: 0, to, cargo: 'ore', held: true, since: 0, hunted: Infinity, lent: false, sold: false, aboard: { rock: to, crates: { ...each(() => 0), ember: 5 } } }];
     const before = { ...there.stores };
     step(state);
     expect(there.stores.greyline).toBeGreaterThanOrEqual(before.greyline);
@@ -464,7 +464,7 @@ describe('what a reader of the code found', () => {
   it('brings half a tank after a mine', () => {
     const left = [false, true].map((struck) => {
       const { state, to } = settled();
-      state.belt.routes = [{ id: 90, from: 0, to, cargo: 'air', held: true, since: 0, hunted: Infinity, sold: false, aboard: null }];
+      state.belt.routes = [{ id: 90, from: 0, to, cargo: 'air', held: true, since: 0, hunted: Infinity, lent: false, sold: false, aboard: null }];
       state.belt.journeys = [{ id: 91, kind: 'freighter', side: 'us', from: 0, to, left: state.tick, due: state.tick + 1, load: { route: 90, crates: each(() => 0), tank: 'air', struck } }];
       step(state);
       return (colonyAt(state, to)?.tanks.air ?? 0) - state.tick;
@@ -479,7 +479,7 @@ describe('what a reader of the code found', () => {
     if (far === undefined) throw new Error('Nothing beyond it');
     addColony(state, newColony(far.id, 'us', siteOf(state, far), 4, state.nextId)); state.nextId += 1;
     state.belt.seeker = null; state.credits = 5000;
-    state.belt.routes = [{ id: 90, from: 0, to: far.id, cargo: 'ore', held: true, since: 0, hunted: Infinity, sold: false, aboard: { rock: far.id, crates: { ...each(() => 0), ember: 1 } } }];
+    state.belt.routes = [{ id: 90, from: 0, to: far.id, cargo: 'ore', held: true, since: 0, hunted: Infinity, lent: false, sold: false, aboard: { rock: far.id, crates: { ...each(() => 0), ember: 1 } } }];
     expect(step(state).filter(({ type }) => type === 'toll')).toHaveLength(1);
   });
   it('finds what is odd about a rock that was only seen from afar, when people land on it', () => {
@@ -499,5 +499,38 @@ describe('what a reader of the code found', () => {
     const state = newGame('3a', 3), { hollum } = state.relations.trust;
     expect(types(apply(state, { type: 'effect', rock: 0, effect: { trust: { who: 'hollum', n: 1 } } }))).toContain('trust');
     expect(state.relations.trust.hollum).toBe(hollum + 1);
+  });
+});
+
+describe('what head office lends', () => {
+  const until = (state: GameState, day: number): GameEvent[] => { const events: GameEvent[] = []; while (state.tick < (day - 1) * DAY) { events.push(...step(state)); state.rocks[0].buildings.forEach((b) => { b.hurt = false; }); } return events; };
+  it('is a small rock and a freighter in contract 4, once, and only to whoever was promised them', () => {
+    const state = newGame('4', 8), other = newGame('4', 8);
+    promise(state);
+    expect(types(until(state, 61))).not.toContain('lent');
+    const { credits } = state;
+    expect(types([...until(state, 62), ...step(state)]).filter((type) => type === 'lent')).toHaveLength(1);
+    expect(state.credits).toBeLessThan(credits + 50);
+    const [, second] = homes(state), [route] = state.belt.routes;
+    expect(second?.people).toBe(SETTLERS.people);
+    expect(beltRock(state, second?.rock ?? -1)).toMatchObject({ owner: 'us', seen: true });
+    expect(route).toMatchObject({ from: second?.rock, to: 0, cargo: 'ore', lent: true, sold: false });
+    until(other, 64);
+    expect([homes(other).length, other.belt.routes]).toEqual([1, []]);
+  });
+  it('is not promised where there is no such contract', () => {
+    const state = newGame('3a', 8);
+    promise(state);
+    expect(state.belt.lends).toBeNull();
+  });
+  it('can be given back, but not sold for money', () => {
+    const state = newGame('4', 8);
+    promise(state);
+    until(state, 63);
+    const { credits } = state;
+    apply(state, { type: 'sell', route: state.belt.routes[0]?.id ?? 0 });
+    expect(state.credits).toBe(credits);
+    step(state);
+    expect(state.belt.routes).toEqual([]);
   });
 });

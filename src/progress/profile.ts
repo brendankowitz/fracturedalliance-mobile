@@ -1,4 +1,5 @@
 /** What is kept between visits: licences, plates, the way through the charter, and the contract being played. */
+import { promise } from '@game/belt';
 import { carryFrom, type Carry } from '@game/carry';
 import { isRecord, isWhole } from '@game/check';
 import { beltOfDay, CODES } from '@game/code';
@@ -93,6 +94,8 @@ export const newProfile = (seed: number): Profile => ({
 /** Half of all contracts have a quiet sky. An old minefield needs a map to lie on. */
 const SKIES: readonly (ConditionId | null)[] = [null, null, null, null, 'dust', 'frost', 'rush', 'festival'];
 const SKIES_WITH_MAP: typeof SKIES = [...SKIES, null, 'minefield'];
+/** Under demands every 12 days a crowd that has to be housed cannot be paid for, and trying again would bring the same sky. */
+const NO_FESTIVAL: readonly ContractId[] = ['4'];
 
 const carryOf = ({ trust, grudge, flagship, craters, unlocks, hints }: Profile): Carry => ({ trust, grudge, flagship, craters, unlocks, hints });
 
@@ -103,13 +106,16 @@ function siteOf(profile: Profile): { readonly seed: number; readonly condition: 
   const place = Object.keys(CONTRACTS).indexOf(profile.contract) + 1;
   const seed = first && profile.attempts === 0 ? FIRST_ROCK : [place, profile.attempts].reduce(mixSeed, profile.seed);
   // The sky stays the same when a contract is tried again. A charter from before there were captains stays as quiet as it was.
-  const skies = CONTRACTS[profile.contract].belt === undefined ? SKIES : SKIES_WITH_MAP;
-  return { seed, condition: first || profile.captain === null ? null : skies[mixSeed(mixSeed(profile.seed, place), 11) % skies.length] ?? null };
+  const skies = CONTRACTS[profile.contract].belt === undefined ? SKIES : SKIES_WITH_MAP, sky = skies[mixSeed(mixSeed(profile.seed, place), 11) % skies.length] ?? null;
+  return { seed, condition: first || profile.captain === null || (sky === 'festival' && NO_FESTIVAL.includes(profile.contract)) ? null : sky };
 }
 export const conditionOf = (profile: Profile): ConditionId | null => siteOf(profile).condition;
 export function deal(profile: Profile): GameState {
   const { seed, condition } = siteOf(profile), { captain, blueprints, friend } = profile;
-  return newGame(profile.contract, seed, { captain, blueprints, friend, condition, terms: [], shape: null, carry: carryOf(profile) });
+  const state = newGame(profile.contract, seed, { captain, blueprints, friend, condition, terms: [], shape: null, carry: carryOf(profile) });
+  // Contract 3a is where a second rock and freighters come in.
+  if (!profile.path.includes('3a')) promise(state);
+  return state;
 }
 
 /** The one after it. The same one stays where the charts end, and where there are two to choose from. */
@@ -176,7 +182,8 @@ export function settle(profile: Profile, run: GameState): Profile {
 export const isUntouched = ({ captain, contract, attempts, run, path }: Profile): boolean => captain === null && contract === '1' && attempts === 0 && run === null && path.length === 0;
 /** A charter that got as far as contract 4 lets the next one start there, with two blueprints. */
 export const canSkipAhead = ({ contract }: Profile): boolean => matters('4') && Number.parseInt(contract) >= 4;
-const HEAD_START = { contract: '4', path: ['1', '2', '3a'], picks: 2 } as const;
+/** As if by way of 3b, so that head office still lends the rock and the freighter that 3a would have shown them. */
+const HEAD_START = { contract: '4', path: ['1', '2', '3b'], picks: 2 } as const;
 /** What was found and unlocked is kept. The rocks, and the truth, are dealt afresh. */
 export const newCharter = (profile: Profile, seed: number, captain: CaptainId | null = null, ahead = false): Profile => ({
   ...profile, seed, charter: profile.charter + (isUntouched(profile) ? 0 : 1), ...freshCharter(seed), captain, ...(ahead && canSkipAhead(profile) ? HEAD_START : {}),

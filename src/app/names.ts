@@ -78,8 +78,8 @@ export const NEW_VIEWS: Readonly<Partial<Record<NavView, { readonly name: string
   scan: { name: 'The map', art: 'icon-scan' }, fleet: { name: 'A fleet', art: 'icon-fleet' }, comms: { name: 'Deals', art: 'icon-comms' },
 };
 
-/** Flaws that change nothing in the first contracts: Vex is not on any map before contract 4, and there are no missiles before contract 5. */
-export const MATTERS_FROM: Readonly<Partial<Record<CaptainId, number>>> = { smuggler: 4, botanist: 5 };
+/** Flaws that change nothing in the first contracts: nobody hears from Vex before contract 3, and there are no missiles before contract 5. */
+export const MATTERS_FROM: Readonly<Partial<Record<CaptainId, number>>> = { smuggler: 3, botanist: 5 };
 export const HARMLESS = 'Their flaw does not matter here.';
 /** Flaws that mean something else in the open belt, where there is no trust to lose and no missile to fire. */
 export const FLAWS_HERE: Readonly<Partial<Record<CaptainId, string>>> = {

@@ -5,6 +5,7 @@ import * as contracts from '@game/contracts';
 import { newGame } from '@game/newGame';
 import { setupOf } from '@game/quick';
 import type { GameState } from '@game/state';
+import { CAPTAIN_IDS } from '@game/rules';
 import { step } from '@game/step';
 import type { TruthId } from '../story/types';
 import { afterLoss, afterWin, blueprintsFor, canSkipAhead, captainsFor, conditionOf, deal, isUntouched, newCharter, newProfile, parseProfile, pick, settle, unseenFrom, type Profile } from './profile';
@@ -20,8 +21,7 @@ const seeds = Array.from({ length: 300 }, (_, n) => (n * 1361) % CODES);
 describe('a new charter', () => {
   it('offers three captains, the same ones for the same belt code', () => {
     for (const seed of seeds) { expect(new Set(captainsFor(seed)).size).toBe(3); expect(captainsFor(seed)).toEqual(captainsFor(seed)); }
-    // The last one changes nothing until there is a fleet to race.
-    expect(new Set(seeds.flatMap(captainsFor))).toEqual(new Set(['union', 'smuggler', 'botanist', 'debtor', 'cartographer']));
+    expect(new Set(seeds.flatMap(captainsFor))).toEqual(new Set(CAPTAIN_IDS));
   });
   it('has a truth that nobody has seen, until all six have been', () => {
     let profile = newProfile(5);
@@ -49,8 +49,6 @@ describe('a new charter', () => {
   });
   it('may start at contract 4 with two blueprints, after one that got that far', () => {
     const far: Profile = { ...newProfile(3), contract: '5a' };
-    expect(canSkipAhead(far)).toBe(false);
-    everythingReady();
     expect(canSkipAhead(far)).toBe(true);
     expect(canSkipAhead({ ...far, contract: '3b' })).toBe(false);
     expect(newCharter(far, 7, 'union', true)).toMatchObject({ contract: '4', picks: 2, licences: 3 });
@@ -74,6 +72,11 @@ describe('the sky over a contract', () => {
   it('stays the same when the contract is tried again', () => { const profile = { ...newCharter(newProfile(77), 77, 'union'), contract: '2' as const }; expect(conditionOf(afterLoss(profile))).toBe(conditionOf(profile)); });
 });
 
+it('holds no festival while Vex sends demands', () => {
+  const skies = seeds.map((seed) => conditionOf({ ...newCharter(newProfile(seed), seed, 'union'), contract: '4' }));
+  expect(skies).not.toContain('festival');
+  expect(new Set(skies).size).toBe(5);
+});
 it('leaves the sky quiet over a charter from before there were captains', () => {
   for (const seed of seeds.slice(0, 40)) expect(conditionOf({ ...newProfile(seed), contract: '2' })).toBeNull();
 });
