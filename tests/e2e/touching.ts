@@ -17,10 +17,25 @@ export async function touching(page: Page): Promise<Touch> {
     const about = type === 'touchEnd' && fingers.length === 0 ? [...down.values()] : type === 'touchStart' ? fingers.filter(({ id }) => !down.has(id)) : fingers;
     for (const finger of about) { if (type === 'touchEnd') down.delete(finger.id); else down.set(finger.id, finger); }
     await page.evaluate(([name, points]) => {
-      const held = ((window as unknown as { held?: Map<number, Element> }).held ??= new Map<number, Element>());
+      // What each finger came down on, and whether that has let go of it. Until it does, a touch never leaves.
+      const held = ((window as unknown as { held?: Map<number, { on: Element; free: boolean }> }).held ??= new Map());
       for (const { id, x, y } of points) {
-        if (name === 'pointerdown') held.set(id, document.elementFromPoint(x, y) ?? document.body);
-        held.get(id)?.dispatchEvent(new PointerEvent(name, { pointerId: 100 + id, pointerType: 'touch', isPrimary: id === 1, clientX: x, clientY: y, bubbles: true, cancelable: true, composed: true }));
+        const pointerId = 100 + id, under = document.elementFromPoint(x, y);
+        const tell = (on: Element, what: string): void => { on.dispatchEvent(new PointerEvent(what, { pointerId, pointerType: 'touch', isPrimary: id === 1, clientX: x, clientY: y, bubbles: true, cancelable: true, composed: true, relatedTarget: what === 'pointerout' ? under : null })); };
+        if (name === 'pointerdown') {
+          const on = under ?? document.body, finger = { on, free: false };
+          held.set(id, finger);
+          on.hasPointerCapture = () => !finger.free;
+          on.releasePointerCapture = () => { finger.free = true; };
+          tell(on, name);
+          Reflect.deleteProperty(on, 'hasPointerCapture');
+          Reflect.deleteProperty(on, 'releasePointerCapture');
+          continue;
+        }
+        const finger = held.get(id);
+        if (finger === undefined) continue;
+        if (name === 'pointermove' && finger.free && !finger.on.contains(under)) { tell(finger.on, 'pointerout'); held.delete(id); continue; }
+        tell(finger.on, name);
         if (name === 'pointerup') held.delete(id);
       }
     }, [({ touchStart: 'pointerdown', touchMove: 'pointermove', touchEnd: 'pointerup' } as const)[type], about] as const);

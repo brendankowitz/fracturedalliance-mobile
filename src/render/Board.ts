@@ -404,6 +404,7 @@ export class Board implements Scene<Look> {
       }
     }
     const odo = home ? odoPose(state, part) : null;
+    if (this.#odo !== null) this.#odo.view.visible = odo !== null;
     if (odo !== null) {
       if (this.#odo === null) { this.#odo = new Turned(this.#art, 'odo'); this.#air.addChild(this.#odo.view); }
       this.#odo.pose(odo.x, odo.y, odo.heading, odo.thrust);

@@ -18,7 +18,7 @@ function heard(voyage: Voyage, hits: boolean): string[] {
 }
 
 it('says on the way where it goes, what the sky is like, and who goes by', () => {
-  const seed = Array.from({ length: 200 }, (_, n) => n).find((n) => conditionOf(to('2', { seed: n })) === 'festival') ?? 0, voyage = new Voyage(to('2', { seed })), said = heard(voyage, true).join(' ');
+  const seed = Array.from({ length: 200 }, (_, n) => n).find((n) => conditionOf(to('2', { seed: n, captain: 'union' })) === 'festival') ?? 0, voyage = new Voyage(to('2', { seed, captain: 'union' })), said = heard(voyage, true).join(' ');
   expect([voyage.contract, voyage.place]).toEqual([2, 'Company']);
   for (const word of ['by day 120', CONDITIONS.festival.line, 'Kryll', 'Perfect']) expect(said).toContain(word);
   expect(voyage.beacons).toEqual([true, true, true]);

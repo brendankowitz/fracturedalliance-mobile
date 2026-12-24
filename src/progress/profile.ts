@@ -102,9 +102,9 @@ function siteOf(profile: Profile): { readonly seed: number; readonly condition: 
   // Its place in the list, which for the first two is the number the first released game mixed in.
   const place = Object.keys(CONTRACTS).indexOf(profile.contract) + 1;
   const seed = first && profile.attempts === 0 ? FIRST_ROCK : [place, profile.attempts].reduce(mixSeed, profile.seed);
-  // The sky stays the same when a contract is tried again.
+  // The sky stays the same when a contract is tried again. A charter from before there were captains stays as quiet as it was.
   const skies = CONTRACTS[profile.contract].belt === undefined ? SKIES : SKIES_WITH_MAP;
-  return { seed, condition: first ? null : skies[mixSeed(mixSeed(profile.seed, place), 11) % skies.length] ?? null };
+  return { seed, condition: first || profile.captain === null ? null : skies[mixSeed(mixSeed(profile.seed, place), 11) % skies.length] ?? null };
 }
 export const conditionOf = (profile: Profile): ConditionId | null => siteOf(profile).condition;
 export function deal(profile: Profile): GameState {

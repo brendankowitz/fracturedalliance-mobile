@@ -221,18 +221,23 @@ function visit(state: GameState, gone: number): void {
   }
 }
 
+/** A hauler counts the moment it is full, also when it is loaded while the clock is stopped. */
+export function countFull(state: GameState, events: GameEvent[], aboard = hauler(state).docked): void {
+  const { quick } = state;
+  if (state.mode !== 'quick' || !aboard || quick.full || !enough(askOf(state, quick.hauler), loadedNow(state))) return;
+  quick.full = true;
+  quick.filled += 1;
+  state.credits += FULL_PAY;
+  events.push({ type: 'haulerFull', hauler: quick.hauler });
+}
+
 function step(state: GameState, events: GameEvent[]): void {
   if (state.mode !== 'quick') return;
   const { quick } = state, clock = hauler(state);
   if (events.some(({ type }) => type === 'docked')) { quick.before = { ...state.shippedOf }; quick.full = false; }
   // What was loaded in the last moment before it leaves is aboard too.
   const leaves = events.some(({ type }) => type === 'undocked');
-  if ((clock.docked || leaves) && !quick.full && enough(askOf(state, quick.hauler), loadedNow(state))) {
-    quick.full = true;
-    quick.filled += 1;
-    state.credits += FULL_PAY;
-    events.push({ type: 'haulerFull', hauler: quick.hauler });
-  }
+  countFull(state, events, clock.docked || leaves);
   if (leaves) {
     const gone = quick.hauler;
     quick.stock = ODO.stock;

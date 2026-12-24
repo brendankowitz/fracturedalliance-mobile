@@ -3,7 +3,7 @@ import { useEffect, useRef, type ReactElement } from 'react';
 import type { Point } from '@game/board';
 import { beltRock, homes } from '@game/belt';
 import { canBuild, costOf, costToBuild, daysLeft, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, oreUnder, ruleOf, supply } from '@game/colony';
-import { BUILDINGS, DRILL, ORE, type Kind } from '@game/content';
+import { BUILDINGS, DAY, DRILL, ORE, type Kind } from '@game/content';
 import { canDeepen, drillCost } from '@game/quick';
 import { at, contractOf, finished, underAttack, type Building, type Colony, type GameState } from '@game/state';
 import type { Board } from '@render/Board';
@@ -65,7 +65,7 @@ function build(session: Session): void {
 
 const picture = (kind: Kind): string => urlOf(kind === 'command' ? 'command' : `icon-${kind}`);
 
-const drying = (state: GameState, colony: Colony, cell: number): string => { const left = daysLeft(state, colony, cell); return left === null ? '' : `, for ${days(left)} more`; };
+const drying = (state: GameState, colony: Colony, cell: number): string => { const left = daysLeft(state, colony, cell); return left === null ? '' : `, for ${days(left * DAY)} more`; };
 
 function describe(state: GameState, colony: Colony, b: Building): string {
   if (!finished(b)) return 'Being built.';

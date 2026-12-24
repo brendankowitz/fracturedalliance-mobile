@@ -25,8 +25,8 @@ function fill(state: GameState): GameEvent[] {
   const ask = askOf(state, state.quick.hauler), [anvil] = state.rocks;
   anvil.stores = { greyline: 999, ember: 999, verdite: 999, nightglass: 999 };
   if (ask.some !== null) load(state, ask.some.ore, ask.some.crates);
-  load(state, 'greyline', ask.crates - aboard(state).all);
-  return step(state);
+  const events = load(state, 'greyline', ask.crates - aboard(state).all);
+  return [...events, ...step(state)];
 }
 
 describe('the haulers of the open belt', () => {
@@ -54,6 +54,13 @@ describe('the haulers of the open belt', () => {
     expect(state.quick).toMatchObject({ hauler: 2, missed: 0 });
     expect(aboard(state)).toEqual({ all: 0, some: 0 });
   });
+  it('count while the clock is stopped too', () => {
+    const state = belt();
+    until(state, 'docked');
+    state.rocks[0].stores.greyline = 99;
+    expect(load(state, 'greyline', askOf(state, 1).crates)).toContainEqual({ type: 'haulerFull', hauler: 1 });
+    expect(state.quick).toMatchObject({ filled: 1, full: true });
+  });
   it('end the game when the third leaves short, and never sooner', () => {
     const state = belt();
     for (let n = 1; n <= MISSES; n += 1) {
@@ -68,8 +75,7 @@ describe('the haulers of the open belt', () => {
     until(state, 'docked');
     state.rocks[0].stores.greyline = 99;
     while (hauler(state).ticks < state.rules.haulerStays * DAY - 1) step(state);
-    load(state, 'greyline', askOf(state, 1).crates);
-    const last = step(state);
+    const last = [...load(state, 'greyline', askOf(state, 1).crates), ...step(state)];
     expect(last.map((e) => e.type)).toEqual(expect.arrayContaining(['undocked', 'haulerFull']));
     expect(last.some((e) => e.type === 'haulerShort')).toBe(false);
     expect(state.quick).toMatchObject({ filled: 1, missed: 0, hauler: 2, full: false });

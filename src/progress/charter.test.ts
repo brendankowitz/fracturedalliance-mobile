@@ -71,7 +71,11 @@ describe('the sky over a contract', () => {
     const mapped = seeds.map((seed) => conditionOf({ ...newCharter(newProfile(seed), seed, 'union'), contract: '3a' }));
     expect([later.includes('minefield'), mapped.includes('minefield')]).toEqual([false, true]);
   });
-  it('stays the same when the contract is tried again', () => { const profile = { ...newProfile(77), contract: '2' as const }; expect(conditionOf(afterLoss(profile))).toBe(conditionOf(profile)); });
+  it('stays the same when the contract is tried again', () => { const profile = { ...newCharter(newProfile(77), 77, 'union'), contract: '2' as const }; expect(conditionOf(afterLoss(profile))).toBe(conditionOf(profile)); });
+});
+
+it('leaves the sky quiet over a charter from before there were captains', () => {
+  for (const seed of seeds.slice(0, 40)) expect(conditionOf({ ...newProfile(seed), contract: '2' })).toBeNull();
 });
 
 describe('blueprints', () => {

@@ -128,11 +128,11 @@ test('giving up costs a licence, and the last one ends the charter', async ({ pa
   await page.getByRole('button', { name: 'Lose a licence' }).tap();
   await expect(page.getByText('Your charter is over')).toBeVisible();
   await page.getByTestId('again').tap();
-  // The captains are dealt afresh, and one of them starts with money that is owed.
-  const owes = /debtor/.test(await page.getByTestId('sign').innerText());
+  // The captains are dealt afresh, and two of them start with more or less than the others.
+  const who = await page.getByTestId('sign').innerText(), credits = who.includes('debtor') ? '1,600' : who.includes('cartographer') ? '800' : '1,000';
   await page.getByTestId('sign').tap();
   await page.getByTestId('skip').tap();
-  await expect(page.getByTestId('credits')).toHaveText(owes ? '1,600' : '1,000');
+  await expect(page.getByTestId('credits')).toHaveText(credits);
 });
 
 test('nothing is cut off or too small to tap', async ({ page }) => {
