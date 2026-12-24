@@ -109,7 +109,7 @@ export function enliven(face: HTMLElement, who: FigureId, habit: boolean, stares
     if (stares) { chores.push(add(6, always, () => go([grow('lean', 0, [1.13, 3], [1.18, 3], [1.17, between(40, 70)], [1.14, 3], [1.1, between(24, 40)])]))); return; }
     next = habit ? now + first : Infinity;
     if (habit) chores.push(add(first, () => now >= Math.max(eyes, scarf), () => { const wait = between(72, 144); busy = now + go(HABITS[who]) + 3; next = now + wait; return wait; }));
-    if (who === 'racer') chores.push(add(0, idle, () => { const long = go([turn('scarf', 0, [1.5, 3], [3, between(3, 8)], [1, 3], [-1.2, between(3, 8)])]); scarf = now + long; return long; }));
+    if (who === 'racer') chores.push(add(habit ? first + 1 : 0, idle, () => { const long = go([turn('scarf', 0, [1.5, 3], [3, between(3, 8)], [1, 3], [-1.2, between(3, 8)])]); scarf = now + long; return long; }));
     chores.push(add(between(8, latest), rested, () => { eyes = now + go(blink(0, Math.random() < 0.18)) + 2; return between(soonest, latest); }));
     chores.push(add(between(40, 110), rested, () => { eyes = now + go([move(Math.random() < 0.5 ? 'left' : 'right', 1, [1, between(6, 18)]), ...(Math.random() < 0.4 ? blink(0, false) : [])]) + 2; return between(54, 132); }));
   };
