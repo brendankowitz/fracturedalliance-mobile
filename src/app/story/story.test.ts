@@ -54,6 +54,16 @@ it.each([['2', 'plans', 'turret'], ['5b', '5b-catcher', 'catcher']] as const)('i
   expect(state.tick - landed).toBeGreaterThan(5 * DAY);
 });
 
+it('lets Odo speak of the plans he sold, and Marlow notice later, once in a charter', () => {
+  const state = newGame('4', 3), quiet = [...CONTRACT_STORY['4'].opening, ...CONTRACT_STORY['4'].mid].map(({ id }) => id), rung = (heard: readonly string[]): string | undefined => nextCall(state, [...quiet, ...heard], NO_CHARTER)?.id, [odo, marlow] = ['captain-copy-odo', 'captain-copy-marlow'];
+  expect(rung([])).toBeUndefined();
+  state.credits = 1000;
+  apply(state, { type: 'copyPlans', kind: 'turret' });
+  expect([rung([]), rung([odo])]).toEqual([odo, undefined]);
+  state.tick += 10 * DAY;
+  expect([rung([odo]), rung([odo, marlow])]).toEqual([marlow, undefined]);
+});
+
 describe('nobody is ever stuck in a call', () => {
   const free = ({ replies }: Call): number => replies.filter(({ cost }) => cost === undefined).length;
   it('every call, demand and find in the whole story has an answer that costs nothing', () => {

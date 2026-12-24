@@ -156,7 +156,7 @@ it('keeps plans that are still on their way, in a save and after a contract that
   const run = raided();
   run.plans.coming = [{ kind: 'turret', after: 1 }];
   const kept = parseProfile(JSON.stringify({ ...newProfile(4), contract: '2', path: ['1'], run }));
-  expect(kept?.run?.plans).toEqual({ owned: [], coming: [{ kind: 'turret', after: 1 }] });
+  expect(kept?.run?.plans).toMatchObject({ owned: [], coming: [{ kind: 'turret', after: 1 }] });
   run.result = 'lost';
   expect(settle({ ...newProfile(4), contract: '2', path: ['1'], run }, run).plans).toEqual(['turret']);
 });

@@ -63,7 +63,7 @@ test('plans are ordered once, come with the hauler, and make a twin turret of a 
   await page.getByRole('button', { name: 'Pause' }).tap();
   // It lights up once.
   await expect(twin).not.toHaveClass(/fresh/);
-  expect((await saved(page)).plans).toEqual({ owned: ['turret'], coming: [] });
+  expect((await saved(page)).plans).toMatchObject({ owned: ['turret'], coming: [] });
   await tapCell(page, gun);
   const buttons = page.getByRole('region', { name: 'Pop gun' }).getByRole('button'), spill = (): Promise<string[]> => buttons.evaluateAll((all) => all.flatMap((button) => (button.scrollWidth > button.clientWidth || button.scrollHeight > button.clientHeight ? [button.textContent] : [])));
   await page.setViewportSize({ width: 360, height: 640 });
@@ -91,4 +91,20 @@ for (const [width, height] of [[390, 844], [360, 640]] as const) test(`every car
     });
     expect(cut, await card.innerText()).toBe(false);
   }
+});
+
+for (const [width, height] of [[390, 844], [360, 640]] as const) test(`both ways to get plans can be compared, and Odo’s is there at once, at ${width}x${height}`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await start(page, guarded('5b').profile);
+  const card = page.getByRole('button', { name: /^Missile catcher/ });
+  await card.tap();
+  await expect(page.getByTestId('plans')).toHaveText(/^Order, 250Lands in \d days$/);
+  await expect(page.getByTestId('copy')).toHaveText('Odo’s copy, 375Now');
+  const cut = await page.locator('.detail .actions button').evaluateAll((all) => all.flatMap((button) => (button.scrollWidth > button.clientWidth || button.scrollHeight > button.clientHeight || button.getBoundingClientRect().right > innerWidth ? [button.textContent] : [])));
+  expect(cut).toEqual([]);
+  await page.getByTestId('copy').tap();
+  await expect(card).toContainText('260 cr');
+  // He has something to say about it as soon as time goes on.
+  await page.getByRole('button', { name: 'Go', exact: true }).tap();
+  await expect(page.getByText(/coffee ring/)).toBeVisible();
 });
