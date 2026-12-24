@@ -220,6 +220,37 @@ test('the credits box opens a sheet that stops the clock and fits a small phone'
   await expect(play).not.toHaveAttribute('data-tick', tick);
 });
 
+/** A colony with all that the credits sheet has a line for, and more of it than a small phone has room for. */
+function busy(): Profile {
+  const run = newGame('3a', 5), due = 60 * DAY;
+  Object.assign(run, { tick: 25 * DAY, credits: 0, tab: 60, crewUnpaid: true, loan: { taken: true, owed: 9 }, condition: 'festival', rules: { ...run.rules, fussy: true } });
+  Object.assign(run.rocks[0].stores, { greyline: 6, ember: 2 });
+  run.relations.deals = (['kryll', 'hollum'] as const).map((who) => ({ who, sent: 0, kept: 0, missed: 0, fresh: false }));
+  run.orders.open = (['kryll', 'hollum'] as const).map((who, id) => ({ id, who, ore: 'greyline', crates: 9, sent: 0, unpaid: 0, pay: 120, due, passed: false }));
+  return { ...newProfile(5), flown: true, contract: '3a', path: ['1', '2'], plates: [1, 2], heard: [...HEARD, '3a-hello', '3a-scout', '3a-wave', '3a-found', '3a-late', 'tab-full'], run };
+}
+test('the longest sheet opens at its top, can be read to its end, and keeps the keyboard until Escape', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const errors = await open(page, busy());
+  await page.getByTestId('start').tap();
+  const purse = page.getByRole('button', { name: /^Credits/ }), sheet = page.getByRole('dialog', { name: 'Credits' }), title = sheet.getByRole('heading', { name: /credits$/ }), back = sheet.getByRole('button', { name: 'Back to the rock' });
+  await expect(purse).toContainText('Unpaid');
+  await purse.focus();
+  await page.keyboard.press('Enter');
+  await expect(sheet).toContainText('order');
+  expect(await sheet.evaluate((it) => it.scrollHeight > it.clientHeight)).toBe(true);
+  expect((await title.boundingBox())?.y).toBeGreaterThanOrEqual(0);
+  for (let n = 0; n < 6; n += 1) { await page.keyboard.press('Tab'); expect(await page.evaluate(() => document.activeElement?.closest('.top, .bottom') ?? null)).toBeNull(); }
+  await back.scrollIntoViewIfNeeded();
+  const box = await back.boundingBox();
+  expect((box?.y ?? 0) + (box?.height ?? 999)).toBeLessThanOrEqual(640);
+  await back.focus();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await expect(purse).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
 test('the whole trade sheet fits a small phone, even with a question open', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await open(page, later((HAULER.first - 1) * DAY + 30, (p) => { if (p.run !== null) p.run.credits = 80; }));

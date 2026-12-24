@@ -5,7 +5,7 @@
 import type { Situation } from '../story/people';
 import { daysTo } from './belt';
 import { count, flag, list, number, one, orNull, shape, upTo, type Check } from './check';
-import { supply } from './colony';
+import { bank, supply } from './colony';
 import { DAY, ORES, TANK, type Ore } from './content';
 import { sendOff } from './journeys';
 import { clearDay, isWar, planRaid, warning, type Coming } from './raid';
@@ -13,7 +13,7 @@ import { createRng } from './rng';
 import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState, type Owner, type Rival } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { newShip, newWarship } from './hulls';
-import { bank, hauler, priceOf, shipOne } from './trade';
+import { hauler, priceOf, shipOne } from './trade';
 
 export const RIVALS: readonly Rival[] = ['kryll', 'hollum', 'grund'];
 export const MOST_TRUST = 5;
@@ -369,7 +369,7 @@ export const spareWater = (state: GameState): number => { const [anvil] = state.
 function endHaul(state: GameState, deal: StandingDeal, events: GameEvent[]): void {
   const { who } = deal, terms = DEALS[who];
   const kept = 'crates' in terms ? deal.sent >= terms.crates : spareWater(state) >= terms.spare;
-  if (kept && 'pay' in terms) state.credits += terms.pay;
+  if (kept && 'pay' in terms) bank(state, terms.pay, events);
   const excused = deal.fresh && !kept;
   deal.sent = 0;
   deal.fresh = false;
@@ -391,7 +391,7 @@ function endHaul(state: GameState, deal: StandingDeal, events: GameEvent[]): voi
 /** What they pay for a crate that was promised to them, at today's price. */
 export const dealPrice = (state: GameState, { ore, price }: Extract<DealTerms, { crates: number }>): number => priceOf(state, ore) * price;
 /** One promised crate. The hauler carries it, so whoever has a claim on what goes that way takes theirs first. */
-function sendPromised(state: GameState, deal: StandingDeal, events: GameEvent[]): boolean {
+export function sendPromised(state: GameState, deal: StandingDeal, events: GameEvent[]): boolean {
   const terms = DEALS[deal.who], [{ stores, rock }] = state.rocks;
   if (!('crates' in terms) || deal.sent >= terms.crates || stores[terms.ore] < 1) return false;
   const price = dealPrice(state, terms), credits = bank(state, shipOne(state, terms.ore, true) ? price : 0, events);

@@ -39,7 +39,7 @@ const colony = shape<Colony>({
 const run = shape<Omit<GameState, keyof Slices>>({
   version: one(2), mode: one('contract', 'quick'), contract: isContract, seed: isSeed, rng: isSeed, tick: count, nextId: count, credits: number, captain: one(null, ...CAPTAIN_IDS), condition: one(null, ...CONDITION_IDS),
   rules: shape({ ...Object.fromEntries(Object.entries(STANDARD).map(([key, usual]) => [key, typeof usual === 'boolean' ? flag : number])), haulerEvery: level, seats: count } as Checks<typeof STANDARD>),
-  shipped: count, shippedOf: perOre(count), prices: perOre(price), loan: shape<GameState['loan']>({ taken: flag, owed: upTo(LOAN.crates) }), tab: (value) => number(value) && Number(value) >= 0 && Number(value) <= TAB.most,
+  shipped: count, shippedOf: perOre(count), prices: perOre(price), loan: shape<GameState['loan']>({ taken: flag, owed: upTo(LOAN.crates) }), tab: (value) => number(value) && Number(value) >= 0 && Number(value) <= TAB.most, crewUnpaid: flag,
   rocks: (value) => list(colony)(value) && (value as unknown[]).length > 0, result: one(null, 'won', 'lost'),
 });
 

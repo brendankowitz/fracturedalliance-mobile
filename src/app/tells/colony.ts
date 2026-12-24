@@ -36,7 +36,7 @@ export const colonyTells: Tells = {
     return state.credits < 1 ? broke(state) : null;
   },
   calm(state, colony) {
-    const plan = supply(state, colony, true), clock = hauler(state), money = moneyAdvice(state, colony, (kind) => somewhere(state, colony, kind));
+    const plan = supply(state, colony, true), clock = hauler(state), money = moneyAdvice(state, colony);
     if (!colony.buildings.some((b) => b.kind === 'mine')) return 'Pick Mine, then tap a glowing seam.';
     if (canAdd(state, colony, 'mine')) return 'You could run another mine.';
     if (lacking(state, colony, 'mine')?.includes('power') === true && canAdd(state, colony, 'solar')) return 'More power would run another mine. Add solar.';

@@ -199,6 +199,8 @@ export interface GameState extends Slices {
   loan: { taken: boolean; owed: number };
   /** Upkeep that we owe Helion. */
   tab: number;
+  /** The tab has been full and is not down to half yet, and unpaid people are cross. */
+  crewUnpaid: boolean;
   /** Every inhabited rock, ours and theirs. The first is always Anvil. */
   rocks: [Colony, ...Colony[]];
   result: 'won' | 'lost' | null;

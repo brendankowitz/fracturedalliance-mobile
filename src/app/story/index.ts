@@ -5,6 +5,7 @@ import { LASTING } from '@progress/profile';
 import { CAPTAINS } from '../../story/captains';
 import { CONTRACT_STORY } from '../../story/contracts';
 import { EVIDENCE, PLATES, WHOLE_NIGHT, type Plate } from '../../story/plates';
+import { TAB_CALL } from '../../story/tab';
 import type { Speaker, Talk, TruthId } from '../../story/types';
 import { CONDITIONS } from '../names';
 import { toCall, type Call, type Charter, type ContractCalls } from './call';
@@ -61,7 +62,10 @@ function storyCall(state: GameState, heard: readonly string[], charter: Charter)
  * rivals do not ring: they wait under Comms.
  */
 export const nextCall = (state: GameState, heard: readonly string[], charter: Charter): Call | null =>
-  (state.mode === 'quick' ? quickCall(state) : storyCall(state, heard, charter)) ?? findCall(state, charter.truth ?? 'clerk');
+  (state.mode === 'quick' ? quickCall(state) : storyCall(state, heard, charter)) ?? findCall(state, charter.truth ?? 'clerk') ?? tabCall(state, heard);
+
+/** Marlow, the first time the crew goes unpaid. */
+const tabCall = (state: GameState, heard: readonly string[]): Call | null => (state.crewUnpaid && !heard.includes(TAB_CALL.id) ? toCall(state, TAB_CALL) : null);
 
 /** What somebody has to say about how a contract ended. */
 export function lastWord(contract: ContractId, how: 'won' | 'late' | 'command'): Talk {

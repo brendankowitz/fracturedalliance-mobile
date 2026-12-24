@@ -107,7 +107,7 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/render/pace.ts` | How finely a slow phone draws |
 | `src/app/views` | One file for each button under the thumb |
 | `src/app/tells` | What each system says, sounds like and advises |
-| `src/app/money.ts` | Why the credits go up or down, in words. Its figures come from `daily` in `src/game/colony.ts`, which the rules pay by |
+| `src/app/money.ts` | Why the credits go up or down, in words. Its figures come from `daily` in `src/game/colony.ts`, which the rules pay by, and from `src/game/takings.ts`, which loads the next hauler in a copy |
 | `src/app/story` | When each call in `src/story` comes, and what a reply does |
 | `src/story` | Every word people say, as plain data |
 | `src/progress/profile.ts` | Licences, plates and saves. An app can pass in its own store |

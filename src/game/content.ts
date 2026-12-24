@@ -54,8 +54,8 @@ export const COMFORT = 2;
 export const REPAIR = 90;
 export const TANK = { cost: 60, people: 12, days: 12 } as const;
 export const LOAN = { credits: 300, crates: 15, below: 100 } as const;
-/** Upkeep that could not be paid is written up by Helion, up to this much, and taken from what is sold later, never more than this share of it. */
-export const TAB = { most: 60, share: 0.5 } as const;
+/** Upkeep that could not be paid is written up by Helion, up to `most`, and taken from what is earned later, never more than this share of it. Once it is full the crew goes unpaid, until it is down to `paid`. */
+export const TAB = { most: 60, share: 0.5, paid: 30 } as const;
 export const RESERVE_DAYS = 5;
 
 export const HAULER = { first: 8, every: 12, stays: 5, seats: 6 } as const;

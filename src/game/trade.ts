@@ -1,6 +1,6 @@
 /** The hauler, what it pays, what it brings, and the one loan. It only ever lands on Anvil. */
-import { fillTank, roomIn, stored, storeSize, supply } from './colony';
-import { DAY, HAULER, LOAN, ODO, ORE, ORES, PRICE_RETURN, RESERVE_DAYS, RUSH, SALE_DROP, TAB, TANK, TIDE, type Ore } from './content';
+import { bank, fillTank, roomIn, stored, storeSize, supply } from './colony';
+import { DAY, HAULER, LOAN, ODO, ORE, ORES, PRICE_RETURN, RESERVE_DAYS, RUSH, SALE_DROP, TANK, TIDE, type Ore } from './content';
 import { flightLeft } from './move';
 import { createRng } from './rng';
 import { colonyAt, type Colony, type GameState } from './state';
@@ -17,7 +17,7 @@ export type TradeEvent =
   | { readonly type: 'sold'; readonly rock: number; readonly ore: Ore; readonly credits: number }
   | { readonly type: 'bought'; readonly rock: number }
   | { readonly type: 'boughtOre'; readonly rock: number; readonly ore: Ore; readonly crates: number }
-  | { readonly type: 'docked' | 'undocked' | 'loan' | 'tabPaid' }
+  | { readonly type: 'docked' | 'undocked' | 'loan' }
   | { readonly type: 'movedIn' | 'left'; readonly rock: number; readonly people: number };
 
 export interface HaulerClock {
@@ -85,15 +85,6 @@ export const canBuy = (state: GameState, colony: Colony, ore: Ore, crates: numbe
 
 export const canBorrow = (state: GameState): boolean => !state.loan.taken && state.credits < LOAN.below;
 
-/** Banks what a crate was sold for, less what goes to pay the tab. Returns what is left. */
-export function bank(state: GameState, price: number, events: GameEvent[]): number {
-  const taken = Math.min(state.tab, price * TAB.share);
-  state.tab -= taken;
-  state.credits += price - taken;
-  if (taken > 0 && state.tab === 0) events.push({ type: 'tabPaid' });
-  return price - taken;
-}
-
 /** Counts one crate as shipped. False when somebody else has a claim on it, and it pays nothing: Marlow, for the loan, on whatever goes to head office, or a debtor's own creditors, on every so many crates. */
 export function shipOne(state: GameState, ore: Ore, toHauler: boolean): boolean {
   const { unpaidEvery } = state.rules, owed = toHauler && state.loan.owed > 0;
@@ -103,22 +94,13 @@ export function shipOne(state: GameState, ore: Ore, toHauler: boolean): boolean 
   return !owed && !(unpaidEvery > 0 && state.shipped % unpaidEvery === 0);
 }
 
-function sell(state: GameState, colony: Colony, ore: Ore, crates: number, toHauler: boolean, events: GameEvent[]): void {
+export function sell(state: GameState, colony: Colony, ore: Ore, crates: number, toHauler: boolean, events: GameEvent[]): void {
   for (let n = Math.min(crates, colony.stores[ore]); n > 0; n -= 1) {
     const price = priceOf(state, ore) * (toHauler ? 1 : ODO.pays), paid = shipOne(state, ore, toHauler), credits = bank(state, paid ? price : 0, events);
     if (paid) state.prices[ore].level *= SALE_DROP;
     colony.stores[ore] -= 1;
     events.push({ type: 'sold', rock: colony.rock, ore, credits });
   }
-}
-
-/** What the hauler would give for everything in Anvil's store at today's prices, before the tab is paid, found by selling it all in a copy. */
-export function worthOfStore(state: GameState): number {
-  const [{ stores }] = state.rocks, anvil = { ...state.rocks[0], stores: { ...stores } }, prices = { ...state.prices };
-  for (const ore of ORES) prices[ore] = { ...prices[ore] };
-  const copy = { ...state, prices, loan: { ...state.loan }, shippedOf: { ...state.shippedOf }, tab: 0 };
-  for (const ore of ORES) sell(copy, anvil, ore, stores[ore], true, []);
-  return copy.credits - state.credits;
 }
 
 function apply(state: GameState, command: Command, events: GameEvent[]): boolean {
