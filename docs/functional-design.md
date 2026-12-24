@@ -487,7 +487,7 @@ The contracts and their goals keep their order, so you always know what you are 
 - **Dust:** solar gives 3 power instead of 4, and raids are seen later.
 - **Deep frost:** ice is everywhere, and habitats use double power.
 - **Ore rush:** prices are high for 60 days, then fall.
-- **Old minefield:** some routes damage ships until you clear them.
+- **Old minefield:** old mines on some routes take people or cargo until you clear them.
 - **Festival:** people arrive twice as fast, and expect to be comfortable.
 - **Quiet sky:** no conditions at all. This is the most common.
 

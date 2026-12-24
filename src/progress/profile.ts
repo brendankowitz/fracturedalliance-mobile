@@ -122,7 +122,7 @@ export function choicesOf({ run, path, contract }: Profile): readonly ContractId
   const next = run === null && path.includes(contract) ? nextContracts(contract) : [];
   return next.length > 1 ? next : [];
 }
-export const choose = (profile: Profile, contract: ContractId): Profile => (choicesOf(profile).includes(contract) ? { ...profile, contract } : profile);
+export const choose = (profile: Profile, contract: ContractId): Profile => (choicesOf(profile).includes(contract) ? { ...profile, contract, flown: false } : profile);
 
 /** Whether anything is left in this game for a captain or a blueprint to change. */
 const matters = (...where: readonly ContractId[]): boolean => where.some((id) => CONTRACTS[id].ready);
@@ -149,7 +149,7 @@ const lasting = (heard: readonly string[]): readonly string[] => heard.filter((i
 export function afterWin(profile: Profile, contract: ContractId, day: number): Profile {
   const { plate } = CONTRACTS[contract];
   return {
-    ...profile, run: null, flown: false, heard: lasting(profile.heard), attempts: profile.attempts + 1,
+    ...profile, run: null, flown: after(contract) === contract, heard: lasting(profile.heard), attempts: profile.attempts + 1,
     contract: after(contract), picks: profile.picks + (profile.path.includes(contract) || contract === '7' ? 0 : 1),
     path: profile.path.includes(contract) ? profile.path : [...profile.path, contract],
     plates: profile.plates.includes(plate) ? profile.plates : [...profile.plates, plate],
@@ -168,8 +168,9 @@ export function settle(profile: Profile, run: GameState): Profile {
       quickDay: quickDay !== null && beltOfDay(quickDay.day) === run.seed ? { ...quickDay, best: Math.max(filled, quickDay.best) } : quickDay,
     };
   }
-  const carry = carryFrom(run, carryOf(profile));
-  return run.result === 'won' ? { ...afterWin(profile, run.contract, dayOf(run)), ...carry } : { ...afterLoss(profile), unlocks: carry.unlocks, hints: carry.hints };
+  // A quick round played in the meantime may have turned up things that this contract knows nothing of.
+  const carry = carryFrom(run, carryOf(profile)), unlocks = [...new Set([...profile.unlocks, ...carry.unlocks])];
+  return run.result === 'won' ? { ...afterWin(profile, run.contract, dayOf(run)), ...carry, unlocks } : { ...afterLoss(profile), unlocks, hints: carry.hints };
 }
 /** Whether nothing has been done in this charter yet, not even a captain chosen. */
 export const isUntouched = ({ captain, contract, attempts, run, path }: Profile): boolean => captain === null && contract === '1' && attempts === 0 && run === null && path.length === 0;

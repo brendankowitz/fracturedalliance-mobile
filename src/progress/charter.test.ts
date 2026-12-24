@@ -9,6 +9,9 @@ import { step } from '@game/step';
 import type { TruthId } from '../story/types';
 import { afterLoss, afterWin, blueprintsFor, canSkipAhead, captainsFor, conditionOf, deal, isUntouched, newCharter, newProfile, parseProfile, pick, settle, unseenFrom, type Profile } from './profile';
 
+/** A finished round of the belt of one day. */
+const seed = beltOfDay(20_700), belt = (filled: number): GameState => { const run = newGame('2', seed, setupOf(seed), 'quick'); run.quick.filled = filled; run.finds.unlocks.push('find:moss'); run.result = 'lost'; return run; };
+
 afterEach(() => { vi.restoreAllMocks(); });
 /** As it will be once every contract can be played. */
 const everythingReady = (): void => { for (const id of Object.keys(contracts.CONTRACTS) as contracts.ContractId[]) vi.spyOn(contracts.CONTRACTS[id], 'ready', 'get').mockReturnValue(true); };
@@ -98,7 +101,6 @@ describe('blueprints', () => {
 });
 
 describe('the open belt', () => {
-  const seed = beltOfDay(20_700), belt = (filled: number): GameState => { const run = newGame('2', seed, setupOf(seed), 'quick'); run.quick.filled = filled; run.finds.unlocks.push('find:moss'); run.result = 'lost'; return run; };
   it('keeps the best for its shape, and costs the charter nothing', () => {
     const before = { ...newProfile(5), licences: 2 }, after = settle(settle(before, belt(9)), belt(4));
     expect(after).toMatchObject({ licences: 2, attempts: 0, contract: '1', quickRun: null, quickBest: { [setupOf(seed).shape]: 9 }, unlocks: ['find:moss'] });
@@ -122,4 +124,14 @@ it('forgets what was said in the last contract, but not who has been met', () =>
   const profile = { ...newProfile(5), heard: ['hello', 'captain-marlow'] };
   for (const after of [afterWin(profile, '1', 80), afterLoss(profile)]) expect(after.heard).toEqual(['captain-marlow']);
   expect(newCharter(profile, 9).heard).toEqual([]);
+});
+
+it('keeps what a quick round turned up while a contract was under way, won or lost', () => {
+  for (const result of ['won', 'lost'] as const) {
+    const start = { ...newProfile(3), unlocks: ['find:cat'] }, run = deal(start), round = belt(4);
+    round.finds.unlocks = ['find:dog'];
+    run.finds.unlocks.push('find:egg');
+    run.result = result;
+    expect([...settle(settle({ ...start, run }, round), run).unlocks].sort()).toEqual(['find:cat', 'find:dog', 'find:egg']);
+  }
 });
