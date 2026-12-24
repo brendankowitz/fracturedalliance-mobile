@@ -35,6 +35,7 @@ export interface Salvo {
   left: number;
   down: number;
   flattened: number;
+  /** Buildings left smoking, which the next one could finish. */
   damaged: number;
 }
 interface Fire { readonly rock: number; readonly cell: number; /** The tick it jumps to the building beside it. It does so once, so a fire is a line to chase and not a flood. */ next: number | null }
@@ -232,7 +233,7 @@ function land(state: GameState, colony: Colony, { warhead, target, start, salvo:
   const salvo = salvoOf(state, id);
   if (salvo === undefined) return;
   salvo.flattened += hits.filter(({ type }) => type === 'destroyed').length;
-  salvo.damaged += hits.filter(({ type }) => type === 'hit').length;
+  salvo.damaged = colony.buildings.filter((b) => b.hurt).length;
   if (salvo.side === 'us') state.barrage.best = Math.max(state.barrage.best, salvo.flattened);
 }
 

@@ -22,7 +22,7 @@ function airborne(state: GameState): { readonly salvo: Salvo; readonly climbing:
 const targetsOf = (state: GameState): Colony[] => state.rocks.filter(({ owner }) => owner !== 'us');
 const inUse = (session: Session): Warhead[] => WARHEADS.filter((kind) => !session.looks.barrage.kept.includes(kind));
 
-const result = ({ size, down, damaged }: Salvo): string => `${damaged > 0 ? `${damaged} more hit. ` : ''}${down === 0 ? 'All got through.' : `${down} of ${size} shot down.`}`;
+const result = ({ size, down, damaged }: Salvo): string => `${damaged > 0 ? `${damaged} left smoking. ` : ''}${down === 0 ? 'All got through.' : `${down} of ${size} shot down.`}`;
 
 function Load({ session, aim }: { readonly session: Session; readonly aim: () => void }): ReactElement {
   const { state } = session, { asked, ask, forget } = useSure<'load'>(), [order, setOrder] = useState<readonly Warhead[]>([]);
