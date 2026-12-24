@@ -199,7 +199,7 @@ describe('no trust at all', () => {
     state.relations.raids.kryll = { sent: 1, last: now + 8 * DAY };
     apply(state, { type: 'effect', rock: 0, effect: { raid: { who: 'kryll', ships: 2 } } });
     const due = Math.max(...raidsBy(state, 'kryll'));
-    expect(state.relations.breaking.kryll?.due).toBe(due + 8 * DAY);
+    expect(state.relations.breaking.kryll.due).toBe(due + 8 * DAY);
     expect(state.relations.raids.kryll.last).toBe(due + 8 * DAY);
   });
   it('brings nobody where there is no way to talk to them', () => {
