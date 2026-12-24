@@ -506,6 +506,20 @@ describe('a barrage', () => {
     until(state, () => false, 100 * DAY);
     expect(anvil.buildings.map(({ kind }) => kind)).toEqual(['command']);
   });
+  it('never takes our command centre with what flies off the building beside it', () => {
+    const state = armed(), [anvil] = state.rocks, command = anvil.buildings.find(({ kind }) => kind === 'command');
+    if (command === undefined) throw new Error('No command centre');
+    const beside = command.cell + 1;
+    anvil.buildings = [command];
+    put(state, anvil, 'solar', beside);
+    state.barrage.sent = 0;
+    until(state, () => anvil.missiles.length > 0, 20_000);
+    command.hurt = true;
+    for (const missile of anvil.missiles) Object.assign(missile, { warhead: 'scatter', target: beside, hp: Infinity });
+    const seen = until(state, () => anvil.missiles.length === 0);
+    expect(seen.some((event) => event.type === 'hit' || event.type === 'destroyed')).toBe(true);
+    expect(anvil.buildings).toContain(command);
+  });
   it('sets fires that jump to the building beside them, until they are mended', () => {
     const state = armed(), [anvil] = state.rocks, hurt = anvil.buildings.find(({ cell }) => cell === 1);
     if (hurt !== undefined) hurt.hurt = true;
