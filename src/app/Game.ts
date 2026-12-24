@@ -9,7 +9,7 @@ import { setupOf } from '@game/quick';
 import type { BlueprintId } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
 import {
-  blueprintsFor, choicesOf, choose, deal, isNewer, isUntouched, lasting, mustName, name, newCharter, newProfile, openProfile, pick, settle, unseenFrom,
+  blueprintsFor, choicesOf, choose, deal, isAhead, isNewer, isUntouched, joined, lasting, mustName, name, newCharter, newProfile, openProfile, parseProfile, pick, settle, unseenFrom,
   type Friend, type Profile, type ProfileStore, type Settings,
 } from '@progress/profile';
 import { motion } from '@render/motion';
@@ -71,6 +71,8 @@ export class Game {
   graphics: 'fine' | 'lost' | 'back' = 'fine';
   version = 0;
   readonly #store: ProfileStore;
+  /** The save as this tab last saw it. Anything else there is from another one. */
+  #seen: string | null;
   readonly #sound = new SoundEngine(() => { this.#leave(); });
   readonly #watchers = new Set<() => void>();
   #stage: Stage | null = null;
@@ -87,18 +89,21 @@ export class Game {
 
   constructor(store: ProfileStore) {
     this.#store = store;
+    this.#seen = store.read();
     const { profile, writable } = openProfile(store, freshSeed());
     this.profile = profile;
     this.kept = writable;
     this.#settled();
     this.#lessMotion.addEventListener('change', () => { this.#settled(); this.#changed(); });
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') this.#leave(); else this.#sound.resume();
+      if (document.visibilityState === 'hidden') this.#leave(); else { this.#catchUp(); this.#sound.resume(); }
       this.#hasten();
     });
     // Headphones pulled out must not leave the game playing aloud. The types do not say that a page without https has no devices.
     (navigator.mediaDevices as MediaDevices | undefined)?.addEventListener('devicechange', () => { this.#leave(); });
     window.addEventListener('pagehide', () => { this.#leave(); });
+    // Only other tabs are told of a save.
+    window.addEventListener('storage', () => { this.#catchUp(); });
     const turned = window.matchMedia(SIDEWAYS);
     this.sideways = turned.matches;
     turned.addEventListener('change', () => { this.sideways = turned.matches; this.hold(); this.#hasten(); this.#changed(); });
@@ -144,14 +149,34 @@ export class Game {
   archive(): void { this.#go('archive'); }
   settings(): void { this.#go('settings'); }
 
+  /** Takes in what another tab has saved. Where that is further on, the contract here is over. A round of the open belt goes on, unless everything was forgotten. */
+  #catchUp(): void {
+    const text = this.#store.read();
+    if (text === this.#seen) return;
+    this.#seen = text;
+    // It may have a later version of the game open.
+    this.kept &&= !isNewer(text);
+    const theirs = this.kept ? parseProfile(text) : null;
+    if (theirs === null) return;
+    const behind = isAhead(theirs, this.profile), forgotten = theirs.cleared > this.profile.cleared;
+    this.profile = joined(this.profile, theirs);
+    this.#settled();
+    if (!behind || (!forgotten && this.session?.state.mode === 'quick') || this.screen === 'loading' || this.screen === 'failed') return;
+    this.session = null;
+    this.title();
+  }
   #save(): void {
+    this.#catchUp();
     const { session } = this;
     if (session !== null && session.state.result === null) {
       this.profile = session.state.mode === 'quick' ? { ...this.profile, quickRun: session.state } : { ...this.profile, run: session.state, heard: session.heard };
     }
-    // Another tab may have a later version of the game open.
-    this.kept &&= !isNewer(this.#store.read());
-    if (this.kept) this.#store.write(JSON.stringify(this.profile));
+    if (this.kept) this.#write();
+  }
+  #write(): void {
+    this.#store.write(JSON.stringify(this.profile));
+    // A full store still has the old one.
+    this.#seen = this.#store.read();
   }
   /** Pauses and saves. The player starts the clock again. */
   hold(): void {
@@ -165,16 +190,18 @@ export class Game {
   #leave(): void { this.hold(); this.#sound.suspend(); }
   /** Forgets everything. Letting go of the contract stops it from being saved again on the way out. */
   clear(): void {
+    this.#catchUp();
     this.kept = true;
     this.session = null;
-    this.profile = newProfile(freshSeed());
-    this.#store.write(JSON.stringify(this.profile));
+    this.profile = { ...newProfile(freshSeed()), cleared: this.profile.cleared + 1 };
+    this.#write();
     this.#settled();
     this.#changed();
   }
 
   /** Goes on with the charter, by way of whatever has to be answered first. */
   play(): void {
+    this.#catchUp();
     const { profile } = this, { run, flown } = profile;
     if (profile.licences <= 0) { this.#go('over'); return; }
     if (profile.ending !== null) { this.#last(profile.ending); return; }
@@ -187,6 +214,7 @@ export class Game {
   /** Shows the captains for a new charter. The one being played goes on until one of them is chosen. */
   offerCharter(seed = unseenFrom(freshSeed(), this.profile)): void { this.offer = seed; this.#go('captain'); }
   startCharter(captain: CaptainId, ahead: boolean): void {
+    this.#catchUp();
     this.profile = newCharter(this.profile, this.offer, captain, ahead);
     this.session = null;
     this.#save();
@@ -235,11 +263,11 @@ export class Game {
       this.#stage?.scene?.events(session.state, session.rock, events);
       this.#sound.play(cuesFor(events));
       // What was won or lost is kept at once. Only the next screen waits for the last explosion.
-      if (events.some((e) => e.type === 'won' || e.type === 'lost')) { this.#settle(session.state); this.#ending = this.profile.ending === 'ram' ? 0.01 : ENDING_SECONDS; }
+      if (events.some((e) => e.type === 'won' || e.type === 'lost')) { this.#settle(session.state); if (this.session === session) this.#ending = this.profile.ending === 'ram' ? 0.01 : ENDING_SECONDS; }
       else if (events.some((e) => e.type === 'day')) this.#save();
     });
     this.#save();
-    this.#go('play');
+    if (this.session === session) this.#go('play');
   }
 
   /** Spares the battery while nothing happens that a player would see. */
@@ -265,6 +293,8 @@ export class Game {
     const { session } = this;
     if (session !== null) {
       session.advance(seconds);
+      // Another tab has gone further.
+      if (this.session !== session) return;
       stage.warm(session.state);
       const { scene } = VIEWS[session.view];
       if (stage.shown !== scene) stage.show(scene);
@@ -280,6 +310,8 @@ export class Game {
   }
 
   #settle(state: GameState, gaveUp = false): void {
+    this.#catchUp();
+    if (this.session?.state !== state) return;
     if (state.mode === 'quick') {
       const { quickBest, quickDay } = this.profile;
       this.belt = { state, best: quickBest[state.quick.shape] ?? 0, day: quickDay !== null && state.seed === beltOfDay(quickDay.day) ? quickDay.day : null };
@@ -287,7 +319,7 @@ export class Game {
       this.#save();
       return;
     }
-    this.profile = { ...this.profile, heard: this.session?.heard ?? [] };
+    this.profile = { ...this.profile, heard: this.session.heard };
     const reason = gaveUp ? 'gaveUp' : state.rocks[0].buildings.some((b) => b.kind === 'command') ? 'late' : 'command';
     this.outcome = { contract: state.contract, day: dayOf(state), goal: goalOf(state), reason, said: state.result === 'won' ? lastWord(state, 'won') : reason === 'gaveUp' ? null : lastWord(state, reason) };
     this.profile = settle(this.profile, state);
@@ -314,7 +346,7 @@ export class Game {
     if (state === undefined || state.result !== null) return;
     state.result = 'lost';
     this.#settle(state, true);
-    this.#finish(state);
+    if (this.session?.state === state) this.#finish(state);
   }
 
   press(id: number, at: Point): void {

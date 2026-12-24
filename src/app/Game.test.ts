@@ -272,3 +272,77 @@ it('follows the phone on movement until the player says otherwise', () => {
   expect(game.calm).toBe(false);
   phone.matches = false;
 });
+
+describe('an older tab with the same save', () => {
+  const before = (): Profile => ({ ...newProfile(3), captain: 'smuggler', contract: '7', path: ['1', '2', '3a', '4', '5a', '6'], plates: [1, 2, 3, 4, 5, 6], attempts: 6, flown: true, named: 'nobody', run: ready(3), heard: ['7-hello', '7-vex'] });
+  /** Two tabs opened on the same save, and how the story ends in the first one. */
+  function twice(): { store: Kept; tab: Game; old: Game } {
+    const store = keep(before()), tab = new Game(store), old = new Game(store);
+    tab.play();
+    const state = tab.session?.state;
+    if (state === undefined) throw new Error('The contract did not start');
+    Object.assign(state.court, { phase: 'tell', since: state.tick - 20 * DAY });
+    state.raid.coming = [];
+    if (tab.session !== null) tab.session.call = null;
+    tab.session?.setSpeed(2);
+    tab.session?.advance(0.1);
+    expect(store.saved).toMatchObject({ ending: 'tell', plates: [1, 2, 3, 4, 5, 6, 7], run: null });
+    return { store, tab, old };
+  }
+  it('does not take back the ending with a round of the open belt', () => {
+    const { store, old } = twice(), { truth } = store.saved;
+    old.offerBelt(77);
+    old.startBelt();
+    expect(old.session?.state.mode).toBe('quick');
+    old.title();
+    expect(store.saved).toMatchObject({ ending: 'tell', endings: [{ truth, ending: 'tell' }], truthsSeen: [truth], plates: [1, 2, 3, 4, 5, 6, 7], attempts: 7, run: null, best: { 7: 1 + Math.floor(ready(3).tick / DAY) } });
+    expect(store.saved.quickRun?.seed).toBe(77);
+  });
+  it('leaves the contract it was still playing, once that is over elsewhere', () => {
+    const store = keep(before()), old = new Game(store);
+    old.play();
+    store.text = JSON.stringify({ ...before(), run: null, attempts: 7, ending: 'ram', endings: [{ truth: 'clerk', ending: 'ram' }] });
+    window.dispatchEvent(new Event('storage'));
+    expect([old.screen, old.session]).toEqual(['title', null]);
+    old.title();
+    expect(store.saved).toMatchObject({ ending: 'ram', run: null, attempts: 7 });
+  });
+  it('does not win or lose a contract again that was over before', () => {
+    const store = keep(before()), old = new Game(store);
+    old.play();
+    store.text = JSON.stringify({ ...before(), run: null, attempts: 7, licences: 2 });
+    old.giveUp();
+    expect(old.screen).toBe('title');
+    expect(store.saved).toMatchObject({ licences: 2, attempts: 7 });
+  });
+  it('lets a new charter begin afresh, and keeps what is for ever', () => {
+    const { store, tab, old } = twice();
+    tab.offerCharter(5);
+    tab.startCharter('union', false);
+    old.set({ sound: false });
+    old.title();
+    expect(store.saved).toMatchObject({ charter: 2, seed: 5, contract: '1', ending: null, before: 'tell', captain: 'union', plates: [1, 2, 3, 4, 5, 6, 7], settings: { sound: false } });
+    // And it can begin the one after that itself.
+    old.offerCharter(6);
+    old.startCharter('union', false);
+    expect(store.saved).toMatchObject({ charter: 3, seed: 6, endings: [{ ending: 'tell' }] });
+  });
+  it('does not bring back what was cleared', () => {
+    const { store, tab, old } = twice();
+    old.offerBelt(77);
+    old.startBelt();
+    tab.clear();
+    old.title();
+    expect(store.saved).toMatchObject({ charter: 1, contract: '1', ending: null, endings: [], truthsSeen: [], plates: [], best: {}, quickRun: null });
+    // Nor does clearing it from the older tab.
+    old.clear();
+    tab.title();
+    expect(tab.profile.seed).toBe(old.profile.seed);
+  });
+  it('keeps the better record of the two', () => {
+    const store = keep({ ...before(), quickBest: { ring: 4 }, best: { 1: 50 } }), old = new Game(store);
+    store.text = JSON.stringify({ ...before(), quickBest: { ring: 9, cross: 2 }, best: { 1: 40, 2: 70 }, unlocks: ['moss'] });
+    old.set({ sound: false });
+    expect(store.saved).toMatchObject({ quickBest: { ring: 9, cross: 2 }, best: { 1: 40, 2: 70 }, unlocks: ['moss'] });
+  });
+});

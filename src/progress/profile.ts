@@ -66,6 +66,8 @@ export interface Profile extends Carry {
   readonly rock: string;
 
   // For ever
+  /** How often everything was forgotten, so that an older tab cannot bring it back. */
+  readonly cleared: number;
   readonly plates: readonly number[];
   readonly truthsSeen: readonly TruthId[];
   readonly endings: readonly { readonly truth: TruthId; readonly ending: EndingId }[];
@@ -97,7 +99,7 @@ const freshCharter = (seed: number): Charter => ({
   trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, refused: null, flagship: PLAIN_FLAGSHIP, craters: [], hints: 0,
 });
 export const newProfile = (seed: number): Profile => ({
-  version: 2, seed, charter: 1, ...freshCharter(seed), plates: [], truthsSeen: [], endings: [], unlocks: [], best: {}, quickBest: {}, quickRun: null, quickDay: null,
+  version: 2, seed, charter: 1, ...freshCharter(seed), cleared: 0, plates: [], truthsSeen: [], endings: [], unlocks: [], best: {}, quickBest: {}, quickRun: null, quickDay: null,
   settings: { sound: true, leftHanded: false, calm: null },
 });
 
@@ -235,6 +237,31 @@ export const newCharter = (profile: Profile, seed: number, captain: CaptainId | 
   ...profile, seed, charter: profile.charter + (isUntouched(profile) ? 0 : 1), ...freshCharter(seed), before: profile.ending, rock: profile.rock, captain, ...(ahead && canSkipAhead(profile) ? HEAD_START : {}),
 });
 
+/** Whether one of two saves is further on: forgotten once more, in a later charter, or with more contracts behind it. None of these ever goes back. */
+export function isAhead(one: Profile, other: Profile): boolean {
+  const step = (['cleared', 'charter', 'attempts'] as const).find((each) => one[each] !== other[each]);
+  return step !== undefined && one[step] > other[step];
+}
+/** The best of two records, each under its own key. */
+function bestOf(better: (a: number, b: number) => number, one: Readonly<Record<string, number>>, other: Readonly<Record<string, number>>): Record<string, number> {
+  return { ...one, ...Object.fromEntries(Object.entries(other).map(([key, value]) => [key, better(value, one[key] ?? value)])) };
+}
+/**
+ * What this tab has, with what another one has saved since. The charter that is further on goes on. What is kept for
+ * ever only grows, unless everything was forgotten in one of the two.
+ */
+export function joined(mine: Profile, theirs: Profile): Profile {
+  if (mine.cleared !== theirs.cleared) return mine.cleared > theirs.cleared ? mine : theirs;
+  const { settings, quickRun, quickDay } = mine, day = theirs.quickDay, seen = (each: Profile['endings'][number]): boolean => mine.endings.some(({ truth, ending }) => truth === each.truth && ending === each.ending);
+  return {
+    ...(isAhead(theirs, mine) ? theirs : mine), settings, quickRun,
+    plates: [...new Set([...mine.plates, ...theirs.plates])], truthsSeen: [...new Set([...mine.truthsSeen, ...theirs.truthsSeen])], unlocks: [...new Set([...mine.unlocks, ...theirs.unlocks])],
+    endings: [...mine.endings, ...theirs.endings.filter((each) => !seen(each))],
+    best: bestOf(Math.min, mine.best, theirs.best), quickBest: bestOf(Math.max, mine.quickBest, theirs.quickBest),
+    quickDay: quickDay === null || day === null ? quickDay ?? day : quickDay.day === day.day ? { ...quickDay, best: Math.max(quickDay.best, day.best) } : quickDay.day > day.day ? quickDay : day,
+  };
+}
+
 /** Those of a list that pass, each once. */
 function those<T extends string | number>(value: unknown, good: (item: unknown) => item is T): readonly T[] {
   return Array.isArray(value) ? [...new Set(value.filter(good))] : [];
@@ -271,6 +298,7 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
   const hull = isRecord(flagship) ? flagship['hull'] : null;
   const profile: Profile = {
     ...fresh, contract: playing, path, plates, truthsSeen,
+    cleared: amount(data, 'cleared', 0),
     charter: isWhole(charter, 1) ? charter : fresh.charter,
     licences: isWhole(licences, 0, LICENCES) ? licences : fresh.licences,
     attempts: isWhole(attempts) ? attempts : fresh.attempts,
