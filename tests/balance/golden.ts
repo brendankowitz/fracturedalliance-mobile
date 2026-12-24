@@ -20,8 +20,9 @@ export interface Recording {
 
 /** What was "ours" is now "us", and everything said nothing of which rock it was on. */
 const releasedSide = (thing: object): object => ('side' in thing && thing.side === 'us' ? { ...thing, side: 'ours' } : thing);
-/** Ships had no hull and no mark for the flagship, and a shot said nothing of what it was for or how hard it hit. */
-const releasedFlyer = (thing: object): object => ({ ...releasedSide(thing), hull: undefined, flagship: undefined, sky: undefined, damage: undefined });
+/** Ships had no hull, no mark for the flagship and nothing of what a war needs, and a shot said nothing of what fired it, what it was for or how hard it hit. */
+const NEWER = ['hull', 'flagship', 'parts', 'most', 'shield', 'rest', 'racks', 'spin', 'foe', 'way', 'charge', 'vent', 'kind', 'sky', 'damage'] as const;
+const releasedFlyer = (thing: object): object => ({ ...releasedSide(thing), ...Object.fromEntries(NEWER.map((key) => [key, undefined])) });
 /** The state as the released version kept it: one rock, and everything in one place. */
 function released(state: GameState): unknown {
   const { seed, rng, tick, nextId, credits, shipped, prices, loan, result } = state, [{ site, people, stores, buildings, short, tanks, alert, focus, ships, shots }] = state.rocks;
@@ -30,7 +31,7 @@ function released(state: GameState): unknown {
     raids: state.raid.sent, ships: ships.map(releasedFlyer), shots: shots.map(releasedFlyer), result,
   };
 }
-const releasedEvent = (event: GameEvent): unknown => ({ ...releasedSide(event), rock: undefined, ...(event.type === 'movedIn' ? { type: 'arrived' } : {}) });
+const releasedEvent = (event: GameEvent): unknown => ({ ...releasedSide(event), rock: undefined, ship: undefined, ...(event.type === 'movedIn' ? { type: 'arrived' } : {}) });
 /** A command of the released version, as it is given now. */
 export const commandNow = (command: object): Command => ({ ...command, rock: 0 }) as Command;
 

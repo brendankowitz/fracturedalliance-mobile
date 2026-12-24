@@ -197,7 +197,7 @@ describe('over a rock', () => {
     const state = newGame('2', 8), [anvil] = state.rocks;
     anvil.people = 9;
     for (const cell of [7, 8]) put(state, anvil, cell === 7 ? 'turret' : 'solar', cell);
-    anvil.missiles.push({ id: state.nextId, side: 'kryll', warhead: 'blast', target: 7, x: 20, y: -40, heading: 1.5, high: 200, hp: 3 });
+    anvil.missiles.push({ id: state.nextId, side: 'kryll', warhead: 'blast', target: 7, x: 20, y: -40, heading: 1.5, high: 200, hp: 3, salvo: 0, start: { x: 20, y: -40 }, bend: 0, age: 0, life: 1e6 });
     state.nextId += 1;
     const events = run(state, DAY);
     expect(events.filter((event) => event.type === 'fired').length).toBeGreaterThanOrEqual(3);

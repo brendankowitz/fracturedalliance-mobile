@@ -4,10 +4,10 @@ import { CELLS } from '@game/board';
 import { count, flag, isRecord, isWhole, list, number, one, orNull, shape, upTo, type Check, type Checks } from '@game/check';
 import { BUILD_TICKS, KINDS, LOAN, ORES, SHIELD, type Ore } from '@game/content';
 import { CONTRACTS, type ContractId } from '@game/contracts';
-import { HULL_NAMES } from '@game/hulls';
+import { HULL_NAMES, PART_NAMES } from '@game/hulls';
 import { newGame } from '@game/newGame';
 import { CAPTAIN_IDS, CONDITION_IDS, STANDARD } from '@game/rules';
-import { newBuilding, newColony, type Building, type Colony, type GameState, type Missile, type Price, type Ship, type Shot, type Slices } from '@game/state';
+import { newBuilding, newColony, type Building, type Colony, type GameState, type Missile, type Price, type Rocket, type Ship, type Shot, type Slices } from '@game/state';
 import { SYSTEMS } from '@game/systems';
 
 export const isSeed = (value: unknown): value is number => isWhole(value, 0, 0xffffffff);
@@ -25,14 +25,16 @@ const building = shape<Building>({
 });
 const ship = shape<Ship>({
   ...point, id: count, side, hull: one(...HULL_NAMES), flagship: flag, heading: number, speed: number, hp: number, cool: number, volleys: number,
-  mode: one('attack', 'away', 'leave'), target: orNull(count), coast: number,
+  mode: one('form', 'attack', 'away', 'leave', 'dying'), target: orNull(count), coast: number,
+  parts: list(one(...PART_NAMES)), most: number, shield: number, rest: number, racks: count, spin: number, foe: orNull(count), way: shape(point), charge: count, vent: count,
 });
-const missile = shape<Missile>({ ...point, id: count, side, warhead: one(...WARHEADS), target: cell, heading: number, high: number, hp: number });
-const shot = shape<Shot>({ side, sky: flag, damage: number, from: shape(point), to: shape(point), target: count, life: number, age: number });
+const rocket = shape<Rocket>({ ...point, id: count, side, foe: orNull(count), heading: number, speed: number, age: number });
+const missile = shape<Missile>({ ...point, id: count, side, warhead: one(...WARHEADS), target: cell, heading: number, high: number, hp: number, salvo: count, start: shape(point), bend: number, age: number, life: number });
+const shot = shape<Shot>({ side, kind: one('turret', 'ship', 'slug'), sky: flag, damage: number, from: shape(point), to: shape(point), target: count, life: number, age: number });
 const colony = shape<Colony>({
   rock: count, owner, people: count, stores: perOre(count), buildings: list(building), short: count,
   site: shape<Colony['site']>({ seams: (value) => list(one(null, 'ice', ...ORES))(value) && (value as unknown[]).length === CELLS, craters: list(cell) }),
-  tanks: shape<Colony['tanks']>({ air: count, water: count }), alert: flag, crossUntil: count, worn: (value) => isRecord(value) && Object.values(value).every(count), focus: orNull(count), ships: list(ship), shots: list(shot), missiles: list(missile),
+  tanks: shape<Colony['tanks']>({ air: count, water: count }), alert: flag, crossUntil: count, worn: (value) => isRecord(value) && Object.values(value).every(count), focus: orNull(count), ships: list(ship), shots: list(shot), missiles: list(missile), rockets: list(rocket),
 });
 const run = shape<Omit<GameState, keyof Slices>>({
   version: one(2), mode: one('contract', 'quick'), contract: isContract, seed: isSeed, rng: isSeed, tick: count, nextId: count, credits: number, captain: one(null, ...CAPTAIN_IDS), condition: one(null, ...CONDITION_IDS),
@@ -45,7 +47,7 @@ const differ = (values: readonly number[]): boolean => new Set(values).size === 
 
 function isRun(value: unknown): value is GameState {
   if (!run(value) || !isRecord(value) || !SYSTEMS.every(({ slice }) => slice === undefined || slice.whole(value[slice.name]))) return false;
-  const state = value as unknown as GameState, ids = [...state.rocks.flatMap((c) => [...c.buildings, ...c.ships, ...c.missiles]), ...state.belt.journeys].map((thing) => thing.id), [anvil] = state.rocks;
+  const state = value as unknown as GameState, ids = [...state.rocks.flatMap((c) => [...c.buildings, ...c.ships, ...c.missiles, ...c.rockets]), ...state.belt.journeys].map((thing) => thing.id), [anvil] = state.rocks;
   return differ(ids) && ids.every((id) => id < state.nextId) && differ(state.rocks.map((c) => c.rock)) && state.rocks.every((c) => differ(c.buildings.map((b) => b.cell)))
     && state.raid.sent <= CONTRACTS[state.contract].raids.length && anvil.rock === 0 && anvil.owner === 'us'
     // Only a lost colony has no command centre.
@@ -63,9 +65,9 @@ const fillEach = (saved: unknown, usual: object): unknown => (Array.isArray(save
 // What a field of these is when a save has not got it. What makes each one itself, such as its id, is not here: without that it is no use.
 const without = (thing: object, ...keys: readonly string[]): object => Object.fromEntries(Object.entries(thing).filter(([key]) => !keys.includes(key)));
 const BUILDING = without(newBuilding(0, 'mine', 0), 'id', 'kind', 'cell');
-const SHIP: Partial<Ship> = { hull: 'raider', flagship: false, heading: 0, speed: 84, hp: 1, cool: 0, volleys: 0, mode: 'leave', target: null, coast: 0 };
-const SHOT: Partial<Shot> = { sky: false, damage: 1, life: 1, age: 0 };
-const MISSILE: Partial<Missile> = { warhead: 'blast', heading: 0, high: 0, hp: 1 };
+const SHIP: Partial<Ship> = { hull: 'raider', flagship: false, heading: 0, speed: 84, hp: 1, cool: 0, volleys: 0, mode: 'leave', target: null, coast: 0, parts: [], most: 1, shield: 0, rest: 0, racks: 0, spin: 0, foe: null, way: { x: 0, y: 0 }, charge: 0, vent: 0 };
+const SHOT: Partial<Shot> = { kind: 'turret', sky: false, damage: 1, life: 1, age: 0 };
+const MISSILE: Partial<Missile> = { warhead: 'blast', heading: 0, high: 0, hp: 1, salvo: 0, start: { x: 0, y: 0 }, bend: 0, age: 0, life: 1 };
 
 function fillColony(saved: unknown, fresh: Colony): unknown {
   const whole = fill(saved, without(newColony(0, 'us', fresh.site, 0, 1), 'rock', 'owner', 'buildings'));

@@ -8,11 +8,11 @@ import { count, flag, list, number, one, orNull, shape, upTo, type Check } from 
 import { supply } from './colony';
 import { DAY, ORES, TANK, type Ore } from './content';
 import { sendOff } from './journeys';
-import { planRaid, warning } from './raid';
+import { isWar, planRaid, warning } from './raid';
 import { createRng } from './rng';
 import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState, type Rival } from './state';
 import type { Command, GameEvent, System } from './systems';
-import { newShip } from './hulls';
+import { newShip, newWarship } from './hulls';
 import { hauler, priceOf, shipOne } from './trade';
 
 export const RIVALS: readonly Rival[] = ['kryll', 'hollum', 'grund'];
@@ -158,6 +158,9 @@ export function truceLeft(state: GameState, who: Rival): number | null {
 /** Whether somebody else is blamed for what we are doing to them now. */
 const isBlamed = ({ relations: { blame }, tick }: GameState, who: Rival): boolean => blame !== null && blame.who === who && blame.until !== null && tick <= blame.until;
 
+/** Whether an attack on them would be held against somebody else. */
+export const isFramed = ({ relations: { blame }, tick }: GameState, who: Rival): boolean => blame !== null && blame.who === who && (blame.until === null || tick <= blame.until);
+
 /** Called by whoever attacks a rival. Breaking a truce costs all of their trust, and some of everybody else's. */
 export function provoke(state: GameState, who: Rival, events: GameEvent[]): void {
   const { relations } = state, { blame } = relations;
@@ -192,12 +195,21 @@ export function forgetCalls(state: GameState, who: Rival, ...about: readonly Top
 /** How many buildings each ship of a raid goes for: the bigger the raid, the angrier. */
 const volleysOf = (ships: number): number => Math.min(4, ships);
 
-/** The ticks at which raids of theirs land, on any rock and for any reason. */
+/** The ticks at which raids of theirs land, on any rock and for any reason. The gunship is no raid of theirs: it answers to nobody, and no truce covers it. */
 export const raidsBy = ({ raid, belt }: GameState, who: Rival): number[] =>
-  [...raid.coming.filter((coming) => coming.who === who), ...belt.journeys.filter(({ kind, side }) => kind === 'raid' && side === who)].map(({ due }) => due);
+  [...raid.coming.filter((coming) => coming.who === who), ...belt.journeys.filter((trip) => trip.kind === 'raid' && trip.side === who && trip.load.contempt !== true)].map(({ due }) => due);
 
 /** The tick for a raid this many days from now, or later when the last one would still be fresh. */
-const nextDue = (state: GameState, who: Rival, days: number): number => Math.max(state.tick + days * DAY, Math.max(state.relations.raids[who].last ?? -Infinity, ...raidsBy(state, who)) + APART_DAYS * DAY);
+function nextDue(state: GameState, who: Rival, days: number): number {
+  const due = Math.max(state.tick + days * DAY, Math.max(state.relations.raids[who].last ?? -Infinity, ...raidsBy(state, who)) + APART_DAYS * DAY), hunt = nextHunt(state);
+  // Nobody cares to be there at the same time as the gunship.
+  return hunt !== null && Math.abs(due - hunt) < APART_DAYS * DAY ? hunt + APART_DAYS * DAY : due;
+}
+/** The tick the gunship is over Anvil: now, while it is here. Null without one. */
+function nextHunt({ rocks: [anvil], fleet: { contempt }, belt: { journeys }, tick }: GameState): number | null {
+  if (contempt === null || contempt.hp <= 0) return null;
+  return anvil.ships.some(({ hull }) => hull === 'contempt') ? tick : contempt.next ?? journeys.find((trip) => trip.kind === 'raid' && trip.load.contempt === true)?.due ?? null;
+}
 
 /** Sends a raid for what they think of us. Under a truce they first break it, and that takes longer. */
 function comeFor(state: GameState, who: Rival, ships: number, events: GameEvent[]): void {
@@ -217,7 +229,7 @@ function landed(state: GameState, { ships }: Colony): void {
   for (const who of RIVALS) {
     const { sent, last } = raids[who];
     // One that they sent for what they think of us was written down when it left.
-    if (ships.some(({ side }) => side === who) && (last === null || state.tick > last + DAY)) raids[who] = { sent, last: state.tick };
+    if (ships.some(({ side, hull }) => side === who && hull !== 'contempt') && (last === null || state.tick > last + DAY)) raids[who] = { sent, last: state.tick };
   }
 }
 
@@ -294,7 +306,7 @@ function breakTruces(state: GameState, events: GameEvent[]): void {
 
 /** Whether a raid of theirs on us is announced, on its way or here. */
 export const isRaiding = (state: GameState, who: Rival): boolean =>
-  raidsBy(state, who).length > 0 || state.rocks.some(({ owner, ships }) => owner === 'us' && ships.some(({ side }) => side === who));
+  raidsBy(state, who).length > 0 || state.rocks.some(({ owner, ships }) => owner === 'us' && ships.some(({ side }) => side === who) && !ships.some(({ hull }) => hull === 'contempt'));
 /** What has been announced still comes. A truce is for afterwards. */
 export const canSign = (state: GameState, who: Rival): boolean => state.relations.trust[who] >= TRUCE_TRUST && !atPeace(state, who) && !isBroken(state, who) && !isRaiding(state, who);
 /** An offer that can no longer be signed is taken back, and may be made again. */
@@ -321,8 +333,9 @@ export const giftFor = (state: GameState, who: Rival): Ore => [GIFT.likes[who], 
 export const dealWith = (state: GameState, who: Rival): StandingDeal | undefined => state.relations.deals.find((deal) => deal.who === who);
 /** Whether standing deals are to be had in this contract at all. */
 export const hasDeals = (state: GameState): boolean => contractOf(state).deals === true;
-/** Whether their rock can be looked at. Where agents can be hired, one has to have been there. */
-export const canVisit = (state: GameState, who: Rival): boolean => !hasDeals(state) || state.relations.known.includes(who);
+export const hasAgents = (state: GameState): boolean => contractOf(state).agents === true;
+/** Whether their rock can be looked at. Where agents can be hired, one has to have been there, or our own ships. The Annex is in our sights from the start. */
+export const canVisit = (state: GameState, who: Rival): boolean => !hasAgents(state) || state.relations.known.includes(who) || onAnnex(state, who);
 export const canDeal = (state: GameState, who: Rival): boolean => hasDeals(state) && atPeace(state, who) && dealWith(state, who) === undefined;
 
 /** Water that our own buildings make. A hired tank is not ours to give away. */
@@ -383,16 +396,21 @@ function runDeals(state: GameState, events: GameEvent[]): void {
 export const homeOf = (state: GameState, who: Rival): Colony | undefined => state.rocks.find((colony) => colony.owner === who && state.belt.map.some((rock) => rock.id === colony.rock));
 /** The agent who is out, if there is one. */
 export const agentOut = (state: GameState): GameState['belt']['journeys'][number] | undefined => state.belt.journeys.find(({ kind, side }) => kind === 'agent' && side === 'us');
-/** Before the fifth contract there is nothing to attack a rival with, and so no use for more than a look. */
-export const isUseful = (state: GameState, task: Task): boolean => task === 'look' || Number.parseInt(state.contract) >= 5;
+const onAnnex = (state: GameState, who: Rival): boolean => state.barrage.annex !== null && homeOf(state, who)?.rock === state.barrage.annex;
+/** What makes a task pointless, or null. Before the fifth contract there is nothing to attack a rival with. The Annex can be seen as it is, and nobody is blamed for what happens to it. */
+export function pointless(state: GameState, who: Rival, task: Task): 'unarmed' | 'seen' | 'unminded' | null {
+  if (task !== 'look' && Number.parseInt(state.contract) < 5) return 'unarmed';
+  return task === 'meddle' || !onAnnex(state, who) ? null : task === 'look' ? 'seen' : 'unminded';
+}
 export const canSend = (state: GameState, who: Rival, task: Task): boolean =>
-  isUseful(state, task) &&
+  pointless(state, who, task) === null &&
   homeOf(state, who) !== undefined && !isBroken(state, who) && agentOut(state) === undefined && state.credits >= AGENTS[task].cost;
 export const agentDays = (state: GameState, who: Rival): number => Math.max(3, Math.ceil(daysTo(state, 0, homeOf(state, who)?.rock ?? 0, AGENT_SPEED)));
 /** Who takes the blame when an agent frames somebody: the one who likes us less. */
 export const scapegoat = (state: GameState, who: Rival): Rival =>
   RIVALS.filter((other) => other !== who).reduce((least, other) => (state.relations.trust[other] < state.relations.trust[least] ? other : least));
 
+function see({ relations }: GameState, who: Rival): void { if (!relations.known.includes(who)) relations.known = [...relations.known, who]; }
 function agentArrives(state: GameState, to: number, task: Task, events: GameEvent[]): void {
   const colony = colonyAt(state, to), { relations } = state;
   if (colony === undefined || colony.owner === 'us') return;
@@ -401,7 +419,7 @@ function agentArrives(state: GameState, to: number, task: Task, events: GameEven
   if (caught) {
     ring(state, who, 'agentCaught', events);
     changeTrust(state, who, -CAUGHT_TRUST, events);
-  } else if (task === 'look') relations.known = [...relations.known.filter((other) => other !== who), who];
+  } else if (task === 'look') see(state, who);
   else if (task === 'frame') relations.blame = { who, on: scapegoat(state, who), until: null };
   else for (const b of colony.buildings) if (b.kind === 'turret') b.restUntil = state.tick + SLEEP_DAYS * DAY;
   events.push({ type: 'agentDone', who, task, caught });
@@ -429,8 +447,8 @@ function sendHelp(state: GameState, colony: Colony, events: GameEvent[]): void {
   const who = RIVALS.find((each) => state.relations.trust[each] === MOST_TRUST && !isBroken(state, each) && !colony.ships.some((ship) => ship.side === each));
   if (who === undefined) return;
   state.relations.helper = who;
-  // Over our rock they are ours, and Board draws them as theirs.
-  for (const x of [330, 400]) colony.ships.push(newShip(state, 'us', 'raider', { x, y: 200, heading: Math.PI }));
+  // Over our rock they are ours, and are drawn as theirs.
+  for (const x of [330, 400]) colony.ships.push((isWar(state) ? newWarship : newShip)(state, 'us', 'raider', { x, y: 200, heading: Math.PI }));
   speak(state, who, 'help');
   events.push({ type: 'help', who });
 }
@@ -493,6 +511,8 @@ function apply(state: GameState, command: Parameters<System['apply']>[1], events
 function step(state: GameState, events: GameEvent[]): void {
   const { relations } = state;
   for (const event of [...events]) {
+    // The Annex runs on a timetable of its own, and nobody over there minds what happens to it.
+    if ('rock' in event && event.rock === state.barrage.annex) continue;
     if (event.type === 'fallen' && event.owner !== 'us' && !relations.broken.includes(event.owner)) {
       relations.broken.push(event.owner);
       relations.calls = relations.calls.filter(({ who }) => who !== event.owner);
@@ -504,8 +524,10 @@ function step(state: GameState, events: GameEvent[]): void {
       if (owner !== undefined && owner !== 'us') suffer(state, owner, event.type === 'destroyed', events);
     } else if (event.type === 'raid') {
       const colony = colonyAt(state, event.rock);
-      if (colony !== undefined && contractOf(state).views.includes('comms')) landed(state, colony);
-      if (colony?.owner === 'us' && colony.ships.some((ship) => isEnemy(colony, ship)) && contractOf(state).views.includes('comms')) sendHelp(state, colony, events);
+      if (colony === undefined || !contractOf(state).views.includes('comms')) continue;
+      if (colony.owner !== 'us') { see(state, colony.owner); continue; }
+      landed(state, colony);
+      if (colony.ships.some((ship) => isEnemy(colony, ship))) sendHelp(state, colony, events);
     } else if (event.type === 'arrived' && event.journey.kind === 'agent' && event.journey.side === 'us') agentArrives(state, event.journey.to, event.journey.load.task, events);
   }
   runDeals(state, events);

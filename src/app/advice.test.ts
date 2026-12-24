@@ -56,3 +56,19 @@ describe('the raid watch', () => {
     expect(raidWatch(newGame('1', 4))).toBeNull();
   });
 });
+
+describe('the threats of the war', () => {
+  it('counts down to the gunship, warns of it once it is on the map, and says when it is here', () => {
+    const state = newGame('5a', 4), seen = new Set<string>();
+    while (!state.rocks[0].ships.some(({ hull }) => hull === 'contempt')) { seen.add(`${raidWatch(state)?.text.replace(/\d+/, 'n') ?? ''} ${String(raidWatch(state)?.near)}`); step(state); }
+    expect([...seen].filter((text) => text.includes('days'))).toEqual(['Gunship in n days false', 'Gunship in n days true']);
+    expect(raidWatch(state)).toEqual({ text: 'Gunship here', near: true });
+  });
+  it('gives the full warning of missiles, and says that the rings show where they land', () => {
+    const state = newGame('5b', 4);
+    expect(raidWatch(state)).toMatchObject({ near: false });
+    while (state.barrage.sent === 0) step(state);
+    expect(raidWatch(state)).toEqual({ text: `Missiles in ${Math.ceil(state.rules.raidWarningDays)} days`, near: true });
+    expect(advice(state, state.rocks[0])).toContain('where the rings are');
+  });
+});

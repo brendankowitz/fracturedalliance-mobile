@@ -32,7 +32,12 @@ export const beltTells: Tells = {
     'given up': ({ rock }, state) => `${nameOf(state, rock)} is lost. Whoever is left is coming home.`,
     robbed: () => 'Raiders have emptied a freighter. The crew are fine, and cross.',
     ambush: () => 'Raiders are after a freighter. Hold it in Scan until they give up.',
-    setOff: ({ journey: { kind, side, to } }, state) => (kind === 'raid' && side !== 'us' && colonyAt(state, to)?.owner === 'us' ? `Raiders are on their way to ${nameOf(state, to)}!${to !== 0 && standsAlone(colonyAt(state, to) ?? state.rocks[0]) ? ' Build something on it, or it stands alone.' : ''}` : null),
+    setOff({ journey }, state) {
+      const { kind, side, to } = journey, there = colonyAt(state, to);
+      if (kind !== 'raid' || side === 'us' || there?.owner !== 'us') return null;
+      if (journey.load.contempt === true) return `The gunship is on its way to ${nameOf(state, to)}!`;
+      return `Raiders are on their way to ${nameOf(state, to)}!${to !== 0 && standsAlone(there) ? ' Build something on it, or it stands alone.' : ''}`;
+    },
   },
   cues: {
     lit: { name: 'gate' }, salvage: { name: 'sell' }, settled: { name: 'built', pitch: -3 }, lent: { name: 'built', pitch: -3 }, swept: { name: 'boom', pitch: 5 }, mined: { name: 'boom', pitch: 1 }, toll: { name: 'sell', pitch: -6 }, claimed: { name: 'call', pitch: -4 }, late: { name: 'refuse' },

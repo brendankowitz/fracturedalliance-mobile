@@ -64,6 +64,16 @@ export const STANDARD = {
   shipSpeed: 1,
   /** How much they can take, as a share of the usual. */
   shipHull: 1,
+  /** How often racks fire in one battle. */
+  rackVolleys: 1,
+
+  // Silos
+  /** How many warheads each holds. */
+  siloHolds: 6,
+  /** Scatter missiles come down on twice as many places. */
+  scatterSplits: false,
+  /** Whether we may throw burners. */
+  burners: true,
 
   // What rivals think of us when a charter starts
   trustKryll: 1,
@@ -77,10 +87,6 @@ export const STANDARD = {
   deadline: 1,
 
   // Nothing reads these yet. Each is for the system that will need it.
-  rackVolleys: 1,
-  siloHolds: 6,
-  scatterSplits: false,
-  burners: true,
   engineSpeed: 1,
   /** One free engine, which burns no ember. */
   freeEngine: false,

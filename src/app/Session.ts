@@ -5,7 +5,7 @@ import { colonyAt, type Colony, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import type { Command, GameEvent } from '@game/systems';
 import type { Looks } from '@render/Stage';
-import { greeted, isUseless, NO_CHARTER, nextCall, type Call, type Charter, type Reply } from './story';
+import { greeted, NO_CHARTER, nextCall, useless, type Call, type Charter, type Reply } from './story';
 import { TELLS } from './tells';
 import type { ViewId } from './views/view';
 
@@ -23,7 +23,7 @@ export class Session {
   /** The rock on the screen. Anvil is 0. */
   rock = 0;
   /** What the player is holding over each scene. */
-  readonly looks: Looks = { board: { kind: null, cell: null }, map: { rock: null, from: null, pull: null }, barrage: null, burn: null };
+  readonly looks: Looks = { board: { kind: null, cell: null }, map: { rock: null, from: null, pull: null }, barrage: { from: null, to: null, kept: [] }, burn: null };
   call: Call | null = null;
   note = '';
   version = 0;
@@ -92,10 +92,9 @@ export class Session {
   take(call: Call): void { this.call = greeted(this.state, this.heard, call); this.changed(); }
   /** Closes it unanswered. It goes on waiting. */
   putOff(): void { if (this.call?.waits !== true) return; this.call = null; this.#ring(); this.changed(); }
-  /** Whether it can be paid for, and brings what it says: rocks cannot light up when none are dark. */
+  /** Whether it can be paid for, and brings what it says. */
   canGive(reply: Reply): boolean {
-    if (isUseless(this.state, reply)) return false;
-    return (reply.cost ?? []).every((effect) => affords(this.state, colonyAt(this.state, this.call?.rock ?? 0) ?? this.state.rocks[0], effect));
+    return useless(this.state, reply) === null && (reply.cost ?? []).every((effect) => affords(this.state, colonyAt(this.state, this.call?.rock ?? 0) ?? this.state.rocks[0], effect));
   }
   answer(reply = this.call?.replies[0]): void {
     if (this.call === null || reply === undefined || !this.canGive(reply)) return;
@@ -124,8 +123,12 @@ export class Session {
     if (view === 'trade' || view === 'comms') this.rock = 0;
     this.#putDown();
   }
+  /** Opens the map, where the next line between two rocks of ours is for the fleet. */
+  openForFleet(): void { this.open('scan'); this.looks.map = { ...this.looks.map, fleet: true }; }
   /** Goes to look at a rock that somebody lives on. */
   visit(rock: number): void { this.rock = rock; this.view = 'rock'; this.#putDown(); }
+  /** Puts another rock on the screen, under the panel that is up. */
+  turnTo(rock: number): void { if (this.rock !== rock) { this.rock = rock; this.changed(); } }
   #putDown(): void { this.looks.board = { kind: null, cell: null }; this.looks.map = { rock: null, from: null, pull: null }; this.changed(); }
   setMenu(open: boolean): void { this.menu = open; this.changed(); }
 }

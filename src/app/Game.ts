@@ -238,6 +238,7 @@ export class Game {
     const { session } = this;
     if (session !== null) {
       session.advance(seconds);
+      stage.warm(session.state);
       const { scene } = VIEWS[session.view];
       if (stage.shown !== scene) stage.show(scene);
       // The picture may have moved under a finger that keeps still.

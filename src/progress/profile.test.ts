@@ -82,7 +82,7 @@ describe('a profile', () => {
   it('fills in any one field that a run was saved without, at every level', () => {
     const run = raided(), [anvil] = run.rocks, profile = { ...newProfile(5), contract: '2' as const, run };
     expect([anvil.ships.length, anvil.shots.length].every((n) => n > 0)).toBe(true);
-    anvil.missiles.push({ id: run.nextId, side: 'kryll', warhead: 'blast', target: 3, x: 0, y: 0, heading: 1, high: 300, hp: 3 });
+    anvil.missiles.push({ id: run.nextId, side: 'kryll', warhead: 'blast', target: 3, x: 0, y: 0, heading: 1, high: 300, hp: 3, salvo: 0, start: { x: 0, y: 0 }, bend: 0, age: 0, life: 1e6 });
     run.nextId += 1;
     // Without these there is no telling which thing it was, or where.
     const itself = ['id', 'kind', 'cell', 'side', 'target', 'x', 'y', 'from', 'to', 'rock', 'owner', 'buildings', 'site'];
@@ -164,11 +164,13 @@ it('flies Anvil to every new place, and leaves it there after a loss', () => {
   expect(afterLoss(there).flown).toBe(true);
   expect(newCharter(there, 7).flown).toBe(false);
   // Where the charts end, the same rock is played again, and it is there already.
-  expect(afterWin({ ...there, contract: '4', path: ['1', '2', '3a'] }, '4', 80)).toMatchObject({ contract: '4', flown: true });
+  for (const last of ['5a', '5b'] as const) expect(afterWin({ ...there, contract: last, path: ['1', '2', '3a', '4'] }, last, 80)).toMatchObject({ contract: last, flown: true, plates: [5] });
   // Won when the charts still ended there: the next place is new. One that was already flown to is not.
   expect(parseProfile(JSON.stringify({ ...there, contract: '3a', path: ['1', '2', '3a'] }))).toMatchObject({ contract: '4', flown: false });
   const choosing = parseProfile(JSON.stringify({ ...there, contract: '2', path: ['1', '2'] }));
   expect(choosing === null ? null : choose(choosing, '3b')).toMatchObject({ contract: '3b', flown: false });
+  const war = parseProfile(JSON.stringify({ ...there, contract: '4', path: ['1', '2', '3b', '4'] }));
+  expect(war === null ? null : [choicesOf(war), choose(war, '5b')]).toMatchObject([['5a', '5b'], { contract: '5b', flown: false }]);
   expect(parseProfile(JSON.stringify({ ...there, contract: '2', path: ['1'] }))).toMatchObject({ contract: '2', flown: true });
 });
 

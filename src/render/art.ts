@@ -57,17 +57,23 @@ export interface Art {
   readonly later: (name: string) => Promise<Texture>;
   readonly boom: readonly Texture[];
   readonly flame: readonly Texture[];
+  /** The frames of any other row of pictures, fetched like a turning sheet. */
+  readonly strip: (name: string, frames: number) => readonly Texture[];
   /** A soft round light, for tinting. */
   readonly glow: Texture;
+  /** A thin ring, and a skin of light that is brightest at its edge. */
+  readonly ring: Texture;
+  readonly bubble: Texture;
 }
 
-function softLight(): Texture {
+type Stops = readonly (readonly [number, number])[];
+function light(stops: Stops): Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const pen = canvas.getContext('2d');
   if (pen !== null) {
     const fade = pen.createRadialGradient(64, 64, 0, 64, 64, 64);
-    fade.addColorStop(0, 'rgba(255,255,255,1)'); fade.addColorStop(0.35, 'rgba(255,255,255,.42)'); fade.addColorStop(1, 'rgba(255,255,255,0)');
+    for (const [at, alpha] of stops) fade.addColorStop(at, `rgba(255,255,255,${alpha})`);
     pen.fillStyle = fade;
     pen.fillRect(0, 0, 128, 128);
   }
@@ -91,6 +97,15 @@ async function load(progress?: (done: number) => void): Promise<Art> {
   const still = (name: string): Texture => Assets.get<Texture>(name);
   const later = (name: string): Promise<Texture> => Assets.load<Texture>({ alias: name, src: urlOf(name) });
   const sheets = new Map<Turning, Texture[]>(AT_ONCE.map((name) => [name, slice(still(`turn-${name}`), COLUMNS, ROWS)]));
+  const strips = new Map<string, Texture[]>();
+  const strip = (name: string, frames: number): readonly Texture[] => {
+    const known = strips.get(name);
+    if (known !== undefined) return known;
+    const cut: Texture[] = [];
+    strips.set(name, cut);
+    later(name).then((row) => { cut.push(...slice(row, frames, 1)); }, () => { strips.delete(name); });
+    return cut;
+  };
   const asked = new Set<Turning>(AT_ONCE);
   const turning = (name: Turning): readonly Texture[] => {
     // Always the same list, so that a ship already flying appears too once the picture is here.
@@ -103,6 +118,8 @@ async function load(progress?: (done: number) => void): Promise<Art> {
     return frames;
   };
   return {
-    still, later, turning, glow: softLight(), boom: slice(still('boom'), 12, 1), flame: slice(still('flame'), 8, 1),
+    still, later, turning, strip,
+    glow: light([[0, 1], [0.35, 0.42], [1, 0]]), ring: light([[0, 0], [0.72, 0], [0.88, 1], [1, 0]]), bubble: light([[0, 0.05], [0.6, 0.12], [0.9, 0.75], [0.96, 0.9], [1, 0]]),
+    boom: slice(still('boom'), 12, 1), flame: slice(still('flame'), 8, 1),
   };
 }
