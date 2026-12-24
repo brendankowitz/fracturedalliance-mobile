@@ -19,9 +19,9 @@ const PAIRS: readonly (readonly [string, Partial<Setup>])[] = [
   ['nobody at a festival', { condition: 'festival' }], ['the racer in deep frost', { captain: 'racer', condition: 'frost' }], ['the smuggler in the dust', { captain: 'smuggler', condition: 'dust' }],
   ['the cartographer under a quiet sky', { captain: 'cartographer' }],
 ];
-it('being well insured is no trap beside any captain or sky', () => {
-  const eight = [1, 2, 3, 4, 5, 6, 7, 8], won = (setup: Partial<Setup>): number =>
-    eight.filter((seed) => play(newGame('2', seed, { ...PLAIN, ...setup }), GUARDED, 0.5, true, Infinity, true).state.result === 'won').length;
+it('being well insured is no trap beside any captain or sky, and a great help to somebody without turrets', () => {
+  const eight = [1, 2, 3, 4, 5, 6, 7, 8], won = (setup: Partial<Setup>, list = GUARDED): number =>
+    eight.filter((seed) => play(newGame('2', seed, { ...PLAIN, ...setup }), list, 0.5, true, Infinity, true).state.result === 'won').length;
   let without = 0, insured = 0;
   for (const [name, setup] of PAIRS) {
     const plain = won(setup), covered = won({ ...setup, blueprints: ['insured'] });
@@ -29,7 +29,8 @@ it('being well insured is no trap beside any captain or sky', () => {
     insured += covered;
     expect(covered, name).toBeGreaterThanOrEqual(plain - 2);
   }
-  expect(insured).toBeGreaterThan(0.8 * without);
+  expect(insured).toBeGreaterThanOrEqual(0.95 * without);
+  expect(won({ blueprints: ['insured'] }, BALANCED)).toBeGreaterThan(2 * won({}, BALANCED));
 }, 120_000);
 
 describe('no captain, blueprint or sky makes a contract hopeless', () => {
