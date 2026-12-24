@@ -76,5 +76,7 @@ it('lets go of the pictures of the show before it flies', async () => {
   await vi.waitFor(() => { expect(game.screen).toBe('title'); }, 10_000);
   stage.did = [];
   game.play();
+  expect(game.screen).toBe('captain');
+  game.startCharter('union', false);
   expect(stage.did).toEqual(['hold 0', 'flight']);
 });
