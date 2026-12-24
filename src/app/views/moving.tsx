@@ -1,9 +1,8 @@
 /** What the engines can do from the map: fly Anvil somewhere else, or into somebody. */
 import type { ReactElement } from 'react';
-import { beltRock, daysTo, SETTLERS } from '@game/belt';
-import type { Point } from '@game/board';
+import { beltRock, daysTo, drifted, SETTLERS } from '@game/belt';
+import { distance, type Point } from '@game/board';
 import { DAY } from '@game/content';
-import { distance } from '@game/board';
 import { burnsADay, enginesOn, flightLeft, flightPlan, type FlightPlan } from '@game/move';
 import { forecast, runLacks } from '@game/ram';
 import { colonyAt, type GameState } from '@game/state';
@@ -24,9 +23,9 @@ export const MoveButton = ({ session, beside, name }: { readonly session: Sessio
   <button type="button" className="go dim" data-testid="move" onClick={() => { planMove(session, { x: 0, y: 0 }, beside); }}>{name}</button>;
 
 /** The two rocks that would be nearest, with the days that people and freight take to each, then and now. */
-function reach(state: GameState, { ends }: FlightPlan, beside: number | null): string {
+function reach(state: GameState, { ends, flown }: FlightPlan, beside: number | null): string {
   const inDays = (steps: number): number => Math.max(1, Math.ceil(steps / SETTLERS.speed));
-  const near = state.belt.map.filter(({ id, seen }) => id !== 0 && seen).map((rock) => ({ rock, then: inDays(distance(rock, ends)), now: inDays(daysTo(state, 0, rock.id, 1)) }))
+  const near = state.belt.map.filter(({ id, seen }) => id !== 0 && seen).map((rock) => ({ rock, then: inDays(distance(drifted(state, rock, flown), ends)), now: inDays(daysTo(state, 0, rock.id, 1)) }))
     .sort((a, b) => Number(b.rock.id === beside) - Number(a.rock.id === beside) || a.then - b.then).slice(0, 2);
   return `From there: ${near.map(({ rock, then, now }) => `${rock.name} ${days(then * DAY)}${then === now ? '' : `, not ${now}`}`).join('; ')}.`;
 }

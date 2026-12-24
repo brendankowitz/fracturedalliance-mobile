@@ -104,6 +104,8 @@ export const SETTLERS = { speed: 8, people: 4, kit: 400, stay: 2 } as const;
 export const TOLL = 15;
 /** How many times that when he does not trust us at all. He never shuts the way, or the rock behind it could not be reached. */
 const GRUDGE = 3;
+/** How close to the edge of the map Anvil may lie. */
+const EDGE = 7;
 /** How close to the middle of a minefield is too close. */
 const MINEFIELD = 7;
 
@@ -330,17 +332,23 @@ function leave(state: GameState, events: GameEvent[]): void {
   }
 }
 
-/** On a slow orbit every rock goes round the middle, and the inner ones overtake the outer ones. */
-function drift({ belt: { shape: kind, map }, burn: { flight } }: GameState): void {
-  if (kind !== 'orbit') return;
-  const outer = ORBITS[2].across;
-  for (const rock of map) {
-    // Whoever burns engines goes their own way.
-    if (rock.id === 0 && flight !== null) continue;
-    const x = rock.x - 50, y = (rock.y - 66) / TALL, turn = (0.016 * outer) / Math.max(1, distance({ x, y }, { x: 0, y: 0 })) / DAY, c = cos(turn), s = sin(turn);
-    rock.x = 50 + x * c - y * s;
-    rock.y = 66 + (x * s + y * c) * TALL;
-  }
+/** How far out a place is on a slow orbit, as the map is wide. */
+const outOf = ({ x, y }: Point): number => distance({ x: x - 50, y: (y - 66) / TALL }, { x: 0, y: 0 });
+/** Where something that lies still will be in so many ticks. On a slow orbit everything goes round the middle, and the inner rocks overtake the outer ones. */
+export function drifted({ belt: { shape: kind } }: GameState, place: Point, ticks = 1): Point {
+  if (kind !== 'orbit') return place;
+  const x = place.x - 50, y = (place.y - 66) / TALL, turn = (((0.016 * ORBITS[2].across) / Math.max(1, outOf(place))) / DAY) * ticks, c = cos(turn), s = sin(turn);
+  return { x: 50 + x * c - y * s, y: 66 + (x * s + y * c) * TALL };
+}
+/** The nearest place to this one where Anvil can lie for good. On a slow orbit it must not be carried off the map later. */
+export function inside({ belt: { shape: kind } }: GameState, { x, y }: Point): Point {
+  const out = outOf({ x, y }), p = out <= ORBITS[2].across ? 1 : ORBITS[2].across / out;
+  return kind === 'orbit' ? { x: 50 + (x - 50) * p, y: 66 + (y - 66) * p } : { x: Math.max(EDGE, Math.min(100 - EDGE, x)), y: Math.max(EDGE, Math.min(140 - EDGE, y)) };
+}
+function drift(state: GameState): void {
+  if (state.belt.shape !== 'orbit') return;
+  // Whoever burns engines goes their own way.
+  for (const rock of state.belt.map) if (rock.id !== 0 || state.burn.flight === null) Object.assign(rock, drifted(state, rock));
 }
 
 /** Takes the missing ore out of Anvil, and leaves something plainer there. */

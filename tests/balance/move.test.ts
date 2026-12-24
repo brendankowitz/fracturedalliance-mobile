@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { distance, ENGINE_CELLS, type Point } from '@game/board';
-import { beltRock, daysTo, TOLL, tollFor } from '@game/belt';
-import { BUILD_TICKS, DAY, type Kind } from '@game/content';
+import { beltRock, daysTo, drifted, TOLL, tollFor } from '@game/belt';
+import { BUILD_TICKS, DAY, HAULER, type Kind } from '@game/content';
 import { flightPlan, missesUs, MISSES } from '@game/move';
 import { newGame } from '@game/newGame';
 import { planRaid } from '@game/raid';
@@ -121,6 +121,74 @@ describe('a raid on a rock that moves', () => {
     run(state, 30, ({ type }) => type === 'arrived there');
     planRaid(state, { who: 'grund', rock: 0, ships: 1 }, []);
     expect(run(state, 6).some(({ type }) => type === 'raid')).toBe(true);
+  });
+});
+
+describe('what the card promises', () => {
+  const seeds = Array.from({ length: 120 }, (_, n) => n);
+  /** Some flight, that begins at some tick of some day, with some ember and perhaps with a raid on its way. */
+  const some = (seed: number): { state: GameState; to: Point; beside: number | null } => {
+    const state = engined(1 + (seed % 3), 2 + ((seed * 7) % 40), seed), rocks = state.belt.map.filter(({ id }) => id !== 0), rock = rocks[(seed * 5) % rocks.length];
+    // Nobody settles, shoots or digs meanwhile, so that only the flight counts.
+    state.belt.seeker = null;
+    state.belt.mines = [];
+    for (let n = 0; n < (seed * 97) % (9 * DAY); n += 1) step(state);
+    if (seed % 2 === 0) { planRaid(state, { who: 'grund', rock: 0, ships: 2 }, []); for (let n = 0; n <= seed; n += 1) step(state); }
+    return { state, to: { x: 10 + ((seed * 31) % 80), y: 10 + ((seed * 53) % 120) }, beside: seed % 5 === 0 ? null : rock?.id ?? 1 };
+  };
+  it('is what happens, to the day, the crate and the raid, on every kind of belt', () => {
+    const shapes = new Set<string | null>();
+    let short = 0, missed = 0, found = 0;
+    for (const seed of seeds) {
+      const { state, to, beside } = some(seed), plan = flightPlan(state, to, beside), before = state.rocks[0].stores.ember, start = state.tick;
+      if (plan.trouble !== null) continue;
+      apply(state, { type: 'fly', ...to, beside });
+      const events: GameEvent[] = [];
+      let over = 0, raided: boolean | null = null, haulers = 0;
+      for (let n = 0; n < 60 * DAY && (over === 0 || (plan.found !== null && raided === null)); n += 1) {
+        for (const event of step(state)) {
+          events.push(event);
+          if (event.type === 'arrived there' || event.type === 'ranDry') over = state.tick - start;
+          if (event.type === 'missedUs') raided = false;
+          // They have found us, and that is all that is asked here.
+          if (event.type === 'raid') { raided = true; state.rocks[0].ships = []; }
+        }
+        if (over === 0 && (state.tick - (HAULER.first - 1) * DAY) % (state.rules.haulerEvery * DAY) === 0) haulers += 1;
+        if (over === state.tick - start) {
+          expect(distance(anvilOf(state), plan.ends), `seed ${seed}`).toBeLessThan(1e-3);
+          if (plan.lasts === plan.days && beside !== null) expect(Math.abs(distance(anvilOf(state), beltRock(state, beside) ?? to) - 18), `seed ${seed}`).toBeLessThan(0.4);
+        }
+      }
+      expect(over, `seed ${seed}`).toBe(plan.flown);
+      expect(Math.ceil(over / DAY), `seed ${seed}`).toBe(Math.min(plan.days, plan.lasts));
+      expect(events.some(({ type }) => type === 'ranDry'), `seed ${seed}`).toBe(plan.lasts < plan.days);
+      expect(before - state.rocks[0].stores.ember, `seed ${seed}`).toBe((plan.ember / plan.days) * plan.lasts);
+      expect(raided, `seed ${seed}`).toBe(plan.found);
+      expect(plan.noHauler, `seed ${seed}`).toBe(haulers > 0);
+      shapes.add(state.belt.shape);
+      short += Number(plan.lasts < plan.days); missed += Number(raided === false); found += Number(raided === true);
+    }
+    expect(shapes.size).toBeGreaterThan(3);
+    expect(shapes).toContain('orbit');
+    expect(Math.min(short, missed, found)).toBeGreaterThan(2);
+  });
+  it('holds when a flight takes whole days to the tick', () => {
+    const state = engined(1, 5), { x, y } = anvilOf(state), at = { x, y: y - 8 };
+    state.belt.map = state.belt.map.filter(({ id }) => id === 0);
+    expect(flightPlan(state, at, null)).toMatchObject({ days: 2, ember: 2 });
+    apply(state, { type: 'fly', ...at, beside: null });
+    run(state, 9, ({ type }) => type === 'arrived there');
+    expect(state.rocks[0].stores.ember).toBe(3);
+  });
+  it('lays Anvil where a slow orbit never carries it off the map', () => {
+    for (const seed of seeds) {
+      const state = engined(3, 90, seed);
+      if (state.belt.shape !== 'orbit') continue;
+      for (const to of [{ x: 8, y: 8 }, { x: 92, y: 130 }, { x: 92, y: 9 }]) {
+        const { at } = flightPlan(state, to, null);
+        for (let day = 0; day < 700; day += 5) { const { x, y } = drifted(state, at, day * DAY); expect(Math.min(x, 100 - x, y, 140 - y)).toBeGreaterThan(6.9); }
+      }
+    }
   });
 });
 

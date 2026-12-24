@@ -29,13 +29,18 @@ export function haulerVisit(state: GameState): number | null {
   const every = state.rules.haulerEvery * DAY, t = state.tick - (HAULER.first - 1) * DAY;
   return t >= 0 && t % every < state.rules.haulerStays * DAY ? Math.floor(t / every) : null;
 }
+/** How many visits come to nothing if we are under way from the next tick to this one. */
+export function visitsUntil(state: GameState, tick: number): number {
+  const begun = (at: number): number => Math.floor((at - (HAULER.first - 1) * DAY) / (state.rules.haulerEvery * DAY));
+  return Math.max(-1, begun(tick)) - Math.max(-1, begun(state.tick));
+}
 export function hauler(state: GameState): HaulerClock {
   const every = state.rules.haulerEvery * DAY, stays = state.rules.haulerStays * DAY, t = state.tick - (HAULER.first - 1) * DAY, k = t < 0 ? t : t % every, visit = haulerVisit(state);
   const { flight, skipped } = state.burn;
   if (visit !== null && flight === null && skipped !== visit) return { docked: true, ticks: k, sinceLeft: Infinity };
   // It cannot land on a rock that is under way, and tries again at its next time.
   let next = t < 0 ? -t : every - k;
-  for (const left = flightLeft(state); next < left;) next += every;
+  for (const left = flightLeft(state); next <= left;) next += every;
   return { docked: false, ticks: next, sinceLeft: k < stays || (skipped !== null && skipped === Math.floor(t / every)) ? Infinity : k - stays };
 }
 /** Whether crates can be loaded from this rock now. */
