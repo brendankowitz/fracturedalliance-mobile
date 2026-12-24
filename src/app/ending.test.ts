@@ -64,3 +64,21 @@ it('plays the colony behind the title at one pace, whatever the screen refreshes
   expect(ticks() - from).toBeGreaterThan(55);
   expect(ticks() - from).toBeLessThan(65);
 });
+
+it('shows the last explosion of a belt that is played after a ram', async () => {
+  const game = await started({ ...newProfile(3), ending: 'ram' });
+  game.startBelt();
+  const { session } = game;
+  if (session === null) throw new Error('The belt did not start');
+  const { state } = session;
+  session.call = null;
+  const [anvil] = state.rocks;
+  anvil.buildings = anvil.buildings.filter(({ kind }) => kind !== 'command');
+  session.setSpeed(1);
+  slow.frame(0.1);
+  expect(state.result).toBe('lost');
+  slow.frame(1);
+  expect(game.screen).toBe('play');
+  slow.frame(1);
+  expect(game.screen).toBe('beltOver');
+});

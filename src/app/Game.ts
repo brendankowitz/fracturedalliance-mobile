@@ -262,8 +262,8 @@ export class Game {
     session.listen((events) => {
       this.#stage?.scene?.events(session.state, session.rock, events);
       this.#sound.play(cuesFor(events));
-      // What was won or lost is kept at once. Only the next screen waits for the last explosion.
-      if (events.some((e) => e.type === 'won' || e.type === 'lost')) { this.#settle(session.state); if (this.session === session) this.#ending = this.profile.ending === 'ram' ? 0.01 : ENDING_SECONDS; }
+      // What was won or lost is kept at once. Only the next screen waits for the last explosion, which a rammed courthouse has had by then.
+      if (events.some((e) => e.type === 'won' || e.type === 'lost')) { this.#settle(session.state); if (this.session === session) this.#ending = session.state.mode === 'contract' && this.profile.ending === 'ram' ? 0.01 : ENDING_SECONDS; }
       else if (events.some((e) => e.type === 'day')) this.#save();
     });
     this.#save();
