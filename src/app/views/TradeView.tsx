@@ -1,45 +1,14 @@
 /** Selling to the hauler, and what can be bought from it. */
-import { useEffect, useRef, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { stored, storeSize } from '@game/colony';
-import { DAY, LOAN, ORE, ORES, TANK, type Ore } from '@game/content';
+import { DAY, LOAN, ORE, ORES, TANK } from '@game/content';
 import { canBorrow, canLoad, hauler, priceOf } from '@game/trade';
 import { seamArt, urlOf } from '@render/pictures';
+import { Load } from '../components/Load';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
 import { tapRock } from './RockView';
 import type { View } from './view';
-
-const EVERY_MS = 85;
-
-/** Loads one crate at once, then more for as long as it is held, at the same rate however slow the phone is. */
-function Load({ session, ore, able }: { readonly session: Session; readonly ore: Ore; readonly able: boolean }): ReactElement {
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const stop = (): void => { if (timer.current !== null) clearInterval(timer.current); timer.current = null; };
-  useEffect(() => stop, []);
-  const load = (crates: number): void => { if (!session.send({ type: 'load', rock: session.rock, ore, crates })) stop(); };
-  const hold = (): void => {
-    stop();
-    const start = performance.now();
-    let loaded = 1;
-    timer.current = setInterval(() => {
-      const due = 1 + Math.floor((performance.now() - start) / EVERY_MS), crates = due - loaded;
-      loaded = due;
-      if (crates > 0) load(crates);
-    }, EVERY_MS);
-    load(1);
-  };
-  return (
-    <button type="button" className="go load" disabled={!able} aria-label={`Load ${ORE[ore].name}`}
-      onPointerDown={(e) => {
-        // A touch belongs to the button it began on, so it would never be seen to leave.
-        if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-        hold();
-      }}
-      onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={(e) => { e.preventDefault(); }}
-      // From a keyboard there is no pointer to hold.
-      onClick={(e) => { if (e.detail === 0) load(1); }}>Load</button>
-  );
-}
 
 function Trend({ history }: { readonly history: readonly number[] }): ReactElement {
   const points = history.map((v, n) => `${(n / Math.max(1, history.length - 1)) * 60},${22 - ((v - 0.4) / 1.3) * 20}`).join(' ');
@@ -69,7 +38,7 @@ function TradePanel({ session }: { readonly session: Session }): ReactElement {
           <div className="words"><b>{ORE[ore].name}</b><span className={state.prices[ore].level >= 1 ? 'green' : 'red'}>{priceOf(state, ore).toFixed(1)} each</span></div>
           <Trend history={state.prices[ore].history} />
           <b className="count" data-testid={`stock-${ore}`}>{colony.stores[ore]}</b>
-          <Load session={session} ore={ore} able={here && colony.stores[ore] > 0} />
+          <Load label={`Load ${ORE[ore].name}`} able={here && colony.stores[ore] > 0} load={(crates) => session.send({ type: 'load', rock, ore, crates })} />
         </div>
       ))}
       {owed > 0 && <p className="amber">The next {owed} crates repay Marlow. They still count.</p>}

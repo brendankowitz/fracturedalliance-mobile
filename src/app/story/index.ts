@@ -4,7 +4,8 @@ import type { GameState } from '@game/state';
 import { CONTRACT_STORY } from '../../story/contracts';
 import { EVIDENCE, PLATES, WHOLE_NIGHT, type Plate } from '../../story/plates';
 import type { Speaker, TruthId } from '../../story/types';
-import { toCall, type Call, type ContractCalls } from './call';
+import { toCall, type Call, type Charter, type ContractCalls } from './call';
+import { clueCall } from './clues';
 import { contract1 } from './contract-1';
 import { contract2 } from './contract-2';
 import { contract3a } from './contract-3a';
@@ -15,9 +16,8 @@ import { contract5b } from './contract-5b';
 import { contract6 } from './contract-6';
 import { contract7 } from './contract-7';
 import { findCall } from './finds';
-import { peopleCall } from './people';
 
-export type { Call, Reply } from './call';
+export { NO_CHARTER, type Call, type Charter, type Reply } from './call';
 
 export const SPEAKERS: Readonly<Record<Speaker, { readonly name: string; readonly from: string; readonly art: string | null }>> = {
   marlow: { name: 'Marlow', from: 'Helion head office', art: null },
@@ -32,14 +32,18 @@ export const CONTRACT_CALLS: Readonly<Record<ContractId, ContractCalls>> = {
   '1': contract1, '2': contract2, '3a': contract3a, '3b': contract3b, '4': contract4, '5a': contract5a, '5b': contract5b, '6': contract6, '7': contract7,
 };
 
-function contractCall(state: GameState, heard: readonly string[]): Call | null {
+function contractCall(state: GameState, heard: readonly string[], charter: Charter): Call | null {
   if (state.mode === 'quick') return null;
   const { opening, mid } = CONTRACT_STORY[state.contract], { when, deeds } = CONTRACT_CALLS[state.contract];
-  const due = [...opening, ...mid].find(({ id }) => !heard.includes(id) && when[id]?.(state) === true);
+  const due = [...opening, ...mid].find(({ id }) => !heard.includes(id) && when[id]?.(state, charter) === true);
   return due === undefined ? null : toCall(due, deeds);
 }
-/** The contract's own calls come first. The others wait, and so must leave the state as they are answered. */
-export const nextCall = (state: GameState, heard: readonly string[]): Call | null => contractCall(state, heard) ?? peopleCall(state) ?? findCall(state);
+/**
+ * What rings by itself. The contract's own calls come first, then what gives the truth away. Finds wait, and so must
+ * leave the state as they are answered. Calls from rivals do not ring: they wait under Comms.
+ */
+export const nextCall = (state: GameState, heard: readonly string[], charter: Charter): Call | null =>
+  contractCall(state, heard, charter) ?? clueCall(state, heard, charter) ?? findCall(state);
 
 export function plateOf(contract: ContractId, truth: TruthId): Plate {
   const { plate } = CONTRACTS[contract];

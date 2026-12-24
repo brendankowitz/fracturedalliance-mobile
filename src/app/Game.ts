@@ -146,7 +146,7 @@ export class Game {
   landed(): void { this.profile = { ...this.profile, flown: true }; this.#begin(); }
 
   #begin(): void {
-    const { run } = this.profile, session = new Session(run ?? deal(this.profile), run === null ? [] : this.profile.heard, run !== null);
+    const { run } = this.profile, session = new Session(run ?? deal(this.profile), run === null ? [] : this.profile.heard, run !== null, this.profile);
     this.#demo = null;
     this.session = session;
     this.#ending = 0;

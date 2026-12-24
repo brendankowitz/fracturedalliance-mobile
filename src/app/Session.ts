@@ -5,7 +5,7 @@ import { colonyAt, type Colony, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import type { Command, GameEvent } from '@game/systems';
 import type { Looks } from '@render/Stage';
-import { nextCall, type Call, type Reply } from './story';
+import { NO_CHARTER, nextCall, type Call, type Charter, type Reply } from './story';
 import { TELLS } from './tells';
 import type { ViewId } from './views/view';
 
@@ -28,14 +28,16 @@ export class Session {
   note = '';
   version = 0;
   menu = false;
+  readonly #charter: Charter;
   #noteFor = 0;
   #owed = 0;
   #sinceDraw = 0;
   readonly #watchers = new Set<() => void>();
   readonly #listeners = new Set<Listener>();
 
-  constructor(state: GameState, heard: readonly string[], paused: boolean) {
+  constructor(state: GameState, heard: readonly string[], paused: boolean, charter: Charter = NO_CHARTER) {
     this.state = state;
+    this.#charter = charter;
     this.heard = heard;
     if (paused) this.speed = 0;
     this.#ring();
@@ -75,13 +77,18 @@ export class Session {
 
   #ring(): void {
     if (this.call !== null || this.state.result !== null) return;
-    this.call = nextCall(this.state, this.heard);
+    this.call = nextCall(this.state, this.heard, this.#charter);
     if (this.call !== null) this.changed();
   }
+  /** Opens a call that waits under Comms. */
+  take(call: Call): void { this.call = call; this.changed(); }
+  /** Closes it unanswered. It goes on waiting. */
+  putOff(): void { if (this.call?.waits !== true) return; this.call = null; this.#ring(); this.changed(); }
   canGive(reply: Reply): boolean { return (reply.cost ?? []).every((effect) => affords(this.state, this.state.rocks[0], effect)); }
   answer(reply = this.call?.replies[0]): void {
     if (this.call === null || reply === undefined || !this.canGive(reply)) return;
-    this.heard = [...this.heard, this.call.id];
+    // One that waits leaves the state when it is answered, and may come again.
+    if (this.call.waits !== true) this.heard = [...this.heard, this.call.id];
     this.call = null;
     for (const effect of reply.cost ?? []) this.send({ type: 'effect', rock: 0, effect });
     for (const command of reply.then) this.send(command);
@@ -99,5 +106,7 @@ export class Session {
 
   setSpeed(speed: Speed): void { this.speed = speed; this.changed(); }
   open(view: ViewId): void { this.view = view; this.looks.board = { kind: null, cell: null }; this.changed(); }
+  /** Puts another rock on the screen. */
+  visit(rock: number): void { this.rock = rock; this.changed(); }
   setMenu(open: boolean): void { this.menu = open; this.changed(); }
 }
