@@ -134,6 +134,11 @@ describe('a contract that a crash decides', () => {
     // Without a crash under way nothing explains it.
     state.burn.run = null;
     expect(parseProfile(JSON.stringify(profile))?.run).toBeNull();
+    // But one that is over counts, won or lost: both command centres can go in the crash that wins contract 6.
+    state.result = 'won';
+    expect(parseProfile(JSON.stringify(profile))?.path).toEqual(['3a']);
+    state.result = 'lost';
+    expect(parseProfile(JSON.stringify(profile))).toMatchObject({ path: [], licences: profile.licences - 1 });
   });
 });
 
