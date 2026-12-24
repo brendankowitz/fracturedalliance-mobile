@@ -1,15 +1,17 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
 import { newGame } from '@game/newGame';
 import { newProfile } from '@progress/profile';
 import type { EndingId } from '../../story/endings';
 import { Game } from '../Game';
 import { Session } from '../Session';
+import { CaptainScreen } from './Captains';
 import { DoorSheet } from './Door';
 import { FinaleScreen } from './Ending';
 
 vi.stubGlobal('matchMedia', () => new EventTarget());
 vi.stubGlobal('ResizeObserver', class { observe = vi.fn(); disconnect = vi.fn(); });
+afterEach(cleanup);
 
 it.each([[0, 'No engine runs, but from here we fall in by ourselves.'], [1, 'An engine gets us there sooner, but from here we would fall in without one.']])('says that the courthouse can be rammed with %i engines', (engines, said) => {
   const state = newGame('7', 3), session = new Session(state, [], false), [anvil] = state.rocks;
@@ -33,4 +35,28 @@ it('closes each ending with what the crew feels after that one', () => {
   expect(heard('ram')).toContain('the good saucepan');
   expect(heard('sell')).toContain('now that we can have anything');
   for (const ending of ['ram', 'sell'] as const) expect(heard(ending)).not.toContain('pancakes');
+});
+
+/** After a ram, with the captains to choose from. */
+function choosing(ending: EndingId): Game {
+  const game = new Game({ read: () => JSON.stringify({ ...newProfile(3), captain: 'union', contract: '7', path: ['1', '2', '3a', '4', '5a', '6', '7'], attempts: 7, ending, rock: 'Teapot' }), write: () => undefined });
+  game.offerCharter(5);
+  return game;
+}
+it('asks for the name of the next rock wherever a charter begins after a ram, and only once', () => {
+  const game = choosing('ram'), { unmount } = render(<CaptainScreen game={game} />), box = screen.getByRole<HTMLInputElement>('textbox', { name: /What is it called/ });
+  expect(box.value).toBe('Teapot');
+  fireEvent.change(box, { target: { value: 'Kettle' } });
+  // A charter that has ended is not worth a question.
+  fireEvent.click(screen.getByTestId('sign'));
+  expect(game.profile).toMatchObject({ charter: 2, ending: null, before: 'ram', rock: 'Kettle' });
+  unmount();
+  const named = choosing('ram');
+  named.callRock('Marlow');
+  render(<CaptainScreen game={named} />);
+  expect(screen.queryByRole('textbox')).toBeNull();
+});
+it('leaves the name alone after an ending that the rock came through', () => {
+  render(<CaptainScreen game={choosing('tell')} />);
+  expect(screen.queryByRole('textbox')).toBeNull();
 });

@@ -4,19 +4,21 @@ import { codeOf, seedOf } from '@game/code';
 import { canSkipAhead, captainsFor, isUntouched } from '@progress/profile';
 import { CAPTAINS, type CaptainId } from '../../story/captains';
 import type { Game } from '../Game';
+import { rockName } from '../rockName';
 import { CodeEntry } from './CodeEntry';
 import { Deck, Flaw } from './Deck';
 import { Figure } from './Figure';
+import { Naming } from './Naming';
 import { useSure } from './useSure';
 
 const ENDS = <>End the charter you are in?<small>You keep your plates, and lose the way you have come</small></>;
 
 export function CaptainScreen({ game }: { readonly game: Game }): ReactElement {
-  const three = captainsFor(game.offer), [chosen, setChosen] = useState<CaptainId | null>(null), [typing, setTyping] = useState(false), { asked, ask, forget } = useSure<'leave' | 'ahead'>();
+  const three = captainsFor(game.offer), [chosen, setChosen] = useState<CaptainId | null>(null), [typing, setTyping] = useState(false), { asked, ask, forget } = useSure<'leave' | 'ahead'>(), [name, setName] = useState(rockName.is);
   const id = chosen !== null && three.includes(chosen) ? chosen : three[0] ?? 'union', captain = CAPTAINS[id], first = isUntouched(game.profile), ahead = canSkipAhead(game.profile);
   // Only a charter that could still be won is worth a question.
-  const ends = !first && game.profile.licences > 0;
-  const go = (skip: boolean): void => { if (ends) ask(skip ? 'ahead' : 'leave', () => { game.startCharter(id, skip); }); else game.startCharter(id, skip); };
+  const ends = !first && game.profile.licences > 0 && game.profile.ending === null, unnamed = game.profile.ending === 'ram' && !game.named;
+  const sign = (skip: boolean): void => { if (unnamed) game.callRock(name); game.startCharter(id, skip); }, go = (skip: boolean): void => { if (ends) ask(skip ? 'ahead' : 'leave', () => { sign(skip); }); else sign(skip); };
   return (
     <Deck game={game} label="Choose your captain" hero={<div className="room"><div key={id} className="bust"><Figure who={id} /></div></div>}>
       {typing ? <CodeEntry read={seedOf} use={(seed) => { game.offerCharter(seed); setTyping(false); setChosen(null); }} close={() => { setTyping(false); }} /> : (
@@ -32,6 +34,7 @@ export function CaptainScreen({ game }: { readonly game: Game }): ReactElement {
               <button type="button" key={other} className={other === id ? 'on' : ''} aria-pressed={other === id} aria-label={CAPTAINS[other].name} onClick={() => { setChosen(other); forget(); }}><Figure who={other} habit={other === id} name={CAPTAINS[other].name} /></button>
             ))}
           </div>
+          {unnamed && <Naming name={name} change={setName} />}
           <button type="button" className={`go whole ${asked === 'leave' ? 'hot' : ''}`} data-testid="sign" onClick={() => { go(false); }}>
             {asked === 'leave' ? ENDS : `Sign on as ${captain.name.replace('The', 'the')}`}
           </button>

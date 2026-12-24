@@ -8,11 +8,12 @@ import { EVIDENCE, PLATES, type Plate } from '../../story/plates';
 import { TRUTHS } from '../../story/truths';
 import type { Speaker, TruthId } from '../../story/types';
 import type { Game } from '../Game';
-import { ANVIL, called, LONGEST, rockName } from '../rockName';
+import { called, rockName } from '../rockName';
 import { oddThings } from '../story/clues';
 import { SPEAKERS } from '../story';
 import { Badge, RIVAL } from './Calling';
 import { Deck, Tabs } from './Deck';
+import { Naming } from './Naming';
 import { Pages, talks } from './Pages';
 import { Portrait } from './Portrait';
 import { useSure } from './useSure';
@@ -71,13 +72,13 @@ export function NameScreen({ game }: { readonly game: Game }): ReactElement {
 export function FinaleScreen({ game }: { readonly game: Game }): ReactElement | null {
   const { ending, endings, truth } = game.profile, [closed, close] = useState(false), [name, setName] = useState(rockName.is);
   if (ending === null) return null;
-  const { after, won = CONTRACT_STORY['7'].won, lastCall, last, next, name: title } = ENDINGS[ending], known = TRUTHS.find(({ id }) => id === truth), go = (): void => { game.callRock(ending === 'ram' ? name : rockName.is); game.offerCharter(); };
+  const { after, won = CONTRACT_STORY['7'].won, lastCall, last, next, name: title } = ENDINGS[ending], known = TRUTHS.find(({ id }) => id === truth), go = (): void => { if (ending === 'ram') game.callRock(name); game.offerCharter(); };
   return (
     <Deck game={game} label={title}>
       {!closed ? <div className="finale"><Pages pages={talks([...after, won, lastCall])} then={{ name: 'Put out the light', go: () => { close(true); } }} /></div> : (
         <div className="finale" data-testid="the-end">
           <div className="led center last"><h2>{last}</h2><p>{known?.claim}</p><p className="green">{endings.length} of {TRUTHS.length * Object.keys(ENDINGS).length} endings seen</p></div>
-          {ending === 'ram' ? <label className="led naming"><span>Helion has found you another rock. What is it called?</span><input value={name} maxLength={LONGEST} placeholder={ANVIL} autoComplete="off" spellCheck={false} onChange={(event) => { setName(event.target.value); }} /></label> : <p className="aside">The belt will remember. {called(next.note)}</p>}
+          {ending === 'ram' ? <Naming name={name} change={setName} /> : <p className="aside">The belt will remember. {called(next.note)}</p>}
           <button type="button" className="go whole" data-testid="new-charter" onClick={go}>A new charter</button>
           <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Title</button>
         </div>

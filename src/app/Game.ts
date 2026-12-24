@@ -64,6 +64,8 @@ export class Game {
   belt: BeltOutcome | null = null;
   /** The seed of the charter or the belt that is being offered. */
   offer = 0;
+  /** Whether the rock of the next charter has been given its name, so that nobody is asked twice. */
+  named = false;
   sideways = false;
   /** False when the save is from a later game than this one. It is left as it is, and nothing here is saved. */
   kept: boolean;
@@ -216,13 +218,14 @@ export class Game {
   startCharter(captain: CaptainId, ahead: boolean): void {
     this.#catchUp();
     this.profile = newCharter(this.profile, this.offer, captain, ahead);
+    this.named = false;
     this.session = null;
     this.#save();
     this.play();
   }
   pick(id: BlueprintId, friend: Friend | null): void { this.profile = pick(this.profile, id, friend); this.#save(); this.play(); }
   /** Names the rock of the next charter. */
-  callRock(name: string): void { this.profile = { ...this.profile, rock: name.trim() === '' ? ANVIL : name.trim() }; this.#settled(); this.#save(); }
+  callRock(name: string): void { this.named = true; this.profile = { ...this.profile, rock: name.trim() === '' ? ANVIL : name.trim() }; this.#settled(); this.#save(); }
   /** Names whoever did it, or nobody. What they say to that is on the same screen, which goes on by itself. */
   accuse(who: TruthId | 'nobody'): void { this.profile = name(this.profile, who); this.#save(); this.#changed(); }
   /** Answers the choice between two contracts, and starts the one chosen. */
