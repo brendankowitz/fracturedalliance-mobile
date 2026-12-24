@@ -8,7 +8,7 @@ import { DEALS } from '@game/relations';
 import type { Colony, GameState } from '@game/state';
 import { takings, waterLeft } from '@game/takings';
 import { hauler } from '@game/trade';
-import { balanceOf, howToRaise, ours, rate, signed, whyRent, worstOff } from '../money';
+import { banked, dueOf, howToRaise, ours, rate, signed, whyRent, worstOff } from '../money';
 import { CONDITIONS } from '../names';
 import type { Session } from '../Session';
 import { atStart, SHORT } from '../story/people';
@@ -35,7 +35,8 @@ function EachDay({ state }: { readonly state: GameState }): ReactElement {
         const { each, halved, rent, canteen, running, upkeep } = daily(state, colony);
         return <Sum key={colony.rock} name={nameOf(state, colony)} of={`${count(colony.people, 'person pays', 'people pay')} ${rate(each)}${halved ? ', halved' : ''}. ${canteen > 0 ? `Canteen ${canteen}. ` : ''}${count(running, 'building costs', 'buildings cost')} ${UPKEEP}.`} n={rent + canteen - upkeep} />;
       })}
-      <Sum name="Every day" n={balanceOf(state)} total />
+      {dueOf(state) > 0 && <Sum name="To Helion’s tab" of="Half of a good day" n={-dueOf(state)} />}
+      <Sum name="Every day" n={banked(state)} total />
     </ul>
   );
 }

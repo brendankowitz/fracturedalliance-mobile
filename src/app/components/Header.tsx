@@ -7,7 +7,7 @@ import { contractOf, dayOf, deadlineOf } from '@game/state';
 import { hauler } from '@game/trade';
 import { seamArt, urlOf } from '@render/pictures';
 import { raidWatch } from '../advice';
-import { balanceOf, signed } from '../money';
+import { banked, signed } from '../money';
 import type { Session } from '../Session';
 import { Icon, type IconName } from './icons';
 
@@ -39,7 +39,7 @@ function Haulers({ session: { state, colony } }: { readonly session: Session }):
 
 export function Header({ session }: { readonly session: Session }): ReactElement {
   const { state, home: colony } = session, goal = goalOf(state), deadline = deadlineOf(state), s = supply(state, colony), ships = contractOf(state).goal.kind === 'ship';
-  const balance = balanceOf(state), left = deadline - dayOf(state), raid = raidWatch(state);
+  const balance = banked(state), left = deadline - dayOf(state), raid = raidWatch(state);
   const quick = state.mode === 'quick', clock = hauler(state), wait = Math.ceil((clock.docked ? state.rules.haulerStays * DAY - clock.ticks : clock.ticks) / DAY);
   return (
     <header className="metal top">

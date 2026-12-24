@@ -22,7 +22,7 @@ import { MoneySheet } from './components/Money';
 import { useSession } from './components/Play';
 import { MenuSheet } from './components/Screens';
 import type { Game } from './Game';
-import { balanceOf, howToRaise, moneyAdvice } from './money';
+import { balanceOf, banked, dueOf, howToRaise, moneyAdvice } from './money';
 import { Session } from './Session';
 
 /** Anvil on day 30 with habitats, a mine and the power for them, everything running. The next hauler is a day away. */
@@ -47,6 +47,15 @@ describe('the figures', () => {
       state.tick -= 1;
       step(state);
       expect(state.credits - before, JSON.stringify({ setup, people })).toBe(balance);
+    }
+  });
+  it('and leave out what the tab takes of a good day', () => {
+    for (const tab of [1, 60]) {
+      const state = Object.assign(grown(8), { tab }), before = state.credits, left = banked(state);
+      expect(left).toBeLessThan(balanceOf(state));
+      state.tick -= 1;
+      step(state);
+      expect([state.credits - before, state.tab]).toEqual([left, tab - dueOf(Object.assign(grown(8), { tab }))]);
     }
   });
   it('and the store is worth what the hauler gives for it, less what repays Marlow', () => {

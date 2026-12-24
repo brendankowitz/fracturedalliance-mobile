@@ -15,6 +15,7 @@ import { PLANNED } from '@game/turrets';
 import type { CaptainId } from '../story/captains';
 import type { EndingId } from '../story/endings';
 import { ACCUSATIONS } from '../story/accusation';
+import { TAB_CALL } from '../story/tab';
 import { TRUTHS as STORY } from '../story/truths';
 import type { Effect, TruthId } from '../story/types';
 import { isContract, isSeed, readRun } from './check';
@@ -192,13 +193,13 @@ export const blueprintsFor = ({ seed, picks, blueprints }: Profile): readonly Bl
 export const pick = (profile: Profile, id: BlueprintId, friend: Friend | null): Profile =>
   (blueprintsFor(profile).includes(id) ? { ...profile, blueprints: [...profile.blueprints, id], picks: profile.picks - 1, friend: id === 'friends' ? friend : profile.friend } : profile);
 
-/** What was said between a captain and the others when they first met is not said again in the same charter. */
+/** What was said between a captain and the others when they first met is not said again in the same charter, nor what a full tab is. */
 export const LASTING = 'captain-';
 /** What is said once in a charter about how the one before it ended. */
 export const REMEMBERED = 'before-';
 /** The crew write down whatever sounded odd, for when there is somebody to name. */
 const CLUES: ReadonlySet<string> = new Set(STORY.flatMap(({ tell, falseTrail }) => [...tell.calls, ...falseTrail.calls].map(({ id }) => id)));
-export const lasting = (heard: readonly string[]): readonly string[] => heard.filter((id) => id.startsWith(LASTING) || id.startsWith(REMEMBERED) || CLUES.has(id));
+export const lasting = (heard: readonly string[]): readonly string[] => heard.filter((id) => id.startsWith(LASTING) || id.startsWith(REMEMBERED) || CLUES.has(id) || id === TAB_CALL.id);
 
 export function afterWin(profile: Profile, contract: ContractId, day: number): Profile {
   const { plate } = CONTRACTS[contract];
@@ -324,8 +325,8 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
     craters: those(data['craters'], isCell),
     flown: typeof flown === 'boolean' ? flown : fresh.flown,
     endings: Array.isArray(data['endings']) ? data['endings'].flatMap((e: unknown) => (isRecord(e) && isTruth(e['truth']) && isEnding(e['ending']) ? [{ truth: e['truth'], ending: e['ending'] }] : [])) : [],
-    // Before there were plans anybody could build the twin turret from contract 2 on, also whoever lost that one. More tries than wins tell of a loss.
-    plans: data['plans'] === undefined && (path.some((id) => id !== '1') || (playing !== '1' && isWhole(attempts, path.length + 1))) ? ['turret'] : those(data['plans'], isPlan),
+    // Before there were plans anybody could build the twin turret from contract 2 on, also whoever lost that one. More tries than wins tell of a loss. Whoever is playing it now has them in the run, and keeps them when it is started again.
+    plans: data['plans'] === undefined && (path.some((id) => id !== '1') || (playing !== '1' && (whole?.contract === playing || isWhole(attempts, path.length + 1)))) ? ['turret'] : those(data['plans'], isPlan),
     copied: flag(data, 'copied', false),
     unlocks: those(data['unlocks'], isText),
     hints: amount(data, 'hints', 0, 4),
