@@ -88,3 +88,33 @@ describe('a ramming run', () => {
     }
   });
 });
+
+/** A crash in a contract that breaking somebody wins, with the dust still up. Their command centre has gone only when they were weak. */
+function crashed(strength: number): GameState {
+  const state = ready(3, { strength, engines: 3 });
+  Object.assign(state, { contract: '6' });
+  state.relations.trust.hollum = 0;
+  fly(state, STEADY, 5000);
+  expect(state.burn.run?.phase).toBe('crash');
+  return state;
+}
+const goHome = (state: GameState): string[] => [...apply(state, { type: 'hurry' }), ...apply(state, { type: 'home' })].map(({ type }) => type);
+const loseCommand = (state: GameState): void => { state.rocks[0].buildings = state.rocks[0].buildings.filter(({ kind }) => kind !== 'command'); };
+describe('a contract that a crash decides', () => {
+  it('is won only when the crash has been watched to its end, even if both command centres went', () => {
+    for (const both of [false, true]) {
+      const state = crashed(1);
+      if (both) loseCommand(state);
+      expect(state.relations.broken).toEqual(['grund']);
+      expect(state.result).toBeNull();
+      expect(goHome(state)).toEqual(['ramOver', 'won']);
+      expect(state.result).toBe('won');
+    }
+  });
+  it('is lost when only our command centre went', () => {
+    const state = crashed(5);
+    state.relations.broken = [];
+    loseCommand(state);
+    expect(goHome(state)).toEqual(['ramOver', 'lost']);
+  });
+});

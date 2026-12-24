@@ -198,8 +198,6 @@ function endRun(state: GameState, run: Run, events: GameEvent[]): void {
   state.burn.run = null;
   state.burn.heat = {};
   events.push({ type: 'ramOver' });
-  // The crash was watched to its end first.
-  if (!state.rocks[0].buildings.some((b) => b.kind === 'command')) { state.result = 'lost'; events.push({ type: 'lost' }); }
 }
 
 /** Ticks between two breaths of the engines. */

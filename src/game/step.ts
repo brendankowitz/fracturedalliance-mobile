@@ -7,11 +7,12 @@ import { SYSTEMS, type Command, type GameEvent } from './systems';
 
 const isOver = (state: GameState): boolean => state.result !== null;
 
-/** A met goal wins, even with a raid overhead. */
+/** A met goal wins, even with a raid overhead, and even if our own command centre went in the crash that met it. Nothing is judged until a run has been watched to its end. */
 function judge(state: GameState, events: GameEvent[]): void {
-  if (isOver(state)) return;
+  if (isOver(state) || state.burn.run !== null) return;
   const { done, of } = goalOf(state);
   if (done >= of) { state.result = 'won'; events.push({ type: 'won' }); }
+  else if (!state.rocks[0].buildings.some(({ kind }) => kind === 'command')) { state.result = 'lost'; events.push({ type: 'lost' }); }
 }
 
 export function apply(state: GameState, command: Command): GameEvent[] {
