@@ -87,7 +87,8 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/game/contracts.ts`, `goal.ts` | The contracts as data, and how far along a goal is |
 | `src/game/systems.ts` | The systems in the order they take their turn. Each is one file with its own part of the state, commands and events |
 | `src/game/step.ts` | The only two ways the game moves on: a command, or one tick |
-| `src/game/raid.ts`, `hulls.ts` | Ships over a rock, turrets and rounds in the air, and what each hull can take |
+| `src/game/raid.ts`, `hulls.ts` | Ships over a rock, whom turrets shoot at, and rounds in the air, and what each hull can take |
+| `src/game/turrets.ts`, `plans.ts` | Every number of each kind of turret, and the plans that have to be bought for some |
 | `src/game/belt.ts`, `journeys.ts`, `rival.ts` | The map of rocks, whatever flies between them, and the rivals' colonies |
 | `src/game/shapes.ts` | The six shapes a belt can have, and how each is dealt |
 | `src/game/freight.ts`, `seeker.ts` | Freighters and those who rob them, and Uncle Odo looking for a rock of his own |
@@ -122,7 +123,7 @@ A day is 180 ticks of a thirtieth of a second. The game saves every day, and whe
 |---|---|---|
 | Only builds mines | Loses all | – |
 | Grows a colony, no turrets | Wins all, around day 80 | Loses all |
-| Grows a colony, with turrets | – | Wins all, around day 107 |
+| Grows a colony, with pop guns | – | Wins all, around day 104 |
 
 Contract 3, "Unclaimed", is played on 88 belts in each of its conditions. Someone who scouts and settles soon wins them all by day 110 of 130, and someone who never opens the map wins none.
 
@@ -133,9 +134,9 @@ The open belt is played by people with different habits, on 36 belts each. Round
 | Player | Haulers filled | Minutes |
 |---|---|---|
 | Digs, and buys deep drills | 9.1 | 12.7 |
-| A bit of each | 8.6 | 12.1 |
-| Fights, and lives off wrecks | 8.2 | 11.7 |
-| Lets rooms, and buys from Odo | 7.7 | 11.2 |
+| A bit of each | 8.3 | 11.8 |
+| Fights, and lives off wrecks | 7.9 | 11.4 |
+| Lets rooms, and buys from Odo | 7.6 | 11.1 |
 | Buys all that Odo has | 7.1 | 10.6 |
 | Never repairs or looks after anyone | 5.3 | 8.2 |
 

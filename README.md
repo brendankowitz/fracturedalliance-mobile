@@ -136,7 +136,7 @@ rendered with Blender. Ships and turrets are rendered at 24 headings under one l
 **So is every sound.** Web Audio makes them as they play.
 
 **Balance is played, not guessed.** A scripted player runs whole contracts on six rocks. Only building
-mines loses. Growing a colony wins. In contract 2, a colony without turrets loses every time. In contract 3, so does one that never looks at the map.
+mines loses. Growing a colony wins. In contract 2, a colony without turrets loses every time, and one that never pays for better plans can still win. In contract 3, so does one that never looks at the map.
 In contract 4, talking wins and silence loses. In contract 5, whole charters are played up to it, with whatever each brings along.
 
 | Where | What |
