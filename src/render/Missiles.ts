@@ -2,6 +2,7 @@
 import { Container, Sprite } from 'pixi.js';
 import { FLAT, ground, type Point } from '@game/board';
 import { fallAt, LAUNCH, type Warhead } from '@game/barrage';
+import { missesUs } from '@game/move';
 import { ALTITUDE, inPicture } from '@game/raid';
 import type { Colony, GameState } from '@game/state';
 import type { Art, Turning } from './art';
@@ -105,7 +106,7 @@ export class Missiles {
   /** A ring on every cell that something is coming down on, until the last one there has landed. Bright for the whole warning, and faint once they fall, or it would hide what they do. */
   #mark(state: GameState, colony: Colony): void {
     const due = [
-      ...state.belt.journeys.flatMap((journey) => (journey.kind === 'missiles' && journey.to === colony.rock ? journey.load.shots.map(({ warhead, cell }) => ({ warhead, cell, near: Math.max(0, Math.min(1, 1 - (journey.due - state.tick) / 600)), bright: journey.side === 'us' ? 0.3 : 1 })) : [])),
+      ...state.belt.journeys.flatMap((journey) => (journey.kind === 'missiles' && journey.to === colony.rock && !missesUs(state, journey.id) ? journey.load.shots.map(({ warhead, cell }) => ({ warhead, cell, near: Math.max(0, Math.min(1, 1 - (journey.due - state.tick) / 600)), bright: journey.side === 'us' ? 0.3 : 1 })) : [])),
       ...colony.missiles.map(({ warhead, target }) => ({ warhead, cell: target, near: 1, bright: 0.38 })),
     ].filter((mark, n, all) => all.findIndex(({ cell }) => cell === mark.cell) === n);
     for (let n = this.#rings.length; n < due.length; n += 1) {

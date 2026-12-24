@@ -536,7 +536,7 @@ export class BeltMap implements Scene<MapLook> {
     this.#marks.circle(b.x, b.y, r).stroke({ color: DANGER, width: 3 });
     for (let n = 0; n < 4; n += 1) { const c = Math.cos((n * TAU) / 4), s = Math.sin((n * TAU) / 4); this.#marks.moveTo(b.x + c * (r - 7), b.y + s * (r - 7)).lineTo(b.x + c * (r + 8), b.y + s * (r + 8)); }
     this.#marks.stroke({ color: DANGER, width: 3 });
-    const left = Math.max(1, Math.ceil((due - tick) / DAY)), text = this.#warn(id, missesUs(state, id) ? 'They will miss us' : `${coming(trip)} in ${left} ${left === 1 ? 'day' : 'days'}`);
+    const left = Math.max(1, Math.ceil((due - tick) / DAY)), text = this.#warn(id, missesUs(state, id) ? `${trip.kind === 'raid' && trip.load.contempt === true ? 'It' : 'They'} will miss us` : `${coming(trip)} in ${left} ${left === 1 ? 'day' : 'days'}`);
     this.#wish(text, { near: b, clear: 50 * this.#scale, width: text.width, height: 19, first: 'above' }, ({ x, y }) => { text.position.set(x, y); });
   }
   #warn(id: number, says: string): Text {

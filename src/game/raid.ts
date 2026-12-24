@@ -9,6 +9,7 @@ import { bringContempt } from './contempt';
 import { scramble } from './fleet';
 import { HULLS, newShip, newWarship, type Hull } from './hulls';
 import { sendOff } from './journeys';
+import { missesUs } from './move';
 import { createRng } from './rng';
 import { STANDARD } from './rules';
 import { at, colonyAt, contractOf, finished, isEnemy, underAttack, type Building, type Colony, type GameState, type Owner, type Ship, type Side } from './state';
@@ -107,10 +108,10 @@ export function strike(state: GameState, colony: Colony, cell: number, from: Poi
   }
 }
 
-/** Ticks until the next raid on a rock of ours, or null when there are none to come. */
+/** Ticks until the next raid that finds a rock of ours, or null when there are none to come. */
 export function nextRaid(state: GameState): number | null {
   const planned = contractOf(state).raids[state.raid.sent], ours = (rock: number): boolean => colonyAt(state, rock)?.owner === 'us';
-  const due = [...state.raid.coming.filter(({ who, rock }) => ours(rock) && !silent(state, who)), ...state.belt.journeys.filter(({ kind, to }) => kind === 'raid' && ours(to))].map((raid) => raid.due);
+  const due = [...state.raid.coming.filter(({ who, rock }) => ours(rock) && !silent(state, who)), ...state.belt.journeys.filter(({ id, kind, to }) => kind === 'raid' && ours(to) && !missesUs(state, id))].map((raid) => raid.due);
   if (planned !== undefined && !silent(state, 'kryll')) due.push((planned.day - 1) * DAY);
   return due.length === 0 ? null : Math.min(...due) - state.tick;
 }

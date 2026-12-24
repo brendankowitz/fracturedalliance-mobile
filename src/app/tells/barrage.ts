@@ -1,5 +1,6 @@
 import { DANGER_MONEY, firesOn, silos } from '@game/barrage';
 import { DAY } from '@game/content';
+import { missesUs } from '@game/move';
 import type { Tells } from './tells';
 
 /** Days before their first launch that the crew begins to worry. */
@@ -16,7 +17,7 @@ export const barrageTells: Tells = {
   urgent(state, colony) {
     if (colony.owner !== 'us') return null;
     if (colony.missiles.some(({ side }) => side !== 'us')) return colony.alert ? 'Turrets are firing as fast as they can.' : 'Missiles! Red alert makes the turrets faster.';
-    const coming = state.belt.journeys.some(({ kind, to, side }) => kind === 'missiles' && to === colony.rock && side !== 'us');
+    const coming = state.belt.journeys.some(({ id, kind, to, side }) => kind === 'missiles' && to === colony.rock && side !== 'us' && !missesUs(state, id));
     if (coming) return 'Missiles are coming. They land where the rings are.';
     // Before their first answer there is still time to get ready for it.
     const { annex, sent, next } = state.barrage, ready = silos(colony) > 1 && colony.buildings.some(({ kind }) => kind === 'turret');
