@@ -66,7 +66,8 @@ export function DoorSheet({ session }: { readonly session: Session }): ReactElem
 export const DoorButton = ({ session }: { readonly session: Session }): ReactElement => <button type="button" className="go down" data-testid="door" onClick={() => { session.toDoor(); }}>Down to the record<small>Choose how this ends</small></button>;
 
 /** Somebody on the radio during the last act. Nothing waits for them. */
+/** Over the rock it goes away again after a while, because there are raiders to be seen behind it. */
 export function Voices({ state }: { readonly state: GameState }): ReactElement | null {
   const talk = voice(state);
-  return talk === null ? null : <div className="led voices" role="status" key={talk.lines[0]} data-testid="voices"><b className="blue">{SPEAKERS[talk.who].name}</b>{talk.lines.map((line) => <p key={line}>{called(line)}</p>)}</div>;
+  return talk === null ? null : <div className={`led voices ${state.court.phase === 'ram' ? '' : 'passing'}`} role="status" key={talk.lines[0]} data-testid="voices"><b className="blue">{SPEAKERS[talk.who].name}</b>{talk.lines.map((line) => <p key={line}>{called(line)}</p>)}</div>;
 }

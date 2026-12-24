@@ -9,10 +9,10 @@
 .page { display: flex; flex-direction: column; justify-content: center; min-height: 104px; } .page .plate { font-size: 15px; line-height: 1.36; }
 .ways { display: grid; gap: 10px; padding: 0 3px; } .fa .option.way { display: grid; grid-template-columns: 1fr; gap: 2px; min-height: 0; padding: 9px 12px; } .way small { font-size: 13px; opacity: 1; }
 .fa .down { display: block; margin: 10px auto 0; min-width: 210px; pointer-events: auto; }
-.voices { margin: 8px 10px 0; padding: 7px 12px; display: grid; gap: 1px; font-size: 14px; line-height: 1.28; text-shadow: none; pointer-events: none; animation: heard .4s ease-out; } @keyframes heard { from { opacity: 0; transform: translateY(-6px); } }
+.voices { margin: 8px 10px 0; padding: 7px 12px; display: grid; gap: 1px; font-size: 14px; line-height: 1.28; text-shadow: none; pointer-events: none; animation: heard .4s ease-out; } @keyframes heard { from { opacity: 0; transform: translateY(-6px); } } .voices.passing { animation: heard .4s ease-out, unheard .6s 10s forwards; } @keyframes unheard { to { opacity: 0; } }
 
 /* The last page */
 .finale { display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; min-height: 196px; } .last { display: grid; gap: 5px; } .fa .last h2 { font-size: 23px; line-height: 1.15; color: #ffc877; }
 .naming { display: grid; gap: 2px; font-size: 14px; text-shadow: none; } .fa .naming input { width: 100%; height: 44px; border: 0; outline: 0; background: none; color: #7ff0b4; font: inherit; font-size: 22px; -webkit-user-select: text; user-select: text; } .naming:focus-within { outline: 2px solid #7df0d2; outline-offset: 2px; }
-.calm .voices { animation: none; }
+.calm .voices { animation: none; } .calm .voices.passing { animation: unheard 1ms 10s forwards; }
 @media (max-height: 700px) { .fa .option.suspect { height: 52px; } .suspect > img, .suspect > .face, .suspect > .portrait { width: 44px; height: 44px; } .page .plate, .tabled .plate { font-size: 14px; line-height: 1.3; } .fa .option.way { font-size: 13px; padding: 7px 10px; } .ways { gap: 8px; } .voices { font-size: 13px; } }

@@ -1,7 +1,8 @@
 import { LENT, refusedBy, type Loan, type Party } from '@game/sides';
 import { DAY } from '@game/content';
 import { commandHurt } from '@game/colony';
-import { raidsBy } from '@game/relations';
+import { craftAt, isFlagship, isReady } from '@game/fleet';
+import { raidsBy, wouldTrust } from '@game/relations';
 import { contractOf, dayOf, type GameState } from '@game/state';
 import type { ContractCalls, When } from './call';
 
@@ -18,6 +19,11 @@ const lent = (loan: Loan, ally: Party | 'nobody'): When => ({ sides }) => sides.
 const WARNED = 6;
 const PARTIES: readonly Party[] = ['hollum', 'grund'];
 
+function afterSupper(state: GameState): string {
+  const [odo, elder] = [wouldTrust(state, 'hollum'), wouldTrust(state, 'grund')];
+  return odo && elder ? 'Odo and the Elder both trust us more.' : odo ? 'Only Odo trusts us more.' : elder ? 'Only the Elder trusts us more.' : 'Neither trusts us more for it.';
+}
+
 /** Crossfire. Both call at once, and then there is a choice that cannot be taken back. */
 export const contract6: ContractCalls = {
   when: {
@@ -31,12 +37,13 @@ export const contract6: ContractCalls = {
     '6-missiles-odo': lent('missiles', 'hollum'),
     '6-missiles-crew': lent('missiles', 'nobody'),
     '6-engines': (s) => dayOf(s) >= (contractOf(s).later?.engine ?? 0),
-    '6-bare': (s) => PARTIES.some((who) => raidsBy(s, who).some((due) => due - s.tick <= WARNED * DAY)) && !s.rocks[0].buildings.some(({ kind, on, hurt }) => kind === 'turret' && on && !hurt),
+    '6-bare': (s) => PARTIES.some((who) => raidsBy(s, who).some((due) => due - s.tick <= WARNED * DAY)) && !s.rocks[0].buildings.some(({ kind, on, hurt }) => kind === 'turret' && on && !hurt) && !craftAt(s, 0).some((craft) => isReady(s, craft) && !isFlagship(craft)),
     '6-hurt': commandHurt,
     '6-supper': (s) => s.sides.ally === 'nobody' && dayOf(s) >= 50,
     '6-half': (s) => dayOf(s) >= 75,
     '6-near': (s) => refusedBy(s) === null && s.relations.trust.hollum >= 4 && s.relations.trust.grund >= 3,
   },
+  likely: { '6-supper': (s) => `Costs 120 credits. That covers the plates they will throw. ${afterSupper(s)}` },
   deeds: { 'side-elder': [{ type: 'side', ally: 'grund' }], 'side-odo': [{ type: 'side', ally: 'hollum' }], 'side-nobody': [{ type: 'side', ally: 'nobody' }] },
   sure: {
     'side-elder': (s) => `${costs(s, 'hollum')}, and his ships come from day ${firstRaid(s)}. ${lends(s, 'grund')}`,

@@ -157,6 +157,25 @@ function please(state: GameState, who: Rival, events: GameEvent[]): void {
   if (enemy !== null) changeTrust(state, enemy, -1, events);
 }
 
+/** The same game with relations that can be changed without anybody noticing, for promising exactly what the rules themselves would do. */
+export function whatIf(state: GameState): GameState {
+  const { relations: now } = state;
+  return { ...state, relations: { ...now, trust: { ...now.trust }, grudge: { ...now.grudge }, halfway: { ...now.halfway }, truce: { ...now.truce }, breaking: { ...now.breaking }, blame: now.blame === null ? null : { ...now.blame } } };
+}
+/** What a gift that they like would do to everybody's trust. */
+export function giftBrings(state: GameState, who: Rival): Readonly<Record<Rival, number>> {
+  const then = whatIf(state), { trust: now } = state.relations;
+  please(then, who, []);
+  const { trust } = then.relations;
+  return { kryll: trust.kryll - now.kryll, hollum: trust.hollum - now.hollum, grund: trust.grund - now.grund };
+}
+/** Whether they would trust us more for a favour. Nobody does above the most there is, and a grudge takes the first of it. */
+export function wouldTrust(state: GameState, who: Rival): boolean {
+  const then = whatIf(state);
+  changeTrust(then, who, 1, []);
+  return then.relations.trust[who] > state.relations.trust[who];
+}
+
 /** Whether a truce holds with them. */
 export const atPeace = (state: GameState, who: Rival): boolean => state.relations.truce[who] !== null;
 export const isBroken = (state: GameState, who: Rival): boolean => state.relations.broken.includes(who);

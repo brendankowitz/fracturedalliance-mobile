@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DAY, HAULER } from '@game/content';
 import { beltOfDay, dateOf } from '@game/code';
-import { step } from '@game/step';
+import { courtRock } from '@game/court';
+import { lieBeside } from '@game/move';
+import { apply, step } from '@game/step';
 import { blueprintsFor, browserStore, deal, newProfile, parseProfile, type Profile, type ProfileStore } from '@progress/profile';
+import { ready } from '../../tests/balance/court';
 import { Game } from './Game';
 
 /** jsdom has no media queries. This one says whether the phone is on its side. */
@@ -59,6 +62,69 @@ describe('the end of a contract', () => {
     expect(parseProfile(JSON.stringify(profile))).toMatchObject({ run: null, contract: '2', plates: [1], best: { 1: 8 } });
     if (profile.run !== null) profile.run.result = 'lost';
     expect(parseProfile(JSON.stringify(profile))).toMatchObject({ run: null, contract: '1', plates: [], licences: 2 });
+  });
+});
+
+describe('restarting', () => {
+  it('goes back to the first day of the same rock, and costs no licence', () => {
+    const before = nearlyWon(), { game, store } = playing(before);
+    if (game.session !== null) game.session.heard = [...before.heard, 'captain-vex'];
+    game.session?.setMenu(true);
+    game.restart();
+    expect(game.screen).toBe('play');
+    expect(game.session?.menu).toBe(false);
+    expect(game.session?.state).toEqual(deal(before));
+    // It is kept at once. What was said when they first met is not said again.
+    expect(store.saved).toEqual({ ...JSON.parse(JSON.stringify(before)) as Profile, run: store.saved.run, heard: ['captain-vex'] });
+    expect(store.saved.run?.tick).toBe(0);
+  });
+  it('lets everybody call again, because some calls ask for an answer that counts', () => {
+    const { game } = playing(nearlyWon());
+    game.restart();
+    const first = game.session?.call?.id;
+    expect(first).toBeDefined();
+    game.session?.answer();
+    game.restart();
+    expect(game.session?.call?.id).toBe(first);
+  });
+  it('can be done on the last licence, and again and again', () => {
+    const { game, store } = playing({ ...nearlyWon(), licences: 1 });
+    for (let n = 0; n < 3; n += 1) game.restart();
+    expect(store.saved).toMatchObject({ licences: 1, attempts: 0, contract: '1' });
+  });
+  it.each(['door', 'ram', 'tell', 'sell'] as const)('goes back to the first day of Tribunal from the middle of it, and no ending is kept: %s', (phase) => {
+    const before: Profile = { ...newProfile(3), captain: 'smuggler', contract: '7', path: ['1', '2', '3a', '4', '5a', '6'], plates: [1, 2, 3, 4, 5, 6], flown: true, named: 'nobody' }, run = ready(3);
+    lieBeside(run, courtRock(run)?.id ?? -1);
+    Object.assign(run.court, { phase: 'door', since: run.tick });
+    if (phase !== 'door') apply(run, { type: 'finish', how: phase });
+    const { game, store } = playing({ ...before, run, heard: ['7-hello', '7-vex', '7-read', 'clerk-tell-1'] });
+    expect(game.session?.state.court.phase).toBe(phase);
+    game.restart();
+    expect(game.session?.state).toEqual(deal(before));
+    expect(game.session?.state.court.phase).toBe('way');
+    expect([game.session?.view, game.session?.hasRead, game.session?.call?.id]).toEqual(['rock', false, 'captain-marlow']);
+    expect(store.saved).toMatchObject({ contract: '7', named: 'nobody', ending: null, endings: [], truthsSeen: [], licences: 3, heard: ['clerk-tell-1'] });
+  });
+  it('does nothing once the contract is over', () => {
+    const { game, store } = playing(nearlyWon());
+    game.session?.send({ type: 'load', rock: 0, ore: 'ember', crates: 5 });
+    game.restart();
+    expect(store.saved).toMatchObject({ run: null, contract: '2', plates: [1] });
+  });
+  it('deals the same open belt, and forgets the score', () => {
+    const { game, store } = playing(nearlyWon());
+    game.offerBelt(game.today);
+    game.startBelt();
+    const state = game.session?.state;
+    if (state === undefined) throw new Error('no belt');
+    const first = structuredClone(state);
+    for (let n = 0; n < 40; n += 1) step(state);
+    state.quick.filled = 6;
+    game.restart();
+    expect(game.session?.state).toEqual(first);
+    expect(store.saved.quickBest).toEqual({});
+    // The contract that waits behind it is untouched.
+    expect(store.saved.run?.shipped).toBe(236);
   });
 });
 

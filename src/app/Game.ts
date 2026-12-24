@@ -9,7 +9,7 @@ import { setupOf } from '@game/quick';
 import type { BlueprintId } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
 import {
-  blueprintsFor, choicesOf, choose, deal, isNewer, isUntouched, mustName, name, newCharter, newProfile, openProfile, pick, settle, unseenFrom,
+  blueprintsFor, choicesOf, choose, deal, isNewer, isUntouched, lasting, mustName, name, newCharter, newProfile, openProfile, pick, settle, unseenFrom,
   type Friend, type Profile, type ProfileStore, type Settings,
 } from '@progress/profile';
 import { motion } from '@render/motion';
@@ -300,6 +300,15 @@ export class Game {
   }
   /** The last picture. Whoever leaves before the last word finds it again behind the big button. */
   #last(ending: EndingId): void { this.session = null; this.#demo = null; this.#stage?.showFinale(ending); this.#go('finale'); }
+  /** The same contract or belt again, on the same rock and from the first day. It costs the days, and nothing else. Its calls come again, because some of them ask something. */
+  restart(): void {
+    const { session } = this;
+    if (session === null || session.state.result !== null) return;
+    const { state } = session;
+    if (state.mode === 'contract') this.profile = { ...this.profile, heard: lasting(session.heard) };
+    this.session = null;
+    this.#begin(state.mode === 'quick' ? newGame(state.contract, state.seed, setupOf(state.seed), 'quick') : deal(this.profile), false);
+  }
   giveUp(): void {
     const state = this.session?.state;
     if (state === undefined || state.result !== null) return;

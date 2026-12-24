@@ -128,6 +128,8 @@ Contract 3, "Unclaimed", is played on 88 belts in each of its conditions. Someon
 
 The third contract is also played with every captain, blueprint and sky, on one belt of each shape. All of those are won.
 
+Under the blueprint "Deep veins" the last seam of each ore does not run dry. It goes on at the usual pace (`src/game/colony.ts`). This also changes contracts 3b and 4: without it, one charter in forty had no ore left for its orders.
+
 The open belt is played by people with different habits, on 36 belts each. Rounds are timed at normal speed:
 
 | Player | Haulers filled | Minutes |

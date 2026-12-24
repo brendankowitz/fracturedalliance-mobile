@@ -190,7 +190,7 @@ export const LASTING = 'captain-';
 export const REMEMBERED = 'before-';
 /** The crew write down whatever sounded odd, for when there is somebody to name. */
 const CLUES: ReadonlySet<string> = new Set(STORY.flatMap(({ tell, falseTrail }) => [...tell.calls, ...falseTrail.calls].map(({ id }) => id)));
-const lasting = (heard: readonly string[]): readonly string[] => heard.filter((id) => id.startsWith(LASTING) || id.startsWith(REMEMBERED) || CLUES.has(id));
+export const lasting = (heard: readonly string[]): readonly string[] => heard.filter((id) => id.startsWith(LASTING) || id.startsWith(REMEMBERED) || CLUES.has(id));
 
 export function afterWin(profile: Profile, contract: ContractId, day: number): Profile {
   const { plate } = CONTRACTS[contract];

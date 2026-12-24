@@ -1,14 +1,20 @@
 /** Contract 6 as the app plays it: the two calls, the choice, what is said along the way, and how it ends. */
 import { describe, expect, it } from 'vitest';
+import { ENGINE_CELLS } from '@game/board';
 import { DAY } from '@game/content';
 import { newGame } from '@game/newGame';
 import { outOfReach } from '@game/goal';
 import { PLAIN } from '@game/rules';
-import { newBuilding, type GameState } from '@game/state';
+import { hauler } from '@game/trade';
+import { newWarship } from '@game/hulls';
+import { lieBeside } from '@game/move';
+import { homeOf } from '@game/relations';
+import { newBuilding, type GameState, type Rival } from '@game/state';
 import { Session } from './Session';
 import { advice } from './advice';
-import { lastWord, NO_CHARTER } from './story';
+import { lastWord, nextCall, NO_CHARTER } from './story';
 import { contract6 } from './story/contract-6';
+import { CONTRACT_STORY } from '../story/contracts';
 
 const HELLO = ['captain-marlow', 'captain-odo', 'captain-elder', 'captain-vex'];
 const war = (): GameState => newGame('6', 3, PLAIN);
@@ -48,7 +54,7 @@ describe('the choice', () => {
 });
 
 describe('the warnings before our own command falls', () => {
-  it('ring when ships are coming and nothing here can shoot, but not beside a turret that works', () => {
+  it('ring when ships are coming and no turret works, also with Late Fee at home, but not beside a turret that works', () => {
     const rings = (armed: boolean): boolean | undefined => {
       const { state } = chosen(war(), 1), [anvil] = state.rocks;
       if (armed) anvil.buildings.push(newBuilding(900, 'turret', 3, DAY));
@@ -56,6 +62,14 @@ describe('the warnings before our own command falls', () => {
       return contract6.when['6-bare']?.(state, NO_CHARTER);
     };
     expect([rings(false), rings(true)]).toEqual([true, false]);
+  });
+  it('say nothing of the kind while a warship of ours is at home, ready to fly', () => {
+    const { state } = chosen(war(), 1);
+    state.raid.coming.push({ who: 'grund', rock: 0, ships: 1, volleys: 1, due: state.tick + 6 * DAY });
+    state.fleet.ships = [{ id: 901, name: 'Early', hull: 'fighter', parts: [], whole: 1, at: 0, ready: 0, stays: false, flown: false }];
+    expect(contract6.when['6-bare']?.(state, NO_CHARTER)).toBe(false);
+    state.fleet.ships = state.fleet.ships.map((craft) => ({ ...craft, ready: state.tick + 9 * DAY }));
+    expect(contract6.when['6-bare']?.(state, NO_CHARTER)).toBe(true);
   });
   it('ring when the command is damaged, and stay under the rock until it is repaired', () => {
     const { state } = chosen(war(), 1), [anvil] = state.rocks, command = anvil.buildings.find(({ kind }) => kind === 'command');
@@ -84,11 +98,31 @@ describe('the end', () => {
   });
 });
 
+it('gives the last word to whoever brought our command down, also when we took no side', () => {
+  const { state } = chosen(war(), 2);
+  for (const [side, who] of [['hollum', 'odo'], ['grund', 'elder']] as const) {
+    state.rocks[0].ships = [newWarship(state, side, 'raider', { x: 0, y: 0, heading: 0 })];
+    expect(lastWord(state, 'command').who).toBe(who);
+  }
+});
+it('promises more trust after supper only from whoever would give it', () => {
+  const said = (grudge: Partial<Record<Rival, number>>): string => {
+    const { state } = chosen(war(), 2);
+    Object.assign(state.relations.grudge, grudge);
+    state.tick = 60 * DAY;
+    const { opening, mid } = CONTRACT_STORY['6'];
+    return nextCall(state, [...HELLO, ...[...opening, ...mid].map(({ id }) => id).filter((id) => id !== '6-supper')], NO_CHARTER)?.replies[0]?.likely ?? '';
+  };
+  expect(said({})).toContain('Odo and the Elder both trust us more.');
+  expect(said({ hollum: 1 })).toContain('Only the Elder trusts us more.');
+  expect(said({ hollum: 1, grund: 1 })).toContain('Neither trusts us more');
+});
+
 describe('a contract that cannot be won any more', () => {
   const late = (day: number, reply = 0): Session => { const session = chosen(war(), reply); session.state.tick = (day - 1) * DAY; session.state.fleet.ships = []; return session; };
   it('says so, waits, and says it once', () => {
     expect(outOfReach(late(100).state)).toBeNull();
-    const session = late(146);
+    const session = late(149);
     for (let n = 0; n < DAY && session.hopeless === null; n += 1) { session.advance(1 / 30); while (session.call !== null) session.answer(); }
     expect(session.hopeless).toContain('Nothing of ours can break a command');
     expect(session.stopped).toBe(true);
@@ -97,12 +131,46 @@ describe('a contract that cannot be won any more', () => {
     on(session, 1.5);
     expect(session.hopeless).toBeNull();
   });
+  it('is asked about once in a contract, also when the game was put away in between', () => {
+    const session = late(149);
+    for (let n = 0; n < DAY && session.hopeless === null; n += 1) { session.advance(1 / 30); while (session.call !== null) session.answer(); }
+    expect(session.hopeless).not.toBeNull();
+    session.playOn();
+    expect(new Session(session.state, session.heard, false).hopeless).toBeNull();
+    expect(new Session(session.state, HELLO, false).hopeless).not.toBeNull();
+  });
+  const foe = (state: GameState): number => homeOf(state, 'hollum')?.rock ?? -1;
+  it('is not given up on while a fleet of ours is on its way', () => {
+    const { state } = late(149);
+    state.belt.journeys.push({ id: 990, kind: 'fleet', side: 'us', from: 0, to: foe(state), left: state.tick, due: state.tick + DAY, load: { hulls: ['fighter'], ships: [991] } });
+    expect(outOfReach(state)).toBeNull();
+  });
+  it('is not given up on while an empty silo can still be loaded', () => {
+    const { state } = late(149), [anvil] = state.rocks;
+    anvil.buildings.push(newBuilding(900, 'silo', 3, DAY), newBuilding(901, 'silo', 5, DAY));
+    expect(outOfReach(state)).toBeNull();
+    state.tick = Math.round(148.5 * DAY);
+    expect(outOfReach(state)).not.toBeNull();
+  });
+  it('is not given up on while the rock could still be flown into them, though the hauler is here now', () => {
+    const { state } = late(149), [anvil] = state.rocks;
+    anvil.buildings.push(newBuilding(900, 'engine', ENGINE_CELLS[0] ?? 0, DAY));
+    lieBeside(state, foe(state));
+    state.rules = { ...state.rules, haulerStays: state.rules.haulerEvery };
+    expect(hauler(state).docked).toBe(true);
+    expect(outOfReach(state)).toBeNull();
+  });
+  it('is not given up on while a gift could still settle it, from 5 and 3', () => {
+    const { state } = late(150);
+    Object.assign(state.relations.trust, { hollum: 5, grund: 3 });
+    expect(outOfReach(state)).toBeNull();
+  });
   it('is not given up on while missiles are ready, or while both are nearly won over', () => {
-    const armed = late(146).state;
+    const armed = late(149).state;
     armed.barrage.stock.blast = 4;
     expect(outOfReach(armed)).toBeNull();
-    const near = late(146, 2).state;
-    Object.assign(near.relations.trust, { hollum: 3, grund: 3 });
+    const near = late(149, 0).state;
+    Object.assign(near.relations.trust, { hollum: 4, grund: 4 });
     expect(outOfReach(near)).toBeNull();
     near.relations.trust.grund = 1;
     expect(outOfReach(near)).not.toBeNull();

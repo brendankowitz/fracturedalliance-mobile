@@ -12,7 +12,7 @@ import { CONTEMPT } from './contempt';
 import { isHome } from './fleet';
 import { burnsADay, lieBeside, skyOver } from './move';
 import { BARREL, TURRET, inPicture, strike } from './raid';
-import { changeTrust, isBlamed, MOST_TRUST, provoke, RIVALS, silence } from './relations';
+import { changeTrust, isBlamed, MOST_TRUST, provoke, RIVALS, silence, whatIf } from './relations';
 import { createRng } from './rng';
 import { onOurSide, OUR_SIDE } from './sides';
 import { guardsRecord, RECORD } from './court';
@@ -180,18 +180,18 @@ export function forecast(state: GameState, target: Colony): { readonly least: nu
   return { least: calm.ours, most: hard.ours, breaks: calm.breaks ? 'easily' : hard.breaks ? 'overburning' : 'no' };
 }
 
-/** What it costs to have flown into them, whether they broke or not. Whoever liked us has seen it, unless an agent has put the blame on somebody else. */
+/** What it costs to have flown into them, whether they broke or not. Whoever liked us has seen it, but for the ones we did it for, unless an agent has put the blame on somebody else. */
 function payWithTrust(state: GameState, who: Rival, events: GameEvent[]): void {
   if (isBlamed(state, who)) return;
   changeTrust(state, who, -MOST_TRUST, events);
   state.relations.grudge[who] += 2;
-  for (const other of RIVALS) if (other !== who && state.relations.trust[other] >= 3) changeTrust(state, other, -1, events);
+  for (const other of RIVALS) if (other !== who && other !== state.sides.ally && state.relations.trust[other] >= 3) changeTrust(state, other, -1, events);
 }
 /** The trust that ramming a rock would cost, worked out on a copy by the rules themselves, so that the card can promise it. */
 export function ramCosts(state: GameState, rock: number): { readonly lost: Readonly<Record<Rival, number>>; readonly truce: boolean; /** Who is blamed instead of us, and then it costs none. */ readonly blamed: Rival | null } {
   const who = colonyAt(state, rock)?.owner, { relations: now } = state, lost = { kryll: 0, hollum: 0, grund: 0 };
   if (who === undefined || who === 'us') return { lost, truce: false, blamed: null };
-  const then: GameState = { ...state, relations: { ...now, trust: { ...now.trust }, grudge: { ...now.grudge }, halfway: { ...now.halfway }, truce: { ...now.truce }, breaking: { ...now.breaking }, blame: now.blame === null ? null : { ...now.blame } } };
+  const then = whatIf(state);
   provoke(then, who, []);
   payWithTrust(then, who, []);
   for (const each of RIVALS) lost[each] = now.trust[each] - then.relations.trust[each];

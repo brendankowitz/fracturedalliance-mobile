@@ -4,6 +4,7 @@ import { courtRock, endingDone, whoComes, type Phase } from './court';
 import { distance } from './board';
 import { DAY } from './content';
 import { deadlineOf, isEnemy, type GameState } from './state';
+import { outOfReach } from './goal';
 import { flightPlan, lieBeside } from './move';
 import { newGame } from './newGame';
 import { apply, step } from './step';
@@ -93,6 +94,14 @@ describe('the end', () => {
   });
 });
 
+it('is given up on only when three engines would come too late, and never on slow orbits', () => {
+  const state = newGame('7', 3), left = (days: number): string | null => { state.tick = Math.round((deadlineOf(state) - days) * DAY); return outOfReach(state); };
+  state.belt.shape = 'ring';
+  expect([left(30), left(12)]).toEqual([null, null]);
+  expect(left(3)).toContain('three engines');
+  state.belt.shape = 'orbit';
+  expect(left(3)).toBeNull();
+});
 it('lies near enough to fly there in good time, on every belt', () => {
   for (let seed = 1; seed <= 60; seed += 1) {
     const state = newGame('7', seed), [anvil] = state.belt.map, court = courtRock(state);

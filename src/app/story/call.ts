@@ -47,6 +47,8 @@ export type When = (state: GameState, charter: Charter) => boolean;
 export interface ContractCalls {
   readonly when: Readonly<Record<string, When>>;
   readonly deeds?: Readonly<Partial<Record<Deed, readonly Command[]>>>;
+  /** What the first answer to a call will bring as things are, where the words in src/story could promise too much. */
+  readonly likely?: Readonly<Partial<Record<string, (state: GameState) => string>>>;
   /** What a deed comes to exactly, for one that is asked about twice. */
   readonly sure?: Readonly<Partial<Record<Deed, (state: GameState) => string>>>;
 }
@@ -66,14 +68,15 @@ export function useless(state: GameState, reply: Reply): string | null {
 interface Around {
   readonly deeds?: ContractCalls['deeds'];
   readonly sure?: ContractCalls['sure'];
+  readonly likely?: ContractCalls['likely'];
   /** Where everything a reply brings lands. Anvil when it is not given. */
   readonly rock?: number;
   /** What tells the game that this reply was given, by its place among them. -1 is for "Not today". */
   readonly close?: (reply: number) => readonly Command[];
 }
-export function toCall(state: GameState, { id, who, lines, replies }: Omit<Written, 'when'>, { deeds = {}, sure = {}, rock = 0, close = () => [] }: Around = {}): Call {
-  const ready = ({ text, likely, effects = [], deed }: Written['replies'][number], n: number): Reply => {
-    const cost = effects.filter(isCost), exact = deed === undefined ? undefined : sure[deed]?.(state);
+export function toCall(state: GameState, { id, who, lines, replies }: Omit<Written, 'when'>, { deeds = {}, sure = {}, likely: brings = {}, rock = 0, close = () => [] }: Around = {}): Call {
+  const ready = ({ text, likely: usual, effects = [], deed }: Written['replies'][number], n: number): Reply => {
+    const likely = n === 0 ? brings[id]?.(state) ?? usual : usual, cost = effects.filter(isCost), exact = deed === undefined ? undefined : sure[deed]?.(state);
     return {
       text, ...(likely === undefined ? {} : { likely }), ...(exact === undefined ? {} : { sure: exact }), ...(cost.length === 0 ? {} : { cost }),
       then: [...effects.filter((effect) => !isCost(effect)).map((effect) => ({ type: 'effect', rock, effect }) as const), ...(deed === undefined ? [] : deeds[deed] ?? []), ...close(n)],

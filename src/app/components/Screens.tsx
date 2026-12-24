@@ -25,7 +25,7 @@ function Licences({ left }: { readonly left: number }): ReactElement {
 }
 
 export function MenuSheet({ game, session }: { readonly game: Game; readonly session: Session }): ReactElement {
-  const { asked: sure, ask } = useSure<'give up'>(), { state } = session, contract = contractOf(state), quick = state.mode === 'quick', sky = state.condition === null ? QUIET : CONDITIONS[state.condition];
+  const { asked: sure, ask } = useSure<'again' | 'give up'>(), { state } = session, contract = contractOf(state), quick = state.mode === 'quick', sky = state.condition === null ? QUIET : CONDITIONS[state.condition];
   const { quickBest } = game.profile, best = quickBest[state.quick.shape], [side, setSide] = useState<'here' | 'settings'>('here');
   const { captain } = state, held = quick ? state.quick.blueprints : game.profile.blueprints;
   return (
@@ -44,7 +44,10 @@ export function MenuSheet({ game, session }: { readonly game: Game; readonly ses
           </div>
         )}
         <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Save and leave</button>
-        <button type="button" className={`go whole ${sure !== null ? 'hot' : 'dim'}`} onClick={() => { ask('give up', () => { game.giveUp(); }); }}>{quick ? (sure !== null ? 'End it here? Your score counts' : 'End this belt') : sure !== null ? 'Lose a licence and give up?' : 'Give up this contract'}</button>
+        <button type="button" className={`go whole ${sure === 'again' ? 'hot' : 'dim'}`} onClick={() => { ask('again', () => { game.restart(); }); }}>
+          {sure === 'again' ? 'Go back to day 1?' : quick ? 'Restart this belt' : 'Restart this contract'}<small>{quick ? 'The same belt. This score will not count' : 'The same rock, and no licence lost'}</small>
+        </button>
+        <button type="button" className={`go whole ${sure === 'give up' ? 'hot' : 'dim'}`} onClick={() => { ask('give up', () => { game.giveUp(); }); }}>{quick ? (sure === 'give up' ? 'End it here? Your score counts' : 'End this belt') : sure === 'give up' ? 'Lose a licence and give up?' : 'Give up this contract'}</button>
       </div>
     </div>
   );
@@ -52,14 +55,14 @@ export function MenuSheet({ game, session }: { readonly game: Game; readonly ses
 
 /** The contract can no longer be won, and the game says so before the player finds out the slow way. */
 export function HopelessSheet({ game, session, why }: { readonly game: Game; readonly session: Session; readonly why: string }): ReactElement {
-  const { asked, ask } = useSure<'again'>(), { licences } = game.profile;
+  const { asked, ask } = useSure<'again'>();
   return (
     <div className="over" role="dialog" aria-modal="true" aria-label="This cannot be won any more">
       <div className="metal sheet">
-        <div className="led center"><h2 className="amber">This cannot be won any more</h2><p>{why}</p><Licences left={licences} /></div>
+        <div className="led center"><h2 className="amber">This cannot be won any more</h2><p>{why}</p></div>
         <button type="button" className="go whole" autoFocus onClick={() => { session.playOn(); }}>Play on anyway</button>
-        <button type="button" className={`go whole ${asked === null ? 'dim' : 'hot'}`} data-testid="start-again" onClick={() => { ask('again', () => { game.giveUp(); }); }}>
-          {asked === null ? 'Start it again' : licences > 1 ? 'Really hand in a licence?' : 'Really hand in the last one?'}<small>{licences > 1 ? `Costs one licence, of the ${licences} we have` : 'Costs the last licence, and ends the charter'}</small>
+        <button type="button" className={`go whole ${asked === null ? 'dim' : 'hot'}`} data-testid="start-again" onClick={() => { ask('again', () => { game.restart(); }); }}>
+          {asked === null ? 'Restart this contract' : 'Go back to day 1?'}<small>The same rock, and no licence lost</small>
         </button>
       </div>
     </div>
