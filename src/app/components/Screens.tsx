@@ -151,8 +151,10 @@ export function PlateScreen({ game }: { readonly game: Game }): ReactElement | n
 
 /** How far it got, as a reason to have another go. */
 function howClose({ goal, reason, contract, day }: Outcome): string {
-  const left = goal.of - goal.done;
-  if (reason === 'command') return `Day ${day}, and ${goal.text.startsWith('Odo') ? goal.text : goal.text.charAt(0).toLowerCase() + goal.text.slice(1)}.`;
+  const left = goal.of - goal.done, small = goal.text.charAt(0).toLowerCase() + goal.text.slice(1);
+  // These two say what to do, or where we were, and not how much of it was done.
+  if (['reach', 'destroyShip'].includes(CONTRACTS[contract].goal.kind)) return /^(At|On) /.test(goal.text) ? `Day ${day}, ${small}.` : `Day ${day}. Still to do: ${small}.`;
+  if (reason === 'command') return `Day ${day}, and ${goal.text.startsWith('Odo') ? goal.text : small}.`;
   return CONTRACTS[contract].goal.kind === 'ship' && left <= goal.of / 4 ? `Only ${left} ${left === 1 ? 'crate' : 'crates'} short. So close.` : `${goal.text}.`;
 }
 
