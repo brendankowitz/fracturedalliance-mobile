@@ -144,9 +144,9 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   },
 
   '7': {
-    name: 'Tribunal', goal: { kind: 'reach', place: 'courthouse' }, deadline: 100, plate: 7, next: [], ready: false,
+    name: 'Tribunal', grant: 1200, goal: { kind: 'reach', place: 'courthouse' }, deadline: 100, plate: 7, next: [], ready: true,
     views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine'], raids: [],
-    belt: { rocks: 9, rivals: [{ who: 'kryll', strength: 5 }] },
+    belt: { rocks: 9, rivals: [{ who: 'kryll', strength: 5, court: true }] },
   },
 };
 

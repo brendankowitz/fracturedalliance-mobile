@@ -1,0 +1,18 @@
+/* Naming who did it */
+.over > .sheet.table { gap: 10px; } .tabled { display: flex; flex-direction: column; gap: 7px; height: min(392px, 56vh); overflow-y: auto; scrollbar-width: none; padding: 3px; }
+.tabled .plate { font-size: 15px; line-height: 1.34; padding: 12px 14px; flex: none; } .tabled .slots { grid-template-columns: repeat(6, 1fr); flex: none; } .quote { display: grid; gap: 3px; font-size: 14px; line-height: 1.3; flex: none; text-shadow: none; }
+.fa .option.suspect { grid-template-columns: 50px 1fr; min-height: 0; height: 58px; flex: none; padding: 4px 10px 4px 4px; font-size: 13px; line-height: 1.2; color: #aeb6c8; }
+.suspect > img, .suspect > .face, .suspect > .portrait { width: 50px; height: 50px; min-height: 0; border-radius: 6px; object-fit: contain; } .suspect b { font-size: 15px; }
+.suspect.cleared b { color: #8b93a6; text-decoration: line-through; text-decoration-color: #ff7a66; text-decoration-thickness: 2px; } .suspect.cleared > :first-child { filter: grayscale(1) brightness(.6); }
+
+/* At the courthouse */
+.page { display: flex; flex-direction: column; justify-content: center; min-height: 104px; } .page .plate { font-size: 15px; line-height: 1.36; }
+.ways { display: grid; gap: 10px; padding: 0 3px; } .fa .option.way { display: grid; grid-template-columns: 1fr; gap: 2px; min-height: 0; padding: 9px 12px; } .way small { font-size: 13px; opacity: 1; }
+.fa .down { display: block; margin: 10px auto 0; min-width: 210px; pointer-events: auto; }
+.voices { margin: 8px 10px 0; padding: 7px 12px; display: grid; gap: 1px; font-size: 14px; line-height: 1.28; text-shadow: none; pointer-events: none; animation: heard .4s ease-out; } @keyframes heard { from { opacity: 0; transform: translateY(-6px); } }
+
+/* The last page */
+.finale { display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; min-height: 196px; } .last { display: grid; gap: 5px; } .fa .last h2 { font-size: 23px; line-height: 1.15; color: #ffc877; }
+.naming { display: grid; gap: 2px; font-size: 14px; text-shadow: none; } .fa .naming input { width: 100%; height: 44px; border: 0; outline: 0; background: none; color: #7ff0b4; font: inherit; font-size: 22px; -webkit-user-select: text; user-select: text; } .naming:focus-within { outline: 2px solid #7df0d2; outline-offset: 2px; }
+.calm .voices { animation: none; }
+@media (max-height: 700px) { .fa .option.suspect { height: 52px; } .suspect > img, .suspect > .face, .suspect > .portrait { width: 44px; height: 44px; } .page .plate, .tabled .plate { font-size: 14px; line-height: 1.3; } .fa .option.way { font-size: 13px; padding: 7px 10px; } .ways { gap: 8px; } .voices { font-size: 13px; } }

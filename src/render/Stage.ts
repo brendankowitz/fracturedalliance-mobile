@@ -6,6 +6,8 @@ import type { GameState } from '@game/state';
 import { Barrage, type BarrageLook } from './Barrage';
 import { Board, type Look } from './Board';
 import { Burn, type BurnLook } from './Burn';
+import type { EndingId } from '../story/endings';
+import { Finale } from './Finale';
 import { Flight, type Way } from './Flight';
 import { BeltMap, type MapLook } from './Map';
 import { neededFor } from './needed';
@@ -22,7 +24,7 @@ const HALF = 32;
 /** How often to draw: every frame, half as often to spare the battery, or not at all. */
 export type Haste = 'full' | 'half' | 'none';
 
-/** One class to a scene, each in its own file. The flight to a new place stands apart, because no contract is running. */
+/** One class to a scene, each in its own file. The flight to a new place and the last picture stand apart, because no contract is running. */
 const SCENES = { board: Board, map: BeltMap, barrage: Barrage, burn: Burn } as const;
 export type SceneName = keyof typeof SCENES;
 export type Scenes = { readonly [Name in SceneName]: InstanceType<(typeof SCENES)[Name]> };
@@ -36,6 +38,7 @@ export class Stage {
   shown: SceneName | null = null;
   scene: Scene<Looks[SceneName]> | null = null;
   flight: Flight | null = null;
+  finale: Finale | null = null;
   #room = { top: 0, bottom: 0 };
   readonly #pace = new Pace();
   #haste: Haste = 'full';
@@ -112,10 +115,12 @@ export class Stage {
     this.#fit();
   }
   showFlight(way: Way): void { this.clear(); this.flight = new Flight(this.#app, this.#art, way); }
+  showFinale(how: EndingId): void { this.clear(); this.finale = new Finale(this.#app, this.#art, how); this.#fit(); }
   clear(): void {
     this.flight?.destroy();
+    this.finale?.destroy();
     this.scene?.destroy();
-    this.flight = this.scene = this.shown = null;
+    this.flight = this.finale = this.scene = this.shown = null;
   }
   /** How much of the top and bottom the panels cover. */
   leave(top: number, bottom: number): void {
@@ -123,5 +128,5 @@ export class Stage {
     this.#room = { top, bottom };
     this.#fit();
   }
-  #fit(): void { this.scene?.resize(this.#room.top, this.#room.bottom); this.flight?.resize(); }
+  #fit(): void { this.scene?.resize(this.#room.top, this.#room.bottom); this.flight?.resize(); this.finale?.resize(this.#room.top, this.#room.bottom); }
 }

@@ -4,6 +4,7 @@ import type { ContractId } from '@game/contracts';
 import { hasBerth } from '@game/fleet';
 import type { GameState } from '@game/state';
 import type { Command } from '@game/systems';
+import type { EndingId } from '../../story/endings';
 import type { Call as Written, Deed, Effect, Speaker, TruthId } from '../../story/types';
 
 export interface Reply {
@@ -37,9 +38,9 @@ export interface Call {
 }
 
 /** What the story so far has to do with who calls. */
-export interface Charter { readonly truth: TruthId | null; readonly path: readonly ContractId[] }
+export interface Charter { readonly truth: TruthId | null; readonly path: readonly ContractId[]; /** How the charter before this one ended. */ readonly before: EndingId | null }
 /** For a contract that stands by itself. */
-export const NO_CHARTER: Charter = { truth: null, path: [] };
+export const NO_CHARTER: Charter = { truth: null, path: [], before: null };
 export type When = (state: GameState, charter: Charter) => boolean;
 
 /** What one contract adds to its calls in src/story/contracts.ts. A call that is not in `when` never comes. */

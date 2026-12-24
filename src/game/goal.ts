@@ -1,9 +1,11 @@
 /** What a contract asks for, in words, and how far along it is. */
 import type { Goal } from './contracts';
 import { greatShield, loadedNow, OUR_DAYS, siloRoom } from './barrage';
-import { homes } from './belt';
+import { daysTo, homes } from './belt';
+import { BROADCAST_DAYS, broadcastDay, courtRock, endingDone, NEAR } from './court';
 import { BUILD_TICKS, DAY, ORE } from './content';
 import { fleetDays, sailors } from './fleet';
+import { enginesOn, fastest } from './move';
 import { runLacks } from './ram';
 import { homeOf, TRUCE, truceLeft } from './relations';
 import { losers, refusedBy } from './sides';
@@ -52,14 +54,17 @@ export function goalOf(state: GameState): Progress {
       return { done: walls - left, of: walls + 1, text: left === walls ? `${whose} command still stands` : left === 0 ? `${whose} command has no walls left` : `${whose} command: ${left} of ${walls} walls left` };
     }
     case 'reach': {
-      const done = state.belt.reached.includes(goal.place) ? 1 : 0;
-      return { done, of: 1, text: done === 1 ? `At the ${goal.place}` : goalLine(goal) };
+      const { phase } = state.court, done = endingDone(state);
+      if (phase === 'tell' && done < 1) return { done: broadcastDay(state) - 1, of: BROADCAST_DAYS, text: `On the air, day ${broadcastDay(state)} of ${BROADCAST_DAYS}` };
+      return { done, of: 1, text: { way: goalLine(goal), guard: 'Get past the guard', door: 'At the courthouse', ram: 'Fly Anvil into Tribunal', tell: 'The whole night is out', sell: 'Bring it to Helion’s ship' }[phase] };
     }
   }
 }
 
 /** With more days than this left, whatever is still missing can be built and sent. */
 const ENOUGH_DAYS = 10;
+/** The rock itself can need longer than that to cross the whole map. */
+const FAR_DAYS = 25;
 /** The most trust that truces can still bring with each of them, before the end. */
 function trustToCome(state: GameState, who: 'hollum' | 'grund', days: number): number {
   const left = truceLeft(state, who), held = left === null ? 0 : TRUCE.days - left / DAY;
@@ -83,11 +88,19 @@ function tooLateToFire(state: GameState, days: number): string | null {
   const building = homes(state).some(({ buildings }) => buildings.some((b) => b.kind === 'silo' && !finished(b)));
   return building || siloRoom(state) > greatShield(state, annex) || days >= OUR_DAYS + BUILD_TICKS / DAY ? null : `A silo, and missiles from it, cannot be there in the ${Math.ceil(days)} days left.`;
 }
+/** Whether the courthouse is further than three engines could take us, with the days it takes to build one when none runs. */
+function tooFar(state: GameState, days: number): string | null {
+  const court = courtRock(state);
+  if (state.court.phase !== 'way' || court === undefined) return null;
+  const need = (daysTo(state, 0, court.id, 1) - NEAR) / fastest(state) + (enginesOn(state) === 0 ? BUILD_TICKS / DAY : 0);
+  return need <= days ? null : `Tribunal is ${Math.ceil(need)} days away with three engines, and there ${days <= 1 ? 'is 1 day' : `are ${Math.ceil(days)}`} left.`;
+}
 /** Why the contract cannot be won any more, in words for the player. Null while it can, or while nobody can tell. A kind of goal that can run out of road has its own case here. */
 export function outOfReach(state: GameState): string | null {
   const { goal } = contractOf(state), days = deadlineOf(state) - (state.tick / DAY);
-  if (state.mode !== 'contract' || days >= ENOUGH_DAYS) return null;
+  if (state.mode !== 'contract' || days >= (goal.kind === 'reach' ? FAR_DAYS : ENOUGH_DAYS)) return null;
   if (goal.kind === 'barrage') return tooLateToFire(state, days);
+  if (goal.kind === 'reach') return tooFar(state, days);
   if (goal.kind !== 'breakOrPeace') return null;
   const both = ['hollum', 'grund'] as const, { trust } = state.relations;
   if (losers(state).flatMap((who) => homeOf(state, who) ?? []).some(({ rock }) => canStrike(state, rock, days))) return null;

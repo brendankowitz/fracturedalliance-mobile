@@ -192,8 +192,9 @@ export function isWar(state: GameState): boolean { const { views, buildings } = 
 
 /** Brings ships in over a rock to attack it. */
 export function launch(state: GameState, colony: Colony, { who, ships, volleys, hull = 'raider' }: { readonly who: Side; readonly ships: number; readonly volleys: number; readonly hull?: Hull }, events: GameEvent[]): void {
-  const taken = new Set<number | null>();
-  for (let n = 0; n < ships; n += 1) {
+  // Raiders without a court have nobody to send them all at once.
+  const taken = new Set<number | null>(), many = who === 'kryll' && state.court.before === 'ram' ? Math.max(1, ships - 1) : ships;
+  for (let n = 0; n < many; n += 1) {
     if (isWar(state)) {
       // In pairs, one behind the other.
       colony.ships.push(newWarship(state, who, hull, { x: (n % 2 === 0 ? -1 : 1) * (50 + (n >> 1) * 14), y: -EDGE - (n >> 1) * 120 - (n % 2) * 40, heading: Math.PI / 2 }, { volleys }));
@@ -201,7 +202,7 @@ export function launch(state: GameState, colony: Colony, { who, ships, volleys, 
     }
     const target = pickTarget(state, colony, taken);
     taken.add(target);
-    colony.ships.push(newShip(state, who, hull, { x: (n - (ships - 1) / 2) * 92, y: -EDGE - n * APART, heading: Math.PI / 2 }, volleys, target));
+    colony.ships.push(newShip(state, who, hull, { x: (n - (many - 1) / 2) * 92, y: -EDGE - n * APART, heading: Math.PI / 2 }, volleys, target));
   }
   if (colony.owner === 'us') scramble(state, colony);
   events.push({ type: 'raid', rock: colony.rock, who });

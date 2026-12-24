@@ -1,6 +1,7 @@
 /** The belt map: pull a line from a rock of ours to send something down it, or tap a rock to see what it is. */
 import { useState, type ReactElement } from 'react';
 import { firesOn } from '@game/barrage';
+import { courtRock, guardsRecord, isLast } from '@game/court';
 import { beltRock, daysTo, homes, isWreck, lateFee, minesBetween, moveTrip, scoutTrip, settleTrip, type BeltCommand, type Trip } from '@game/belt';
 import { supply } from '@game/colony';
 import { canVisit, homeOf, MOST_TRUST, raidsBy, truceLeft } from '@game/relations';
@@ -19,6 +20,7 @@ import type { Session } from '../Session';
 import { hasWhat, nameOf } from '../tells/belt';
 import { days as inDays } from '../tells/words';
 import { Card } from './Card';
+import { BuyerCard, CourtCard } from './court';
 import { MoveButton, MoveCard, RamButton, RamWords, UnderWay, canMove, planMove } from './moving';
 import type { Drag, View } from './view';
 import './scan.css';
@@ -50,7 +52,7 @@ function offersOf(state: GameState, from: number, to: number, fleet = false): Of
   const rock = beltRock(state, to), name = nameOf(state, to);
   if (rock === undefined) return [];
   if (rock.broken) return [];
-  if (rock.owner !== null && rock.owner !== 'us') return hasDock(state) && !onOurSide(state, to) ? [{ says: `Attack ${name}`, trip: fleetTrip(state, from, to), send: { type: 'sendFleet', from, to } }] : [];
+  if (rock.owner !== null && rock.owner !== 'us') return hasDock(state) && !onOurSide(state, to) && !guardsRecord(state, to) ? [{ says: `Attack ${name}`, trip: fleetTrip(state, from, to), send: { type: 'sendFleet', from, to } }] : [];
   if (rock.owner === 'us' && fleet) return [{ says: `The fleet to ${name}`, trip: fleetTrip(state, from, to), send: { type: 'sendFleet', from, to } }];
   if (rock.owner === 'us') return [{ says: `A freighter to ${name}`, trip: { ...freightTrip(state, from, to, 'ore'), trouble: null }, send: null }];
   const scout: Offer = { says: rock.seen ? `Late Fee to ${name}` : 'Late Fee into the dark', trip: scoutTrip(state, from, to), send: { type: 'scout', rock: from, to } }, offers: Offer[] = [];
@@ -314,7 +316,7 @@ function Theirs({ session, rock, owner }: { readonly session: Session; readonly 
 }
 
 function ScanPanel({ session }: { readonly session: Session }): ReactElement | null {
-  const { rock, spot } = session.looks.map, owner = rock === null ? null : beltRock(session.state, rock)?.owner ?? null;
+  const { rock, spot } = session.looks.map, { owner = null, look = null } = (rock === null ? undefined : beltRock(session.state, rock)) ?? {}, isCourt = look === 'map-tribunal', close = (): void => { hold(session, null); };
   // The map is a picture. Whoever plays with keys or a screen reader picks a rock from this list, which shows itself when it is reached.
   const list = (
     <nav className="rocks" aria-label="Rocks">
@@ -325,7 +327,7 @@ function ScanPanel({ session }: { readonly session: Session }): ReactElement | n
   );
   if (spot !== null) return <>{list}<div className="slot" key="move"><MoveCard session={session} spot={spot} back={() => { hold(session, spot.beside, spot.beside === null ? null : 0); }} gone={() => { hold(session, null); }} /></div></>;
   if (rock === null) return list;
-  return <>{list}<div className="slot" key={rock}>{owner === 'us' ? <Ours session={session} rock={rock} /> : owner === null ? <Free session={session} rock={rock} /> : <Theirs session={session} rock={rock} owner={owner} />}</div></>;
+  return <>{list}<div className="slot" key={rock}>{isCourt ? <CourtCard session={session} rock={rock} close={close} /> : look === 'map-helion' ? <BuyerCard session={session} rock={rock} close={close} /> : owner === 'us' ? <Ours session={session} rock={rock} /> : owner === null ? <Free session={session} rock={rock} /> : <Theirs session={session} rock={rock} owner={owner} />}</div></>;
 }
 
 /** The next thing to do on the map, while there is one. */
@@ -333,6 +335,8 @@ function hint({ state, looks }: Session): string | null {
   const hit = homes(state).find(underAttack);
   if (hit !== undefined) return `Raiders at ${nameOf(state, hit.rock)}! Tap it, and go there.`;
   if (looks.map.fleet === true) return 'Pull a line to where the fleet should go.';
+  if (isLast(state) && state.court.phase === 'way' && canMove(state)) return `Tap ${courtRock(state)?.name ?? 'Tribunal'} to take the whole rock there.`;
+  if (state.court.phase === 'sell' && canMove(state)) return 'Tap Helion’s ship to take the record there.';
   const foe = refusedBy(state), home = foe === null ? undefined : homeOf(state, foe);
   if (home !== undefined && canMove(state)) {
     const lacks = runLacks(state, home.rock), name = nameOf(state, home.rock);

@@ -182,6 +182,9 @@ for f in sorted(src.iterdir()):
         img, small = Image.open(f).convert('RGBA'), {'quality': 88, 'method': 6}
         if f.stem.startswith('turn-'):
             img = turning(img, density=DENSITY.get(f.stem, 2.2), margin=MARGIN.get(f.stem, 0))
+            if f.stem == 'turn-helion':
+                side = img.width // 6
+                on_map(img.crop((3 * side, 0, 4 * side, side))).save(dst / 'map-helion.webp', quality=88, method=6)
             if f.stem in DENSITY:
                 small = {'quality': 82, 'alpha_quality': 85, 'method': 6}
         elif f.stem.startswith('find-'):

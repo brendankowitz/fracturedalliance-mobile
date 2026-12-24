@@ -13,6 +13,7 @@ import type { Board } from '@render/Board';
 import { mapArt, urlOf } from '@render/pictures';
 import type { CueName } from '../audio/cues';
 import { useSure } from '../components/useSure';
+import { rockName } from '../rockName';
 import type { Session } from '../Session';
 import { nameOf } from '../tells/belt';
 import { days } from '../tells/words';
@@ -147,7 +148,7 @@ function Visit({ session }: { readonly session: Session }): ReactElement {
     <section className="detail" aria-label="Somebody else's rock">
       <img src={urlOf(spot === undefined ? 'map-rock-1' : mapArt(spot))} alt="" />
       <div className="words"><h2>{spot?.name ?? 'Not ours'}</h2><p>{spot?.broken === true ? 'Broken in four. Nobody is left here to mind that we look.' : hasAgents(session.state) ? strengthOf(session.colony, session.state.tick, wallsOf(session.state, session.colony.owner)) : 'Not our rock. We may look, and they know that we are looking.'}</p></div>
-      <div className="actions"><button type="button" className="go dim" onClick={() => { session.visit(0); }}>Home to Anvil</button><button type="button" className="go" onClick={() => { session.open('scan'); }}>Back to the map</button></div>
+      <div className="actions"><button type="button" className="go dim" onClick={() => { session.visit(0); }}>Home to {rockName.is}</button><button type="button" className="go" onClick={() => { session.open('scan'); }}>Back to the map</button></div>
     </section>
   );
 }

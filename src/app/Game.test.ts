@@ -131,7 +131,7 @@ describe('a charter', () => {
   it('goes on from a win by way of one blueprint and a flight', () => {
     const { game, store } = playing(nearlyWon());
     game.session?.send({ type: 'load', rock: 0, ore: 'ember', crates: 5 });
-    game.afterPlate();
+    game.play();
     expect(game.screen).toBe('blueprint');
     const [first] = blueprintsFor(game.profile);
     if (first === undefined) throw new Error('No blueprint was offered');

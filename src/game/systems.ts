@@ -10,6 +10,7 @@ import { burn, type BurnCommand, type BurnEvent } from './burn';
 import type { Carry } from './carry';
 import type { Check } from './check';
 import { colony, type ColonyCommand, type ColonyEvent } from './colony';
+import { court, type CourtCommand, type CourtEvent } from './court';
 import { crisis, type CrisisCommand, type CrisisEvent } from './crisis';
 import { finds, type FindsCommand, type FindsEvent } from './finds';
 import { fleet, type FleetCommand, type FleetEvent } from './fleet';
@@ -40,6 +41,7 @@ interface Commands {
   quick: QuickCommand;
   crisis: CrisisCommand;
   sides: SidesCommand;
+  court: CourtCommand;
 }
 /** Whatever acts on a rock says which, in `rock`. */
 export type Command = Commands[keyof Commands];
@@ -60,6 +62,7 @@ interface Events {
   quick: QuickEvent;
   crisis: CrisisEvent;
   sides: SidesEvent;
+  court: CourtEvent;
 }
 /** Whatever happens on a rock says which, in `rock`. */
 export type GameEvent = Events[keyof Events];
@@ -87,4 +90,4 @@ export interface System {
 }
 
 /** Relations come last, so that they see everything the others did to a rival in the same tick. */
-export const SYSTEMS: readonly System[] = [colony, trade, belt, raid, orders, fleet, barrage, burn, finds, quick, crisis, sides, relations];
+export const SYSTEMS: readonly System[] = [colony, trade, belt, raid, orders, fleet, barrage, burn, finds, quick, crisis, sides, court, relations];

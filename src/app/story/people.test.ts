@@ -126,10 +126,10 @@ describe('a clue', () => {
   it('comes only in the charter whose truth it belongs to', () => {
     const state = on('4', 75), heard = ['4-hello', '4-truce', '4-orders', '4-why', '4-odo', '4-elder', '4-sign', '4-deal'];
     for (const { id, tell, falseTrail } of TRUTHS) {
-      const call = nextCall(state, heard, { truth: id, path: ['3b'] });
+      const call = nextCall(state, heard, { truth: id, path: ['3b'], before: null });
       if (call !== null) expect([...tell.calls, ...falseTrail.calls].map((each) => each.id)).toContain(call.id);
     }
-    expect(TRUTHS.some(({ id }) => nextCall(state, heard, { truth: id, path: [] })?.id.startsWith(id) ?? false)).toBe(true);
+    expect(TRUTHS.some(({ id }) => nextCall(state, heard, { truth: id, path: [], before: null })?.id.startsWith(id) ?? false)).toBe(true);
     expect(nextCall(state, heard, NO_CHARTER)?.id).toBeUndefined();
   });
 });

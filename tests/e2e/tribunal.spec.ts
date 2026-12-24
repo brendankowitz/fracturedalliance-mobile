@@ -1,0 +1,98 @@
+import { expect, test, type Page } from '@playwright/test';
+import { DAY } from '../../src/game/content';
+import { courtRock } from '../../src/game/court';
+import { lieBeside } from '../../src/game/move';
+import type { GameState } from '../../src/game/state';
+import { apply } from '../../src/game/step';
+import { newProfile, type Profile } from '../../src/progress/profile';
+import { ENDINGS, type EndingId } from '../../src/story/endings';
+import { ready } from '../balance/court';
+import { again, expectWhole, start } from './between';
+
+const MET = ['captain-marlow', 'captain-vex', 'captain-odo', 'captain-elder', '7-hello', '7-vex', '7-crew', '7-helion', '7-late', '7-steps'];
+async function open(page: Page, run: GameState | null, more: Partial<Profile> = {}): Promise<string[]> {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await start(page, { ...newProfile(3), truth: 'clerk', captain: 'smuggler', contract: '7', path: ['1', '2', '3a', '4', '5b', '6'], plates: [1, 2, 3, 4, 5, 6], flown: true, named: 'nobody', heard: MET, run, ...more });
+  return errors;
+}
+const door = (): GameState => { const state = ready(3); lieBeside(state, courtRock(state)?.id ?? -1); Object.assign(state.court, { phase: 'door', since: state.tick }); return state; };
+/** An ending that was chosen a while ago, and is nearly over. */
+function nearly(how: EndingId): GameState {
+  const state = door();
+  apply(state, { type: 'finish', how });
+  if (how === 'ram' && state.burn.run !== null) state.burn.run.far = 60;
+  if (how === 'tell') state.court.since = state.tick - 20 * DAY + 60;
+  if (how === 'sell') lieBeside(state, state.court.buyer ?? -1);
+  state.raid.coming = [];
+  return state;
+}
+/** Taps through everything that is said, for as long as anything is. */
+async function hearOut(page: Page): Promise<void> {
+  const next = page.getByTestId('next'), end = page.getByTestId('the-end');
+  await next.waitFor({ timeout: 60_000 });
+  while (!await end.isVisible()) { await expectWhole(page); await next.tap(); }
+}
+
+for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) test.describe(`Tribunal at ${size.width} by ${size.height}`, () => {
+  test.use({ viewport: size });
+
+  test('somebody is named with the plates on the table, and only with a second tap', async ({ page }) => {
+    const errors = await open(page, null, { named: null, heard: [...MET, 'clerk-tell-1'] }), say = page.getByTestId('accuse');
+    await page.getByTestId('next').tap();
+    await page.getByTestId('next').tap();
+    await expectWhole(page);
+    await page.getByRole('button', { name: 'Odd things' }).tap();
+    await expect(page.getByText('Now read page two.')).toBeVisible();
+    await page.getByTestId('to-names').tap();
+    await expect(say).toBeDisabled();
+    await page.getByTestId('name-clerk').tap();
+    await say.tap();
+    await expect(say).toContainText('Really');
+    await again(page);
+    // Nothing was said yet, so the table is still laid.
+    await expect(page.getByTestId('opening')).toBeVisible();
+    await page.getByTestId('next').tap();
+    await page.getByTestId('next').tap();
+    await page.getByTestId('to-names').tap();
+    await page.getByTestId('name-clerk').tap();
+    await say.tap();
+    await page.waitForTimeout(500);
+    await say.tap();
+    await expect(page.getByRole('heading', { name: 'You are right' })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('the choice at the door can wait, and can be taken back until it is confirmed', async ({ page }) => {
+    const errors = await open(page, door()), next = page.getByTestId('next'), ways = page.getByTestId('way-tell');
+    while (!await ways.isVisible()) await next.tap();
+    await expect(page.getByTestId('decide')).toBeDisabled();
+    await page.getByTestId('not-yet').tap();
+    await expect(ways).toHaveCount(0);
+    await page.getByRole('button', { name: /Down to the record/ }).tap();
+    await ways.tap();
+    await expectWhole(page);
+    await page.getByTestId('decide').tap();
+    await page.getByRole('button', { name: 'No, wait' }).tap();
+    await expect(ways).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  for (const how of ['ram', 'tell', 'sell'] as const) test(`${how}: goes on to the last words, and from there to a new charter`, async ({ page }) => {
+    test.slow();
+    const errors = await open(page, nearly(how)), go = page.getByRole('button', { name: /^(Go|Carry on)$/ });
+    await go.first().tap();
+    await hearOut(page);
+    await expect(page.getByTestId('the-end')).toContainText(ENDINGS[how].last);
+    await expectWhole(page);
+    await again(page);
+    // Whoever leaves before the light is out finds it all again.
+    await hearOut(page);
+    if (how === 'ram') await page.getByRole('textbox').fill('Teapot');
+    await page.getByTestId('new-charter').tap();
+    await expect(page.getByTestId('the-end')).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId('start')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+});

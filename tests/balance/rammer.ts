@@ -13,12 +13,9 @@ import { apply, step } from '@game/step';
 
 const STANDING: readonly Kind[] = ['mine', 'mine', 'mine', 'water', 'refinery', 'solar', 'solar', 'solar', 'habitat', 'habitat', 'life', 'turret', 'turret', 'turret', 'vault', 'shield'];
 
-export function ready(seed: number, { who = 'grund', strength, engines }: { readonly who?: Rival; readonly strength: number; readonly engines: number }, setup: Partial<Setup> = {}): GameState {
-  const state = newGame('3a', seed, { ...PLAIN, ...setup }), [anvil] = state.rocks, theirs = state.rocks.find(({ owner }) => owner !== 'us');
-  if (theirs === undefined) throw new Error('Nobody to ram');
-  const spot = beltRock(state, theirs.rock);
-  if (spot !== undefined) spot.owner = who;
-  state.rocks = [anvil, newRival(state, theirs.rock, who, strength)];
+/** Puts up a colony that has been here for a while. */
+export function furnish(state: GameState, engines: number): void {
+  const [anvil] = state.rocks;
   const put = (kind: Kind, n: number, nearCommand = false): void => {
     const open = Array.from({ length: CELLS }, (_, cell) => cell).filter((cell) => fits(state, anvil, kind, cell)), near = open.filter((cell) => touches(cell, COMMAND_CELL));
     const from = nearCommand && near.length > 0 ? near : open, cell = from[(n * 5) % from.length];
@@ -28,6 +25,14 @@ export function ready(seed: number, { who = 'grund', strength, engines }: { read
   for (const cell of ENGINE_CELLS.slice(0, engines)) { anvil.buildings.push({ ...newBuilding(state.nextId, 'engine', cell, BUILD_TICKS), on: true }); state.nextId += 1; }
   STANDING.forEach((kind, n) => { put(kind, n, kind === 'turret' || kind === 'shield'); });
   anvil.people = 16;
+}
+export function ready(seed: number, { who = 'grund', strength, engines }: { readonly who?: Rival; readonly strength: number; readonly engines: number }, setup: Partial<Setup> = {}): GameState {
+  const state = newGame('3a', seed, { ...PLAIN, ...setup }), [anvil] = state.rocks, theirs = state.rocks.find(({ owner }) => owner !== 'us');
+  if (theirs === undefined) throw new Error('Nobody to ram');
+  const spot = beltRock(state, theirs.rock);
+  if (spot !== undefined) spot.owner = who;
+  state.rocks = [anvil, newRival(state, theirs.rock, who, strength)];
+  furnish(state, engines);
   // Beside them, with something to burn.
   anvil.stores.ember = 9;
   lieBeside(state, theirs.rock);

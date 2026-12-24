@@ -5,16 +5,17 @@ import { colonyAt, type GameState, type Rival } from '@game/state';
 import { urlOf } from '@render/pictures';
 import type { Speaker, Talk } from '../../story/types';
 import type { Session } from '../Session';
+import { called } from '../rockName';
 import { SPEAKERS, useless, type Call, type Reply } from '../story';
 import { Portrait } from './Portrait';
 import { moodOf, Trust } from './Trust';
 import { useSure } from './useSure';
 import './calling.css';
 
-const RIVAL: Readonly<Partial<Record<Speaker, Rival>>> = { vex: 'kryll', odo: 'hollum', elder: 'grund' };
+export const RIVAL: Readonly<Partial<Record<Speaker, Rival>>> = { vex: 'kryll', odo: 'hollum', elder: 'grund' };
 
 /** The company's badge, for somebody who only ever sends a voice. */
-function Badge(): ReactElement {
+export function Badge(): ReactElement {
   return (
     <svg className="face" viewBox="0 0 100 100" aria-hidden="true">
       <circle cx="50" cy="50" r="44" fill="#1a1f2e" stroke="#ffb347" strokeWidth="4" />
@@ -30,7 +31,7 @@ export function Said({ talk }: { readonly talk: Talk }): ReactElement {
   return (
     <div className="led said" data-testid="said">
       {rival === undefined ? <Badge /> : <Portrait who={rival} close />}
-      <div><b className="blue">{who.name}</b>{talk.lines.map((line) => <p key={line}>{line}</p>)}</div>
+      <div><b className="blue">{who.name}</b>{talk.lines.map((line) => <p key={line}>{called(line)}</p>)}</div>
     </div>
   );
 }
@@ -65,7 +66,7 @@ function Replies({ session, call, answer }: { readonly session: Session; readonl
 
 export function Calling({ session, call, answer }: { readonly session: Session; readonly call: Call; readonly answer: (reply: Reply) => void }): ReactElement {
   const who = SPEAKERS[call.who], rival = RIVAL[call.who], { relations } = session.state, { scene } = call;
-  const speech = <div className="led speech">{call.lines.map((line) => <p key={line}>{line}</p>)}{call.until !== undefined && <p className="amber until">{call.until}</p>}</div>;
+  const speech = <div className="led speech">{call.lines.map((line) => <p key={line}>{called(line)}</p>)}{call.until !== undefined && <p className="amber until">{call.until}</p>}</div>;
   const replies = (
     <>
       <Replies key={call.id} session={session} call={call} answer={answer} />
@@ -75,7 +76,7 @@ export function Calling({ session, call, answer }: { readonly session: Session; 
   if (rival === undefined) return (
     <div className="over" role="dialog" aria-modal="true" aria-label={scene?.title ?? `Call from ${who.name}`}>
       <div className="metal sheet call">
-        {scene === undefined ? <div className="led caller"><Badge /><div><h2>{who.name}</h2><p className="blue">{who.from}</p></div></div>
+        {scene === undefined ? <div className="led caller"><Badge /><div><h2>{who.name}</h2><p className="blue">{called(who.from)}</p></div></div>
           : <figure className="found"><img src={urlOf(scene.art)} alt="" /><figcaption><h2>{scene.title}</h2><p className="blue">{scene.where}</p></figcaption></figure>}
         {speech}{replies}
       </div>

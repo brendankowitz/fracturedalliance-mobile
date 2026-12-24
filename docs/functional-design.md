@@ -233,8 +233,14 @@ There are nine contracts. You play seven, because twice you choose between two. 
 
 *Marlow: "About that writing. Burn it, please."*
 
-- **Goal:** reach the courthouse by day 100, then choose an ending and survive it.
+- **Goal:** reach the courthouse by day 100, then choose an ending and survive it. The rock itself has to go there, on engines of its own.
 - **New:** nothing. This one asks for everything you have learned.
+- **On the way:** patrols set out for you from day 18, every 18 days.
+- **At the courthouse:** the clock stops, and the guard rises in two halves. Friends who trust you 3 or more bring ships of their own. So do the enemies, and whoever you refused in Crossfire is one of them.
+- **At the door:** nobody attacks, so there is time to build before you choose. A choice can be taken back until it is confirmed.
+- **Ram it:** the ending comes however well the last run is flown, because nobody else is on board to be lost. Veering off leads back to the door.
+- **Tell everyone:** 20 days on the air, with four raids that can all be seen coming. The rock cannot move meanwhile.
+- **Sell it:** Helion's ship waits as far away as there is room, and two ships come after you every 5 days.
 - **The catch:** friends you made come to help. So do the enemies.
 - **Plate:** the whole night, start to finish, and the truth.
 
@@ -502,7 +508,7 @@ The contracts and their goals keep their order, so you always know what you are 
 
 ### After an ending
 
-- **The belt remembers.** After *Ram it* the Kryll are scattered raiders, and you name your new rock. After *Tell everyone* you start with a truce. After *Sell it* you start rich and distrusted.
+- **The belt remembers.** After *Ram it* the Kryll are scattered raiders who come with one ship fewer, and you name your new rock. After *Tell everyone* you start with a truce with everybody. After *Sell it* you start with 400 credits more, and everybody trusts you 1 less.
 - **The archive** keeps every truth and ending you have found: six truths, three endings, eighteen to collect.
 - **Harder terms.** After your first finished charter you may sign extra clauses, such as shorter deadlines or no pausing. Each one unlocks something: a hull, a warhead, a blueprint or a paint scheme.
 - **Nothing makes you stronger outright.** Unlocks add choices, not power.

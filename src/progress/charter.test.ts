@@ -97,7 +97,7 @@ describe('blueprints', () => {
   it('wait until there is something for them to change', () => {
     const offered = (): Set<string> => new Set(seeds.flatMap((seed) => blueprintsFor({ ...won, seed })));
     // Ships, missiles and engines are there, so what changes them is dealt. Before there was a contract with engines, that was not.
-    vi.spyOn(contracts.CONTRACTS['6'], 'ready', 'get').mockReturnValue(false);
+    for (const id of ['6', '7'] as const) vi.spyOn(contracts.CONTRACTS[id], 'ready', 'get').mockReturnValue(false);
     expect(offered()).not.toContain('cold');
     vi.restoreAllMocks();
     expect(offered()).toContain('cold');

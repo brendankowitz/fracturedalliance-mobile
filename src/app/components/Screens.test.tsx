@@ -6,23 +6,10 @@ import { newProfile } from '@progress/profile';
 import { Game } from '../Game';
 import { offline } from '../offline';
 import { lastWord } from '../story';
-import { EndScreen, LostScreen, PlateScreen, Title } from './Screens';
+import { LostScreen, PlateScreen, Title } from './Screens';
 
 vi.stubGlobal('matchMedia', () => new EventTarget());
 const gameWith = (text: string): Game => new Game({ read: () => text, write: () => undefined });
-
-it('names the contract that can be played again, and counts the ones still to come', () => {
-  const game = gameWith(JSON.stringify(newProfile(3)));
-  game.profile = { ...game.profile, contract: '2' };
-  const { unmount } = render(<EndScreen game={game} />);
-  screen.getByRole('button', { name: 'Play Company on a new rock' });
-  screen.getByText(/^Five more contracts are/);
-  unmount();
-  game.profile = { ...game.profile, contract: '3a' };
-  render(<EndScreen game={game} />);
-  screen.getByRole('button', { name: 'Play Unclaimed on a new rock' });
-  screen.getByText(/^Four more contracts are/);
-});
 
 it('lets neither fingers nor keys begin a game while a new version takes over', () => {
   offline.leaving = true;

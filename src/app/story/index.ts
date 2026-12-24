@@ -2,10 +2,11 @@
 import { CONTRACTS, type ContractId } from '@game/contracts';
 import { isBroken } from '@game/relations';
 import { losers, refusedBy } from '@game/sides';
-import type { GameState } from '@game/state';
-import { LASTING } from '@progress/profile';
+import { dayOf, type GameState } from '@game/state';
+import { LASTING, REMEMBERED } from '@progress/profile';
 import { CAPTAINS } from '../../story/captains';
 import { CONTRACT_STORY } from '../../story/contracts';
+import { ENDINGS } from '../../story/endings';
 import { EVIDENCE, PLATES, WHOLE_NIGHT, type Plate } from '../../story/plates';
 import type { Speaker, Talk, TruthId } from '../../story/types';
 import { toCall, type Call, type Charter, type ContractCalls } from './call';
@@ -18,7 +19,7 @@ import { contract4 } from './contract-4';
 import { contract5a } from './contract-5a';
 import { contract5b } from './contract-5b';
 import { contract6 } from './contract-6';
-import { contract7 } from './contract-7';
+import { contract7, helpCall } from './contract-7';
 import { findCall } from './finds';
 import { isSilent } from './people';
 import { quickCall } from './quick';
@@ -49,10 +50,16 @@ export function greeted(state: GameState, heard: readonly string[], call: Call):
   return hello === null ? call : { ...hello, replies: hello.replies.map((reply) => ({ ...reply, after: call })) };
 }
 
+/** What is said at the start of a charter about how the last one ended: at once, and a few days later. */
+function remembered(state: GameState, heard: readonly string[], { before, path }: Charter): Call | null {
+  if (before === null || path.length > 0 && state.contract !== '4') return null;
+  const n = ENDINGS[before].next.calls.findIndex((_, each) => !heard.includes(REMEMBERED + String(each)) && dayOf(state) >= 1 + each * 5), talk = ENDINGS[before].next.calls[n];
+  return talk === undefined ? null : toCall(state, { id: REMEMBERED + String(n), ...talk, replies: [{ text: 'It is good to be back' }] });
+}
 /** What the story rings by itself. The contract's own calls come first, then what gives the truth away. */
 function storyCall(state: GameState, heard: readonly string[], charter: Charter): Call | null {
   const { opening, mid } = CONTRACT_STORY[state.contract], { when, deeds, sure } = CONTRACT_CALLS[state.contract];
-  const due = [...opening, ...mid].find(({ id, who }) => !heard.includes(id) && !isSilent(state, who) && when[id]?.(state, charter) === true), call = due === undefined ? clueCall(state, heard, charter) : toCall(state, due, { deeds, sure });
+  const due = [...opening, ...mid].find(({ id, who }) => !heard.includes(id) && !isSilent(state, who) && when[id]?.(state, charter) === true), call = remembered(state, heard, charter) ?? (due === undefined ? helpCall(state, heard) ?? clueCall(state, heard, charter) : toCall(state, due, { deeds, sure }));
   return call === null ? null : helloFrom(call.who, state, heard) ?? call;
 }
 /**

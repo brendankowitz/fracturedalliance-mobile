@@ -282,7 +282,7 @@ it('takes only the commands of the run while one is flown', () => {
 });
 
 it('says that their missiles have hit something only when they have', () => {
-  const first = contract5b.when['5b-first'], { state } = armed('5b'), told = (): boolean | undefined => first?.(state, { truth: 'clerk', path: [] });
+  const first = contract5b.when['5b-first'], { state } = armed('5b'), told = (): boolean | undefined => first?.(state, { truth: 'clerk', path: [], before: null });
   state.barrage.next = state.tick + 1;
   run(state, 2, ({ type }) => type === 'launched');
   apply(state, { type: 'fly', ...farAway(state), beside: null });

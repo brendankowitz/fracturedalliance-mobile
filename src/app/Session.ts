@@ -15,6 +15,8 @@ type Listener = (events: readonly GameEvent[]) => void;
 
 const NOTE_SECONDS = 3.2;
 const REDRAW_SECONDS = 0.12;
+/** Kept with the calls that were heard. */
+const READ = '7-read';
 
 export class Session {
   readonly state: GameState;
@@ -31,6 +33,8 @@ export class Session {
   menu = false;
   /** Why the contract cannot be won any more, until the player has decided what to do about it. */
   hopeless: string | null = null;
+  /** Whether we have gone back up from the courthouse, to build before we choose. */
+  #away = false;
   #playsOn = false;
   readonly #charter: Charter;
   #noteFor = 0;
@@ -56,7 +60,7 @@ export class Session {
   /** The rock of ours that the panels are about, also while the player looks at somebody else's. */
   get home(): Colony { return this.colony.owner === 'us' ? this.colony : this.state.rocks[0]; }
   /** Something lies over the game, so whatever was being held is let go of. */
-  get covered(): boolean { return this.call !== null || this.menu || this.choosing || this.hopeless !== null; }
+  get covered(): boolean { return this.call !== null || this.menu || this.choosing || this.deciding || this.hopeless !== null; }
   say(note: string): void { this.note = note; this.#noteFor = NOTE_SECONDS; }
   hush(): void { this.note = ''; this.#noteFor = 0; }
 
@@ -64,6 +68,12 @@ export class Session {
   get part(): number { return this.stopped ? 0 : this.#owed; }
   /** Two gifts wait to be chosen between. */
   get choosing(): boolean { return this.state.quick.gifts.length > 0; }
+  /** We stand in front of the record, and nothing goes on until something is done with it. */
+  get deciding(): boolean { return this.state.court.phase === 'door' && this.state.result === null && this.call === null && !this.#away; }
+  leaveDoor(): void { this.#away = true; this.changed(); }
+  toDoor(): void { this.#away = false; this.changed(); }
+  get hasRead(): boolean { return this.heard.includes(READ); }
+  read(): void { this.heard = [...this.heard, READ]; this.changed(); }
   get stopped(): boolean { return this.speed === 0 || this.covered || this.state.result !== null; }
 
   /** A run is flown by hand, so Fast has to wait until it is over. */
@@ -122,6 +132,7 @@ export class Session {
   }
 
   #tell(events: readonly GameEvent[]): void {
+    if (events.some(({ type }) => type === 'atTheDoor')) this.#away = false;
     if (events.some(({ type }) => type === 'ramBegan')) { this.open('burn'); this.rock = 0; }
     if (events.some(({ type }) => type === 'ramOver')) this.visit(0);
     for (const event of events) for (const { notes } of TELLS) {

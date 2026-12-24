@@ -3,6 +3,7 @@ import { distance, type Point } from './board';
 import { beltRock, drifted, inside, type BeltRock } from './belt';
 import { count, number, orNull, shape } from './check';
 import { DAY } from './content';
+import { mustStay } from './court';
 import { goHome } from './contempt';
 import type { Journey } from './journeys';
 import type { Raider } from './raid';
@@ -53,6 +54,8 @@ export const MISSES = 14;
 export const enginesOn = (state: GameState): number => state.rocks[0].buildings.filter((b) => b.kind === 'engine' && b.on).length;
 /** Ember that they burn in a day. Whoever starts with a cold engine has one that needs none. */
 export const burnsADay = (state: GameState, engines = enginesOn(state)): number => Math.max(0, engines - (state.rules.freeEngine ? 1 : 0));
+/** Steps of the map a day with as many engines as a rock can have. */
+export const fastest = (state: GameState): number => PACE[3] * state.rules.engineSpeed;
 const paceOf = (state: GameState): number => ((PACE[enginesOn(state)] ?? PACE[3]) * state.rules.engineSpeed) / DAY;
 
 /** Eight ways round a rock, and eight between them, without asking for an angle. */
@@ -117,9 +120,9 @@ export function flightPlan(state: GameState, to: Point, beside: number | null): 
   return {
     at: { x: at.x, y: at.y }, days: all, ember: all * a, lasts, flown, ends: anvilIn(state, at, pace, flown, flown), missed: visitsUntil(state, state.tick + flown),
     attack: attacks.find(({ finds }) => finds) ?? attacks[0] ?? null,
-    trouble: engines === 0 ? 'Needs a working engine' : state.burn.flight !== null ? 'We are under way' : skyOver(state.rocks[0]) !== null ? skyOver(state.rocks[0])
+    trouble: mustStay(state) ?? (engines === 0 ? 'Needs a working engine' : state.burn.flight !== null ? 'We are under way' : skyOver(state.rocks[0]) !== null ? skyOver(state.rocks[0])
       : clock.docked ? `The hauler is tied up here for ${say(days(state.rules.haulerStays * DAY - clock.ticks))} more`
-      : course === null ? 'No room for us there' : distance(here, at) < 2 ? 'We are there already' : lasts === 0 ? `Needs ${a} ember for the first day` : null,
+      : course === null ? 'No room for us there' : distance(here, at) < 2 ? 'We are there already' : lasts === 0 ? `Needs ${a} ember for the first day` : null),
   };
 }
 
@@ -134,7 +137,7 @@ export function missesUs(state: GameState, journey: number): boolean {
 /** The first attack that would find us and that we could still fly away from, and the ticks until it is here. */
 export function canDodge(state: GameState): { readonly what: Attack; readonly ticks: number } | null {
   const a = burnsADay(state), pace = paceOf(state), away = Math.floor((MISSES + NEAR) / pace) + 1;
-  if (pace === 0 || state.burn.flight !== null || hauler(state).docked || state.rocks[0].stores.ember < a * days(away)) return null;
+  if (pace === 0 || mustStay(state) !== null || state.burn.flight !== null || hauler(state).docked || state.rocks[0].stores.ember < a * days(away)) return null;
   const raid = raidsOnUs(state).find((other) => away <= looksIn(state, other) && !missesUs(state, other.id));
   return raid === undefined ? null : { what: whatIs(raid), ticks: raid.due - state.tick };
 }
@@ -208,7 +211,9 @@ const raidsOnUs = (state: GameState): Journey[] => state.belt.journeys.filter(({
 /** Remembers where each raid on Anvil is flying to. */
 function watchRaids(state: GameState, anvil: BeltRock): void {
   if (state.belt.journeys.length === 0 && state.burn.aims.length === 0) return;
-  state.burn.aims = raidsOnUs(state).map(({ id }) => ({ id, ...pick(aimOf(state, id) ?? anvil) }));
+  // Whoever is after the record goes to where we will be, if we keep to our course.
+  const { court: { phase }, burn: { flight } } = state, ahead = (raid: Journey): Point => (phase === 'sell' && flight !== null ? anvilIn(state, flight, paceOf(state), flightLeft(state), looksIn(state, raid)) : anvil);
+  state.burn.aims = raidsOnUs(state).map((raid) => ({ id: raid.id, ...pick(aimOf(state, raid.id) ?? ahead(raid)) }));
 }
 /** Turns those round that are about to find nothing. */
 function turnBack(state: GameState, events: GameEvent[]): void {

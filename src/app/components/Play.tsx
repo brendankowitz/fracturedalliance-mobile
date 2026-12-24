@@ -4,10 +4,12 @@ import { contractOf, underAttack } from '@game/state';
 import { canLoad } from '@game/trade';
 import { advice } from '../advice';
 import type { Game } from '../Game';
+import { called } from '../rockName';
 import type { Session } from '../Session';
 import { VIEWS } from '../views';
 import { GiftSheet } from './Blueprints';
 import { Calling } from './Calling';
+import { DoorButton, DoorSheet, Voices } from './Door';
 import { Header } from './Header';
 import { Icon } from './icons';
 import { HopelessSheet, MenuSheet } from './Screens';
@@ -28,7 +30,7 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
   const { views, buildings } = contractOf(state), armed = buildings.includes('turret'), danger = underAttack(colony), holding = session.looks.board;
   const loading = session.view === 'trade' && state.mode === 'contract' && canLoad(state, colony) && stored(colony) > 0 && !danger;
   // What a view asks for is worth more than being told of the pause, which the lit button shows as well.
-  const tell = session.note !== '' ? session.note : holding.kind !== null && holding.cell === null ? 'Tap a lit spot.' : view.hint?.(session) ?? (session.speed === 0 ? 'Paused. You can still build and trade.' : loading ? 'Hold Load to keep the crates coming.' : advice(state, colony));
+  const tell = called(session.note !== '' ? session.note : holding.kind !== null && holding.cell === null ? 'Tap a lit spot.' : view.hint?.(session) ?? (session.speed === 0 ? 'Paused. You can still build and trade.' : loading ? 'Hold Load to keep the crates coming.' : advice(state, colony)));
   // With only the rock and the trade sheet, everything fits one row. After that the clock gets a row of its own.
   const crowded = views.length > 2;
   const buttons = views.map((id) => {
@@ -46,9 +48,9 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
     <div className={`play on-${session.view} ${crowded ? 'crowded' : ''}`} data-tick={state.tick} data-target={session.looks.map.pull?.to ?? undefined} data-testid="play">
       {colony.alert && <div className="alarm-glow" aria-hidden="true" />}
       <div ref={top}>{view.Top === undefined ? <Header session={session} /> : <view.Top session={session} />}</div>
-      <div className="spacer">{view.Over !== undefined && <view.Over session={session} />}</div>
+      <div className="spacer"><Voices state={state} />{state.court.phase === 'door' && !session.deciding && session.call === null && <DoorButton session={session} />}{view.Over !== undefined && <view.Over session={session} />}</div>
       <div className={`metal bottom ${view.tall === true ? 'tall' : ''}`}>
-        {view.Top === undefined && <p className={`led note ${danger ? 'red' : 'amber'}`} role="status" data-testid="note">{tell}</p>}
+        {view.Top === undefined && <p className={`led note ${danger ? 'red' : 'amber'}`} role="status" data-testid="note">{called(tell)}</p>}
         <view.Panel session={session} />
         {crowded && view.Top === undefined && <div className="nav clock">{clock}</div>}
         {view.Top === undefined && <nav className={`nav ${!crowded && armed ? 'five' : ''}`} style={crowded ? { gridTemplateColumns: `repeat(${views.length}, 1fr)` } : undefined}>
@@ -60,6 +62,7 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
       <div ref={bottom} className="footprint" aria-hidden="true" />
       {session.call !== null && <Calling key={session.call.id} session={session} call={session.call} answer={(reply) => { game.cue('tap'); session.answer(reply); }} />}
       {session.choosing && session.call === null && <GiftSheet session={session} />}
+      {session.deciding && !session.menu && <DoorSheet session={session} />}
       {session.hopeless !== null && session.call === null && !session.menu && <HopelessSheet game={game} session={session} why={session.hopeless} />}
       {session.menu && <MenuSheet game={game} session={session} />}
     </div>

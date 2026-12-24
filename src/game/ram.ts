@@ -15,6 +15,7 @@ import { BARREL, TURRET, inPicture, strike } from './raid';
 import { changeTrust, isBlamed, MOST_TRUST, provoke, RIVALS, silence } from './relations';
 import { createRng } from './rng';
 import { onOurSide, OUR_SIDE } from './sides';
+import { guardsRecord, RECORD } from './court';
 import { colonyAt, type Building, type Colony, type GameState, type Rival, type Side } from './state';
 import type { GameEvent } from './systems';
 import { hauler } from './trade';
@@ -126,6 +127,8 @@ export const LAST_CHANCE = 4;
 export const secondsLeft = (run: Run): number => run.far / Math.max(1, run.speed);
 export const canVeer = (run: Run): boolean => run.phase === 'flying' && secondsLeft(run) > LAST_CHANCE;
 
+/** The run that ends the story, with everybody off the rock. */
+const isFinal = ({ court: { phase } }: GameState): boolean => phase === 'ram';
 /** How heavy a rock is: the rock itself, and everything on it. */
 const weight = (colony: Colony): number => 24 + colony.buildings.reduce((sum, b) => sum + (b.kind === 'shield' && b.on ? 4 : b.hurt ? 0.5 : 1), 0);
 /** Below this much left of us, our command centre goes too. */
@@ -133,6 +136,8 @@ const DEADLY = 25;
 export interface Likely { readonly ours: number; readonly theirs: number; /** Whether their command centre goes, and whether ours does. */ readonly breaks: boolean; readonly deadly: boolean }
 /** What would be left of both, in hundredths, if they met at this speed and this far from the middle. */
 export function likely(state: GameState, target: Colony, speed: number, off = 0): Likely {
+  // The last one ends the story however it is flown. Nothing is left of either, and nobody else is on board to be lost.
+  if (isFinal(state)) return { ours: 0, theirs: 0, breaks: true, deadly: false };
   const force = ((speed - 14) / 27) * (weight(state.rocks[0]) / weight(target)) * (1 - 0.35 * Math.min(1, Math.abs(off) / WAY.side));
   const share = (least: number, most: number, at: number): number => Math.round(Math.max(least, Math.min(most, at)));
   const ours = share(5, 90, 62 * force);
@@ -151,6 +156,8 @@ const EVERY = { turret: 9, missile: 11 } as const;
 const REACH = { round: 112, missile: 128 } as const;
 /** Ticks until the dust has settled. After that it waits for the player. */
 export const CRASH_TICKS = 6.4 * TICKS_PER_SECOND;
+/** The last of all is over sooner. What became of both is told from somewhere else, because nobody is here to see it. */
+const FLASH_TICKS = 3 * TICKS_PER_SECOND;
 const VEER_TICKS = 3 * TICKS_PER_SECOND;
 
 /** How near we have to be on the map before a run can begin, in its steps. */
@@ -160,6 +167,7 @@ export function runLacks(state: GameState, target: number): string | null {
   const need = burnsADay(state), left = hauler(state), [anvil] = state.rocks, there = colonyAt(state, target), ours = ({ side }: { readonly side: Side }): boolean => side === 'us';
   if (there === undefined || inPieces(state, target)) return 'Nobody lives there';
   if (onOurSide(state, target)) return OUR_SIDE;
+  if (guardsRecord(state, target)) return RECORD;
   // What flies over either rock would hang in the air for the whole run, and come down on whatever is left.
   return enginesOf(anvil).length === 0 ? 'Needs a working engine' : state.burn.flight !== null ? 'We are under way' : skyOver(anvil) !== null ? skyOver(anvil)
     : there.ships.some(ours) ? 'Not while our own ships are over them' : there.missiles.some(ours) ? 'Not while our own missiles come down there'
@@ -401,7 +409,7 @@ export function stepRun(state: GameState, run: Run, events: GameEvent[]): void {
   run.age += 1;
   run.since += 1;
   if (target === undefined || (run.phase === 'veered' && run.since >= VEER_TICKS)) { endRun(state, run, events); return; }
-  if (run.phase === 'crash') return;
+  if (run.phase === 'crash') { if (isFinal(state) && run.since >= FLASH_TICKS) endRun(state, run, events); return; }
   run.x += Math.max(-WAY.slide, Math.min(WAY.slide, (run.aim - run.x) * WAY.turn)) * PER_TICK;
   if (run.phase === 'veered') return;
   burnEngines(state, run, events);
