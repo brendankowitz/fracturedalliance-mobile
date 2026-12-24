@@ -123,6 +123,8 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
     });
 
     for (const [name, says] of [['The long haul', 'orders'], ['Unclaimed', 'nightglass']] as const) test(`from the end of contract 2 to ${name}: a blueprint, the choice and the flight, each once and each kept`, async ({ page }) => {
+      // It loads the game anew after every step, and takes over a minute on a busy machine.
+      test.slow();
       const profile: Profile = { ...newProfile(3), captain: 'smuggler', contract: '2', path: ['1'], blueprints: ['salvage'], flown: true, heard: ['captain-marlow', 'captain-vex', ...CONTRACT_STORY['2'].opening.map(({ id }) => id)] }, run = deal(profile);
       while (run.tick < (HAULER.first - 1) * DAY + 30) step(run);
       run.shipped = 236;
