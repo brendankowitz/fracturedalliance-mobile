@@ -193,7 +193,7 @@ It measures the processor only. A browser without a screen draws in software, so
 | Textures, MB | 50 | 36 | 34 | 29 | 43 | 44 | 34 | 46 | 43 | 53 |
 | JavaScript, MB | 12 | 7 | 7 | 9 | 9 | 8 | 8 | 9 | 9 | 10 |
 
-The raid and the three scenes of the war were measured later than the rest, each time in milliseconds being the best of a few runs on a busy machine.
+The raid and the three scenes of the war were measured later than the rest, and their times are the best of a few runs on a busy machine.
 
 The sheets for a fight are fetched long before one, but the hauler, the gunship and the warheads are only given to the graphics chip when they are due (`src/render/needed.ts`). For up to a minute after a barrage has landed, both rocks and the hauler are held at once, which is the 53 MB.
 
