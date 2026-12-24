@@ -76,7 +76,7 @@ const ACTS: readonly Act[] = [
     if (t === seconds(7)) show.send('kryll', 'raider', show.some(3, 4), show.from === 1 ? -1 : 1, { volleys: 1 });
     if (t === seconds(11)) show.racks();
   } },
-  { name: 'launch', art: ['trail', 'blast', 'scatter', 'decoy'], least: seconds(15), longest: seconds(20), start(show) { show.trade(); show.launch(show.some(5, 8)); },
+  { name: 'launch', art: ['silo', 'trail', 'blast', 'scatter', 'decoy'], least: seconds(15), longest: seconds(20), start(show) { show.trade(); show.launch(show.some(5, 8)); },
     during(show, t) { if (t === seconds(5) || t === seconds(10)) show.launch(show.some(3, 5)); } },
   { name: 'barrage', art: ['trail', 'fire', 'decoy', 'scatter', 'burner'], least: seconds(18), longest: seconds(24), start(show) { show.bombard(show.some(2, 3), show.some(2, 4), show.some(1, 2)); } },
   { name: 'contempt', art: ['contempt', 'fighter', 'bastion', 'blast', 'trail'], least: seconds(10), longest: seconds(48), start(show) {

@@ -29,8 +29,8 @@ export type Scenes = { readonly [Name in SceneName]: InstanceType<(typeof SCENES
 /** What the player holds over each scene. */
 export interface Looks { board: Look; map: MapLook; barrage: BarrageLook; burn: BurnLook }
 
-/** The name of a turning sheet, or of a row of pictures. */
-export type Sheet = Turning | 'trail' | 'fire';
+/** The name of a turning sheet, or of a row of pictures. The silo is a row of one. */
+export type Sheet = Turning | 'trail' | 'fire' | 'silo';
 
 export class Stage {
   readonly #app: Application;
@@ -99,7 +99,7 @@ export class Stage {
   }
   /** The same for the show behind the title: these sheets and no others, until it asks for the next ones. Returns whether all of them are here and ready. */
   hold(sheets: readonly Sheet[]): boolean {
-    return this.#keep(sheets.map((sheet) => ({ frames: sheet === 'trail' || sheet === 'fire' ? this.#art.strip(sheet, 8) : this.#art.turning(sheet), soon: true })));
+    return this.#keep(sheets.map((sheet) => ({ frames: sheet === 'trail' || sheet === 'fire' || sheet === 'silo' ? this.#art.strip(sheet, sheet === 'silo' ? 1 : 8) : this.#art.turning(sheet), soon: true })));
   }
   /** Gives one sheet to the chip, and lets go of all that are not wanted any more. Returns whether there was nothing left to wait for. */
   #keep(needed: readonly Needed[]): boolean {
