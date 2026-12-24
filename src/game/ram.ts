@@ -173,12 +173,13 @@ function payWithTrust(state: GameState, who: Rival, events: GameEvent[]): void {
 }
 /** The trust that ramming a rock would cost, worked out on a copy by the rules themselves, so that the card can promise it. */
 export function ramCosts(state: GameState, rock: number): { readonly lost: Readonly<Record<Rival, number>>; readonly truce: boolean } {
-  const who = colonyAt(state, rock)?.owner, then: GameState = { ...state, relations: structuredClone(state.relations) }, lost = { kryll: 0, hollum: 0, grund: 0 };
+  const who = colonyAt(state, rock)?.owner, { relations: now } = state, lost = { kryll: 0, hollum: 0, grund: 0 };
   if (who === undefined || who === 'us') return { lost, truce: false };
+  const then: GameState = { ...state, relations: { ...now, trust: { ...now.trust }, grudge: { ...now.grudge }, halfway: { ...now.halfway }, truce: { ...now.truce } } };
   provoke(then, who, []);
   payWithTrust(then, who, []);
-  for (const each of RIVALS) lost[each] = state.relations.trust[each] - then.relations.trust[each];
-  return { lost, truce: state.relations.truce[who] !== null };
+  for (const each of RIVALS) lost[each] = now.trust[each] - then.relations.trust[each];
+  return { lost, truce: now.truce[who] !== null };
 }
 
 /** The player's own way into a run. An ending that calls for one can go straight to `beginRun`, which asks for nothing. */

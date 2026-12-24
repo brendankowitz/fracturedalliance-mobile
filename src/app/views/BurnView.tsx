@@ -12,23 +12,33 @@ import type { View } from './view';
 
 /** How far across the screen a thumb goes for the whole way, in pixels. */
 const THUMB = 120;
-/** Which finger has the wheel, and where the finger and the rock were when it took it. */
-interface Wheel { readonly by: 'button' | 'picture'; readonly x: number; readonly aim: number }
+type By = 'button' | 'picture';
+/** Which finger has the wheel, and where the finger and the rock were when it took it. `waiting` is another one that wanted it meanwhile. */
+interface Wheel { held: { readonly by: By; readonly x: number; readonly aim: number } | null; waiting: By | null }
 const wheels = new WeakMap<Run, Wheel>();
 /**
- * Steers from wherever the thumb was when it took the wheel, so that it never has to be in a certain place. Another
- * finger waits until that one has been lifted, and then goes on from where it is, without a jump.
+ * Steers from wherever the thumb came down, so that it never has to be in a certain place. Another finger waits until
+ * that one has been lifted, and then goes on from where it is by then, without a jump.
  */
-function steer(session: Session, by: Wheel['by'], x: number): void {
+function steer(session: Session, by: By, from: number, x: number): void {
   const { run } = session.state.burn;
   if (run === null) return;
-  const held = wheels.get(run), wheel = held ?? { by, x, aim: run.aim / WAY.side };
-  if (held === undefined) wheels.set(run, wheel);
-  if (wheel.by !== by) return;
-  const across = Math.max(-1, Math.min(1, wheel.aim + (x - wheel.x) / THUMB));
+  const wheel = wheels.get(run) ?? { held: null, waiting: null };
+  wheels.set(run, wheel);
+  if (wheel.held === null) {
+    wheel.held = { by, x: wheel.waiting === by ? x : from, aim: run.aim / WAY.side };
+    wheel.waiting = null;
+  }
+  if (wheel.held.by !== by) { wheel.waiting = by; return; }
+  const across = Math.max(-1, Math.min(1, wheel.held.aim + (x - wheel.held.x) / THUMB));
   if (Math.abs(run.aim / WAY.side - across) > 0.004) session.send({ type: 'steer', across });
 }
-function release({ state: { burn: { run } } }: Session, by: Wheel['by']): void { if (run !== null && wheels.get(run)?.by === by) wheels.delete(run); }
+const steers = (run: Run, by: By): boolean => wheels.get(run)?.held?.by === by;
+function release({ state: { burn: { run } } }: Session, by: By): void {
+  const wheel = run === null ? undefined : wheels.get(run);
+  if (wheel?.held?.by === by) wheel.held = null;
+  if (wheel?.waiting === by) wheel.waiting = null;
+}
 
 /** How far a thumb on the button has to go before it steers. One that only holds it is never quite still. */
 const WOBBLE = 8;
@@ -113,7 +123,7 @@ function BurnPanel({ session }: { readonly session: Session }): ReactElement | n
         <div className="row">
           <button type="button" className={`go hot ${run.overburn ? 'held' : ''}`} disabled={!flying || !engines} data-testid="overburn"
             onPointerDown={(event) => { if (thumb.current !== null && run.overburn) return; event.currentTarget.setPointerCapture(event.pointerId); thumb.current = { id: event.pointerId, x: event.clientX }; hold(true); }}
-            onPointerMove={(event) => { if (thumb.current?.id === event.pointerId && run.overburn && (wheels.get(run)?.by === 'button' || Math.abs(event.clientX - thumb.current.x) > WOBBLE)) steer(session, 'button', event.clientX); }}
+            onPointerMove={(event) => { if (thumb.current?.id === event.pointerId && run.overburn && (steers(run, 'button') || Math.abs(event.clientX - thumb.current.x) > WOBBLE)) steer(session, 'button', thumb.current.x, event.clientX); }}
             onKeyDown={(event) => { key(event, true); }} onKeyUp={(event) => { key(event, false); }} onBlur={() => { hold(false); }}
             onPointerUp={lift} onPointerCancel={lift}>Hold to overburn</button>
           <button type="button" className="go dim" disabled={!canVeer(run)} data-testid="veer" onClick={() => { session.send({ type: 'veer' }); }}>{flying && !canVeer(run) ? 'Too late' : 'Veer off'}</button>
@@ -137,5 +147,5 @@ export const burnView: View<'burn'> = {
   Panel: BurnPanel,
   // Whoever has seen enough of the crash can hurry it on.
   tap(session) { session.send({ type: 'hurry' }); return null; },
-  drag(session, _scene, { to, phase }) { if (phase === 'move') steer(session, 'picture', to.x); else release(session, 'picture'); return null; },
+  drag(session, _scene, { from, to, phase }) { if (phase === 'move') steer(session, 'picture', from.x, to.x); else release(session, 'picture'); return null; },
 };

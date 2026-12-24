@@ -114,6 +114,17 @@ describe('two fingers at once', () => {
     slide(session, 100, 40);
     expect(run.aim).toBeCloseTo(-90);
   });
+  it('loses nothing of a quick swipe, which comes as one long step', () => {
+    const session = flying(), run = runOf(session);
+    session.send({ type: 'steer', across: 0 });
+    show(session);
+    slide(session, 100, 160);
+    expect(run.aim).toBeCloseTo(90);
+    slide(session, 100, 160, 'drop');
+    fireEvent.pointerDown(button(), { pointerId: 2, clientX: 200 });
+    fireEvent.pointerMove(button(), { pointerId: 2, clientX: 140 });
+    expect(run.aim).toBeCloseTo(0);
+  });
   it('minds only the finger that pressed the button first', () => {
     const session = flying(), run = runOf(session);
     session.send({ type: 'steer', across: 0 });

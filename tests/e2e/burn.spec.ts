@@ -92,8 +92,20 @@ test('rams a rock after two taps, steers and overburns with one thumb, and comes
   await expect(page.getByTestId('overburn')).toHaveClass(/held/);
   const left = async (): Promise<number> => Number.parseInt((await page.locator('.ram-top').textContent())?.split('Impact ')[1] ?? '', 10), from = await left();
   await expect.poll(left, { timeout: 30_000 }).toBeLessThan(from - 3);
+  // Another finger on the picture meanwhile changes nothing.
+  const aside = { id: 2, x: 180, y: 250 };
+  await touch('touchStart', [{ ...thumb, x: thumb.x + 60 }, aside]);
+  for (const x of [140, 90, 40]) await touch('touchMove', [{ ...thumb, x: thumb.x + 60 }, { ...aside, x }]);
+  await expect(page.getByTestId('overburn')).toHaveClass(/held/);
   await touch('touchEnd', []);
   await expect(page.getByTestId('overburn')).not.toHaveClass(/held/);
+  // The menu stops the run, and lets it go on.
+  await page.getByRole('button', { name: 'Menu' }).tap();
+  const stopped = await left();
+  await page.waitForTimeout(1500);
+  expect(await left()).toBe(stopped);
+  await page.getByRole('button', { name: 'Back to the rock' }).tap();
+  await expect.poll(left, { timeout: 30_000 }).toBeLessThan(stopped);
   expect((await saved(page)).burn.run?.x ?? 0).toBeGreaterThan(20);
   await page.reload();
   await page.getByRole('button', { name: 'Carry on' }).first().tap({ timeout: 30_000 });
