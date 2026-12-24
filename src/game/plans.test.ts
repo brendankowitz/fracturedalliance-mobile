@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CELLS, COMMAND_CELL } from './board';
-import { lacking, powerOf } from './colony';
+import { lacking, openTo, powerOf } from './colony';
 import { BUILD_TICKS, BUILDINGS, DAY, type Kind } from './content';
 import { carryFrom, type Carry } from './carry';
 import { CONTRACTS, type ContractId } from './contracts';
@@ -118,6 +118,13 @@ describe('Plans', () => {
     const state = rich('5b');
     expect(lacking(state, state.rocks[0], 'turret')).toBe('Needs the plans');
     expect((['popgun', 'turret', 'catcher'] as const).map((kind, n) => build(state, kind, FREE[n] ?? 0))).toEqual([true, false, false]);
+  });
+  it('come before the ground, so no square is open to a kind without them', () => {
+    const state = newGame('2', 4), [anvil] = state.rocks;
+    expect(openTo(state, anvil, 'popgun').length).toBeGreaterThan(0);
+    expect(openTo(state, anvil, 'turret')).toEqual([]);
+    state.plans.owned = ['turret'];
+    expect(openTo(state, anvil, 'turret')).toEqual(openTo(state, anvil, 'popgun'));
   });
   it('are paid for once, and open every one after that', () => {
     const state = rich('5b'), before = state.credits;

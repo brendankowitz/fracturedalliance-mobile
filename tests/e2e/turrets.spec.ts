@@ -32,6 +32,39 @@ async function tapCell(page: Page, cell: number): Promise<void> {
 }
 const saved = (page: Page): Promise<GameState> => page.evaluate((key) => { dispatchEvent(new Event('pagehide')); return (JSON.parse(localStorage.getItem(key) ?? '{}') as { run: GameState }).run; }, KEY);
 
+/** Answers the question of the plans. A tap straight after the one that asked is taken for a slip. */
+async function pay(page: Page): Promise<void> {
+  await expect(async () => { if (await page.getByTestId('pay').isVisible()) await page.getByTestId('pay').tap(); await expect(page.getByTestId('pay')).toHaveCount(0, { timeout: 100 }); }).toPass();
+}
+/** What does not fit in the open panel. */
+const cutOff = (page: Page): Promise<string[]> => page.locator('.detail .words, .detail .words > *, .detail .actions button').evaluateAll((all) => all.flatMap((element) => (element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight || element.getBoundingClientRect().right > innerWidth ? [element.textContent] : [])));
+
+for (const [width, height] of [[390, 844], [360, 640]] as const) for (const contract of ['2', '5b'] as const) test(`drumming on the price of a locked card pays for nothing, in contract ${contract} at ${width}x${height}`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await start(page, guarded(contract).profile);
+  const card = page.getByRole('button', { name: /^Twin turret/ }), cancel = page.getByRole('button', { name: 'Cancel' });
+  await card.scrollIntoViewIfNeeded();
+  const price = await card.locator('span').boundingBox();
+  if (price === null) throw new Error('The card has no price');
+  // What a second tap buys is still gone after the third.
+  for (const [taps, gap] of [[3, 60], [3, 150], [3, 350], [4, 350]] as const) {
+    for (let n = 0; n < taps; n += 1) { await page.touchscreen.tap(price.x + price.width / 2, price.y + price.height / 2); await page.waitForTimeout(gap); }
+    expect((await saved(page)).credits, `${taps} taps, ${gap} ms apart`).toBe(1500);
+    await expect(async () => { for (const name of ['Not yet', 'Cancel']) { const button = page.getByRole('button', { name }); if (await button.isVisible()) await button.tap({ timeout: 500 }); } await expect(card).toBeVisible({ timeout: 100 }); }).toPass();
+  }
+  // Wherever the finger was, the answer that pays is somewhere else.
+  await card.tap();
+  await expect(page.locator('.detail .words')).toContainText('Then 300 each, or 150 on a pop gun');
+  expect(await cutOff(page)).toEqual([]);
+  const ways = page.locator('.detail').getByTestId(/^(plans|copy)$/), left = Math.min(...await ways.evaluateAll((all) => all.map((way) => way.getBoundingClientRect().left)));
+  await expect(cancel).toBeVisible();
+  await ways.first().tap();
+  await expect(page.getByTestId('pay')).toHaveText('Pay 300?');
+  expect(await cutOff(page)).toEqual([]);
+  const answer = await page.getByTestId('pay').boundingBox();
+  expect((answer?.x ?? Infinity) + (answer?.width ?? 0)).toBeLessThan(left);
+});
+
 test('plans are ordered once, come with the hauler, and make a twin turret of a pop gun', async ({ page }) => {
   const { profile, gun } = guarded('2');
   // The first hauler lands in a second and a half.
@@ -48,6 +81,7 @@ test('plans are ordered once, come with the hauler, and make a twin turret of a 
   await twin.tap();
   await expect(page.getByTestId('plans')).toContainText('Lands in 1 day');
   await page.getByTestId('plans').tap();
+  await pay(page);
   await expect(page.getByTestId('plans')).toBeDisabled();
   await page.getByRole('button', { name: 'Close' }).tap();
   await expect(twin).toContainText(/Plans in\s*1 day/);
@@ -100,9 +134,12 @@ for (const [width, height] of [[390, 844], [360, 640]] as const) test(`both ways
   await card.tap();
   await expect(page.getByTestId('plans')).toHaveText(/^Order, 250Lands in \d days$/);
   await expect(page.getByTestId('copy')).toHaveText('Odo’s copy, 375Now');
-  const cut = await page.locator('.detail .actions button').evaluateAll((all) => all.flatMap((button) => (button.scrollWidth > button.clientWidth || button.scrollHeight > button.clientHeight || button.getBoundingClientRect().right > innerWidth ? [button.textContent] : [])));
-  expect(cut).toEqual([]);
+  await expect(page.locator('.detail .words')).toContainText('Then 260 each');
+  expect(await cutOff(page)).toEqual([]);
   await page.getByTestId('copy').tap();
+  await expect(page.getByTestId('pay')).toHaveText('Pay 375?');
+  expect(await cutOff(page)).toEqual([]);
+  await pay(page);
   await expect(card).toContainText('260 cr');
   // He has something to say about it as soon as time goes on.
   await page.getByRole('button', { name: 'Go', exact: true }).tap();
