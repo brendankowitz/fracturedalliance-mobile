@@ -3,7 +3,7 @@ import { Container, Graphics, Sprite, type Application } from 'pixi.js';
 import { FLAT, TAU, ground, type Point } from '@game/board';
 import { TICKS_PER_SECOND } from '@game/content';
 import { inPicture } from '@game/raid';
-import { ABOVE, CRASH_TICKS, SIZES, WAY, seen, type Run, type Seen, type Threat } from '@game/ram';
+import { ABOVE, CRASH_TICKS, SIZES, seen, type Run, type Seen, type Threat } from '@game/ram';
 import { colonyAt, type Building, type Colony, type GameState } from '@game/state';
 import type { GameEvent } from '@game/systems';
 import type { Art } from './art';
@@ -48,8 +48,6 @@ export class Burn implements Scene<BurnLook> {
   readonly #holes = new Map<number, readonly number[]>();
   readonly #gone = new Set<number>();
   #tracers: { readonly from: { x: number; y: number }; readonly to: { x: number; y: number }; age: number }[] = [];
-  /** Where Anvil was last seen being steered, from -1 to 1. */
-  aim = 0;
   #age = 0;
   /** How far it has flown, for what goes by. */
   #way = 0;
@@ -146,7 +144,6 @@ export class Burn implements Scene<BurnLook> {
   draw(state: GameState, _rock: number, _look: BurnLook, part: number, dt: number): void {
     const { run, heat } = state.burn, [anvil] = state.rocks;
     if (run === null) return;
-    this.aim = run.aim / WAY.side;
     // The crash goes by slowly until the dust is up, as the ones that matter do.
     const target = colonyAt(state, run.target), crash = run.phase === 'crash', since = (run.since + (crash && run.since >= CRASH_TICKS ? 0 : part)) / TICKS_PER_SECOND, flow = crash && since < 4 ? dt * 0.5 : dt;
     this.#age += flow;

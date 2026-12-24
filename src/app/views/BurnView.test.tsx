@@ -78,3 +78,53 @@ describe('a run on the clock', () => {
     expect(run.far).toBe(far);
   });
 });
+
+describe('two fingers at once', () => {
+  const slide = (session: Session, from: number, to: number, phase: 'move' | 'drop' = 'move'): void => { burnView.drag?.(session, null as never, { from: { x: from, y: 0 }, to: { x: to, y: 0 }, held: null, phase }); };
+  const button = (): HTMLElement => screen.getByTestId('overburn');
+  it('leaves the wheel with whoever has it, and hands it on without a jump', () => {
+    const session = flying(), run = runOf(session);
+    session.send({ type: 'steer', across: 0 });
+    show(session);
+    slide(session, 100, 100);
+    slide(session, 100, 160);
+    expect(run.aim).toBe(90);
+    // The other thumb burns, and wobbles.
+    fireEvent.pointerDown(button(), { pointerId: 2, clientX: 200 });
+    fireEvent.pointerMove(button(), { pointerId: 2, clientX: 120 });
+    expect(run.overburn).toBe(true);
+    expect(run.aim).toBe(90);
+    slide(session, 100, 160, 'drop');
+    fireEvent.pointerMove(button(), { pointerId: 2, clientX: 119 });
+    expect(run.aim).toBe(90);
+    fireEvent.pointerMove(button(), { pointerId: 2, clientX: 79 });
+    expect(run.aim).toBeCloseTo(30);
+    // Now the picture has to wait.
+    slide(session, 100, 100);
+    slide(session, 100, 20);
+    expect(run.aim).toBeCloseTo(30);
+  });
+  it('lets one finger steer while another only holds the button', () => {
+    const session = flying(), run = runOf(session);
+    session.send({ type: 'steer', across: 0 });
+    show(session);
+    fireEvent.pointerDown(button(), { pointerId: 2, clientX: 200 });
+    fireEvent.pointerMove(button(), { pointerId: 2, clientX: 203 });
+    slide(session, 100, 100);
+    slide(session, 100, 40);
+    expect(run.aim).toBeCloseTo(-90);
+  });
+  it('minds only the finger that pressed the button first', () => {
+    const session = flying(), run = runOf(session);
+    session.send({ type: 'steer', across: 0 });
+    show(session);
+    fireEvent.pointerDown(button(), { pointerId: 2, clientX: 200 });
+    fireEvent.pointerDown(button(), { pointerId: 3, clientX: 140 });
+    fireEvent.pointerMove(button(), { pointerId: 3, clientX: 100 });
+    fireEvent.pointerUp(button(), { pointerId: 3 });
+    expect(run.aim).toBe(0);
+    expect(run.overburn).toBe(true);
+    fireEvent.pointerUp(button(), { pointerId: 2 });
+    expect(run.overburn).toBe(false);
+  });
+});

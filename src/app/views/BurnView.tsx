@@ -1,5 +1,5 @@
 /** Flying the rock into another: steer, overburn, veer off, and brace. One thumb does all of it. */
-import { useEffect, useRef, type CSSProperties, type KeyboardEvent as ReactKeys, type ReactElement } from 'react';
+import { useEffect, useRef, type CSSProperties, type KeyboardEvent as ReactKeys, type PointerEvent as ReactPointer, type ReactElement } from 'react';
 import { ENGINE_CELLS } from '@game/board';
 import { TICKS_PER_SECOND } from '@game/content';
 import { canVeer, CRASH_TICKS, likelyNow, secondsLeft, WAY, type Failing, type Run } from '@game/ram';
@@ -12,19 +12,33 @@ import type { View } from './view';
 
 /** How far across the screen a thumb goes for the whole way, in pixels. */
 const THUMB = 120;
-/** Steers from wherever the thumb went down, so that it never has to be in a certain place. */
-function steer(session: Session, from: number, by: number): void {
-  const across = Math.max(-1, Math.min(1, from + by / THUMB)), { run } = session.state.burn;
-  if (run !== null && Math.abs(run.aim / WAY.side - across) > 0.004) session.send({ type: 'steer', across });
+/** Which finger has the wheel, and where the finger and the rock were when it took it. */
+interface Wheel { readonly by: 'button' | 'picture'; readonly x: number; readonly aim: number }
+const wheels = new WeakMap<Run, Wheel>();
+/**
+ * Steers from wherever the thumb was when it took the wheel, so that it never has to be in a certain place. Another
+ * finger waits until that one has been lifted, and then goes on from where it is, without a jump.
+ */
+function steer(session: Session, by: Wheel['by'], x: number): void {
+  const { run } = session.state.burn;
+  if (run === null) return;
+  const held = wheels.get(run), wheel = held ?? { by, x, aim: run.aim / WAY.side };
+  if (held === undefined) wheels.set(run, wheel);
+  if (wheel.by !== by) return;
+  const across = Math.max(-1, Math.min(1, wheel.aim + (x - wheel.x) / THUMB));
+  if (Math.abs(run.aim / WAY.side - across) > 0.004) session.send({ type: 'steer', across });
 }
+function release({ state: { burn: { run } } }: Session, by: Wheel['by']): void { if (run !== null && wheels.get(run)?.by === by) wheels.delete(run); }
 
-const burnHard = (session: Session, on: boolean): void => { if ((session.state.burn.run?.overburn ?? on) !== on) session.send({ type: 'overburn', on }); };
+/** How far a thumb on the button has to go before it steers. One that only holds it is never quite still. */
+const WOBBLE = 8;
+const burnHard = (session: Session, on: boolean): void => { if (!on) release(session, 'button'); if ((session.state.burn.run?.overburn ?? on) !== on) session.send({ type: 'overburn', on }); };
 /** Flies with keys: left and right steer for as long as they are down, and up burns too hard. */
 function useKeys(session: Session): void {
   const { stopped } = session;
   useEffect(() => {
     // Nothing is held any more once the game has stopped, whatever was held then.
-    if (stopped) { burnHard(session, false); return undefined; }
+    if (stopped) { burnHard(session, false); release(session, 'picture'); return undefined; }
     const down = new Set<string>();
     const fly = (event: KeyboardEvent): void => {
       const { run } = session.state.burn, { key } = event, held = event.type === 'keydown';
@@ -80,13 +94,14 @@ function After({ session, run }: { readonly session: Session; readonly run: Run 
 }
 
 function BurnPanel({ session }: { readonly session: Session }): ReactElement | null {
-  const { state } = session, { run } = state.burn, start = useRef({ x: 0, aim: 0 });
+  const { state } = session, { run } = state.burn, thumb = useRef<{ readonly id: number; readonly x: number } | null>(null);
   useKeys(session);
   if (run === null) return null;
   if (run.phase === 'crash' && run.since >= CRASH_TICKS) return <After session={session} run={run} />;
   const { ours } = run.kept ?? likelyNow(state, run), breaks = run.kept?.breaks ?? run.says === 'breaks', out = run.lost !== null && run.age - run.lost.at < NEWS ? SIDES[ENGINE_CELLS.indexOf(run.lost.cell)] : undefined;
   const flying = run.phase === 'flying', name = nameOf(state, run.target), engines = state.rocks[0].buildings.some((b) => b.kind === 'engine' && b.on);
   const hold = (on: boolean): void => { burnHard(session, on); }, key = (event: ReactKeys, on: boolean): void => { if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); hold(on); } };
+  const lift = (event: ReactPointer): void => { if (thumb.current?.id === event.pointerId) { thumb.current = null; hold(false); } };
   return (
     <div className="ram">
       <div className="led">
@@ -97,10 +112,10 @@ function BurnPanel({ session }: { readonly session: Session }): ReactElement | n
       {session.speed === 0 ? <button type="button" className="go whole" data-testid="go-on" onClick={() => { session.setSpeed(1); }}>Carry on</button> : (
         <div className="row">
           <button type="button" className={`go hot ${run.overburn ? 'held' : ''}`} disabled={!flying || !engines} data-testid="overburn"
-            onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); start.current = { x: event.clientX, aim: run.aim / WAY.side }; hold(true); }}
-            onPointerMove={(event) => { if (run.overburn) steer(session, start.current.aim, event.clientX - start.current.x); }}
+            onPointerDown={(event) => { if (thumb.current !== null && run.overburn) return; event.currentTarget.setPointerCapture(event.pointerId); thumb.current = { id: event.pointerId, x: event.clientX }; hold(true); }}
+            onPointerMove={(event) => { if (thumb.current?.id === event.pointerId && run.overburn && (wheels.get(run)?.by === 'button' || Math.abs(event.clientX - thumb.current.x) > WOBBLE)) steer(session, 'button', event.clientX); }}
             onKeyDown={(event) => { key(event, true); }} onKeyUp={(event) => { key(event, false); }} onBlur={() => { hold(false); }}
-            onPointerUp={() => { hold(false); }} onPointerCancel={() => { hold(false); }}>Hold to overburn</button>
+            onPointerUp={lift} onPointerCancel={lift}>Hold to overburn</button>
           <button type="button" className="go dim" disabled={!canVeer(run)} data-testid="veer" onClick={() => { session.send({ type: 'veer' }); }}>{flying && !canVeer(run) ? 'Too late' : 'Veer off'}</button>
         </div>
       )}
@@ -122,6 +137,5 @@ export const burnView: View<'burn'> = {
   Panel: BurnPanel,
   // Whoever has seen enough of the crash can hurry it on.
   tap(session) { session.send({ type: 'hurry' }); return null; },
-  grab: (scene) => Math.round(scene.aim * 1000),
-  drag(session, _scene, { from, to, held, phase }) { if (phase === 'move') steer(session, (held ?? 0) / 1000, to.x - from.x); return null; },
+  drag(session, _scene, { to, phase }) { if (phase === 'move') steer(session, 'picture', to.x); else release(session, 'picture'); return null; },
 };

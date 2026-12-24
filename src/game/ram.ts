@@ -213,6 +213,8 @@ function burnEngines(state: GameState, run: Run, events: GameEvent[]): void {
     run.lost = { cell: engine.cell, at: run.age };
     events.push({ type: 'engineBroke', rock: 0, cell: engine.cell });
   }
+  // Whoever still holds the button has nothing left to burn.
+  if (enginesOf(anvil).length === 0) run.overburn = false;
   if (run.age % ROAR === 0 && enginesOf(anvil).length > 0) events.push({ type: run.overburn ? 'overRoar' : 'roar' });
   const top = topSpeed(state, enginesOf(anvil).length, run.overburn), off = top - run.speed;
   // Nothing slows a rock down out here but its own engines, so what is lost goes slowly.
