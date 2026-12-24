@@ -42,7 +42,7 @@
 .chart img { position: absolute; transform: translate(-50%, -50%); } .chart .ours { filter: drop-shadow(0 0 9px #7ff0b4); }
 .hero .plaque { position: absolute; left: 24px; top: calc(22px + env(safe-area-inset-top)); padding: 7px 12px; font-size: 13px; }
 .code { display: flex; flex-direction: column; gap: 11px; } .code label { display: grid; gap: 4px; font-size: 13px; text-shadow: none; }
-.fa .code input { width: 100%; height: 44px; border: 0; outline: 0; background: none; color: #7ff0b4; font: inherit; font-size: 22px; -webkit-user-select: text; user-select: text; } .code input::placeholder { color: #47506a; }
+.fa .code input { width: 100%; height: 44px; border: 0; outline: 0; background: none; color: #7ff0b4; font: inherit; font-size: 22px; -webkit-user-select: text; user-select: text; } .code label:focus-within { outline: 2px solid #7df0d2; outline-offset: 2px; } .code input::placeholder { color: #47506a; }
 .postcard { position: absolute; inset: calc(16px + env(safe-area-inset-top)) 16px 16px; margin: auto; max-width: calc(100% - 32px); max-height: calc(100% - 32px - env(safe-area-inset-top)); border-radius: 12px; box-shadow: 0 0 0 1.5px rgba(255, 200, 119, .5), 0 10px 30px #000; animation: develop .5s ease-out; }
 .waiting { align-self: center; } @keyframes develop { from { opacity: 0; transform: scale(.94); } }
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { digging } from './colony';
 import { BUILD_TICKS, DAY, DRILL, ODO, type Ore } from './content';
 import { goalOf } from './goal';
+import { HULLS, newShip } from './hulls';
 import { newGame } from './newGame';
 import { aboard, askOf, drillCost, enough, FULL_PAY, MISSES, raidAfter, setupOf, type Gift } from './quick';
 import { nextRaid } from './raid';
@@ -118,6 +119,14 @@ describe('between haulers', () => {
     apply(free, { type: 'build', rock: 0, kind: 'solar', cell });
     expect(free.credits).toBe(credits);
     expect(free.quick.free).toEqual([]);
+  });
+  it('a new hull takes over from a Late Fee that is in the air', () => {
+    const state = belt(), [anvil] = state.rocks;
+    anvil.ships.push({ ...newShip(state, 'us', 'scout', { x: 40, y: 60, heading: 1 }), flagship: true, mode: 'leave' });
+    state.quick.gifts = [{ type: 'hull', hull: 'bastion' }];
+    apply(state, { type: 'gift', choice: 0 });
+    expect(anvil.ships).toHaveLength(1);
+    expect(anvil.ships[0]).toMatchObject({ hull: 'bastion', hp: HULLS.bastion.hp, flagship: true, mode: 'leave', x: 40, y: 60, heading: 1 });
   });
   it('Vex, a find or a raid comes, and the crisis has its day', () => {
     const state = belt(5, { shape: 'orbit' }), calls: string[] = [], finds: string[] = [];

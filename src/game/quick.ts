@@ -12,6 +12,7 @@ import { count, flag, list, one, orNull, shape, text, type Check } from './check
 import { oreUnder } from './colony';
 import { DAY, DRILL, KINDS, ODO, ORES, type Kind, type Ore } from './content';
 import { isOpen, seen } from './finds';
+import { newShip } from './hulls';
 import { planRaid, type Raider } from './raid';
 import { createRng, mixSeed } from './rng';
 import { BLUEPRINT_IDS, PLAIN, rulesFor, type BlueprintId, type ConditionId, type Setup } from './rules';
@@ -175,7 +176,11 @@ function take(state: GameState, gift: Gift): void {
     case 'building': quick.free.push(gift.kind); break;
     case 'people': anvil.people += gift.n; break;
     case 'drills': quick.freeDrills += gift.n; break;
-    case 'hull': fleet.flagship = { ...fleet.flagship, hull: gift.hull }; break;
+    case 'hull':
+      fleet.flagship = { ...fleet.flagship, hull: gift.hull };
+      // Late Fee may be in the air. The new hull takes over on the spot.
+      anvil.ships = anvil.ships.map((ship) => (ship.flagship ? { ...newShip(state, 'us', gift.hull, ship), flagship: true, mode: ship.mode, target: ship.target, coast: ship.coast } : ship));
+      break;
   }
 }
 
