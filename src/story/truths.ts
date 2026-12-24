@@ -82,7 +82,7 @@ export const TRUTHS: readonly Truth[] = [
         { id: 'clerk-tell-1', who: 'vex', when: 'Contract 4, with the truce document', lines: ['You have reached the end of page one. Good. Now read page two.', 'I will wait. I will always wait for page two.'], replies: [{ text: 'Reading it' }] },
         { id: 'clerk-tell-2', who: 'vex', when: 'Contract 4, day 70 or later', lines: ['Your last form was in order. I read it twice. Then I had it read to me.', 'Page two was blank. I checked behind it.'], replies: [{ text: 'It was only a receipt' }] },
         { id: 'clerk-tell-3', who: 'vex', when: 'Contract 5, day 50 or later', lines: ['A young clerk brought me a form today and said it was only one page.', 'It is never only one page. There was a page two. I made us both read it aloud.'], replies: [{ text: 'What was on it?' }] },
-        { id: 'clerk-tell-4', who: 'vex', when: 'Contract 6, day 40 or later', lines: ['People think a stamp is a small thing. It weighs two hundred grams.', 'I weighed it last night. I was awake.'], replies: [{ text: 'You sound tired' }] },
+        { id: 'clerk-tell-4', who: 'vex', when: 'Contract 6, day 16 or later', lines: ['People think a stamp is a small thing. It weighs two hundred grams.', 'I weighed it last night. I was awake.'], replies: [{ text: 'You sound tired' }] },
       ],
     },
     falseTrail: {
@@ -117,7 +117,7 @@ export const TRUTHS: readonly Truth[] = [
         { id: 'seller-tell-1', who: 'odo', when: 'Contract 3, day 25 or later', lines: ['The next ship leaves in four hours, my friend. No reason. I only like you to know.', 'If you do take it, sit near the door.'], replies: [{ text: 'I am not going anywhere' }] },
         { id: 'seller-tell-2', who: 'odo', when: 'Contract 4, day 60 or later', lines: ['I hear one of your engines coughed. It is nothing! Engines cough.', 'There is a ship at six. I have kept you a seat near the door. Do not make a face.'], replies: [{ text: 'I am making a face' }] },
         { id: 'seller-tell-3', who: 'odo', when: 'Contract 5, day 45 or later', lines: ['A friend asks me, Odo, how do you always know when to leave?', 'I say, I sit near the door and I listen to the floor. He laughs. I do not.'], replies: [{ text: 'What did the floor say?' }] },
-        { id: 'seller-tell-4', who: 'odo', when: 'Contract 6, day 40 or later', lines: ['Always know the last ship, captain. Always know what it is worth.', 'I have a chair near the door in every room I own. I still do not sleep.'], replies: [{ text: 'Get some rest, Odo' }] },
+        { id: 'seller-tell-4', who: 'odo', when: 'Contract 6, day 20 or later', lines: ['Always know the last ship, captain. Always know what it is worth.', 'I have a chair near the door in every room I own. I still do not sleep.'], replies: [{ text: 'Get some rest, Odo' }] },
       ],
     },
     falseTrail: {
@@ -125,7 +125,7 @@ export const TRUTHS: readonly Truth[] = [
       innocent: 'The Grund really did vote yes, all of them together, and have been ashamed of it since.',
       calls: [
         { id: 'seller-false-1', who: 'elder', when: 'Contract 4, day 35 or later', lines: ['Do not ask us about the vote.', 'They asked, and we said yes. It is a heavy word.'], replies: [{ text: 'I am sorry' }] },
-        { id: 'seller-false-2', who: 'elder', when: 'Contract 6, day 30 or later', lines: ['Our young ask who broke the sky. We tell them we said yes.', 'Then nobody wants supper.'], replies: [{ text: 'You all voted?' }] },
+        { id: 'seller-false-2', who: 'elder', when: 'Contract 6, day 14 or later', lines: ['Our young ask who broke the sky. We tell them we said yes.', 'Then nobody wants supper.'], replies: [{ text: 'You all voted?' }] },
       ],
     },
     hints: [
@@ -156,7 +156,7 @@ export const TRUTHS: readonly Truth[] = [
         { id: 'vote-tell-1', who: 'elder', when: 'Contract 3, day 45 or later', lines: ['We cut the stone. We raised the hall. We held the vote there.', 'I counted.'], replies: [{ text: 'It must have been a fine hall' }] },
         { id: 'vote-tell-2', who: 'elder', when: 'Contract 4, day 45 or later', lines: ['We remember every name on Concord. We say them in winter.', 'Do not ask about the vote. I counted. That is all there is.'], replies: [{ text: 'I did not ask' }] },
         { id: 'vote-tell-3', who: 'elder', when: 'Contract 5, day 55 or later', lines: ['We do not lie. It is known. We are proud of it.', 'I am proud of other things.'], replies: [{ text: 'Such as?' }] },
-        { id: 'vote-tell-4', who: 'elder', when: 'Contract 6, day 45 or later', lines: ['There were white stones and black stones. It was late. I counted.', 'I still have the bowl. I do not keep fruit in it.'], replies: [{ text: 'What do you keep in it?' }] },
+        { id: 'vote-tell-4', who: 'elder', when: 'Contract 6, day 16 or later', lines: ['There were white stones and black stones. It was late. I counted.', 'I still have the bowl. I do not keep fruit in it.'], replies: [{ text: 'What do you keep in it?' }] },
       ],
     },
     falseTrail: {
@@ -191,7 +191,7 @@ export const TRUTHS: readonly Truth[] = [
         { id: 'prospectus-tell-1', who: 'helion', when: 'Contract 3, day 20 or later', lines: ['Welcome to Helion. Your handbook is enclosed. It has thirty-nine pages.', 'If your copy has a page forty, please return it unread.'], replies: [{ text: 'Mine stops at thirty-nine' }] },
         { id: 'prospectus-tell-2', who: 'helion', when: 'Contract 4, day 55 or later', lines: ['A reminder to all captains. There is no page forty.', 'Anyone who asks about page forty will be thanked, and moved.'], replies: [{ text: 'I had not asked' }] },
         { id: 'prospectus-tell-3', who: 'helion', when: 'Contract 5, day 50 or later', lines: ['Well done. Your rock has given exactly what page forty said it would.', 'Please disregard the end of that sentence.'], replies: [{ text: 'Which end?' }] },
-        { id: 'prospectus-tell-4', who: 'helion', when: 'Contract 6, day 50 or later', lines: ['A company book has been reported missing. Staff should return it unopened.', 'If it has been opened, staff should not discuss page forty.'], replies: [{ text: 'Never heard of it' }] },
+        { id: 'prospectus-tell-4', who: 'helion', when: 'Contract 6, day 16 or later', lines: ['A company book has been reported missing. Staff should return it unopened.', 'If it has been opened, staff should not discuss page forty.'], replies: [{ text: 'Never heard of it' }] },
       ],
     },
     falseTrail: {
