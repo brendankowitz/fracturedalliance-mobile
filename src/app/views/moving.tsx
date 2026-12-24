@@ -74,8 +74,8 @@ export function UnderWay({ session, close }: { readonly session: Session; readon
 const NAMES: Readonly<Record<Rival, string>> = { kryll: 'Kryll', hollum: 'Hollum', grund: 'Grund' };
 /** What it does to us in the eyes of all three, whether their command breaks or not. */
 function grief(state: GameState, { rock, owner }: Colony): string {
-  const { lost, truce } = ramCosts(state, rock), others = RIVALS.filter((who) => who !== owner && lost[who] > 0).map((who) => `${NAMES[who]} −${lost[who]}`);
-  return `${truce ? 'It ends the truce. ' : ''}${owner === 'us' ? '' : NAMES[owner]} will trust us no more, and hold a grudge.${others.length === 0 ? '' : ` Trust of others: ${others.join(', ')}.`}`;
+  const { lost, truce } = ramCosts(state, rock), others = RIVALS.filter((who) => who !== owner && lost[who] > 0).map((who) => `, ${NAMES[who]} −${lost[who]}`);
+  return `${truce ? 'Truce over. ' : ''}Trust: ${owner === 'us' ? '' : NAMES[owner]} 0 and a grudge${others.join('')}.`;
 }
 
 /** Flying into somebody. The first tap says what it will cost, and what is likely to be left. */
@@ -87,7 +87,7 @@ export function RamWords({ state, rock }: { readonly state: GameState; readonly 
   if (target === undefined || beltRock(state, rock) === undefined) return null;
   const { least, most, breaks } = forecast(state, target);
   return [
-    <p key="cost" className="amber">{a === 0 ? '' : `Costs ${a} ember. `}Flown well, we keep {least === most ? most : `${least} to ${most}`}% of Anvil, and what is lost stays lost. Their command {breaks === 'easily' ? 'breaks' : breaks === 'overburning' ? 'breaks if we overburn' : 'is too strong for us'}.</p>,
+    <p key="cost" className="amber">{a === 0 ? '' : `Costs ${a} ember. `}We keep {least === most ? most : `${least} to ${most}`}% of Anvil. Their command {breaks === 'easily' ? 'breaks' : breaks === 'overburning' ? 'breaks if we overburn' : 'is too strong for us'}.</p>,
     <p key="trust" className="red">{grief(state, target)}</p>,
   ];
 }

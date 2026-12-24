@@ -69,12 +69,15 @@ test('a line from Anvil into empty space moves the rock, after it has said what 
 });
 
 test('rams a rock after two taps, steers and overburns with one thumb, and comes back to it after a reload', async ({ page }) => {
-  const errors = await open(page, ready(3, { strength: 4, engines: 2 })), touch = await touching(page);
+  const state = ready(3, { strength: 4, engines: 2 });
+  // Then the card has the most to say.
+  Object.assign(state.relations, { trust: { grund: 5, hollum: 5, kryll: 5 }, truce: { grund: 0, hollum: null, kryll: null } });
+  const errors = await open(page, state), touch = await touching(page);
   await page.getByRole('button', { name: 'Scan' }).tap();
   await page.getByRole('navigation', { name: 'Rocks' }).getByRole('button').nth(1).focus();
   await page.keyboard.press('Enter');
   await page.getByTestId('ram').tap();
-  await expect(page.getByTestId('card')).toContainText('we keep');
+  await expect(page.getByTestId('card')).toContainText('We keep');
   await whole(page);
   await page.waitForTimeout(400);
   await page.getByTestId('ram').tap();

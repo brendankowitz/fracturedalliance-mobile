@@ -30,9 +30,9 @@ it('says how many haulers a flight misses', () => {
 it('says before the second tap what ramming somebody does to all their trust', () => {
   const state = ready(3, { strength: 4, engines: 1 }), rock = state.rocks[1]?.rock ?? 0, words = (): string => render(<div>{RamWords({ state, rock })}</div>).container.textContent;
   Object.assign(state.relations.trust, { grund: 2, hollum: 4, kryll: 1 });
-  expect(words()).toContain('Grund will trust us no more, and hold a grudge. Trust of others: Hollum −1.');
+  expect(words()).toContain('Trust: Grund 0 and a grudge, Hollum −1.');
   state.relations.truce.grund = 0;
-  expect(words()).toContain('It ends the truce. Grund will trust us no more, and hold a grudge. Trust of others: Kryll −1, Hollum −2.');
+  expect(words()).toContain('Truce over. Trust: Grund 0 and a grudge, Kryll −1, Hollum −2.');
   Object.assign(state.relations, { trust: { grund: 0, hollum: 0, kryll: 0 }, truce: { grund: null, hollum: null, kryll: null } });
-  expect(words()).toMatch(/hold a grudge\.$/);
+  expect(words()).toMatch(/Trust: Grund 0 and a grudge\.$/);
 });
