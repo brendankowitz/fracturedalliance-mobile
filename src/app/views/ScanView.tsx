@@ -24,6 +24,8 @@ import type { Drag, View } from './view';
 import './scan.css';
 
 const LIVES: Readonly<Record<Owner, string>> = { us: 'Ours', kryll: 'Vex lives here.', hollum: 'Uncle Odo lives here.', grund: 'The Elder lives here.' };
+/** Who that is, and whether we stand with them, as breaking them wins nothing then. */
+const lives = ({ sides: { ally } }: GameState, owner: Owner): string => (ally === owner ? `${LIVES[owner]} Our ally.` : LIVES[owner]);
 const away = (days: number): string => `${days} ${days === 1 ? 'day' : 'days'}`;
 const price = (credits: number): string => (credits === 0 ? 'free' : `${credits} cr`);
 
@@ -38,7 +40,7 @@ function fleetTrip(state: GameState, from: number, to: number): Trip {
 function waits(state: GameState, to: number, owner: Owner, known: boolean): string {
   const walls = wallsOf(state, owner);
   const { contempt } = state.fleet, count = colonyAt(state, to)?.buildings.filter(({ kind }) => kind === 'turret').length ?? 0, turrets = count === 0 ? 'no turrets' : count === 1 ? '1 turret' : `${count} turrets`;
-  if (contempt === null || contempt.lair !== to || contempt.hp <= 0) return known ? `${LIVES[owner]} It has ${turrets}${walls === 0 ? '' : `, and ${walls} walls round the command`}.` : LIVES[owner];
+  if (contempt === null || contempt.lair !== to || contempt.hp <= 0) return known ? `${lives(state, owner)} It has ${turrets}${walls === 0 ? '' : `, and ${walls} walls round the command`}.` : lives(state, owner);
   if (!isHome(state, to)) return known ? `The gunship is out. It left ${turrets}.` : 'The gunship is out hunting.';
   return known ? `The gunship is here, behind ${turrets}.` : 'The gunship sleeps here.';
 }
@@ -303,7 +305,7 @@ function Theirs({ session, rock, owner }: { readonly session: Session; readonly 
       </>
     }>
       {asked === 'ram' ? <RamWords state={state} rock={rock} /> : spot.broken ? <p>Broken. {contempt?.lair === rock && contempt.hp > 0 ? 'The gunship was out. It has no home now, and cannot mend.' : 'Nobody answers, and nobody waves.'}</p> : [
-        <p key="who">{fleet !== null ? waits(state, rock, owner, known) : `${LIVES[owner]} ${comms ? `Trust ${state.relations.trust[owner]} of ${MOST_TRUST}.` : lacks !== null ? '' : 'They wave when we go by.'}`}</p>,
+        <p key="who">{fleet !== null ? waits(state, rock, owner, known) : `${lives(state, owner)} ${comms ? `Trust ${state.relations.trust[owner]} of ${MOST_TRUST}.` : lacks !== null ? '' : 'They wave when we go by.'}`}</p>,
         lacks !== null ? <p key="lacks">{lacks}.</p> : null,
         comms ? <Standing key="now" state={state} owner={owner} rock={rock} trouble={trouble} attack={fleet !== null} known={known} /> : null,
       ]}

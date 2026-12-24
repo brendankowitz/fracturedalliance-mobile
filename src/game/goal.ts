@@ -5,7 +5,7 @@ import { DAY, ORE } from './content';
 import { fleetDays, sailors } from './fleet';
 import { runLacks } from './ram';
 import { homeOf, TRUCE, truceLeft } from './relations';
-import { refusedBy } from './sides';
+import { losers, refusedBy } from './sides';
 import { colonyAt, contractOf, dayOf, deadlineOf, type GameState } from './state';
 
 /** As an instruction, to be followed by "by day 100". */
@@ -43,7 +43,7 @@ export function goalOf(state: GameState): Progress {
     case 'barrage': return { done: state.barrage.best, of: goal.buildings, text: `Best barrage: ${state.barrage.best} of ${goal.buildings} buildings` };
     case 'breakOrPeace': {
       const sides = ['hollum', 'grund'] as const, least = Math.min(...sides.map((who) => relations.trust[who]));
-      const broken = sides.filter((who) => relations.broken.includes(who));
+      const broken = losers(state).filter((who) => relations.broken.includes(who));
       if (broken.length > 0) return { done: goal.trust, of: goal.trust, text: broken.length > 1 ? 'Both commands are broken' : `${broken[0] === 'hollum' ? 'Odo' : 'The Elder'}’s command is broken` };
       const against = refusedBy(state);
       if (against === null || least >= goal.trust) return { done: least, of: goal.trust, text: `Trust with both: ${least} of ${goal.trust}` };
@@ -79,7 +79,7 @@ export function outOfReach(state: GameState): string | null {
   const { goal } = contractOf(state), days = deadlineOf(state) - (state.tick / DAY);
   if (state.mode !== 'contract' || goal.kind !== 'breakOrPeace' || days >= ENOUGH_DAYS) return null;
   const both = ['hollum', 'grund'] as const, { trust } = state.relations;
-  if (both.flatMap((who) => homeOf(state, who) ?? []).some(({ rock }) => canStrike(state, rock, days))) return null;
+  if (losers(state).flatMap((who) => homeOf(state, who) ?? []).some(({ rock }) => canStrike(state, rock, days))) return null;
   // What one is given costs as much with the other, so only the two together can fall short.
   const missing = 2 * goal.trust - both.reduce((sum, who) => sum + Math.min(goal.trust, trust[who]) + trustToCome(state, who, days), 0);
   return missing <= (refusedBy(state) === null ? SUPPER : 0) ? null : `Nothing of ours can break a command in the ${Math.ceil(days)} ${days <= 1 ? 'day' : 'days'} left, and they will not both trust us by then.`;

@@ -51,8 +51,9 @@ describe('the end', () => {
     expect(lastWord(state, 'command').who).toBe('odo');
     state.relations.broken = ['hollum'];
     expect(lastWord(state, 'won').who).toBe('odo');
-    state.relations.broken = ['grund'];
-    expect(lastWord(state, 'won').who).toBe('elder');
+    const other = chosen(war(), 1).state;
+    other.relations.broken = ['grund'];
+    expect(lastWord(other, 'won').who).toBe('elder');
     const peace = chosen(war(), 2).state;
     expect([lastWord(peace, 'won').who, lastWord(peace, 'command').who, lastWord(peace, 'late').who]).toEqual(['crew', 'elder', 'marlow']);
     expect(lastWord(newGame('5b', 3, PLAIN), 'won')).toBeDefined();

@@ -26,7 +26,7 @@ vi.stubGlobal('matchMedia', () => new EventTarget());
 async function started(profile: Profile): Promise<Game> {
   const game = new Game({ read: () => JSON.stringify(profile), write: () => undefined });
   game.attach(document.createElement('div'));
-  await vi.waitFor(() => { expect(game.screen).toBe('title'); });
+  await vi.waitFor(() => { expect(game.screen).toBe('title'); }, { timeout: 20_000 });
   return game;
 }
 

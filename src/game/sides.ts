@@ -40,6 +40,9 @@ export const LENT = {
 /** The one we said no to, who will not forget it. */
 export const refusedBy = ({ sides: { ally } }: GameState): Party | null => (ally === null || ally === 'nobody' ? null : OTHER[ally]);
 
+/** Whose command wins the war for us: the one we refused, or either while we stand in the middle. */
+export const losers = (state: GameState): readonly Party[] => { const against = refusedBy(state); return against === null ? ['hollum', 'grund'] : [against]; };
+
 /** Whoever is at war with them, and holds against us what we give them. Null when there is no war, or it is over. */
 export function enemyOf(state: GameState, who: Rival): Party | null {
   if (who === 'kryll' || contractOf(state).sides === undefined || isBroken(state, who) || isBroken(state, OTHER[who])) return null;

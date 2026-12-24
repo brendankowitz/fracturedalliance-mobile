@@ -1,7 +1,7 @@
 /** Who calls, and when, and what the plates say. Every word comes from src/story. */
 import { CONTRACTS, type ContractId } from '@game/contracts';
 import { isBroken } from '@game/relations';
-import { refusedBy } from '@game/sides';
+import { losers, refusedBy } from '@game/sides';
 import type { GameState } from '@game/state';
 import { LASTING } from '@progress/profile';
 import { CAPTAINS } from '../../story/captains';
@@ -64,7 +64,7 @@ export const nextCall = (state: GameState, heard: readonly string[], charter: Ch
 
 /** What somebody has to say about how a contract ended. After a war it is whoever lost it, or whoever won it over us. */
 export function lastWord(state: GameState, how: 'won' | 'late' | 'command'): Talk {
-  const { won, lost, war } = CONTRACT_STORY[state.contract], against = refusedBy(state), beaten = (['hollum', 'grund'] as const).find((who) => isBroken(state, who));
+  const { won, lost, war } = CONTRACT_STORY[state.contract], against = refusedBy(state), beaten = losers(state).find((who) => isBroken(state, who));
   if (how === 'won') return beaten === undefined ? won : war?.beaten[beaten] ?? won;
   return how === 'late' ? lost.deadline : against === null ? lost.command : war?.beatUs[against] ?? lost.command;
 }

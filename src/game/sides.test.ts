@@ -80,6 +80,11 @@ describe('The war around us', () => {
     expect(atPeace(state, 'grund')).toBe(true);
     expect([raidsBy(state, 'hollum').length, raidsBy(state, 'grund').length]).toEqual([1, 0]);
   });
+  it('is not won by breaking the one we stand with, but by breaking either from the middle', () => {
+    const won = (ally: Party | 'nobody', broken: Party): boolean => { const state = war(ally); state.relations.broken.push(broken); step(state); return state.result === 'won'; };
+    expect([won('grund', 'hollum'), won('hollum', 'grund'), won('nobody', 'hollum'), won('nobody', 'grund')]).toEqual([true, true, true, true]);
+    expect([won('grund', 'grund'), won('hollum', 'hollum')]).toEqual([false, false]);
+  });
   it('puts walls round each command, which every hit has to go through first', () => {
     const state = war('grund'), home = homeOf(state, 'hollum'), cell = home?.buildings.find(({ kind }) => kind === 'command')?.cell ?? 0, left = state.sides.walls.hollum;
     if (home === undefined) throw new Error('Odo lives nowhere');
