@@ -15,6 +15,7 @@ import { seamArt, TURNING, type Art, type Turning } from './art';
 import { Effects } from './Effects';
 import { CARD, TALL_CARD, boxFor, boxOver, layWords, lurkAt, gapTo, offMap, onMap, scaleOf, sizeOf, SOLID, wordRoom, type Area, type Box, type Wish } from './mapLayout';
 import { motion } from './motion';
+import { mapArt, type MapArt } from './pictures';
 import type { Scene } from './scene';
 import { SHARDS, adrift } from './Shards';
 import { Turned } from './Turned';
@@ -96,7 +97,8 @@ interface Drawn {
   lit: number;
   built: number;
   plain: number;
-  readonly size: number;
+  look: MapArt | null;
+  size: number;
   /** Once somebody has broken it. */
   pieces: readonly Sprite[] | null;
 }
@@ -348,12 +350,17 @@ export class BeltMap implements Scene<MapLook> {
       seams.addChild(icon);
       this.#art.later(`icon-${seamArt(ore)}`).then((picture) => { if (!icon.destroyed) { icon.texture = picture; icon.width = icon.height = 20; } }, () => undefined);
     });
-    const size = sizeOf(rock.look);
     if (rock.look === 'map-anvil') body.anchor.set(0.5, 0.44); else body.anchor.set(0.5);
-    this.#art.later(rock.look).then((picture) => { if (!body.destroyed) { body.texture = picture; body.scale.set(size / picture.width); } }, () => undefined);
-    const made: Drawn = { view, body, light, name, query, seams, home, size, lit: rock.seen ? 1 : 0, built: rock.owner === 'us' ? 1 : 0, plain: 1, pieces: null };
+    const made: Drawn = { view, body, light, name, query, seams, home, look: null, size: 0, lit: rock.seen ? 1 : 0, built: rock.owner === 'us' ? 1 : 0, plain: 1, pieces: null };
     this.#drawn.set(rock.id, made);
     return made;
+  }
+  /** The picture of the rock, which is another one once somebody has settled there. */
+  #picture(drawn: Drawn, look: MapArt): void {
+    const { body } = drawn;
+    drawn.look = look;
+    drawn.size = sizeOf(look);
+    this.#art.later(look).then((picture) => { if (!body.destroyed && drawn.look === look) { body.texture = picture; body.scale.set(drawn.size / picture.width); } }, () => undefined);
   }
 
   /** The four pieces of a broken rock, with its fire between them. They wait for the picture of the whole one. */
@@ -379,6 +386,8 @@ export class BeltMap implements Scene<MapLook> {
   #drawRock(state: GameState, rock: BeltRock, look: MapLook, dt: number): void {
     const drawn = this.#drawn.get(rock.id) ?? this.#make(rock), p = this.#at(rock), { owner } = rock, scale = this.#scale, held = look.rock === rock.id || look.from === rock.id || look.pull?.from === rock.id, faint = look.rock !== null && look.spot === null && !held, step = motion.calm ? 1 : dt * 4;
     drawn.lit = motion.calm ? Number(rock.seen) : Math.max(0, Math.min(1, drawn.lit + (rock.seen ? dt * 1.4 : -dt)));
+    const wanted = mapArt(rock);
+    if (drawn.look !== wanted && drawn.pieces === null) this.#picture(drawn, wanted);
     if (rock.broken && drawn.pieces === null) this.#breakUp(drawn);
     drawn.pieces?.forEach((piece, n) => { const { x, y, turn } = adrift(n, motion.calm ? 0 : this.#time, 1); piece.position.set(x * 0.16, y * 0.16); piece.rotation = turn * 3; });
     const { lit, view, body, light, name, query, seams, home } = drawn, shade = (dark: number, full: number): number => Math.round(mix(dark, full, lit));
@@ -489,7 +498,7 @@ export class BeltMap implements Scene<MapLook> {
   /** Every word in this picture gets its place at once: what the finger does first, then warnings, then names. */
   #layWords({ belt: { map, mines } }: GameState, { rock: held, spot }: MapLook, dt: number): void {
     this.#ease = motion.calm ? 1 : 1 - Math.exp(-dt * 12);
-    const rocks = map.map((rock): Area => { const wide = sizeOf(rock.look) * this.#scale * SOLID; return { ...this.#at(rock), width: wide, height: wide }; });
+    const rocks = map.map((rock): Area => { const wide = sizeOf(mapArt(rock)) * this.#scale * SOLID; return { ...this.#at(rock), width: wide, height: wide }; });
     // Names keep off the mines too: a red light under a word is easily missed.
     for (const mine of mines) rocks.push({ ...this.#at(mine), width: 46, height: 42 });
     const order = [...this.#wishes].sort((a, b) => Number(a.wish.first === 'below') - Number(b.wish.first === 'below'));

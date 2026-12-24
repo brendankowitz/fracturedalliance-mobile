@@ -1,5 +1,5 @@
 /** Where things go on the map: which part of the screen it has, and a place for every word, so that none covers another. */
-import type { RockLook } from '@game/belt';
+import type { MapArt } from './pictures';
 import type { Point } from '@game/board';
 
 /** The part of the screen that the belt is laid over, in pixels. */
@@ -32,7 +32,7 @@ export function boxOver(full: Box, held: readonly Point[], card = CARD): Box {
 }
 
 /** How wide the picture of a rock is, and how much of that is rock. */
-export const sizeOf = (look: RockLook): number => (look === 'map-core' ? 132 : look === 'map-tribunal' ? 104 : look === 'map-anvil' ? 86 : look === 'map-wreck' ? 84 : 68);
+export const sizeOf = (look: MapArt): number => (look === 'map-core' ? 132 : look === 'map-tribunal' ? 104 : look === 'map-anvil' ? 86 : look === 'map-wreck' ? 84 : look === 'map-kryll' || look === 'map-hollum' || look === 'map-grund' ? 82 : 68);
 export const SOLID = 0.72;
 
 export interface Area { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
