@@ -113,6 +113,8 @@ const EDGE = 7;
 const MINEFIELD = 7;
 
 export const beltRock = (state: GameState, id: number): BeltRock | undefined => state.belt.map.find((rock) => rock.id === id);
+/** Whether a rock has been broken in four. Its ground is still there, but nobody on it. */
+export const inPieces = (state: GameState, id: number): boolean => beltRock(state, id)?.broken === true;
 /** How many days it takes from one rock to another, at so many steps of the map a day. */
 export function daysTo(state: GameState, from: number, to: number, speed: number): number {
   const a = beltRock(state, from), b = beltRock(state, to);
