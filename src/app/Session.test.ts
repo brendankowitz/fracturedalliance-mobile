@@ -1,10 +1,9 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { CONTRACT_STORY } from '../story/contracts';
 import { FINDS } from '../story/finds';
 import { hasBerth } from '@game/fleet';
 import { newGame } from '@game/newGame';
-import { launch } from '@game/raid';
-import { apply, step } from '@game/step';
+import { apply } from '@game/step';
 import { Session } from './Session';
 import { useless } from './story/call';
 
@@ -53,14 +52,19 @@ it('reads out each hint of the truth of this charter once, and pays for any afte
   expect(state.credits).toBe(credits + 40);
 });
 
-it('brings every ship that a find sells, and will not sell one when every berth is taken', () => {
-  for (const { id, choices } of FINDS) for (const { text, effects } of choices.filter((choice) => choice.effects.some((effect) => 'ship' in effect))) {
-    for (const contract of ['3a', '5a'] as const) for (const full of [false, true]) {
-      const state = newGame(contract, 3);
-      state.credits = 5000;
-      while (full && hasBerth(state)) apply(state, { type: 'effect', rock: 0, effect: { ship: 'scout' } });
-      state.finds.open = { id, rock: 3 };
-      const session = new Session(state, ALL, true), before = state.fleet.ships.length, call = session.call, reply = call?.replies.find((other) => other.text === text);
+describe('a find that sells a ship', () => {
+  const sales = FINDS.flatMap(({ id, choices }) => choices.flatMap(({ text, effects }, n) => effects.flatMap((effect) => ('ship' in effect ? [{ id, text, n, hull: effect.ship }] : []))));
+  const opened = (contract: '3a' | '5a' | '5b', id: string, full = false): Session => {
+    const state = newGame(contract, 3);
+    state.credits = 5000;
+    while (full && hasBerth(state)) apply(state, { type: 'effect', rock: 0, effect: { ship: 'scout' } });
+    state.finds.open = { id, rock: 3 };
+    return new Session(state, ALL, true);
+  };
+  it('brings it where there is a dock, and cannot be taken up when every berth is taken', () => {
+    expect(sales.length).toBeGreaterThan(3);
+    for (const { id, text, hull } of sales) for (const full of [false, true]) {
+      const session = opened('5a', id, full), { state, call } = session, before = state.fleet.ships.length, reply = call?.replies.find((other) => other.text === text);
       if (call === null || reply === undefined) throw new Error(`Nobody offers ${id}`);
       expect(session.canGive(reply), id).toBe(!full);
       expect(useless(state, reply)).toBe(full ? 'Every berth is taken.' : null);
@@ -68,22 +72,15 @@ it('brings every ship that a find sells, and will not sell one when every berth 
       expect(call.replies.some((other) => session.canGive(other)), id).toBe(true);
       session.answer(reply);
       expect(state.fleet.ships.length - before, id).toBe(full ? 0 : 1);
-      if (!full) expect(state.fleet.ships.at(-1)?.hull).toBe(effects.flatMap((effect) => ('ship' in effect ? [effect.ship] : []))[0]);
+      if (!full) expect(state.fleet.ships.at(-1)?.hull).toBe(hull);
     }
-  }
-});
-it('flies a ship that was bought in every raid until it is lost, though there is no dock to see it in', () => {
-  const state = newGame('3a', 3), [anvil] = state.rocks;
-  apply(state, { type: 'effect', rock: 0, effect: { ship: 'fighter' } });
-  const [own] = state.fleet.ships, up = (): number => anvil.ships.filter(({ id }) => id === own?.id).length;
-  for (let n = 0; n < 2; n += 1) launch(state, anvil, { who: 'kryll', ships: 1, volleys: 1 }, []);
-  expect(up()).toBe(1);
-  anvil.ships = [];
-  launch(state, anvil, { who: 'kryll', ships: 1, volleys: 1 }, []);
-  expect(up()).toBe(1);
-  const ship = anvil.ships.find(({ id }) => id === own?.id);
-  if (ship === undefined) throw new Error('No fighter');
-  anvil.shots.push({ side: 'kryll', kind: 'ship', sky: true, damage: 99, from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, target: ship.id, life: 1, age: 0 });
-  step(state);
-  expect(state.fleet.ships).toEqual([]);
+  });
+  it.each(['3a', '5b'] as const)('leaves it out where nobody could see it, and still knows which answer was given: %s', (contract) => {
+    for (const { id, text } of sales) {
+      const { call } = opened(contract, id), choices = FINDS.find((find) => find.id === id)?.choices ?? [];
+      expect(call?.replies.map((reply) => reply.text), id).not.toContain(text);
+      expect(call?.replies.length, id).toBeGreaterThan(0);
+      for (const reply of call?.replies ?? []) expect(reply.then.at(-1), id).toEqual({ type: 'found', choice: choices.findIndex((choice) => choice.text === reply.text) });
+    }
+  });
 });

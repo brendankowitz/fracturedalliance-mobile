@@ -3,7 +3,7 @@ import { useState, type ReactElement } from 'react';
 import { beltRock, homes, isWreck, lateFee, minesBetween, moveTrip, scoutTrip, settleTrip, type BeltCommand, type Trip } from '@game/belt';
 import { supply } from '@game/colony';
 import { DAY, ORE, ORES } from '@game/content';
-import { fleetDays, sailors, stuck, type FleetCommand } from '@game/fleet';
+import { fleetDays, hasDock, sailors, stuck, type FleetCommand } from '@game/fleet';
 import { FREIGHTER, flightOf, freightTrip, waitsFor, type Cargo, type Route } from '@game/freight';
 import { colonyAt, contractOf, underAttack, type GameState, type Owner } from '@game/state';
 import type { BeltMap } from '@render/Map';
@@ -21,8 +21,6 @@ const price = (credits: number): string => (credits === 0 ? 'free' : `${credits}
 
 /** What would go from one rock to another, if it were sent now. */
 interface Offer { readonly says: string; readonly trip: Trip; readonly send: BeltCommand | FleetCommand | null }
-/** Whether there is a fleet to send: only where it has a dock of its own. */
-const hasFleet = (state: GameState): boolean => contractOf(state).views.includes('fleet');
 /** Everybody who is ready, from one rock to another. At somebody else's that is an attack. */
 function fleetTrip(state: GameState, from: number, to: number): Trip {
   const going = sailors(state, from);
@@ -38,7 +36,7 @@ function waits(state: GameState, to: number): string {
 function offersOf(state: GameState, from: number, to: number): Offer[] {
   const rock = beltRock(state, to), name = nameOf(state, to);
   if (rock === undefined) return [];
-  if (rock.owner !== null && rock.owner !== 'us') return hasFleet(state) ? [{ says: `Attack ${name}`, trip: fleetTrip(state, from, to), send: { type: 'sendFleet', from, to } }] : [];
+  if (rock.owner !== null && rock.owner !== 'us') return hasDock(state) ? [{ says: `Attack ${name}`, trip: fleetTrip(state, from, to), send: { type: 'sendFleet', from, to } }] : [];
   if (rock.owner === 'us') return [{ says: `A freighter to ${name}`, trip: { ...freightTrip(state, from, to, 'ore'), trouble: null }, send: null }];
   const scout: Offer = { says: rock.seen ? `Late Fee to ${name}` : 'Late Fee into the dark', trip: scoutTrip(state, from, to), send: { type: 'scout', rock: from, to } }, offers: Offer[] = [];
   if (rock.seen && !isWreck(rock)) { const trip = settleTrip(state, from, to); offers.push({ says: `${trip.people} settlers to ${name}`, trip, send: { type: 'settle', rock: from, to } }); }
@@ -174,7 +172,7 @@ function Between({ session, from, to, back }: { readonly session: Session; reado
     }}>{asked === what && trip.trouble === null ? (what === 'fleet' ? 'Sure?' : `${price(trip.credits)}?`) : name}</button>
   );
   return (
-    <Card look="icon-freighter" title={`${nameOf(state, from)} to ${nameOf(state, to)}`} actions={<><button type="button" className="go dim" onClick={back}>Back</button>{(['ore', 'water', 'air'] as const).map((cargo) => button(cargo, CARGO[cargo]))}{button('people', 'People')}{hasFleet(state) && button('fleet', 'Fleet')}</>}>
+    <Card look="icon-freighter" title={`${nameOf(state, from)} to ${nameOf(state, to)}`} actions={<><button type="button" className="go dim" onClick={back}>Back</button>{(['ore', 'water', 'air'] as const).map((cargo) => button(cargo, CARGO[cargo]))}{button('people', 'People')}{hasDock(state) && button('fleet', 'Fleet')}</>}>
       {asked !== null && trip.trouble === null && trip.risk !== null ? <p className="amber">{trip.risk}.</p> : <p className={asked !== null && trip.trouble !== null ? 'red' : ''}>{says}</p>}
     </Card>
   );
@@ -280,7 +278,7 @@ function ScanPanel({ session }: { readonly session: Session }): ReactElement | n
 function hint(state: GameState): string | null {
   const hit = homes(state).find(underAttack);
   if (hit !== undefined) return `Raiders at ${nameOf(state, hit.rock)}! Tap it, and go there.`;
-  if (hasFleet(state) && sailors(state, 0).length > 0) return 'Pull a line from Anvil to send the fleet, or Late Fee into the dark.';
+  if (hasDock(state) && sailors(state, 0).length > 0) return 'Pull a line from Anvil to send the fleet, or Late Fee into the dark.';
   const { goal } = contractOf(state), { map, journeys } = state.belt, wanted = goal.kind === 'shipOre' ? map.filter(({ rich }) => rich.includes(goal.ore)) : [];
   if (state.belt.ambush !== null || homes(state).length > 1) return null;
   const free = wanted.find(({ seen, owner }) => seen && owner === null), dark = map.some(({ seen }) => !seen);

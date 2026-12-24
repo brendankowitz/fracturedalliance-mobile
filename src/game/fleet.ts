@@ -8,7 +8,7 @@ import { sendOff } from './journeys';
 import { isWar } from './raid';
 import { provoke } from './relations';
 import { garrison } from './rival';
-import { colonyAt, underAttack, type Colony, type GameState, type Ship } from './state';
+import { colonyAt, contractOf, underAttack, type Colony, type GameState, type Ship } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { fireRacks } from './war';
 
@@ -84,6 +84,8 @@ const RETURNS = 0.9 * DAY;
 const REPLACED = 8;
 const NAMES = ['Second Notice', 'Petty Cash', 'Small Print', 'Final Demand', 'Overdraft', 'Write-off', 'Grace Period', 'Bad Debt', 'Fine Margin', 'Cold Call'] as const;
 
+/** Whether there is a dock to build ships in, and to see them. */
+export const hasDock = (state: GameState): boolean => contractOf(state).views.includes('fleet');
 export const isFlagship = (craft: Craft): boolean => craft.name === FLAGSHIP;
 export const isReady = (state: GameState, craft: Craft): boolean => craft.ready <= state.tick;
 export const hasBerth = (state: GameState): boolean => state.fleet.ships.length < MOST_SHIPS;
@@ -122,18 +124,13 @@ function newCraft(state: GameState, name: string, hull: CraftHull, parts: readon
 }
 const spareName = (state: GameState): string => NAMES.find((name) => !state.fleet.ships.some((craft) => craft.name === name)) ?? 'Cold Call';
 
-/** Everyone at a rock of ours takes off to defend it, but for those who have already flown in this raid. Where there is no yard, whoever is still whole enough to fly comes back as new. */
+/** Everyone at a rock of ours takes off to defend it, but for those who have already flown in this raid. */
 export function scramble(state: GameState, colony: Colony, who: readonly Craft[] = craftAt(state, colony.rock)): void {
   if (!isWar(state)) {
     // Late Fee turns back if it was on its way home from the raid before.
     const here = colony.ships.find((ship) => ship.flagship);
     if (here !== undefined) here.mode = 'attack';
     else colony.ships.push({ ...newShip(state, 'us', state.fleet.flagship.hull, { x: -330, y: 170, heading: -0.5 }), flagship: true });
-    who.forEach(({ id, hull }, n) => {
-      const ship = colony.ships.find((other) => other.id === id);
-      if (ship !== undefined) ship.mode = 'attack';
-      else colony.ships.push({ ...newShip(state, 'us', hull, { x: -330 - (n + 1) * 40, y: 120 - n * 40, heading: -0.5 }), id });
-    });
     return;
   }
   const crafts = who.filter((craft) => isReady(state, craft) && !craft.flown);

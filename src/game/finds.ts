@@ -2,10 +2,11 @@
  * Strange things that scouts turn up. What they say, cost and bring is in src/story/finds.ts. Here is which one comes,
  * where and when, and the effects that no other system has: double digging, hints and what goes into the archive.
  */
-import { FINDS, type Find } from '../story/finds';
+import { FINDS, type Choice, type Find } from '../story/finds';
 import { beltRock } from './belt';
 import { count, flag, list, orNull, shape, text } from './check';
 import { DAY } from './content';
+import { hasDock } from './fleet';
 import { createRng, mixSeed } from './rng';
 import { colonyAt, type GameState } from './state';
 import type { System } from './systems';
@@ -42,6 +43,9 @@ export const findOf = (id: string): Find | undefined => FINDS.find((find) => fin
 export const isRich = (state: GameState, rock: number): boolean => state.finds.rich.some((seam) => seam.rock === rock && seam.until > state.tick);
 /** Where the effects of a find land: on its own rock when we live there, and on Anvil when not. */
 export const landsOn = (state: GameState, rock: number): number => (colonyAt(state, rock)?.owner === 'us' ? rock : 0);
+
+/** Whether this choice can be offered. Nobody sells a ship where there is no dock to see it in. */
+export const isOpen = (state: GameState, { effects }: Choice): boolean => hasDock(state) || !effects.some((effect) => 'ship' in effect);
 
 const SEEN = 'find:';
 /** One that has not been seen. Once all have been, they start again. */
