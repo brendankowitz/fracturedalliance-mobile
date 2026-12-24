@@ -150,6 +150,8 @@ The open belt is played by people with different habits, on 36 belts each. Round
 - **Old caches go** at the next start, unless another window is open or another release is waiting or arriving. A file that the phone has lost is fetched again then.
 - **A net that goes away** leaves what has arrived, and the next visit fetches the rest. A full phone keeps nothing. Without a worker, as in some private windows, the game loads as any page does. If the phone's storage has not answered after three seconds, the net is asked as well.
 
+`sw.js` must never vanish from the site. A phone that finds none keeps the worker it has, and with it the old game. So whoever goes back to a build from before there was a worker must publish a `RETIRED` `sw.js` beside it.
+
 If a published worker is ever broken:
 
 1. Set `RETIRED` in `worker.ts` to `true` and publish. Every phone looks for a new worker when the game starts. This one deletes the caches and takes itself away, and the start after that comes from the net.
