@@ -243,8 +243,8 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
     craters: those(data['craters'], isCell),
     flown: typeof flown === 'boolean' ? flown : fresh.flown,
     endings: Array.isArray(data['endings']) ? data['endings'].flatMap((e: unknown) => (isRecord(e) && isTruth(e['truth']) && isEnding(e['ending']) ? [{ truth: e['truth'], ending: e['ending'] }] : [])) : [],
-    // Before there were plans anybody could build the twin turret from contract 2 on.
-    plans: data['plans'] === undefined && path.some((id) => id !== '1') ? ['turret'] : those(data['plans'], isPlan),
+    // Before there were plans anybody could build the twin turret from contract 2 on, also whoever lost that one. More tries than wins tell of a loss.
+    plans: data['plans'] === undefined && (path.some((id) => id !== '1') || (playing !== '1' && isWhole(attempts, path.length + 1))) ? ['turret'] : those(data['plans'], isPlan),
     unlocks: those(data['unlocks'], isText),
     hints: amount(data, 'hints', 0, 4),
     // Also of contracts that only a later version can play, so that going back to this one loses nothing.
