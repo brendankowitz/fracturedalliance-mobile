@@ -9,6 +9,8 @@ const SIDE_ROOM = 38, TOP_ROOM = 40, LOW_ROOM = 46;
 const CARD = 135;
 /** What a rock needs above its middle and below it, for its ring, its name and its ores. */
 const OVER = 40, UNDER = 72;
+/** The least that the map is folded to. */
+const LEAST = 120;
 
 export const boxFor = (width: number, height: number, top: number, bottom: number): Box =>
   ({ left: SIDE_ROOM, top: top + TOP_ROOM, width: width - SIDE_ROOM * 2, height: Math.max(120, height - top - bottom - TOP_ROOM - LOW_ROOM) });
@@ -21,7 +23,8 @@ export const scaleOf = ({ height }: Box): number => Math.max(0.72, Math.min(1.05
 export function boxOver(full: Box, held: readonly Point[]): Box {
   if (held.length === 0) return full;
   const ys = held.map(({ y }) => y), high = Math.min(...ys), low = Math.max(...ys), first = full.top - TOP_ROOM + OVER, last = full.top + full.height + LOW_ROOM - CARD - UNDER;
-  const height = low === high ? full.height : Math.min(full.height, ((last - first) * 140) / (low - high));
+  // Where there is no room for both, the upper one stays in sight, and the lower one goes under the card.
+  const height = low === high ? full.height : Math.min(full.height, Math.max(LEAST, ((last - first) * 140) / (low - high)));
   // No further up than the lower rock needs, and then never so far that the upper one leaves.
   return { ...full, height, top: Math.max(first - (high / 140) * height, Math.min(full.top, last - (low / 140) * height)) };
 }

@@ -89,3 +89,23 @@ it('says of a hunted freighter only what is true', () => {
   route.aboard = { rock: 0, crates };
   says(false, 'It waits to unload at Anvil.');
 });
+
+it('lists every rock by name for whoever cannot tap the picture, and opens its card', () => {
+  const state = newGame('3a', 6), session = new Session(state, HEARD, true), { rerender } = render(<scanView.Panel session={session} />);
+  const list = screen.getByRole('navigation', { name: 'Rocks' });
+  expect(list.children).toHaveLength(state.belt.map.length);
+  const dark = rockOf(state, ({ seen, owner }) => !seen && owner === null);
+  fireEvent.click(screen.getByRole('button', { name: `Dark rock ${dark.id}` }));
+  rerender(<scanView.Panel session={session} />);
+  expect(screen.getByTestId('send').textContent).toMatch(/^Send Late Fee/);
+});
+
+it('only tells the panels about a line when it says something new', () => {
+  const state = newGame('3a', 6), session = new Session(state, HEARD, true), map = { rockAt: () => null } as unknown as BeltMap;
+  const move = (x: number): void => { scanView.drag?.(session, map, { from: { x: 0, y: 0 }, to: { x, y: 0 }, held: 0, phase: 'move' }); };
+  move(1);
+  const { version } = session;
+  move(2);
+  expect(session.version).toBe(version);
+  expect(session.looks.map.pull?.finger.x).toBe(2);
+});

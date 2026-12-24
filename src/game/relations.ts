@@ -79,7 +79,11 @@ export const relations: System = {
     now.trust.grund = Math.max(now.trust.grund, rules.leastGrund);
   },
   carryOut: ({ relations: { trust, grudge } }) => ({ trust: { ...trust }, grudge: { ...grudge } }),
-  apply: () => false,
+  apply(state, command, events) {
+    if (command.type !== 'effect' || !('trust' in command.effect)) return false;
+    changeTrust(state, command.effect.trust.who, command.effect.trust.n, events);
+    return true;
+  },
   step(state, events) {
     for (const event of events) {
       if (event.type === 'fallen' && event.owner !== 'us' && !state.relations.broken.includes(event.owner)) state.relations.broken.push(event.owner);
