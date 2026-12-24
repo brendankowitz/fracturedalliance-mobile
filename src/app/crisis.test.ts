@@ -4,7 +4,7 @@ import { readRun } from '@progress/check';
 import { nextCall, NO_CHARTER } from './story';
 import { touches } from '@game/board';
 import { BUILD_TICKS, DAY, type Kind } from '@game/content';
-import { HELD_PAY, isTruce, RECALL } from '@game/crisis';
+import { isTruce, RECALL } from '@game/crisis';
 import { newGame } from '@game/newGame';
 import { MISSES, setupOf } from '@game/quick';
 import type { ShapeId } from '@game/shapes';
@@ -78,14 +78,14 @@ describe('the recall', () => {
     });
     expect(closer(state)?.hp).toBe(RECALL.closer.hp);
   });
-  it.each([[2, 1, 0], [0, 0, HELD_PAY]])('held after %i misses, leaves %i, and pays %i', (missed, left, pay) => {
-    const state = closing(missed), ship = closer(state), credits = state.credits;
+  it.each([[2, 1, 0], [0, 0, 1]])('held after %i misses, leaves %i, and adds %i to the haulers filled', (missed, left, more) => {
+    const state = closing(missed), ship = closer(state), { filled } = state.quick;
     if (ship !== undefined) { ship.hp = 0.5; ship.x = 0; ship.y = 0; }
     stand(state, 'turret', RING);
     for (let t = 0; state.crisis.over === null && t < 5 * DAY; t += 1) step(state);
     expect(state.crisis).toMatchObject({ over: 'held', closer: null });
     expect(state.quick.missed).toBe(left);
-    expect(state.credits - credits >= pay - 100 && state.credits - credits <= pay + 200).toBe(true);
+    expect(state.quick.filled - filled).toBe(more);
     expect(isTruce(state)).toBe(true);
     expect(state.rocks[0].ships.filter(({ side }) => side === 'helion').every(({ mode }) => mode === 'leave')).toBe(true);
   });

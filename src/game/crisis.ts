@@ -34,13 +34,11 @@ export type CrisisCommand = { readonly type: 'newsHeard' };
 export type CrisisEvent = { readonly type: 'crisisWarned' } | { readonly type: 'waveCame'; readonly wave: number } | { readonly type: 'crisisHeld' | 'crisisLost' };
 
 /** The fleet: escorts in each wave, how many buildings each fires on, and the days between two waves. */
-export const RECALL = { escorts: [3, 4, 2], volleys: 2, apart: 2.5, closer: { hp: 70, volleys: 8, speed: 60 } } as const;
+export const RECALL = { escorts: [3, 4, 2], volleys: 2, apart: 2.5, closer: { hp: 170, volleys: 3, speed: 60 } } as const;
 /** Days after a hauler has left that it comes, when the next but one is on its way. */
 const ARRIVES = 3.5;
 /** The truce is offered this long after the warning. */
 const TRUCE_AFTER = 2;
-/** What the wreck of the closing ship is worth when there is no lamp to light again. */
-export const HELD_PAY = 300;
 
 /** The rivals keep the peace from the warning on, and for the rest of the round if it was held. */
 export const isTruce = ({ crisis: { now, over } }: GameState): boolean => now !== null && over !== 'lost';
@@ -73,10 +71,10 @@ function sendWave(state: GameState, events: GameEvent[]): void {
 
 function end(state: GameState, over: 'held' | 'lost', events: GameEvent[]): void {
   const { crisis, quick, rocks: [anvil] } = state;
-  // A bad fight costs a chance, but never the last one.
+  // A bad fight costs a chance, but never the last one. A good one gives a chance back, or is as good as a full hauler when none is gone.
   crisis.lamp = over === 'held' ? quick.missed > 0 : quick.missed < MISSES - 1;
   if (crisis.lamp) quick.missed += over === 'held' ? -1 : 1;
-  else if (over === 'held') state.credits += HELD_PAY;
+  else if (over === 'held') quick.filled += 1;
   crisis.closer = null;
   crisis.over = over;
   crisis.news.push(over);

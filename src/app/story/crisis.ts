@@ -1,5 +1,5 @@
 /** Who rings about what threatens the whole belt. Every word of theirs comes from src/story, and the plain line under it is ours. */
-import { friendOf, HELD_PAY, type News } from '@game/crisis';
+import { friendOf, type News } from '@game/crisis';
 import type { GameState } from '@game/state';
 import { CRISES, type CrisisId } from '../../story/crises';
 import type { Speaker, Talk } from '../../story/types';
@@ -26,7 +26,7 @@ function plainly(state: GameState, news: News): string | null {
     case 'warning': return `A closing fleet comes in ${days(due - state.tick)}, in three waves. The last one brings the closing ship. Shoot that down, and the belt stays open.`;
     case 'truce': return 'Nobody raids us until it is over. They send a ship to help.';
     case 'middle': return 'The closing ship is here. Tap it, and every turret goes for it.';
-    case 'held': return `${lamp ? 'One missed hauler is forgiven' : `The wreck brings ${HELD_PAY} credits`}, and nobody raids us for the rest of this belt.`;
+    case 'held': return `${lamp ? 'One missed hauler is forgiven' : 'It counts as one more full hauler'}, and nobody raids us for the rest of this belt.`;
     case 'lost': return lamp ? 'It counts as one missed hauler. The raids begin again.' : 'You have one miss left, so this one does not count. The raids begin again.';
     case 'arrival': return null;
   }

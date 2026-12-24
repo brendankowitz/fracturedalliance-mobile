@@ -42,6 +42,16 @@ describe('the open belt', () => {
     expect(Math.max(...here.map(minutes))).toBeLessThan(15);
     expect(here.every(({ over }) => over !== 'endless')).toBe(true);
   });
+  /** How many in a hundred of those who met the closing ship to its end shot it down. */
+  const held = (list: readonly Round[]): number => { const met = list.filter(({ state }) => state.crisis.over !== null); return (100 * met.filter(({ state }) => state.crisis.over === 'held').length) / met.length; };
+  it('has a recall that whoever gets ready for it mostly holds, and whoever has little and adds nothing mostly does not', () => {
+    expect(held(all())).toBeGreaterThan(65);
+    expect(held(all())).toBeLessThan(95);
+    const idle = HABITS.filter(({ name }) => name === 'digger' || name === 'landlord').flatMap((habit) => SEEDS.map((seed) => playBelt(seed, { ...habit, heeds: false })));
+    expect(held(idle)).toBeLessThan(25);
+    // Losing it is not the end: the round goes on to its three misses.
+    expect(idle.every(({ over }) => over === 'short')).toBe(true);
+  }, PATIENCE);
   it('has something to decide for every hauler, to the end', () => {
     for (let n = 2; n <= 12; n += 1) {
       const played = all().filter(({ state }) => state.quick.hauler > n);
