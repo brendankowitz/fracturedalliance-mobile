@@ -1,10 +1,10 @@
 /** Draws the rock and everything on and above it. It reads the game's state and never changes it. */
 import { Application, Container, Graphics, Sprite, Texture } from 'pixi.js';
-import { CELLS, FLAT, cellAt, ground, type Point } from '@game/board';
+import { CELLS, CRATERS, FLAT, cellAt, ground, type Point } from '@game/board';
 import { effectHere, fits } from '@game/colony';
 import { BUILD_TICKS, type Kind } from '@game/content';
-import { ALTITUDE, inPicture, TURRET } from '@game/raid';
-import { colonyAt, finished, isEnemy, type Building, type Colony, type GameState, type Ship } from '@game/state';
+import { ALTITUDE, inPicture, targetsOver, TURRET } from '@game/raid';
+import { colonyAt, finished, isEnemy, type Building, type Colony, type GameState, type Ship, type Side } from '@game/state';
 import type { GameEvent } from '@game/systems';
 import { frameFor, seamArt, sizeOf, TURNING, type Art, type Turning } from './art';
 import { Effects } from './Effects';
@@ -30,6 +30,12 @@ function place(sprite: Sprite, name: string): Sprite {
   return sprite;
 }
 
+/** Ships whose engines burn orange. */
+const WARM: readonly Turning[] = ['raider', 'gunship', 'odo', 'contempt'];
+/** What a raider looks like, by who sent it. */
+const RAIDERS: Readonly<Record<Side, Turning>> = { us: 'raider', kryll: 'raider', hollum: 'odo', grund: 'grund', helion: 'helion' };
+const lookOf = ({ hull, side }: Ship): Turning => (hull === 'raider' ? RAIDERS[side] : hull);
+
 class Turned {
   readonly view = new Container();
   readonly shadow: Sprite;
@@ -38,7 +44,7 @@ class Turned {
   readonly #frames: readonly Texture[];
   constructor(art: Art, name: Turning, scale = 1) {
     const size = TURNING[name];
-    this.#frames = art.turning[name];
+    this.#frames = art.turning(name);
     this.#body = new Sprite(this.#frames[0] ?? Texture.EMPTY);
     this.#body.anchor.set(size.x / size.width, size.y / size.height);
     this.#body.width = size.width * scale;
@@ -46,7 +52,7 @@ class Turned {
     this.#jet = new Sprite(art.glow);
     this.#jet.anchor.set(0.5);
     this.#jet.blendMode = 'add';
-    this.#jet.tint = name === 'raider' || name === 'gunship' ? 0xff8a3a : 0x9fd8ff;
+    this.#jet.tint = WARM.includes(name) ? 0xff8a3a : 0x9fd8ff;
     this.#jet.width = this.#jet.height = size.width * scale * 0.42;
     this.shadow = new Sprite(art.glow);
     this.shadow.anchor.set(0.5);
@@ -80,6 +86,8 @@ export class Board implements Scene<Look> {
   readonly #air = new Container();
   readonly #rounds = new Graphics();
   readonly #effects: Effects;
+  readonly #rock: Sprite;
+  readonly #craters = new Container();
   readonly #seams = new Map<number, Sprite>();
   readonly #stood = new Map<number, Stood>();
   readonly #ships = new Map<number, { turned: Turned; bar: Graphics; hp: number }>();
@@ -106,8 +114,8 @@ export class Board implements Scene<Look> {
     this.#ghost = new Sprite();
     this.#ghost.visible = false;
     this.#rounds.blendMode = this.#beam.blendMode = 'add';
-    const rock = place(new Sprite(art.still('home')), 'home');
-    this.#world.addChild(rock, this.#tiles, this.#beam, this.#things, this.#shadows, this.#hauler.view, this.#air, this.#visitor.view, this.#rounds, this.#effects.view);
+    this.#rock = place(new Sprite(art.still('home')), 'home');
+    this.#world.addChild(this.#rock, this.#craters, this.#tiles, this.#beam, this.#things, this.#shadows, this.#hauler.view, this.#air, this.#visitor.view, this.#rounds, this.#effects.view);
     app.stage.addChild(this.#sky, this.#world);
     this.resize(0, 0);
   }
@@ -128,7 +136,7 @@ export class Board implements Scene<Look> {
 
   tap(x: number, y: number, colony: Colony): Tapped {
     const p = { x: (x - this.#world.x) / this.#world.scale.x, y: (y - this.#world.y) / this.#world.scale.y };
-    const ship = colony.ships.filter((s) => isEnemy(colony, s)).map((s) => ({ s, at: inPicture(s, ALTITUDE) }))
+    const ship = targetsOver(colony).map((s) => ({ s, at: inPicture(s, s.high) }))
       .find(({ at }) => (at.x - p.x) ** 2 + (at.y - p.y) ** 2 < 32 ** 2);
     if (ship !== undefined) return { type: 'ship', ship: ship.s.id };
     // A little below the finger's point, because buildings stand up from their cell.
@@ -158,6 +166,7 @@ export class Board implements Scene<Look> {
           break;
         }
         case 'shipHit': this.#effects.sparks(event.at.x, event.at.y, 3, 18, 0xffd08a); break;
+        case 'missileDown': this.#effects.boom(event.at.x, event.at.y, 20); break;
         case 'shipDown': this.#effects.boom(event.at.x, event.at.y, 34); this.#shake = 0.5; break;
         case 'hit': case 'destroyed': {
           // The fire is on the side the shot came from.
@@ -189,13 +198,21 @@ export class Board implements Scene<Look> {
   }
 
   #layRock(state: GameState, colony: Colony): void {
-    const laid = `${state.seed}|${colony.rock}`;
+    const laid = `${state.seed}|${colony.rock}|${colony.owner}|${colony.site.craters.length}`;
     if (this.#laid === laid) return;
     this.#laid = laid;
     for (const sprite of this.#seams.values()) sprite.destroy();
     for (const stood of this.#stood.values()) stood.view.destroy({ children: true });
     this.#seams.clear();
     this.#stood.clear();
+    this.#show(this.#rock, colony.owner === 'us' ? 'home' : `rival-${colony.owner}`, 'home', laid);
+    for (const old of this.#craters.removeChildren()) old.destroy();
+    for (const cell of colony.site.craters.filter((c) => !CRATERS.includes(c))) {
+      const hole = new Sprite(), p = inPicture(ground(cell));
+      hole.position.set(p.x, p.y);
+      this.#craters.addChild(hole);
+      this.#show(hole, 'crater-new', 'crater-new', laid);
+    }
     colony.site.seams.forEach((seam, cell) => {
       if (seam === null) return;
       const name = seamArt(seam), sprite = place(new Sprite(this.#art.still(name)), name), p = inPicture(ground(cell));
@@ -204,6 +221,12 @@ export class Board implements Scene<Look> {
       this.#things.addChild(sprite);
       this.#seams.set(cell, sprite);
     });
+  }
+
+  /** Puts a picture on a sprite once it is here, unless another rock has been laid out in the meantime. */
+  #show(sprite: Sprite, name: string, size: string, laid: string): void {
+    if (name === 'home') { sprite.texture = this.#art.still(name); place(sprite, size); return; }
+    this.#art.later(name).then((texture) => { if (this.#laid === laid && !sprite.destroyed) { sprite.texture = texture; place(sprite, size); } }, () => undefined);
   }
 
   #dish(cell: number, reach: number): Graphics {
@@ -246,7 +269,7 @@ export class Board implements Scene<Look> {
     let head: Sprite | null = null;
     if (b.kind === 'turret') {
       const size = TURNING.turret;
-      head = new Sprite(this.#art.turning.turret[0] ?? Texture.EMPTY);
+      head = new Sprite(this.#art.turning('turret')[0] ?? Texture.EMPTY);
       head.anchor.set(size.x / size.width, size.y / size.height);
       head.width = size.width;
       head.height = size.height;
@@ -299,7 +322,7 @@ export class Board implements Scene<Look> {
       }
       if (stood.head !== null) {
         stood.recoil = Math.max(0, stood.recoil - dt * 9);
-        stood.head.texture = this.#art.turning.turret[frameFor(b.aim)] ?? stood.head.texture;
+        stood.head.texture = this.#art.turning('turret')[frameFor(b.aim)] ?? stood.head.texture;
         stood.head.tint = stood.body.tint;
         stood.head.position.set(-Math.cos(b.aim) * 3.5 * stood.recoil, -Math.sin(b.aim) * 3.5 * FLAT * stood.recoil);
       }
@@ -325,21 +348,21 @@ export class Board implements Scene<Look> {
     for (const ship of colony.ships) {
       let shown = this.#ships.get(ship.id);
       if (shown === undefined) {
-        shown = { turned: new Turned(this.#art, ship.side === 'us' ? 'scout' : 'raider', ship.side === 'us' ? 0.8 : 0.86), bar: new Graphics(), hp: ship.hp };
+        shown = { turned: new Turned(this.#art, lookOf(ship), ship.side === 'us' ? 0.8 : 0.86), bar: new Graphics(), hp: ship.hp };
         this.#shadows.addChild(shown.turned.shadow);
         this.#air.addChild(shown.turned.view, shown.bar);
         this.#ships.set(ship.id, shown);
       }
-      this.#poseShip(ship, shown, part, colony.focus === ship.id);
+      this.#poseShip(ship, shown, part, isEnemy(colony, ship), colony.focus === ship.id);
     }
   }
-  #poseShip(ship: Ship, shown: { turned: Turned; bar: Graphics; hp: number }, part: number, marked: boolean): void {
+  #poseShip(ship: Ship, shown: { turned: Turned; bar: Graphics; hp: number }, part: number, enemy: boolean, marked: boolean): void {
     const step = (ship.speed / 30) * part, x = ship.x + Math.cos(ship.heading) * step, y = (ship.y + Math.sin(ship.heading) * step) * FLAT;
     shown.turned.pose(x, y - ALTITUDE, ship.heading, 1);
     // The shadow only falls on the rock, not on space.
     shown.turned.shadow.position.set(x, y);
     shown.turned.shadow.alpha = Math.max(0, 0.5 - Math.max(0, Math.abs(ship.x) + Math.abs(ship.y) - 170) / 70);
-    if (ship.side === 'us') return;
+    if (!enemy) return;
     shown.bar.position.set(x, y - ALTITUDE - 40);
     shown.bar.clear().rect(-17, 0, 34, 5).fill({ color: 0, alpha: 0.7 }).rect(-16, 1, 32 * Math.max(0, ship.hp / shown.hp), 3).fill(0xff6a50);
     if (marked) shown.bar.circle(0, 40, 34).stroke({ color: 0xffb347, width: 2.4 });

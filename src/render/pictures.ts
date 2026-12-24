@@ -1,9 +1,5 @@
-/** Where each picture is. Kept apart from the renderer, so the interface can use one without the other. */
-const FILES = import.meta.glob<string>([
-  '../../design/art/{command,mine,solar,habitat,life,water,refinery,vault,shield,turret_base,scaffold,home,smoke,boom,flame}.webp',
-  '../../design/art/{turn-turret,turn-raider,turn-hauler,turn-scout,turn-gunship,pebble-wild,pebble-ally}.webp',
-  '../../design/art/{seam,icon}-*.webp', '../../design/art/{kryll,motkaj,brakkat}.webp', '../../design/art/sky-*.jpg',
-], { eager: true, query: '?url', import: 'default' });
+/** Where each picture in design/art is. Naming one costs nothing: it is only fetched when something shows it. Kept apart from the renderer, so the interface can use one without the other. */
+const FILES = import.meta.glob<string>(['../../design/art/*.webp', '../../design/art/sky-*.jpg'], { eager: true, query: '?url', import: 'default' });
 
 /** The first bakes were named before the ores were. */
 export const ORE_FILE: Readonly<Record<string, string>> = { greyline: 'selenium', ember: 'asteros', verdite: 'crystalite', nightglass: 'quazinc', ice: 'ice' };
