@@ -290,8 +290,8 @@ export function muzzle(turret: Building, left: boolean): Point {
 }
 
 /** Whatever `side` may shoot at here: enemy ships, and missiles on their way down. Turrets shoot for the owner of the rock, and only the player ever marks anything. */
-export const targetsOver = (colony: Colony, side: Side = colony.owner): (Point & { readonly id: number; readonly high: number; readonly hp: number; readonly warhead?: Warhead })[] => [
-  ...colony.ships.filter((s) => s.side !== side && s.mode !== 'dying').map(({ id, x, y, hp }) => ({ id, x, y, hp, high: ALTITUDE })),
+export const targetsOver = (colony: Colony, side: Side = colony.owner): (Point & { readonly id: number; readonly high: number; readonly hp: number; readonly side: Side; readonly warhead?: Warhead })[] => [
+  ...colony.ships.filter((s) => s.side !== side && s.mode !== 'dying').map(({ id, x, y, hp, side: of }) => ({ id, x, y, hp, side: of, high: ALTITUDE })),
   ...colony.missiles.filter((m) => m.side !== side && m.age > 0),
 ];
 
@@ -312,8 +312,8 @@ function runTurret(state: GameState, colony: Colony, turret: Building, stats: Tu
   const here = ground(turret.cell);
   // Whatever the rounds in the air will finish is left to them.
   const coming = (id: number): number => colony.shots.reduce((sum, shot) => sum + (shot.kind === 'turret' && shot.target === id ? shot.damage : 0), 0);
-  // Under a truce our ships are here for the gunship alone. A missile is an attack, and so are ships that came with something for the ground before it was signed.
-  const spared = isSpared(state, colony.owner) && !colony.ships.some(({ side, volleys }) => side === 'us' && volleys > 0), near = targetsOver(colony).filter((s) => overhead(s) && (!spared || 'warhead' in s)).sort((a, b) => distance(a, here) - distance(b, here)), left = near.filter((s) => coming(s.id) < s.hp);
+  // Whoever spares us still shoots at anybody else. Under a truce our ships are here for the gunship alone. A missile is an attack, and so are ships that came with something for the ground before it was signed.
+  const spared = isSpared(state, colony.owner) && !colony.ships.some(({ side, volleys }) => side === 'us' && volleys > 0), near = targetsOver(colony).filter((s) => overhead(s) && (!spared || 'warhead' in s || s.side !== 'us')).sort((a, b) => distance(a, here) - distance(b, here)), left = near.filter((s) => coming(s.id) < s.hp);
   const target = left.find((s) => s.id === colony.focus) ?? left.find((s) => 'warhead' in s && s.warhead === 'decoy') ?? left[0];
   if (target === undefined) return;
   const off = turnBetween(turret.aim, headingTo(inPicture(here, BARREL.high), inPicture(target, target.high)));

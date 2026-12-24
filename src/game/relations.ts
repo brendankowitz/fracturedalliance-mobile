@@ -171,8 +171,8 @@ export const isBlamed = ({ relations: { blame }, tick }: GameState, who: Rival):
 /** Whether an attack on them would be held against somebody else. */
 export const isFramed = ({ relations: { blame }, tick }: GameState, who: Rival): boolean => blame !== null && blame.who === who && (blame.until === null || tick <= blame.until);
 
-/** Whether they and we leave each other alone on their rock. An attack that somebody else is blamed for is one all the same. */
-export const isSpared = (state: GameState, who: Owner): boolean => who !== 'us' && atPeace(state, who) && !isFramed(state, who);
+/** Whether they and we leave each other alone on their rock: under a truce, or because we stand with them. An attack that somebody else is blamed for is one all the same, but nobody attacks their own side. */
+export const isSpared = (state: GameState, who: Owner): boolean => who !== 'us' && (state.sides.ally === who || (atPeace(state, who) && !isFramed(state, who)));
 
 /** Called by whoever attacks a rival. Breaking a truce costs all of their trust, and some of everybody else's. */
 export function provoke(state: GameState, who: Rival, events: GameEvent[]): void {
