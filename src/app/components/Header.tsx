@@ -18,7 +18,7 @@ function Need({ icon, name, used, have }: { readonly icon: IconName; readonly na
 }
 
 export function Header({ session }: { readonly session: Session }): ReactElement {
-  const { state, colony } = session, goal = goalOf(state), deadline = deadlineOf(state), s = supply(state, colony), ships = contractOf(state).goal.kind === 'ship';
+  const { state, home: colony } = session, goal = goalOf(state), deadline = deadlineOf(state), s = supply(state, colony), ships = contractOf(state).goal.kind === 'ship';
   const balance = state.rocks.reduce((sum, c) => (c.owner === 'us' ? sum + rent(state, c) - upkeep(c) : sum), 0);
   const left = deadline - dayOf(state), raid = raidWatch(state);
   return (

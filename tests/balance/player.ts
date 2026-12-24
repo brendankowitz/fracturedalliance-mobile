@@ -7,7 +7,7 @@ import { contractOf, dayOf, underAttack, type Colony, type GameState } from '@ga
 import { hauler } from '@game/trade';
 
 /** How good a cell is for a building: near partners, away from people. */
-function worth(colony: Colony, kind: Kind, cell: number): number {
+export function worth(colony: Colony, kind: Kind, cell: number): number {
   const beside = (of: Kind): number => colony.buildings.filter((b) => b.kind === of && touches(b.cell, cell)).length;
   const seams = colony.site.seams.filter((s, n) => s !== null && s !== 'ice' && touches(n, cell)).length;
   switch (kind) {
