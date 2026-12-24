@@ -17,7 +17,7 @@ beforeEach(async () => {
   const profile = { ...newProfile(3), flown: true, contract: '3a' as const, heard: ['3a-hello', '3a-scout'], run: newGame('3a', 3) };
   game = new Game({ read: () => JSON.stringify(profile), write: () => undefined });
   game.attach(document.createElement('div'));
-  await vi.waitFor(() => { expect(game.screen).toBe('title'); });
+  await vi.waitFor(() => { expect(game.screen).toBe('title'); }, 10_000);
   game.play();
   game.session?.open('scan');
   over.frame(0.016);

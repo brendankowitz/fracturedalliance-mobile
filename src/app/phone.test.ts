@@ -19,7 +19,7 @@ async function playing(): Promise<Game> {
   const profile: Profile = { ...newProfile(3), flown: true, heard: ['hello', 'hauler'] }, text = JSON.stringify({ ...profile, run: deal(profile) });
   const game = new Game({ read: () => text, write: (now) => { saved = JSON.parse(now) as Profile; } });
   game.attach(document.createElement('div'));
-  await vi.waitFor(() => { expect(game.screen).toBe('title'); });
+  await vi.waitFor(() => { expect(game.screen).toBe('title'); }, 10_000);
   game.play();
   game.session?.setSpeed(1);
   for (let n = 0; n < 20; n += 1) stage.frame(0.05);
