@@ -51,17 +51,19 @@ test('the dock: drag a rack onto a new fighter, and build it with a second tap',
   expect(errors).toEqual([]);
 });
 
+/** Six missiles in a silo, and hardly any great shield left. */
+function loaded(run: GameState): void {
+  const [anvil] = run.rocks, free = (): number => Array.from({ length: 36 }, (_, cell) => cell).find((cell) => anvil.site.seams[cell] === null && !anvil.site.craters.includes(cell) && !anvil.buildings.some((b) => b.cell === cell)) ?? 0;
+  for (const kind of ['solar', 'solar', 'silo'] satisfies Kind[]) { anvil.buildings.push(newBuilding(run.nextId, kind, free(), BUILD_TICKS)); run.nextId += 1; }
+  step(run);
+  run.credits = 2000;
+  // Nothing gets through their great shield before they have fired, and less and less of it is left each time.
+  run.barrage.sent = 9;
+  apply(run, { type: 'loadSilo', add: ['blast', 'blast', 'blast', 'blast', 'decoy', 'decoy'] });
+}
 test('a barrage: draw the line, see what it does, launch it and read the count', async ({ page }) => {
   test.slow();
-  const errors = await carryOn(page, '5b', (run) => {
-    const [anvil] = run.rocks, free = (): number => Array.from({ length: 36 }, (_, cell) => cell).find((cell) => anvil.site.seams[cell] === null && !anvil.site.craters.includes(cell) && !anvil.buildings.some((b) => b.cell === cell)) ?? 0;
-    for (const kind of ['solar', 'solar', 'silo'] satisfies Kind[]) { anvil.buildings.push(newBuilding(run.nextId, kind, free(), BUILD_TICKS)); run.nextId += 1; }
-    step(run);
-    run.credits = 2000;
-    // Nothing gets through their great shield before they have fired, and less and less of it is left each time.
-    run.barrage.sent = 9;
-    apply(run, { type: 'loadSilo', add: ['blast', 'blast', 'blast', 'blast', 'decoy', 'decoy'] });
-  });
+  const errors = await carryOn(page, '5b', loaded);
   await page.getByRole('button', { name: /^Missiles/ }).tap();
   await expect(page.getByTestId('launch')).toBeDisabled();
   const { x, y } = await middle(page, '.spacer');
@@ -74,5 +76,21 @@ test('a barrage: draw the line, see what it does, launch it and read the count',
   await expect(page.getByText('Away they go')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Load again' })).toBeVisible({ timeout: 90_000 });
   await expect(page.locator('.flight-note')).toContainText(/flattened|Not a dent/);
+  expect(errors).toEqual([]);
+});
+
+test('a barrage: a finger draws its line, also when it comes down on a button that is there for keys', async ({ page }) => {
+  test.slow();
+  const errors = await carryOn(page, '5b', loaded);
+  await page.getByRole('button', { name: /^Missiles/ }).tap();
+  const row = page.getByRole('button', { name: 'Row 2' });
+  await row.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('launch')).toBeEnabled();
+  const said = await page.getByTestId('launch').textContent(), { x, y } = await middle(page, 'nav.rocks button:nth-child(2)');
+  await expect(row).toBeFocused();
+  // Short and off the rock, so it cannot do what the whole row does.
+  await drag(page, { x, y }, { x: x + 20, y: y + 5 });
+  await expect(page.getByTestId('launch')).not.toHaveText(said ?? '');
   expect(errors).toEqual([]);
 });
