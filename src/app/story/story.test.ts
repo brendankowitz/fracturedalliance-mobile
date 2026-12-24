@@ -7,6 +7,7 @@ import { PLAIN } from '@game/rules';
 import { newBuilding } from '@game/state';
 import { apply, step } from '@game/step';
 import { hasPlans } from '@game/turrets';
+import { deal, newProfile, parseProfile, settle } from '@progress/profile';
 import { CONTRACT_STORY } from '../../story/contracts';
 import { PLATES } from '../../story/plates';
 import { FINDS } from '../../story/finds';
@@ -62,6 +63,17 @@ it('lets Odo speak of the plans he sold, and Marlow notice later, once in a char
   expect([rung([]), rung([odo])]).toEqual([odo, undefined]);
   state.tick += 10 * DAY;
   expect([rung([odo]), rung([odo, marlow])]).toEqual([marlow, undefined]);
+  // A contract that ends before Marlow has noticed only puts it off, also one that was lost.
+  for (const result of ['won', 'lost'] as const) {
+    const sold = { ...newProfile(3), contract: '4', path: ['1', '2', '3b'] } as const, run = deal(sold);
+    run.credits = 1000;
+    apply(run, { type: 'copyPlans', kind: 'turret' });
+    run.result = result;
+    const later = parseProfile(JSON.stringify({ ...settle(sold, run), contract: '4' })), next = deal(later ?? newProfile(3));
+    next.tick = 10 * DAY;
+    expect(nextCall(next, [...quiet, odo], NO_CHARTER)?.id, result).toBe(marlow);
+  }
+  expect(deal(newProfile(3)).plans.copied).toBeNull();
 });
 
 describe('nobody is ever stuck in a call', () => {

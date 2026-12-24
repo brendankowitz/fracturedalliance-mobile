@@ -15,6 +15,8 @@ export interface Carry {
   readonly craters: readonly number[];
   /** The plans that have been ordered in this charter, landed or not. */
   readonly plans: readonly Kind[];
+  /** Whether any of them are a copy from Odo, which Marlow will notice in time. */
+  readonly copied: boolean;
   readonly unlocks: readonly string[];
   /** How many hints about the truth have been heard. */
   readonly hints: number;
