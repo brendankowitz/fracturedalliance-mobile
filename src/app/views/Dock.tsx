@@ -55,10 +55,10 @@ function Berth({ state, craft, on, pick }: { readonly state: GameState; readonly
 }
 
 /** The hull itself, as large as there is room for. A part shows where it is bolted on, and what it does shows too. */
-function Hull({ plan, take, over }: { readonly plan: Plan; readonly take: (mount: number) => void; readonly over: boolean }): ReactElement {
+function Hull({ plan, take, aimed }: { readonly plan: Plan; readonly take: (mount: number) => void; readonly aimed: boolean }): ReactElement {
   const { hull, parts } = plan, { wide, at } = MOUNTS[hull], boosted = fitted(parts, 'overdrive') > 0;
   return (
-    <div className={`plan ${over ? 'over' : ''}`} style={{ '--wide': wide } as CSSProperties}>
+    <div className={`plan ${aimed ? 'aimed' : ''}`} style={{ '--wide': wide } as CSSProperties}>
       <div className="hull">
         {boosted && <span className="boost" />}
         <img src={urlOf(hull)} alt={CRAFTS[hull].name} draggable={false} />
@@ -132,7 +132,7 @@ export function Dock({ session }: { readonly session: Session }): ReactElement {
         {ships.map((own) => <Berth key={own.id} state={state} craft={own} on={own.id === now.craft} pick={() => { change(planFor(own)); }} />)}
         {!full && <button type="button" className={`berth new ${now.craft === null ? 'on' : ''}`} aria-label="New ship" aria-pressed={now.craft === null} onClick={() => { change(FRESH); }}>+</button>}
       </div>
-      <Hull plan={now} over={drag?.over === true} take={(mount) => { if (home) change({ ...now, parts: now.parts.filter((_, n) => n !== mount) }); }} />
+      <Hull plan={now} aimed={drag?.over === true} take={(mount) => { if (home) change({ ...now, parts: now.parts.filter((_, n) => n !== mount) }); }} />
       <div className="plate-name">
         <h2>{name}{name === FLAGSHIP && <span className="amber">{'★'.repeat(Math.min(5, medals))}</span>}</h2>
         <p>{craft === undefined ? `${CRAFTS[now.hull].job} ${CRAFTS[now.hull].days} days to build.` : craft.at === null ? 'On its way.' : craft.at !== 0 ? `At ${nameOf(state, craft.at)}. Pull a line on the map to bring it home.` : !isReady(state, craft) ? `Ready in ${days(craft.ready - state.tick)}.` : craft.flown ? 'Back from this raid. The yard opens when it is over.' : name === FLAGSHIP && flagship.scars > 0 ? `${flagship.scars} ${flagship.scars === 1 ? 'scar' : 'scars'}, and proud of it.` : CRAFTS[now.hull].job}</p>

@@ -53,3 +53,8 @@ it('drops it also when the finger keeps still until the menu or a call has close
     cleanup();
   }
 });
+it('lights up the ship under the part, without the class that lays a screen over everything', () => {
+  dragging();
+  expect(document.querySelector('.plan')?.className).toBe('plan aimed');
+  expect(document.querySelector('.over')).toBeNull();
+});
