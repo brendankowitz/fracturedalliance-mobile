@@ -31,7 +31,7 @@ it('does what its hint says: a line to a rock that we could settle asks about se
     expect(state.belt.journeys.filter(({ side }) => side === 'us')).toEqual([]);
     expect(session.looks.map).toMatchObject({ rock: rock.id, from: 0 });
     const { unmount } = render(<scanView.Panel session={session} />);
-    expect(screen.getByTestId('send').textContent).toContain('Settle it');
+    expect(screen.getByTestId('send').textContent).toMatch(/^Settle/);
     // Late Fee is offered beside it, while there is something for it to find.
     expect(screen.queryAllByTestId('send-other')).toHaveLength(find ? 1 : 0);
     unmount();

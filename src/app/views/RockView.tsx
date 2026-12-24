@@ -143,7 +143,7 @@ function Hop({ session }: { readonly session: Session }): ReactElement | null {
   // With two rocks both ways lead to the same one, so one button will do.
   return (
     // A swipe that begins on a button is still a swipe, and not a press.
-    <div className="hop" onPointerDown={(event) => { start.current = event.clientX; }}
+    <div className="hop" onPointerDown={(event) => { start.current = event.clientX; (event.target as Element).closest('button')?.setPointerCapture(event.pointerId); }}
       onPointerUp={(event) => { const next = turned(session, event.clientX - start.current); if (next !== null) session.visit(next.rock); }}
       onClickCapture={(event) => { if (event.detail > 0 && Math.abs(event.clientX - start.current) > SWIPE) event.stopPropagation(); }}>
       {before !== after && to(before, true)}<h2>{nameOf(session.state, session.rock)}</h2>{to(after, false)}
