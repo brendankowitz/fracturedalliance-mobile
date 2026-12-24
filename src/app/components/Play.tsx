@@ -34,7 +34,7 @@ function Replies({ session, call, answer }: { readonly session: Session; readonl
       {call.replies.map((reply, n) => {
         const sure = asked === reply.text, give = (): void => { answer(reply); };
         return (
-          <button type="button" key={reply.text} className={`go whole ${sure ? 'hot' : ''}`} data-testid="answer" autoFocus={n === 0} disabled={!session.canGive(reply)}
+          <button type="button" key={reply.text} className={`go whole ${sure ? 'hot' : n > 0 ? 'dim' : ''}`} data-testid="answer" autoFocus={n === 0} disabled={!session.canGive(reply)}
             onClick={() => { if (reply.cost === undefined) give(); else ask(reply.text, give); }}>
             {sure ? `Really? ${reply.text}` : reply.text}{reply.likely !== undefined && <small>{reply.likely}</small>}
           </button>

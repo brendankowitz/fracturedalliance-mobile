@@ -12,3 +12,4 @@
 .found { position: relative; margin: 0; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 2px #20242c, 0 0 0 3px rgba(255, 255, 255, .2); }
 .found img { display: block; width: 100%; aspect-ratio: 16 / 10; max-height: 34vh; object-fit: cover; }
 .found figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 12px 9px; background: linear-gradient(transparent, rgba(5, 6, 13, .92)); text-shadow: 0 1px 3px #000; }
+@media (max-height: 700px) { .found img { max-height: 25vh; } .call .speech { font-size: 15px; gap: 5px; } .sheet.call { gap: 10px; padding: 12px; } }

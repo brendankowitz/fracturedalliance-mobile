@@ -3,12 +3,13 @@ import { FINDS } from '../story/finds';
 import { newGame } from '@game/newGame';
 import { Session } from './Session';
 
-const HEARD = ['3a-hello', '3a-scout'];
+const HEARD = ['3a-hello', '3a-scout', '3a-found'];
 
 it('never leaves a poor player without an answer to a find', () => {
-  for (const { id } of FINDS) {
+  for (const { id } of FINDS) for (const dark of [true, false]) {
     const state = newGame('3a', 3);
     state.credits = 0;
+    if (!dark) state.belt.map.forEach((rock) => { rock.seen = true; });
     state.belt.map.forEach((rock) => { rock.find = false; });
     state.finds.open = { id, rock: 3 };
     const session = new Session(state, HEARD, true), reply = session.call?.replies.find((other) => session.canGive(other));
@@ -17,6 +18,16 @@ it('never leaves a poor player without an answer to a find', () => {
     session.answer(reply);
     expect(state.finds.open, id).toBeNull();
   }
+});
+
+it('does not sell a better map to somebody who has seen every rock', () => {
+  const state = newGame('3a', 3), rich = new Session(state, HEARD, true);
+  state.tick = 16 * 180 + 40 * 180;
+  const wave = new Session(state, HEARD, true).call, [share, back] = wave?.replies ?? [];
+  if (share === undefined || back === undefined) throw new Error('Odo did not call');
+  expect([wave?.id, rich.canGive(share)]).toEqual(['3a-wave', true]);
+  state.belt.map.forEach((rock) => { rock.seen = true; });
+  expect([rich.canGive(share), rich.canGive(back)]).toEqual([false, true]);
 });
 
 it('reads out each hint of the truth of this charter once, and pays for any after the fourth', () => {

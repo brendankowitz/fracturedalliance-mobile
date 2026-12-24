@@ -1,4 +1,5 @@
 /** One contract being played: the clock, what the player is holding, and what has just happened. */
+import { allSeen } from '@game/belt';
 import { affords } from '@game/colony';
 import { TICKS_PER_SECOND } from '@game/content';
 import { colonyAt, type Colony, type GameState } from '@game/state';
@@ -84,7 +85,11 @@ export class Session {
     this.call = nextCall(this.state, this.heard, this.#truth);
     if (this.call !== null) this.changed();
   }
-  canGive(reply: Reply): boolean { return (reply.cost ?? []).every((effect) => affords(this.state, colonyAt(this.state, this.call?.rock ?? 0) ?? this.state.rocks[0], effect)); }
+  /** Whether it can be paid for, and brings what it says: rocks cannot light up when none are dark. */
+  canGive(reply: Reply): boolean {
+    if (reply.then.some((command) => command.type === 'effect' && 'scan' in command.effect) && allSeen(this.state)) return false;
+    return (reply.cost ?? []).every((effect) => affords(this.state, colonyAt(this.state, this.call?.rock ?? 0) ?? this.state.rocks[0], effect));
+  }
   answer(reply = this.call?.replies[0]): void {
     if (this.call === null || reply === undefined || !this.canGive(reply)) return;
     const { id, rock = 0 } = this.call;

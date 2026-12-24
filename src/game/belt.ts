@@ -80,7 +80,7 @@ export type BeltEvent =
   /** An old mine has gone off under a ship of ours. `people` or `crates` is what it cost. */
   | { readonly type: 'mined'; readonly at: Point; readonly people: number; readonly crates: number }
   /** A minefield on the way to this rock is gone. */
-  | { readonly type: 'swept'; readonly rock: number }
+  | { readonly type: 'swept'; readonly rock: number; readonly mines: readonly Point[] }
   /** Somebody else has settled it, and `late` when our own settlers were on their way there. */
   | { readonly type: 'claimed'; readonly rock: number; readonly who: Rival }
   | { readonly type: 'late'; readonly rock: number }
@@ -239,7 +239,7 @@ function look(state: GameState, { from, to }: Journey, events: GameEvent[]): voi
   const rock = beltRock(state, to), back = from ?? 0;
   if (rock === undefined) return;
   const mined = minesBetween(state, back, to), ours = colonyAt(state, to)?.owner === 'us';
-  if (mined.length > 0) { state.belt.mines = state.belt.mines.filter((mine) => !mined.includes(mine)); events.push({ type: 'swept', rock: to }); }
+  if (mined.length > 0) { state.belt.mines = state.belt.mines.filter((mine) => !mined.includes(mine)); events.push({ type: 'swept', rock: to, mines: mined }); }
   if (ours) return;
   light(rock, events);
   if (rock.salvage > 0) {

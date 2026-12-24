@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { DAY } from '../../src/game/content';
 import { newGame } from '../../src/game/newGame';
 import type { GameState } from '../../src/game/state';
+import { FINDS } from '../../src/story/finds';
 import { apply, step } from '../../src/game/step';
 import { newProfile } from '../../src/progress/profile';
 
@@ -75,5 +76,28 @@ test('looks after a second rock, and sets up a freighter to it', async ({ page }
   await expect(page.getByRole('heading', { name })).toBeVisible();
   await page.getByRole('button', { name: 'Go to Anvil' }).tap();
   await expect(page.getByRole('heading', { name: 'Anvil' })).toBeVisible();
+
+  // A pull sideways turns to the other rock, and a short one does not.
+  const swipe = async (far: number): Promise<void> => { await page.mouse.move(260, 300); await page.mouse.down(); await page.mouse.move(260 - far, 304, { steps: 5 }); await page.mouse.up(); };
+  await swipe(40);
+  await expect(page.getByRole('heading', { name: 'Anvil' })).toBeVisible();
+  await swipe(150);
+  await expect(page.getByRole('heading', { name })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('shows the longest finds whole on a small phone', async ({ browser }) => {
+  const long = (find: (typeof FINDS)[number]): number => find.lines.join(' ').length + find.choices.reduce((sum, { likely }) => sum + 60 + likely.length, 0);
+  for (const { id, title } of [...FINDS].sort((a, b) => long(b) - long(a)).slice(0, 4)) {
+    const context = await browser.newContext({ viewport: { width: 360, height: 640 }, hasTouch: true }), page = await context.newPage(), run = newGame('3a', 6);
+    run.finds.open = { id, rock: 3 };
+    await page.addInitScript((save) => { localStorage.setItem('fractured-alliance.profile.2', save); }, JSON.stringify({ ...newProfile(3), flown: true, contract: '3a', heard: HEARD, run }));
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Carry on' }).tap({ timeout: 30_000 });
+    const card = page.getByRole('dialog', { name: title });
+    await expect(card).toBeVisible();
+    await card.locator('.found img').evaluate((picture: HTMLImageElement) => picture.decode());
+    expect(await card.evaluate((sheet) => sheet.scrollHeight - sheet.clientHeight), id).toBeLessThanOrEqual(0);
+    await context.close();
+  }
 });

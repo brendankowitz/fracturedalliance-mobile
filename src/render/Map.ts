@@ -3,6 +3,7 @@ import { Container, Graphics, Sprite, Text, type Application } from 'pixi.js';
 import { FLAT, TAU, type Point } from '@game/board';
 import type { BeltRock } from '@game/belt';
 import { DAY } from '@game/content';
+import type { Route } from '@game/freight';
 import { endsOf, inSight, type Journey, type JourneyKind } from '@game/journeys';
 import { STANDARD } from '@game/rules';
 import { lanes } from '@game/shapes';
@@ -11,6 +12,7 @@ import type { GameEvent } from '@game/systems';
 import { seamArt, type Art, type Turning } from './art';
 import { RAIDERS, Turned } from './Board';
 import { Effects } from './Effects';
+import { boxFor, boxOver, layWords, lurkAt, offMap, onMap, scaleOf, type Area, type Box, type Wish } from './mapLayout';
 import type { Scene } from './scene';
 
 /** What the player holds over it: a rock that was tapped, and a line that is being pulled from one of ours. */
@@ -32,12 +34,12 @@ export interface MapLook {
 /** Whose is whose, by colour and by shape. */
 export const SIDES: Readonly<Record<Side, number>> = { us: 0xffc877, kryll: 0xff6a52, hollum: 0x7ff0b4, grund: 0x8fb4ff, helion: 0xf4ead2 };
 const DANGER = 0xff4a34, LANE = 0x7488b8, HIDDEN = 0x46557f;
-/** How high the card under the map is, which covers its lower part while a rock is held. */
-const CARD = 135;
-const SIDE_ROOM = 38, TOP_ROOM = 40, LOW_ROOM = 46;
 /** A finger counts for the nearest rock, if it is as near as this. */
 const REACH = 46;
 const FONT = '"Chakra Petch", sans-serif';
+
+/** What flies off: crates in the colours of the ores, bits of hull, and dust. */
+const CRATES = [0x8a6ae0, 0xe0793a, 0x4fc78d, 0x8a6ae0, 0xc9cfdb, 0xe0793a, 0x8a6ae0, 0xc9cfdb], SCRAP = [0x9aa4ba, 0x5d6676, 0xc9cfdb, 0x9aa4ba, 0x5d6676, 0xc9cfdb], DUST = [0xb09a7a, 0x8a7860, 0xb09a7a, 0xd0bc98, 0x8a7860, 0xb09a7a];
 
 const mix = (a: number, b: number, p: number): number => a + (b - a) * p;
 const words = (size: number, fill: number): Text => new Text({ text: '', anchor: 0.5, style: { fontFamily: FONT, fontWeight: '700', fontSize: size, fill, stroke: { color: 0x05060d, width: 4, join: 'round' }, align: 'center' } });
@@ -69,10 +71,17 @@ const isThreat = ({ kind }: Journey): boolean => kind === 'raid' || kind === 'mi
 
 interface Drawn {
   readonly view: Container; readonly body: Sprite; readonly light: Sprite; readonly name: Text; readonly query: Text; readonly seams: Container;
-  /** How far it has come out of the dark, from 0 to 1. */
+  /** The command centre of a rock that we have settled. */
+  readonly home: Sprite;
+  /** How far it has come out of the dark, from 0 to 1, how far that has been built, and how plain it is to see. */
   lit: number;
+  built: number;
+  plain: number;
   readonly size: number;
 }
+/** The mines of one field, from its middle, and how big each is. */
+const FIELD = [[0, 0, 6], [-15, -9, 4.6], [14, -11, 4.2], [-8, 14, 4.4], [15, 9, 5]] as const;
+
 interface Flown { readonly turned: Turned; readonly tail: Point[]; since: number }
 
 export class BeltMap implements Scene<MapLook> {
@@ -81,8 +90,8 @@ export class BeltMap implements Scene<MapLook> {
   readonly #still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   readonly #view = new Container();
   readonly #sky = new Sprite();
+  readonly #concord = new Sprite();
   readonly #stars: readonly Graphics[] = [new Graphics(), new Graphics()];
-  /** Everything that moves aside for the card. */
   readonly #world = new Container();
   readonly #lanes = new Graphics();
   readonly #mines = new Graphics();
@@ -92,16 +101,25 @@ export class BeltMap implements Scene<MapLook> {
   readonly #marks = new Graphics();
   readonly #labels = new Container();
   readonly #effects: Effects;
+  readonly #pulled = new Container();
   readonly #says = words(15, 0xffffff);
   readonly #more = words(13, 0xffc877);
   readonly #drawn = new Map<number, Drawn>();
   readonly #flown = new Map<number, Flown>();
   readonly #warnings = new Map<number, Text>();
   #skyName = '';
-  #box = { left: SIDE_ROOM, top: TOP_ROOM, width: 1, height: 1 };
+  /** The whole room for the map, and the part it has now, which is less while a card lies over it. */
+  #full: Box = { left: 0, top: 0, width: 1, height: 1 };
+  #box: Box = this.#full;
+  #edges = { top: 0, bottom: 0 };
+  /** Words that want a place in this picture, and what is to be put there. */
+  #wishes: { readonly wish: Wish; readonly put: (at: Point) => void }[] = [];
+  /** Rings of light, and bits and pieces that fly off. They have a clock of their own. */
+  #rings: { readonly at: Point; readonly color: number; readonly wide: number; age: number }[] = [];
+  #bits: { readonly at: Point; readonly turn: number; readonly far: number; readonly color: number; readonly size: number; age: number }[] = [];
+  /** Where each word is now, so that it slides to a new place. */
+  readonly #places = new WeakMap<object, Point>();
   #time = 0;
-  #pan = 0;
-  #mined: readonly Point[] = [];
   /** How long until the lanes are drawn again. On a slow orbit they change all the time. */
   #laneWait = 0;
   #state: GameState | null = null;
@@ -111,16 +129,22 @@ export class BeltMap implements Scene<MapLook> {
     this.#art = art;
     this.#effects = new Effects(art);
     this.#ways.blendMode = this.#lanes.blendMode = 'add';
-    this.#says.anchor.set(0.5, 1);
-    this.#more.anchor.set(0.5, 0);
-    this.#world.addChild(this.#lanes, this.#mines, this.#ways, this.#rocks, this.#air, this.#effects.view, this.#marks, this.#labels, this.#says, this.#more);
-    this.#view.addChild(this.#sky, ...this.#stars, this.#world);
+    this.#says.y = -9;
+    this.#more.y = 10;
+    this.#pulled.addChild(this.#says, this.#more);
+    this.#concord.anchor.set(0.5);
+    this.#concord.tint = 0x56648c;
+    this.#concord.alpha = 0;
+    art.later('map-concord').then((picture) => { if (!this.#concord.destroyed) { this.#concord.texture = picture; this.#concord.alpha = 0.2; } }, () => undefined);
+    this.#world.addChild(this.#lanes, this.#mines, this.#ways, this.#rocks, this.#air, this.#effects.view, this.#marks, this.#labels, this.#pulled);
+    this.#view.addChild(this.#sky, this.#concord, ...this.#stars, this.#world);
     app.stage.addChild(this.#view);
   }
 
   resize(top: number, bottom: number): void {
     const { width, height } = this.#app.screen;
-    this.#box = { left: SIDE_ROOM, top: top + TOP_ROOM, width: width - SIDE_ROOM * 2, height: Math.max(120, height - top - bottom - TOP_ROOM - LOW_ROOM) };
+    this.#edges = { top, bottom: height - bottom };
+    this.#full = this.#box = boxFor(width, height, top, bottom);
     this.#laneWait = 0;
     this.#fitSky();
     // Two sheets of stars, the nearer one brighter. They are scattered by a fixed rule, so that a turn of the screen does not reshuffle them.
@@ -145,38 +169,72 @@ export class BeltMap implements Scene<MapLook> {
     this.#art.later(name).then((picture) => { if (!this.#sky.destroyed) { this.#sky.texture = picture; this.#fitSky(); } }, () => undefined);
   }
 
-  #at({ x, y }: Point): Point { const { left, top, width, height } = this.#box; return { x: left + (x / 100) * width, y: top + (y / 140) * height }; }
-  /** Rocks are a little smaller where there is less room. */
-  get #scale(): number { return Math.max(0.72, Math.min(1.05, this.#box.height / 440)); }
+  #at(at: Point): Point { return onMap(this.#box, at); }
+  get #scale(): number { return scaleOf(this.#full); }
 
   /** The rock under a finger, or the nearest one to it. */
   rockAt({ x, y }: Point, reach = REACH): number | null {
-    const near = (this.#state?.belt.map ?? []).map((rock) => { const p = this.#at(rock); return { id: rock.id, far: Math.hypot(p.x - x, p.y + this.#pan - y) }; }).sort((a, b) => a.far - b.far)[0];
+    const near = (this.#state?.belt.map ?? []).map((rock) => { const p = this.#at(rock); return { id: rock.id, far: Math.hypot(p.x - x, p.y - y) }; }).sort((a, b) => a.far - b.far)[0];
     return near === undefined || near.far > reach ? null : near.id;
   }
 
+  /** A blow or a landing: a ring of light, and pieces of whatever it was. */
+  #burst(at: Point, color: number, wide: number, bits: readonly number[]): void {
+    this.#rings.push({ at, color, wide, age: 0 });
+    // Pieces are for whoever likes things that move.
+    if (!this.#still) bits.forEach((piece, n) => { this.#bits.push({ at, turn: (n / bits.length) * TAU + Math.random() * 0.5, far: wide * (0.6 + Math.random() * 0.8), color: piece, size: 3 + Math.random() * 3, age: 0 }); });
+  }
   events(state: GameState, _rock: number, events: readonly GameEvent[]): void {
     const spot = (id: number): Point | null => { const rock = state.belt.map.find((other) => other.id === id); return rock === undefined ? null : this.#at(rock); };
-    for (const event of events) {
-      if (event.type === 'robbed') {
-        const route = state.belt.routes.find(({ id }) => id === event.route), a = spot(route?.from ?? -1), b = spot(route?.to ?? -1);
-        if (a !== null && b !== null) { const p = on(wayOf(a, b), 0.5); this.#effects.boom(p.x, p.y, 13); }
-        continue;
+    const effects = this.#effects, routeOf = (id: number): Route | undefined => state.belt.routes.find((route) => route.id === id);
+    for (const event of events) switch (event.type) {
+      case 'robbed': {
+        const route = routeOf(event.route), a = spot(route?.from ?? -1), b = spot(route?.to ?? -1);
+        if (a === null || b === null) break;
+        const p = this.#lurk(a, b);
+        effects.boom(p.x, p.y, 15);
+        this.#burst(p, DANGER, 62, CRATES);
+        break;
       }
-      if (event.type === 'delivered') {
-        const p = spot(state.belt.routes.find(({ id }) => id === event.route)?.to ?? -1);
-        if (p !== null) this.#effects.sparks(p.x, p.y, 10, 38, 0xffd98a);
-        continue;
+      case 'mined': {
+        const p = this.#at(event.at);
+        effects.boom(p.x, p.y, 15);
+        this.#burst(p, 0xffa060, 56, event.crates > 0 ? CRATES : SCRAP);
+        break;
       }
-      if (event.type !== 'lit' && event.type !== 'settled' && event.type !== 'salvage' && event.type !== 'claimed' && event.type !== 'given up' && event.type !== 'odd') continue;
-      const p = spot(event.rock);
-      if (p === null) continue;
-      if (event.type === 'lit') this.#effects.flash(p.x, p.y, 170, 0xbfe6ff, 0.9);
-      if (event.type === 'salvage' || event.type === 'odd') this.#effects.sparks(p.x, p.y, 14, 46, 0xffd98a);
-      if (event.type === 'claimed') this.#effects.flash(p.x, p.y, 150, SIDES[event.who], 1);
-      if (event.type === 'given up') this.#effects.boom(p.x, p.y, 16);
-      if (event.type === 'settled') { this.#effects.flash(p.x, p.y, 160, SIDES.us, 1); for (let n = 0; n < 5; n += 1) this.#effects.puff(p.x + (n - 2) * 9, p.y + 12, 26, 1.2); }
+      case 'swept':
+        for (const mine of event.mines) { const p = this.#at(mine); effects.boom(p.x, p.y, 15); effects.boom(p.x + 14, p.y - 10, 9); this.#burst(p, 0xffa060, 60, SCRAP); }
+        break;
+      case 'delivered': {
+        const p = spot(routeOf(event.route)?.to ?? -1);
+        if (p !== null) effects.sparks(p.x, p.y, 10, 38, 0xffd98a);
+        break;
+      }
+      case 'lit': case 'settled': case 'salvage': case 'claimed': case 'given up': case 'odd': {
+        const p = spot(event.rock);
+        if (p === null) break;
+        if (event.type === 'lit') { effects.flash(p.x, p.y, 170, 0xbfe6ff, 0.9); this.#burst(p, 0xbfe6ff, 60, []); }
+        else if (event.type === 'claimed') { effects.flash(p.x, p.y, 150, SIDES[event.who], 1); this.#burst(p, SIDES[event.who], 60, []); }
+        else if (event.type === 'given up') { effects.boom(p.x, p.y, 18); this.#burst(p, DANGER, 66, SCRAP); }
+        else if (event.type === 'settled') {
+          effects.flash(p.x, p.y, 180, SIDES.us, 1.1);
+          this.#burst(p, SIDES.us, 74, DUST);
+          for (let n = 0; n < 6; n += 1) effects.puff(p.x + (n - 2.5) * 11, p.y + 10, 30, 1.5);
+        } else effects.sparks(p.x, p.y, 14, 46, 0xffd98a);
+        break;
+      }
+      default: break;
     }
+  }
+  #drawBursts(dt: number): void {
+    for (const ring of this.#rings) { ring.age += dt; const p = Math.min(1, ring.age / 0.9); this.#marks.circle(ring.at.x, ring.at.y, ring.wide * (this.#still ? 0.7 : 1 - (1 - p) ** 3)).stroke({ color: ring.color, width: 4 * (1 - p) + 0.5, alpha: 1 - p }); }
+    this.#rings = this.#rings.filter(({ age }) => age < 0.9);
+    for (const bit of this.#bits) {
+      bit.age += dt;
+      const p = Math.min(1, bit.age / 1.6), out = bit.far * (1 - (1 - p) ** 2), x = bit.at.x + Math.cos(bit.turn) * out, y = bit.at.y + Math.sin(bit.turn) * out * 0.8, spin = bit.turn + bit.age * 5, c = Math.cos(spin) * bit.size, t = Math.sin(spin) * bit.size;
+      this.#marks.poly([x + c, y + t, x - t, y + c, x - c, y - t, x + t, y - c]).fill({ color: bit.color, alpha: Math.min(1, (1 - p) * 2) });
+    }
+    this.#bits = this.#bits.filter(({ age }) => age < 1.6);
   }
 
   draw(state: GameState, _rock: number, look: MapLook, part: number, dt: number): void {
@@ -188,22 +246,28 @@ export class BeltMap implements Scene<MapLook> {
     this.#layMines(state, time);
     this.#ways.clear();
     this.#marks.clear();
+    this.#wishes = [];
     for (const rock of state.belt.map) this.#drawRock(state, rock, look, dt);
     this.#drawJourneys(state, part, dt);
     this.#drawAmbush(state, part);
     this.#drawPull(look);
+    this.#drawBursts(dt);
+    this.#layWords(state, dt);
     this.#effects.update(dt);
   }
 
-  /** Lifts the map when the card would cover the rock in hand. The sky follows more slowly, and drifts by itself. */
-  #move(state: GameState, { rock: held }: MapLook, dt: number): void {
-    const rock = state.belt.map.find(({ id }) => id === held), low = this.#box.top + this.#box.height + LOW_ROOM - CARD - 66;
-    const goal = rock === undefined ? 0 : Math.min(0, low - this.#at(rock).y);
-    this.#pan = this.#still ? goal : mix(this.#pan, goal, 1 - Math.exp(-dt * 9));
-    this.#world.y = this.#pan;
-    const drift = this.#still ? 0 : this.#time, { width, height } = this.#app.screen;
-    this.#sky.position.set(-width * 0.05 + Math.sin(drift * 0.03) * width * 0.045, -height * 0.05 + this.#pan * 0.12 + Math.cos(drift * 0.023) * height * 0.03);
-    this.#stars.forEach((pen, near) => { pen.position.set(Math.sin(drift * 0.05) * (near + 1) * 5, this.#pan * (0.25 + near * 0.25)); });
+  /** Makes room for the card, so that the rock in hand and the one it is reached from stay in sight. The sky follows more slowly, and drifts by itself. */
+  #move(state: GameState, { rock, from }: MapLook, dt: number): void {
+    const goal = boxOver(this.#full, rock === null ? [] : state.belt.map.filter(({ id }) => id === rock || id === from)), ease = this.#still ? 1 : 1 - Math.exp(-dt * 9), { top, height: high } = this.#box;
+    this.#box = Math.abs(goal.top - top) + Math.abs(goal.height - high) < 0.3 ? goal : { ...goal, top: mix(top, goal.top, ease), height: mix(high, goal.height, ease) };
+    if (this.#box !== goal) this.#laneWait = 0;
+    const lifted = this.#box.top - this.#full.top, drift = this.#still ? 0 : this.#time, { width, height } = this.#app.screen;
+    this.#sky.position.set(-width * 0.05 + Math.sin(drift * 0.03) * width * 0.045, -height * 0.05 + lifted * 0.12 + Math.cos(drift * 0.023) * height * 0.03);
+    // What is left of Concord, far behind everything and half out of sight.
+    this.#concord.width = width * 1.15;
+    this.#concord.scale.y = this.#concord.scale.x;
+    this.#concord.position.set(width * 0.12 + Math.sin(drift * 0.035) * 7, this.#full.top + this.#full.height * 0.62 + lifted * 0.18);
+    this.#stars.forEach((pen, near) => { pen.position.set(Math.sin(drift * 0.05) * (near + 1) * 5, lifted * (0.25 + near * 0.25)); });
   }
 
   #layLanes(state: GameState, dt: number): void {
@@ -218,27 +282,32 @@ export class BeltMap implements Scene<MapLook> {
     }
   }
 
-  #layMines(state: GameState, time: number): void {
-    const pen = this.#mines.clear(), { mines } = state.belt;
-    // A field that has gone went off.
-    for (const old of this.#mined) if (!mines.includes(old)) { const p = this.#at(old); this.#effects.boom(p.x, p.y, 14); this.#effects.boom(p.x + 13, p.y - 9, 8); }
-    this.#mined = mines;
+  /** Old mines: dark balls with spikes, and a small red light on each that comes and goes slowly. */
+  #layMines({ belt: { mines } }: GameState, time: number): void {
+    const pen = this.#mines.clear(), sway = this.#still ? 0 : time;
     for (const mine of mines) {
-      const p = this.#at(mine), blink = this.#still ? 0.8 : 0.45 + 0.4 * Math.sin(time * 2.4 + mine.x);
-      for (let n = 0; n < 7; n += 1) {
-        const turn = (n / 7) * TAU + mine.y, far = n === 0 ? 0 : 9 + (n % 3) * 4, x = p.x + Math.cos(turn) * far, y = p.y + Math.sin(turn) * far * 0.8 + (this.#still ? 0 : Math.sin(time + n) * 1.4);
-        pen.moveTo(x - 4, y).lineTo(x + 4, y).moveTo(x, y - 4).lineTo(x, y + 4).stroke({ color: 0x9aa4ba, width: 1.4 });
-        pen.circle(x, y, 2.6).fill(0x5d6676).circle(x, y, 1.3).fill({ color: DANGER, alpha: blink });
+      const p = this.#at(mine);
+      for (const [n, [dx, dy, r]] of FIELD.entries()) {
+        const x = p.x + dx, y = p.y + dy + Math.sin(sway * 0.8 + n * 2 + mine.x) * 1.5, lean = n * 0.4 + mine.y, blink = this.#still ? 0.8 : Math.max(0, Math.sin(time * 1.6 + n * 1.9 + mine.x)) ** 3;
+        for (let k = 0; k < 8; k += 1) {
+          const turn = (k / 8) * TAU + lean, c = Math.cos(turn), t = Math.sin(turn), wide = r * 0.24;
+          pen.poly([x + c * r * 0.8 - t * wide, y + t * r * 0.8 + c * wide, x + c * r * 1.6, y + t * r * 1.6, x + c * r * 0.8 + t * wide, y + t * r * 0.8 - c * wide]);
+        }
+        pen.fill(0x6b7488);
+        pen.circle(x, y, r).fill(0x232836).stroke({ color: 0x8a94a8, width: 1.2 }).circle(x - r * 0.3, y - r * 0.35, r * 0.32).fill({ color: 0x9aa4ba, alpha: 0.5 });
+        pen.circle(x + r * 0.15, y + r * 0.1, r * 0.95).fill({ color: DANGER, alpha: blink * 0.3 }).circle(x + r * 0.15, y + r * 0.1, r * 0.34).fill(blink > 0.35 ? 0xff5a40 : 0x6e1f18);
       }
     }
   }
 
   #make(rock: BeltRock): Drawn {
-    const view = new Container(), light = new Sprite(this.#art.glow), body = new Sprite(), name = words(13, 0xf4ead2), query = words(22, 0x9db4ff), seams = new Container();
+    const view = new Container(), light = new Sprite(this.#art.glow), body = new Sprite(), name = words(13, 0xf4ead2), query = words(22, 0x9db4ff), seams = new Container(), home = new Sprite(this.#art.still('command'));
     light.anchor.set(0.5);
     light.blendMode = 'add';
     query.text = '?';
-    view.addChild(light, body, query);
+    home.anchor.set(0.5, 0.72);
+    home.scale.set(0);
+    view.addChild(light, body, home, query);
     this.#rocks.addChild(view);
     this.#labels.addChild(name, seams);
     rock.rich.forEach((ore) => {
@@ -250,35 +319,68 @@ export class BeltMap implements Scene<MapLook> {
     const size = { 'map-core': 132, 'map-wreck': 84, 'map-tribunal': 104, 'map-anvil': 86 }[rock.look as string] ?? 68;
     if (rock.look === 'map-anvil') body.anchor.set(0.5, 0.44); else body.anchor.set(0.5);
     this.#art.later(rock.look).then((picture) => { if (!body.destroyed) { body.texture = picture; body.scale.set(size / picture.width); } }, () => undefined);
-    const made: Drawn = { view, body, light, name, query, seams, size, lit: rock.seen ? 1 : 0 };
+    const made: Drawn = { view, body, light, name, query, seams, home, size, lit: rock.seen ? 1 : 0, built: rock.owner === 'us' ? 1 : 0, plain: 1 };
     this.#drawn.set(rock.id, made);
     return made;
   }
 
   #drawRock(state: GameState, rock: BeltRock, look: MapLook, dt: number): void {
-    const drawn = this.#drawn.get(rock.id) ?? this.#make(rock), p = this.#at(rock), { owner } = rock, scale = this.#scale, low = p.y + drawn.size * scale * 0.5 + 3;
+    const drawn = this.#drawn.get(rock.id) ?? this.#make(rock), p = this.#at(rock), { owner } = rock, scale = this.#scale, held = look.rock === rock.id || look.from === rock.id || look.pull?.from === rock.id, faint = look.rock !== null && !held, step = this.#still ? 1 : dt * 4;
     drawn.lit = this.#still ? Number(rock.seen) : Math.max(0, Math.min(1, drawn.lit + (rock.seen ? dt * 1.4 : -dt)));
-    const { lit, view, body, light, name, query, seams } = drawn, shade = (dark: number, full: number): number => Math.round(mix(dark, full, lit));
+    const { lit, view, body, light, name, query, seams, home } = drawn, shade = (dark: number, full: number): number => Math.round(mix(dark, full, lit));
     view.position.set(p.x, p.y);
     view.scale.set(scale);
     body.tint = (shade(0x3a, 0xff) << 16) | (shade(0x48, 0xff) << 8) | shade(0x78, 0xff);
     light.width = light.height = drawn.size * (owner === null ? 1.5 : 1.9);
     light.tint = owner === null ? (rock.seen ? 0x5a78b8 : HIDDEN) : SIDES[owner];
     light.alpha = owner === null ? 0.16 + 0.1 * lit : 0.36;
-    query.visible = lit < 0.5 || rock.find;
-    // Something odd still waits here, though the rock itself has been seen.
-    query.style.fill = lit >= 0.5 ? 0xffc877 : 0x9db4ff;
-    query.position.set(lit >= 0.5 ? drawn.size * 0.34 : 0, lit >= 0.5 ? -drawn.size * 0.3 : 0);
+    // While a card is open, the other rocks stand back.
+    drawn.plain += Math.max(-step, Math.min(step, (faint ? 0.3 : 1) - drawn.plain));
+    view.alpha = drawn.plain;
+    drawn.built = Math.max(0, Math.min(1, drawn.built + (owner === 'us' ? step * 0.4 : -step)));
+    home.visible = rock.look !== 'map-anvil' && drawn.built > 0;
+    home.width = 40 * (1 - (1 - drawn.built) ** 3);
+    home.scale.y = home.scale.x;
+    query.visible = lit < 0.5;
+    if (lit >= 0.5 && rock.find && !faint) this.#findMark(p.x + drawn.size * scale * 0.36, p.y - drawn.size * scale * 0.34);
     name.text = rock.seen ? rock.name : '';
-    name.position.set(p.x + (owner === null ? 0 : 8), low + 8);
-    if (owner !== null) badge(this.#marks, owner, name.x - name.width / 2 - 7, name.y, 5.5);
-    seams.visible = lit > 0.9;
-    const many = seams.children.length;
-    seams.children.forEach((icon, n) => { icon.position.set(p.x + (n - (many - 1) / 2) * 19, low + 25); });
+    name.visible = rock.seen && !faint;
+    seams.visible = lit > 0.9 && !faint;
+    if (name.visible) {
+      const many = seams.children.length, lamp = owner === null ? 0 : 16, high = many > 0 ? 36 : 17;
+      this.#wish(name, { near: p, clear: drawn.size * scale * 0.5 + 3, width: Math.max(name.width + lamp, many * 19), height: high, first: 'below' }, ({ x, y }) => {
+        name.position.set(x + lamp / 2, y - high / 2 + 8);
+        if (owner !== null) badge(this.#marks, owner, name.x - name.width / 2 - 7, name.y, 5.5);
+        seams.children.forEach((icon, n) => { icon.position.set(x + (n - (many - 1) / 2) * 19, y + high / 2 - 11); });
+      });
+    }
 
     const colony = colonyAt(state, rock.id), pulse = this.#still ? 0.5 : 0.5 + 0.5 * Math.sin(this.#time * 6), r = drawn.size * scale * 0.52;
     if (owner === 'us' && colony !== undefined && underAttack(colony)) this.#marks.circle(p.x, p.y, r + 4 + pulse * 6).stroke({ color: DANGER, width: 3, alpha: 1 - pulse * 0.5 });
     if (look.rock === rock.id || look.pull?.from === rock.id) this.#marks.circle(p.x, p.y, r + 3).stroke({ color: 0xffffff, width: 2, alpha: 0.9 });
+  }
+
+  /** Something strange waits there: a gold lamp with a star in it, which nobody can take for a rock that nobody has seen. */
+  #findMark(x: number, y: number): void {
+    const r = 9 + (this.#still ? 0 : Math.sin(this.#time * 2.5) * 0.8);
+    this.#marks.circle(x, y, r + 4).fill({ color: SIDES.us, alpha: 0.25 }).circle(x, y, r).fill(SIDES.us).stroke({ color: 0x05060d, width: 2 }).star(x, y, 4, r * 0.72, r * 0.26).fill(0x3a2008);
+  }
+
+  #wish(who: object, wish: Wish, put: (at: Point) => void): void { this.#wishes.push({ wish, put: (at) => { put(this.#slide(who, at)); } }); }
+  #ease = 1;
+  #slide(who: object, to: Point): Point {
+    const was = this.#places.get(who) ?? to, now = { x: mix(was.x, to.x, this.#ease), y: mix(was.y, to.y, this.#ease) };
+    this.#places.set(who, now);
+    return now;
+  }
+  /** Every word in this picture gets its place at once: what the finger does first, then warnings, then names. */
+  #layWords({ belt: { map, mines } }: GameState, dt: number): void {
+    this.#ease = this.#still ? 1 : 1 - Math.exp(-dt * 12);
+    const rocks = map.map((rock): Area => { const wide = (this.#drawn.get(rock.id)?.size ?? 0) * this.#scale * 0.72; return { ...this.#at(rock), width: wide, height: wide }; });
+    // Names keep off the mines too: a red light under a word is easily missed.
+    for (const mine of mines) rocks.push({ ...this.#at(mine), width: 46, height: 42 });
+    const order = [...this.#wishes].sort((a, b) => Number(a.wish.first === 'below') - Number(b.wish.first === 'below'));
+    layWords(order.map(({ wish }) => wish), rocks, { width: this.#app.screen.width, ...this.#edges }).forEach((at, n) => { order[n]?.put(at); });
   }
 
   /** Dots along a curve from one part of it to another. They run forward, when anything may move. */
@@ -321,7 +423,7 @@ export class BeltMap implements Scene<MapLook> {
     for (let n = 0; n < 4; n += 1) { const c = Math.cos((n * TAU) / 4), s = Math.sin((n * TAU) / 4); this.#marks.moveTo(b.x + c * (r - 7), b.y + s * (r - 7)).lineTo(b.x + c * (r + 8), b.y + s * (r + 8)); }
     this.#marks.stroke({ color: DANGER, width: 3 });
     const left = Math.max(1, Math.ceil((due - tick) / DAY)), text = this.#warn(id, `Raid in ${left} ${left === 1 ? 'day' : 'days'}`);
-    text.position.set(this.#within(b.x, text.width), b.y - r - 15);
+    this.#wish(text, { near: b, clear: 50 * this.#scale, width: text.width, height: 19, first: 'above' }, ({ x, y }) => { text.position.set(x, y); });
   }
   #warn(id: number, says: string): Text {
     let text = this.#warnings.get(id);
@@ -329,8 +431,6 @@ export class BeltMap implements Scene<MapLook> {
     text.text = says;
     return text;
   }
-  /** Keeps words on the screen. */
-  #within(x: number, wide: number): number { return Math.max(wide / 2 + 6, Math.min(this.#app.screen.width - wide / 2 - 6, x)); }
 
   #curve(way: Way, from: number, to: number): void {
     for (let n = 0; n <= 20; n += 1) { const p = on(way, mix(from, to, n / 20)); if (n === 0) this.#ways.moveTo(p.x, p.y); else this.#ways.lineTo(p.x, p.y); }
@@ -350,15 +450,15 @@ export class BeltMap implements Scene<MapLook> {
     turned.view.scale.set(scale);
     turned.view.alpha = alpha;
     flown.since += dt;
-    if (flown.since > 0.09) { flown.since = 0; tail.push({ x, y }); if (tail.length > 16) tail.shift(); }
-    tail.forEach((p, n) => { this.#ways.circle(p.x, p.y, 0.8 + (n / 16) * 1.9).fill({ color, alpha: (n / 16) * 0.55 * alpha }); });
+    if (flown.since > 0.09) { flown.since = 0; tail.push(offMap(this.#box, { x, y })); if (tail.length > 16) tail.shift(); }
+    tail.forEach((was, n) => { const p = this.#at(was); this.#ways.circle(p.x, p.y, 0.8 + (n / 16) * 1.9).fill({ color, alpha: (n / 16) * 0.55 * alpha }); });
   }
 
   /** Raiders who wait for a freighter: first on their way in, and then going round in circles. */
   #drawAmbush(state: GameState, part: number): void {
     const { ambush, routes } = state.belt, route = routes.find(({ id }) => id === ambush?.route), a = state.belt.map.find(({ id }) => id === route?.from), b = state.belt.map.find(({ id }) => id === route?.to);
     if (ambush === null || a === undefined || b === undefined) return;
-    const now = state.tick + part, spot = on(wayOf(this.#at(a), this.#at(b)), 0.5), left = Math.max(1, Math.ceil((ambush.due - state.tick) / DAY)), here = now >= ambush.due, edge = spot.x > this.#app.screen.width / 2 ? this.#app.screen.width + 30 : -30;
+    const now = state.tick + part, spot = this.#lurk(this.#at(a), this.#at(b)), left = Math.max(1, Math.ceil((ambush.due - state.tick) / DAY)), here = now >= ambush.due, edge = spot.x > this.#app.screen.width / 2 ? this.#app.screen.width + 30 : -30;
     const way = wayOf({ x: edge, y: spot.y - 90 }, spot), gone = Math.min(1, (now - ambush.seen) / Math.max(1, ambush.due - ambush.seen)), beat = this.#still ? 0.6 : 0.5 + 0.5 * Math.sin(this.#time * 6);
     this.#marks.circle(spot.x, spot.y, 25 + beat * 3).stroke({ color: DANGER, width: 2.5, alpha: here ? 1 : 0.6 });
     if (!here) this.#dots(way, gone, 1, DANGER, 0.9, 2.2);
@@ -370,27 +470,27 @@ export class BeltMap implements Scene<MapLook> {
     const text = this.#ambushText ??= words(14, 0xff9a88);
     if (text.parent === null) this.#labels.addChild(text);
     text.text = here ? 'Raiders waiting' : `Raiders in ${left} ${left === 1 ? 'day' : 'days'}`;
-    text.position.set(this.#within(spot.x, text.width), spot.y - 38);
+    this.#wish(text, { near: spot, clear: 30, width: text.width, height: 18, first: 'above' }, ({ x, y }) => { text.position.set(x, y); });
   }
+  /** Clear of the sights that a raid puts on either rock. */
+  #lurk(a: Point, b: Point): Point { return lurkAt(on(wayOf(a, b), 0.5), a, b, 48 * this.#scale + 26); }
   #ambushText: Text | null = null;
 
   /** The line under the finger, and what would go down it. */
   #drawPull({ pull }: MapLook): void {
-    this.#says.visible = this.#more.visible = pull !== null;
+    this.#pulled.visible = pull !== null;
     const from = this.#state?.belt.map.find(({ id }) => id === pull?.from), to = this.#state?.belt.map.find(({ id }) => id === pull?.to);
     if (this.#ambushText !== null) this.#ambushText.visible = this.#state?.belt.ambush != null;
     if (pull === null || from === undefined) return;
-    const color = to === undefined ? 0x9db4ff : pull.able ? 0xffc877 : 0xff8b78, end = to === undefined ? { x: pull.finger.x, y: pull.finger.y - this.#pan } : this.#at(to), way = wayOf(this.#at(from), end);
+    const color = to === undefined ? 0x9db4ff : pull.able ? 0xffc877 : 0xff8b78, end = to === undefined ? pull.finger : this.#at(to), way = wayOf(this.#at(from), end);
     this.#curve(way, 0.08, 0.94); this.#ways.stroke({ color, width: 5, alpha: 0.22 });
     this.#dots(way, 0.08, 0.94, color, 1, 2.6);
     this.#marks.circle(end.x, end.y, to === undefined ? 12 : 40 * this.#scale).stroke({ color, width: 2.5 });
     this.#says.text = pull.says;
     this.#more.text = pull.more;
     this.#more.style.fill = color;
-    // Above the rock and clear of the finger, or below it at the very top of the map.
-    const x = this.#within(end.x, Math.max(this.#says.width, this.#more.width)), high = end.y - 40 * this.#scale - 26, y = high < this.#box.top - 14 - this.#pan ? end.y + 66 : high;
-    this.#says.position.set(x, y);
-    this.#more.position.set(x, y);
+    // Above the rock, clear of the finger.
+    this.#wish(this.#pulled, { near: end, clear: 42 * this.#scale, width: Math.max(this.#says.width, this.#more.width), height: 38, first: 'above' }, ({ x, y }) => { this.#pulled.position.set(x, y); });
   }
 
   destroy(): void { this.#app.stage.removeChild(this.#view); this.#view.destroy({ children: true }); }

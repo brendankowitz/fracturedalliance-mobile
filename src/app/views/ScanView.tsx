@@ -65,7 +65,9 @@ function pull(session: Session, map: BeltMap, { from: start, to: finger, phase }
 function tap(session: Session, map: BeltMap, at: { readonly x: number; readonly y: number }): CueName | null {
   const rock = map.rockAt(at), { rock: held } = session.looks.map;
   if (rock === null && held === null) return null;
-  hold(session, rock === held ? null : rock);
+  // A rock that is not ours shows where it would be reached from.
+  if (rock === null || rock === held) hold(session, null);
+  else hold(session, rock, colonyAt(session.state, rock)?.owner === 'us' ? null : bestFrom(session.state, rock));
   return 'tap';
 }
 
@@ -165,18 +167,17 @@ function Freighters({ session, routes, back, more }: { readonly session: Session
 
 /** One of our own rocks. */
 function Ours({ session, rock }: { readonly session: Session; readonly rock: number }): ReactElement {
-  const { state } = session, { from } = session.looks.map, [page, setPage] = useState<'rock' | 'freight' | 'new'>('rock'), colony = colonyAt(state, rock), spot = beltRock(state, rock), others = homes(state).filter((home) => home.rock !== rock), routes = state.belt.routes.filter((route) => route.from === rock || route.to === rock), next = others[0];
+  const { state } = session, { from } = session.looks.map, [page, setPage] = useState<'rock' | 'freight'>('rock'), colony = colonyAt(state, rock), spot = beltRock(state, rock), others = homes(state).filter((home) => home.rock !== rock), routes = state.belt.routes.filter((route) => route.from === rock || route.to === rock), next = others[0];
   if (colony === undefined || spot === undefined) return <div />;
-  if (from !== null) return <Between session={session} from={from} to={rock} back={() => { hold(session, null); }} />;
-  const back = (): void => { setPage('rock'); };
-  if (page === 'freight' && routes.length > 0) return <Freighters session={session} routes={routes} back={back} more={() => { setPage('new'); }} />;
-  if (page !== 'rock' && next !== undefined) return <Between session={session} from={rock} to={next.rock} back={back} />;
+  if (from !== null) return <Between session={session} from={from} to={rock} back={() => { hold(session, from); }} />;
+  const back = (): void => { setPage('rock'); }, more = (): void => { if (next !== undefined) hold(session, next.rock, rock); };
+  if (page === 'freight' && routes.length > 0) return <Freighters session={session} routes={routes} back={back} more={more} />;
   const s = supply(state, colony), dry = colony.people > Math.min(s.air, s.water);
   return (
     <Card look={spot.look} title={spot.name} actions={
       <>
         <Close session={session} />
-        {next !== undefined && <button type="button" className="go dim" data-testid="freight" onClick={() => { setPage(routes.length > 0 ? 'freight' : 'new'); }}>{routes.length > 0 ? 'Freighters' : 'Send freight'}</button>}
+        {next !== undefined && <button type="button" className="go dim" data-testid="freight" onClick={() => { if (routes.length > 0) setPage('freight'); else more(); }}>{routes.length > 0 ? 'Freighters' : 'Send freight'}</button>}
         <button type="button" className="go" onClick={() => { session.visit(rock); }}>Go there</button>
       </>
     }>
