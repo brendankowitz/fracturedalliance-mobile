@@ -27,9 +27,16 @@ it('does not mind a hitch, or an hour in a pocket', () => {
   let n = 0;
   expect(draw(new Pace(), 60, () => { n += 1; return n % 20 === 0 ? 120 : n % 500 === 0 ? 3_600_000 : 1000 / 60; })).toEqual([1]);
 });
-it('goes back when coarser is no faster, and never tries again', () => {
+it('goes back when coarser is no faster, and tries only once more', () => {
   // As when an iPhone that saves its battery draws 30 times a second, whatever there is to draw.
-  expect(draw(new Pace(), 600, () => 1000 / 30)).toEqual([1, 0.8, 1]);
+  expect(draw(new Pace(), 600, () => 1000 / 30)).toEqual([1, 0.8, 1, 0.8, 1]);
+});
+it('is not misled by a raid that begins just as it gets coarser', () => {
+  const pace = new Pace();
+  let raid = false;
+  const seen = draw(pace, 120, (fine) => { raid ||= fine < 1; return filling(raid ? 60 : 30)(fine); });
+  expect(seen.slice(0, 3)).toEqual([1, 0.8, 1]);
+  expect(seen.at(-1)).toBe(0.65);
 });
 it('gets finer again when the trouble has passed', () => {
   const pace = new Pace();
