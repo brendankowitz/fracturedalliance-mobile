@@ -61,7 +61,7 @@ export type FleetCommand =
 export type FleetEvent =
   | { readonly type: 'shipBuilt' | 'shipFitted'; readonly ship: number }
   | { readonly type: 'shipLost'; readonly name: string }
-  | { readonly type: 'fleetSent' | 'fleetHome' | 'withdrawn'; readonly rock: number }
+  | { readonly type: 'fleetSent' | 'fleetHome' | 'fleetTurned' | 'withdrawn'; readonly rock: number }
   /** A shield part has taken a hit. */
   | { readonly type: 'rippled'; readonly rock: number; readonly ship: number; readonly at: { readonly x: number; readonly y: number } }
   | { readonly type: 'rocket'; readonly rock: number; readonly side: GameSide; readonly at: { readonly x: number; readonly y: number } }
@@ -320,7 +320,9 @@ export const fleet: System = {
       if (event.journey.kind === 'scout' && late !== undefined && colonyAt(state, event.journey.to)?.owner === 'us') land(state, event.journey.to, [late]);
       if (event.journey.kind !== 'fleet') continue;
       const { to, load } = event.journey, colony = colonyAt(state, to), here = state.fleet.ships.filter(({ id }) => load.ships.includes(id));
-      if (colony === undefined || here.length === 0) continue;
+      if (here.length === 0) continue;
+      // The rock was lost while they were on their way.
+      if (colony === undefined) { depart(state, here, to, 0, events); events.push({ type: 'fleetTurned', rock: to }); continue; }
       if (colony.owner === 'us') { events.push({ type: 'fleetHome', rock: to }); land(state, to, here); continue; }
       for (const own of here) own.at = to;
       assault(state, colony, here, events);

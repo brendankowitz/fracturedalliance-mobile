@@ -155,6 +155,47 @@ describe('two rocks of ours', () => {
     until(state, () => craftAt(state, 0).length === 1, 60 * DAY);
     expect(craftAt(state, 0)).toHaveLength(1);
   });
+  /** The same, with a fleet that still has to get there. */
+  const underway = (seed: number): { readonly state: GameState; readonly there: Colony } => {
+    const state = newGame('5a', seed), rock = state.belt.map.find(({ owner, look }) => owner === null && look !== 'map-wreck');
+    if (rock === undefined) throw new Error('No free rock');
+    if (state.fleet.contempt !== null) state.fleet.contempt.next = null;
+    const there = newColony(rock.id, 'us', siteOf(state, rock), 4, 5000);
+    addColony(state, there);
+    apply(state, { type: 'sendFleet', from: 0, to: rock.id });
+    return { state, there };
+  };
+  it.each([4, 138])('turn a fleet round when the rock it flies to is lost on the way (seed %i)', (seed) => {
+    const { state, there } = underway(seed);
+    step(state);
+    there.buildings = [];
+    const events = until(state, () => craftAt(state, 0).length === 1, 60 * DAY);
+    expect(events).toContainEqual({ type: 'fleetTurned', rock: there.rock });
+    expect(craftAt(state, 0)).toHaveLength(1);
+    expect(sailors(state, 0)).toHaveLength(1);
+  });
+  it('bring a fleet to Anvil when the rock that it left is lost while it fights, or is called back', () => {
+    for (const recall of [false, true]) {
+      const { state, there } = second(), target = theirs(state).rock;
+      apply(state, { type: 'sendFleet', from: there.rock, to: target });
+      there.buildings = [];
+      until(state, (events) => events.some(({ type }) => type === 'raid'), 60 * DAY);
+      if (recall) apply(state, { type: 'withdraw', rock: target });
+      else theirs(state).ships = theirs(state).ships.filter(({ side }) => side === 'us');
+      until(state, () => state.fleet.ships.every(({ at }) => at === 0), 90 * DAY);
+      expect(craftAt(state, 0)).toHaveLength(1);
+    }
+  });
+  it('bring Late Fee to Anvil when the rock that it scouts from is lost', () => {
+    const { state, there } = second(), dark = state.belt.map.find(({ seen }) => !seen)?.id ?? 0;
+    apply(state, { type: 'scout', rock: there.rock, to: dark });
+    expect(craftAt(state, there.rock)).toEqual([]);
+    // Once on its way back, too.
+    until(state, (events) => events.some(({ type }) => type === 'lit'), 60 * DAY);
+    there.buildings = [];
+    until(state, () => craftAt(state, 0).length === 1, 90 * DAY);
+    expect(craftAt(state, 0)).toHaveLength(1);
+  });
   it('do not have Late Fee in the fleet while it is out scouting', () => {
     const state = dry(), dark = state.belt.map.find(({ seen }) => !seen)?.id ?? 0;
     apply(state, { type: 'scout', rock: 0, to: dark });
