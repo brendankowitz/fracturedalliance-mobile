@@ -47,6 +47,8 @@ export function visitsUntil(state: GameState, tick: number): number {
 const sinceDue = (state: GameState): number => (state.tick - (HAULER.first - 1) * DAY) % (state.rules.haulerEvery * DAY);
 /** Whether the hauler has tied up in the visit that is, or just was, due. A battle may have sent it out since. */
 export const tiedUp = (state: GameState): boolean => state.fleet.tied !== null && state.fleet.tied >= state.tick - sinceDue(state);
+/** Whether everybody on this hauler has got off already. It is here, or waits out a battle in the middle of its visit. */
+export const midVisit = (state: GameState): boolean => tiedUp(state) && haulerVisit(state) !== null;
 /** When it comes and goes, for all that a battle does to it. */
 function besideBattles(state: GameState): HaulerClock {
   const every = state.rules.haulerEvery * DAY, stays = state.rules.haulerStays * DAY, t = state.tick - (HAULER.first - 1) * DAY;

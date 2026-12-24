@@ -13,7 +13,7 @@ import { createRng } from './rng';
 import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState, type Owner, type Rival } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { newShip, newWarship } from './hulls';
-import { hauler, haulerVisit, priceOf, shipOne, tiedUp } from './trade';
+import { hauler, midVisit, priceOf, shipOne } from './trade';
 import { isTurret } from './turrets';
 
 export const RIVALS: readonly Rival[] = ['kryll', 'hollum', 'grund'];
@@ -520,7 +520,7 @@ function obey(state: GameState, command: Parameters<System['apply']>[1], events:
     case 'truce': sign(state, command.who, events); return true;
     case 'deal':
       if (!canDeal(state, command.who)) return true;
-      relations.deals.push({ who: command.who, sent: 0, kept: 0, missed: 0, fresh: tiedUp(state) && haulerVisit(state) !== null });
+      relations.deals.push({ who: command.who, sent: 0, kept: 0, missed: 0, fresh: midVisit(state) });
       events.push({ type: 'dealSigned', who: command.who });
       return true;
     case 'present':

@@ -4,9 +4,9 @@ import { beltRock } from '@game/belt';
 import { daily, fedHabitats, stored } from '@game/colony';
 import { CANTEEN, DAY, ORE, TAB, UPKEEP } from '@game/content';
 import { payFor } from '@game/orders';
-import { DEALS, spareWater } from '@game/relations';
+import { DEALS } from '@game/relations';
 import type { Colony, GameState } from '@game/state';
-import { takings } from '@game/takings';
+import { takings, waterLeft } from '@game/takings';
 import { hauler } from '@game/trade';
 import { balanceOf, howToRaise, ours, rate, signed, whyRent, worstOff } from '../money';
 import { CONDITIONS } from '../names';
@@ -50,7 +50,7 @@ function AtHauler({ state }: { readonly state: GameState }): ReactElement {
       {relations.deals.map(({ who, sent }, n) => {
         const terms = DEALS[who], name = `Deal with ${SHORT[who]}`, credits = Math.round(deals[n]?.credits ?? 0);
         return 'crates' in terms ? <Sum key={who} name={name} of={sent >= terms.crates ? 'All aboard' : `${terms.crates - sent} ${ORE[terms.ore].name.toLowerCase()} to go, you have ${anvil.stores[terms.ore]}`} n={credits} about={credits > 0} />
-          : <Sum key={who} name={name} of={`Needs water for ${terms.spare} to spare, you have ${Math.max(0, spareWater(state))}`} n={credits} />;
+          : <Sum key={who} name={name} of={`Needs water for ${terms.spare} to spare, you ${hauler(state).docked ? '' : 'will '}have ${Math.max(0, waterLeft(state))}`} n={credits} />;
       })}
       {state.tab > 0 && <Sum name="To Helion’s tab" of={`You owe ${Math.ceil(state.tab)}. It takes half of each sale, order and good day`} n={-Math.round(tab)} about={tab > 0} />}
       {orders.open.map((order) => <Sum key={order.id} name={`${atStart(SHORT[order.who])}’s order`} of={`${order.crates - order.sent} ${ORE[order.ore].name.toLowerCase()} to go, at any time`} n={payFor(order)} />)}
