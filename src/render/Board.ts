@@ -1,13 +1,13 @@
 /** Draws the rock and everything on and above it. It reads the game's state and never changes it. */
 import { Application, Container, Graphics, Sprite, Texture } from 'pixi.js';
-import { CELLS, CRATERS, FLAT, TAU, cellAt, ground, turnBetween, type Point } from '@game/board';
+import { CELLS, CRATERS, FLAT, cellAt, ground, type Point } from '@game/board';
 import { effectHere, fits } from '@game/colony';
 import { BUILD_TICKS, type Kind } from '@game/content';
 import { hauler } from '@game/trade';
 import { ALTITUDE, inPicture, targetsOver, TURRET } from '@game/raid';
 import { colonyAt, finished, isEnemy, type Building, type Colony, type GameState, type Ship, type Side } from '@game/state';
 import type { GameEvent } from '@game/systems';
-import { frameFor, seamArt, sizeOf, TURNING, type Art, type Turning } from './art';
+import { frameFor, pictureFor, seamArt, sizeOf, TURNING, type Art, type Turning } from './art';
 import { Effects } from './Effects';
 import { motion } from './motion';
 import { newSearch, search, type Search } from './searching';
@@ -350,10 +350,10 @@ export class Board implements Scene<Look> {
         stood.recoil = Math.max(0, stood.recoil - dt * 9);
         const awake = ready && !b.hurt && b.on && b.restUntil <= state.tick && !(colony.owner === 'us' && state.rules.turretsNeedAlert && !colony.alert);
         search(stood.search, !awake ? 'still' : busy ? 'alarm' : motion.calm ? 'still' : 'idle', dt);
-        const aim = b.aim + stood.search.off, frame = frameFor(aim);
+        const aim = b.aim + stood.search.off, { frame, tilt } = pictureFor(aim);
         stood.head.texture = this.#art.turning('turret')[frame] ?? stood.head.texture;
         // The picture turns in steps of 15 degrees. The rest is made up by tilting it.
-        stood.head.rotation = turnBetween(frame * (TAU / 24), aim) * FLAT;
+        stood.head.rotation = tilt;
         stood.head.tint = stood.body.tint;
         stood.head.position.set(-Math.cos(aim) * 3.5 * stood.recoil, -DOME - Math.sin(aim) * 3.5 * FLAT * stood.recoil);
       }

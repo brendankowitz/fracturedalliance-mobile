@@ -1,6 +1,6 @@
 /** The baked sprites: where they are, how big they are on the board, and how to load them. */
 import { Assets, Rectangle, Texture } from 'pixi.js';
-import { TAU } from '@game/board';
+import { FLAT, TAU, turnBetween } from '@game/board';
 import { ORE_FILE, seamArt, urlOf } from './pictures';
 
 export { seamArt, urlOf };
@@ -42,6 +42,15 @@ export const TURNING: Readonly<Record<Turning, Placed>> = {
 };
 
 export const frameFor = (heading: number): number => ((Math.round((heading / TAU) * HEADINGS) % HEADINGS) + HEADINGS) % HEADINGS;
+/** How far the camera that took the pictures squashed a circle on the ground. The board is a little flatter still. */
+const SQUASH = 0.788;
+/** The angle in the picture of something that points along a heading, by how flat the ground looks. */
+export const seenAt = (heading: number, flat: number): number => Math.atan2(Math.sin(heading) * flat, Math.cos(heading));
+/** Which of its pictures points along a heading on the board, and how far that one has to be tilted to do so exactly. */
+export function pictureFor(heading: number): { readonly frame: number; readonly tilt: number } {
+  const wanted = seenAt(heading, FLAT), frame = frameFor(Math.atan2(Math.sin(wanted) / SQUASH, Math.cos(wanted)));
+  return { frame, tilt: turnBetween(seenAt((frame / HEADINGS) * TAU, SQUASH), wanted) };
+}
 
 function slice(sheet: Texture, columns: number, rows: number): Texture[] {
   const w = sheet.width / columns, h = sheet.height / rows;
