@@ -118,7 +118,7 @@ describe('the colony', () => {
     const state = bare('1', { 0: 'ember', 1: 'ember', 2: 'ember' });
     for (const cell of [0, 1, 2]) put(state, 'mine', cell);
     put(state, 'refinery', 7);
-    expect(digging(anvilOf(state))).toBe(5);
+    expect(digging(state, anvilOf(state))).toBe(5);
     put(state, 'refinery', 6);
     expect(doubledMines(anvilOf(state)).size).toBe(2);
   });

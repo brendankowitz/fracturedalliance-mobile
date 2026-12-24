@@ -2,7 +2,7 @@
 import { cos, headingOf, sin } from './angle';
 import { CELL, FLAT, ground, TAU, touches, turnBetween, distance, type Point } from './board';
 import { count, list, one, shape } from './check';
-import { costOf, storeSize, stored } from './colony';
+import { costOf, salvage, storeSize, stored } from './colony';
 import { DAY, ORES, SHIELD, TICKS_PER_SECOND } from './content';
 import { HULLS, newShip, type Hull } from './hulls';
 import { sendOff } from './journeys';
@@ -256,6 +256,7 @@ function land(state: GameState, colony: Colony, events: GameEvent[]): void {
     if (ship !== undefined) {
       ship.hp -= shot.damage;
       events.push({ type: ship.hp <= 0 ? 'shipDown' : 'shipHit', rock: colony.rock, at: inPicture(ship, ALTITUDE) });
+      if (ship.hp <= 0 && ship.hp + shot.damage > 0 && isEnemy(colony, ship)) salvage(state, colony, ship.id, inPicture(ship, ALTITUDE), events);
     } else if (missile !== undefined) {
       missile.hp -= shot.damage;
       if (missile.hp > 0) continue;

@@ -17,6 +17,8 @@ export interface Call {
   readonly who: Speaker;
   readonly lines: readonly string[];
   readonly replies: readonly Reply[];
+  /** What it is about, shown in place of the caller's face. */
+  readonly picture?: { readonly art: string; readonly title: string };
 }
 
 /** What one contract adds to its calls in src/story/contracts.ts. A call that is not in `when` never comes. */

@@ -11,6 +11,8 @@ export type Goal =
   | { readonly kind: 'shipOre'; readonly ore: Ore; readonly crates: number }
   | { readonly kind: 'orders'; readonly orders: number }
   | { readonly kind: 'survive'; readonly days: number }
+  /** The open belt's: give every hauler what it asks for. It is never met. */
+  | { readonly kind: 'haulers' }
   | { readonly kind: 'destroyShip'; readonly ship: string }
   /** So many buildings flattened by one barrage. */
   | { readonly kind: 'barrage'; readonly buildings: number }
@@ -104,7 +106,7 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
 
 /** The open belt. It has no end of its own: src/game/quick.ts says when it is over. */
 export const OPEN_BELT: ContractDef = {
-  name: 'Open belt', goal: { kind: 'survive', days: Infinity }, deadline: Infinity, plate: 1, next: [], ready: false,
+  name: 'Open belt', goal: { kind: 'haulers' }, deadline: Infinity, plate: 1, next: [], ready: true,
   views: ['rock', 'trade'], buildings: ARMED, raids: [],
 };
 

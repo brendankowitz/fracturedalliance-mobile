@@ -108,7 +108,8 @@ const rock = shape<BeltRock>({
 });
 
 export const belt: System = {
-  slice: { name: 'belt', whole: shape<BeltState>({ map: list(rock), journeys: list(journey), reached: list(text) }), entries: { map: { seen: false, rich: [], ice: false }, journeys: {} } },
+  // `journey` is in a file that needs this one, so it may not be here yet when this line is read.
+  slice: { name: 'belt', whole: shape<BeltState>({ map: list(rock), journeys: list((entry) => journey(entry)), reached: list(text) }), entries: { map: { seen: false, rich: [], ice: false }, journeys: {} } },
   start(state) {
     const plan = contractOf(state).belt;
     state.belt = { map: plan === undefined ? [] : dealMap(state.seed, plan), journeys: [], reached: [] };

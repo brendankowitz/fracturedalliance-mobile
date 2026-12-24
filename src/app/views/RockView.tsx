@@ -1,7 +1,7 @@
 /** The rock: picking a building and the ground for it, and looking after what stands there. */
 import type { ReactElement } from 'react';
 import type { Point } from '@game/board';
-import { canBuild, costOf, digging, doubledMines, effectHere, fits, housesHere, isNoisy, lacking, oreUnder } from '@game/colony';
+import { canBuild, costOf, costToBuild, daysLeft, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, oreUnder, ruleOf } from '@game/colony';
 import { BUILDINGS, ORE, type Kind } from '@game/content';
 import { at, contractOf, finished, type Building, type Colony, type GameState } from '@game/state';
 import type { Board } from '@render/Board';
@@ -9,6 +9,7 @@ import { urlOf } from '@render/pictures';
 import type { CueName } from '../audio/cues';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
+import { days } from '../tells/words';
 import type { View } from './view';
 
 const NOTHING = { kind: null, cell: null } as const;
@@ -60,15 +61,18 @@ function build(session: Session): void {
 
 const picture = (kind: Kind): string => urlOf(kind === 'command' ? 'command' : `icon-${kind}`);
 
+const drying = (state: GameState, colony: Colony, cell: number): string => { const left = daysLeft(state, colony, cell); return left === null ? '' : `, for ${days(left)} more`; };
+
 function describe(state: GameState, colony: Colony, b: Building): string {
   if (!finished(b)) return 'Being built.';
   if (b.hurt) return 'Damaged. Another hit will destroy it.';
+  if (b.kind === 'mine' && oreUnder(colony, b.cell) === null) return 'The seam has run dry. Scrap it, and dig somewhere else.';
   if (!b.on) return 'Stopped: not enough power or workers.';
   const ore = oreUnder(colony, b.cell);
-  if (b.kind === 'mine' && ore !== null) return digging(colony) === 0 ? 'Stopped by the red alert.' : `Digs ${doubledMines(colony).has(b.id) ? 2 : 1} ${ORE[ore].name.toLowerCase()} a day.`;
+  if (b.kind === 'mine' && ore !== null) return digging(state, colony) === 0 ? 'Stopped by the red alert.' : `Digs ${digs(state, colony, b)} ${ORE[ore].name.toLowerCase()} a day${drying(state, colony, b.cell)}.`;
   if (b.kind === 'habitat') return `Houses ${housesHere(state, colony, b.cell)}.${isNoisy(colony, b.cell) ? ' The machines next door are loud.' : ''}`;
   if (b.kind === 'shield') return b.restUntil > state.tick ? 'Resting after three hits.' : `Ready for ${3 - b.hits} more ${b.hits === 2 ? 'hit' : 'hits'}.`;
-  return BUILDINGS[b.kind].rule;
+  return ruleOf(state, b.kind);
 }
 
 function Standing({ session, building: b }: { readonly session: Session; readonly building: Building }): ReactElement {
@@ -102,7 +106,7 @@ function Confirm({ session, kind, cell }: { readonly session: Session; readonly 
       </div>
       <div className="actions">
         <button type="button" className="go dim" onClick={() => { putDown(session); }}>Cancel</button>
-        <button type="button" className="go" data-testid="build" disabled={trouble !== null} onClick={() => { build(session); }}>Build for {costOf(state, kind)}</button>
+        <button type="button" className="go" data-testid="build" disabled={trouble !== null} onClick={() => { build(session); }}>{costToBuild(state, kind) === 0 ? 'Build it free' : `Build for ${costToBuild(state, kind)}`}</button>
       </div>
     </section>
   );
@@ -120,7 +124,7 @@ function RockPanel({ session }: { readonly session: Session }): ReactElement {
           <button type="button" key={kind} className={`card ${look.kind === kind ? 'on' : ''} ${without !== null || wrong ? 'off' : ''}`} aria-pressed={look.kind === kind} onClick={() => { choose(session, kind); }}>
             <img src={picture(kind)} alt="" draggable={false} />
             <b>{def.name}</b>
-            <span className={without === null ? 'amber' : 'red'}>{without ?? `${costOf(state, kind)} cr`}</span>
+            <span className={without === null ? 'amber' : 'red'}>{without ?? (costToBuild(state, kind) === 0 ? 'Free' : `${costToBuild(state, kind)} cr`)}</span>
           </button>
         );
       })}

@@ -67,6 +67,12 @@ export const ORE: Readonly<Record<Ore, OreDef>> = {
 /** What one sale does to a price, and how fast it comes back. */
 export const SALE_DROP = 0.985;
 export const PRICE_RETURN = 0.08;
+/** What Odo pays for a crate, and asks for one, as a share of its price today. */
+export const ODO = { pays: 0.7, asks: 1.6 } as const;
+/** What an ore rush does to prices while it lasts, and after it. */
+export const RUSH = { high: 1.4, low: 0.8 } as const;
+/** How far prices go up and down with the slow orbit. */
+export const TIDE = 0.4;
 
 export const SHIELD = { hits: 3, restDays: 5 } as const;
 export const RAID_WARNING_DAYS = 3.4;
