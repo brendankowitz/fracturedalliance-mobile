@@ -253,14 +253,15 @@ function bestOf(better: (a: number, b: number) => number, one: Readonly<Record<s
   return { ...one, ...Object.fromEntries(Object.entries(other).map(([key, value]) => [key, better(value, one[key] ?? value)])) };
 }
 /**
- * What this tab has, with what another one has saved since. The charter that is further on goes on. What is kept for
- * ever only grows, unless everything was forgotten in one of the two.
+ * What this tab has, with what another one has saved since. The charter that is further on goes on. While neither is,
+ * the save is the later of the two, so it only yields to what is being played here: `open`. What is kept for ever only
+ * grows, unless everything was forgotten in one of the two.
  */
-export function joined(mine: Profile, theirs: Profile): Profile {
+export function joined(mine: Profile, theirs: Profile, open: GameState['mode'] | null): Profile {
   if (mine.cleared !== theirs.cleared) return mine.cleared > theirs.cleared ? mine : theirs;
-  const { settings, quickRun, quickDay } = mine, day = theirs.quickDay, seen = (each: Profile['endings'][number]): boolean => mine.endings.some(({ truth, ending }) => truth === each.truth && ending === each.ending);
+  const { quickDay } = mine, quickRun = open === 'quick' ? mine.quickRun : theirs.quickRun, ours = isAhead(mine, theirs) || (open === 'contract' && !isAhead(theirs, mine)), day = theirs.quickDay, seen = (each: Profile['endings'][number]): boolean => mine.endings.some(({ truth, ending }) => truth === each.truth && ending === each.ending);
   return {
-    ...(isAhead(theirs, mine) ? theirs : mine), settings, quickRun,
+    ...(ours ? mine : theirs), settings: theirs.settings, quickRun,
     plates: [...new Set([...mine.plates, ...theirs.plates])], truthsSeen: [...new Set([...mine.truthsSeen, ...theirs.truthsSeen])], unlocks: [...new Set([...mine.unlocks, ...theirs.unlocks])],
     endings: [...mine.endings, ...theirs.endings.filter((each) => !seen(each))],
     best: bestOf(Math.min, mine.best, theirs.best), quickBest: bestOf(Math.max, mine.quickBest, theirs.quickBest),
@@ -341,6 +342,25 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
   if (banked.run !== null) return settle(banked, banked.run);
   const next = path.includes(playing) ? after(playing) : playing;
   return next === playing ? banked : { ...banked, contract: next, flown: false };
+}
+
+/**
+ * Reads what another tab has saved, which may be an older version of the game. What that one knows nothing of stays as
+ * it is here, and so does a run that arrived damaged. Null when nothing in it can be read.
+ */
+export function parseOther(text: string | null, mine: Profile): Profile | null {
+  if (text === null || parseProfile(text) === null) return null;
+  const data = JSON.parse(text) as Readonly<Record<string, unknown>>, { cleared, rock, plans } = mine;
+  const same = data['charter'] === mine.charter && data['seed'] === mine.seed;
+  // A save from before there were plans says by itself who has them.
+  const kept = same ? { ...mine, plans: plans.length > 0 ? plans : undefined } : { cleared, rock, before: mine.ending ?? mine.before };
+  const theirs = parseProfile(JSON.stringify({ ...kept, ...data }));
+  if (theirs === null) return null;
+  const damaged = (key: 'run' | 'quickRun'): boolean => (data[key] ?? null) !== null && readRun(data[key]) === null;
+  return {
+    ...theirs, ...(same && data['attempts'] === mine.attempts && damaged('run') ? { run: mine.run, heard: mine.heard } : {}),
+    quickRun: damaged('quickRun') ? mine.quickRun : theirs.quickRun,
+  };
 }
 
 /** Where a profile is kept. The web build uses the browser; an app can supply its own. */

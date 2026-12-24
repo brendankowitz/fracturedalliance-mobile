@@ -3,9 +3,11 @@ import { DAY, HAULER } from '@game/content';
 import { beltOfDay, dateOf } from '@game/code';
 import { courtRock } from '@game/court';
 import { lieBeside } from '@game/move';
+import { homeOf } from '@game/relations';
 import { apply, step } from '@game/step';
 import { blueprintsFor, browserStore, deal, newProfile, parseProfile, type Profile, type ProfileStore } from '@progress/profile';
 import { ready } from '../../tests/balance/courthouse';
+import { furnish } from '../../tests/balance/rammer';
 import { Game } from './Game';
 
 /** jsdom has no media queries. This one says whether the phone is on its side. */
@@ -109,6 +111,26 @@ describe('restarting', () => {
     expect(game.session?.state.court.phase).toBe('way');
     expect([game.session?.view, game.session?.hasRead, game.session?.call?.id]).toEqual(['rock', false, 'captain-marlow']);
     expect(store.saved).toMatchObject({ contract: '7', named: 'nobody', ending: null, endings: [], truthsSeen: [], licences: 3, heard: ['clerk-tell-1'] });
+  });
+  it.each(['choice', 'silo', 'run'] as const)('asks again who we stand with after a restart of Crossfire, whatever was going on: %s', (now) => {
+    const before: Profile = { ...newProfile(3), captain: 'smuggler', contract: '6', path: ['1', '2', '3a', '4', '5a'], plates: [1, 2, 3, 4, 5], flown: true, trust: { kryll: 1, hollum: 2, grund: 2 } }, run = deal(before);
+    apply(run, { type: 'side', ally: 'hollum' });
+    if (now === 'silo') for (let n = 0; n < 6 * DAY && !run.sides.crated; n += 1) step(run);
+    if (now === 'run') {
+      const elder = homeOf(run, 'grund')?.rock ?? -1;
+      furnish(run, 2);
+      lieBeside(run, elder);
+      run.rocks[0].stores.ember = 45;
+      apply(run, { type: 'ram', rock: elder });
+    }
+    expect([run.sides.ally, run.sides.crated, run.burn.run !== null]).toEqual(['hollum', now === 'silo', now === 'run']);
+    const { game, store } = playing({ ...before, run, heard: ['captain-marlow', 'captain-vex', 'captain-odo', 'captain-elder', '6-elder', '6-odo', '6-choose'] });
+    game.restart();
+    expect(game.session?.state).toEqual(deal(before, run));
+    const rung: (string | undefined)[] = [];
+    for (let n = 0; n < 3; n += 1) { rung.push(game.session?.call?.id); if (n < 2) game.session?.answer(); }
+    expect([rung, game.session?.view, game.session?.state.sides.ally]).toEqual([['6-elder', '6-odo', '6-choose'], 'rock', deal(before).sides.ally]);
+    expect(store.saved).toMatchObject({ contract: '6', licences: 3, trust: { hollum: 2, grund: 2 } });
   });
   it('does nothing once the contract is over', () => {
     const { game, store } = playing(nearlyWon());
@@ -365,6 +387,103 @@ describe('an older tab with the same save', () => {
     old.clear();
     tab.title();
     expect(tab.profile.seed).toBe(old.profile.seed);
+  });
+  describe('that has nothing open', () => {
+    const signed = (): Profile => ({ ...newProfile(3), captain: 'smuggler', flown: true });
+    /** Contract 2 on day 20, with plans paid for and on their way. */
+    function played(): Profile {
+      const profile: Profile = { ...signed(), contract: '2', path: ['1'], attempts: 1 }, run = deal(profile);
+      while (run.tick < 19 * DAY) step(run);
+      run.credits = 900;
+      apply(run, { type: 'buyPlans', kind: 'turret' });
+      expect(run.plans.coming).toHaveLength(1);
+      return { ...profile, run };
+    }
+    /** What it did not know when it was opened, and what was done elsewhere since. */
+    const rows: readonly (readonly [string, Profile, (tab: Game) => void, () => Profile])[] = [
+      ['a contract on day 20, with plans bought', { ...signed(), contract: '2', path: ['1'], attempts: 1 }, () => undefined, played],
+      ['a restart', played(), (tab) => { tab.play(); tab.restart(); }, played],
+      ['a captain', newProfile(3), (tab) => { tab.offerCharter(5); tab.startCharter('union', false); }, () => newProfile(3)],
+      ['a blueprint', { ...signed(), contract: '2', path: ['1'], attempts: 1, picks: 1, flown: false }, (tab) => { tab.pick(blueprintsFor(tab.profile)[0] ?? 'cold', null); }, () => ({ ...signed(), contract: '2', path: ['1'], attempts: 1, picks: 1, flown: false })],
+      ['an accusation', { ...before(), run: null, named: null }, (tab) => { tab.accuse('clerk'); }, () => ({ ...before(), run: null, named: null })],
+      ['half a belt', signed(), (tab) => { tab.offerBelt(77); tab.startBelt(); tab.hold(); }, signed],
+      ['the sound', signed(), (tab) => { tab.set({ sound: false }); }, signed],
+    ];
+    it.each(rows)('keeps %s from another one, whether it is put away, shows its title or is told of it', (_, was, does, start) => {
+      for (const then of ['pagehide', 'title', 'storage'] as const) {
+        const store = keep(was), old = new Game(store);
+        old.title();
+        store.text = JSON.stringify(start());
+        does(new Game(store));
+        const kept = store.saved;
+        expect(kept).not.toEqual(JSON.parse(JSON.stringify(was)));
+        if (then === 'title') old.title(); else window.dispatchEvent(new Event(then));
+        if (then === 'storage') old.title();
+        expect(store.saved).toEqual(kept);
+        expect(JSON.parse(JSON.stringify(old.profile))).toEqual(kept);
+      }
+    });
+    it('changes one setting, and nothing that was played elsewhere', () => {
+      const store = keep({ ...signed(), contract: '2', path: ['1'], attempts: 1 }), old = new Game(store), run = played();
+      store.text = JSON.stringify({ ...run, settings: { ...run.settings, leftHanded: true } });
+      old.set({ sound: false });
+      expect(store.saved).toEqual(JSON.parse(JSON.stringify({ ...run, settings: { ...run.settings, leftHanded: true, sound: false } })));
+    });
+  });
+  it('does not ask again what was answered elsewhere, and leaves the answer alone', () => {
+    const fresh = keep(newProfile(3)), first = playing(newProfile(3)).game;
+    expect(first.screen).toBe('captain');
+    const waiting = new Game(fresh), signing = new Game(fresh);
+    waiting.play();
+    signing.play();
+    signing.startCharter('union', false);
+    signing.landed();
+    const { saved } = fresh;
+    expect(saved.run).not.toBeNull();
+    waiting.startCharter('botanist', false);
+    expect([waiting.screen, fresh.saved]).toEqual(['title', saved]);
+
+    const store = keep({ ...before(), run: null, named: null }), old = new Game(store), tab = new Game(store);
+    old.play();
+    expect(old.screen).toBe('name');
+    tab.accuse('clerk');
+    old.accuse('nobody');
+    expect([old.screen, store.saved.named]).toEqual(['title', 'clerk']);
+  });
+  it('goes back to the title when the contract it flies to has begun elsewhere, and that one goes on', () => {
+    const store = keep({ ...newProfile(3), captain: 'union' }), old = new Game(store), tab = new Game(store);
+    old.play();
+    expect(old.screen).toBe('flight');
+    tab.play();
+    tab.landed();
+    for (let n = 0; n < 2 * DAY; n += 1) step(tab.session?.state ?? ready(1));
+    tab.hold();
+    old.landed();
+    expect(old.screen).toBe('title');
+    expect(store.saved.run?.tick).toBe(2 * DAY);
+  });
+  it('goes on with its own contract, and with its own belt, while one is open here', () => {
+    const store = keep(before()), old = new Game(store);
+    old.play();
+    store.text = JSON.stringify({ ...before(), run: null, settings: { ...before().settings, sound: false } });
+    old.hold();
+    expect(store.saved.run?.tick).toBe(before().run?.tick);
+    expect(store.saved.settings.sound).toBe(false);
+    old.offerBelt(77);
+    old.startBelt();
+    store.text = JSON.stringify({ ...store.saved, quickRun: null });
+    old.hold();
+    expect(store.saved.quickRun?.seed).toBe(77);
+  });
+  it('takes nothing damaged, and loses nothing to an older version of the game', () => {
+    const mine: Profile = { ...before(), rock: 'Teapot', before: 'ram', cleared: 2, plans: ['turret'], heard: ['7-hello'] }, store = keep(mine), old = new Game(store);
+    store.text = JSON.stringify({ ...mine, run: { ...mine.run, tick: 'soon' }, quickRun: { broken: true }, heard: [], settings: { ...mine.settings, sound: false } });
+    old.title();
+    expect(store.saved).toMatchObject({ run: { tick: mine.run?.tick }, heard: ['7-hello'], settings: { sound: false } });
+    const unknown = ['rock', 'before', 'cleared', 'plans', 'copied', 'named', 'ending'];
+    store.text = JSON.stringify({ ...mine, licences: 2, attempts: 7, run: null }, (key, value: unknown) => (unknown.includes(key) ? undefined : value));
+    old.title();
+    expect(store.saved).toMatchObject({ rock: 'Teapot', before: 'ram', cleared: 2, plans: ['turret'], named: 'nobody', licences: 2, attempts: 7, run: null });
   });
   it('keeps the plans that the charter further on has paid for, and no others', () => {
     const store = keep({ ...before(), plans: ['turret'], copied: true }), old = new Game(store);

@@ -117,7 +117,7 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 
 A day is 180 ticks of a thirtieth of a second. The game saves every day, and when it is put away. Saves are at version 2, under the key `fractured-alliance.profile.2`. A version 1 save is read once and left as it was, and a save from a newer game is never written over.
 
-Two tabs share one save. Before a tab writes, it takes in what the other one has saved: the charter that is further on goes on, with everything in it, plans too. What is kept for ever, such as plates, endings and best days, is joined. If both tabs play the same contract, the last to save wins.
+Two tabs share one save. Before a tab changes or writes anything, it takes in what the other one has saved. The charter that is further on goes on, with everything in it, plans too. If neither is, the save wins over the tab, except for a contract or a belt that is open there. So a tab that only shows its title never undoes anything, and if both play the same contract, the last to save wins. What is kept for ever, such as plates, endings and best days, is joined.
 
 ### Balance
 

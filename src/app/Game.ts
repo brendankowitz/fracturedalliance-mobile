@@ -9,7 +9,7 @@ import { setupOf } from '@game/quick';
 import type { BlueprintId } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
 import {
-  blueprintsFor, choicesOf, choose, deal, isAhead, isNewer, isUntouched, joined, lasting, mustName, name, newCharter, newProfile, openProfile, parseProfile, pick, settle, unseenFrom,
+  blueprintsFor, choicesOf, choose, deal, isAhead, isNewer, isUntouched, joined, lasting, mustName, name, newCharter, newProfile, openProfile, parseOther, pick, settle, unseenFrom,
   type Friend, type Profile, type ProfileStore, type Settings,
 } from '@progress/profile';
 import { motion } from '@render/motion';
@@ -52,6 +52,11 @@ const IDLE = 240;
  * from an upright phone, which stays narrower than this.
  */
 const SIDEWAYS = '(pointer: coarse) and (orientation: landscape) and (min-width: 540px) and (max-height: 500px)';
+
+/** The screens that ask something, and whether a charter still waits for the answer. */
+const ASKED: Partial<Record<Screen, (profile: Profile) => boolean>> = {
+  captain: isUntouched, blueprint: (profile) => blueprintsFor(profile).length > 0, choice: (profile) => choicesOf(profile).length > 0, name: mustName, flight: ({ run, flown }) => run === null && !flown,
+};
 
 export class Game {
   screen: Screen = 'loading';
@@ -153,21 +158,29 @@ export class Game {
   archive(): void { this.#go('archive'); }
   settings(): void { this.#go('settings'); }
 
-  /** Takes in what another tab has saved. Where that is further on, the contract here is over. A round of the open belt goes on, unless everything was forgotten. */
-  #catchUp(): void {
+  /**
+   * Takes in what another tab has saved, before anything here is changed or kept. Where that is further on, the contract
+   * here is over. A round of the open belt goes on, unless everything was forgotten. Returns false when that has led
+   * back to the title, and whatever was asked here is not to be done any more.
+   */
+  #catchUp(open = this.session?.state.result === null ? this.session.state.mode : null): boolean {
     const text = this.#store.read();
-    if (text === this.#seen) return;
+    if (text === this.#seen) return true;
     this.#seen = text;
     // It may have a later version of the game open.
     this.kept &&= !isNewer(text);
-    const theirs = this.kept ? parseProfile(text) : null;
-    if (theirs === null) return;
-    const behind = isAhead(theirs, this.profile), forgotten = theirs.cleared > this.profile.cleared;
-    this.profile = joined(this.profile, theirs);
+    const before = this.profile, theirs = this.kept ? parseOther(text, before) : null;
+    if (theirs === null) return true;
+    const behind = isAhead(theirs, before), forgotten = theirs.cleared > before.cleared, asked = ASKED[this.screen];
+    this.profile = joined(before, theirs, open);
     this.#settled();
-    if (!behind || (!forgotten && this.session?.state.mode === 'quick') || this.screen === 'loading' || this.screen === 'failed') return;
+    this.#changed();
+    // Somebody may have answered in the other tab what is asked here.
+    const answered = asked?.(before) === true && !asked(this.profile);
+    if ((!behind && !answered) || (!forgotten && this.session?.state.mode === 'quick') || this.screen === 'loading' || this.screen === 'failed') return true;
     this.session = null;
     this.title();
+    return false;
   }
   #save(): void {
     this.#catchUp();
@@ -218,27 +231,28 @@ export class Game {
   /** Shows the captains for a new charter. The one being played goes on until one of them is chosen. */
   offerCharter(seed = unseenFrom(freshSeed(), this.profile)): void { this.offer = seed; this.#go('captain'); }
   startCharter(captain: CaptainId, ahead: boolean): void {
-    this.#catchUp();
+    if (!this.#catchUp()) return;
     this.profile = newCharter(this.profile, this.offer, captain, ahead);
     this.named = false;
     this.session = null;
     this.#save();
     this.play();
   }
-  pick(id: BlueprintId, friend: Friend | null): void { this.profile = pick(this.profile, id, friend); this.#save(); this.play(); }
+  pick(id: BlueprintId, friend: Friend | null): void { if (!this.#catchUp()) return; this.profile = pick(this.profile, id, friend); this.#save(); this.play(); }
   /** Names the rock of the next charter. */
-  callRock(name: string): void { this.named = true; this.profile = { ...this.profile, rock: name.trim() === '' ? ANVIL : name.trim() }; this.#settled(); this.#save(); }
+  callRock(name: string): void { if (!this.#catchUp()) return; this.named = true; this.profile = { ...this.profile, rock: name.trim() === '' ? ANVIL : name.trim() }; this.#settled(); this.#save(); }
   /** Names whoever did it, or nobody. What they say to that is on the same screen, which goes on by itself. */
-  accuse(who: TruthId | 'nobody'): void { this.profile = name(this.profile, who); this.#save(); this.#changed(); }
+  accuse(who: TruthId | 'nobody'): void { if (!this.#catchUp()) return; this.profile = name(this.profile, who); this.#save(); this.#changed(); }
   /** Answers the choice between two contracts, and starts the one chosen. */
-  choose(contract: ContractId): void { this.profile = choose(this.profile, contract); this.#save(); this.play(); }
+  choose(contract: ContractId): void { if (!this.#catchUp()) return; this.profile = choose(this.profile, contract); this.#save(); this.play(); }
 
   // The open belt
   /** Without a seed, the belt left half played, or else any. */
-  offerBelt(seed = this.profile.quickRun?.seed ?? freshSeed()): void { this.offer = seed; this.#go('belt'); }
+  offerBelt(seed?: number): void { this.#catchUp(); this.offer = seed ?? this.profile.quickRun?.seed ?? freshSeed(); this.#go('belt'); }
   get today(): number { return dayNumber(Date.now()); }
-  carryOnBelt(): void { if (this.profile.quickRun !== null) this.#begin(this.profile.quickRun, true); }
+  carryOnBelt(): void { this.#catchUp(); if (this.profile.quickRun !== null) this.#begin(this.profile.quickRun, true); }
   startBelt(): void {
+    this.#catchUp();
     const { today } = this, { quickDay } = this.profile;
     if (this.offer === beltOfDay(today)) this.profile = { ...this.profile, quickDay: quickDay?.day === today ? quickDay : { day: today, best: 0 } };
     this.#begin(newGame('2', this.offer, setupOf(this.offer), 'quick'), false);
@@ -256,7 +270,7 @@ export class Game {
     if (this.voyage !== null) this.voyage.steered = true;
     this.#changed();
   }
-  landed(): void { this.profile = { ...this.profile, flown: true }; this.#begin(deal(this.profile), false); }
+  landed(): void { if (!this.#catchUp()) return; this.profile = { ...this.profile, flown: true }; this.#begin(deal(this.profile), false); }
 
   #begin(state: GameState, paused: boolean): void {
     const session = new Session(state, this.profile.heard, paused, this.profile);
@@ -318,7 +332,7 @@ export class Game {
   }
 
   #settle(state: GameState, gaveUp = false): void {
-    this.#catchUp();
+    this.#catchUp(state.mode);
     if (this.session?.state !== state) return;
     if (state.mode === 'quick') {
       const { quickBest, quickDay } = this.profile;
@@ -343,7 +357,7 @@ export class Game {
   /** The same contract or belt again, on the same rock and from the first day. It costs no licence. What was found on the way is still there to be found, and its calls come again, because some of them ask something. */
   restart(): void {
     const { session } = this;
-    if (session === null || session.state.result !== null) return;
+    if (session === null || session.state.result !== null || !this.#catchUp()) return;
     const { state } = session;
     if (state.mode === 'contract') this.profile = { ...this.profile, heard: lasting(session.heard) };
     this.session = null;
@@ -420,6 +434,7 @@ export class Game {
   /** Passes the settings on to those who cannot ask for them. */
   #settled(): void { motion.calm = this.calm; rockName.is = this.profile.rock; if (this.#demo !== null) this.#demo.calm = this.calm; }
   set(change: Partial<Settings>): void {
+    this.#catchUp();
     this.profile = { ...this.profile, settings: { ...this.profile.settings, ...change } };
     if (change.sound === true) this.#sound.unlock();
     if (change.sound === false) this.#sound.close();
