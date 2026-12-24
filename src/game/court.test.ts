@@ -4,9 +4,10 @@ import { courtRock, endingDone, whoComes, type Phase } from './court';
 import { distance } from './board';
 import { DAY } from './content';
 import { deadlineOf, isEnemy, type GameState } from './state';
-import { outOfReach } from './goal';
+import { goalOf, outOfReach } from './goal';
 import { flightPlan, lieBeside } from './move';
 import { newGame } from './newGame';
+import { launch } from './raid';
 import { apply, step } from './step';
 
 const there = (seed = 3): GameState => { const state = ready(seed); lieBeside(state, courtRock(state)?.id ?? -1); return state; };
@@ -32,6 +33,41 @@ describe('the way to the courthouse', () => {
     expect(state.court.phase).toBe('guard');
     expect(deadlineOf(state)).toBe(Infinity);
     expect(state.raid.coming).toEqual([]);
+  });
+});
+
+/** The last tick before the deadline, beside the courthouse, with a raider overhead that nobody can bring down. */
+function justInTime(): GameState {
+  const state = there(), [anvil] = state.rocks;
+  state.tick = deadlineOf(state) * DAY - 2;
+  state.raid.coming = [];
+  launch(state, anvil, { who: 'kryll', ships: 1, volleys: 3 }, []);
+  return state;
+}
+describe('arriving on the very last day, with a raid overhead', () => {
+  it('counts, and the guard waits until the raid is gone', () => {
+    const state = justInTime(), [anvil] = state.rocks, [raider] = anvil.ships;
+    step(state);
+    expect(deadlineOf(state)).toBe(Infinity);
+    until(state, () => false, 3, () => { if (raider !== undefined && !anvil.ships.includes(raider)) anvil.ships.push(raider); });
+    expect([state.result, state.court.phase]).toEqual([null, 'way']);
+    expect(goalOf(state).text).toBe('At Tribunal. First the raid has to go');
+    safe(state)();
+    step(state);
+    expect(state.court.phase).toBe('guard');
+  });
+  it('is not needed any more, wherever the slow orbits carry us meanwhile', () => {
+    const state = justInTime();
+    step(state);
+    lieBeside(state, state.belt.map.find(({ id }) => id !== 0 && id !== courtRock(state)?.id)?.id ?? -1);
+    until(state, () => false, 1);
+    expect(state.result).toBeNull();
+  });
+  it('does not help whoever is still on the way', () => {
+    const state = newGame('7', 3);
+    state.tick = deadlineOf(state) * DAY - 2;
+    until(state, () => false, 1);
+    expect(state.result).toBe('lost');
   });
 });
 

@@ -224,8 +224,8 @@ export function newColony(rock: number, owner: Owner, site: Site, people: number
 }
 
 export const contractOf = (state: GameState): ContractDef => (state.mode === 'quick' ? OPEN_BELT : CONTRACTS[state.contract]);
-/** Whoever has got as far as the guard of the courthouse is in time, and nobody counts the days after that. */
-export const deadlineOf = (state: GameState): number => (state.court.phase === 'way' ? Math.round(contractOf(state).deadline * state.rules.deadline) : Infinity);
+/** Whoever has got as far as the courthouse is in time, and nobody counts the days after that. */
+export const deadlineOf = (state: GameState): number => (state.court.phase === 'way' && !state.court.reached ? Math.round(contractOf(state).deadline * state.rules.deadline) : Infinity);
 /** Days are counted from 1. */
 export const dayOf = (state: GameState): number => Math.floor(state.tick / DAY) + 1;
 export const colonyAt = (state: GameState, rock: number): Colony | undefined => state.rocks.find((colony) => colony.rock === rock);

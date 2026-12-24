@@ -24,6 +24,8 @@ export interface CourtState {
   phase: Phase;
   /** The tick it began. */
   since: number;
+  /** Whether we have lain beside the courthouse. The guard waits for a raid to be gone, and nobody can be late meanwhile. */
+  reached: boolean;
   /** Who really kept the engines burning, and whether we have said so. */
   truth: TruthId;
   named: boolean;
@@ -69,6 +71,8 @@ export const isLast = (state: GameState): boolean => contractOf(state).goal.kind
 /** The rock with the courthouse on it. */
 export const courtRock = ({ belt: { map } }: GameState): BeltRock | undefined => map.find(({ look }) => look === 'map-tribunal');
 const beside = (state: GameState, rock: BeltRock | undefined): boolean => { const [anvil] = state.belt.map; return state.burn.flight === null && anvil !== undefined && rock !== undefined && distance(anvil, rock) <= NEAR; };
+
+export const atCourt = (state: GameState): boolean => beside(state, courtRock(state));
 
 /** Who would stand where, if the guard rose now. */
 export function whoComes(state: GameState): { readonly beside: readonly Rival[]; readonly against: readonly Rival[] } {
@@ -197,11 +201,11 @@ export const court: System = {
     name: 'court',
     // Put together only when a save is read, because these files import one another.
     whole: (value) => shape<CourtState>({
-      phase: one('way', 'guard', 'door', ...ENDINGS), since: count, truth: one(...TRUTHS), named: flag, refused: one(null, 'hollum', 'grund'), patrols: count, waves: count,
+      phase: one('way', 'guard', 'door', ...ENDINGS), since: count, reached: flag, truth: one(...TRUTHS), named: flag, refused: one(null, 'hollum', 'grund'), patrols: count, waves: count,
       beside: list(one(...RIVALS)), against: list(one(...RIVALS)), rang: flag, helped: flag, before: one(null, ...ENDINGS), buyer: orNull(count),
     })(value),
   },
-  start(state) { state.court = { phase: 'way', since: 0, truth: 'clerk', named: false, refused: null, patrols: 0, waves: 0, beside: [], against: [], rang: false, helped: false, before: null, buyer: null }; },
+  start(state) { state.court = { phase: 'way', since: 0, reached: false, truth: 'clerk', named: false, refused: null, patrols: 0, waves: 0, beside: [], against: [], rang: false, helped: false, before: null, buyer: null }; },
   carryIn(state, { refused }) { state.court.refused = refused; },
   apply(state, command, events) {
     const { court } = state, [anvil] = state.rocks;
@@ -214,7 +218,9 @@ export const court: System = {
     if (!isLast(state)) return;
     const { court } = state;
     if (court.phase === 'way') {
-      if (!beside(state, courtRock(state)) || underAttack(state.rocks[0])) { patrol(state, events); return; }
+      const here = atCourt(state);
+      court.reached ||= here;
+      if (!here || underAttack(state.rocks[0])) { patrol(state, events); return; }
       Object.assign(court, whoComes(state));
       enter(state, 'guard', events);
       // Whoever was on the way to us is in the guard now.

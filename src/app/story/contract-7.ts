@@ -11,7 +11,7 @@ import { isSilent } from './people';
 
 const beside = (who: Rival): When => ({ court }) => court.phase === 'guard' && court.beside.includes(who);
 const against = (who: Rival): When => ({ court }) => court.phase === 'guard' && court.against.includes(who);
-const onTheWay = (day: number): When => (s) => s.court.phase === 'way' && dayOf(s) >= day;
+const onTheWay = (day: number): When => (s) => s.court.phase === 'way' && !s.court.reached && dayOf(s) >= day;
 
 /** Tribunal. Everybody we have dealt with comes to the door, on one side or the other. */
 export const contract7: ContractCalls = {

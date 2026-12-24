@@ -2,7 +2,7 @@
 import type { Goal } from './contracts';
 import { greatShield, loadedNow, OUR_DAYS, siloRoom } from './barrage';
 import { daysTo, homes } from './belt';
-import { BROADCAST_DAYS, broadcastDay, courtRock, endingDone, NEAR } from './court';
+import { atCourt, BROADCAST_DAYS, broadcastDay, courtRock, endingDone, NEAR } from './court';
 import { BUILD_TICKS, DAY, ORE, type Kind } from './content';
 import { fleetDays } from './fleet';
 import { enginesOn, fastest } from './move';
@@ -56,7 +56,7 @@ export function goalOf(state: GameState): Progress {
     case 'reach': {
       const { phase } = state.court, done = endingDone(state);
       if (phase === 'tell' && done < 1) return { done: broadcastDay(state) - 1, of: BROADCAST_DAYS, text: `On the air, day ${broadcastDay(state)} of ${BROADCAST_DAYS}` };
-      return { done, of: 1, text: { way: goalLine(goal), guard: 'Get past the guard', door: 'At the courthouse', ram: 'Fly Anvil into Tribunal', tell: 'The whole night is out', sell: 'Bring it to Helion’s ship' }[phase] };
+      return { done, of: 1, text: { way: atCourt(state) ? 'At Tribunal. First the raid has to go' : goalLine(goal), guard: 'Get past the guard', door: 'At the courthouse', ram: 'Fly Anvil into Tribunal', tell: 'The whole night is out', sell: 'Bring it to Helion’s ship' }[phase] };
     }
   }
 }
