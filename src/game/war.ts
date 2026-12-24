@@ -48,12 +48,13 @@ export function bank(ship: Ship, to: Point, turn: number): number {
 }
 /** Flies on, faster or slower than usual, and slower in a hard turn. */
 export function flyOn(state: GameState, ship: Ship, throttle: number): void {
-  const usual = cruise(state, ship), hard = Math.abs(ship.spin) / turnOf(ship);
+  const usual = cruise(state, ship), hard = Math.abs(ship.spin) / turnOf(state, ship);
   ship.speed += (usual * throttle * (1 - 0.25 * Math.min(1, hard)) - ship.speed) * 0.07;
   ship.x += cos(ship.heading) * ship.speed * PER_TICK;
   ship.y += sin(ship.heading) * ship.speed * PER_TICK;
 }
-const turnOf = (ship: Ship): number => WAR[lookOf(ship)].turn * (fitted(ship.parts, 'overdrive') > 0 ? OVERDRIVE.turn : 1);
+/** Whoever flies faster turns faster too, or they would only miss by more. */
+const turnOf = (state: GameState, ship: Ship): number => WAR[lookOf(ship)].turn * (fitted(ship.parts, 'overdrive') > 0 ? OVERDRIVE.turn : 1) * (ship.side === 'us' ? state.rules.shipSpeed : 1);
 
 /** A ship this long is never flown over. */
 const BIG = 40;
@@ -166,7 +167,7 @@ function shoot(state: GameState, colony: Colony, ship: Ship, foe: Ship, events: 
 function hunt(state: GameState, colony: Colony, ship: Ship, foe: Ship, events: GameEvent[]): number {
   const stats = WAR[lookOf(ship)], prey = WAR[lookOf(foe)], drills = fitted(ship.parts, 'ram'), room = berthOf(ship, foe);
   if (ship.mode !== 'attack' || ship.foe !== foe.id) { ship.mode = 'attack'; ship.foe = foe.id; ship.coast = PATIENCE; }
-  const off = bank(ship, around(colony, ship, { x: foe.x + cos(foe.heading) * foe.speed * 0.3, y: foe.y + sin(foe.heading) * foe.speed * 0.3 }, foe), turnOf(ship)), far = distance(ship, foe);
+  const off = bank(ship, around(colony, ship, { x: foe.x + cos(foe.heading) * foe.speed * 0.3, y: foe.y + sin(foe.heading) * foe.speed * 0.3 }, foe), turnOf(state, ship)), far = distance(ship, foe);
   // A big ship is in range as soon as its hull is.
   if (off < stats.aim && far < stats.range + (room === null ? 0 : prey.reach) && ship.cool === 0) shoot(state, colony, ship, foe, events);
   ship.coast -= 1;
@@ -188,7 +189,7 @@ function bomb(state: GameState, colony: Colony, ship: Ship, events: GameEvent[])
   else if (ship.target === null || at(colony, ship.target) === undefined) ship.target = pickTarget(state, colony, new Set(colony.ships.map((s) => s.target)));
   if (ship.target === null) { ship.mode = 'leave'; return; }
   ship.mode = 'attack';
-  const goal = ground(ship.target), off = bank(ship, around(colony, ship, goal), turnOf(ship)), far = distance(ship, goal);
+  const goal = ground(ship.target), off = bank(ship, around(colony, ship, goal), turnOf(state, ship)), far = distance(ship, goal);
   if (off < stats.aim && far < stats.range) {
     const from = gunOf(ship, ship.volleys);
     colony.shots.push({ side: ship.side, kind: 'ship', sky: false, damage: 1, from, to: inPicture(goal, 14), target: ship.target, life: 10, age: 0 });
@@ -206,12 +207,12 @@ function formUp(state: GameState, colony: Colony, ship: Ship): number {
   const wide = wing.some((s) => WAR[lookOf(s)].reach >= BIG) ? 96 : 44;
   if (ship === leader) {
     const angle = state.tick / 75;
-    bank(ship, { x: cos(angle) * 125, y: -130 + sin(angle) * 120 }, turnOf(ship));
+    bank(ship, { x: cos(angle) * 125, y: -130 + sin(angle) * 120 }, turnOf(state, ship));
     return pace * 0.85;
   }
   const row = Math.ceil(place / 2) * wide, side = place % 2 === 0 ? row : -row, ahead = cos(leader.heading), down = sin(leader.heading);
   const slot = { x: leader.x - ahead * row * 0.8 - down * side, y: leader.y - down * row * 0.8 + ahead * side };
-  bank(ship, { x: slot.x + ahead * 60, y: slot.y + down * 60 }, turnOf(ship));
+  bank(ship, { x: slot.x + ahead * 60, y: slot.y + down * 60 }, turnOf(state, ship));
   return pace * (0.85 + within(((slot.x - ship.x) * ahead + (slot.y - ship.y) * down) / 90, 0.45));
 }
 
@@ -225,11 +226,11 @@ function pilot(state: GameState, colony: Colony, ship: Ship, events: GameEvent[]
   if (ship.rest > 0) { ship.rest -= 1; if (ship.rest === 0) ship.shield = fitted(ship.parts, 'shield') * SHIELD_PART.takes; }
   if (ship.mode === 'leave') {
     // Ours come and go below, theirs above.
-    bank(ship, { x: ship.x * 1.1, y: ship.side === 'us' ? 1400 : -1400 }, turnOf(ship));
+    bank(ship, { x: ship.x * 1.1, y: ship.side === 'us' ? 1400 : -1400 }, turnOf(state, ship));
     throttle = 1.25;
   } else if (ship.mode === 'away') {
     ship.coast -= 1;
-    bank(ship, around(colony, ship, ship.way), turnOf(ship));
+    bank(ship, around(colony, ship, ship.way), turnOf(state, ship));
     throttle = 1.15;
     if (ship.coast <= 0 || distance(ship, ship.way) < 40) { ship.mode = 'attack'; ship.foe = null; ship.coast = PATIENCE; }
   } else if (home && foes.length === 0 && !colony.ships.some((s) => defends(colony, s) !== home)) {

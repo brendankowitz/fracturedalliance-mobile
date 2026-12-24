@@ -7,12 +7,10 @@ import { newGame } from '@game/newGame';
 import type { GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { readRun } from '@progress/check';
-import { admiral, gunner, strategist, type Order } from './captain';
+import { admiral, COLONY, gunner, SILOS, strategist, type Order } from './captain';
 import { play } from './player';
 
 const SEEDS = Array.from({ length: 12 }, (_, n) => n + 1);
-const COLONY: readonly Kind[] = ['mine', 'mine', 'solar', 'vault', 'habitat', 'mine', 'solar', 'water', 'life', 'mine', 'solar', 'vault', 'refinery', 'solar', 'turret'];
-const SILOS: readonly Kind[] = ['mine', 'mine', 'solar', 'habitat', 'solar', 'mine', 'water', 'life', 'turret', 'habitat', 'solar', 'mine', 'solar', 'refinery', 'silo', 'solar', 'silo', 'turret', 'shield', 'solar', 'silo'];
 const RACKED: Order = ['fighter', ['gun', 'rack']];
 const wins = (days: readonly number[]): number => days.filter((day) => day < Infinity).length;
 

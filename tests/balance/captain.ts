@@ -8,6 +8,10 @@ import { canBuild } from '@game/colony';
 import { at, dayOf, type Colony, type GameState } from '@game/state';
 import { apply } from '@game/step';
 
+/** A colony that earns well before it builds ships, and one that pays for silos. */
+export const COLONY: readonly Kind[] = ['mine', 'mine', 'solar', 'vault', 'habitat', 'mine', 'solar', 'water', 'life', 'mine', 'solar', 'vault', 'refinery', 'solar', 'turret'];
+export const SILOS: readonly Kind[] = ['mine', 'mine', 'solar', 'habitat', 'solar', 'mine', 'water', 'life', 'turret', 'habitat', 'solar', 'mine', 'solar', 'refinery', 'silo', 'solar', 'silo', 'turret', 'shield', 'solar', 'silo'];
+
 export type Order = readonly [CraftHull, readonly Part[]];
 /** Builds ships in this order once the colony stands, mends them, and fires racks while the gunship's vents are open. */
 export function admiral(orders: readonly Order[], { after = 6, minds = true }: { readonly after?: number; readonly minds?: boolean } = {}): (state: GameState) => void {
