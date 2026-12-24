@@ -64,7 +64,7 @@ export function MoneySheet({ session }: { readonly session: Session }): ReactEle
         <div className="led center"><h2>{Math.floor(state.credits).toLocaleString('en')} credits</h2></div>
         <div className="led about">
           <EachDay state={state} />
-          <p>{many && `${nameOf(state, rock)}: `}{whyRent(state, rock)} {Math.floor(state.credits) === 0 && (state.tab < TAB.most ? 'With no credits, upkeep goes on Helion’s tab.' : 'Helion’s tab is full, so upkeep waits.')}</p>
+          <p>{many && `${nameOf(state, rock)}: `}{whyRent(state, rock)} {Math.floor(state.credits) === 0 && (state.tab === 0 ? 'What upkeep you cannot pay goes on Helion’s tab.' : state.tab < TAB.most ? '' : 'Helion’s tab is full, so upkeep waits.')}</p>
           <h3>{clock.docked ? `The hauler is here for ${days(state.rules.haulerStays * DAY - clock.ticks)}` : `When the hauler lands, in ${days(clock.ticks)}`}</h3>
           <AtHauler state={state} />
         </div>

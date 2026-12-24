@@ -1,6 +1,6 @@
 import { beltRock } from '@game/belt';
 import { CELLS } from '@game/board';
-import { canBuild, fits, isComfortable, lacking, roomIn, supply, tightest } from '@game/colony';
+import { canBuild, fits, isComfortable, lacking, rentsOf, roomIn, supply, tightest } from '@game/colony';
 import { BUILDINGS, DAY, ORE, type Kind } from '@game/content';
 import { at, colonyAt, type Colony, type GameState } from '@game/state';
 import { canBorrow, hauler } from '@game/trade';
@@ -46,6 +46,6 @@ export const colonyTells: Tells = {
       const need = tightest(plan), kind = MAKES[need];
       return somewhere(state, colony, kind) ? `The colony is out of ${need}. Add a ${BUILDINGS[kind].name.toLowerCase()}.` : `The colony is out of ${need}.`;
     }
-    return isComfortable(state, colony) ? 'People are comfortable, and pay double rent.' : null;
+    return isComfortable(state, colony) ? `People are comfortable, and pay ${rentsOf(state).comfortable} each a day.` : null;
   },
 };

@@ -96,7 +96,7 @@ describe('the figures', () => {
 
 describe('the advice', () => {
   it('says what a festival crowd pays, and what to add', () => {
-    expect(says(grown(8, { condition: 'festival' }, ['life', 'habitat']))).toBe('Losing 2 a day. Each pays ½, and 3 with 2 places free. Add a waterworks.');
+    expect(says(grown(8, { condition: 'festival' }, ['life', 'habitat']))).toBe('Losing 2 a day. Each pays ½, or 3 with room to spare. Add a waterworks.');
   });
   it('says so when more goes out than comes in', () => {
     expect(says(grown(2, {}, ['life', 'life']))).toContain('Losing');

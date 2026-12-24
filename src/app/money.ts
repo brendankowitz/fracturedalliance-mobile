@@ -1,5 +1,5 @@
 /** Why the credits go up or down, in words: for the sheet behind the Credits box, and for the line of advice. */
-import { BUILDINGS, COMFORT, LOAN, type Kind } from '@game/content';
+import { BUILDINGS, LOAN, type Kind } from '@game/content';
 import { daily, digging, isComfortable, rentsOf, stored, supply, wanting, type Daily, type Lack, type Need } from '@game/colony';
 import type { Colony, GameState } from '@game/state';
 import { arrivals, buyer, canBorrow, hauler } from '@game/trade';
@@ -21,7 +21,7 @@ const plenty = (n: number): string => `${n} more ${n === 1 ? 'person' : 'people'
 /** Why each person pays what they pay. */
 export function whyRent(state: GameState, colony: Colony): string {
   if (colony.people === 0) return 'Nobody lives here.';
-  const why = isComfortable(state, colony) ? `Everyone is comfortable, with ${COMFORT} places to spare.`
+  const why = isComfortable(state, colony) ? 'Everyone is comfortable.'
     : `${state.rules.fussy ? 'A festival crowd pays' : 'They pay'} ${rate(rentsOf(state).comfortable)} each once everyone is comfortable.`;
   return daily(state, colony).halved ? `${why} The red alert halves it for ${days(colony.crossUntil - state.tick)}.` : why;
 }
@@ -64,5 +64,5 @@ export function moneyAdvice(state: GameState, colony: Colony, canStand: (kind: K
   if (halved) return `${losing}. The red alert halves rent for ${days(colony.crossUntil - state.tick)}.`;
   if (isComfortable(state, colony)) return `${losing}, though everyone is comfortable. Selling ore has to pay for it.`;
   const add = most === undefined ? 'Get every building running.' : canStand(MAKES[most.need]) ? `Add a ${BUILDINGS[MAKES[most.need]].name.toLowerCase()}.` : `Make more ${most.need}.`;
-  return `${losing}. Each pays ${rate(crowded)}, and ${rate(comfortable)} with ${COMFORT} places free. ${add}`;
+  return `${losing}. Each pays ${rate(crowded)}, or ${rate(comfortable)} with room to spare. ${add}`;
 }
