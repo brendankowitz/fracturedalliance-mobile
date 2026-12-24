@@ -74,7 +74,7 @@ export function BeltOver({ game }: { readonly game: Game }): ReactElement | null
     if (belt === null) return undefined;
     let url: string | null = null, gone = false;
     // The drawing comes with the renderer, which is here by now.
-    import('@render/Postcard').then(({ postcard }) => postcard(belt.state, { captain: urlOf(CAPTAINS[belt.state.captain ?? 'union'].art), shape: SHAPES[belt.state.quick.shape].name, day: belt.day })).then((file) => {
+    import('@render/Postcard').then(({ postcard }) => postcard(belt.state, { captain: belt.state.captain ?? 'union', shape: SHAPES[belt.state.quick.shape].name, day: belt.day })).then((file) => {
       if (gone) return;
       url = URL.createObjectURL(file);
       setPicture({ file, url });

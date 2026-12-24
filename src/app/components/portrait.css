@@ -11,7 +11,7 @@
 .sour [data-piece="half"] { opacity: 1; }
 /* The mask slips: the light goes cold, and they lean in. */
 .odd { filter: saturate(.55) brightness(.86) hue-rotate(-14deg); }
-.odd .figure { transform-origin: 50% 97%; animation: closer 11s infinite alternate ease-in-out; }
+.odd [data-piece="lean"] { transform: scale(1.1); }
+/* Odo looks away, with open eyes, whatever they think of you. */
 .odd.of-hollum [data-piece="right"] { opacity: 1; }
-@keyframes closer { from { transform: scale(1.1); } to { transform: scale(1.17); } }
-.calm .odd .figure { animation: none; transform: scale(1.12); }
+.odd.of-hollum [data-piece="half"] { opacity: 0; }

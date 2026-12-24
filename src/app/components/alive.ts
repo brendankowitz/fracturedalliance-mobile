@@ -1,105 +1,141 @@
 /**
- * What the nine faces do by themselves: they blink at uneven times, look aside, and each has one habit of their own.
- * Every movement is an opacity or a transform of a baked piece, so the browser can do it without drawing anything again.
- * Breathing and swaying never stop, and are in figure.css.
+ * The nine faces are puppets, moved by hand: 12 poses a second, on every phone, each held until the next. They breathe,
+ * sway, blink, look aside, and each has a habit of their own. Whatever moves slowly has few poses, clear ones, with a
+ * rest between. Nothing goes one way and straight back again, because that trembles.
  */
-import type { CaptainId } from '../../story/captains';
+import type { FigureId } from '@render/figures';
 
-export type FigureId = CaptainId | 'kryll' | 'motkaj' | 'brakkat';
-interface Move { readonly piece: string; /** When it starts, and how long it takes, in ms. */ readonly at: number; readonly ms: number; readonly frames: Keyframe[] }
-interface Ways { /** The shortest and the longest wait between blinks, in ms, and how long one takes. */ readonly blinks: readonly [min: number, max: number, takes: number]; readonly trait: readonly Move[] }
+/** How long a pose is held, in ms. */
+export const POSE = 83;
+/** A transform, or how much of the piece is seen, or null for how it is at rest. */
+type Look = string | number | null;
+type Beat = readonly [look: Look, poses: number];
+/** One piece, from so many poses after the start. */
+export interface Move { readonly piece: string; readonly at: number; readonly beats: readonly Beat[] }
 
-/** Seen for a while, and gone again. */
-const show = (piece: string, at: number, ms: number): Move => ({ piece, at, ms, frames: [{ opacity: 1 }, { opacity: 1 }] });
-const swell = (piece: string, at: number, ms: number): Move => ({ piece, at, ms, frames: [{ opacity: 0 }, { opacity: 1, offset: 0.35, easing: 'linear' }, { opacity: 1, offset: 0.55 }, { opacity: 0 }].map((frame) => ({ easing: 'ease-in-out', ...frame })) });
-/** Goes through these one after another, evenly, and ends as it was. */
-const through = (piece: string, at: number, ms: number, transforms: readonly string[]): Move => ({ piece, at, ms, frames: ['none', ...transforms, 'none'].map((transform) => ({ transform, easing: 'ease-in-out' })) });
-const turn = (piece: string, at: number, ms: number, ...degrees: readonly number[]): Move => through(piece, at, ms, degrees.map((d) => `rotate(${d}deg)`));
-/** A lamp that is on at rest, and goes dark from time to time. */
-const flicker = (at: number, ms: number, ...lit: readonly number[]): Move => ({ piece: 'lamp', at, ms, frames: lit.map((opacity) => ({ opacity, easing: 'step-end' })) });
+const move = (piece: string, at: number, ...beats: readonly Beat[]): Move => ({ piece, at, beats });
+const as = (wrap: (n: number) => string) => (piece: string, at: number, ...beats: readonly (readonly [n: number, poses: number])[]): Move => move(piece, at, ...beats.map(([n, poses]) => [wrap(n), poses] as const));
+const turn = as((n) => `rotate(${n}deg)`), lift = as((n) => `translateY(${n}%)`), grow = as((n) => `scale(${n})`), slip = as((n) => `translateY(${n}%) rotate(${n}deg)`), rattle = as((n) => `translateX(${n}%) rotate(${n}deg)`);
+export const lengthOf = (moves: readonly Move[]): number => Math.max(...moves.map(({ at, beats }) => beats.reduce((sum, [, poses]) => sum + poses, at)));
 
-export const WAYS: Readonly<Record<FigureId, Ways>> = {
+/** What each does now and then. A little the other way first, then too far, and then right. */
+export const HABITS: Readonly<Record<FigureId, readonly Move[]>> = {
   // An engine only they can hear. The scarf hears it too.
-  racer: { blinks: [2200, 5600, 170], trait: [
-    through('bob', 0, 1900, [0.5, -0.9, 0.6, -1.1, 0.8, -1.3, 0.8, -1.3, 0.7, -0.9, 0.4].map((y) => `translateY(${y}%)`)),
-    turn('scarf', 100, 1800, -5, 3, -7, 4, -7, 3, -3), show('flash1', 760, 90), show('flash2', 850, 130), show('flash1', 1500, 70), show('flash2', 1570, 110),
-  ] },
+  racer: [
+    lift('bob', 0, [0.9, 3], [-1.5, 2], [0.4, 2], [-1.5, 2], [0.4, 2], [-1.5, 2], [0.4, 2], [-2.2, 4], [-0.7, 2]), turn('scarf', 0, [4, 3], [-8, 2], [-3, 2], [-9, 2], [-3, 2], [-9, 2], [-3, 2], [-11, 4], [-4, 2]),
+    move('flash1', 9, [1, 1], [null, 6], [1, 1]), move('flash2', 10, [1, 2], [null, 5], [1, 3]),
+  ],
   // The lamp fails, the helmet slips, the moustache has an opinion, and the helmet is knocked right.
-  union: { blinks: [3000, 7000, 200], trait: [
-    flicker(0, 1700, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1), ...['hat', 'lamp'].map((piece) => ({ piece, at: 350, ms: 1650, frames: [0, -5, -4.4, -4.4, 2.4, -1.2, 0].map((d, n) => ({ transform: `rotate(${d}deg)`, offset: [0, 0.16, 0.24, 0.74, 0.82, 0.91, 1][n] ?? 1, easing: 'ease-in-out' })) })),
-    ...[700, 940, 1180].flatMap((at) => [show('twitch1', at, 120), show('twitch2', at + 120, 120)]), turn('bob', 1500, 500, 1.6, -0.6),
-  ] },
+  union: [
+    move('lamp', 0, [0, 1], [1, 2], [0, 2], [1, 2], [0, 12]), ...['hat', 'lamp'].map((piece) => turn(piece, 3, [1.2, 2], [-3.5, 1], [-7.5, 2], [-6, 11], [4.5, 2], [-1.5, 2])),
+    move('twitch1', 9, [1, 2], [null, 2], [1, 2]), move('twitch2', 11, [1, 2], [null, 2], [1, 2]), turn('bob', 17, [-1, 2], [2.4, 2], [-0.8, 2]),
+  ],
   // The eye behind the patch looks round before the tooth does its work.
-  smuggler: { blinks: [2600, 6200, 170], trait: [
-    flicker(0, 2000, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0), show('sweep1', 700, 420), show('sweep2', 1240, 420), swell('glint', 2100, 620), turn('bob', 1900, 900, -1.2, -1.4),
-  ] },
+  smuggler: [
+    move('lamp', 0, [0, 1], [1, 2], [0, 21]), move('sweep1', 5, [1, 5], [null, 9], [1, 3]), move('sweep2', 12, [1, 5]), turn('bob', 23, [1.2, 2], [-2.6, 2], [-2, 8], [-0.8, 2]), move('glint', 26, [0.5, 1], [1, 5], [0.5, 1]),
+  ],
   // A leaf comes out to be looked at, and is.
-  botanist: { blinks: [2400, 5800, 180], trait: [
-    turn('leaves', 0, 3400, 7, 13, 11, 13, 8), { piece: 'sprout', at: 250, ms: 3000, frames: [[0, 0], [1.12, 0.26], [1, 0.34], [1, 0.84], [0, 1]].map(([size = 0, offset = 0]) => ({ opacity: 1, transform: `rotate(${size * 9}deg) scale(${size})`, offset, easing: 'ease-in-out' })) },
-    show('peek', 900, 1700), turn('bob', 800, 2100, -1.6, -2.2, -2),
-  ] },
+  botanist: [
+    turn('leaves', 0, [-4, 3], [8, 2], [17, 3], [13, 24], [5, 2]), move('sprout', 7, [1, 26]), move('sprout', 7, ...([[0.35, 2], [0.8, 1], [1.2, 3], [1, 18], [0.6, 1], [0.3, 1]] as const).map(([n, poses]) => [`rotate(${n * 9}deg) scale(${n})`, poses] as const)),
+    move('peek', 11, [1, 18]), turn('bob', 9, [0.9, 2], [-3, 3], [-2.3, 16], [-1, 2]),
+  ],
   // The loupe is brought to bear on you.
-  cartographer: { blinks: [2800, 6400, 190], trait: [
-    show('focus1', 200, 2300), show('focus2', 420, 620), show('focus2', 1250, 1000), through('bob', 100, 2500, ['scale(1.012)', 'scale(1.02)', 'scale(1.03)', 'scale(1.03)', 'scale(1.015)']),
-  ] },
+  cartographer: [move('focus1', 3, [1, 28]), move('focus2', 6, [1, 5], [null, 5], [1, 12]), grow('bob', 0, [0.988, 3], [1.02, 2], [1.05, 3], [1.038, 22], [1.012, 2])],
   // The company's padlock ticks. They look at it, and then at you, and it is fine.
-  debtor: { blinks: [3200, 7600, 260], trait: [
-    ...['lock', 'lit'].map((piece) => turn(piece, 0, 1300, 9, -8, 7, -6, 4, -2)), show('lit', 80, 160), show('lit', 360, 160), show('lit', 640, 160), turn('tag', 200, 2200, 9, -8, 6, -4, 2),
-    show('peek', 260, 1050), show('wink', 1650, 420), turn('bob', 1500, 900, 2.2, 2),
-  ] },
-  kryll: { blinks: [4200, 9500, 160], trait: [
-    turn('feeler1', 0, 900, -7, 3, -9, 4, -3), turn('feeler2', 260, 900, 8, -3, 9, -4, 3), through('collar', 800, 560, [0.5, -0.6, 0.6, -0.5, 0.5, -0.4, 0.3].map((x) => `translateX(${x}%) rotate(${x}deg)`)), turn('bob', 760, 520, 0.6, -0.5),
-  ] },
+  debtor: [
+    ...['lock', 'lit'].map((piece) => turn(piece, 0, [12, 2], [3, 1], [-11, 2], [-3, 1], [8, 2], [2, 1], [-6, 2], [3, 3])), move('lit', 0, [1, 2], [null, 4], [1, 2], [null, 4], [1, 2]), turn('tag', 2, [10, 2], [2, 1], [-8, 2], [-1, 1], [6, 2], [-3, 3]),
+    move('peek', 3, [1, 13]), move('wink', 20, [1, 6]), turn('bob', 17, [-1.2, 2], [3.4, 2], [2.6, 7], [1, 2]),
+  ],
+  kryll: [
+    turn('feeler1', 0, [4, 2], [-11, 2], [-5, 2], [-12, 2], [-5, 2]), turn('feeler2', 4, [-4, 2], [12, 2], [5, 2], [13, 2], [5, 2]), rattle('collar', 12, [0.9, 2], [-0.9, 2], [0.7, 2], [-0.5, 2]), turn('bob', 10, [-0.9, 2], [1.4, 3], [0.6, 3]),
+  ],
   // The hat settles, the monocle goes, and dignity is restored.
-  motkaj: { blinks: [2200, 5200, 180], trait: [
-    turn('hat', 0, 1300, -3.5, -2.8, -3, -1.5, 0.8), { piece: 'monocle', at: 500, ms: 1900, frames: ['none', 'translateY(5%) rotate(5deg)', 'translateY(4%) rotate(3deg)', 'translateY(4.6%) rotate(4deg)', 'translateY(-1%)', 'none'].map((transform, n) => ({ transform, offset: [0, 0.14, 0.22, 0.74, 0.88, 1][n] ?? 1, easing: 'ease-in-out' })) },
-    show('left', 640, 800), show('half', 1600, 260),
-  ] },
-  brakkat: { blinks: [6000, 13000, 520], trait: [swell('glow', 0, 5200)] },
+  motkaj: [
+    turn('hat', 0, [1.5, 2], [-6, 2], [-4.5, 15], [2.5, 2], [-0.8, 2]), slip('monocle', 5, [1.8, 1], [6.4, 2], [4.8, 11], [-1.8, 2], [0.6, 2]), move('left', 7, [1, 10]), move('half', 19, [1, 2]), turn('bob', 17, [0.8, 2], [-1.4, 2], [0.5, 2]),
+  ],
+  // Something older than all of this is thinking.
+  brakkat: [move('glow', 0, [0.15, 3], [0.4, 3], [0.7, 3], [1, 22], [0.75, 3], [0.5, 3], [0.25, 3])],
 };
 
-const between = (min: number, max: number): number => min + Math.random() * (max - min);
+/** The shortest and the longest wait between blinks, in poses. */
+const BLINKS: Readonly<Record<FigureId, readonly [min: number, max: number]>> = {
+  racer: [26, 66], union: [36, 84], smuggler: [30, 74], botanist: [28, 70], cartographer: [33, 77], debtor: [38, 90], kryll: [50, 114], motkaj: [26, 62], brakkat: [70, 150],
+};
+const between = (min: number, max: number): number => Math.round(min + Math.random() * (max - min));
+/** Open, half, shut, half, open: a pose each. */
+const blink = (at: number, twice: boolean): Move[] => [move('half', at, [1, 3], ...(twice ? [[null, 2], [1, 3]] as const : [])), move('shut', at + 1, [1, 1], ...(twice ? [[null, 4], [1, 1]] as const : []))];
 
-/** Sets a face going, until the function it returns is called. `habit` is whether they show their trait. */
-export function enliven(face: HTMLElement, who: FigureId, habit: boolean): () => void {
-  const { blinks: [soonest, latest, takes], trait } = WAYS[who], timers = new Map<string, number>(), running = new Set<Animation>();
-  let busy = 0;
-  const go = (moves: readonly Move[]): void => {
-    for (const { piece, at, ms, frames } of moves) {
-      const move = face.querySelector(`[data-piece="${piece}"]`)?.animate(frames, { delay: at, duration: ms });
-      if (move === undefined) continue;
-      running.add(move);
-      move.onfinish = () => { running.delete(move); };
+/** The shoulders rise, are held, and sink, and carry the head with them. */
+function breathe(): Move[] {
+  const beats = [[0.4, 2], [1, between(7, 12)], [0.5, 3], [0, between(8, 16)]] as const;
+  return [move('chest', 0, ...beats.map(([n, poses]) => [`scaleY(${1 + n * 0.026})`, poses] as const)), lift('neck', 0, ...beats.map(([n, poses]) => [n * -0.6, poses] as const))];
+}
+const leaning = (n: number): string => `translateX(${(n * 0.25).toFixed(2)}%) rotate(calc(${n.toFixed(2)}deg * var(--much, 1)))`;
+
+/** A puppet and the hand that moves it. */
+interface Chore { /** The pose at which it is next done. */ due: number; /** Whether it may be done now. Until then it waits. */ readonly free: () => boolean; /** Does it, and tells how many poses later it is due again. */ readonly act: () => number }
+
+const cast = new Set<() => void>();
+let clock = 0;
+/** One clock for every face on the screen, so that the phone draws once for all of them. It stands still while nobody can see it. */
+function wind(): void {
+  clearInterval(clock);
+  if (cast.size > 0 && !document.hidden) clock = window.setInterval(() => { for (const pose of cast) pose(); }, POSE);
+}
+document.addEventListener('visibilitychange', wind);
+
+/** Sets a face going, until the function it returns is called. `habit` is whether they show it. Whoever stares does not blink, and leans in. */
+export function enliven(face: HTMLElement, who: FigureId, habit: boolean, stares: boolean): () => void {
+  /** What moves now, by the piece and by what of it changes. */
+  const moving = new Map<string, { readonly style: CSSStyleDeclaration; readonly what: 'transform' | 'opacity'; readonly from: number; readonly looks: readonly Look[] }>();
+  /** The pose they are in, and when the eyes, the scarf and the habit are done. When the next habit is due, nothing small begins before it. */
+  let now = 0, eyes = 0, scarf = 0, busy = 0, next = 0, lean = 0, chores: Chore[] = [];
+
+  const go = (moves: readonly Move[]): number => {
+    for (const { piece, at, beats } of moves) {
+      const what = beats.some(([look]) => typeof look === 'string') ? 'transform' : 'opacity', style = face.querySelector<HTMLElement>(`[data-piece="${piece}"]`)?.style;
+      if (style !== undefined) moving.set(`${piece} ${what}`, { style, what, from: now + at, looks: beats.flatMap(([look, poses]) => Array<Look>(poses).fill(look)) });
+    }
+    return lengthOf(moves);
+  };
+  const sway = (): number => {
+    const from = lean, places = [-1.7, -0.7, 0.5, 1.6].filter((n) => Math.abs(n - from) > 0.5), to = lean = places[between(0, places.length - 1)] ?? 0, way = to - from;
+    return go([move('nod', 0, [leaning(from + way * 0.4), 2], [leaning(from + way * 1.15), 3], [leaning(to), between(18, 44)])]);
+  };
+  const begin = (first: number): void => {
+    const [soonest, latest] = BLINKS[who];
+    const add = (due: number, free: () => boolean, act: () => number): Chore => ({ due: now + due, free, act }), always = (): boolean => true, idle = (): boolean => now >= busy && now < next, rested = (): boolean => idle() && now >= eyes;
+    chores = [add(between(0, 16), always, () => go(breathe())), add(between(0, 16), always, sway)];
+    if (stares) { chores.push(add(6, always, () => go([grow('lean', 0, [1.13, 3], [1.18, 3], [1.17, between(40, 70)], [1.14, 3], [1.1, between(24, 40)])]))); return; }
+    next = habit ? now + first : Infinity;
+    if (habit) chores.push(add(first, () => now >= Math.max(eyes, scarf), () => { const wait = between(72, 144); busy = now + go(HABITS[who]) + 3; next = now + wait; return wait; }));
+    if (who === 'racer') chores.push(add(habit ? first + 1 : 0, idle, () => { const long = go([turn('scarf', 0, [1.5, 3], [3, between(3, 8)], [1, 3], [-1.2, between(3, 8)])]); scarf = now + long; return long; }));
+    chores.push(add(between(8, latest), rested, () => { eyes = now + go(blink(0, Math.random() < 0.18)) + 2; return between(soonest, latest); }));
+    chores.push(add(between(40, 110), rested, () => { eyes = now + go([move(Math.random() < 0.5 ? 'left' : 'right', 1, [1, between(6, 18)]), ...(Math.random() < 0.4 ? blink(0, false) : [])]) + 2; return between(54, 132); }));
+  };
+  const rest = (): void => {
+    for (const { style, what } of moving.values()) style[what] = '';
+    moving.clear();
+    chores = [];
+    eyes = scarf = busy = next = lean = 0;
+  };
+  const pose = (): void => {
+    if (face.closest('.calm') !== null) return;
+    if (chores.length === 0) begin(between(72, 144));
+    now += 1;
+    for (const chore of chores) if (now >= chore.due && chore.free()) chore.due = now + chore.act();
+    for (const [key, { style, what, from, looks }] of moving) {
+      if (now < from) continue;
+      const look = String(looks[now - from] ?? '');
+      if (style[what] !== look) style[what] = look;
+      if (now - from >= looks.length) moving.delete(key);
     }
   };
-  /** Does it after a while, again and again. It waits until they are done with their trait, and is let pass while they are meant to be still. */
-  const every = (name: string, first: number, wait: () => number, act: () => void): void => {
-    timers.set(name, window.setTimeout(() => {
-      const left = busy - performance.now();
-      if (left <= 0 && face.closest('.calm') === null) act();
-      every(name, left > 0 ? left + between(100, 900) : wait(), wait, act);
-    }, first));
-  };
-  const blink = (at = 0): Move[] => [show('half', at, takes), show('shut', at + takes * 0.25, takes * 0.45)];
-  const start = (soon: boolean): void => {
-    if (document.hidden) return;
-    const rest = (): number => between(soonest, latest), look = (): number => between(4500, 11_000), habitual = (): number => between(6000, 12_000);
-    every('blink', between(600, latest), rest, () => { go(Math.random() < 0.18 ? [...blink(), ...blink(takes + between(70, 160))] : blink()); });
-    every('look', look(), look, () => { go([show(Math.random() < 0.5 ? 'left' : 'right', 60, between(500, 1500)), ...(Math.random() < 0.4 ? blink() : [])]); });
-    if (habit) every('trait', soon ? between(700, 1500) : habitual(), habitual, () => { busy = performance.now() + Math.max(...trait.map(({ at, ms }) => at + ms)) + 200; go(trait); });
-  };
-  const stop = (): void => {
-    for (const timer of timers.values()) clearTimeout(timer);
-    for (const move of running) move.cancel();
-    timers.clear();
-    running.clear();
-    busy = 0;
-  };
-  const seen = (): void => { stop(); start(false); };
   // The player may ask for less movement while they are in the middle of something. The name of the class is on the whole game.
-  const game = face.closest('main'), asked = new MutationObserver(() => { if (game?.classList.contains('calm') === true) seen(); });
+  const game = face.closest('main'), asked = new MutationObserver(() => { if (game?.classList.contains('calm') === true) rest(); });
   if (game !== null) asked.observe(game, { attributeFilter: ['class'] });
-  start(true);
-  document.addEventListener('visibilitychange', seen);
-  return () => { asked.disconnect(); document.removeEventListener('visibilitychange', seen); stop(); };
+  begin(between(8, 18));
+  cast.add(pose);
+  wind();
+  return () => { asked.disconnect(); cast.delete(pose); rest(); wind(); };
 }
