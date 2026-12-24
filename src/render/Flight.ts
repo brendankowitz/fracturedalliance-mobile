@@ -4,7 +4,9 @@ import { cellOf, ground } from '@game/board';
 import { inPicture } from '@game/raid';
 import { sizeOf, type Art } from './art';
 
-const GATES = [{ at: 7, x: -84 }, { at: 12.5, x: 92 }, { at: 18, x: 0 }] as const;
+const GATES = [{ at: 7, x: -56 }, { at: 12.5, x: 56 }, { at: 18, x: 0 }] as const;
+/** A beacon is a hoop lying flat, seen from above. The rock is about 100 to each side at its widest, so it fits with a little to spare. */
+const HOOP = { across: 140, deep: 44, lamps: 10 } as const, ROCK = 0.52, SPARE = 44;
 /** The mouths of the engines modelled into the rock, as tools/models/rock.py prints them. */
 const NOZZLES = [{ x: -119.8, y: 165.3, radius: 19 }, { x: 109.3, y: 159.1, radius: 19 }, { x: 0, y: 218.4, radius: 23.8 }] as const;
 export const FLIGHT_SECONDS = 22;
@@ -22,7 +24,8 @@ export class Flight {
   readonly #rock = new Container();
   readonly #burners: { readonly flame: Sprite; readonly glow: Sprite; readonly radius: number }[] = [];
   readonly #drift: Drift[] = [];
-  readonly #gates: Graphics[];
+  /** The far half of each hoop goes behind the rock and the near half in front, so the rock flies through it. */
+  readonly #gates: { readonly far: Graphics; readonly near: Graphics }[];
   #passed = 0;
   #age = 0;
   #x = 0;
@@ -40,7 +43,7 @@ export class Flight {
       sprite.rotation = n;
       this.#drift.push({ sprite, pace: 0.7 + ((n * 31) % 10) / 12 });
     }
-    this.#gates = GATES.map(() => new Graphics());
+    this.#gates = GATES.map(() => ({ far: new Graphics(), near: new Graphics() }));
     this.#rock.addChild(this.#still('home'));
     for (const nozzle of NOZZLES) {
       const flame = new Sprite(art.flame[0]), glow = new Sprite(art.glow);
@@ -52,8 +55,8 @@ export class Flight {
       this.#burners.push({ flame, glow, radius: nozzle.radius });
     }
     this.#rock.addChild(this.#still('command'));
-    this.#rock.scale.set(0.62);
-    this.#world.addChild(this.#streaks, ...this.#drift.map((d) => d.sprite), ...this.#gates, this.#rock);
+    this.#rock.scale.set(ROCK);
+    this.#world.addChild(this.#streaks, ...this.#drift.map((d) => d.sprite), ...this.#gates.map((g) => g.far), this.#rock, ...this.#gates.map((g) => g.near));
     this.#view.addChild(this.#sky, this.#world);
     app.stage.addChild(this.#view);
     this.resize();
@@ -101,23 +104,54 @@ export class Flight {
     }
     let passed = false, missed = false;
     GATES.forEach((gate, n) => {
-      const ring = this.#gates[n];
-      if (ring === undefined) return;
-      const y = (this.#age - gate.at) * SPEED, crossed = this.#age >= gate.at;
-      if (crossed && this.#passed === n) {
+      const hoop = this.#gates[n];
+      if (hoop === undefined) return;
+      const since = this.#age - gate.at, y = since * SPEED;
+      if (since >= 0 && this.#passed === n) {
         this.#passed = n + 1;
-        const through = Math.abs(gate.x - this.#x) < 62;
+        const off = gate.x - this.#x, through = Math.abs(off) < SPARE;
         if (through) { this.#lit += 1; passed = true; } else missed = true;
-        this.#hit[n] = through;
+        this.#hit[n] = through ? 0 : Math.sign(off);
       }
-      const color = !crossed ? 0xffb347 : this.#hit[n] === true ? 0x7ff0b4 : 0x8a90a0, beat = 1 + 0.04 * Math.sin(this.#age * 6);
-      ring.clear().ellipse(gate.x, y - 40, 92 * beat, 40 * beat).stroke({ color, width: 5, alpha: 0.95 }).ellipse(gate.x, y - 40, 104 * beat, 46 * beat).stroke({ color, width: 1.5, alpha: 0.5 });
-      ring.visible = y > -620 && y < 420;
+      this.#drawHoop(hoop.far, n, since, -1);
+      this.#drawHoop(hoop.near, n, since, 1);
+      hoop.far.visible = hoop.near.visible = y > -640 && y < 460;
     });
     return { lit: this.#lit, passed, missed, done: this.#age >= FLIGHT_SECONDS };
   }
   #lit = 0;
-  readonly #hit: (boolean | undefined)[] = [];
+  /** What became of each hoop once the rock reached it: 0 is flown through, -1 and 1 are knocked away to that side. */
+  readonly #hit: (number | undefined)[] = [];
+
+  /** Draws the far half (-1) or the near half (1) of a hoop, `since` seconds after the rock reached it. */
+  #drawHoop(half: Graphics, n: number, since: number, side: -1 | 1): void {
+    const { across, deep, lamps } = HOOP, hit = this.#hit[n], knocked = hit === undefined ? 0 : hit * since, color = hit === undefined ? 0xffb347 : hit === 0 ? 0x7ff0b4 : 0x8a90a0;
+    const flash = hit === 0 ? Math.max(0, 1 - since * 1.6) : 0, near = side === 1;
+    const arc = (grow: number, stroke: { color: number; width: number; alpha: number }): void => {
+      for (let k = 0; k <= 24; k += 1) {
+        const turn = Math.PI * k / 24 * side, x = Math.cos(turn) * across * grow, y = Math.sin(turn) * deep * grow;
+        if (k === 0) half.moveTo(x, y); else half.lineTo(x, y);
+      }
+      half.stroke({ ...stroke, cap: 'round', join: 'round' });
+    };
+    half.clear();
+    half.position.set((GATES[n]?.x ?? 0) + knocked * 190, since * SPEED);
+    half.rotation = knocked * 0.7;
+    half.alpha = Math.max(0, 1 - Math.abs(knocked) * 0.6);
+    // What is nearer is thicker and brighter.
+    arc(1, { color, width: near ? 18 : 12, alpha: 0.16 + flash * 0.4 });
+    arc(1, { color: 0x2a2f45, width: near ? 9 : 6, alpha: 1 });
+    arc(1, { color, width: near ? 4 : 2.5, alpha: near ? 1 : 0.75 });
+    if (flash > 0) arc(1 + (1 - flash) * 0.35, { color: 0xd8ffe9, width: 3, alpha: flash });
+    for (let k = 0; k < lamps / 2; k += 1) {
+      const turn = Math.PI * (k + 0.5) / (lamps / 2) * side, x = Math.cos(turn) * across, y = Math.sin(turn) * deep, size = near ? 5.5 : 3.5;
+      // Before the rock comes, the lamps blink one after another. Lit, they all stay on.
+      const on = hit === 0 || (hit === undefined && (Math.floor(this.#age * 6) + k) % 5 === 0);
+      half.circle(x, y, size + 2.5).fill(0x1a1e30);
+      if (on) half.circle(x, y, size * 2.6).fill({ color, alpha: 0.28 });
+      half.circle(x, y, size).fill(on ? 0xfffbe8 : color);
+    }
+  }
 
   destroy(): void { this.#app.stage.removeChild(this.#view); this.#view.destroy({ children: true }); }
 }
