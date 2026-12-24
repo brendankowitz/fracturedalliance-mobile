@@ -2,7 +2,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { CELLS, COMMAND_CELL, touches } from '@game/board';
-import { daily } from '@game/colony';
+import { canteenHere, daily, effectHere } from '@game/colony';
 import { DAY, ORE, TAB } from '@game/content';
 import { CONTRACTS, OPEN_BELT } from '@game/contracts';
 import { newGame } from '@game/newGame';
@@ -159,6 +159,24 @@ describe('the canteen', () => {
     expect(daily(state, anvil).canteen).toBe(6);
     anvil.buildings.push({ ...newBuilding(99, 'mine', canteen?.cell ?? 0, DAY), on: true });
     expect(daily(state, anvil).canteen).toBe(0);
+  });
+  it('says on its card what the spot brings, how long it takes to pay, and when that is too late', () => {
+    const card = (people: number, day: number, change: (state: GameState, cell: number) => void = () => undefined): string => {
+      const state = Object.assign(served(people), { tick: day * DAY }), [anvil] = state.rocks, { cell = 0 } = anvil.buildings.pop() ?? {};
+      change(state, cell);
+      return effectHere(state, anvil, 'canteen', cell);
+    };
+    expect(card(12, 30)).toBe('Brings 5 a day after upkeep. Pays for itself in 41 days.');
+    expect(card(8, 70)).toBe('Brings 2 a day after upkeep. Pays for itself in 101 days, after the contract ends.');
+    expect(card(4, 30)).toBe('Earns nothing until more people fill the habitats here.');
+    expect(card(12, 30, ({ rocks: [anvil] }, cell) => { anvil.buildings.push({ ...newBuilding(99, 'mine', cell, DAY), on: true }); })).toMatch(/^Touches no quiet habitat/);
+    // It is lost once the day after the last has begun: day 100 is still paid for.
+    expect(card(12, 58)).not.toContain('after the contract ends');
+    expect(card(12, 59)).toContain('after the contract ends');
+    // What it says is what the rules then pay.
+    const state = served(12), [anvil] = state.rocks, canteen = anvil.buildings.pop(), before = balanceOf(state), { brings } = canteenHere(state, anvil, canteen?.cell ?? 0);
+    if (canteen !== undefined) anvil.buildings.push(canteen);
+    expect(balanceOf(state) - before).toBe(brings);
   });
   it('can be built from the third contract on, and has a line in the sheet', () => {
     expect([CONTRACTS['1'], CONTRACTS['2'], CONTRACTS['3a'], CONTRACTS['3b'], CONTRACTS['5b'], OPEN_BELT].map(({ buildings }) => buildings.includes('canteen'))).toEqual([false, false, true, true, true, true]);

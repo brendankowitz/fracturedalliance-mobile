@@ -1,10 +1,10 @@
 /** One rock: what it has, needs and may build, and the days going by on it. */
 import type { Effect } from '../story/types';
 import { COMMAND_CELL, CRATERS, ENGINE_CELLS, dealSite, touches, type Point } from './board';
-import { BUILDINGS, CANTEEN, COMFORT, COMMAND, DAY, DRILL, HOUSING, ORES, REFINERY_REACH, RENT, TAB, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
+import { BUILD_TICKS, BUILDINGS, CANTEEN, COMFORT, COMMAND, DAY, DRILL, HOUSING, ORES, REFINERY_REACH, RENT, TAB, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
 import { isRich } from './finds';
 import { createRng } from './rng';
-import { at, colonyAt, contractOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
+import { at, colonyAt, contractOf, dayOf, deadlineOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
 import type { Command, GameEvent, System } from './systems';
 
 const NOISY: ReadonlySet<Kind> = new Set<Kind>(['mine', 'refinery']);
@@ -182,6 +182,15 @@ export function ruleOf({ rules }: GameState, kind: Kind): string {
   }
 }
 
+export interface Canteen { /** Credits a day, after its own upkeep. */ readonly brings: number; /** Until it has paid for itself, the day it takes to build included. */ readonly days: number; /** The contract is over before that. */ readonly late: boolean }
+/** What a canteen would come to on this spot, with the people and habitats there are now. */
+export function canteenHere(state: GameState, colony: Colony, cell: number): Canteen {
+  const left = ({ canteen, upkeep }: Daily): number => canteen - upkeep, built = { ...newBuilding(state.nextId, 'canteen', cell, BUILD_TICKS), on: true };
+  const brings = left(daily(state, { ...colony, buildings: [...colony.buildings, built] })) - left(daily(state, colony));
+  const days = brings > 0 ? BUILD_TICKS / DAY + Math.ceil(costToBuild(state, 'canteen') / brings) : Infinity;
+  return { brings, days, late: dayOf(state) + days > deadlineOf(state) };
+}
+
 /** What standing here would mean, for the ghost. */
 export function effectHere(state: GameState, colony: Colony, kind: Kind, cell: number): string {
   const near = (of: Kind): Building[] => colony.buildings.filter((b) => b.kind === of && touches(b.cell, cell));
@@ -195,8 +204,10 @@ export function effectHere(state: GameState, colony: Colony, kind: Kind, cell: n
     return `${mines === 0 ? 'Touches no mine' : `Doubles ${mines} ${mines === 1 ? 'mine' : 'mines'}`}${near('habitat').length > 0 ? ', disturbs housing' : ''}`;
   }
   if (kind === 'canteen') {
-    const fed = fedHabitats(state, colony), habitats = Math.min(CANTEEN.reach, near('habitat').filter((b) => !fed.has(b.id) && isQuiet(state, colony, b.cell)).length);
-    return habitats === 0 ? 'Touches no quiet habitat that needs one' : `Earns ${habitats * CANTEEN.spends} a day from ${habitats} quiet ${habitats === 1 ? 'habitat' : 'habitats'}`;
+    const fed = fedHabitats(state, colony), { brings, days, late } = canteenHere(state, colony, cell);
+    if (!near('habitat').some((b) => !fed.has(b.id) && isQuiet(state, colony, b.cell))) return 'Touches no quiet habitat that needs one. It would earn nothing here.';
+    if (brings <= 0) return 'Earns nothing until more people fill the habitats here.';
+    return `Brings ${brings} a day after upkeep. Pays for itself in ${days} days${late ? ', after the contract ends' : ''}.`;
   }
   if (kind === 'mine') return near('habitat').length > 0 ? 'Disturbs the housing beside it' : ruleOf(state, 'mine');
   if (kind === 'shield') {
