@@ -18,7 +18,7 @@ const ALL = Object.keys(ENDINGS) as EndingId[];
 function looks(state: GameState, how: EndingId): { readonly line: string; readonly good: boolean } {
   const engines = enginesOn(state), turrets = state.rocks[0].buildings.filter(({ kind, on }) => kind === 'turret' && on).length, guns = `We have ${turrets === 0 ? 'no turrets' : turrets === 1 ? '1 turret' : `${turrets} turrets`}.`;
   switch (how) {
-    case 'ram': return { line: engines === 0 ? 'One flight. No engine runs, but from here we fall in by ourselves.' : 'One flight. Any engine that runs will do.', good: true };
+    case 'ram': return { line: engines === 0 ? 'One flight. No engine runs, but from here we fall in by ourselves.' : 'One flight. An engine gets us there sooner, but from here we would fall in without one.', good: true };
     case 'tell': return { line: `4 raids in ${BROADCAST_DAYS} days, the last of 4 ships. ${guns}`, good: turrets >= 3 };
     case 'sell': return { line: engines === 0 ? 'We have to fly there, and no engine runs.' : `A flight across the map, and 2 ships after us every 5 days. ${guns}`, good: engines > 0 && turrets >= 2 };
   }

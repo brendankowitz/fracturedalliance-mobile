@@ -71,10 +71,10 @@ export function NameScreen({ game }: { readonly game: Game }): ReactElement {
 export function FinaleScreen({ game }: { readonly game: Game }): ReactElement | null {
   const { ending, endings, truth } = game.profile, [closed, close] = useState(false), [name, setName] = useState(rockName.is);
   if (ending === null) return null;
-  const { after, lastCall, last, next, name: title } = ENDINGS[ending], known = TRUTHS.find(({ id }) => id === truth), go = (): void => { game.callRock(ending === 'ram' ? name : rockName.is); game.offerCharter(); };
+  const { after, won = CONTRACT_STORY['7'].won, lastCall, last, next, name: title } = ENDINGS[ending], known = TRUTHS.find(({ id }) => id === truth), go = (): void => { game.callRock(ending === 'ram' ? name : rockName.is); game.offerCharter(); };
   return (
     <Deck game={game} label={title}>
-      {!closed ? <div className="finale"><Pages pages={talks([...after, CONTRACT_STORY['7'].won, lastCall])} then={{ name: 'Put out the light', go: () => { close(true); } }} /></div> : (
+      {!closed ? <div className="finale"><Pages pages={talks([...after, won, lastCall])} then={{ name: 'Put out the light', go: () => { close(true); } }} /></div> : (
         <div className="finale" data-testid="the-end">
           <div className="led center last"><h2>{last}</h2><p>{known?.claim}</p><p className="green">{endings.length} of {TRUTHS.length * Object.keys(ENDINGS).length} endings seen</p></div>
           {ending === 'ram' ? <label className="led naming"><span>Helion has found you another rock. What is it called?</span><input value={name} maxLength={LONGEST} placeholder={ANVIL} autoComplete="off" spellCheck={false} onChange={(event) => { setName(event.target.value); }} /></label> : <p className="aside">The belt will remember. {called(next.note)}</p>}

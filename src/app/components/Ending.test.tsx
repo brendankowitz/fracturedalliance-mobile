@@ -1,0 +1,36 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
+import { newGame } from '@game/newGame';
+import { newProfile } from '@progress/profile';
+import type { EndingId } from '../../story/endings';
+import { Game } from '../Game';
+import { Session } from '../Session';
+import { DoorSheet } from './Door';
+import { FinaleScreen } from './Ending';
+
+vi.stubGlobal('matchMedia', () => new EventTarget());
+vi.stubGlobal('ResizeObserver', class { observe = vi.fn(); disconnect = vi.fn(); });
+
+it.each([[0, 'No engine runs, but from here we fall in by ourselves.'], [1, 'An engine gets us there sooner, but from here we would fall in without one.']])('says that the courthouse can be rammed with %i engines', (engines, said) => {
+  const state = newGame('7', 3), session = new Session(state, [], false), [anvil] = state.rocks;
+  anvil.buildings = [...anvil.buildings.filter(({ kind }) => kind !== 'engine'), ...anvil.buildings.slice(0, engines).map((building) => ({ ...building, kind: 'engine' as const, on: true }))];
+  state.court.phase = 'door';
+  session.read();
+  render(<DoorSheet session={session} />);
+  expect(screen.getByTestId('way-ram').textContent).toContain(said);
+});
+
+/** All that is said before the light goes out. */
+function heard(ending: EndingId): string {
+  const game = new Game({ read: () => JSON.stringify({ ...newProfile(3), ending }), write: () => undefined }), { container, unmount } = render(<FinaleScreen game={game} />);
+  let all = '';
+  while (screen.queryByTestId('the-end') === null) { all += container.textContent; fireEvent.click(screen.getByTestId('next')); }
+  unmount();
+  return all;
+}
+it('closes each ending with what the crew feels after that one', () => {
+  expect(heard('tell')).toContain('making pancakes');
+  expect(heard('ram')).toContain('the good saucepan');
+  expect(heard('sell')).toContain('now that we can have anything');
+  for (const ending of ['ram', 'sell'] as const) expect(heard(ending)).not.toContain('pancakes');
+});

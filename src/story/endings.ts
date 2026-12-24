@@ -10,6 +10,8 @@ export interface Ending {
   readonly before: readonly Talk[];
   readonly during: readonly Talk[];
   readonly after: readonly Talk[];
+  /** What closes the contract, where the words that Tribunal has for that would not be true. */
+  readonly won?: Talk;
   readonly lastCall: Talk;
   /** The very last words, under the last picture. */
   readonly last: string;
@@ -43,6 +45,7 @@ export const ENDINGS: Readonly<Record<EndingId, Ending>> = {
       { who: 'elder', lines: ['It is quiet now. It is a different quiet. We think we can sleep in this one.'] },
       { who: 'vex', lines: ['For thirty-one years I had one thing to guard. I went to work this morning. I stood where the door was.'] },
     ],
+    won: { who: 'crew', lines: ['That is that, then. The rock, the court, the good saucepan.', 'Nobody has unpacked. We keep saying "back home", and then we stop.'] },
     lastCall: { who: 'marlow', lines: ['You did what I asked. You are the only one who ever has.', 'I had thought I would feel lighter. Well. Lovely flying, captain. I mean that one.'] },
     last: 'The kettle was still on.',
     next: {
@@ -102,6 +105,7 @@ export const ENDINGS: Readonly<Record<EndingId, Ending>> = {
       { who: 'crew', lines: ['We got our share. It is more than any of us has ever had.', 'Nobody has gone to the bar. We are all just sort of sitting here with it.'] },
       { who: 'elder', lines: ['We are not angry. We have taken your chair in.'] },
     ],
+    won: { who: 'crew', lines: ['That is that, then. It is paid, and it is gone.', 'The cook asked what we would like, now that we can have anything. Nobody could think of a thing.'] },
     lastCall: { who: 'marlow', lines: ['There. All gone, and nobody will ever ask. You will get a very comfortable chair.', 'It goes up and down, captain. You would be amazed how long one can do that for.'] },
     last: 'It is ringing again. Nobody answers.',
     next: {
