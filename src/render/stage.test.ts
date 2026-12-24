@@ -64,6 +64,9 @@ it('holds the sheets of one act of the show, one at a time, and none of them onc
   late.clear();
   stage.hold(['raider', 'contempt']);
   expect(stage.hold(['raider', 'contempt'])).toBe(true);
+  stage.hold([]);
+  expect(held()).toEqual([]);
+  stage.hold(['raider']);
   needed.list = [];
   stage.warm({} as GameState);
   expect(held()).toEqual([]);

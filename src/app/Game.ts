@@ -204,6 +204,7 @@ export class Game {
   #fly(): void {
     this.#demo = null;
     this.voyage = new Voyage(this.profile);
+    this.#stage?.hold([]);
     this.#stage?.showFlight(this.voyage.way);
     this.#go('flight');
   }
