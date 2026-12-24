@@ -18,6 +18,7 @@ import { contract5a } from './contract-5a';
 import { contract5b } from './contract-5b';
 import { contract6 } from './contract-6';
 import { contract7 } from './contract-7';
+import { crisisCall } from './crisis';
 import { findCall } from './finds';
 import { isSilent } from './people';
 import { quickCall } from './quick';
@@ -54,14 +55,14 @@ function storyCall(state: GameState, heard: readonly string[], charter: Charter)
   const due = [...opening, ...mid].find(({ id, who }) => !heard.includes(id) && !isSilent(state, who) && when[id]?.(state, charter) === true), call = due === undefined ? clueCall(state, heard, charter) : toCall(state, due, { deeds });
   if (call === null) return null;
   const sky = due === opening[0] && state.condition !== null ? CONDITIONS[state.condition] : null;
-  return helloFrom(call.who, state, heard) ?? (sky === null ? call : { ...call, sky: `${sky.name}: ${sky.line}` });
+  return helloFrom(call.who, state, heard) ?? (sky === null ? call : { ...call, plain: `${sky.name}: ${sky.line}` });
 }
 /**
  * What rings by itself. Finds come last, and so must leave the state as they are answered. In a contract, calls from
  * rivals do not ring: they wait under Comms.
  */
 export const nextCall = (state: GameState, heard: readonly string[], charter: Charter): Call | null =>
-  (state.mode === 'quick' ? quickCall(state) : storyCall(state, heard, charter)) ?? findCall(state, charter.truth ?? 'clerk');
+  (state.mode === 'quick' ? crisisCall(state) ?? quickCall(state) : storyCall(state, heard, charter)) ?? findCall(state, charter.truth ?? 'clerk');
 
 /** What somebody has to say about how a contract ended. */
 export function lastWord(contract: ContractId, how: 'won' | 'late' | 'command'): Talk {

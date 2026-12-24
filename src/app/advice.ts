@@ -5,6 +5,7 @@ import { nextRaid, warning } from '@game/raid';
 import { STANDARD } from '@game/rules';
 import { contractOf, underAttack, type Colony, type GameState } from '@game/state';
 import { TELLS } from './tells';
+import { crisisWatch } from './tells/crisis';
 import { days } from './tells/words';
 
 export interface RaidWatch { readonly text: string; readonly near: boolean }
@@ -25,7 +26,9 @@ function nextThreat(state: GameState): { readonly what: string; readonly left: n
 /** What the header says of raids, all through a contract that has any. Nothing else may take its place. */
 export function raidWatch(state: GameState): RaidWatch | null {
   const { raids } = contractOf(state), { sent } = state.raid, here = state.rocks.some((colony) => colony.owner === 'us' && underAttack(colony));
-  if (here) return { text: state.rocks.some(({ ships }) => ships.some(({ hull }) => hull === 'contempt')) ? 'Gunship here' : 'Raiders here', near: true };
+  if (here && state.crisis.closer === null) return { text: state.rocks.some(({ ships }) => ships.some(({ hull }) => hull === 'contempt')) ? 'Gunship here' : 'Raiders here', near: true };
+  const crisis = crisisWatch(state);
+  if (crisis !== null) return crisis;
   const threat = nextThreat(state);
   if (threat !== null) return { text: `${threat.what} ${threat.left <= 0 ? 'here' : `in ${days(threat.left)}`}`, near: threat.near };
   const raid = nextRaid(state), planned = raids[sent];

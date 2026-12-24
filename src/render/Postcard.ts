@@ -14,7 +14,9 @@ const PATIENCE = 15_000;
 
 export interface Caption { readonly captain: FigureId; readonly shape: string;
   /** The day it was the belt of, if it was one. */
-  readonly day: number | null }
+  readonly day: number | null;
+  /** What it held out against, if anything came and it did. */
+  readonly held: string | null }
 
 function load(url: string): Promise<HTMLImageElement> {
   const image = new Image();
@@ -22,7 +24,7 @@ function load(url: string): Promise<HTMLImageElement> {
   return image.decode().then(() => image);
 }
 
-export async function postcard(state: GameState, { captain, shape, day }: Caption): Promise<File> {
+export async function postcard(state: GameState, { captain, shape, day, held }: Caption): Promise<File> {
   const [anvil] = state.rocks, standing = [...anvil.buildings].filter(finished), canvas = document.createElement('canvas'), pen = canvas.getContext('2d');
   if (pen === null) throw new Error('This browser cannot draw');
   const seams = anvil.site.seams.flatMap((seam, cell) => (seam === null ? [] : [{ cell, name: seamArt(seam), worked: standing.some((b) => b.cell === cell) }]));
@@ -78,6 +80,7 @@ export async function postcard(state: GameState, { captain, shape, day }: Captio
   write(filled === 1 ? 'hauler' : 'haulers', after, HEIGHT - 268, 56, '#f4ead2');
   write('filled', after, HEIGHT - 204, 56, '#f4ead2');
   write(shape, 64, HEIGHT - 120, 38, '#9db4ff');
+  if (held !== null) write(held, 64, HEIGHT - 400, 38, '#7ff0b4');
   if (code !== null) write(code, 64, HEIGHT - 58, 56, '#7ff0b4');
   if (day !== null) write(`Belt of the day, ${dateOf(day)}`, 64, HEIGHT - 20, 26, '#dcd8cc');
 

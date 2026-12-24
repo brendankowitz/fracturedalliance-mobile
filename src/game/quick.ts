@@ -11,6 +11,7 @@ import { PEOPLE } from '../story/people';
 import { count, flag, list, one, orNull, shape, text, type Check } from './check';
 import { oreUnder } from './colony';
 import { DAY, DRILL, KINDS, ODO, ORES, type Kind, type Ore } from './content';
+import { isTruce } from './crisis';
 import { isQuick, seen } from './finds';
 import { newShip } from './hulls';
 import { planRaid, type Raider } from './raid';
@@ -66,13 +67,12 @@ export type QuickEvent =
   | { readonly type: 'haulerFull' | 'haulerShort'; readonly hauler: number }
   | { readonly type: 'giftsOffered' | 'giftTaken' }
   | { readonly type: 'drilled'; readonly rock: number; readonly cell: number }
-  /** The tenth hauler has gone. Whatever threatens everyone may come now: see crisis.ts. */
+  /** The hauler has gone after which the asks climb faster. Whatever threatens everyone is on its way now: see crisis.ts. */
   | { readonly type: 'crisisDue' };
 
 export const MISSES = 3;
 /** Helion's thanks for a full hold, on top of what the crates bring. */
 export const FULL_PAY = 180;
-const CRISIS_AFTER = 10;
 const GIFT_PEOPLE = 5, GIFT_DRILLS = 2;
 /** After this many haulers the asks climb faster, and the gifts are bigger. The long drift gets there sooner, because its haulers are slower. */
 const lateAfter = (lies: ShapeId): number => (lies === 'drift' ? 5 : 7);
@@ -213,15 +213,15 @@ const CALL_AFTER = 1.5 * DAY, RAID_AFTER = 3.5 * DAY, FIND_AFTER_VEX = 2.5 * DAY
 
 /** The visit after a hauler has gone: Vex, a find or both, so that with the gifts there is something to decide every time. */
 function visit(state: GameState, gone: number): void {
-  const { quick, finds } = state, vex = gone % 3 === 1;
+  const { quick, finds } = state, truce = isTruce(state), theirs = gone % 3 === 1, vex = theirs && !truce;
   if (vex) {
     const { demands } = PEOPLE.kryll;
     quick.call = demands[Math.min(quick.demands, demands.length - 1)]?.id ?? null;
     quick.demands += 1;
   }
   // Nobody may be able to pay Vex. When there is no gift either, something is found as well.
-  if (gone % 3 === 2 || (gone % 2 === 1 && gone > 1)) {
-    const fresh = STARTS.filter(({ id }) => !seen(state, id)), find = fresh[throwsFor(state.seed, gone, 5)(fresh.length)];
+  if (gone % 3 === 2 || (theirs && truce) || (gone % 2 === 1 && gone > 1)) {
+    const fresh = STARTS.filter(({ id, choices }) => !seen(state, id) && !(truce && choices.some(({ effects }) => effects.some((effect) => 'raid' in effect)))), find = fresh[throwsFor(state.seed, gone, 5)(fresh.length)];
     if (find !== undefined) finds.coming.push({ id: find.id, rock: 0, due: state.tick + (vex ? FIND_AFTER_VEX : 0) });
   }
 }
@@ -254,10 +254,10 @@ function step(state: GameState, events: GameEvent[]): void {
       events.push({ type: 'haulerShort', hauler: gone });
       if (quick.missed >= MISSES) { state.result = 'lost'; events.push({ type: 'lost' }); return; }
     }
-    const raid = raidAfter(state, gone);
+    const crisis = gone === lateAfter(quick.shape), raid = crisis || isTruce(state) ? null : raidAfter(state, gone);
     if (raid !== null) planRaid(state, { ...raid, rock: 0, volleys: 2 + Math.floor(gone / 5), due: state.tick + RAID_AFTER }, events);
     if (gone % 2 === 0) { quick.gifts = giftsAfter(state, gone); events.push({ type: 'giftsOffered' }); }
-    if (gone === CRISIS_AFTER) events.push({ type: 'crisisDue' });
+    if (crisis) events.push({ type: 'crisisDue' });
   }
   if (quick.hauler > 1 && clock.sinceLeft === CALL_AFTER) visit(state, quick.hauler - 1);
 }

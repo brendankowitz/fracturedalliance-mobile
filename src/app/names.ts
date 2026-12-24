@@ -7,6 +7,7 @@ import type { BlueprintId, ConditionId } from '@game/rules';
 import type { ShapeId } from '@game/shapes';
 import type { GameState } from '@game/state';
 import type { CaptainId } from '../story/captains';
+import { CRISES, type CrisisId } from '../story/crises';
 
 export interface Card {
   readonly name: string;
@@ -85,3 +86,5 @@ export const HARMLESS = 'Their flaw does not matter here.';
 export const FLAWS_HERE: Readonly<Partial<Record<CaptainId, string>>> = {
   smuggler: 'Known to everyone, so robbers bring more ships.', botanist: HARMLESS,
 };
+/** On the score of a round, when what came for everyone was held off. */
+export const stoodUpTo = (crisis: CrisisId): string => `Held out against ${CRISES[crisis].name.toLowerCase()}`;

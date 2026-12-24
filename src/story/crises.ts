@@ -12,6 +12,7 @@ export interface Crisis {
   /** One from each rival, offering a truce for as long as it lasts. */
   readonly truce: readonly Talk[];
   readonly middle: readonly Talk[];
+  /** The round goes on after either. */
   readonly end: { readonly held: readonly Talk[]; readonly lost: readonly Talk[] };
 }
 
@@ -42,7 +43,7 @@ export const CRISES: Readonly<Record<CrisisId, Crisis>> = {
         { who: 'elder', lines: ['They left one street finished. The lamps work. Come and walk down it.'] },
       ],
       lost: [
-        { who: 'crew', lines: ['Well. We are part of a planet again. It is very neat.', 'Everybody got off in time. It waved us goodbye, with our own mine.'] },
+        { who: 'crew', lines: ['They have gone, and we are extremely tidy. Half of what we own is in one box, in order of size.', 'The hauler could not find the door. We have put the mess back, so it knows it is us.'] },
       ],
     },
   },
@@ -72,7 +73,7 @@ export const CRISES: Readonly<Record<CrisisId, Crisis>> = {
         { who: 'vex', lines: ['The belt has complied. I shall not press charges. The truce may stay a while. I had got used to the quiet.'] },
       ],
       lost: [
-        { who: 'crew', lines: ['Everybody is off. We watched it go from the hauler. It was a good rock.', 'It went in with its lights on.'] },
+        { who: 'crew', lines: ['We slid a long way down before it stopped. The hauler flew past, looking for us. We waved.', 'The floor is a wall now. We have moved the pictures.'] },
       ],
     },
   },
@@ -93,7 +94,7 @@ export const CRISES: Readonly<Record<CrisisId, Crisis>> = {
       { who: 'elder', lines: ['We have been moved once. We will not be moved again. Stand here, beside us.'] },
     ],
     middle: [
-      { who: 'marlow', lines: ['They have asked me to talk you into leaving. Do leave, captain. There, job done.', 'I am off duty now. Their left side is weaker.'] },
+      { who: 'marlow', lines: ['They have asked me to talk you into leaving. Do leave, captain. There, job done.', 'I am off duty now. Shoot the big one.'] },
       { who: 'helion', lines: ['Your call is important to us. You are currently being shot at in the order in which you called.'] },
     ],
     end: {
@@ -102,8 +103,8 @@ export const CRISES: Readonly<Record<CrisisId, Crisis>> = {
         { who: 'marlow', lines: ['They have gone, captain. They have left me the paperwork.', 'I find I have put it in the furnace. It is rather fun, is it not?'] },
       ],
       lost: [
-        { who: 'helion', lines: ['The belt is now closed. Thank you for your patience.'] },
-        { who: 'crew', lines: ['Everyone is aboard somebody\'s ship. Vex\'s, mostly. We have been given numbered blankets.'] },
+        { who: 'helion', lines: ['The belt is now closed. The closing team has gone to lunch. Thank you for your patience.'] },
+        { who: 'crew', lines: ['They tied a ribbon across the landing pad, sent the hauler away and went home.', 'We have cut the ribbon. We are open. The cook made a small speech.'] },
       ],
     },
   },
