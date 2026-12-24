@@ -258,3 +258,18 @@ for (const trouble of ['Raiders are after it', 'is full', 'Carrying'] as const) 
   await expect(page.getByTestId('card')).toContainText('Water');
   await fits();
 });
+
+test('a rock can be picked with keys alone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const state = newGame('3a', 6);
+  await openMap(page, state);
+  const list = page.getByRole('navigation', { name: 'Rocks' }), dark = list.getByRole('button', { name: /^Dark rock/ }).first();
+  await expect(list).toHaveCSS('opacity', '0');
+  await dark.focus();
+  await expect(list).toHaveCSS('opacity', '1');
+  if (process.env['LOOK'] !== undefined) await page.screenshot({ path: process.env['LOOK'] });
+  const above = await list.boundingBox(), top = await page.locator('.top').boundingBox();
+  expect(above?.y ?? 0).toBeGreaterThan((top?.y ?? 0) + (top?.height ?? 999));
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('send')).toContainText('Send Late Fee');
+});

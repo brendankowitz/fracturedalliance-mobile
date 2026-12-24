@@ -84,11 +84,14 @@ function load(state: GameState, from: Colony): Record<Ore, number> {
 }
 const total = (hold: Readonly<Record<Ore, number>>): number => ORES.reduce((sum, ore) => sum + hold[ore], 0);
 
-/** What is left of a load after a mine, and how many crates that cost. */
+/** What is left of a load after a mine, and how many crates that cost: half of them all, taken evenly. A tank only leaks: see `dock`. */
 export function halve(load: FreighterLoad): [FreighterLoad, number] {
-  const crates = { ...load.crates };
-  for (const ore of ORES) crates[ore] = Math.ceil(crates[ore] / 2);
-  return [{ ...load, crates, struck: true }, total(load.crates) - total(crates)];
+  const crates = { ...load.crates }, lost = Math.floor(total(crates) / 2);
+  let left = lost;
+  for (const ore of ORES) { const gone = Math.min(left, Math.floor(crates[ore] / 2)); crates[ore] -= gone; left -= gone; }
+  // The odd crates of each ore, until it is half.
+  for (const ore of ORES) { const gone = Math.min(left, crates[ore], 1); crates[ore] -= gone; left -= gone; }
+  return [{ ...load, crates, struck: true }, lost];
 }
 
 /** Why a freighter at home is not leaving, in words for the player. Null when it is about to. */
@@ -119,7 +122,8 @@ function setOut(state: GameState, mine: Route, events: GameEvent[]): void {
 /** Puts as many crates in a store as there is room for, and returns the rest. */
 function unload(colony: Colony, hold: Readonly<Record<Ore, number>>): Record<Ore, number> {
   const rest = each(() => 0);
-  let room = storeSize(colony) - stored(colony);
+  // A scrapped vault can leave more in store than there is room for.
+  let room = Math.max(0, storeSize(colony) - stored(colony));
   for (const ore of ORES) {
     const in_ = Math.min(room, hold[ore]);
     colony.stores[ore] += in_;
@@ -141,7 +145,7 @@ function dock(state: GameState, { from, to, load: hold }: Extract<Journey, { kin
     return;
   }
   if (hold.tank !== null) {
-    there.tanks[hold.tank] = Math.max(state.tick, there.tanks[hold.tank]) + TANK.days * DAY;
+    there.tanks[hold.tank] = Math.max(state.tick, there.tanks[hold.tank]) + (TANK.days * DAY) / (hold.struck ? 2 : 1);
     if (mine !== undefined) events.push({ type: 'delivered', route: mine.id });
   }
   if (mine === undefined) return;
@@ -156,7 +160,10 @@ function empty(state: GameState, mine: Route, events: GameEvent[]): void {
   const left = unload(there, before);
   if (total(left) < total(before)) events.push({ type: 'delivered', route: mine.id });
   if (total(left) > 0) mine.aboard = { rock, crates: left };
-  else if (!mine.sold) sendOff(state, { kind: 'freighter', side: 'us', from: mine.to, to: mine.from, due: state.tick + ticksTo(state, mine.to, mine.from, FREIGHTER.speed), load: { route: mine.id, ...NOTHING } }, events);
+  else if (!mine.sold) {
+    payToll(state, 'us', mine.to, mine.from, events);
+    sendOff(state, { kind: 'freighter', side: 'us', from: mine.to, to: mine.from, due: state.tick + ticksTo(state, mine.to, mine.from, FREIGHTER.speed), load: { route: mine.id, ...NOTHING } }, events);
+  }
 }
 
 /** Hired raiders. Nobody knows who hires them, but they leave Odo's friends alone. */

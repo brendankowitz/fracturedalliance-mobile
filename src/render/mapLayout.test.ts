@@ -61,3 +61,9 @@ it('puts no warning where the card lies while a rock is in hand', () => {
   const [place] = layWords([{ near, clear: 36, width: 118, height: 19, first: 'above' }], [], room);
   expect((place?.y ?? 999) + 9.5).toBeLessThanOrEqual(HIGH - BOTTOM - 135);
 });
+
+it('never folds the map to nothing on a very short screen', () => {
+  const box = boxOver(boxFor(360, 520, TOP, BOTTOM), [{ x: 50, y: 118 }, { x: 50, y: 40 }]);
+  expect(onMap(box, { x: 50, y: 118 }).y - onMap(box, { x: 50, y: 40 }).y).toBeGreaterThan(50);
+  expect(onMap(box, { x: 50, y: 40 }).y).toBeGreaterThan(TOP);
+});

@@ -192,12 +192,13 @@ describe('what one contract leaves for the next', () => {
     expect(site.seams[9]).toBeNull();
     expect(newCharter(profile, 1)).toMatchObject({ trust: null, craters: [], flagship: { hull: 'scout' }, unlocks: ['archive'] });
   });
-  it('is only what was unlocked when the contract is lost', () => {
+  it('is only what was unlocked and learned when the contract is lost', () => {
     const run = deal(newProfile(3));
     Object.assign(run, { result: 'lost' });
     run.relations.trust.kryll = 4;
     run.finds.unlocks.push('archive');
-    expect(settle(newProfile(3), run)).toMatchObject({ trust: null, unlocks: ['archive'], licences: 2 });
+    run.finds.hints = 2;
+    expect(settle(newProfile(3), run)).toMatchObject({ trust: null, unlocks: ['archive'], hints: 2, licences: 2 });
   });
   it('changes nothing about the second contract after an ordinary first one', () => {
     const profile = won(() => undefined), dealt = deal(profile);
