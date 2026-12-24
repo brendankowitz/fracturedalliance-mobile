@@ -278,7 +278,7 @@ export class BeltMap implements Scene<MapLook> {
   #move(state: GameState, { rock, from, pull, spot }: MapLook, dt: number): void {
     // Under a finger that is pulling the map keeps still, or what it aims at would slide away. Near the top edge it comes down, to show the rest.
     this.#reaching = pull !== null && (this.#reaching || pull.finger.y < this.#edges.top + 34);
-    const goal = pull !== null && !this.#reaching ? this.#box : boxOver(this.#full, rock === null && spot === null ? [] : [...state.belt.map.filter(({ id }) => id === rock || id === from), ...(spot === null || spot.beside !== null ? [] : [spot])], spot === null ? undefined : TALL_CARD), ease = this.#still ? 1 : 1 - Math.exp(-dt * 9), { top, height: high } = this.#box;
+    const going = flightGoal(state), goal = pull !== null && !this.#reaching ? this.#box : boxOver(this.#full, rock === null && spot === null ? [] : [...state.belt.map.filter(({ id }) => id === rock || id === from), ...(spot !== null && spot.beside === null ? [spot] : []), ...(rock === 0 && going !== null ? [going] : [])], spot === null ? undefined : TALL_CARD), ease = this.#still ? 1 : 1 - Math.exp(-dt * 9), { top, height: high } = this.#box;
     this.#box = Math.abs(goal.top - top) + Math.abs(goal.height - high) < 0.3 ? goal : { ...goal, top: mix(top, goal.top, ease), height: mix(high, goal.height, ease) };
     if (this.#box !== goal) this.#laneWait = 0;
     const lifted = this.#box.top - this.#full.top, drift = this.#still ? 0 : this.#time, { width, height } = this.#app.screen;

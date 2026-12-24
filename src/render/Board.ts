@@ -368,7 +368,7 @@ export class Board implements Scene<Look> {
       // An engine that burns glows from inside, and steams. One that waits only has its lamp.
       if (b.kind === 'engine' && b.on && !b.hurt && state.burn.flight !== null) {
         const p = this.#top(b.cell);
-        if (Math.random() < dt * 9) this.#effects.flash(p.x, p.y - 8, 62, 0xff8a30, 0.4);
+        if (Math.random() < dt * 7) this.#effects.flash(p.x, p.y - 10, 44, 0xff9a40, 0.3);
         if (!this.#still && Math.random() < dt * 2.2) this.#effects.puff(p.x + 4, p.y - 20, 22, 1.7);
       }
       if (b.kind === 'shield' && b.on && b.restUntil <= state.tick && Math.random() < dt * 1.6) { const p = this.#top(b.cell); this.#effects.flash(p.x, p.y - 14, 34, 0x59d8ff, 0.5); }
