@@ -40,6 +40,10 @@ export const LENT = {
 /** The one we said no to, who will not forget it. */
 export const refusedBy = ({ sides: { ally } }: GameState): Party | null => (ally === null || ally === 'nobody' ? null : OTHER[ally]);
 
+/** Whether a rock belongs to whoever we stand with. Nothing of ours is fired at them, and nothing is flown into them. */
+export const onOurSide = ({ sides: { ally }, rocks }: GameState, rock: number): boolean => ally !== null && rocks.some((colony) => colony.rock === rock && colony.owner === ally);
+export const OUR_SIDE = 'They are on our side';
+
 /** Whose command wins the war for us: the one we refused, or either while we stand in the middle. */
 export const losers = (state: GameState): readonly Party[] => { const against = refusedBy(state); return against === null ? ['hollum', 'grund'] : [against]; };
 

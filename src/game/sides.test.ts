@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { siloRoom } from './barrage';
+import { grounded, siloRoom } from './barrage';
 import { CELLS } from './board';
 import { fits, lacking } from './colony';
 import { BUILD_TICKS, DAY } from './content';
+import { stuck } from './fleet';
 import { newGame } from './newGame';
+import { runLacks } from './ram';
 import { atPeace, homeOf, raidsBy } from './relations';
 import { strike } from './raid';
 import { PLAIN } from './rules';
@@ -84,6 +86,12 @@ describe('The war around us', () => {
     const won = (ally: Party | 'nobody', broken: Party): boolean => { const state = war(ally); state.relations.broken.push(broken); step(state); return state.result === 'won'; };
     expect([won('grund', 'hollum'), won('hollum', 'grund'), won('nobody', 'hollum'), won('nobody', 'grund')]).toEqual([true, true, true, true]);
     expect([won('grund', 'grund'), won('hollum', 'hollum')]).toEqual([false, false]);
+  });
+  it('lets nothing of ours at the one we stand with', () => {
+    const state = war('grund', 'missiles'), ally = homeOf(state, 'grund')?.rock ?? 0, foe = homeOf(state, 'hollum')?.rock ?? 0;
+    pass(state, 3);
+    for (const why of [stuck(state, 0, ally), grounded(state, ally), runLacks(state, ally)]) expect(why).toBe('They are on our side');
+    for (const why of [stuck(state, 0, foe), grounded(state, foe), runLacks(state, foe)]) expect(why).not.toBe('They are on our side');
   });
   it('puts walls round each command, which every hit has to go through first', () => {
     const state = war('grund'), home = homeOf(state, 'hollum'), cell = home?.buildings.find(({ kind }) => kind === 'command')?.cell ?? 0, left = state.sides.walls.hollum;

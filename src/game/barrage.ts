@@ -8,6 +8,7 @@ import { sendOff } from './journeys';
 import { inPicture, pickTarget, strike, warning } from './raid';
 import { provoke } from './relations';
 import { arm } from './rival';
+import { onOurSide, OUR_SIDE } from './sides';
 import { at, colonyAt, contractOf, finished, newBuilding, type Colony, type GameState, type Missile, type Side } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { chance } from './war';
@@ -197,6 +198,7 @@ function launchSalvo(state: GameState, side: Side, from: number, to: number, sho
 export function grounded(state: GameState, rock: number): string | null {
   const target = colonyAt(state, rock);
   if (target === undefined || target.owner === 'us' || inPieces(state, rock)) return 'Nothing to fire at';
+  if (onOurSide(state, rock)) return OUR_SIDE;
   if (!state.rocks.some((colony) => colony.owner === 'us' && silos(colony) > 0)) return 'Needs a working silo';
   if (loadedNow(state) === 0) return 'The silos are empty';
   return greatShield(state, rock) === Infinity ? 'Nothing gets in until they fire' : null;

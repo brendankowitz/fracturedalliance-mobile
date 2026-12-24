@@ -14,6 +14,7 @@ import { burnsADay, lieBeside, skyOver } from './move';
 import { BARREL, TURRET, inPicture, strike } from './raid';
 import { changeTrust, isBlamed, MOST_TRUST, provoke, RIVALS, silence } from './relations';
 import { createRng } from './rng';
+import { onOurSide, OUR_SIDE } from './sides';
 import { colonyAt, type Building, type Colony, type GameState, type Rival, type Side } from './state';
 import type { GameEvent } from './systems';
 import { hauler } from './trade';
@@ -158,6 +159,7 @@ export const RUN_UP = 24;
 export function runLacks(state: GameState, target: number): string | null {
   const need = burnsADay(state), left = hauler(state), [anvil] = state.rocks, there = colonyAt(state, target), ours = ({ side }: { readonly side: Side }): boolean => side === 'us';
   if (there === undefined || inPieces(state, target)) return 'Nobody lives there';
+  if (onOurSide(state, target)) return OUR_SIDE;
   // What flies over either rock would hang in the air for the whole run, and come down on whatever is left.
   return enginesOf(anvil).length === 0 ? 'Needs a working engine' : state.burn.flight !== null ? 'We are under way' : skyOver(anvil) !== null ? skyOver(anvil)
     : there.ships.some(ours) ? 'Not while our own ships are over them' : there.missiles.some(ours) ? 'Not while our own missiles come down there'

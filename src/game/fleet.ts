@@ -8,6 +8,7 @@ import { sendOff } from './journeys';
 import { isWar } from './raid';
 import { atPeace, isFramed, provoke } from './relations';
 import { garrison } from './rival';
+import { onOurSide, OUR_SIDE } from './sides';
 import { colonyAt, contractOf, underAttack, type Colony, type GameState, type Ship } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { fireRacks } from './war';
@@ -181,6 +182,7 @@ function depart(state: GameState, crafts: readonly Craft[], from: number, to: nu
 export function stuck(state: GameState, from: number, to: number): string | null {
   const target = colonyAt(state, to);
   if (target === undefined || from === to || inPieces(state, to)) return 'Nobody lives there';
+  if (onOurSide(state, to)) return OUR_SIDE;
   if (sailors(state, from).length === 0) return 'No ship is ready to go';
   return colonyAt(state, from)?.ships.some((ship) => ship.side === 'us') === true ? 'The fleet is in a battle' : null;
 }
