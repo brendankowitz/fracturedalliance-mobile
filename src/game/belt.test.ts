@@ -53,9 +53,9 @@ describe('the shapes', () => {
     const gone = state.belt.map.map(({ x, y }, n) => Math.abs(x - (before[n]?.x ?? 0)) + Math.abs(y - (before[n]?.y ?? 0)));
     expect(Math.min(...gone)).toBeGreaterThan(5);
     for (const { x, y } of state.belt.map) { expect(x).toBeGreaterThan(0); expect(x).toBeLessThan(100); expect(y).toBeGreaterThan(0); expect(y).toBeLessThan(140); }
-    const other = shaped('ring'), still = structuredClone(other.belt.map);
+    const other = shaped('ring'), still = other.belt.map.map(({ x }) => x);
     days(other, 5);
-    expect(other.belt.map.map(({ x }) => x)).toEqual(still.map(({ x }) => x));
+    expect(other.belt.map.map(({ x }) => x)).toEqual(still);
   });
   it('make whoever holds the middle of a drift a toll keeper, and us when we hold it', () => {
     const state = shaped('drift'), order = [...state.belt.map].sort((a, b) => a.y - b.y), middle = order[Math.floor(order.length / 2)], far = order[1];
@@ -189,7 +189,7 @@ describe('freight', () => {
     route.hunted = state.tick; state.relations.trust.hollum = 2;
     expect(types(days(state, 1))).toContain('ambush');
     expect((state.belt.ambush?.due ?? 0) - (state.belt.ambush?.seen ?? 0)).toBe(state.rules.raidWarningDays * DAY);
-    const other = structuredClone(state);
+    const other = JSON.parse(JSON.stringify(state)) as GameState;
     apply(state, { type: 'hold', route: route.id });
     colony.stores.nightglass = 12;
     expect(types(days(state, 12))).not.toContain('robbed');
