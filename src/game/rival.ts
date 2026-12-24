@@ -40,8 +40,10 @@ function settle(state: GameState, colony: Colony, kinds: readonly Kind[], rng: R
     state.nextId += 1;
   }
 }
-/** Makes a rock the Annex: silos to fire from. Its great shield (barrage.ts) keeps the first things that anybody loads out. */
+/** Makes a rock the Annex: silos to fire from, and a missile catcher against ours where one of its turrets was. Its great shield (barrage.ts) keeps the first things that anybody loads out. */
 export function arm(state: GameState, colony: Colony): void {
+  const gun = colony.buildings.findIndex(isTurret), old = colony.buildings[gun];
+  if (old !== undefined) colony.buildings[gun] = { ...old, kind: 'catcher' };
   settle(state, colony, ['silo', 'silo'], createRng(mixSeed(state.seed, 2000 + colony.rock)));
 }
 
