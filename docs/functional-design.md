@@ -116,7 +116,7 @@ Play at normal or double speed, or pause and give orders while paused. The game 
 - **One blueprint** from three offered after each win. It changes a rule for the rest of the charter.
 - **Anvil itself.** The same rock carries you through the whole charter, and its craters stay. You fly it to the start of every new contract, with a button to skip. Carrying on a saved game, or trying a lost contract again, goes straight to the rock.
 - **Your flagship.** *Late Fee* is with you from the start and joins every fight. After a win you can refit it onto a bigger hull. It keeps its name, scars and medals. Lose it and Helion sends a plain replacement.
-- **Plans you have bought**, also after a lost contract. A new charter starts without any.
+- **Plans you have ordered**, landed or not, also after a lost contract. A new charter starts without any.
 - **What rivals think of you.** Trust and grudges follow you.
 - **The plates** you have found.
 
@@ -267,7 +267,7 @@ Most buildings care where they stand. That is the puzzle. You begin with 1,000 c
 | Silo | 420 | 2 power, 1 worker | Holds 6 warheads | Anywhere |
 | Engine | 600 | 2 power, 1 worker | Moves Anvil, burning 1 ember a day | Above one of the three engine bells on the front rim. At most three, and only on Anvil |
 
-**Plans** are bought once, with credits, in the middle of a contract, and they last for the whole charter. Until then the card shows what they cost. With the plans, a pop gun can be made into a twin turret where it stands. It does not shoot for the day that this takes.
+**Plans** are ordered once, in the middle of a contract, and they last for the whole charter. They are paid for at once, and they land with the next hauler. If one is tied up here when they are ordered, it is the one after. A hauler that a raid keeps out, or that finds the rock under way, brings them later. The card shows what they cost and in how many days they land, before anything is paid. An order cannot be cancelled. Both kinds can be on their way at once. If the contract ends first, the plans are there when the next one begins, except in the open belt, where everything ends with the round. With the plans, a pop gun can be made into a twin turret where it stands. It does not shoot for the day that this takes.
 
 No turret is the best one everywhere. Two pop guns shoot as much as one twin turret for the same money and power, and need no plans, but take twice the ground and people. A missile catcher gets as many missiles as two twin turrets and never looks at a ship. Turrets alone never beat the gunship.
 

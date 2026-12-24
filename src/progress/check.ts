@@ -85,7 +85,7 @@ export function readRun(saved: unknown): GameState | null {
   const { rocks: [anvil], ...fresh } = newGame(saved['contract'], saved['seed']), whole = fill(saved, fresh) as Record<string, unknown>;
   whole['rocks'] = Array.isArray(saved['rocks']) ? saved['rocks'].map((colony) => fillColony(colony, anvil)) : null;
   // Before there were plans anybody could build the twin turret, so whoever was playing has them.
-  if (saved['plans'] === undefined && CONTRACTS[saved['contract']].buildings.includes('turret')) whole['plans'] = { owned: ['turret'] };
+  if (saved['plans'] === undefined && CONTRACTS[saved['contract']].buildings.includes('turret')) whole['plans'] = { owned: ['turret'], coming: [] };
   for (const { slice } of SYSTEMS) {
     const kept = slice === undefined ? null : whole[slice.name];
     if (isRecord(kept)) for (const [name, usual] of Object.entries(slice?.entries ?? {})) kept[name] = fillEach(kept[name], usual);

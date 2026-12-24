@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { CONTRACTS, type ContractId } from '@game/contracts';
+import { BUILD_TICKS, DAY } from '@game/content';
 import { newGame } from '@game/newGame';
 import { isOpen } from '@game/finds';
 import { PLAIN } from '@game/rules';
+import { newBuilding } from '@game/state';
+import { apply, step } from '@game/step';
+import { hasPlans } from '@game/turrets';
 import { CONTRACT_STORY } from '../../story/contracts';
 import { PLATES } from '../../story/plates';
 import { FINDS } from '../../story/finds';
@@ -33,6 +37,21 @@ it('tells what a reply costs from what it brings', () => {
     { text: 'Pay', likely: 'Costs 200 credits.', cost: [{ credits: -200 }], then: [{ type: 'effect', rock: 0, effect: { trust: { who: 'hollum', n: 1 } } }, { type: 'loan' }] },
     { text: 'No', then: [] },
   ]);
+});
+
+it.each([['2', 'plans', 'turret'], ['5b', '5b-catcher', 'catcher']] as const)('in contract %s %s comes early enough for what it offers to stand when it is needed', (contract, call, kind) => {
+  const state = newGame(contract, 3), on = (what: () => boolean): void => { while (!what()) { step(state); if (state.result !== null) throw new Error('It is over'); } };
+  state.rocks[0].buildings.push(newBuilding(999, 'popgun', 0, BUILD_TICKS));
+  state.nextId = 1000;
+  on(() => CONTRACT_CALLS[contract].when[call]?.(state, NO_CHARTER) === true);
+  state.credits = 1000;
+  apply(state, { type: 'buyPlans', kind });
+  on(() => hasPlans(state, kind));
+  const landed = state.tick;
+  // The second raid, or the first missiles.
+  if (contract === '5b') on(() => state.rocks[0].missiles.length > 0); else state.tick = (CONTRACTS[contract].raids[1]?.day ?? 0) * DAY - DAY;
+  // It takes a day to build.
+  expect(state.tick - landed).toBeGreaterThan(5 * DAY);
 });
 
 describe('nobody is ever stuck in a call', () => {

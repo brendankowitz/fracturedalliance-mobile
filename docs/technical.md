@@ -88,7 +88,7 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/game/systems.ts` | The systems in the order they take their turn. Each is one file with its own part of the state, commands and events |
 | `src/game/step.ts` | The only two ways the game moves on: a command, or one tick |
 | `src/game/raid.ts`, `hulls.ts` | Ships over a rock, whom turrets shoot at, and rounds in the air, and what each hull can take |
-| `src/game/turrets.ts`, `plans.ts` | Every number of each kind of turret, and the plans that have to be bought for some |
+| `src/game/turrets.ts`, `plans.ts` | Every number of each kind of turret, and the plans that have to be ordered for some. They land by the clock in `trade.ts` |
 | `src/game/belt.ts`, `journeys.ts`, `rival.ts` | The map of rocks, whatever flies between them, and the rivals' colonies |
 | `src/game/shapes.ts` | The six shapes a belt can have, and how each is dealt |
 | `src/game/freight.ts`, `seeker.ts` | Freighters and those who rob them, and Uncle Odo looking for a rock of his own |

@@ -13,7 +13,7 @@ export interface Carry {
   readonly flagship: Flagship;
   /** Craters made on Anvil, beyond those it always had. */
   readonly craters: readonly number[];
-  /** The plans that have been bought in this charter. */
+  /** The plans that have been ordered in this charter, landed or not. */
   readonly plans: readonly Kind[];
   readonly unlocks: readonly string[];
   /** How many hints about the truth have been heard. */

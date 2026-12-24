@@ -32,11 +32,13 @@ async function tapCell(page: Page, cell: number): Promise<void> {
 }
 const saved = (page: Page): Promise<GameState> => page.evaluate((key) => { dispatchEvent(new Event('pagehide')); return (JSON.parse(localStorage.getItem(key) ?? '{}') as { run: GameState }).run; }, KEY);
 
-test('plans are bought once, and make a twin turret of a pop gun', async ({ page }) => {
+test('plans are ordered once, come with the hauler, and make a twin turret of a pop gun', async ({ page }) => {
   const { profile, gun } = guarded('2');
+  // The first hauler lands in a second and a half.
+  if (profile.run !== null) profile.run.tick = 7 * DAY - 45;
   await start(page, profile);
   const twin = page.getByRole('button', { name: /^Twin turret/ });
-  await expect(twin).toContainText('Buy the plans');
+  await expect(twin).toContainText('Order plans');
   // Without them a pop gun is only a pop gun.
   await tapCell(page, gun);
   await expect(page.getByRole('region', { name: 'Pop gun' })).toBeVisible();
@@ -44,10 +46,24 @@ test('plans are bought once, and make a twin turret of a pop gun', async ({ page
   await page.getByRole('button', { name: 'Close' }).tap();
 
   await twin.tap();
+  await expect(page.getByTestId('plans')).toContainText('Lands in 1 day');
   await page.getByTestId('plans').tap();
+  await expect(page.getByTestId('plans')).toBeDisabled();
+  await page.getByRole('button', { name: 'Close' }).tap();
+  await expect(twin).toContainText(/Plans in\s*1 day/);
+  await tapCell(page, gun);
+  await expect(page.getByTestId('upgrade')).toBeDisabled();
+  await expect(page.getByTestId('upgrade')).toContainText('Plans in 1 day');
+  await page.getByRole('button', { name: 'Close' }).tap();
+  // An order is kept over a reload.
+  await again(page);
+  await expect(twin).toContainText('Plans in');
+  await page.getByRole('button', { name: 'Go', exact: true }).tap();
   await expect(twin).toContainText('300 cr');
-  expect((await saved(page)).plans.owned).toEqual(['turret']);
-  await twin.tap();
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  // It lights up once.
+  await expect(twin).not.toHaveClass(/fresh/);
+  expect((await saved(page)).plans).toEqual({ owned: ['turret'], coming: [] });
   await tapCell(page, gun);
   const buttons = page.getByRole('region', { name: 'Pop gun' }).getByRole('button'), spill = (): Promise<string[]> => buttons.evaluateAll((all) => all.flatMap((button) => (button.scrollWidth > button.clientWidth || button.scrollHeight > button.clientHeight ? [button.textContent] : [])));
   await page.setViewportSize({ width: 360, height: 640 });
@@ -66,7 +82,7 @@ for (const [width, height] of [[390, 844], [360, 640]] as const) test(`every car
   await page.setViewportSize({ width, height });
   await start(page, guarded('5b').profile);
   const cards = page.locator('.tray .card');
-  await expect(cards.filter({ hasText: 'Missile catcher' })).toContainText('Buy the plans');
+  await expect(cards.filter({ hasText: 'Missile catcher' })).toContainText('Order plans');
   for (const card of await cards.all()) {
     await card.scrollIntoViewIfNeeded();
     const cut = await card.evaluate((element) => {

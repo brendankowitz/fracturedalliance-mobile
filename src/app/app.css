@@ -107,6 +107,9 @@ html, body, #root { margin: 0; height: 100%; background: #05060d; overflow: hidd
 .card.off img { opacity: .5; }
 /* Two lines of price, and often two of name. */
 .card.locked img { height: 46px; }
+/* A light and no movement, so it is the same for whoever wants less of that. */
+.card.fresh { animation: lit 2.4s; }
+@keyframes lit { 15%, 60% { filter: brightness(1.6); box-shadow: inset 0 0 0 2px #ffb347, 0 0 0 2px #15181f, 0 0 16px 3px rgba(255, 190, 90, .8); } }
 .fa .card.on { background: radial-gradient(ellipse at 50% 34%, #8a5420, #1c0f05 74%); box-shadow: inset 0 0 0 2px #ffb347, 0 0 0 2px #15181f, 0 0 14px rgba(255, 170, 60, .45); }
 .detail { height: 124px; display: grid; grid-template: 66px 48px / 66px 1fr; gap: 8px 10px; }
 .detail > img { width: 66px; height: 66px; object-fit: contain; border-radius: 8px; background: radial-gradient(ellipse at 50% 40%, #2a3654, #0c1019 75%); box-shadow: inset 0 0 0 1.5px #3c4966; }

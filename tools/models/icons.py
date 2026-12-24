@@ -30,6 +30,15 @@ def comms():
 
 def freighter(): hulls.freighter()
 
+def plans():
+    """A rolled plan standing in a small crate, as the hauler brings it."""
+    w, d, paper, inside = CREAM(), DARK(), plain('#2f6fd6', 0, .55), plain('#e9f1ff', 0, .6); wood = paint('#a8743e', 0, .7, .5, '#d9b07c')
+    box((.86, .86, .1), (0, 0, 0), wood, bevel=.02); [box((.86, .07, .15), (0, y, .1 + k * .18), wood, bevel=.014) for y in (-.4, .4) for k in range(3)]; [box((.07, .73, .15), (x, 0, .1 + k * .18), wood, bevel=.014) for x in (-.4, .4) for k in range(3)]
+    [box((.11, .11, .66), (x, y, 0), d, bevel=.016) for x in (-.42, .42) for y in (-.42, .42)]
+    for x, y, tip, h in ((.02, -.1, .2, 1.25), (-.12, .14, -.13, 1.0)):
+        lean = (tip, tip * .6, 0); up = Vector((math.sin(lean[1]), -math.sin(lean[0]), 1)).normalized(); at = lambda s: tuple(Vector((x, y, .1)) + up * s)
+        tube([at(0), at(h)], .15, paper); tube([at(h - .01), at(h + .012)], .125, inside); tube([at(h), at(h + .02)], .07, d); tube([at(h * .72), at(h * .72 + .07)], .162, lamp('#ffb84a', 1.2))
+
 def setup(name):
     q = int(os.environ.get('SPP', 128)); kind = name.removeprefix('icon-')
     if kind.startswith('seam-'): return seam(kind[5:], 6)  # the sprite is too small to fill a button

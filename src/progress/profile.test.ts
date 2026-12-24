@@ -152,6 +152,14 @@ it('gives the plans for the twin turret to whoever could already build one befor
   expect(old({ ...newProfile(4), contract: '2', path: ['1'] })?.plans).toEqual([]);
   expect(old(newProfile(4))?.plans).toEqual([]);
 });
+it('keeps plans that are still on their way, in a save and after a contract that was lost', () => {
+  const run = raided();
+  run.plans.coming = [{ kind: 'turret', after: 1 }];
+  const kept = parseProfile(JSON.stringify({ ...newProfile(4), contract: '2', path: ['1'], run }));
+  expect(kept?.run?.plans).toEqual({ owned: [], coming: [{ kind: 'turret', after: 1 }] });
+  run.result = 'lost';
+  expect(settle({ ...newProfile(4), contract: '2', path: ['1'], run }, run).plans).toEqual(['turret']);
+});
 describe('where a profile is kept', () => {
   const store = (now: string | null, old: string | null): ProfileStore => ({ read: () => now, readOld: () => old, write: () => undefined });
   const version1 = JSON.stringify({ version: 1, seed: 77, charter: 1, licences: 2, contract: 2, attempts: 1, plates: [1], best: {}, sound: true, flown: true, heard: [], run: null });
