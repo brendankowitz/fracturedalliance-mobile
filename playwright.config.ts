@@ -9,7 +9,8 @@ export default defineConfig({
   forbidOnly: isCi,
   retries: isCi ? 1 : 0,
   workers: isCi ? 2 : 4,
-  timeout: 60_000,
+  // The machines that run this on GitHub draw the game without a graphics chip.
+  timeout: isCi ? 120_000 : 60_000,
   reporter: 'list',
   use: { baseURL: 'http://localhost:4173', trace: 'on-first-retry' },
   projects: [
