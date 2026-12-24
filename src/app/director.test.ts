@@ -93,7 +93,7 @@ it('waits for the pictures of an act, and goes on without it when they never com
   const show = new Show(2), acts: string[] = [];
   for (let n = 0; n < 420 * TICKS_PER_SECOND; n += 1) {
     const before = show.act;
-    show.step((sheet) => sheet !== 'contempt');
+    show.step((sheets) => !sheets.includes('contempt'));
     if (show.act !== null && show.act !== before) acts.push(show.act);
   }
   expect(acts.slice(0, 6)).toEqual(ACT_NAMES.filter((name) => name !== 'contempt'));

@@ -12,7 +12,8 @@ export default defineConfig({
   // The machines that run this on GitHub draw the game without a graphics chip.
   timeout: isCi ? 120_000 : 60_000,
   reporter: 'list',
-  use: { baseURL: 'http://localhost:4173', trace: 'on-first-retry' },
+  // Only tests/e2e/offline.spec.ts lets the service worker in. It serves the game itself.
+  use: { baseURL: 'http://localhost:4173', trace: 'on-first-retry', serviceWorkers: 'block' },
   projects: [
     { name: 'phone', use: { ...devices['iPhone 13'], browserName: 'chromium' } },
     { name: 'phone-webkit', use: { ...devices['iPhone 13'] } },

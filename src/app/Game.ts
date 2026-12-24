@@ -65,7 +65,7 @@ export class Game {
   graphics: 'fine' | 'lost' | 'back' = 'fine';
   version = 0;
   readonly #store: ProfileStore;
-  readonly #sound = new SoundEngine();
+  readonly #sound = new SoundEngine(() => { this.#leave(); });
   readonly #watchers = new Set<() => void>();
   #stage: Stage | null = null;
   #host: HTMLElement | null = null;
@@ -79,6 +79,8 @@ export class Game {
   /** The finger that went down on the picture, and where. Only the same one, lifted there, is a tap. */
   #finger: { readonly id: number; readonly from: Point; readonly view: ViewId; readonly held: number | null; at: Point; dragging: boolean } | null = null;
 
+  #broken = false;
+
   constructor(store: ProfileStore) {
     this.#store = store;
     const { profile, writable } = openProfile(store, freshSeed());
@@ -88,11 +90,14 @@ export class Game {
     this.#lessMotion.addEventListener('change', () => { this.#settled(); this.#changed(); });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') this.#leave(); else this.#sound.resume();
+      this.#hasten();
     });
+    // Headphones pulled out must not leave the game playing aloud. The types do not say that a page without https has no devices.
+    (navigator.mediaDevices as MediaDevices | undefined)?.addEventListener('devicechange', () => { this.#leave(); });
     window.addEventListener('pagehide', () => { this.#leave(); });
     const turned = window.matchMedia(SIDEWAYS);
     this.sideways = turned.matches;
-    turned.addEventListener('change', () => { this.sideways = turned.matches; this.hold(); this.#changed(); });
+    turned.addEventListener('change', () => { this.sideways = turned.matches; this.hold(); this.#hasten(); this.#changed(); });
     // Heard before the picture hears it, so that a finger that goes down on a button is not a tap on the rock later.
     window.addEventListener('pointerdown', (event) => { this.#untouched = 0; if (event.pointerId === this.#finger?.id) this.#letGo(); }, true);
     // A browser only lets sound start inside a tap.
@@ -116,7 +121,7 @@ export class Game {
       const { Stage: Canvas } = await import('@render/Stage');
       const stage = await Canvas.create(this.#host, (done) => { this.loaded = done; this.#changed(); });
       this.#stage = stage;
-      stage.onFrame((seconds) => { this.#frame(seconds); });
+      stage.onFrame((seconds) => { this.#frame(seconds); this.#hasten(); });
       stage.onGraphics((lost) => { this.graphics = lost ? 'lost' : 'back'; this.hold(); this.#changed(); });
       this.title();
     } catch (error) {
@@ -150,6 +155,8 @@ export class Game {
     if (this.session !== null && this.session.state.result === null) this.session.setSpeed(0);
     this.#save();
   }
+  /** The interface is gone, and with it everything that could be drawn for. */
+  broke(): void { this.#broken = true; this.hold(); this.#hasten(); }
   carryOn(): void { this.graphics = 'fine'; this.#changed(); }
   #leave(): void { this.hold(); this.#sound.suspend(); }
   /** Forgets everything. Letting go of the contract stops it from being saved again on the way out. */
@@ -225,6 +232,13 @@ export class Game {
     this.#go('play');
   }
 
+  /** Spares the battery while nothing happens that a player would see. */
+  #hasten(): void {
+    const { session, screen } = this, unseen = this.#broken || this.sideways || document.visibilityState === 'hidden';
+    const busy = this.#finger !== null || this.#ending > 0 || screen === 'flight' || screen === 'title' || (screen === 'play' && session?.stopped === false);
+    this.#stage?.hurry(unseen ? 'none' : busy ? 'full' : 'half');
+  }
+
   /** What moves is held to a tenth of a second a frame. What only waits, such as the ending and notes, goes by the clock. */
   #frame(seconds: number): void {
     const stage = this.#stage, dt = Math.min(0.1, seconds);
@@ -251,7 +265,7 @@ export class Game {
       const show = this.#demo;
       this.#untouched += seconds;
       show.idle = this.#untouched > IDLE;
-      for (this.#owed += dt * TICKS_PER_SECOND; this.#owed >= 1; this.#owed -= 1) stage.scene?.events(show.state, 0, show.step((sheet) => stage.have(sheet)));
+      for (this.#owed += dt * TICKS_PER_SECOND; this.#owed >= 1; this.#owed -= 1) stage.scene?.events(show.state, 0, show.step((sheets) => stage.hold(sheets)));
       stage.scene?.draw(show.state, 0, { kind: null, cell: null, title: show.look(this.#owed, this.screen === 'title') }, this.#owed, dt);
     }
   }

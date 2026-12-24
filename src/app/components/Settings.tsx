@@ -1,5 +1,6 @@
 import { useState, type ReactElement } from 'react';
 import type { Game } from '../Game';
+import { HomeScreen } from './Phone';
 import { useSure } from './useSure';
 
 function Switch({ name, line, on, flip }: { readonly name: string; readonly line: string; readonly on: boolean; readonly flip: () => void }): ReactElement {
@@ -23,6 +24,7 @@ export function SettingsScreen({ game }: { readonly game: Game }): ReactElement 
       <div className="metal sheet">
         <div className="led center"><h2>Settings</h2></div>
         <Switches game={game} />
+        <HomeScreen />
         <button type="button" className={`go whole ${asked === null ? 'dim' : 'hot'}`} disabled={cleared} onClick={() => { ask('clear', () => { game.clear(); setCleared(true); }); }}>
           {cleared ? 'All forgotten' : asked === null ? 'Clear the save' : <>Forget everything?<small>Your charter, plates, endings and bests</small></>}
         </button>

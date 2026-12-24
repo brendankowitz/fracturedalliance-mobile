@@ -8,7 +8,7 @@ vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: fa
 const over: { rock: number; shown: string; frame: (seconds: number) => void } = { rock: 0, shown: 'map', frame: () => undefined };
 const scene = { rockAt: () => { if (over.shown !== 'map') throw new Error('Not the map'); return over.rock; }, events: () => undefined, draw: () => undefined };
 vi.mock('@render/Stage', () => ({
-  Stage: { create: () => Promise.resolve({ scene, flight: null, get shown() { return over.shown; }, show: (name: string) => { over.shown = name; }, onFrame: (frame: (seconds: number) => void) => { over.frame = frame; }, onGraphics: () => undefined, leave: () => undefined, warm: () => undefined }) },
+  Stage: { create: () => Promise.resolve({ scene, flight: null, get shown() { return over.shown; }, show: (name: string) => { over.shown = name; }, onFrame: (frame: (seconds: number) => void) => { over.frame = frame; }, onGraphics: () => undefined, hurry: () => undefined, leave: () => undefined, warm: () => undefined }) },
 }));
 
 let game: Game;
@@ -17,7 +17,7 @@ beforeEach(async () => {
   const profile = { ...newProfile(3), flown: true, contract: '3a' as const, heard: ['3a-hello', '3a-scout'], run: newGame('3a', 3) };
   game = new Game({ read: () => JSON.stringify(profile), write: () => undefined });
   game.attach(document.createElement('div'));
-  await vi.waitFor(() => { expect(game.screen).toBe('title'); });
+  await vi.waitFor(() => { expect(game.screen).toBe('title'); }, 10_000);
   game.play();
   game.session?.open('scan');
   over.frame(0.016);

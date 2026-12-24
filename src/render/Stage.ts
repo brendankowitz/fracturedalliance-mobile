@@ -1,6 +1,6 @@
 /** The one canvas of the game, and whichever scene is on it. */
 import 'pixi.js/unsafe-eval';
-import { Application, loadTextures, type TextureSource } from 'pixi.js';
+import { Application, loadTextures, Texture, WebGLRenderer, type TextureSource } from 'pixi.js';
 import { loadArt, type Art, type Turning } from './art';
 import type { GameState } from '@game/state';
 import { Barrage, type BarrageLook } from './Barrage';
@@ -8,11 +8,19 @@ import { Board, type Look } from './Board';
 import { Burn, type BurnLook } from './Burn';
 import { Flight, type Way } from './Flight';
 import { BeltMap, type MapLook } from './Map';
-import { neededFor } from './needed';
+import { neededFor, type Needed } from './needed';
+import { Pace } from './pace';
 import type { Scene } from './scene';
 
 // Plain image elements load everywhere, whatever a page's security policy says about workers and fetches.
 if (loadTextures.config !== undefined) { loadTextures.config.preferWorkers = false; loadTextures.config.preferCreateImageBitmap = false; }
+
+/** Past 2 the eye gains nothing and the phone gets hot. */
+const FINEST = 2;
+/** Pixi waits for whole milliseconds, so that asking for 30 on a screen of 60 would give 20. */
+const HALF = 32;
+/** How often to draw: every frame, half as often to spare the battery, or not at all. */
+export type Haste = 'full' | 'half' | 'none';
 
 /** One class to a scene, each in its own file. The flight to a new place stands apart, because no contract is running. */
 const SCENES = { board: Board, map: BeltMap, barrage: Barrage, burn: Burn } as const;
@@ -32,7 +40,10 @@ export class Stage {
   scene: Scene<Looks[SceneName]> | null = null;
   flight: Flight | null = null;
   #room = { top: 0, bottom: 0 };
-  readonly #warmed = new Set<TextureSource>();
+  readonly #pace = new Pace();
+  #haste: Haste = 'full';
+  /** The sheets that were asked about, and whether the graphics chip is to have them. */
+  readonly #warmed = new Map<TextureSource, boolean>();
 
   private constructor(app: Application, art: Art) {
     this.#app = app;
@@ -43,9 +54,7 @@ export class Stage {
   static async create(host: HTMLElement, progress: (done: number) => void): Promise<Stage> {
     const app = new Application();
     await app.init({
-      resizeTo: host, background: 0x05060d, antialias: true, autoDensity: true, preference: 'webgl',
-      // Past 2 the eye gains nothing and the phone gets hot.
-      resolution: Math.min(2, window.devicePixelRatio),
+      resizeTo: host, background: 0x05060d, antialias: true, autoDensity: true, preference: 'webgl', resolution: Math.min(FINEST, window.devicePixelRatio),
     });
     let art: Art;
     // Every try makes a canvas of its own, and a phone has only a few to give.
@@ -57,31 +66,58 @@ export class Stage {
 
   /** Passes on the real seconds since the last frame, however many. Pixi's own delta stops at a tenth of one. */
   onFrame(frame: (seconds: number) => void): void {
-    this.#app.ticker.add((ticker) => { frame(ticker.elapsedMS / 1000); });
+    this.#app.ticker.add(({ elapsedMS }) => {
+      const fineness = this.#haste === 'full' ? this.#pace.frame(elapsedMS) : null;
+      // The canvas is empty after this, and is drawn again before anybody sees it: Pixi draws at the end of this same frame.
+      if (fineness !== null) { const { renderer, screen } = this.#app; renderer.resize(screen.width, screen.height, Math.min(FINEST, window.devicePixelRatio) * fineness); }
+      frame(elapsedMS / 1000);
+    });
+  }
+  /** Drawing at half speed goes on with everything else at its usual pace, because every frame says how long it took. */
+  hurry(haste: Haste): void {
+    if (haste === this.#haste) return;
+    this.#haste = haste;
+    this.#pace.rest();
+    const { ticker } = this.#app;
+    ticker.maxFPS = haste === 'half' ? HALF : 0;
+    if (haste === 'none') ticker.stop(); else ticker.start();
   }
   /** Says when the phone takes the graphics away, and when they are back. Pixi has rebuilt the picture by then. */
   onGraphics(change: (lost: boolean) => void): void {
     this.#app.canvas.addEventListener('webglcontextlost', () => { change(true); });
-    this.#app.canvas.addEventListener('webglcontextrestored', () => { change(false); });
+    this.#app.canvas.addEventListener('webglcontextrestored', () => {
+      // Pixi lays pictures ready in as many places as the chip has, but only clears its notes on the first 16. A building whose
+      // picture was in a later one would be a black block, as it is on a full rock.
+      const { renderer } = this.#app;
+      if (renderer instanceof WebGLRenderer) for (let unit = 0; unit < renderer.limits.maxTextures; unit += 1) { renderer.texture.bind(Texture.EMPTY, unit); renderer.texture.bind(Texture.WHITE, unit); }
+      change(false);
+    });
   }
-  /** Fetches whatever this game may need for a fight, long before there is one, and gives it to the graphics chip one sheet a frame, so that no battle starts with a hitch or without its ships. */
+  /** Fetches whatever this game may need for a fight, long before there is one, and gives what is soon to be seen to the graphics chip, one sheet a frame, so that no battle starts with a hitch or without its ships. */
   warm(state: GameState): void {
-    for (const [first] of neededFor(state, this.#art)) if (first !== undefined && this.#ready(first.source)) return;
+    this.#keep(neededFor(state, this.#art));
   }
-  /** The same for one sheet. Returns whether it is here. */
-  have(sheet: Sheet): boolean {
-    const [first] = sheet === 'trail' || sheet === 'fire' ? this.#art.strip(sheet, 8) : this.#art.turning(sheet);
-    if (first !== undefined) this.#ready(first.source);
-    return first !== undefined;
+  /** The same for the show behind the title: these sheets and no others, until it asks for the next ones. Returns whether all of them are here and ready. */
+  hold(sheets: readonly Sheet[]): boolean {
+    return this.#keep(sheets.map((sheet) => ({ frames: sheet === 'trail' || sheet === 'fire' ? this.#art.strip(sheet, 8) : this.#art.turning(sheet), soon: true })));
   }
-  /** Returns false when the graphics chip had it already. */
-  #ready(source: TextureSource): boolean {
-    if (this.#warmed.has(source)) return false;
-    this.#warmed.add(source);
-    // It would otherwise be thrown out again after a quiet minute.
-    source.autoGarbageCollect = false;
-    this.#app.renderer.texture.initSource(source);
-    return true;
+  /** Gives one sheet to the chip, and lets go of all that are not wanted any more. Returns whether there was nothing left to wait for. */
+  #keep(needed: readonly Needed[]): boolean {
+    const wanted = new Set(needed.map(({ frames }) => frames[0]?.source));
+    // A hull that was lost, or the silos of the last contract. Pixi throws them out when nobody has drawn them for a while.
+    for (const [source, soon] of this.#warmed) if (soon && !wanted.has(source)) { this.#warmed.delete(source); source.autoGarbageCollect = true; }
+    for (const { frames, soon } of needed) {
+      const source = frames[0]?.source;
+      if (source === undefined || this.#warmed.get(source) === soon) continue;
+      this.#warmed.set(source, soon);
+      // It would otherwise be thrown out again after a quiet minute.
+      source.autoGarbageCollect = !soon;
+      // If it is on the screen after all, the next frame brings it back.
+      if (!soon) { source.unload(); continue; }
+      this.#app.renderer.texture.initSource(source);
+      return false;
+    }
+    return !wanted.has(undefined);
   }
   /** Always starts the scene afresh. */
   show(name: SceneName): void {

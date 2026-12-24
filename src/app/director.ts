@@ -136,13 +136,13 @@ export class Show {
   some(least: number, most: number): number { return least + Math.floor(this.#rng.next() * (most - least + 1)); }
   side(): Way { return this.#rng.next() < 0.5 ? -1 : 1; }
 
-  /** One tick. `have` fetches a picture, and says whether it is here. */
-  step(have: (sheet: Sheet) => boolean): GameEvent[] {
+  /** One tick. `hold` fetches the pictures of the next act in place of those of the last, and says whether they are here. During an act nobody asks, so nothing is let go. */
+  step(hold: (sheets: readonly Sheet[]) => boolean): GameEvent[] {
     const { state } = this, [anvil] = state.rocks, before = this.#events, events: GameEvent[] = this.#events = [];
     this.#t += 1;
     this.#dusk += 1;
     if (this.calm) this.#quiet();
-    else if (this.#playing === null) this.#rest(have);
+    else if (this.#playing === null) this.#rest(hold);
     else this.#direct(this.#playing, before);
 
     // The game would send whoever leaves up or down, so the show flies them itself.
@@ -160,11 +160,10 @@ export class Show {
   }
 
   /** Between two acts: everything is mended, and then the next one may begin. */
-  #rest(have: (sheet: Sheet) => boolean): void {
+  #rest(hold: (sheets: readonly Sheet[]) => boolean): void {
     const next = this.#queue[0], whole = this.#mend();
     if (next === undefined || this.#t % LOOKS !== 0) return;
-    // Asking for one fetches it, so all of them are asked for.
-    const here = next.art.filter((sheet) => !have(sheet)).length === 0, pause = this.#opening ? LOOKS : this.idle ? LONG_PAUSE : PAUSE;
+    const here = hold(next.art), pause = this.#opening ? LOOKS : this.idle ? LONG_PAUSE : PAUSE;
     if (this.#t < pause || !(whole || this.#opening)) return;
     if (!here) { if (this.#t > pause + PATIENCE) this.#drop(next); return; }
     this.#opening = false;

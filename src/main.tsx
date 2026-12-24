@@ -5,9 +5,14 @@ import { browserStore } from '@progress/profile';
 import { App } from './app/App';
 import { Boundary } from './app/components/Boundary';
 import { Game } from './app/Game';
+import { offline } from './app/offline';
 import './app/app.css';
 
 const root = document.getElementById('root');
 if (root === null) throw new Error('The page has no #root');
 const game = new Game(browserStore);
-createRoot(root).render(<Boundary broke={() => { game.hold(); }} clear={() => { game.clear(); }}><App game={game} /></Boundary>);
+// Everything a phone needs to start without a net is fetched once the title is up. `vite dev` has no worker.
+if (import.meta.env.PROD) {
+  const quiet = game.watch(() => { if (game.screen === 'title') { quiet(); void offline.start(); } });
+}
+createRoot(root).render(<Boundary broke={() => { game.broke(); }} clear={() => { game.clear(); }}><App game={game} /></Boundary>);

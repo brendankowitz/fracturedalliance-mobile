@@ -10,7 +10,7 @@ import { DAY, ORES, TANK, type Ore } from './content';
 import { sendOff } from './journeys';
 import { clearDay, isWar, planRaid, warning, type Coming } from './raid';
 import { createRng } from './rng';
-import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState, type Rival } from './state';
+import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState, type Owner, type Rival } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { newShip, newWarship } from './hulls';
 import { hauler, priceOf, shipOne } from './trade';
@@ -162,6 +162,9 @@ export const isBlamed = ({ relations: { blame }, tick }: GameState, who: Rival):
 
 /** Whether an attack on them would be held against somebody else. */
 export const isFramed = ({ relations: { blame }, tick }: GameState, who: Rival): boolean => blame !== null && blame.who === who && (blame.until === null || tick <= blame.until);
+
+/** Whether they and we leave each other alone on their rock. An attack that somebody else is blamed for is one all the same. */
+export const isSpared = (state: GameState, who: Owner): boolean => who !== 'us' && atPeace(state, who) && !isFramed(state, who);
 
 /** Called by whoever attacks a rival. Breaking a truce costs all of their trust, and some of everybody else's. */
 export function provoke(state: GameState, who: Rival, events: GameEvent[]): void {
@@ -326,9 +329,9 @@ function breakTruces(state: GameState, events: GameEvent[]): void {
   }
 }
 
-/** Whether a raid of theirs on us is announced, on its way or here. */
+/** Whether a raid of theirs on us is announced, on its way or here. The gunship is none, nor are the ships that come with it. */
 export const isRaiding = (state: GameState, who: Rival): boolean =>
-  raidsBy(state, who).length > 0 || state.rocks.some(({ owner, ships }) => owner === 'us' && ships.some(({ side }) => side === who) && !ships.some(({ hull }) => hull === 'contempt'));
+  raidsBy(state, who).length > 0 || state.rocks.some(({ owner, ships }) => owner === 'us' && ships.some(({ side }) => side === who) && !ships.some(({ side, hull }) => side === who && hull === 'contempt'));
 /** What has been announced still comes. A truce is for afterwards. */
 export const canSign = (state: GameState, who: Rival): boolean => state.relations.trust[who] >= TRUCE_TRUST && !atPeace(state, who) && !isBroken(state, who) && !isRaiding(state, who);
 /** An offer that can no longer be signed is taken back, and may be made again. */

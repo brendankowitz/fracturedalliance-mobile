@@ -19,6 +19,9 @@ interface Shown { readonly turned: Turned; readonly plume: Sprite; seen: boolean
 
 export class Missiles {
   readonly view = new Container();
+  /** What shines apart from what is solid, so that a full barrage is still two orders to the graphics chip. */
+  readonly #plumes = new Container();
+  readonly #bodies = new Container();
   /** Rings on the ground, for everything that is on its way here. */
   readonly marks = new Container();
   readonly #art: Art;
@@ -27,12 +30,14 @@ export class Missiles {
   readonly #rings: Sprite[] = [];
   #time = 0;
 
-  constructor(art: Art, effects: Effects) { this.#art = art; this.#effects = effects; }
+  constructor(art: Art, effects: Effects) { this.#art = art; this.#effects = effects; this.view.addChild(this.#plumes, this.#bodies); }
 
   clear(): void {
-    for (const { turned } of this.#shown.values()) { turned.shadow.destroy(); turned.view.destroy({ children: true }); }
+    for (const shown of this.#shown.values()) this.#drop(shown);
     this.#shown.clear();
   }
+
+  #drop({ turned, plume }: Shown): void { turned.shadow.destroy(); plume.destroy(); turned.view.destroy({ children: true }); }
 
   /** `low`: whatever we launch leaves by the sides, because something is written across the sky. */
   draw(state: GameState, colony: Colony, part: number, dt: number, low: boolean, lights: Lights): void {
@@ -50,10 +55,9 @@ export class Missiles {
       const step = (rocket.speed / 30) * part, x = rocket.x + Math.cos(rocket.heading) * step, y = (rocket.y + Math.sin(rocket.heading) * step) * FLAT - ALTITUDE;
       this.#fly(`r${rocket.id}`, 'blast', { x, y }, { x: x + Math.cos(rocket.heading), y: y + Math.sin(rocket.heading) * FLAT }, 0.42, 0.42, dt, lights);
     }
-    for (const [id, { seen, turned }] of this.#shown) {
-      if (seen) continue;
-      turned.shadow.destroy();
-      turned.view.destroy({ children: true });
+    for (const [id, shown] of this.#shown) {
+      if (shown.seen) continue;
+      this.#drop(shown);
       this.#shown.delete(id);
     }
     this.#mark(state, colony);
@@ -81,8 +85,8 @@ export class Missiles {
       const turned = new Turned(this.#art, look, scale), tail = new Sprite();
       tail.anchor.set(0.5, 0.04);
       tail.blendMode = 'add';
-      turned.view.addChildAt(tail, 0);
-      this.view.addChild(turned.view);
+      this.#plumes.addChild(tail);
+      this.#bodies.addChild(turned.view);
       shown = { turned, plume: tail, seen: true, smoke: 0 };
       this.#shown.set(id, shown);
     }
@@ -92,7 +96,7 @@ export class Missiles {
     const frame = frames[Math.floor(this.#time * 16 + shown.turned.view.x) % 8] ?? frames[0];
     if (frame !== undefined) shown.plume.texture = frame;
     shown.plume.visible = frame !== undefined;
-    shown.plume.position.set(-c * TAIL * scale, -s * TAIL * scale);
+    shown.plume.position.set(at.x - c * TAIL * scale, at.y - s * TAIL * scale);
     shown.plume.rotation = angle + Math.PI / 2;
     shown.plume.width = 30 * plume;
     shown.plume.height = 92 * plume;

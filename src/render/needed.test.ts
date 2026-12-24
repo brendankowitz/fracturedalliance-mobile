@@ -1,9 +1,13 @@
 import { expect, it } from 'vitest';
+import type { Texture } from 'pixi.js';
+import { DAY, HAULER } from '@game/content';
 import { newGame } from '@game/newGame';
 import { apply } from '@game/step';
-import type { GameState } from '@game/state';
+import type { Colony, GameState } from '@game/state';
 import { neededFor } from './needed';
 
+/** The sheets that the graphics chip is to have by now. */
+const soon = (state: GameState): string[] => neededFor(state, { turning: (name) => [{ label: name } as unknown as Texture], strip: (name) => [{ label: name } as unknown as Texture] }).flatMap(({ frames, soon: now }) => (now ? frames.map(({ label }) => label ?? '') : []));
 const asked = (state: GameState): string[] => {
   const names: string[] = [];
   neededFor(state, { turning: (name) => { names.push(name); return []; }, strip: (name) => { names.push(name); return []; } });
@@ -21,4 +25,22 @@ it('asks for a hull as soon as it is on order, and for the gunship long before i
 it('asks for every warhead where there are silos, and for little where there is no war', () => {
   expect(asked(newGame('5b', 4))).toEqual(expect.arrayContaining(['blast', 'scatter', 'burner', 'breaker', 'decoy', 'fire']));
   expect(asked(newGame('2', 4)).sort()).toEqual(['blast', 'hauler', 'raider', 'scout']);
+});
+it('keeps the big ones off the graphics chip until they are due', () => {
+  const state = newGame('5b', 4), hunted = newGame('5a', 4);
+  expect(soon(state)).not.toContain('scatter');
+  expect(soon(state)).not.toContain('hauler');
+  state.barrage.stock.scatter = 1;
+  expect(soon(state)).toContain('scatter');
+  expect(soon(state)).toContain('blast');
+  state.tick = (HAULER.first - 2) * DAY;
+  expect(soon(state)).toContain('hauler');
+  // Nobody looks at the hauler while our missiles come down somewhere else.
+  const elsewhere = state.rocks.find(({ rock }) => rock !== 0);
+  elsewhere?.missiles.push({ warhead: 'burner' } as Colony['missiles'][number]);
+  expect(soon(state)).not.toContain('hauler');
+  expect(soon(state)).toContain('burner');
+  expect(soon(hunted)).not.toContain('contempt');
+  if (hunted.fleet.contempt !== null) hunted.fleet.contempt.next = null;
+  expect(soon(hunted)).toContain('contempt');
 });

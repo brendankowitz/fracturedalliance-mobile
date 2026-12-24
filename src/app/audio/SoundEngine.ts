@@ -24,21 +24,36 @@ function ignore(promise: Promise<void>): void {
   promise.catch(() => undefined);
 }
 
+/** After this long in the background an iPhone's context may say that it runs, and never be heard again. */
+const STALE_MS = 60_000;
+
 export class SoundEngine {
   #context: AudioContext | null = null;
   #output: AudioNode | null = null;
   readonly #limiter = new VoiceLimiter();
+  readonly #interrupted: () => void;
+  /** Since when, or null while awake. */
+  #asleep: number | null = null;
+
+  /** `interrupted` is told when the phone takes the sound for a call, which can happen without hiding the game. */
+  constructor(interrupted: () => void) { this.#interrupted = interrupted; }
 
   /**
    * Makes or wakes the context. Only ever call this from inside a tap or a key press: browsers,
    * and iOS above all, will not let a context make a sound that was started any other way.
    */
   unlock(): void {
+    this.#asleep = null;
     try {
       if (this.#context === null) {
         const Context = contextConstructor();
         if (Context === null) return;
-        this.#context = new Context();
+        // Heard beside somebody's own music, and silenced by the switch on the side of an iPhone.
+        const { audioSession } = navigator as { audioSession?: { type: string } };
+        if (audioSession !== undefined) audioSession.type = 'ambient';
+        const context = this.#context = new Context();
+        // Only Safari has this state, and the types do not know it.
+        context.onstatechange = () => { if ((context.state as string) === 'interrupted') this.#interrupted(); };
         this.#output = createOutput(this.#context);
       }
       if (this.#context.state !== 'running') ignore(this.#context.resume());
@@ -67,11 +82,16 @@ export class SoundEngine {
   }
 
   suspend(): void {
+    // Told twice, as when the headphones come out in a pocket, it has slept since the first time.
+    this.#asleep ??= Date.now();
     if (this.#context !== null && this.#context.state === 'running') ignore(this.#context.suspend());
   }
 
   /** For coming back from the background. Harmless before the first tap: there is nothing to wake. */
   resume(): void {
+    // The next touch makes a new one.
+    if (this.#asleep !== null && Date.now() - this.#asleep > STALE_MS) this.close();
+    this.#asleep = null;
     if (this.#context !== null && this.#context.state !== 'running') ignore(this.#context.resume());
   }
 

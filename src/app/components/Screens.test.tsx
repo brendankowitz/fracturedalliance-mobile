@@ -4,6 +4,7 @@ import { goalOf } from '@game/goal';
 import { newGame } from '@game/newGame';
 import { newProfile } from '@progress/profile';
 import { Game } from '../Game';
+import { offline } from '../offline';
 import { EndScreen, LostScreen, PlateScreen, Title } from './Screens';
 
 vi.stubGlobal('matchMedia', () => new EventTarget());
@@ -23,6 +24,13 @@ it('names the contract that can be played again, and counts the ones still to co
   screen.getByText(/^Four more contracts are/);
 });
 
+it('lets neither fingers nor keys begin a game while a new version takes over', () => {
+  offline.leaving = true;
+  render(<Title game={gameWith(JSON.stringify(newProfile(3)))} />);
+  expect(screen.getByTestId('start').closest('[inert]')).not.toBeNull();
+  expect(screen.getByRole('status').closest('[inert]')).toBeNull();
+  offline.leaving = false;
+});
 it('says so when nothing will be saved, and only then', () => {
   const { unmount } = render(<Title game={gameWith('null')} />);
   expect(screen.queryByText(/newer version/)).toBeNull();
