@@ -21,15 +21,16 @@ export const DOCK: Point = { x: 8, y: -196 };
 const ARRIVE = DAY * 0.9, DEPART = DAY * 0.8;
 const easeOut = (p: number): number => 1 - (1 - p) ** 2.2;
 
-export function haulerPose(state: GameState, part: number): Pose | null {
+/** `low`: it comes and goes lower, because something is written across the sky. */
+export function haulerPose(state: GameState, part: number, low = false): Pose | null {
   const clock = hauler(state);
   if (clock.docked) {
     const t = (state.tick + part) / 30;
     return { x: DOCK.x, y: DOCK.y + Math.sin(t * 1.1) * 2.5, heading: 0, thrust: 0 };
   }
-  if (clock.ticks <= ARRIVE) return along({ x: -330, y: -330 }, { x: -230, y: -330 }, { x: -130, y: DOCK.y }, DOCK, easeOut(1 - (clock.ticks - part) / ARRIVE));
+  if (clock.ticks <= ARRIVE) return along({ x: low ? -390 : -330, y: low ? -240 : -330 }, { x: -230, y: low ? -240 : -330 }, { x: -130, y: DOCK.y }, DOCK, easeOut(1 - (clock.ticks - part) / ARRIVE));
   const p = (clock.sinceLeft + part) / DEPART;
-  return p < 1 ? along(DOCK, { x: 110, y: DOCK.y }, { x: 230, y: -260 }, { x: 330, y: -400 }, p ** 1.8) : null;
+  return p < 1 ? along(DOCK, { x: 110, y: DOCK.y }, { x: 230, y: low ? -205 : -260 }, { x: low ? 390 : 330, y: low ? -250 : -400 }, p ** 1.8) : null;
 }
 
 /** Where Odo waits, when he deals with this captain or in this belt. He comes on the first day, and stays. */

@@ -42,7 +42,7 @@ it('never cuts: ships only come and go at the sides, turn in curves, and keep be
     const show = new Show(seed), { state } = show, was = new Map<number, { x: number; y: number; heading: number; hp: number }>();
     let day = state.tick;
     watch(show, 2, () => {
-      const [{ ships, buildings, missiles }] = state.rocks, here = new Set(ships.map(({ id }) => id));
+      const [{ ships, buildings, missiles, rockets }] = state.rocks, here = new Set(ships.map(({ id }) => id));
       expect(state.result).toBe(null);
       expect(state.tick - day).toBeLessThan(2);
       day = state.tick;
@@ -58,6 +58,7 @@ it('never cuts: ships only come and go at the sides, turn in curves, and keep be
       }
       for (const [id, { x, hp }] of was) if (!here.has(id)) { if (hp > 4) expect(Math.abs(x)).toBeGreaterThan(300); was.delete(id); }
       for (const missile of missiles) if (missile.age > 0 && Math.abs(missile.x) < 230) expect(inPicture(missile, missile.high).y).toBeGreaterThan(CEILING);
+      for (const rocket of rockets) if (rocket.age > 0) expect(inPicture(rocket, ALTITUDE).y).toBeGreaterThan(CEILING);
       expect(buildings.some(({ kind }) => kind === 'command')).toBe(true);
     });
   }

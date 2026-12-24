@@ -27,6 +27,8 @@ const SIDE = 330;
 export const CEILING = -322;
 /** Where a ship that climbs is turned back, on the ground plane, and how fast: faster than any of them turns by itself. */
 const HIGH = -300, TURN = 0.13;
+/** The turn that brings a nose down to the horizon, on the side it points to. */
+const level = (heading: number): number => Math.max(-TURN, Math.min(TURN, turnBetween(heading, cos(heading) < 0 ? TAU / 2 : 0)));
 const seconds = (n: number): number => Math.round(n * TICKS_PER_SECOND);
 /** Between two acts, and the same once nobody has touched the phone for a long time. */
 const PAUSE = seconds(8), LONG_PAUSE = seconds(28);
@@ -152,8 +154,8 @@ export class Show {
     // With no map there is nobody to say that a missile has arrived.
     state.belt.journeys = state.belt.journeys.filter(({ due }) => due > state.tick);
     anvil.ships.push(...going.filter(({ x }) => Math.abs(x) < SIDE + 60));
-    // In place of the turn it made by itself.
-    for (const ship of anvil.ships) if (ship.y < HIGH && sin(ship.heading) < 0) ship.heading += Math.max(-TURN, Math.min(TURN, turnBetween(ship.heading, cos(ship.heading) < 0 ? TAU / 2 : 0))) - ship.spin;
+    for (const ship of anvil.ships) if (ship.y < HIGH && sin(ship.heading) < 0) ship.heading += level(ship.heading) - ship.spin;
+    for (const rocket of anvil.rockets) if (rocket.y < HIGH && sin(rocket.heading) < 0) rocket.heading += level(rocket.heading);
     return events;
   }
 

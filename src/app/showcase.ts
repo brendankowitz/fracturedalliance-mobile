@@ -18,7 +18,8 @@ export function showcase(): GameState {
   state.raid.sent = Infinity;
   state.fleet.ships = [];
   if (state.fleet.contempt !== null) state.fleet.contempt.next = null;
-  state.rules = { ...state.rules, deadline: Infinity };
+  // The hauler comes only half as often, so that it is not in the middle of every fight.
+  state.rules = { ...state.rules, deadline: Infinity, haulerEvery: state.rules.haulerEvery * 2 };
   anvil.people = PEOPLE;
   STANDING.forEach((kind, n) => {
     const open = Array.from({ length: CELLS }, (_, cell) => cell).filter((cell) => fits(state, anvil, kind, cell)), cell = open[(n * 5) % open.length];

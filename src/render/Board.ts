@@ -272,8 +272,8 @@ export class Board implements Scene<Look> {
     this.#target(colony);
     this.#evening(colony, look.title);
     this.#ships.draw(state, colony, part, dt, look.title === undefined, this.#below, this.#above);
-    this.#missiles.draw(state, colony, part, dt, this.#above);
-    this.#visit(state, colony, part);
+    this.#missiles.draw(state, colony, part, dt, look.title !== undefined, this.#above);
+    this.#visit(state, colony, part, look.title !== undefined);
     this.#shoot(colony, part);
     this.#below.end();
     this.#above.end();
@@ -584,9 +584,9 @@ export class Board implements Scene<Look> {
     }
   }
 
-  #visit(state: GameState, colony: Colony, part: number): void {
+  #visit(state: GameState, colony: Colony, part: number, low: boolean): void {
     // Only Anvil has visitors.
-    const home = colony.rock === 0, pose = home ? haulerPose(state, part) : null;
+    const home = colony.rock === 0, pose = home ? haulerPose(state, part, low) : null;
     this.#hauler.view.visible = pose !== null;
     this.#beam.clear();
     if (pose !== null) {
