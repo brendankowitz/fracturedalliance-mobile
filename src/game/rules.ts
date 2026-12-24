@@ -117,7 +117,7 @@ const BLUEPRINTS: Readonly<Record<BlueprintId, Change>> = {
   salvage: (r) => { r.salvage += 3; },
   glass: (r) => { r.rackVolleys = 2; r.shipHull /= 2; },
   buried: (r) => { r.vaultsHidden = true; },
-  insured: (r) => { r.payback = 1.5; r.repairCost = Math.round(r.repairCost * 1.1); },
+  insured: (r) => { r.payback = 1.5; },
 };
 
 export const BLUEPRINT_IDS = Object.keys(BLUEPRINTS) as readonly BlueprintId[];

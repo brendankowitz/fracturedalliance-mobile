@@ -9,6 +9,7 @@ import type { CaptainId } from '../story/captains';
 import { FINDS } from '../story/finds';
 import { PEOPLE } from '../story/people';
 import { count, flag, list, one, orNull, shape, text, type Check } from './check';
+import { oreUnder } from './colony';
 import { DAY, DRILL, KINDS, ODO, ORES, type Kind, type Ore } from './content';
 import { isOpen, seen } from './finds';
 import { planRaid, type Raider } from './raid';
@@ -134,8 +135,9 @@ const STARTS = FINDS.filter(({ quick, startable, choices }) => quick && startabl
 /** What a deep drill costs now. Each one makes the next dearer. */
 export const drillCost = ({ quick, rocks }: GameState): number =>
   (quick.freeDrills > 0 ? 0 : DRILL.cost + DRILL.more * rocks.reduce((sum, colony) => sum + colony.buildings.filter(({ id }) => quick.deep.includes(id)).length, 0));
-/** Only in the open belt, and once for each mine. */
-export const canDeepen = ({ mode, quick }: GameState, mine: Building): boolean => mode === 'quick' && mine.kind === 'mine' && finished(mine) && !mine.hurt && !quick.deep.includes(mine.id);
+/** Only in the open belt, once for each mine, and while there is still ore under it. */
+export const canDeepen = ({ mode, quick }: GameState, colony: Colony, mine: Building): boolean =>
+  mode === 'quick' && mine.kind === 'mine' && finished(mine) && !mine.hurt && oreUnder(colony, mine.cell) !== null && !quick.deep.includes(mine.id);
 
 /** Two gifts, and never two of a sort. */
 function giftsAfter({ seed, quick, fleet: { flagship } }: GameState, n: number): Gift[] {
@@ -189,7 +191,7 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
   }
   if (command.type === 'drill') {
     const colony = colonyAt(state, command.rock), mine = colony === undefined ? undefined : at(colony, command.cell), cost = drillCost(state);
-    if (mine === undefined || !canDeepen(state, mine) || state.credits < cost) return true;
+    if (colony === undefined || mine === undefined || !canDeepen(state, colony, mine) || state.credits < cost) return true;
     state.credits -= cost;
     quick.freeDrills = Math.max(0, quick.freeDrills - 1);
     quick.deep.push(mine.id);
@@ -201,19 +203,21 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
   return true;
 }
 
-/** How long after a hauler has left the rest of the belt turns up. */
-const CALL_AFTER = 1.5 * DAY, RAID_AFTER = 3.5 * DAY;
+/** How long after a hauler has left the rest of the belt turns up. A find never comes in the same moment as Vex. */
+const CALL_AFTER = 1.5 * DAY, RAID_AFTER = 3.5 * DAY, FIND_AFTER_VEX = 2.5 * DAY;
 
-/** The visit after a hauler has gone. Every third brings a raid instead, but there is always something to decide: a gift, or a find. */
+/** The visit after a hauler has gone: Vex, a find or both, so that with the gifts there is something to decide every time. */
 function visit(state: GameState, gone: number): void {
-  const { quick, finds } = state;
-  if (gone % 3 === 1) {
+  const { quick, finds } = state, vex = gone % 3 === 1;
+  if (vex) {
     const { demands } = PEOPLE.kryll;
     quick.call = demands[Math.min(quick.demands, demands.length - 1)]?.id ?? null;
     quick.demands += 1;
-  } else if (gone % 3 === 2 || gone % 2 === 1) {
+  }
+  // Nobody may be able to pay Vex. When there is no gift either, something is found as well.
+  if (gone % 3 === 2 || (gone % 2 === 1 && gone > 1)) {
     const fresh = STARTS.filter(({ id }) => !seen(state, id)), find = fresh[throwsFor(state.seed, gone, 5)(fresh.length)];
-    if (find !== undefined) finds.coming.push({ id: find.id, rock: 0, due: state.tick });
+    if (find !== undefined) finds.coming.push({ id: find.id, rock: 0, due: state.tick + (vex ? FIND_AFTER_VEX : 0) });
   }
 }
 

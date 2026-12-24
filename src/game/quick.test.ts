@@ -128,8 +128,8 @@ describe('between haulers', () => {
     expect(raids).toBe(4);
     expect(crisis).toBe(11);
     expect(calls).toEqual(['vex-1', 'vex-2', 'vex-3', 'vex-4']);
-    // After every third hauler but two, and after those that bring a raid and no gift.
-    expect(new Set(finds).size).toBe(6);
+    // After every one that brings no gift, but the first, and now and then as well as one.
+    expect(new Set(finds).size).toBe(7);
   });
   it('robbers bring one more ship to a smuggler, every time', () => {
     const plain = belt(5, { shape: 'orbit', captain: 'union' }), wanted = belt(5, { shape: 'orbit', captain: 'smuggler' });
@@ -203,6 +203,24 @@ describe('a deep drill', () => {
     state.credits = drillCost(state) - 1;
     expect(apply(state, { type: 'drill', rock: 0, cell: second })).toEqual([]);
   });
+  it('needs a sound mine with ore under it, and goes when the mine is scrapped', () => {
+    const { state, cells: [first = 0, second = 0] } = mining(), [anvil] = state.rocks, [, one, two] = anvil.buildings;
+    if (one === undefined || two === undefined) throw new Error('No mines');
+    one.hurt = true;
+    expect(apply(state, { type: 'drill', rock: 0, cell: first })).toEqual([]);
+    one.hurt = false;
+    const { seams } = anvil.site;
+    anvil.site = { ...anvil.site, seams: seams.map((seam, cell) => (cell === second ? null : seam)) };
+    expect(apply(state, { type: 'drill', rock: 0, cell: second })).toEqual([]);
+    expect(state.credits).toBe(5000);
+    anvil.site = { ...anvil.site, seams };
+    const before = digging(state, anvil), cost = drillCost(state);
+    apply(state, { type: 'drill', rock: 0, cell: first });
+    apply(state, { type: 'scrap', rock: 0, cell: first });
+    expect(digging(state, anvil)).toBeLessThan(before);
+    // The next one is as cheap as the first was.
+    expect(drillCost(state)).toBe(cost);
+  });
   it('is free when Helion gave it, and unknown in a contract', () => {
     const { state, cells: [first = 0] } = mining();
     state.quick.gifts = [{ type: 'drills', n: 1 }];
@@ -219,18 +237,30 @@ describe('a deep drill', () => {
   });
 });
 
-it('late gifts are bigger', () => {
-  const people: number[] = [];
+it('late haulers ask for much more than one more than the last', () => {
+  for (const shape of SHAPES) {
+    const state = belt(9, { shape }), more = (n: number): number => askOf(state, n + 1).crates - askOf(state, n).crates;
+    expect(more(3)).toBeLessThan(12);
+    expect(more(11)).toBeGreaterThan(3 * more(3));
+    // The long drift, with its slower haulers, gets there sooner than the others.
+    expect(more(6) > 2 * more(4)).toBe(shape === 'drift');
+  }
+});
+
+it('late gifts are bigger, and are deep drills instead of a building', () => {
+  const people: number[] = [], sorts = new Set<string>(), early = new Set<string>();
   for (const seed of [5, 6, 7, 8, 9, 10]) {
     const state = belt(seed, { shape: 'orbit' });
     for (let n = 1; n <= 10; n += 1) {
       fill(state);
       until(state, 'undocked');
       state.raid.coming = [];
+      for (const { type } of state.quick.gifts) (n >= 8 ? sorts : early).add(type);
       if (n >= 8) people.push(...state.quick.gifts.flatMap((gift) => (gift.type === 'people' ? [gift.n] : [])));
       state.quick.gifts = [];
     }
   }
   expect(people.length).toBeGreaterThan(0);
   expect(people.every((n) => n === 10)).toBe(true);
+  expect([sorts.has('drills'), sorts.has('building'), early.has('drills'), early.has('building')]).toEqual([true, false, false, true]);
 });

@@ -112,7 +112,7 @@ describe('blueprints', () => {
     expect(new Set(aims([]))).toEqual(new Set(['vault']));
     expect(new Set(aims(['buried']))).toEqual(new Set(['habitat']));
   });
-  it('well insured: the price and half again for what is destroyed, and repairs that cost a little more', () => {
+  it('well insured: the price and half again for what is destroyed, and the usual price for repairs', () => {
     const paid = (blueprints: Setup['blueprints']): number => {
       const state = game({ blueprints }), [anvil] = state.rocks, cell = put(state, 'refinery');
       strike(state, anvil, cell, { x: 0, y: 0 }, []);
@@ -122,7 +122,7 @@ describe('blueprints', () => {
     };
     expect(paid([])).toBe(0);
     expect(paid(['insured'])).toBe(1.5 * BUILDINGS.refinery.cost);
-    expect(game({ blueprints: ['insured'] }).rules.repairCost / game().rules.repairCost).toBeCloseTo(1.1);
+    expect(game({ blueprints: ['insured'] }).rules.repairCost).toBe(game().rules.repairCost);
   });
   it('paper walls: half the price, and one hit is enough', () => {
     const after = (blueprints: Setup['blueprints']): string[] => {

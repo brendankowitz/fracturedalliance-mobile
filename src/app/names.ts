@@ -29,7 +29,7 @@ export const BLUEPRINTS: Readonly<Record<BlueprintId, Card>> = {
   salvage: { name: 'Salvage rights', art: 'icon-raider', gain: 'Every ship shot down leaves 3 crates.' },
   glass: { name: 'Glass cannon', art: 'icon-fighter', gain: 'Racks fire twice a battle.', price: 'Your ships have half the hull.' },
   buried: { name: 'Buried vaults', art: 'icon-vault', gain: 'Raiders cannot find vaults.', price: 'They look for habitats.' },
-  insured: { name: 'Well insured', art: 'icon-shield', gain: 'What is destroyed pays back its price, and half again.', price: 'Repairs cost a tenth more.' },
+  insured: { name: 'Well insured', art: 'icon-shield', gain: 'What is destroyed pays back its price, and half again.' },
 };
 
 export interface Told { readonly name: string; readonly line: string }

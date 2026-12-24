@@ -141,7 +141,7 @@ export function playBelt(seed: number, habit: Habit, change: Partial<Setup> = {}
     for (const b of anvil.buildings) if (b.hurt) apply(state, { type: 'repair', rock: 0, cell: b.cell });
     if (habit.careful && underAttack(anvil) !== anvil.alert && anvil.buildings.some((b) => b.kind === 'turret' && finished(b))) apply(state, { type: 'alert', rock: 0 });
     for (const b of anvil.buildings) if (b.kind === 'mine' && finished(b) && anvil.site.seams[b.cell] === null) apply(state, { type: 'scrap', rock: 0, cell: b.cell });
-    const cost = drillCost(state), shallow = anvil.buildings.find((b) => canDeepen(state, b) && b.on);
+    const cost = drillCost(state), shallow = anvil.buildings.find((b) => canDeepen(state, anvil, b) && b.on);
     if (shallow !== undefined && cost <= Math.max(habit.drills, state.credits / 2) && state.credits >= cost + (cost > 0 ? 150 : 0) && (cost === 0 || state.quick.hauler > 3) && apply(state, { type: 'drill', rock: 0, cell: shallow.cell }).length > 0) { decided.push(state.quick.hauler); continue; }
     const kind = next(state, habit);
     if (kind === null || lacking(state, anvil, kind) !== null || (costToBuild(state, kind) > 0 && state.credits - costToBuild(state, kind) < 60)) continue;

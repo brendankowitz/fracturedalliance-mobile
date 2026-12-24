@@ -89,10 +89,10 @@ function Standing({ session, building: b }: { readonly session: Session; readonl
         <button type="button" className="go dim" onClick={() => { putDown(session); }}>Close</button>
         {b.kind !== 'command' && (
           <button type="button" className={`go ${sure === 'scrap' ? 'hot' : 'dim'}`} onClick={() => { ask('scrap', () => { session.send({ type: 'scrap', rock, cell: b.cell }); putDown(session); }); }}>
-            {sure === 'scrap' ? 'Really scrap it?' : `Scrap for ${half}`}
+            {sure === 'scrap' ? 'Really scrap it?' : `Scrap for ${half}`}{state.quick.deep.includes(b.id) && <small>The drill is lost</small>}
           </button>
         )}
-        {canDeepen(state, b) && (
+        {canDeepen(state, colony, b) && (
           <button type="button" className={`go ${sure === 'drill' ? 'hot' : ''}`} data-testid="drill" disabled={state.credits < drill} onClick={() => { ask('drill', () => { session.send({ type: 'drill', rock, cell: b.cell }); }); }}>
             {sure !== 'drill' ? 'Deep drill' : drill === 0 ? 'Drill here?' : `Pay ${drill}?`}<small>{sure === 'drill' ? 'For good' : `${drill === 0 ? 'Free' : drill}, +${DRILL.crates} a day`}</small>
           </button>

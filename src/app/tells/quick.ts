@@ -23,7 +23,7 @@ export const quickTells: Tells = {
   },
   calm(state, colony) {
     const { freeDrills } = state.quick, cost = drillCost(state);
-    if (state.credits < cost + 200 || !colony.buildings.some((mine) => canDeepen(state, mine))) return null;
+    if ((cost > 0 && state.credits < cost + 200) || !colony.buildings.some((mine) => canDeepen(state, colony, mine))) return null;
     if (freeDrills > 0) return `${freeDrills === 1 ? 'A free deep drill is' : `${freeDrills} free deep drills are`} waiting. Tap a mine.`;
     return state.quick.hauler > 4 ? `Money to spare? Tap a mine: a deep drill costs ${cost}.` : null;
   },
