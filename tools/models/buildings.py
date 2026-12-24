@@ -1,6 +1,7 @@
 """The colony's buildings, each on one cell with its origin at the middle of the ground."""
 from forge import *
 from forge import _hex
+from mathutils import Matrix
 from rock import boulder
 
 def pad(mat=None):
@@ -107,13 +108,66 @@ def vault():
 def turret_base():
     pad(); lathe([(.36, .05), (.37, .1), (.27, .2), (.22, .21)], (0, 0, 0), BRONZE(), sharp=40); ring(8, .33, lambda x, y, a: box((.06, .05, .1), (x, y, .06), STEEL(), (0, 0, a))); cyl(.2, .08, (0, 0, .2), DARK())
 def turret_head(aim=0):
-    """The part that turns. turn.py renders it at every heading, and MUZZLE there must match the barrel tips here."""
+    """The part that turns. turn.py renders it at every heading, and the muzzles in src/render/guns.ts must match the barrel tips here."""
     lathe([(.24, .27), (.27, .33), (.27, .43), (.2, .55), (.1, .6), (0, .61)], (0, 0, 0), COPPER(), sharp=50); torus(.272, .015, (0, 0, .38), CREAM()); ca, sa = math.cos(aim), math.sin(aim)
     for s in (-1, 1):
         ox, oy = -sa * .11 * s, ca * .11 * s; f = lambda d, z: (ox + ca * d, oy + sa * d, .44 + z)
         tube([f(.12, 0), f(.62, .26)], .036, STEEL()); tube([f(.12, 0), f(.34, .115)], .055, DARK()); tube([f(.58, .24), f(.68, .29)], .05, DARK()); tube([f(.679, .2895), f(.683, .2915)], .026, lamp('#ff9a4a', 10))
     ball(.075, (ca * .2, sa * .2, .44), lamp('#69f0d8', 4)); cyl(.05, .09, (-ca * .1, -sa * .1, .57), STEEL(), n=16); box((.16, .2, .15), (-ca * .24, -sa * .24, .32), SLATE(), (0, 0, aim))
 def turret(aim=-2.0): turret_base(); turret_head(aim)
+
+def aimed(build, aim):
+    """Builds something that points along x, and turns all of it about the middle."""
+    before = set(bpy.data.objects); build()
+    for o in set(bpy.data.objects) - before: o.matrix_basis = Matrix.Rotation(aim, 4, 'Z') @ o.matrix_basis
+
+def popgun_base():
+    """An old drum on the pad, held down with whatever was heavy."""
+    pad(paint('#5c5148', .3, .7)); drum = paint('#5b7f96', .35, .5, 1.6); cyl(.2, .2, (0, 0, .05), drum)
+    for z in (.09, .19): torus(.201, .012, (0, 0, z), drum)
+    ring(3, .3, lambda x, y, a: tube([(x * .6, y * .6, .2), (x * 1.18, y * 1.18, .06)], .02, BRONZE()), .35)
+    sack = plain('#a08a62', 0, .95)
+    for x, y, z, a in ((-.31, .2, .05, 1.4), (-.33, -.03, .05, 1.7), (-.32, .09, .125, 1.5), (.1, -.35, .05, .2), (.29, -.27, .05, .9)): box((.21, .12, .085), (x, y, z), sack, (0, 0, a), .036, .86)
+def popgun_head(aim=0):
+    """One pipe on a boiler. The muzzles in src/render/guns.ts must match its mouth."""
+    tilt = -math.atan(.46); on = lambda d, side=0, up=0: (d * .908 - up * .418, side, .42 + d * .418 + up * .908); along = (0, math.pi / 2 + tilt, 0)
+    def build():
+        cyl(.13, .07, (0, 0, .25), DARK(), .09)
+        for s in (-1, 1): box((.09, .022, .2), (0, .125 * s, .28), BRONZE(), bevel=.006); cyl(.028, .02, (0, .135 * s, .42), STEEL(), n=12, rot=(-s * math.pi / 2, 0, 0))
+        lathe([(0, -.19), (.07, -.18), (.112, -.13), (.115, .13), (.09, .17), (.05, .18)], on(0), paint('#6f9a72', .35, .5, 1.7), rot=along, sharp=40)
+        for d in (-.1, .1): torus(.117, .011, on(d), BRONZE(), along)
+        box((.12, .1, .016), on(.0, .02, .108), paint('#b4543a', .4, .5, 1.6), (.25, tilt, .2), .004)                      # a patch
+        tube([on(.14), on(.5)], .036, STEEL()); [torus(.05, .009, on(d), DARK(), along, 24) for d in (.2, .225, .25, .275, .3)]    # the pipe, and a spring from something else
+        torus(.044, .014, on(.4), COPPER(), along, 24); lathe([(.036, 0), (.045, .05), (.066, .095), (.094, .125), (.084, .125), (.056, .095), (.03, .05)], on(.47), BRONZE(), rot=along, sharp=60)
+        cyl(.03, .008, on(.53), lamp('#ff9a4a', 5), n=20, rot=along, bev=.001)
+        cyl(.05, .11, on(-.02, -.045, .1), CREAM(), .072, 24, (.1, -.12, 0)); cyl(.058, .004, on(-.055, -.055, .214), DARK(), n=20, rot=(.1, -.12, 0), bev=.001)   # a bucket of rounds
+        tube([on(-.18), on(-.3)], .018, STEEL()); boulder(on(-.31, 0, -.04), .078, plain('#8d8378', 0, .9), 3.1, 2, .4); torus(.078, .009, on(-.3, 0, -.03), plain('#caa86a', 0, .9), along, 24)
+    aimed(build, aim)
+def popgun(aim=-2.0): popgun_base(); popgun_head(aim)
+
+def catcher_base():
+    pad(); lathe([(.4, .05), (.4, .1), (.3, .15), (.24, .22), (.2, .22)], (0, 0, 0), SLATE(), 6, (0, 0, .52), .012); torus(.235, .014, (0, 0, .215), BRONZE())
+    ring(6, .355, lambda x, y, a: box((.03, .09, .02), (x, y, .115), lamp('#ff8a3a', 3), (0, 0, a), .003), .52)
+def catcher_head(aim=0):
+    """A dish that listens, and a rack of darts at each side of it. The muzzles in src/render/guns.ts must match the racks."""
+    lean = math.radians(52); axis = Vector((math.sin(lean), 0, math.cos(lean))); up = Vector((-math.cos(lean), 0, math.sin(lean))); c = Vector((-.05, 0, .6)); tilt = -math.atan(.46)
+    on = lambda d, a=0, r=0: tuple(c + axis * d + Vector((0, 1, 0)) * r * math.sin(a) + up * r * math.cos(a))
+    def build():
+        cyl(.21, .07, (0, 0, .22), DARK(), .18); cyl(.1, .14, (-.03, 0, .28), SLATE(), .07)
+        deep = lambda r: .95 * r * r
+        rs = [.36 * i / 12 for i in range(13)]; lathe([(r, deep(r)) for r in rs] + [(r, deep(r) - .028) for r in rs[::-1]], tuple(c), CREAM(), 56, (0, lean, 0), sharp=60)
+        torus(.362, .02, on(deep(.36) - .012), COPPER(), (0, lean, 0), 56); torus(.2, .008, on(deep(.2) + .004), COPPER(), (0, lean, 0)); cyl(.07, .02, on(.0), BRONZE(), rot=(0, lean, 0))
+        for k in range(8): a = math.tau * k / 8; tube([on(deep(r) - .038, a, r) for r in (.04, .14, .24, .34)], .014, BRONZE())
+        for k in range(3): a = math.tau * k / 3 + math.pi; tube([on(deep(.33), a, .33), on(.27, a, .03)], .01, STEEL())
+        cyl(.03, .06, on(.23), DARK(), .045, 20, (0, lean, 0)); ball(.052, on(.305), lamp('#ff7a3a', 7), n=20)
+        box((.16, .2, .12), (-.2, 0, .27), STEEL())
+        for s in (-1, 1):
+            tube([(-.02, .1 * s, .3), (-.02, .33 * s, .3), (0, .37 * s, .36)], .03, BRONZE()); at = lambda d, y=0, z=0: (d * .908 - z * .418, .385 * s + y, .42 + d * .418 + z * .908)
+            box((.15, .16, .28), at(-.14), VERD(), (0, math.pi / 2 + tilt, 0), .012); box((.158, .168, .03), at(-.07), CREAM(), (0, math.pi / 2 + tilt, 0), .004)
+            for y in (-.038, .038):
+                for z in (-.036, .036): cyl(.03, .012, at(.135, y, z), DARK(), n=16, rot=(0, math.pi / 2 + tilt, 0), bev=.002); lathe([(.021, 0), (.021, .025), (.012, .05), (0, .062)], at(.14, y, z), lamp('#ff5a34', 1.2), 14, (0, math.pi / 2 + tilt, 0), sharp=60)
+    aimed(build, aim)
+def catcher(aim=-2.0): catcher_base(); catcher_head(aim)
 
 def shield():
     pad(); lathe([(.4, .05), (.41, .1), (.33, .17), (.2, .19)], (0, 0, 0), SLATE(), sharp=40); ring(6, .36, lambda x, y, a: box((.02, .07, .03), (x, y, .125), lamp('#3df0dc', 6), (0, 0, a), .003)); lathe([(.16, .18), (.1, .28), (.08, .4), (.12, .43)], (0, 0, 0), BRONZE())
@@ -141,4 +195,4 @@ def scaffold():
     for k in range(4): tube([(*q[k], .06), (*q[(k + 1) % 4], .76)], .008, STEEL())
     box((.74, .3, .02), (0, .2, .28), CREAM()); box((.3, .74, .02), (.2, 0, .52), CREAM()); box((.4, .4, .12), (0, 0, .05), STEEL()); tube([(-.1, -.1, .1), (-.1, -.1, 1.0), (.35, .1, 1.0), (.35, .1, .86)], .016, COPPER()); ball(.02, (-.1, -.1, 1.02), lamp('#ff5a3c', 14), n=10)
 
-ALL = {f.__name__: f for f in (command, habitat, life, water, solar, reactor, mine, refinery, vault, turret, turret_base, shield, silo, engine, scaffold)}
+ALL = {f.__name__: f for f in (command, habitat, life, water, solar, reactor, mine, refinery, vault, turret, turret_base, popgun, popgun_base, catcher, catcher_base, shield, silo, engine, scaffold)}

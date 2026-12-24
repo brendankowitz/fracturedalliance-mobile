@@ -6,7 +6,7 @@ import { Game } from './Game';
 
 const board = vi.hoisted(() => ({ tap: vi.fn(() => ({ type: 'away' })), resize: vi.fn(), draw: vi.fn(), events: vi.fn(), destroy: vi.fn() }));
 vi.mock('@render/Stage', () => ({
-  Stage: { create: () => Promise.resolve({ scene: board, shown: 'board', flight: null, onFrame: vi.fn(), onGraphics: vi.fn(), show: vi.fn(), leave: vi.fn() }) },
+  Stage: { create: () => Promise.resolve({ scene: board, shown: 'board', flight: null, onFrame: vi.fn(), onGraphics: vi.fn(), hurry: vi.fn(), show: vi.fn(), leave: vi.fn() }) },
 }));
 vi.stubGlobal('matchMedia', () => new EventTarget());
 vi.stubGlobal('ResizeObserver', class { observe = vi.fn(); disconnect = vi.fn(); });

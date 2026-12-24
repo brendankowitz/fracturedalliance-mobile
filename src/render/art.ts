@@ -1,6 +1,6 @@
 /** The baked sprites: where they are, how big they are on the board, and how to load them. */
-import { Assets, Rectangle, Texture } from 'pixi.js';
-import { FLAT, TAU, turnBetween } from '@game/board';
+import { Assets, Rectangle, Texture, type Sprite } from 'pixi.js';
+import { FLAT, TAU } from '@game/board';
 import { ORE_FILE, seamArt, urlOf } from './pictures';
 
 export { seamArt, urlOf };
@@ -18,15 +18,27 @@ export function sizeOf(name: string): Placed {
   if (name.startsWith('pebble-')) return { width: 80, height: 80, x: 40, y: 40 };
   return sizes[name] ?? BUILDING;
 }
+/** The buildings that did not come with the game. Their pictures are fetched when the first of them is seen. */
+const LATE: readonly string[] = ['silo', 'engine', 'popgun', 'popgun_base', 'catcher', 'catcher_base'];
+export const isLate = (name: string): boolean => LATE.includes(name);
+/** Gives a sprite its size, and puts its origin where the picture has it. */
+export function place(sprite: Sprite, name: string): Sprite {
+  const size = sizeOf(name);
+  sprite.anchor.set(size.x / size.width, size.y / size.height);
+  sprite.width = size.width;
+  sprite.height = size.height;
+  return sprite;
+}
 
 const HEADINGS = 24, COLUMNS = 6, ROWS = 4;
 /** The first five come with the game, and the others when something first asks for them. */
 const AT_ONCE = ['turret', 'raider', 'hauler', 'scout', 'gunship'] as const;
-export type Turning = (typeof AT_ONCE)[number] | 'odo' | 'grund' | 'helion' | 'fighter' | 'bastion' | 'freighter' | 'contempt' | 'blast' | 'scatter' | 'burner' | 'breaker' | 'decoy';
+export type Turning = (typeof AT_ONCE)[number] | 'popgun' | 'catcher' | 'odo' | 'grund' | 'helion' | 'fighter' | 'bastion' | 'freighter' | 'contempt' | 'blast' | 'scatter' | 'burner' | 'breaker' | 'decoy';
+const GUN: Placed = { width: 88, height: 88, x: 44, y: 58 };
 const MISSILE: Placed = { width: 80, height: 80, x: 40, y: 40 };
 /** Frame size on the board, and the point the model turns about. */
 export const TURNING: Readonly<Record<Turning, Placed>> = {
-  turret: { width: 88, height: 88, x: 44, y: 58 },
+  turret: GUN, popgun: GUN, catcher: GUN,
   raider: { width: 92, height: 92, x: 46, y: 50 },
   hauler: { width: 172, height: 172, x: 86, y: 90 },
   scout: { width: 64, height: 64, x: 32, y: 36 },
@@ -44,13 +56,8 @@ export const TURNING: Readonly<Record<Turning, Placed>> = {
 export const frameFor = (heading: number): number => ((Math.round((heading / TAU) * HEADINGS) % HEADINGS) + HEADINGS) % HEADINGS;
 /** The angle in the picture of something on the board that points along a heading. */
 export const seenAt = (heading: number): number => Math.atan2(Math.sin(heading) * FLAT, Math.cos(heading));
-/** Which picture of a turret points along a heading, and how far it has to be tilted to do so exactly. A turret was taken from where the board is seen, unlike the ships. */
-export function pictureFor(heading: number): { readonly frame: number; readonly tilt: number } {
-  const frame = frameFor(heading);
-  return { frame, tilt: turnBetween(seenAt((frame / HEADINGS) * TAU), seenAt(heading)) };
-}
 
-function slice(sheet: Texture, columns: number, rows: number): Texture[] {
+export function slice(sheet: Texture, columns: number, rows: number): Texture[] {
   const w = sheet.width / columns, h = sheet.height / rows;
   return Array.from({ length: columns * rows }, (_, n) =>
     new Texture({ source: sheet.source, frame: new Rectangle((n % columns) * w, Math.floor(n / columns) * h, w, h) }));
@@ -64,17 +71,23 @@ export interface Art {
   readonly later: (name: string) => Promise<Texture>;
   readonly boom: readonly Texture[];
   readonly flame: readonly Texture[];
+  /** The frames of any other row of pictures, fetched like a turning sheet. */
+  readonly strip: (name: string, frames: number) => readonly Texture[];
   /** A soft round light, for tinting. */
   readonly glow: Texture;
+  /** A thin ring, and a skin of light that is brightest at its edge. */
+  readonly ring: Texture;
+  readonly bubble: Texture;
 }
 
-function softLight(): Texture {
+type Stops = readonly (readonly [number, number])[];
+function light(stops: Stops): Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const pen = canvas.getContext('2d');
   if (pen !== null) {
     const fade = pen.createRadialGradient(64, 64, 0, 64, 64, 64);
-    fade.addColorStop(0, 'rgba(255,255,255,1)'); fade.addColorStop(0.35, 'rgba(255,255,255,.42)'); fade.addColorStop(1, 'rgba(255,255,255,0)');
+    for (const [at, alpha] of stops) fade.addColorStop(at, `rgba(255,255,255,${alpha})`);
     pen.fillStyle = fade;
     pen.fillRect(0, 0, 128, 128);
   }
@@ -86,18 +99,29 @@ const STILL = [
   'pebble-wild', 'pebble-ally', 'sky-home', 'sky-war', ...Object.keys(ORE_FILE).map(seamArt),
 ] as const;
 
-let loading: Promise<Art> | null = null;
+let loading: Promise<Art> | null = null, failed = false;
 /** Loads everything once. A failure is forgotten, so that trying again really does. */
 export function loadArt(progress?: (done: number) => void): Promise<Art> {
-  loading ??= load(progress).catch((error: unknown) => { loading = null; throw error; });
+  loading ??= load(progress).catch((error: unknown) => { loading = null; failed = true; throw error; });
   return loading;
 }
 async function load(progress?: (done: number) => void): Promise<Art> {
   const names = [...STILL, 'boom', 'flame', ...AT_ONCE.map((t) => `turn-${t}`)];
+  // The browser may have stored a wifi's sign-in page in place of a picture, and would give it out again.
+  if (failed) await Promise.all(names.filter((name) => !Assets.cache.has(name)).map((name) => fetch(urlOf(name), { cache: 'reload' }).catch(() => undefined)));
   await Assets.load(names.map((name) => ({ alias: name, src: urlOf(name) })), progress);
   const still = (name: string): Texture => Assets.get<Texture>(name);
   const later = (name: string): Promise<Texture> => Assets.load<Texture>({ alias: name, src: urlOf(name) });
   const sheets = new Map<Turning, Texture[]>(AT_ONCE.map((name) => [name, slice(still(`turn-${name}`), COLUMNS, ROWS)]));
+  const strips = new Map<string, Texture[]>();
+  const strip = (name: string, frames: number): readonly Texture[] => {
+    const known = strips.get(name);
+    if (known !== undefined) return known;
+    const cut: Texture[] = [];
+    strips.set(name, cut);
+    later(name).then((row) => { cut.push(...slice(row, frames, 1)); }, () => { strips.delete(name); });
+    return cut;
+  };
   const asked = new Set<Turning>(AT_ONCE);
   const turning = (name: Turning): readonly Texture[] => {
     // Always the same list, so that a ship already flying appears too once the picture is here.
@@ -110,6 +134,8 @@ async function load(progress?: (done: number) => void): Promise<Art> {
     return frames;
   };
   return {
-    still, later, turning, glow: softLight(), boom: slice(still('boom'), 12, 1), flame: slice(still('flame'), 8, 1),
+    still, later, turning, strip,
+    glow: light([[0, 1], [0.35, 0.42], [1, 0]]), ring: light([[0, 0], [0.72, 0], [0.88, 1], [1, 0]]), bubble: light([[0, 0.05], [0.6, 0.12], [0.9, 0.75], [0.96, 0.9], [1, 0]]),
+    boom: slice(still('boom'), 12, 1), flame: slice(still('flame'), 8, 1),
   };
 }

@@ -5,7 +5,7 @@
 import { FLAT, type Point } from '@game/board';
 import { contractOf, type GameState } from '@game/state';
 import { DAY } from '@game/content';
-import { hauler } from '@game/trade';
+import { hauler, odoBuys } from '@game/trade';
 
 export interface Pose extends Point { readonly heading: number; readonly thrust: number }
 
@@ -18,7 +18,7 @@ export function along(a: Point, b: Point, c: Point, d: Point, p: number): Pose {
 }
 
 export const DOCK: Point = { x: 8, y: -196 };
-const ARRIVE = DAY * 0.9, DEPART = DAY * 0.8;
+export const ARRIVE = DAY * 0.9, DEPART = DAY * 0.8;
 const easeOut = (p: number): number => 1 - (1 - p) ** 2.2;
 
 export function haulerPose(state: GameState, part: number): Pose | null {
@@ -36,7 +36,7 @@ export function haulerPose(state: GameState, part: number): Pose | null {
 export const MOORING: Point = { x: -150, y: -118 };
 const ODO_COMES = DAY * 1.2;
 export function odoPose(state: GameState, part: number): Pose | null {
-  if (!state.rules.sellToOdo && state.mode !== 'quick') return null;
+  if (!odoBuys(state) && state.mode !== 'quick') return null;
   const t = state.tick + part, p = t / ODO_COMES;
   const there = along({ x: -340, y: -20 }, { x: -290, y: -60 }, { x: -210, y: -100 }, MOORING, easeOut(Math.min(1, p)));
   return p < 1 ? there : { ...there, y: there.y + Math.sin(((t - ODO_COMES) / 30) * 0.9) * 2.5, thrust: 0 };

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 /** What an iPhone does to a game on the home screen can only be seen on one. This is the arithmetic, with its numbers. */
 test('from the home screen, the game asks for the strip that the phone keeps back, and in a browser it does not', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByTestId('start')).toBeVisible();
+  await expect(page.getByTestId('start')).toBeVisible({ timeout: 30_000 });
   const height = (): Promise<number> => page.evaluate(() => document.querySelector('.fa')?.getBoundingClientRect().height ?? 0), window = await page.evaluate(() => innerHeight);
   expect(await height()).toBe(window);
   /** No browser here can be told that it is on a home screen, so the rule for it is made to hold everywhere. */

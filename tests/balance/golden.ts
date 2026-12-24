@@ -1,7 +1,9 @@
 /**
  * Whole contracts recorded with the first released version of the simulation: what the player did, and a hash of
- * each day. Players have saves from it, so contracts 1 and 2 must go on playing exactly like this. The recordings
- * are never made again, but for the last two days of one of them, which says why in its `note`. When the state changes shape, only `released` below may change, to read it the old way.
+ * each day. Players have saves from it, so contract 1 must go on playing exactly like this. Contract 2 does until a
+ * turret first fires, because turrets reach the whole sky since, or its second raid comes, because that is smaller now.
+ * From there it only has to go on to an end. The recordings are never made again, but for the last two days of one of
+ * them, which says why in its `note`. When the state changes shape, only `released` below may change, to read it the old way.
  */
 import type { GameState } from '@game/state';
 import { apply, step } from '@game/step';
@@ -20,8 +22,9 @@ export interface Recording {
 
 /** What was "ours" is now "us", and everything said nothing of which rock it was on. */
 const releasedSide = (thing: object): object => ('side' in thing && thing.side === 'us' ? { ...thing, side: 'ours' } : thing);
-/** Ships had no hull and no mark for the flagship, and a shot said nothing of what it was for or how hard it hit. */
-const releasedFlyer = (thing: object): object => ({ ...releasedSide(thing), hull: undefined, flagship: undefined, sky: undefined, damage: undefined });
+/** Ships had no hull, no mark for the flagship and nothing of what a war needs, and a shot said nothing of what fired it, what it was for or how hard it hit. */
+const NEWER = ['hull', 'flagship', 'parts', 'most', 'shield', 'rest', 'racks', 'spin', 'foe', 'way', 'charge', 'vent', 'kind', 'sky', 'damage'] as const;
+const releasedFlyer = (thing: object): object => ({ ...releasedSide(thing), ...Object.fromEntries(NEWER.map((key) => [key, undefined])) });
 /** The state as the released version kept it: one rock, and everything in one place. */
 function released(state: GameState): unknown {
   const { seed, rng, tick, nextId, credits, shipped, prices, loan, result } = state, [{ site, people, stores, buildings, short, tanks, alert, focus, ships, shots }] = state.rocks;
@@ -30,7 +33,7 @@ function released(state: GameState): unknown {
     raids: state.raid.sent, ships: ships.map(releasedFlyer), shots: shots.map(releasedFlyer), result,
   };
 }
-const releasedEvent = (event: GameEvent): unknown => ({ ...releasedSide(event), rock: undefined, ...(event.type === 'movedIn' ? { type: 'arrived' } : {}) });
+const releasedEvent = (event: GameEvent): unknown => ({ ...releasedSide(event), rock: undefined, ship: undefined, ...(event.type === 'movedIn' ? { type: 'arrived' } : {}), ...(event.type === 'raid' ? { who: undefined } : {}) });
 /** A command of the released version, as it is given now. */
 export const commandNow = (command: object): Command => ({ ...command, rock: 0 }) as Command;
 
@@ -48,8 +51,8 @@ export function hashOf(state: GameState, events: readonly GameEvent[]): string {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-/** Plays the commands from wherever the state is, and gives a hash for each day from there on. */
-export function replay(state: GameState, commands: Recording['commands'], day: number, last = Infinity): string[] {
+/** Plays the commands from wherever the state is, and gives a hash for each day from there on. `onEvents` sees what happens in each tick. */
+export function replay(state: GameState, commands: Recording['commands'], day: number, last = Infinity, onEvents: (events: readonly GameEvent[]) => void = () => undefined): string[] {
   const days: string[] = [];
   let next = commands.findIndex(([tick]) => tick >= state.tick), events: GameEvent[] = [];
   if (next < 0) next = commands.length;
@@ -61,6 +64,8 @@ export function replay(state: GameState, commands: Recording['commands'], day: n
     }
     if (state.tick % day === 0 || over()) { days.push(hashOf(state, events)); events = []; }
     if (over()) return days;
-    events.push(...step(state));
+    const now = step(state);
+    onEvents(now);
+    events.push(...now);
   }
 }

@@ -51,7 +51,7 @@ the odd thing that somebody left behind.
 
 <div align="center">
 <img src="docs/screenshots/map.jpg" width="24%" alt="The belt map: two settled rocks, a scout on its way through the dark, and rocks nobody has looked at yet" />
-<img src="docs/screenshots/second.jpg" width="24%" alt="A second rock called Ladle, with two mines on its nightglass" />
+<img src="docs/screenshots/second.jpg" width="24%" alt="A second rock called Thimble, with two mines on its nightglass" />
 <img src="docs/screenshots/find.jpg" width="24%" alt="A find: a cracked dome with a garden still growing in it, and three things to do about it" />
 </div>
 
@@ -63,6 +63,17 @@ twice in a row and they come to see what else you have.
 <img src="docs/screenshots/choice.jpg" width="24%" alt="Two contracts to choose from: one with a map, one with three buyers" />
 <img src="docs/screenshots/comms.jpg" width="24%" alt="Comms: Vex, Odo and the Elder, how far each trusts you, and what each has ordered" />
 <img src="docs/screenshots/demand.jpg" width="24%" alt="Magistrate Vex makes a demand, with the price of each answer on its button" />
+</div>
+
+**Then somebody starts a war, and you choose which.** In one, a gunship called *Contempt of Court* eats your haulers,
+and you build ships to stop it. Drag guns, racks and shields onto a hull, and save the rockets for the moment it opens its
+vents. In the other, a rock full of missiles fires on you by timetable, and you fire back. Draw a line across it: a
+short one hits hard, a long one hits wide, and you see what it will flatten before you launch.
+
+<div align="center">
+<img src="docs/screenshots/battle.jpg" width="24%" alt="A battle over the colony: a volley of rockets bursts on a big red gunship while fighters and a bastion circle it" />
+<img src="docs/screenshots/aiming.jpg" width="24%" alt="Aiming a barrage: a line across the enemy rock, with a mark on every building it will flatten" />
+<img src="docs/screenshots/barrage.jpg" width="24%" alt="The barrage comes down: missiles on trails of smoke, and the first building going up in flames" />
 </div>
 
 And every contract turns up a **plate**: a few seconds from the last night of the planet this belt used to be.
@@ -91,8 +102,12 @@ leave short end it. A belt code of three words gives a friend the same belt, and
 | **3. Unclaimed** | Playable. A map, a second rock, and 20 crates of nightglass to bring home |
 | **3. The long haul** | Playable, in place of the other one. Three orders to fill, from three neighbours |
 | **4. The Magistrate** | Playable. 320 crates, while Vex sends a demand every 12 days |
+| **5. Dry dock** | Playable. Build a fleet and destroy the *Contempt of Court* |
+| **5. Answering fire** | Playable, in place of the other one. Flatten six buildings in one barrage, while they fire on you |
 | **Open belt** | Playable, once you have won contract 2. A quick game with a belt of the day |
-| **Contracts 5 to 7** | In the works. Fleets, missiles, ramming, and who broke the world |
+| **Contracts 6 and 7** | In the works. Taking sides, ramming, and who broke the world |
+
+After one visit it also plays without a connection. Add it to the home screen, and it fills the whole screen.
 
 The whole design is in [`docs/functional-design.md`](docs/functional-design.md).
 
@@ -122,7 +137,7 @@ rendered with Blender. Ships and turrets are rendered at 24 headings under one l
 
 **Balance is played, not guessed.** A scripted player runs whole contracts on six rocks. Only building
 mines loses. Growing a colony wins. In contract 2, a colony without turrets loses every time. In contract 3, so does one that never looks at the map.
-In contract 4, talking wins and silence loses.
+In contract 4, talking wins and silence loses. In contract 5, whole charters are played up to it, with whatever each brings along.
 
 | Where | What |
 |---|---|

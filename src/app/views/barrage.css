@@ -1,0 +1,9 @@
+.strike { display: flex; flex-direction: column; gap: 8px; }
+.warheads { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 0 2px; }
+.fa .warheads .card { position: relative; width: auto; height: 68px; min-width: 0; padding: 0 1px 3px; font-size: 12px; line-height: 1.05; }
+.fa .warheads img { width: 40px; height: 34px; margin: 0; object-fit: contain; }
+.warheads em { position: absolute; right: 3px; top: 2px; min-width: 18px; padding: 1px 4px; border-radius: 9px; font-style: normal; font-size: 12px; text-align: center; color: #06281a; background: #7ff0b4; }
+.strike .actions .go { min-height: 48px; } .strike .actions .short { flex: .42; }
+/* Two lines and the buttons have to fit above the clock. */
+.fa .flight-note { flex: 1; min-height: 0; padding: 4px 10px; display: flex; flex-direction: column; justify-content: center; gap: 2px; text-align: center; font-size: 14px; line-height: 1.15; } .flight-note h2 { font-size: 20px; line-height: 1.1; }
+.fa .go.other { position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%); min-height: 44px; padding: 4px 18px; }

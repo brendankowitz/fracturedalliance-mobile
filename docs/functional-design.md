@@ -142,7 +142,7 @@ They need four things, always shown at the top of the screen:
 
 Keep room to spare and people are **comfortable**: they pay double rent. Fill every bunk and you get more workers but less rent. That is the choice at the heart of a colony.
 
-Raids matter more this way. A turret protects a building, but losing a life dome puts everyone inside on the clock.
+Raids matter more this way. A turret guards the whole sky, but losing a life dome puts everyone inside on the clock.
 
 ### Your money
 
@@ -212,9 +212,9 @@ There are nine contracts. You play seven, because twice you choose between two. 
 
 ### 5. Choose: Dry dock or Answering fire
 
-**Dry dock.** Goal: destroy the gunship *Contempt of Court* by day 150. New: building and fitting ships, commanding a fleet. The catch: it hunts your haulers until you deal with it.
+**Dry dock.** Goal: destroy the gunship *Contempt of Court* by day 150. New: building and fitting ships, commanding a fleet. The catch: it hunts your haulers until you deal with it. It answers to nobody, so a truce with Vex does not stop it, and fighting it does not break the truce. Attacking Vex's rock while it is out does.
 
-**Answering fire.** Goal: flatten six buildings in one barrage by day 150. New: silos, five warheads, drawing a strike. The catch: they have silos too.
+**Answering fire.** Goal: flatten six buildings in one barrage by day 150. New: silos, five warheads, drawing a strike. The catch: they have silos too. The Annex fires by timetable, truce or not, and firing back breaks no truce. Its great shield stops the first missiles of every barrage, and fewer each time it has fired.
 
 - **Plate:** the first evidence. It clears two suspects.
 
@@ -258,7 +258,7 @@ Most buildings care where they stand. That is the puzzle. You begin with 1,000 c
 | Waterworks | 240 | 1 power, 1 worker | Water for 12 | On an ice seam |
 | Refinery | 420 | 3 power, 2 workers | Doubles up to 2 mines | Only mines it touches |
 | Vault | 180 | – | Room for 20 more crates | Raiders go for it first |
-| Turret | 300 | 2 power, 1 worker | Shoots ships and missiles | Reaches 2 cells |
+| Turret | 300 | 2 power, 1 worker | Shoots ships and missiles | Anywhere. It reaches the whole sky |
 | Shield | 450 | 3 power | Takes hits for others | Covers the 8 cells around it |
 | Reactor | 520 | 2 workers | 12 power | If destroyed, damages all it touches |
 | Silo | 420 | 2 power, 1 worker | Holds 6 warheads | Anywhere |
@@ -316,7 +316,7 @@ Draw a line across their rock. A short line hits hard, a long line hits wide. La
 
 A call waits until you answer. Every reply shows what it costs and what will follow. You are never tricked by the interface, only by the people.
 
-You can also hire **one agent** at a time and send them to a rival to *look* (see every building), *meddle* (their turrets sleep for 10 days) or *frame* (another rival gets the blame for your next attack). A caught agent costs you 2 trust.
+You can also hire **one agent** at a time and send them to a rival to *look* (see every building), *meddle* (their turrets sleep for 10 days) or *frame* (another rival gets the blame for your next attack). A caught agent costs you 2 trust. Agents are for hire from contract 4 on. The Annex can be seen from afar and nobody minds what happens to it, so there they can only meddle.
 
 ### Burn: fly the rock
 

@@ -11,7 +11,7 @@ import { PEOPLE } from '../story/people';
 import { count, flag, list, one, orNull, shape, text, type Check } from './check';
 import { oreUnder } from './colony';
 import { DAY, DRILL, KINDS, ODO, ORES, type Kind, type Ore } from './content';
-import { isOpen, seen } from './finds';
+import { isQuick, seen } from './finds';
 import { newShip } from './hulls';
 import { planRaid, type Raider } from './raid';
 import { createRng, mixSeed } from './rng';
@@ -131,7 +131,7 @@ export function raidAfter({ seed, rules, quick: { shape: lies } }: GameState, n:
   }
 }
 
-const STARTS = FINDS.filter(({ quick, startable, choices }) => quick && startable && choices.filter((choice) => isOpen('quick', choice)).length > 1);
+const STARTS = FINDS.filter(({ quick, startable, choices }) => quick && startable && choices.filter((choice) => isQuick(choice)).length > 1);
 
 /** What a deep drill costs now. Each one makes the next dearer. */
 export const drillCost = ({ quick, rocks }: GameState): number =>

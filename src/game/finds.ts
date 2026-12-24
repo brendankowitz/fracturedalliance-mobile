@@ -7,6 +7,7 @@ import type { Effect } from '../story/types';
 import { beltRock } from './belt';
 import { count, flag, list, orNull, shape, text } from './check';
 import { DAY } from './content';
+import { hasDock } from './fleet';
 import { createRng, mixSeed } from './rng';
 import { colonyAt, type GameState } from './state';
 import type { System } from './systems';
@@ -47,9 +48,10 @@ export const landsOn = (state: GameState, rock: number): number => (colonyAt(sta
 /** What a choice can do in the open belt, where there is no map and nobody keeps count of trust. */
 const works = (effect: Effect): boolean => ['credits', 'crates', 'people', 'tank', 'hurt', 'raid'].some((name) => name in effect);
 const good = ({ effects }: Choice): boolean => effects.every(works);
-/** Whether this choice can be offered. There is no fleet yet to put a ship in, so nobody sells us one. */
-export const isOpen = (mode: GameState['mode'], choice: Choice): boolean => (mode === 'contract' ? !choice.effects.some((effect) => 'ship' in effect)
-  : good(choice) && (choice.next === undefined || findOf(choice.next.find)?.choices.some(good) === true));
+/** Whether this choice can be offered in the open belt. */
+export const isQuick = (choice: Choice): boolean => good(choice) && (choice.next === undefined || findOf(choice.next.find)?.choices.some(good) === true);
+/** Whether this choice can be offered. Nobody sells a ship where there is no dock to see it in. */
+export const isOpen = (state: GameState, choice: Choice): boolean => (state.mode === 'quick' ? isQuick(choice) : hasDock(state) || !choice.effects.some((effect) => 'ship' in effect));
 
 export const SEEN = 'find:';
 export const seen = (state: GameState, id: string): boolean => state.finds.unlocks.includes(SEEN + id);

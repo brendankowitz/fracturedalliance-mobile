@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { DAY } from '@game/content';
 import { newGame } from '@game/newGame';
 import { orderOf } from '@game/orders';
-import { ring, RIVALS } from '@game/relations';
+import { ring, RIVALS, silence } from '@game/relations';
 import { PLAIN } from '@game/rules';
 import type { GameState } from '@game/state';
 import { step } from '@game/step';
+import type { GameEvent } from '@game/systems';
 import { CAPTAINS } from '../../story/captains';
 import { PEOPLE } from '../../story/people';
 import { TRUTHS } from '../../story/truths';
@@ -89,6 +90,19 @@ describe('a demand', () => {
   });
 });
 
+it('nobody whose command is broken rings, in the story or under Comms, and a demand of theirs is forgotten', () => {
+  const state = on('4', 10), heard = ['4-hello', '4-orders'];
+  expect(nextCall(state, heard, NO_CHARTER)?.who).toBe('vex');
+  expect(state.relations.demands.due).not.toBeNull();
+  const events: GameEvent[] = [];
+  state.relations.broken.push('kryll');
+  silence(state, 'kryll', events);
+  expect(events).toEqual([{ type: 'letGo', who: 'kryll' }]);
+  expect(waitingCall(state, 'kryll')).toBeNull();
+  expect(state.relations.demands.due).toBeNull();
+  expect(nextCall(state, heard, NO_CHARTER)).toBeNull();
+});
+
 it('fills in every blank of every line about an order', () => {
   const state = on('3b', 23);
   for (const who of RIVALS) {
@@ -107,7 +121,7 @@ describe('a clue', () => {
   it('has a day for every call of contracts 3 and 4, and for no call that does not exist', () => {
     const all = TRUTHS.flatMap(({ tell, falseTrail }) => [...tell.calls, ...falseTrail.calls]), ids = all.map(({ id }) => id);
     for (const id of Object.keys(CLUES)) expect(ids).toContain(id);
-    expect(Object.keys(CLUES)).toEqual(expect.arrayContaining(all.filter(({ when }) => /contract [34]/i.test(when)).map(({ id }) => id)));
+    expect(Object.keys(CLUES)).toEqual(expect.arrayContaining(all.filter(({ when }) => /contract [345]/i.test(when)).map(({ id }) => id)));
   });
   it('comes only in the charter whose truth it belongs to', () => {
     const state = on('4', 75), heard = ['4-hello', '4-truce', '4-orders', '4-why', '4-odo', '4-elder', '4-sign', '4-deal'];

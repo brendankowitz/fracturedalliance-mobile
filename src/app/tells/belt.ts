@@ -7,7 +7,7 @@ import { colonyAt, underAttack, type GameState, type Rival } from '@game/state';
 import type { Tells } from './tells';
 import { days } from './words';
 
-const OWNERS: Readonly<Record<Rival, string>> = { kryll: 'the Kryll', hollum: 'Uncle Odo', grund: 'the Elder' };
+const OWNERS: Readonly<Record<Rival, string>> = { kryll: 'Vex', hollum: 'Uncle Odo', grund: 'The Elder' };
 export const nameOf = (state: GameState, rock: number): string => beltRock(state, rock)?.name ?? 'somewhere';
 /** What a rock has, in as few words as will do. */
 export function hasWhat(state: GameState, id: number): string {
@@ -27,12 +27,17 @@ export const beltTells: Tells = {
     swept: ({ rock }, state) => `Late Fee has cleared the mines on the way to ${nameOf(state, rock)}.`,
     mined: ({ people, crates, tank }) => `An old mine went off. ${tank ? 'Half the tank leaked out.' : people > 0 ? 'One settler will not arrive.' : crates > 0 ? `${crates} crates are now stars.` : 'Nobody was hurt.'}`,
     toll: ({ rock, credits }, state) => (credits < 0 ? `${nameOf(state, rock)} took a toll of ${-credits} credits.` : `Somebody paid us a toll of ${credits} credits at ${nameOf(state, rock)}.`),
-    claimed: ({ rock, who }, state) => `${OWNERS[who].replace('the', 'The')} has settled ${nameOf(state, rock)}.`.replace('Kryll has', 'Kryll have'),
+    claimed: ({ rock, who }, state) => `${OWNERS[who]} has settled ${nameOf(state, rock)}.`,
     late: ({ rock }, state) => `Somebody got to ${nameOf(state, rock)} first. Our people are coming home.`,
     'given up': ({ rock }, state) => `${nameOf(state, rock)} is lost. Whoever is left is coming home.`,
     robbed: () => 'Raiders have emptied a freighter. The crew are fine, and cross.',
     ambush: () => 'Raiders are after a freighter. Hold it in Scan until they give up.',
-    setOff: ({ journey: { kind, side, to } }, state) => (kind === 'raid' && side !== 'us' && colonyAt(state, to)?.owner === 'us' ? `Raiders are on their way to ${nameOf(state, to)}!${to !== 0 && standsAlone(colonyAt(state, to) ?? state.rocks[0]) ? ' Build something on it, or it stands alone.' : ''}` : null),
+    setOff({ journey }, state) {
+      const { kind, side, to } = journey, there = colonyAt(state, to);
+      if (kind !== 'raid' || side === 'us' || there?.owner !== 'us') return null;
+      if (journey.load.contempt === true) return `The gunship is on its way to ${nameOf(state, to)}!`;
+      return `Raiders are on their way to ${nameOf(state, to)}!${to !== 0 && standsAlone(there) ? ' Build something on it, or it stands alone.' : ''}`;
+    },
   },
   cues: {
     lit: { name: 'gate' }, salvage: { name: 'sell' }, settled: { name: 'built', pitch: -3 }, lent: { name: 'built', pitch: -3 }, swept: { name: 'boom', pitch: 5 }, mined: { name: 'boom', pitch: 1 }, toll: { name: 'sell', pitch: -6 }, claimed: { name: 'call', pitch: -4 }, late: { name: 'refuse' },

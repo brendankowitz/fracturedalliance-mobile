@@ -18,9 +18,10 @@ import { contract5b } from './contract-5b';
 import { contract6 } from './contract-6';
 import { contract7 } from './contract-7';
 import { findCall } from './finds';
+import { isSilent } from './people';
 import { quickCall } from './quick';
 
-export { isUseless, NO_CHARTER, type Call, type Charter, type Reply } from './call';
+export { NO_CHARTER, useless, type Call, type Charter, type Reply } from './call';
 
 export const SPEAKERS: Readonly<Record<Speaker, { readonly name: string; readonly from: string }>> = {
   marlow: { name: 'Marlow', from: 'Helion head office' },
@@ -49,7 +50,7 @@ export function greeted(state: GameState, heard: readonly string[], call: Call):
 /** What the story rings by itself. The contract's own calls come first, then what gives the truth away. */
 function storyCall(state: GameState, heard: readonly string[], charter: Charter): Call | null {
   const { opening, mid } = CONTRACT_STORY[state.contract], { when, deeds } = CONTRACT_CALLS[state.contract];
-  const due = [...opening, ...mid].find(({ id }) => !heard.includes(id) && when[id]?.(state, charter) === true), call = due === undefined ? clueCall(state, heard, charter) : toCall(state, due, { deeds });
+  const due = [...opening, ...mid].find(({ id, who }) => !heard.includes(id) && !isSilent(state, who) && when[id]?.(state, charter) === true), call = due === undefined ? clueCall(state, heard, charter) : toCall(state, due, { deeds });
   return call === null ? null : helloFrom(call.who, state, heard) ?? call;
 }
 /**

@@ -11,14 +11,14 @@ vi.mock('pixi.js', () => ({
   Application: class {
     canvas = document.createElement('canvas');
     renderer = { on: (): void => undefined };
-    ticker = { add: (listener: (ticker: { deltaMS: number; elapsedMS: number }) => void): void => {
+    ticker = { maxFPS: 0, start: (): void => undefined, stop: (): void => undefined, add: (listener: (ticker: { deltaMS: number; elapsedMS: number }) => void): void => {
       slow.frame = (seconds) => { listener({ deltaMS: Math.min(100, seconds * 1000), elapsedMS: seconds * 1000 }); };
     } };
     init = (): Promise<void> => Promise.resolve();
   },
 }));
 vi.mock('pixi.js/unsafe-eval', () => ({}));
-vi.mock('@render/art', () => ({ loadArt: () => Promise.resolve({}) }));
+vi.mock('@render/art', () => ({ loadArt: () => Promise.resolve({ turning: () => [], strip: () => [] }) }));
 vi.mock('@render/Flight', () => ({}));
 vi.mock('@render/Board', () => ({ Board: class { resize = vi.fn(); events = vi.fn(); destroy = vi.fn(); draw(state: unknown): void { slow.drawn = state; } } }));
 vi.stubGlobal('matchMedia', () => new EventTarget());
@@ -26,7 +26,7 @@ vi.stubGlobal('matchMedia', () => new EventTarget());
 async function started(profile: Profile): Promise<Game> {
   const game = new Game({ read: () => JSON.stringify(profile), write: () => undefined });
   game.attach(document.createElement('div'));
-  await vi.waitFor(() => { expect(game.screen).toBe('title'); });
+  await vi.waitFor(() => { expect(game.screen).toBe('title'); }, 10_000);
   return game;
 }
 

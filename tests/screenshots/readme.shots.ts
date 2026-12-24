@@ -1,15 +1,16 @@
 /** The pictures in the README. A scripted player brings each colony to its moment, and the real game draws it. */
 import { expect, test, type Page } from '@playwright/test';
-import { DAY } from '../../src/game/content';
+import { DAY, type Kind } from '../../src/game/content';
 import { seedOf } from '../../src/game/code';
 import type { ContractId } from '../../src/game/contracts';
 import type { GameState } from '../../src/game/state';
-import { step } from '../../src/game/step';
+import { apply, step } from '../../src/game/step';
 import { hauler } from '../../src/game/trade';
-import { CONTRACT_STORY } from '../../src/story/contracts';
+import { CONTRACT_STORY, type StoryContractId } from '../../src/story/contracts';
 import { TRUTHS } from '../../src/story/truths';
 import { deal, newProfile, type Profile } from '../../src/progress/profile';
-import { BALANCED, GUARDED, play } from '../balance/player';
+import { mason } from '../balance/captain';
+import { BALANCED, besides, GUARDED, play } from '../balance/player';
 import { FILLER, GOOD_TURRETS, MIX, talker } from '../balance/people';
 import { HABITS, playBelt } from '../balance/quick';
 import { SENSIBLE, settle } from '../balance/settler';
@@ -110,7 +111,7 @@ test('plate', async ({ page }) => {
 
 /** The third contract, once a freighter goes to and fro between two rocks. */
 function belt(day: number): Profile {
-  const profile: Profile = { ...newProfile(7), contract: '3a', path: ['1', '2'], flown: true, heard: ['3a-hello', '3a-scout', '3a-wave', '3a-found', '3a-settled', '3a-offer', '3a-late'] };
+  const profile: Profile = { ...newProfile(7), contract: '3a', path: ['1', '2'], flown: true, heard: allHeard('3a') };
   const run = deal(profile);
   settle(run, SENSIBLE, Math.round((day - 1) * DAY));
   run.rocks.forEach((rock) => { rock.alert = false; });
@@ -188,9 +189,11 @@ test('round and postcard', async ({ page }) => {
   await snap(page, 'postcard');
 });
 
+/** Every call of a contract, and every clue, so that none comes up over the picture. */
+const allHeard = (contract: StoryContractId): string[] => [...CONTRACT_STORY[contract].opening, ...CONTRACT_STORY[contract].mid, ...TRUTHS.flatMap(({ tell, falseTrail }) => [...tell.calls, ...falseTrail.calls])].map(({ id }) => id);
 /** A contract with neighbours to talk to, played by somebody who does. */
 function talking(contract: '3b' | '4', day: number): Profile {
-  const { opening, mid } = CONTRACT_STORY[contract], profile: Profile = { ...newProfile(7), contract, path: ['1', '2'], plates: [1, 2], flown: true, heard: [...opening, ...mid, ...TRUTHS.flatMap(({ tell, falseTrail }) => [...tell.calls, ...falseTrail.calls])].map(({ id }) => id) }, run = deal(profile);
+  const profile: Profile = { ...newProfile(7), contract, path: ['1', '2'], plates: [1, 2], flown: true, heard: allHeard(contract) }, run = deal(profile);
   play(run, contract === '4' ? GOOD_TURRETS : BALANCED, 0.5, true, Math.round((day - 1) * DAY), contract === '4' ? talker(MIX, false) : FILLER);
   run.rocks[0].alert = false;
   return { ...profile, run };
@@ -221,4 +224,57 @@ test('demand', async ({ page }) => {
   await page.getByRole('button', { name: 'Answer' }).first().tap();
   await page.waitForTimeout(900);
   await snap(page, 'demand');
+});
+
+const HOME = ['mine', 'mine', 'solar', 'habitat', 'solar', 'mine', 'water', 'life', 'turret', 'habitat', 'solar', 'mine', 'solar', 'refinery'] as const satisfies readonly Kind[];
+const ARMED = { '5a': [...HOME, 'habitat', 'mine', 'solar', 'turret', 'vault'], '5b': [...HOME, 'turret', 'solar', 'silo', 'silo', 'shield', 'solar', 'habitat', 'mine', 'turret'] } as const satisfies Readonly<Record<string, readonly Kind[]>>;
+/** One of the two wars, once everything is built. */
+function war(contract: '5a' | '5b', day: number): { profile: Profile; run: GameState } {
+  const profile: Profile = { ...newProfile(7), contract, path: ['1', '2', '3a', '4'], plates: [1, 2, 3, 4], flown: true, heard: allHeard(contract) }, run = deal(profile);
+  // Money is no object, and whatever is hit is mended.
+  const mend = mason();
+  play(run, ARMED[contract], 0.5, true, Math.round((day - 1) * DAY), besides((state) => { state.credits = Math.max(state.credits, 1500); mend(state); }));
+  run.rocks[0].alert = false;
+  run.relations.calls = [];
+  return { profile: { ...profile, run }, run };
+}
+
+test('battle', async ({ page }) => {
+  const { profile, run } = war('5a', 25), [anvil] = run.rocks, boss = (): (typeof anvil.ships)[number] | undefined => anvil.ships.find(({ hull }) => hull === 'contempt');
+  run.credits = 9000;
+  for (const [hull, parts] of [['fighter', ['gun', 'rack']], ['fighter', ['gun', 'rack']], ['bastion', ['gun', 'shield', 'rack', 'gun']], ['scout', ['overdrive']]] as const) apply(run, { type: 'buildShip', rock: 0, hull, parts });
+  run.credits = 640;
+  // Its vents are open after a broadside, which is when it can be hurt.
+  while ((boss()?.vent ?? 0) === 0 && run.result === null) step(run);
+  anvil.focus = boss()?.id ?? null;
+  await carryOn(page, profile, false);
+  await page.getByRole('button', { name: 'Fleet' }).tap();
+  await page.getByRole('button', { name: 'Go', exact: true }).tap();
+  await page.getByTestId('racks').tap();
+  await page.waitForTimeout(1300);
+  await snap(page, 'battle');
+});
+
+test('aiming and barrage', async ({ page }) => {
+  const { profile, run } = war('5b', 62);
+  run.credits = 640;
+  run.barrage.stock = { blast: 8, scatter: 1, burner: 0, breaker: 0, decoy: 3 };
+  // By now their great shield has worn off.
+  run.barrage.sent = 9;
+  await carryOn(page, profile, false);
+  await page.getByRole('button', { name: /^Missiles/ }).tap();
+  await page.waitForTimeout(600);
+  const touch = await page.context().newCDPSession(page), finger = async (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }): Promise<void> => { await touch.send('Input.dispatchTouchEvent', { type, touchPoints: at === undefined ? [] : [at] }); };
+  await finger('touchStart', { x: 145, y: 228 });
+  for (let n = 1; n <= 8; n += 1) await finger('touchMove', { x: 145 + n * 22, y: 228 + n * 12 });
+  await finger('touchEnd');
+  await page.waitForTimeout(500);
+  await snap(page, 'aiming');
+  await page.getByTestId('launch').tap();
+  await page.waitForTimeout(700);
+  await page.getByTestId('launch').tap();
+  await page.getByRole('button', { name: 'Go', exact: true }).tap();
+  await expect(page.getByText('Coming down')).toBeVisible({ timeout: 60_000 });
+  await page.waitForTimeout(4200);
+  await snap(page, 'barrage');
 });

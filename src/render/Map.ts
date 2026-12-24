@@ -1,35 +1,44 @@
 /** The belt from above: rocks, the ways between them, and whatever crosses the dark. It reads the game's state and never changes it. */
-import { Container, Graphics, Sprite, Text, type Application } from 'pixi.js';
-import { FLAT, TAU, type Point } from '@game/board';
+import { Container, Graphics, Sprite, Text, Texture, type Application } from 'pixi.js';
+import { TAU, type Point } from '@game/board';
 import type { BeltRock } from '@game/belt';
 import { DAY } from '@game/content';
 import type { Route } from '@game/freight';
 import { endsOf, inSight, type Journey, type JourneyKind } from '@game/journeys';
+import { CRAFT_HULLS, lookOf } from '@game/hulls';
+import { MISSES, enginesOn, flightGoal, flightLeft, flightPlan, missesUs } from '@game/move';
 import { STANDARD } from '@game/rules';
 import { lanes } from '@game/shapes';
 import { colonyAt, underAttack, type GameState, type Owner, type Side } from '@game/state';
 import type { GameEvent } from '@game/systems';
-import { seamArt, type Art, type Turning } from './art';
-import { RAIDERS, Turned } from './Board';
+import { seamArt, TURNING, type Art, type Turning } from './art';
 import { Effects } from './Effects';
-import { boxFor, boxOver, layWords, lurkAt, gapTo, offMap, onMap, scaleOf, sizeOf, SOLID, wordRoom, type Area, type Box, type Wish } from './mapLayout';
+import { CARD, TALL_CARD, boxFor, boxOver, layWords, lurkAt, gapTo, offMap, onMap, scaleOf, sizeOf, SOLID, wordRoom, type Area, type Box, type Wish } from './mapLayout';
 import { motion } from './motion';
 import type { Scene } from './scene';
+import { SHARDS, adrift } from './Shards';
+import { Turned } from './Turned';
 
 /** What the player holds over it: a rock that was tapped, and a line that is being pulled from one of ours. */
 export interface MapLook {
   readonly rock: number | null;
   /** The rock of ours that a line was pulled from to get there, if one was. */
   readonly from: number | null;
+  /** The player has said that it is the fleet that goes. */
+  readonly fleet?: boolean;
   readonly pull: {
     readonly from: number;
     /** The rock the line has caught, or null while it hangs from the finger. */
     readonly to: number | null;
     readonly finger: Point;
+    /** The empty place on the map that it hangs over, when our rock could go there. */
+    readonly open: Point | null;
     readonly says: string;
     readonly more: string;
     readonly able: boolean;
   } | null;
+  /** Where a flight of Anvil would go, while its card is open: a place, or beside a rock. */
+  readonly spot: (Point & { readonly beside: number | null }) | null;
 }
 
 /** Whose is whose, by colour and by shape. */
@@ -66,8 +75,17 @@ const on = ({ a, b, bow }: Way, p: number): Point => {
 /** Which way is forward there. */
 const forward = ({ a, b, bow }: Way, p: number): Point => ({ x: (1 - p) * (bow.x - a.x) + p * (b.x - bow.x), y: (1 - p) * (bow.y - a.y) + p * (b.y - bow.y) });
 
-const SHIPS: Readonly<Record<Exclude<JourneyKind, 'raid'>, Turning>> = { scout: 'scout', settlers: 'freighter', freighter: 'freighter', fleet: 'fighter', missiles: 'blast', agent: 'scout' };
-const shipOf = ({ kind, side }: Journey): Turning => (kind === 'raid' ? RAIDERS[side] : SHIPS[kind]);
+const SHIPS: Readonly<Record<Exclude<JourneyKind, 'raid' | 'fleet'>, Turning>> = { scout: 'scout', settlers: 'freighter', freighter: 'freighter', missiles: 'blast', agent: 'scout' };
+/** A fleet is drawn as the biggest ship in it. */
+function shipOf(trip: Journey): Turning {
+  if (trip.kind === 'fleet') return CRAFT_HULLS.filter((hull) => trip.load.hulls.includes(hull)).at(-1) ?? 'scout';
+  if (trip.kind === 'raid') return trip.load.contempt === true ? 'contempt' : lookOf({ hull: 'raider', side: trip.side });
+  return SHIPS[trip.kind];
+}
+/** What is coming, in a word. */
+const coming = (trip: Journey): string => (trip.kind === 'missiles' ? 'Missiles' : trip.kind === 'raid' && trip.load.contempt === true ? 'Gunship' : 'Raid');
+/** Ships whose engines burn orange. */
+const WARM: readonly Turning[] = ['raider', 'odo', 'contempt', 'blast'];
 const isThreat = ({ kind }: Journey): boolean => kind === 'raid' || kind === 'missiles';
 
 interface Drawn {
@@ -79,13 +97,15 @@ interface Drawn {
   built: number;
   plain: number;
   readonly size: number;
+  /** Once somebody has broken it. */
+  pieces: readonly Sprite[] | null;
 }
 /** The room that the picture of an ore takes beside a name. */
 const ICON = 19;
 /** The mines of one field, from its middle, and how big each is. */
 const FIELD = [[0, 0, 6], [-15, -9, 4.6], [14, -11, 4.2], [-8, 14, 4.4], [15, 9, 5]] as const;
 
-interface Flown { readonly turned: Turned; readonly tail: Point[]; since: number }
+interface Flown { readonly turned: Turned; readonly jet: Sprite; readonly reach: number; readonly tail: Point[]; since: number }
 
 export class BeltMap implements Scene<MapLook> {
   readonly #app: Application;
@@ -175,6 +195,8 @@ export class BeltMap implements Scene<MapLook> {
   #at(at: Point): Point { return onMap(this.#box, at); }
   get #scale(): number { return scaleOf(this.#full); }
 
+  /** The place on the map under a finger. */
+  placeAt(at: Point): Point { return offMap(this.#box, at); }
   /** The rock under a finger, or the nearest one to it. */
   rockAt({ x, y }: Point, reach = REACH): number | null {
     const near = (this.#state?.belt.map ?? []).map((rock) => { const p = this.#at(rock); return { id: rock.id, far: Math.hypot(p.x - x, p.y - y) }; }).sort((a, b) => a.far - b.far)[0];
@@ -208,6 +230,9 @@ export class BeltMap implements Scene<MapLook> {
       case 'swept':
         for (const mine of event.mines) { const p = this.#at(mine); effects.boom(p.x, p.y, 15); effects.boom(p.x + 14, p.y - 10, 9); this.#burst(p, 0xffa060, 60, SCRAP); }
         break;
+      case 'crushed': { const p = this.#at(event.at); effects.boom(p.x, p.y, 15); this.#burst(p, 0xffa060, 60, SCRAP); break; }
+      case 'missedUs': { const p = this.#at(event.at); effects.sparks(p.x, p.y, 16, 60, 0xff8a70); this.#burst(p, SIDES[event.who], 70, []); break; }
+      case 'arrived there': { const p = spot(0); if (p !== null) { effects.flash(p.x, p.y, 150, SIDES.us, 0.8); this.#burst(p, SIDES.us, 60, []); } break; }
       case 'delivered': {
         const p = spot(routeOf(event.route)?.to ?? -1);
         if (p !== null) effects.sparks(p.x, p.y, 10, 38, 0xffd98a);
@@ -253,6 +278,8 @@ export class BeltMap implements Scene<MapLook> {
     for (const rock of state.belt.map) this.#drawRock(state, rock, look, dt);
     this.#drawJourneys(state, part, dt);
     this.#drawAmbush(state, part);
+    this.#drawAims(state);
+    this.#drawPlan(state, look);
     this.#drawPull(look);
     this.#drawBursts(dt);
     this.#layWords(state, look, dt);
@@ -260,10 +287,10 @@ export class BeltMap implements Scene<MapLook> {
   }
 
   /** Makes room for the card, so that the rock in hand and the one it is reached from stay in sight. The sky follows more slowly, and drifts by itself. */
-  #move(state: GameState, { rock, from, pull }: MapLook, dt: number): void {
+  #move(state: GameState, { rock, from, pull, spot }: MapLook, dt: number): void {
     // Under a finger that is pulling the map keeps still, or what it aims at would slide away. Near the top edge it comes down, to show the rest.
     this.#reaching = pull !== null && (this.#reaching || pull.finger.y < this.#edges.top + 34);
-    const goal = pull !== null && !this.#reaching ? this.#box : boxOver(this.#full, rock === null ? [] : state.belt.map.filter(({ id }) => id === rock || id === from)), ease = motion.calm ? 1 : 1 - Math.exp(-dt * 9), { top, height: high } = this.#box;
+    const going = flightGoal(state), goal = pull !== null && !this.#reaching ? this.#box : boxOver(this.#full, rock === null && spot === null ? [] : [...state.belt.map.filter(({ id }) => id === rock || id === from), ...(spot !== null && spot.beside === null ? [spot] : []), ...(rock === 0 && going !== null ? [going] : [])], spot === null ? undefined : TALL_CARD), ease = motion.calm ? 1 : 1 - Math.exp(-dt * 9), { top, height: high } = this.#box;
     this.#box = Math.abs(goal.top - top) + Math.abs(goal.height - high) < 0.3 ? goal : { ...goal, top: mix(top, goal.top, ease), height: mix(high, goal.height, ease) };
     if (this.#box !== goal) this.#laneWait = 0;
     const lifted = this.#box.top - this.#full.top, drift = motion.calm ? 0 : this.#time, { width, height } = this.#app.screen;
@@ -278,7 +305,7 @@ export class BeltMap implements Scene<MapLook> {
   #layLanes(state: GameState, dt: number): void {
     this.#laneWait -= dt;
     if (this.#laneWait > 0) return;
-    this.#laneWait = state.belt.shape === 'orbit' ? 0.2 : 3;
+    this.#laneWait = state.belt.shape === 'orbit' || state.burn.flight !== null ? 0.2 : 3;
     const pen = this.#lanes.clear();
     for (const [one, other] of lanes(state.belt.map)) {
       const a = this.#at(one), b = this.#at(other), long = Math.hypot(b.x - a.x, b.y - a.y), known = one.seen && other.seen;
@@ -324,14 +351,36 @@ export class BeltMap implements Scene<MapLook> {
     const size = sizeOf(rock.look);
     if (rock.look === 'map-anvil') body.anchor.set(0.5, 0.44); else body.anchor.set(0.5);
     this.#art.later(rock.look).then((picture) => { if (!body.destroyed) { body.texture = picture; body.scale.set(size / picture.width); } }, () => undefined);
-    const made: Drawn = { view, body, light, name, query, seams, home, size, lit: rock.seen ? 1 : 0, built: rock.owner === 'us' ? 1 : 0, plain: 1 };
+    const made: Drawn = { view, body, light, name, query, seams, home, size, lit: rock.seen ? 1 : 0, built: rock.owner === 'us' ? 1 : 0, plain: 1, pieces: null };
     this.#drawn.set(rock.id, made);
     return made;
   }
 
+  /** The four pieces of a broken rock, with its fire between them. They wait for the picture of the whole one. */
+  #breakUp(drawn: Drawn): void {
+    const { body, view, size } = drawn, small = size / 540, fire = new Sprite(this.#art.glow);
+    if (body.texture === Texture.EMPTY) return;
+    fire.anchor.set(0.5);
+    fire.tint = 0xff5a18;
+    fire.width = fire.height = size * 0.8;
+    view.addChild(fire);
+    body.visible = false;
+    drawn.pieces = SHARDS.map(({ shape }) => {
+      const piece = new Sprite(body.texture), mask = new Graphics().poly(shape.map(({ x, y }) => ({ x: x / body.scale.x * small, y: ((y - 65) / body.scale.x) * small }))).fill(0xffffff);
+      piece.anchor.set(0.5);
+      piece.scale.copyFrom(body.scale);
+      piece.addChild(mask);
+      piece.mask = mask;
+      view.addChild(piece);
+      return piece;
+    });
+  }
+
   #drawRock(state: GameState, rock: BeltRock, look: MapLook, dt: number): void {
-    const drawn = this.#drawn.get(rock.id) ?? this.#make(rock), p = this.#at(rock), { owner } = rock, scale = this.#scale, held = look.rock === rock.id || look.from === rock.id || look.pull?.from === rock.id, faint = look.rock !== null && !held, step = motion.calm ? 1 : dt * 4;
+    const drawn = this.#drawn.get(rock.id) ?? this.#make(rock), p = this.#at(rock), { owner } = rock, scale = this.#scale, held = look.rock === rock.id || look.from === rock.id || look.pull?.from === rock.id, faint = look.rock !== null && look.spot === null && !held, step = motion.calm ? 1 : dt * 4;
     drawn.lit = motion.calm ? Number(rock.seen) : Math.max(0, Math.min(1, drawn.lit + (rock.seen ? dt * 1.4 : -dt)));
+    if (rock.broken && drawn.pieces === null) this.#breakUp(drawn);
+    drawn.pieces?.forEach((piece, n) => { const { x, y, turn } = adrift(n, motion.calm ? 0 : this.#time, 1); piece.position.set(x * 0.16, y * 0.16); piece.rotation = turn * 3; });
     const { lit, view, body, light, name, query, seams, home } = drawn, shade = (dark: number, full: number): number => Math.round(mix(dark, full, lit));
     view.position.set(p.x, p.y);
     view.scale.set(scale);
@@ -347,8 +396,9 @@ export class BeltMap implements Scene<MapLook> {
     home.width = 40 * (1 - (1 - drawn.built) ** 3);
     home.scale.y = home.scale.x;
     query.visible = lit < 0.5;
+    if (rock.id === 0) this.#steer(state, drawn, dt);
     if (lit >= 0.5 && rock.find && !faint) this.#findMark(p.x + drawn.size * scale * 0.36, p.y - drawn.size * scale * 0.34);
-    name.text = rock.seen ? rock.name : '';
+    name.text = !rock.seen ? '' : rock.id === 0 && state.burn.flight !== null ? enginesOn(state) === 0 ? `${rock.name}, no engine` : `${rock.name}, ${Math.max(1, Math.ceil(flightLeft(state) / DAY))} d to go` : rock.name;
     // A wreck looks like one. It says its name only when it is asked.
     name.visible = rock.seen && !faint && (held || rock.look !== 'map-wreck');
     seams.visible = lit > 0.9 && !faint;
@@ -370,6 +420,59 @@ export class BeltMap implements Scene<MapLook> {
     if (look.rock === rock.id || look.pull?.from === rock.id) this.#marks.circle(p.x, p.y, r + 3).stroke({ color: 0xffffff, width: 2, alpha: 0.9 });
   }
 
+  /** Turns Anvil so that its engines push from behind, and lights them while they burn. */
+  #steer(state: GameState, { body, view, size }: Drawn, dt: number): void {
+    const goal = flightGoal(state), [anvil] = state.belt.map, here = anvil === undefined ? null : this.#at(anvil), to = goal === null ? null : this.#at(goal), engines = enginesOn(state);
+    const turn = here === null || to === null ? 0 : Math.atan2(to.y - here.y, to.x - here.x) + Math.PI / 2, off = Math.atan2(Math.sin(turn - body.rotation), Math.cos(turn - body.rotation));
+    body.rotation += off * (motion.calm ? 1 : 1 - Math.exp(-dt * 2.2));
+    const lit = to !== null && engines > 0;
+    if (this.#flames.length === 0 && lit) for (let n = 0; n < 3; n += 1) {
+      const flame = new Sprite(this.#art.flame[0]);
+      flame.anchor.set(0.5, 0.04);
+      flame.blendMode = 'add';
+      view.addChildAt(flame, 1);
+      this.#flames.push(flame);
+    }
+    this.#flames.forEach((flame, n) => {
+      const across = [0, -0.2, 0.2][n] ?? 0, x = across * size, y = size * (n === 0 ? 0.4 : 0.33), c = Math.cos(body.rotation), s = Math.sin(body.rotation);
+      flame.visible = lit && n < engines;
+      flame.position.set(x * c - y * s, x * s + y * c);
+      flame.rotation = body.rotation;
+      flame.texture = this.#art.flame[Math.floor(this.#time * 16 + n * 3) % 8] ?? flame.texture;
+      flame.width = 13;
+      flame.height = 42 + (motion.calm ? 0 : 5 * Math.sin(this.#time * 19 + n));
+    });
+    if (here === null || to === null) return;
+    // The way that is left, and a ring where it ends.
+    this.#course(here, to, SIDES.us, 1);
+  }
+  #course(a: Point, b: Point, color: number, alpha: number): void {
+    const long = Math.hypot(b.x - a.x, b.y - a.y), run = motion.calm ? 0 : (this.#time * 1.2) % 1;
+    for (let d = 40 * this.#scale + run * 12; d < long - 22 * this.#scale; d += 12) this.#ways.circle(mix(a.x, b.x, d / long), mix(a.y, b.y, d / long), 2.2);
+    this.#ways.fill({ color, alpha });
+    this.#marks.circle(b.x, b.y, 24 * this.#scale).stroke({ color, width: 2, alpha });
+  }
+  /** A flight that is being thought about: the way there, where the ember would run out, and how far away raiders would still find us. */
+  #drawPlan(state: GameState, { spot, pull }: MapLook): void {
+    const to = spot ?? pull?.open ?? null, [anvil] = state.belt.map;
+    if (to === null || anvil === undefined) return;
+    const plan = flightPlan(state, to, spot?.beside ?? null), a = this.#at(anvil), b = this.#at(plan.at), end = this.#at(plan.ends), fine = plan.trouble === null;
+    this.#course(a, b, !fine ? 0xff8b78 : 0xffc877, plan.lasts < plan.days ? 0.4 : 1);
+    if (fine && plan.lasts < plan.days) {
+      this.#course(a, end, 0xffc877, 1);
+      this.#marks.moveTo(end.x - 7, end.y - 7).lineTo(end.x + 7, end.y + 7).moveTo(end.x + 7, end.y - 7).lineTo(end.x - 7, end.y + 7).stroke({ color: 0xffb347, width: 3, cap: 'round' });
+    }
+  }
+  /** Raiders fly to where Anvil lay. Within the ring they still find us. */
+  #drawAims(state: GameState): void {
+    if (enginesOn(state) === 0) return;
+    for (const aim of state.burn.aims) {
+      const p = this.#at(aim), edge = this.#at({ x: aim.x + MISSES, y: aim.y }), wide = edge.x - p.x, high = this.#at({ x: aim.x, y: aim.y + MISSES }).y - p.y, safe = missesUs(state, aim.id);
+      for (let n = 0; n < 40; n += 1) { const turn = (n / 40) * TAU + (motion.calm ? 0 : this.#time * 0.06); this.#marks.circle(p.x + Math.cos(turn) * wide, p.y + Math.sin(turn) * high, 1.6); }
+      this.#marks.fill({ color: safe ? 0x8ff0b0 : 0xff9a88, alpha: 0.9 });
+    }
+  }
+
   /** Something strange waits there: a gold lamp with a star in it, which nobody can take for a rock that nobody has seen. */
   #findMark(x: number, y: number): void {
     const r = 9 + (motion.calm ? 0 : Math.sin(this.#time * 2.5) * 0.8);
@@ -384,13 +487,13 @@ export class BeltMap implements Scene<MapLook> {
     return now;
   }
   /** Every word in this picture gets its place at once: what the finger does first, then warnings, then names. */
-  #layWords({ belt: { map, mines } }: GameState, { rock: held }: MapLook, dt: number): void {
+  #layWords({ belt: { map, mines } }: GameState, { rock: held, spot }: MapLook, dt: number): void {
     this.#ease = motion.calm ? 1 : 1 - Math.exp(-dt * 12);
     const rocks = map.map((rock): Area => { const wide = sizeOf(rock.look) * this.#scale * SOLID; return { ...this.#at(rock), width: wide, height: wide }; });
     // Names keep off the mines too: a red light under a word is easily missed.
     for (const mine of mines) rocks.push({ ...this.#at(mine), width: 46, height: 42 });
     const order = [...this.#wishes].sort((a, b) => Number(a.wish.first === 'below') - Number(b.wish.first === 'below'));
-    layWords(order.map(({ wish }) => wish), rocks, wordRoom(this.#app.screen.width, this.#edges, held !== null)).forEach((at, n) => { order[n]?.put(at); });
+    layWords(order.map(({ wish }) => wish), rocks, wordRoom(this.#app.screen.width, this.#edges, spot !== null ? TALL_CARD : held !== null ? CARD : 0)).forEach((at, n) => { order[n]?.put(at); });
   }
 
   /** Dots along a curve from one part of it to another. They run forward, when anything may move. */
@@ -419,7 +522,8 @@ export class BeltMap implements Scene<MapLook> {
   }
 
   /** An attack on a rock of ours: a thick red line with arrowheads running down it, sights on the rock, and the days left. */
-  #threat({ tick }: GameState, { id, due }: Journey, way: Way, gone: number): void {
+  #threat(state: GameState, trip: Journey, way: Way, gone: number): void {
+    const { tick } = state, { id, due } = trip;
     const run = motion.calm ? 0.5 : (this.#time * 0.5) % 1, beat = motion.calm ? 0.6 : 0.5 + 0.5 * Math.sin(this.#time * 7), { b } = way;
     this.#curve(way, gone, 1); this.#ways.stroke({ color: DANGER, width: 9, alpha: 0.16 + beat * 0.16 });
     for (let n = 0; n < 3; n += 1) {
@@ -432,7 +536,7 @@ export class BeltMap implements Scene<MapLook> {
     this.#marks.circle(b.x, b.y, r).stroke({ color: DANGER, width: 3 });
     for (let n = 0; n < 4; n += 1) { const c = Math.cos((n * TAU) / 4), s = Math.sin((n * TAU) / 4); this.#marks.moveTo(b.x + c * (r - 7), b.y + s * (r - 7)).lineTo(b.x + c * (r + 8), b.y + s * (r + 8)); }
     this.#marks.stroke({ color: DANGER, width: 3 });
-    const left = Math.max(1, Math.ceil((due - tick) / DAY)), text = this.#warn(id, `Raid in ${left} ${left === 1 ? 'day' : 'days'}`);
+    const left = Math.max(1, Math.ceil((due - tick) / DAY)), text = this.#warn(id, missesUs(state, id) ? 'They will miss us' : `${coming(trip)} in ${left} ${left === 1 ? 'day' : 'days'}`);
     this.#wish(text, { near: b, clear: 50 * this.#scale, width: text.width, height: 19, first: 'above' }, ({ x, y }) => { text.position.set(x, y); });
   }
   #warn(id: number, says: string): Text {
@@ -450,13 +554,21 @@ export class BeltMap implements Scene<MapLook> {
   #fly(id: number, name: Turning, { x, y }: Point, ahead: Point, scale: number, alpha: number, color: number, dt: number, size: number): void {
     let flown = this.#flown.get(id);
     if (flown === undefined) {
-      const span = { scout: 1.15, freighter: 0.62, gunship: 0.6, blast: 1 }[name as string] ?? 0.85;
-      flown = { turned: new Turned(this.#art, name, span * size * 1.24 * Math.max(0.85, this.#scale)), tail: [], since: 0 };
+      const span = ({ scout: 1.15, freighter: 0.62, blast: 1, bastion: 0.6, contempt: 0.55 }[name as string] ?? 0.85) * size * 1.24 * Math.max(0.85, this.#scale), turned = new Turned(this.#art, name, span), jet = new Sprite(this.#art.glow), wide = TURNING[name].width * span;
+      jet.anchor.set(0.5);
+      jet.blendMode = 'add';
+      jet.tint = WARM.includes(name) ? 0xff8a3a : 0x9fd8ff;
+      jet.width = jet.height = wide * 0.42;
+      turned.view.addChildAt(jet, 0);
+      flown = { turned, jet, reach: wide * 0.33, tail: [], since: 0 };
       this.#flown.set(id, flown);
       this.#air.addChild(flown.turned.view);
     }
-    const { turned, tail } = flown;
-    turned.pose(x, y, Math.atan2(ahead.y / FLAT, ahead.x), 1);
+    const { turned, jet, reach, tail } = flown, turn = Math.atan2(ahead.y, ahead.x);
+    turned.point(x, y, turn);
+    // The jet is always behind, whichever way the nose is.
+    jet.position.set(-Math.cos(turn) * reach, -Math.sin(turn) * reach);
+    jet.alpha = 0.65 + Math.random() * 0.35;
     turned.view.scale.set(scale);
     turned.view.alpha = alpha;
     flown.since += dt;
@@ -485,6 +597,7 @@ export class BeltMap implements Scene<MapLook> {
   /** Clear of the sights that a raid puts on either rock. */
   #lurk(a: Point, b: Point): Point { return lurkAt(on(wayOf(a, b), 0.5), a, b, 48 * this.#scale + 26); }
   #ambushText: Text | null = null;
+  readonly #flames: Sprite[] = [];
 
   /** The line under the finger, and what would go down it. */
   #drawPull({ pull }: MapLook): void {
@@ -492,10 +605,13 @@ export class BeltMap implements Scene<MapLook> {
     const from = this.#state?.belt.map.find(({ id }) => id === pull?.from), to = this.#state?.belt.map.find(({ id }) => id === pull?.to);
     if (this.#ambushText !== null) this.#ambushText.visible = this.#state?.belt.ambush != null;
     if (pull === null || from === undefined) return;
-    const color = to === undefined ? 0x9db4ff : pull.able ? 0xffc877 : 0xff8b78, end = to === undefined ? pull.finger : this.#at(to), way = wayOf(this.#at(from), end);
-    this.#curve(way, 0.08, 0.94); this.#ways.stroke({ color, width: 5, alpha: 0.22 });
-    this.#dots(way, 0.08, 0.94, color, 1, 2.6);
-    this.#marks.circle(end.x, end.y, to === undefined ? 12 : 40 * this.#scale).stroke({ color, width: 2.5 });
+    // A flight of the rock itself is drawn as one, and only its words are missing.
+    const color = to === undefined && pull.open === null ? 0x9db4ff : pull.able ? 0xffc877 : 0xff8b78, end = to === undefined ? pull.finger : this.#at(to), way = wayOf(this.#at(from), end);
+    if (pull.open === null) {
+      this.#curve(way, 0.08, 0.94); this.#ways.stroke({ color, width: 5, alpha: 0.22 });
+      this.#dots(way, 0.08, 0.94, color, 1, 2.6);
+      this.#marks.circle(end.x, end.y, to === undefined ? 12 : 40 * this.#scale).stroke({ color, width: 2.5 });
+    }
     this.#says.text = pull.says;
     this.#more.text = pull.more;
     this.#more.style.fill = color;

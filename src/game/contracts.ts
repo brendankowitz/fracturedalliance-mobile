@@ -47,12 +47,16 @@ export interface ContractDef {
   readonly demands?: { readonly who: Rival; readonly first: number; readonly every: number; readonly mostTrust: number };
   /** Whether rivals at peace with us offer standing deals. */
   readonly deals?: boolean;
+  /** Whether an agent can be hired. Where they can, nobody sees a rival's rock before one has been there. */
+  readonly agents?: boolean;
   /** The day head office lends a second rock and a freighter to whoever has never had them. */
   readonly lends?: number;
   /** The piece of the recorder that winning it turns up. */
   readonly plate: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   /** What can be played after it. Two means a choice. */
   readonly next: readonly ContractId[];
+  /** Credits from head office on top of the usual, for what this one needs. */
+  readonly grant?: number;
   /** Whether it can be played. The game never offers, nor loads, one that is not. */
   readonly ready: boolean;
 }
@@ -69,7 +73,7 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   '2': {
     name: 'Company', goal: { kind: 'ship', crates: 240 }, deadline: 120, plate: 2, next: ['3a', '3b'], ready: true,
     views: ['rock', 'trade'], buildings: ARMED,
-    raids: [{ day: 22, ships: 2, volleys: 2 }, { day: 45, ships: 4, volleys: 3 }, { day: 68, ships: 5, volleys: 4 }],
+    raids: [{ day: 22, ships: 2, volleys: 2 }, { day: 45, ships: 3, volleys: 5 }, { day: 68, ships: 4, volleys: 5 }],
   },
 
   '3a': {
@@ -96,7 +100,7 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   '4': {
     name: 'The Magistrate', goal: { kind: 'ship', crates: 320 }, deadline: 140, plate: 4, next: ['5a', '5b'], ready: true,
     views: ['scan', 'rock', 'trade', 'comms'], buildings: ARMED, raids: [],
-    demands: { who: 'kryll', first: 10, every: 12, mostTrust: 2 }, deals: true, lends: 62,
+    demands: { who: 'kryll', first: 10, every: 12, mostTrust: 2 }, deals: true, agents: true, lends: 62,
     orders: [
       { day: 26, who: 'hollum', ore: 'ember', crates: 14, days: 30 },
       { day: 58, who: 'grund', ore: 'verdite', crates: 16, days: 34 },
@@ -106,26 +110,26 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   },
 
   '5a': {
-    name: 'Dry dock', goal: { kind: 'destroyShip', ship: 'Contempt of Court' }, deadline: 150, plate: 5, next: ['6'], ready: false,
-    views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: ARMED, raids: [],
+    name: 'Dry dock', grant: 700, goal: { kind: 'destroyShip', ship: 'Contempt of Court' }, deadline: 150, plate: 5, next: ['6'], ready: true,
+    views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: ARMED, raids: [], agents: true,
     belt: { rocks: 8, rivals: [{ who: 'kryll', strength: 3 }] },
   },
 
   '5b': {
-    name: 'Answering fire', goal: { kind: 'barrage', buildings: 6 }, deadline: 150, plate: 5, next: ['6'], ready: false,
-    views: ['scan', 'rock', 'trade', 'comms'], buildings: ARMED, raids: [],
+    name: 'Answering fire', grant: 700, goal: { kind: 'barrage', buildings: 6 }, deadline: 150, plate: 5, next: ['6'], ready: true,
+    views: ['scan', 'rock', 'trade', 'comms'], buildings: [...ARMED, 'silo'], raids: [], agents: true,
     belt: { rocks: 8, rivals: [{ who: 'kryll', strength: 3 }] },
   },
 
   '6': {
     name: 'Crossfire', goal: { kind: 'breakOrPeace', trust: 4 }, deadline: 150, plate: 6, next: ['7'], ready: false,
-    views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: ARMED, raids: [],
+    views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine'], raids: [],
     belt: { rocks: 9, rivals: [{ who: 'hollum', strength: 4 }, { who: 'grund', strength: 4 }] },
   },
 
   '7': {
     name: 'Tribunal', goal: { kind: 'reach', place: 'courthouse' }, deadline: 100, plate: 7, next: [], ready: false,
-    views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: ARMED, raids: [],
+    views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine'], raids: [],
     belt: { rocks: 9, rivals: [{ who: 'kryll', strength: 5 }] },
   },
 };

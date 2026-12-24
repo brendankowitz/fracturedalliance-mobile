@@ -1,6 +1,8 @@
 import { expect, it, vi } from 'vitest';
-import { Container, Texture } from 'pixi.js';
+import { Container, Texture, TextureSource } from 'pixi.js';
+import type { GameState } from '@game/state';
 import type { Art } from './art';
+import type { Needed } from './needed';
 import { Stage } from './Stage';
 
 const made = vi.hoisted(() => ({ destroyed: 0, stage: null as unknown as Container, resize: (): void => undefined, screen: { width: 390, height: 844 }, load: (): Promise<unknown> => Promise.resolve({}) }));
@@ -13,13 +15,15 @@ vi.mock('pixi.js', async (original) => {
       constructor() { made.stage = this.stage; }
       stage = new pixi.Container();
       screen = made.screen;
-      renderer = { on: (_: string, resized: () => void): void => { made.resize = resized; } };
+      renderer = { texture: { initSource: () => undefined }, on: (_: string, resized: () => void): void => { made.resize = resized; } };
       canvas = document.createElement('canvas');
       init = (): Promise<void> => Promise.resolve();
       destroy = (): void => { made.destroyed += 1; };
     },
   };
 });
+const needed = vi.hoisted(() => ({ list: [] as Needed[] }));
+vi.mock('./needed', () => ({ neededFor: () => needed.list }));
 vi.mock('./art', async (original) => ({ ...await original<typeof import('./art')>(), loadArt: () => made.load() }));
 const ART = { still: () => Texture.WHITE, glow: Texture.WHITE, flame: [Texture.WHITE] } as unknown as Art;
 
@@ -46,4 +50,17 @@ it('fits the flight to a screen that changes under way, as if it had begun there
   stage.showFlight(WAY);
   expect(after).not.toEqual(before);
   expect(after).toEqual(layout(made.stage));
+});
+
+it('lets go of a sheet that this game no longer needs at all', async () => {
+  made.load = () => Promise.resolve(ART);
+  const stage = await Stage.create(document.createElement('div'), () => undefined), state = {} as GameState, [lost, kept] = [new TextureSource(), new TextureSource()].map((source) => ({ source, sheet: { frames: [new Texture({ source })], soon: true } }));
+  if (lost === undefined || kept === undefined) throw new Error('Two were made');
+  needed.list = [lost.sheet, kept.sheet];
+  stage.warm(state);
+  stage.warm(state);
+  expect([lost, kept].map(({ source }) => source.autoGarbageCollect)).toEqual([false, false]);
+  needed.list = [kept.sheet];
+  stage.warm(state);
+  expect([lost, kept].map(({ source }) => source.autoGarbageCollect)).toEqual([true, false]);
 });

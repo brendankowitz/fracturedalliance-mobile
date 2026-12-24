@@ -1,4 +1,5 @@
 /** The only two ways the game moves on: a player's command, and the passing of one tick. */
+import { burn } from './burn';
 import { share } from './colony';
 import { goalOf } from './goal';
 import { countFull } from './quick';
@@ -8,11 +9,12 @@ import { SYSTEMS, type Command, type GameEvent } from './systems';
 
 const isOver = (state: GameState): boolean => state.result !== null;
 
-/** A met goal wins, even with a raid overhead. */
+/** A met goal wins, even with a raid overhead, and even if our own command centre went in the crash that met it. Nothing is judged until a run has been watched to its end. */
 function judge(state: GameState, events: GameEvent[]): void {
-  if (isOver(state)) return;
+  if (isOver(state) || state.burn.run !== null) return;
   const { done, of } = goalOf(state);
   if (done >= of) { state.result = 'won'; events.push({ type: 'won' }); }
+  else if (!state.rocks[0].buildings.some(({ kind }) => kind === 'command')) { state.result = 'lost'; events.push({ type: 'lost' }); }
 }
 
 export function apply(state: GameState, command: Command): GameEvent[] {
@@ -30,6 +32,8 @@ export function apply(state: GameState, command: Command): GameEvent[] {
 export function step(state: GameState): GameEvent[] {
   const events: GameEvent[] = [];
   if (isOver(state)) return events;
+  // A ramming run takes a minute and no days: everything else waits for it.
+  if (state.burn.run !== null) { burn.step(state, events); judge(state, events); return events; }
   state.tick += 1;
   for (const system of SYSTEMS) system.step(state, events);
   judge(state, events);

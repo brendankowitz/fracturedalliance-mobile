@@ -1,12 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { addColony, beltRock, homes, siteOf, type BeltRock } from '@game/belt';
 import { DAY } from '@game/content';
 import { newGame } from '@game/newGame';
 import { homeOf } from '@game/relations';
 import { newColony, type GameState } from '@game/state';
 import type { BeltMap } from '@render/Map';
+import { CONTRACT_STORY } from '../../story/contracts';
 import { Session } from '../Session';
+import { Dock } from './Dock';
 import { scanView } from './ScanView';
 
 const HEARD = ['3a-hello', '3a-scout', '3a-found', '3a-settled'];
@@ -21,13 +23,13 @@ function live(state: GameState, id: number): void {
 function pull(session: Session, from: number, to: number): void {
   for (const phase of ['move', 'drop'] as const) scanView.drag?.(session, { rockAt: ({ x }: { x: number }) => x } as unknown as BeltMap, { from: { x: from, y: 0 }, to: { x: to, y: 0 }, held: from, phase });
 }
-function panel(session: Session, rock: number, from: number | null = null): ReturnType<typeof render> { session.looks.map = { rock, from, pull: null }; return render(<scanView.Panel session={session} />); }
+function panel(session: Session, rock: number, from: number | null = null): ReturnType<typeof render> { session.looks.map = { rock, from, pull: null, spot: null }; return render(<scanView.Panel session={session} />); }
 
 it('does what its hint says: a line to a rock that we could settle asks about settling it', () => {
   for (const find of [true, false]) {
     const state = newGame('3a', 6), rock = violet(state);
     state.belt.mines = []; state.rocks[0].people = 12; state.credits = 2000; rock.seen = true; rock.find = find;
-    expect(scanView.hint?.(state)).toBe(`Pull a line from Anvil to ${rock.name} to settle it.`);
+    expect(scanView.hint?.(new Session(state, HEARD, true))).toBe(`Pull a line from Anvil to ${rock.name} to settle it.`);
     const session = new Session(state, HEARD, true);
     pull(session, 0, rock.id);
     expect(state.belt.journeys.filter(({ side }) => side === 'us')).toEqual([]);
@@ -110,6 +112,66 @@ it('only tells the panels about a line when it says something new', () => {
   move(2);
   expect(session.version).toBe(version);
   expect(session.looks.map.pull?.finger.x).toBe(2);
+});
+
+describe('the fleet, on the map', () => {
+  const ALL = [...CONTRACT_STORY['5a'].opening, ...CONTRACT_STORY['5a'].mid].map(({ id }) => id);
+  const war = (): { readonly state: GameState; readonly session: Session; readonly theirs: number } => { const state = newGame('5a', 6); state.belt.mines = []; return { state, session: new Session(state, ALL, true), theirs: rockOf(state, ({ owner }) => owner === 'kryll').id }; };
+  const sent = (state: GameState): unknown[] => state.belt.journeys.filter(({ kind }) => kind === 'fleet').map(({ from, to }) => [from, to]);
+  it('attacks a rock of theirs only when the card has been asked twice', () => {
+    const { state, session, theirs } = war();
+    pull(session, 0, theirs);
+    expect(sent(state)).toEqual([]);
+    render(<scanView.Panel session={session} />);
+    const attack = screen.getByTestId('attack');
+    expect(attack.textContent).toMatch(/^Attack1 go, \d+ days?$/);
+    fireEvent.click(attack);
+    expect(sent(state)).toEqual([]);
+    vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 5000);
+    fireEvent.click(attack);
+    vi.restoreAllMocks();
+    expect(sent(state)).toEqual([[0, theirs]]);
+    // Nobody is left to send.
+    expect(state.fleet.ships.map(({ at }) => at)).toEqual([null]);
+  });
+  it('goes to guard another rock of ours, and is not offered where there is no dock', () => {
+    const { state, session } = war(), free = rockOf(state, ({ owner, look }) => owner === null && look !== 'map-wreck').id;
+    live(state, free);
+    pull(session, 0, free);
+    render(<scanView.Panel session={session} />);
+    expect(screen.getByTestId('send-fleet')).toBeTruthy();
+    const plain = newGame('3a', 6), other = new Session(plain, HEARD, true), { id } = violet(plain);
+    live(plain, id);
+    panel(other, id, 0);
+    expect(screen.getAllByTestId('send-fleet')).toHaveLength(1);
+  });
+  it('is what a line sends to another rock of ours, once Send fleet has been tapped', () => {
+    const { state, session } = war(), free = rockOf(state, ({ owner, look }) => owner === null && look !== 'map-wreck');
+    live(state, free.id);
+    document.body.innerHTML = '<div class="play"><div class="spacer"></div></div>';
+    const dock = render(<Dock session={session} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Send fleet/ }));
+    dock.unmount();
+    expect(session.view).toBe('scan');
+    const line = (phase: 'move' | 'drop'): void => { scanView.drag?.(session, { rockAt: () => free.id } as unknown as BeltMap, { from: { x: 0, y: 0 }, to: { x: 9, y: 9 }, held: 0, phase }); };
+    line('move');
+    expect(session.looks.map.pull).toMatchObject({ says: `The fleet to ${free.name}`, able: true });
+    expect(session.looks.map.pull?.more).toMatch(/^\d+ days?$/);
+    line('drop');
+    expect(sent(state)).toEqual([]);
+    render(<scanView.Panel session={session} />);
+    fireEvent.click(screen.getByTestId('guard'));
+    expect(sent(state)).toEqual([[0, free.id]]);
+    // That was it: the next line is a freighter again.
+    line('move');
+    expect(session.looks.map.pull?.says).toBe(`A freighter to ${free.name}`);
+  });
+  it('is told on the line itself why it cannot go', () => {
+    const { state, session, theirs } = war();
+    for (const own of state.fleet.ships) own.stays = true;
+    scanView.drag?.(session, { rockAt: () => theirs } as unknown as BeltMap, { from: { x: 0, y: 0 }, to: { x: 9, y: 9 }, held: 0, phase: 'move' });
+    expect(session.looks.map.pull).toMatchObject({ to: theirs, able: false, more: 'No ship is ready to go' });
+  });
 });
 
 it('agrees with Comms about a rival: trust, their raid, a truce, and what an agent has seen', () => {

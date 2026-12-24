@@ -1,0 +1,36 @@
+import { Container, Texture, type Application } from 'pixi.js';
+import { expect, it } from 'vitest';
+import { newWarship } from '@game/hulls';
+import { newGame } from '@game/newGame';
+import { ALTITUDE, inPicture } from '@game/raid';
+import type { Colony } from '@game/state';
+import type { Art } from './art';
+import { Board } from './Board';
+
+const ART: Art = {
+  still: () => Texture.WHITE, turning: () => [], strip: () => [], later: () => new Promise(() => undefined),
+  boom: [], flame: [], glow: Texture.WHITE, ring: Texture.WHITE, bubble: Texture.WHITE,
+};
+/** The colour of the ring round whatever is marked. */
+const RING = 0xffc060;
+const rings = (view: Container): number => (view.visible && 'tint' in view && view.tint === RING ? 1 : 0) + view.children.reduce((sum, child) => sum + (view.visible ? rings(child) : 0), 0);
+
+it('marks whoever we fight, over our own rock and over somebody else\'s, and never a ship of ours', () => {
+  const state = newGame('5a', 4), stage = new Container(), board = new Board({ screen: { width: 390, height: 844 }, stage } as unknown as Application, ART);
+  const other = state.rocks.find(({ owner }) => owner !== 'us');
+  if (other === undefined) throw new Error('Nobody lives there');
+  for (const colony of [state.rocks[0], other]) {
+    const ours = newWarship(state, 'us', 'fighter', { x: -80, y: -120, heading: 0 }), foe = newWarship(state, 'kryll', 'raider', { x: 80, y: -120, heading: 0 });
+    colony.ships = [ours, foe];
+    const draw = (): void => { board.draw(state, colony.rock, { kind: null, cell: null }, 0, 0.016); };
+    draw();
+    const here = board.place({ x: 0, y: 0 }), next = board.place({ x: 1, y: 0 }), scale = next.x - here.x;
+    const tap = (ship: typeof foe, over: Colony): unknown => { const p = inPicture(ship, ALTITUDE); return board.tap((p.x - here.x) / scale, (p.y - here.y) / scale, over); };
+    expect(tap(foe, colony)).toEqual({ type: 'ship', ship: foe.id });
+    expect(tap(ours, colony)).not.toMatchObject({ type: 'ship' });
+    expect(rings(stage)).toBe(0);
+    colony.focus = foe.id;
+    draw();
+    expect(rings(stage)).toBe(4);
+  }
+});

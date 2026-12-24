@@ -60,6 +60,8 @@ export interface Site {
 }
 
 export const COMMAND_CELL = cellOf(2, 2);
+/** The only places for engines, each above one of the three bells that Helion sank into Anvil: left, middle and right. */
+export const ENGINE_CELLS: readonly number[] = [cellOf(2, 5), cellOf(5, 5), cellOf(5, 2)];
 export const CRATERS: readonly number[] = [cellOf(0, 0), cellOf(5, 0), cellOf(1, 4)];
 const DEPOSITS: readonly Seam[] = ['greyline', 'greyline', 'ember', 'ember', 'verdite', 'verdite', 'nightglass', 'ice', 'ice'];
 

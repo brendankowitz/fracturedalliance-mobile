@@ -96,3 +96,7 @@
 .bound { width: 100%; max-width: 420px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 12px; pointer-events: none; } .bound > p { grid-column: 1 / 3; min-height: 2.6em; font-size: 15px; line-height: 1.3; color: #f4ead2; }
 .beacons { display: flex; gap: 8px; } .beacons i { width: 26px; height: 13px; border-radius: 50%; border: 3px solid #6b5426; } .beacons .lit { border-color: #7ff0b4; box-shadow: 0 0 10px #4fc78d; } .beacons .missed { border-color: #4a4f5c; }
 .flight .aside { margin-bottom: 14px; pointer-events: none; }
+
+/* Over the title, clear of the notch and of the bar that closes the app. */
+.fa .fresh { align-self: center; margin-bottom: 12px; padding: 6px 20px; }
+.over { padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); }

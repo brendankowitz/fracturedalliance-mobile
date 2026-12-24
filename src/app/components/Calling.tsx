@@ -5,7 +5,7 @@ import { colonyAt, type GameState, type Rival } from '@game/state';
 import { urlOf } from '@render/pictures';
 import type { Speaker, Talk } from '../../story/types';
 import type { Session } from '../Session';
-import { SPEAKERS, type Call, type Reply } from '../story';
+import { SPEAKERS, useless, type Call, type Reply } from '../story';
 import { Portrait } from './Portrait';
 import { moodOf, Trust } from './Trust';
 import { useSure } from './useSure';
@@ -55,7 +55,7 @@ function Replies({ session, call, answer }: { readonly session: Session; readonl
         return (
           <button type="button" key={reply.text} className={`go whole ${sure ? 'hot' : ''}`} data-testid="answer" autoFocus={n === 0} disabled={!session.canGive(reply)}
             onClick={() => { if (reply.cost === undefined) give(); else ask(reply.text, give); }}>
-            {sure ? `Really? ${reply.text}` : reply.text}{lacks !== null && <b className="lacks">{lacks}</b>}{reply.likely !== undefined && <small>{reply.likely}</small>}
+            {sure ? `Really? ${reply.text}` : reply.text}{lacks !== null && <b className="lacks">{lacks}</b>}{reply.likely !== undefined && <small>{useless(session.state, reply) ?? reply.likely}</small>}
           </button>
         );
       })}

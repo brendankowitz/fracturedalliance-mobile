@@ -1,6 +1,7 @@
 /** The hauler, what it pays, what it brings, and the one loan. It only ever lands on Anvil. */
 import { fillTank, roomIn, stored, storeSize, supply } from './colony';
 import { DAY, HAULER, LOAN, ODO, ORE, ORES, PRICE_RETURN, RESERVE_DAYS, RUSH, SALE_DROP, TANK, TIDE, type Ore } from './content';
+import { flightLeft } from './move';
 import { createRng } from './rng';
 import { colonyAt, type Colony, type GameState } from './state';
 import type { Command, GameEvent, System } from './systems';
@@ -26,17 +27,48 @@ export interface HaulerClock {
   /** Ticks since the last one left. Only means something once one has. */
   readonly sinceLeft: number;
 }
-export function hauler(state: GameState): HaulerClock {
+/** The number of the visit that is due now, whether the hauler has come or not. */
+export function haulerVisit(state: GameState): number | null {
+  const every = state.rules.haulerEvery * DAY, t = state.tick - (HAULER.first - 1) * DAY;
+  return t >= 0 && t % every < state.rules.haulerStays * DAY ? Math.floor(t / every) : null;
+}
+/** How many visits come to nothing if we are under way from the next tick to this one. */
+export function visitsUntil(state: GameState, tick: number): number {
+  const every = state.rules.haulerEvery * DAY, begun = (at: number): number => Math.floor((at - (HAULER.first - 1) * DAY) / every), clock = hauler(state);
+  // One that keeps out of a battle would have come back to finish its visit.
+  const returns = !clock.docked && begun(state.tick) >= 0 && clock.ticks < every - sinceDue(state) && clock.ticks <= tick - state.tick;
+  return Math.max(-1, begun(tick)) - Math.max(-1, begun(state.tick)) + Number(returns);
+}
+/** Ticks since it was last due at the dock. */
+const sinceDue = (state: GameState): number => (state.tick - (HAULER.first - 1) * DAY) % (state.rules.haulerEvery * DAY);
+/** When it comes and goes, for all that a battle does to it. */
+function besideBattles(state: GameState): HaulerClock {
   const every = state.rules.haulerEvery * DAY, stays = state.rules.haulerStays * DAY, t = state.tick - (HAULER.first - 1) * DAY;
   if (t < 0) return { docked: false, ticks: -t, sinceLeft: Infinity };
-  const k = t % every;
-  return k < stays ? { docked: true, ticks: k, sinceLeft: Infinity } : { docked: false, ticks: every - k, sinceLeft: k - stays };
+  const k = sinceDue(state), start = state.tick - k, { away } = state.fleet, usual = k < stays ? { docked: true, ticks: k, sinceLeft: Infinity } : { docked: false, ticks: every - k, sinceLeft: k - stays };
+  if (away === null || away.from >= start + stays) return usual;
+  // It keeps out of a battle. If one starts while it is on its way in, it goes straight out again.
+  const from = Math.max(away.from, start), back = away.back ?? Infinity;
+  if (state.tick < from) return { docked: false, ticks: from - state.tick, sinceLeft: Infinity };
+  if (state.tick >= back) return back <= start || k >= stays ? usual : { ...usual, ticks: state.tick - back };
+  return { docked: false, ticks: back < start + stays ? back - state.tick : every - k, sinceLeft: state.tick - from };
+}
+export function hauler(state: GameState): HaulerClock {
+  const every = state.rules.haulerEvery * DAY, t = state.tick - (HAULER.first - 1) * DAY, clock = besideBattles(state), { flight, skipped } = state.burn, passed = skipped !== null && skipped === Math.floor(t / every);
+  if (flight === null && !passed) return clock;
+  // It cannot land on a rock that is under way, and tries again at its next time.
+  const due = every - (t < 0 ? t : t % every);
+  let next = clock.docked || passed ? due : clock.ticks;
+  for (const left = flightLeft(state); next <= left;) next = next < due ? due : next + every;
+  return { docked: false, ticks: next, sinceLeft: clock.docked || passed ? Infinity : clock.sinceLeft };
 }
 /** Whether crates can be loaded from this rock now. */
 export const canLoad = (state: GameState, colony: Colony): boolean => colony === state.rocks[0] && hauler(state).docked;
+/** Whether Odo buys at any time. A captain can have him for a friend, until his command is broken. */
+export const odoBuys = ({ rules, relations }: GameState): boolean => rules.sellToOdo && !relations.broken.includes('hollum');
 /** Who takes crates here now. The hauler goes first, because it pays more. */
 export const buyer = (state: GameState, colony: Colony): 'hauler' | 'odo' | null =>
-  (canLoad(state, colony) ? 'hauler' : state.rules.sellToOdo && colony === state.rocks[0] ? 'odo' : null);
+  (canLoad(state, colony) ? 'hauler' : odoBuys(state) && colony === state.rocks[0] ? 'odo' : null);
 
 export const priceOf = (state: GameState, ore: Ore): number => ORE[ore].price * state.prices[ore].level;
 /** What a crate brings here now. Odo pays less than the hauler. */
@@ -127,7 +159,9 @@ function step(state: GameState, events: GameEvent[]): void {
   const clock = hauler(state), [anvil] = state.rocks, s = supply(state, anvil), { rock } = anvil;
   if (clock.docked && clock.ticks === 0) {
     events.push({ type: 'docked' });
-    const people = Math.min(state.rules.seats, Math.max(0, roomIn(s) - anvil.people));
+    // Everybody got off the first time, if it is only back from waiting out a battle.
+    const { away } = state.fleet, again = away !== null && away.back === state.tick && away.from > state.tick - sinceDue(state);
+    const people = again ? 0 : Math.min(state.rules.seats, Math.max(0, roomIn(s) - anvil.people));
     if (people > 0) { anvil.people += people; events.push({ type: 'movedIn', rock, people }); }
   } else if (!clock.docked && clock.sinceLeft === 0) {
     events.push({ type: 'undocked' });

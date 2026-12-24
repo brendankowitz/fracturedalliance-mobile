@@ -10,7 +10,7 @@ describe('A turret with nothing to shoot at', () => {
     let moving = 0, most = 0, least = 0;
     for (let n = 0; n < 60 * 120; n += 1) {
       const before = turret.off;
-      search(turret, 'idle', FRAME, random);
+      search(turret, 'idle', FRAME, 1, random);
       const moved = Math.abs(turret.off - before);
       expect(moved).toBeLessThan(0.02);
       if (moved > 0) moving += 1;
@@ -20,6 +20,21 @@ describe('A turret with nothing to shoot at', () => {
     expect(moving / (60 * 120)).toBeLessThan(0.4);
     expect(most).toBeGreaterThan(0.4); expect(most).toBeLessThanOrEqual(1.31);
     expect(least).toBeLessThan(-0.4); expect(least).toBeGreaterThanOrEqual(-1.31);
+  });
+
+  it('looks around more often at a higher pace, and is still smooth', () => {
+    const turns = (pace: number): number => {
+      const rng = createRng(4), random = (): number => rng.next(), turret = newSearch(random);
+      let count = 0;
+      for (let n = 0; n < 60 * 120; n += 1) {
+        const { off, to } = turret;
+        search(turret, 'idle', FRAME, pace, random);
+        expect(Math.abs(turret.off - off)).toBeLessThan(0.035);
+        if (turret.to !== to) count += 1;
+      }
+      return count;
+    };
+    expect(turns(1.8)).toBeGreaterThan(turns(1) * 1.5);
   });
 
   it('is back on its aim within a tenth of a second when somebody comes, and stays there', () => {
