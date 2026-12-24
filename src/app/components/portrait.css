@@ -14,4 +14,4 @@
 .odd .figure { transform-origin: 50% 97%; animation: closer 11s infinite alternate ease-in-out; }
 .odd.of-hollum [data-piece="right"] { opacity: 1; }
 @keyframes closer { from { transform: scale(1.1); } to { transform: scale(1.17); } }
-.calm .odd .figure { transform: scale(1.12); }
+.calm .odd .figure { animation: none; transform: scale(1.12); }
