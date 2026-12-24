@@ -1,6 +1,6 @@
 /** Draws the rock and everything on and above it. It reads the game's state and never changes it. */
 import { Application, Container, Graphics, Sprite, Texture } from 'pixi.js';
-import { CELLS, CRATERS, FLAT, cellAt, ground, type Point } from '@game/board';
+import { CELLS, CRATERS, FLAT, TAU, cellAt, ground, turnBetween, type Point } from '@game/board';
 import { greatShield, type Warhead } from '@game/barrage';
 import { effectHere, fits } from '@game/colony';
 import { BUILD_TICKS, type Kind } from '@game/content';
@@ -13,6 +13,7 @@ import { Effects } from './Effects';
 import { Lights } from './Lights';
 import { Missiles } from './Missiles';
 import { motion } from './motion';
+import { newSearch, search, type Search } from './searching';
 import { DOCK, flybyPose, haulerPose, MOORING, odoPose } from './paths';
 import { skyOf } from './pictures';
 import type { Scene } from './scene';
@@ -45,7 +46,7 @@ function place(sprite: Sprite, name: string): Sprite {
 }
 
 interface Ash { readonly x: number; readonly y: number; readonly size: number; readonly mark: Sprite; age: number; smoke: number; burst: number }
-interface Stood { readonly view: Container; readonly body: Sprite; readonly head: Sprite | null; readonly scaffold: Sprite; readonly mask: Graphics; readonly mark: Graphics; readonly deep: Sprite; recoil: number; smoke: number }
+interface Stood { readonly view: Container; readonly body: Sprite; readonly head: Sprite | null; readonly scaffold: Sprite; readonly mask: Graphics; readonly mark: Graphics; readonly deep: Sprite; recoil: number; smoke: number; readonly search: Search }
 
 /** One rock from above, and the sky over it. */
 export class Board implements Scene<Look> {
@@ -182,7 +183,7 @@ export class Board implements Scene<Look> {
         case 'fired': {
           this.#effects.flash(event.at.x, event.at.y, event.building === null ? 26 : 34, this.#tint(event.building === null ? 'ship' : 'turret', event.side), 0.1);
           const stood = event.building === null ? undefined : this.#stood.get(event.building);
-          if (stood !== undefined) stood.recoil = 1;
+          if (stood !== undefined) { stood.recoil = 1; stood.search.off = stood.search.to = 0; }
           break;
         }
         case 'shipHit': this.#effects.sparks(event.at.x, event.at.y, 3, 18, 0xffd08a); break;
@@ -364,7 +365,7 @@ export class Board implements Scene<Look> {
     mark.circle(0, 0, 9).fill({ color: 0x10131c, alpha: 0.92 }).stroke({ color: 0xffb347, width: 1.6 })
       .poly([1.5, -6, -4, 1, -0.5, 1, -1.5, 6, 4, -1, 0.5, -1]).fill(0xffb347);
     mark.position.set(0, -52);
-    return { view, body, head, scaffold, mask, mark, deep, recoil: 0, smoke: Math.random() };
+    return { view, body, head, scaffold, mask, mark, deep, recoil: 0, smoke: Math.random(), search: newSearch() };
   }
 
   #stand(state: GameState, colony: Colony, dt: number): void {
@@ -380,6 +381,7 @@ export class Board implements Scene<Look> {
       seam.width = size.width * (worked ? 0.55 : 1.02);
       seam.height = size.height * (worked ? 0.55 : 1.02);
     }
+    const busy = targetsOver(colony).length > 0;
     for (const b of colony.buildings) {
       let stood = this.#stood.get(b.id);
       if (stood === undefined) { stood = this.#raise(b); this.#stood.set(b.id, stood); }
@@ -404,9 +406,14 @@ export class Board implements Scene<Look> {
       }
       if (stood.head !== null) {
         stood.recoil = Math.max(0, stood.recoil - dt * 9);
-        stood.head.texture = this.#art.turning('turret')[frameFor(b.aim)] ?? stood.head.texture;
+        const awake = ready && !b.hurt && b.on && b.restUntil <= state.tick && !(colony.owner === 'us' && state.rules.turretsNeedAlert && !colony.alert);
+        search(stood.search, busy ? 'alarm' : awake && !motion.calm ? 'idle' : 'still', dt);
+        const aim = b.aim + stood.search.off, frame = frameFor(aim);
+        stood.head.texture = this.#art.turning('turret')[frame] ?? stood.head.texture;
+        // The picture turns in steps of 15 degrees. The rest is made up by tilting it.
+        stood.head.rotation = turnBetween(frame * (TAU / 24), aim) * FLAT;
         stood.head.tint = stood.body.tint;
-        stood.head.position.set(-Math.cos(b.aim) * 3.5 * stood.recoil, -Math.sin(b.aim) * 3.5 * FLAT * stood.recoil);
+        stood.head.position.set(-Math.cos(aim) * 3.5 * stood.recoil, -Math.sin(aim) * 3.5 * FLAT * stood.recoil);
       }
       if (b.kind === 'shield' && b.on && b.restUntil <= state.tick && Math.random() < dt * 1.6) { const p = this.#top(b.cell); this.#effects.flash(p.x, p.y - 14, 34, 0x59d8ff, 0.5); }
       // The tower stands still. Only the point of the drill is busy.
