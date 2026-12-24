@@ -12,7 +12,7 @@ export const burnTells: Tells = {
     ranDry: () => 'The ember has run out. We stay where we are.',
     stalled: () => 'No engine runs. If none starts within a day, we stop here.',
     wentCold: () => 'The engines have gone cold. We lie still, and the hauler can land again.',
-    missedUs: ({ what }) => ({ raid: 'The raiders found nobody, and went home cross.', gunship: 'The gunship found nobody, and has gone home to think.', missiles: 'The missiles came down where we used to be. Nobody was in.' })[what],
+    missedUs: ({ what }) => ({ raid: 'The raiders found nobody, and went home cross.', gunship: 'The gunship found nobody, and has gone off to think.', missiles: 'The missiles came down where we used to be. Nobody was in.' })[what],
     crushed: () => 'We flew into some old mines. The rock did not notice.',
   },
   cues: {

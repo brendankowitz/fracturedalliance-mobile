@@ -278,7 +278,7 @@ function Standing({ state, owner, rock, trouble, attack, known }: { readonly sta
 }
 
 function Theirs({ session, rock, owner }: { readonly session: Session; readonly rock: number; readonly owner: Owner }): ReactElement {
-  const { state } = session, spot = beltRock(state, rock), { asked, ask } = useSure<'attack' | 'ram'>(), from = session.looks.map.from ?? bestFrom(state, rock), offer = offerOf(state, from, rock);
+  const { state } = session, { contempt } = state.fleet, spot = beltRock(state, rock), { asked, ask } = useSure<'attack' | 'ram'>(), from = session.looks.map.from ?? bestFrom(state, rock), offer = offerOf(state, from, rock);
   if (spot === undefined) return <div />;
   const engines = enginesOn(state) > 0, lacks = engines && !spot.broken ? runLacks(state, rock) : null, comms = owner !== 'us' && !spot.broken && contractOf(state).views.includes('comms');
   const known = owner === 'us' || spot.broken || canVisit(state, owner), fleet = comms ? offer?.send ?? null : null, trouble = fleet === null ? null : offer?.trip.trouble ?? null;
@@ -300,7 +300,7 @@ function Theirs({ session, rock, owner }: { readonly session: Session; readonly 
         {engines && !spot.broken && <RamButton session={session} rock={rock} short={short} asked={asked === 'ram'} ask={(yes) => { ask('ram', yes); }} />}
       </>
     }>
-      {asked === 'ram' ? <RamWords state={state} rock={rock} /> : spot.broken ? <p>Broken. Nobody answers, and nobody waves.</p> : [
+      {asked === 'ram' ? <RamWords state={state} rock={rock} /> : spot.broken ? <p>Broken. {contempt?.lair === rock && contempt.hp > 0 ? 'The gunship was out. It has no home now, and cannot mend.' : 'Nobody answers, and nobody waves.'}</p> : [
         <p key="who">{fleet !== null ? waits(state, rock, owner, known) : `${LIVES[owner]} ${comms ? `Trust ${state.relations.trust[owner]} of ${MOST_TRUST}.` : lacks !== null ? '' : 'They wave when we go by.'}`}</p>,
         lacks !== null ? <p key="lacks">{lacks}.</p> : null,
         comms ? <Standing key="now" state={state} owner={owner} rock={rock} trouble={trouble} attack={fleet !== null} known={known} /> : null,

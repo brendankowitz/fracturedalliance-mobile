@@ -10,7 +10,7 @@ export function battleLine(state: GameState, colony: Colony): string {
   const boss = colony.ships.find((ship) => ship.hull === 'contempt'), racks = colony.ships.some((ship) => ship.side === 'us' && ship.racks > 0), last = state.fleet.contempt?.act === 2;
   if (boss === undefined) return racks ? `Tap a ship to focus on it. Racks fire ${state.rules.rackVolleys === 1 ? 'once' : 'twice'}.` : 'Tap a ship to focus on it.';
   if (boss.mode === 'dying') return `${CONTEMPT} is coming apart!`;
-  if (boss.mode === 'leave') return 'It is going home to look at itself.';
+  if (boss.mode === 'leave') return 'It is leaving to look at itself.';
   if (boss.vent > 0) return last ? 'Vents open! Only ships with twin guns get through its new plates!' : racks ? 'Its vents are open! Fire racks now!' : 'Its vents are open! Hit it now!';
   if (boss.charge > 0) return 'Lamps lit. A broadside is coming.';
   return 'Armoured. Wait for its vents to open.';
@@ -22,7 +22,7 @@ export const fleetTells: Tells = {
     shipLost: (event) => (event.name === FLAGSHIP ? 'Late Fee is gone. Helion will send another, with a bill.' : `We lost ${event.name}.`),
     fleetSent: () => 'The fleet is on its way.', fleetHome: () => 'The fleet is home.', withdrawn: () => 'Everyone is coming home.',
     fleetTurned: ({ rock }, state) => (colonyAt(state, rock) === undefined || inPieces(state, rock) ? `Nobody is left on ${nameOf(state, rock)}. The fleet is coming home.` : 'The gunship is out, and there is a truce. The fleet is coming home.'),
-    dented: (_, state) => (state.fleet.contempt?.act === 2 ? 'It runs home for thicker plates. Next time only ships with twin guns will hurt it.' : 'It is hurt, and running for home!'),
+    dented: (_, state) => (state.fleet.contempt?.act === 2 ? 'It runs off to weld on thicker plates. Next time only ships with twin guns will hurt it.' : 'It is hurt, and running!'),
   },
   cues: {
     shipFitted: { name: 'place' }, shipBuilt: { name: 'built' }, shipLost: { name: 'powerCut' }, fleetSent: { name: 'gate' }, fleetHome: { name: 'dock' }, fleetTurned: { name: 'gate', pitch: -5 }, withdrawn: { name: 'gate', pitch: -5 },

@@ -4,6 +4,7 @@
  * guns. After it the vents stand open, and for that long it takes eight times the damage.
  */
 import { cos, headingOf, sin } from './angle';
+import { inPieces } from './belt';
 import { distance, FLAT, ground, touches, turnBetween, type Point } from './board';
 import { DAY, HAULER, TICKS_PER_SECOND } from './content';
 import { HULLS, newWarship, WAR } from './hulls';
@@ -82,11 +83,11 @@ export function bringContempt(state: GameState, colony: Colony): void {
   for (let n = 0; n < (BAILIFFS[it.act] ?? 0); n += 1) colony.ships.push(newWarship(state, 'kryll', 'raider', { x: -110 + n * 80, y: -560 - n * 60, heading: Math.PI / 2 }, { volleys: 2 }));
 }
 
-/** Once a tick: mending at home, and setting off for the next hauler. */
+/** Once a tick: mending at home, if there is one, and setting off for the next hauler. */
 export function planContempt(state: GameState, events: GameEvent[]): void {
   const it = state.fleet.contempt;
   if (it === null || it.next === null || it.hp <= 0) return;
-  if (state.tick % DAY === 0) it.hp = Math.min((MOST * (3 - it.act)) / 3, it.hp + (MENDS[it.act] ?? 0));
+  if (state.tick % DAY === 0 && !inPieces(state, it.lair)) it.hp = Math.min((MOST * (3 - it.act)) / 3, it.hp + (MENDS[it.act] ?? 0));
   if (it.next - state.tick > warning(state)) return;
   sendOff(state, { kind: 'raid', side: 'kryll', from: it.lair, to: 0, due: it.next, load: { ships: 1, volleys: 0, contempt: true } }, events);
   it.next = null;
