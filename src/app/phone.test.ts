@@ -61,3 +61,11 @@ it('pauses and saves when the headphones are pulled out', async () => {
   expect(game.session?.speed).toBe(0);
   expect(saved?.run?.tick).toBe(game.session?.state.tick);
 });
+it('draws nothing more once the interface has broken, whatever the phone does', async () => {
+  const game = await playing();
+  game.broke();
+  expect(stage.haste).toBe('none');
+  look('visible');
+  expect(stage.haste).toBe('none');
+  expect(game.session?.speed).toBe(0);
+});

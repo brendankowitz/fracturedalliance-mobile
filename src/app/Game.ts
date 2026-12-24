@@ -77,6 +77,8 @@ export class Game {
   /** The finger that went down on the picture, and where. Only the same one, lifted there, is a tap. */
   #finger: { readonly id: number; readonly from: Point; readonly view: ViewId; readonly held: number | null; at: Point; dragging: boolean } | null = null;
 
+  #broken = false;
+
   constructor(store: ProfileStore) {
     this.#store = store;
     const { profile, writable } = openProfile(store, freshSeed());
@@ -151,6 +153,8 @@ export class Game {
     if (this.session !== null && this.session.state.result === null) this.session.setSpeed(0);
     this.#save();
   }
+  /** The interface is gone, and with it everything that could be drawn for. */
+  broke(): void { this.#broken = true; this.hold(); this.#hasten(); }
   carryOn(): void { this.graphics = 'fine'; this.#changed(); }
   #leave(): void { this.hold(); this.#sound.suspend(); }
   /** Forgets everything. Letting go of the contract stops it from being saved again on the way out. */
@@ -228,7 +232,7 @@ export class Game {
 
   /** Spares the battery while nothing happens that a player would see. */
   #hasten(): void {
-    const { session, screen } = this, unseen = this.sideways || document.visibilityState === 'hidden';
+    const { session, screen } = this, unseen = this.#broken || this.sideways || document.visibilityState === 'hidden';
     const busy = this.#finger !== null || this.#ending > 0 || screen === 'flight' || screen === 'title' || (screen === 'play' && session?.stopped === false);
     this.#stage?.hurry(unseen ? 'none' : busy ? 'full' : 'half');
   }

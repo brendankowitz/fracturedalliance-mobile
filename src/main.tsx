@@ -15,4 +15,4 @@ const game = new Game(browserStore);
 if (import.meta.env.PROD) {
   const quiet = game.watch(() => { if (game.screen === 'title') { quiet(); void offline.start(); } });
 }
-createRoot(root).render(<Boundary broke={() => { game.hold(); }} clear={() => { game.clear(); }}><App game={game} /></Boundary>);
+createRoot(root).render(<Boundary broke={() => { game.broke(); }} clear={() => { game.clear(); }}><App game={game} /></Boundary>);

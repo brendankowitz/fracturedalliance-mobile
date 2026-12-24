@@ -12,7 +12,7 @@ import { lastWord, plateOf } from '../story';
 import { Said } from './Calling';
 import { Flaw, Tabs } from './Deck';
 import { Icon } from './icons';
-import { NewVersion } from './Phone';
+import { Leaving, NewVersion, useLeaving } from './Phone';
 import { Switches } from './Settings';
 import { useSure } from './useSure';
 
@@ -60,25 +60,28 @@ function waiting(profile: Profile): { readonly line: string; readonly button: st
 }
 
 export function Title({ game }: { readonly game: Game }): ReactElement {
-  const { profile } = game, { line, button } = waiting(profile), fork = choicesOf(profile).length > 0, open = profile.plates.includes(OPENS_BELT);
+  const { profile } = game, { line, button } = waiting(profile), fork = choicesOf(profile).length > 0, open = profile.plates.includes(OPENS_BELT), leaving = useLeaving();
   return (
-    <div className="title">
-      <h1><span>Fractured</span>Alliance</h1>
-      <div className="spacer" />
-      <NewVersion />
-      <div className="metal sheet foot">
-        <div className="led center"><p className="amber">{fork ? `Contract ${Number.parseInt(profile.contract) + 1}` : `Contract ${Number.parseInt(profile.contract)}: ${CONTRACTS[profile.contract].name}`}</p><p>{line}</p><Licences left={profile.licences} /></div>
-        <button type="button" className="go whole" data-testid="start" onClick={() => { game.play(); }}>{button}</button>
-        {!game.kept && <p className="aside">Your save is from a newer version of the game. It is safe, but nothing you do here will be kept. Close it everywhere and open it again to get the new version.</p>}
-        <nav className="nav">
-          <button type="button" className="key" disabled={!open} onClick={() => { game.offerBelt(); }}><Icon name={open ? 'scan' : 'locked'} />Open belt</button>
-          <button type="button" className="key" onClick={() => { game.offerCharter(); }}><Icon name="licence" />Charter</button>
-          <button type="button" className="key" onClick={() => { game.archive(); }}><Icon name="archive" />Archive</button>
-          <button type="button" className="key" onClick={() => { game.settings(); }}><Icon name="settings" />Settings</button>
-        </nav>
-        {!open && <p className="hint">Win contract 2 to open the belt.</p>}
+    <>
+      <div className="title" inert={leaving}>
+        <h1><span>Fractured</span>Alliance</h1>
+        <div className="spacer" />
+        <NewVersion />
+        <div className="metal sheet foot">
+          <div className="led center"><p className="amber">{fork ? `Contract ${Number.parseInt(profile.contract) + 1}` : `Contract ${Number.parseInt(profile.contract)}: ${CONTRACTS[profile.contract].name}`}</p><p>{line}</p><Licences left={profile.licences} /></div>
+          <button type="button" className="go whole" data-testid="start" onClick={() => { game.play(); }}>{button}</button>
+          {!game.kept && <p className="aside">Your save is from a newer version of the game. It is safe, but nothing you do here will be kept. Close it everywhere and open it again to get the new version.</p>}
+          <nav className="nav">
+            <button type="button" className="key" disabled={!open} onClick={() => { game.offerBelt(); }}><Icon name={open ? 'scan' : 'locked'} />Open belt</button>
+            <button type="button" className="key" onClick={() => { game.offerCharter(); }}><Icon name="licence" />Charter</button>
+            <button type="button" className="key" onClick={() => { game.archive(); }}><Icon name="archive" />Archive</button>
+            <button type="button" className="key" onClick={() => { game.settings(); }}><Icon name="settings" />Settings</button>
+          </nav>
+          {!open && <p className="hint">Win contract 2 to open the belt.</p>}
+        </div>
       </div>
-    </div>
+      {leaving && <Leaving />}
+    </>
   );
 }
 

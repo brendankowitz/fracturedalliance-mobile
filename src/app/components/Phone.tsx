@@ -19,10 +19,15 @@ export function HomeScreen(): ReactElement | null {
   );
 }
 
+/** Covers the title while the new version takes over. What lies under it is to be `inert`, or keys would still reach it. */
+export const useLeaving = (): boolean => useSyncExternalStore(offline.watch, () => offline.leaving);
+export function Leaving(): ReactElement {
+  return <div className="over cover" role="status"><div className="loading"><p>Starting the new version</p></div></div>;
+}
+
 /** Only on the title, where nothing is being played. */
 export function NewVersion(): ReactElement | null {
-  const ready = useSyncExternalStore(offline.watch, () => offline.ready), leaving = useSyncExternalStore(offline.watch, () => offline.leaving);
-  if (leaving) return <div className="over cover" role="status"><div className="loading"><p>Starting the new version</p></div></div>;
+  const ready = useSyncExternalStore(offline.watch, () => offline.ready);
   if (!ready) return null;
   return <button type="button" className="go dim fresh" data-testid="fresh" onClick={() => { offline.takeOver(); }}>A new version is ready<small>Tap to start it. Your game is saved</small></button>;
 }
