@@ -35,6 +35,8 @@ export interface Profile extends Carry {
   readonly attempts: number;
   readonly heard: readonly string[];
   readonly run: GameState | null;
+  /** Whether Anvil has been flown to where this contract is. It is flown to every new one, and stays put after a loss. */
+  readonly flown: boolean;
   /** Who really kept the engines burning. The player is not to know. */
   readonly truth: TruthId;
   /** Null until a charter begins with a choice of captain. */
@@ -42,7 +44,6 @@ export interface Profile extends Carry {
   readonly blueprints: readonly BlueprintId[];
 
   // For ever
-  readonly flown: boolean;
   readonly plates: readonly number[];
   readonly truthsSeen: readonly TruthId[];
   readonly endings: readonly { readonly truth: TruthId; readonly ending: EndingId }[];
@@ -60,13 +61,13 @@ function pickTruth(seed: number, seen: readonly TruthId[]): TruthId {
   return open[mixSeed(seed, 7) % open.length] ?? 'engineer';
 }
 
-type Charter = Pick<Profile, 'licences' | 'contract' | 'path' | 'attempts' | 'heard' | 'run' | 'truth' | 'captain' | 'blueprints' | 'trust' | 'grudge' | 'flagship' | 'craters' | 'hints'>;
+type Charter = Pick<Profile, 'licences' | 'contract' | 'path' | 'attempts' | 'heard' | 'run' | 'flown' | 'truth' | 'captain' | 'blueprints' | 'trust' | 'grudge' | 'flagship' | 'craters' | 'hints'>;
 const freshCharter = (seed: number, seen: readonly TruthId[]): Charter => ({
-  licences: LICENCES, contract: '1', path: [], attempts: 0, heard: [], run: null, truth: pickTruth(seed, seen), captain: null, blueprints: [],
+  licences: LICENCES, contract: '1', path: [], attempts: 0, heard: [], run: null, flown: false, truth: pickTruth(seed, seen), captain: null, blueprints: [],
   trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: PLAIN_FLAGSHIP, craters: [], hints: 0,
 });
 export const newProfile = (seed: number): Profile => ({
-  version: 2, seed, charter: 1, ...freshCharter(seed, []), flown: false, plates: [], truthsSeen: [], endings: [], unlocks: [], best: {}, quickBest: {},
+  version: 2, seed, charter: 1, ...freshCharter(seed, []), plates: [], truthsSeen: [], endings: [], unlocks: [], best: {}, quickBest: {},
   settings: { sound: true, leftHanded: false, reducedMotion: false },
 });
 
@@ -95,7 +96,7 @@ export const choose = (profile: Profile, contract: ContractId): Profile => (choi
 export function afterWin(profile: Profile, contract: ContractId, day: number): Profile {
   const { plate } = CONTRACTS[contract];
   return {
-    ...profile, run: null, heard: [], attempts: profile.attempts + 1,
+    ...profile, run: null, flown: false, heard: [], attempts: profile.attempts + 1,
     contract: after(contract),
     path: profile.path.includes(contract) ? profile.path : [...profile.path, contract],
     plates: profile.plates.includes(plate) ? profile.plates : [...profile.plates, plate],
@@ -173,7 +174,10 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
     settings: { sound: flag(settings, 'sound', true), leftHanded: flag(settings, 'leftHanded', false), reducedMotion: flag(settings, 'reducedMotion', false) },
   };
   // The game may have grown since the last contract it had was won.
-  if (profile.run === null) return path.includes(playing) ? { ...profile, contract: after(playing) } : profile;
+  if (profile.run === null) {
+    const next = path.includes(playing) ? after(playing) : playing;
+    return next === playing ? profile : { ...profile, contract: next, flown: false };
+  }
   // A save can hold a contract that ended and was never banked.
   return settle(profile, profile.run);
 }
