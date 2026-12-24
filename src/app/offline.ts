@@ -1,4 +1,5 @@
 /** The page's side of the service worker: asks for it once the title is up, and says when a new version waits. */
+import { ownVersion } from './afresh';
 
 const HOUR_MS = 3_600_000;
 /** How long the player looks at a covered screen, at most, while a new release takes over. */
@@ -12,8 +13,6 @@ const isWrapped = (): boolean => 'Capacitor' in window;
 function allowed(): ServiceWorkerContainer | undefined {
   try { return navigator.serviceWorker; } catch { return undefined; }
 }
-/** The build writes into the page which release it is. */
-const ownVersion = (): string | undefined => document.querySelector<HTMLMetaElement>('meta[name=release]')?.content;
 /** Which release a worker belongs to, or null if it does not say. */
 const versionOf = (worker: ServiceWorker): Promise<unknown> => new Promise((say) => {
   const { port1, port2 } = new MessageChannel();

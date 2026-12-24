@@ -1,5 +1,5 @@
 import { Component, useState, type ReactElement, type ReactNode } from 'react';
-import { startAfresh, startedAfresh } from '../afresh';
+import { startAfresh, startedAfresh, worksAgain } from '../afresh';
 import { useSure } from './useSure';
 
 /** The last resort. A bad release is likelier than a bad save, so clearing is offered only once the newest release has broken too. It asks twice, because it cannot be undone. */
@@ -17,11 +17,16 @@ function Broken({ clear }: { readonly clear: () => void }): ReactElement {
   );
 }
 
+/** What breaks because of a bad save or a bad release breaks sooner than this. */
+const WORKS_MS = 60_000;
 interface Props { readonly children: ReactNode; readonly broke: () => void; readonly clear: () => void }
 /** Catches whatever goes wrong while drawing the interface, which would otherwise leave the page blank. */
 export class Boundary extends Component<Props, { readonly broken: boolean }> {
   override state = { broken: false };
+  #works = 0;
+  override componentDidMount(): void { this.#works = window.setTimeout(worksAgain, WORKS_MS); }
+  override componentWillUnmount(): void { clearTimeout(this.#works); }
   static getDerivedStateFromError(): { broken: boolean } { return { broken: true }; }
-  override componentDidCatch(): void { this.props.broke(); }
+  override componentDidCatch(): void { clearTimeout(this.#works); this.props.broke(); }
   override render(): ReactNode { return this.state.broken ? <Broken clear={this.props.clear} /> : this.props.children; }
 }

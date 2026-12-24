@@ -14,6 +14,7 @@ const RELEASES = {
   second: '<body data-release="second">',
   /** Breaks while the interface is drawn. */
   breaking: '<body data-release="breaking"><script>Number.parseInt = null</script>',
+  worse: '<body data-release="worse"><script>Number.parseInt = null</script>',
   /** Never gets its picture up. */
   blind: '<body data-release="blind"><script>HTMLCanvasElement.prototype.getContext = () => null</script>',
   /** Breaks before there is an interface. */
@@ -176,6 +177,30 @@ for (const [broken, says] of [['breaking', 'Something broke'], ['blind', 'The ga
     await kept(page);
   });
 }
+
+test('the save is only blamed once the newest release has broken too, and not for what broke before', async ({ page, site }) => {
+  const clear = page.getByText('Clear the save'), again = page.getByRole('button', { name: 'Try again' });
+  await page.goto(site.url);
+  await title(page);
+  await kept(page);
+  site.release = 'breaking';
+  await page.reload();
+  await page.getByTestId('fresh').tap({ timeout: 60_000 });
+  await expect(again).toBeVisible({ timeout: 60_000 });
+  site.release = 'second';
+  await again.tap();
+  await title(page);
+  await kept(page);
+
+  site.release = 'worse';
+  await page.reload();
+  await page.getByTestId('fresh').tap({ timeout: 60_000 });
+  await expect(again).toBeVisible({ timeout: 60_000 });
+  expect(await release(page)).toBe('worse');
+  await expect(clear).toHaveCount(0);
+  await again.tap();
+  await expect(clear).toBeVisible({ timeout: 60_000 });
+});
 
 test('going back to an earlier release finds all its files, also after two windows', async ({ page, site, context }) => {
   await page.goto(site.url);
