@@ -17,7 +17,7 @@ export type Warhead = (typeof WARHEADS)[number];
 export interface WarheadDef { readonly name: string; readonly cost: number; readonly hp: number; readonly does: string }
 export const WARHEAD: Readonly<Record<Warhead, WarheadDef>> = {
   blast: { name: 'Blast', cost: 60, hp: 3, does: 'Flattens one building.' },
-  scatter: { name: 'Scatter', cost: 50, hp: 3, does: 'Damages three, side by side.' },
+  scatter: { name: 'Scatter', cost: 50, hp: 3, does: 'Damages up to three, side by side.' },
   burner: { name: 'Burner', cost: 45, hp: 3, does: 'Starts a fire that spreads.' },
   breaker: { name: 'Breaker', cost: 120, hp: 3, does: 'A blast that ignores shields.' },
   decoy: { name: 'Decoy', cost: 20, hp: 8, does: 'Draws their turrets. No damage.' },
@@ -67,6 +67,9 @@ export interface BarrageState {
 /** What a strike on the way carries, and the check for it in a save. */
 export interface MissilesLoad { readonly shots: readonly { readonly warhead: Warhead; readonly cell: number }[] }
 export const missilesLoad = shape<MissilesLoad>({ shots: list(shape<MissilesLoad['shots'][number]>({ warhead: one(...WARHEADS), cell: (value) => count(value) && Number(value) < CELLS })) });
+
+/** What a warhead does under the rules of this game. */
+export const warheadDoes = ({ rules }: GameState, kind: Warhead): string => (kind === 'scatter' && rules.scatterSplits ? 'Damages up to six, side by side.' : WARHEAD[kind].does);
 
 export type BarrageCommand =
   | { readonly type: 'loadSilo'; readonly add: readonly Warhead[] }
@@ -148,7 +151,10 @@ function cellsHit(state: GameState, colony: Colony, warhead: Warhead, cell: numb
 export const greatShield = (state: GameState, rock: number): number => (rock === state.barrage.annex ? GREAT_SHIELD[Math.min(state.barrage.sent, GREAT_SHIELD.length - 1)] ?? 0 : 0);
 
 /** The day the Annex next fires. */
-export const firesOn = (state: GameState): number => Math.floor(state.barrage.next / DAY) + 1;
+export function firesOn(state: GameState): number {
+  const { annex, next } = state.barrage, colony = annex === null ? undefined : colonyAt(state, annex), every = RESTORES * DAY;
+  return Math.floor((colony !== undefined && silos(colony) === 0 ? Math.max(next, Math.ceil(state.tick / every) * every) : next) / DAY) + 1;
+}
 
 /** A game is what its save holds, so it can be copied as one. */
 const copyOf = (state: GameState): GameState => JSON.parse(JSON.stringify(state)) as GameState;
@@ -214,10 +220,10 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
   return true;
 }
 
-/** The Annex puts back one building every few days. */
+/** The Annex puts back one building every few days, and a silo before anything else when it has none. */
 function restore(state: GameState, annex: Colony): void {
   if (state.tick % (RESTORES * DAY) !== 0) return;
-  const lost = state.barrage.plan.find(({ cell }) => at(annex, cell) === undefined && !annex.site.craters.includes(cell));
+  const gone = state.barrage.plan.filter(({ cell }) => at(annex, cell) === undefined && !annex.site.craters.includes(cell)), lost = (silos(annex) === 0 ? gone.find(({ kind }) => kind === 'silo') : undefined) ?? gone[0];
   if (lost === undefined) return;
   annex.buildings.push(newBuilding(state.nextId, lost.kind, lost.cell, BUILD_TICKS));
   state.nextId += 1;
@@ -229,10 +235,11 @@ function answer(state: GameState, events: GameEvent[]): void {
   if (annex === undefined) return;
   restore(state, annex);
   if (state.tick < barrage.next) return;
-  barrage.next = state.tick + TIMETABLE.every * DAY;
   // It is never more than a colony of this size can mend.
   const many = Math.min(3 + barrage.sent, 6 * silos(annex), Math.ceil(anvil.buildings.length / 4), 7);
+  // Without a silo it is late, and fires as soon as it has one again.
   if (many === 0) return;
+  barrage.next = state.tick + TIMETABLE.every * DAY;
   barrage.sent += 1;
   const taken = new Set<number | null>(), mix: readonly Warhead[] = barrage.sent < 3 ? ['scatter', 'blast'] : ['scatter', 'blast', 'burner'];
   const shots = Array.from({ length: many }, (_, n) => {
@@ -265,9 +272,9 @@ function land(state: GameState, colony: Colony, { warhead, target, start }: Miss
   events.push({ type: 'landed', rock, salvo: salvo.id, cell: target, warhead, at: from });
   for (const cell of cellsHit(state, colony, warhead, target)) strike(state, colony, cell, from, hits, { pierce: warhead === 'breaker' });
   if (warhead === 'blast' || warhead === 'breaker') {
-    // With nothing left standing there, the ground itself gives way.
-    const made = colony.site.craters.length - 3;
-    if (at(colony, target) === undefined && !stood && colony.site.seams[target] === null && (colony.owner !== 'us' || made < NEW_CRATERS)) addCrater(colony, target);
+    // With nothing left standing there, the ground itself gives way. Not where the Annex builds, or it could never be six buildings again.
+    const made = colony.site.craters.length - 3, rebuilt = rock === state.barrage.annex && state.barrage.plan.some(({ cell }) => cell === target);
+    if (at(colony, target) === undefined && !stood && colony.site.seams[target] === null && !rebuilt && (colony.owner !== 'us' || made < NEW_CRATERS)) addCrater(colony, target);
   } else if (warhead === 'burner' && at(colony, target)?.hurt === true) light(state, rock, target);
   events.push(...hits);
   for (const hit of hits) {

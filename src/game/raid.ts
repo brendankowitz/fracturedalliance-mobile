@@ -120,7 +120,13 @@ export const warning = (state: GameState): number => Math.ceil(state.rules.raidW
 
 /** Plans a raid by anyone on any rock. Whatever hides it from us never brings it sooner. */
 export function planRaid(state: GameState, { due = 0, volleys = 2, ...raid }: Omit<Coming, 'due' | 'volleys'> & Partial<Coming>, events: GameEvent[]): void {
-  state.raid.coming.push({ ...raid, volleys, due: Math.max(due, state.tick + Math.ceil(Math.max(STANDARD.raidWarningDays, state.rules.raidWarningDays) * DAY)) });
+  let day = Math.max(due, state.tick + Math.ceil(Math.max(STANDARD.raidWarningDays, state.rules.raidWarningDays) * DAY));
+  if (isWar(state)) {
+    // Two rivals never fall on one rock on the same day.
+    const others = [...state.raid.coming.map(({ who, rock, due: at }) => ({ who, rock, at })), ...state.belt.journeys.flatMap(({ kind, side, to, due: at }) => (kind === 'raid' ? [{ who: side, rock: to, at }] : []))];
+    for (const { who, rock, at } of others.sort((a, b) => a.at - b.at)) if (rock === raid.rock && who !== raid.who && Math.abs(at - day) < DAY) day = at + DAY;
+  }
+  state.raid.coming.push({ ...raid, volleys, due: day });
   setOff(state, events);
 }
 
@@ -136,8 +142,8 @@ function setOff(state: GameState, events: GameEvent[]): void {
   }
 }
 
-/** What a turret does to the gunship, as a share. Its belly is all plate, so it takes ships to finish it. */
-const BELLY = 0.3;
+/** What a turret does to the gunship, as a share, by act. Its belly is all plate, and for the last act twice as thick, so it takes ships to finish it. */
+const BELLY = [0.3, 0.3, 0.01] as const;
 
 /** Whether there is a dock or a silo to fight with. The other contracts were released first, and their raiders take no notice of our ships. */
 export function isWar(state: GameState): boolean { const { views, buildings } = contractOf(state); return views.includes('fleet') || buildings.includes('silo'); }
@@ -272,7 +278,7 @@ function land(state: GameState, colony: Colony, events: GameEvent[]): void {
     if (shot.age < shot.life) continue;
     if (!shot.sky) { strike(state, colony, shot.target, shot.from, events); continue; }
     const ship = colony.ships.find((s) => s.id === shot.target), missile = colony.missiles.find((m) => m.id === shot.target);
-    if (ship !== undefined && isWar(state)) harm(state, colony, ship, shot.damage * (shot.kind === 'turret' && ship.hull === 'contempt' ? BELLY : 1), shot.from, events);
+    if (ship !== undefined && isWar(state)) harm(state, colony, ship, shot.damage * (shot.kind === 'turret' && ship.hull === 'contempt' ? BELLY[state.fleet.contempt?.act ?? 0] ?? 1 : 1), shot.from, events);
     else if (ship !== undefined) {
       ship.hp -= shot.damage;
       events.push({ type: ship.hp <= 0 ? 'shipDown' : 'shipHit', rock: colony.rock, ship: ship.id, at: inPicture(ship, ALTITUDE) });

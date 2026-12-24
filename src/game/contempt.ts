@@ -51,6 +51,9 @@ const BAILIFFS = [0, 2, 3] as const;
 const MENDS = [1, 1, 4] as const;
 /** How long it stays at home after a hunt. That lets every other hauler through, so there is always something to earn. */
 const REST = 14 * DAY;
+/** The hull at which an act is over, and how much more than that it sets off with at the least. */
+const endOf = (act: number): number => (MOST * (2 - act)) / 3;
+const FIT = 10;
 /** How far out of line a shot can go. */
 const SLIP = 0.3;
 const headingTo = (a: Point, b: Point): number => headingOf((b.y - a.y) / FLAT, b.x - a.x);
@@ -88,6 +91,8 @@ export function planContempt(state: GameState, events: GameEvent[]): void {
   if (it === null || it.next === null || it.hp <= 0) return;
   if (state.tick % DAY === 0) it.hp = Math.min((MOST * (3 - it.act)) / 3, it.hp + (MENDS[it.act] ?? 0));
   if (it.next - state.tick > warning(state)) return;
+  // Any lower and the first scratch would send it home again.
+  if (it.act < 2) it.hp = Math.max(it.hp, endOf(it.act) + FIT);
   sendOff(state, { kind: 'raid', side: 'kryll', from: it.lair, to: 0, due: it.next, load: { ships: 1, volleys: 0, contempt: true } }, events);
   it.next = null;
 }
@@ -151,7 +156,7 @@ export function stepContempt(state: GameState, colony: Colony, ship: Ship, event
   if (ship.mode === 'leave') { bank(ship, { x: ship.x * 1.1, y: -1400 }, turn * 1.4); flyOn(state, ship, 1.9); return; }
 
   // A third of its hull gone is the end of an act. On a hunt it goes home, and at home it fights on.
-  const end = (MOST * (2 - it.act)) / 3;
+  const end = endOf(it.act);
   if (it.act < 2 && ship.hp <= end) {
     if (hunting) ship.hp = it.hp = end;
     it.act += 1;

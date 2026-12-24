@@ -1,6 +1,6 @@
 /** Silos and strikes: loading them, drawing the line that they fall along, and watching it land. */
 import { useEffect, useState, type ReactElement } from 'react';
-import { canUse, fallOf, firesOn, greatShield, grounded, LAUNCH, loadCost, loadedNow, siloRoom, WARHEAD, WARHEADS, type Salvo, type Warhead } from '@game/barrage';
+import { canUse, fallOf, firesOn, greatShield, grounded, LAUNCH, loadCost, loadedNow, siloRoom, WARHEAD, warheadDoes, WARHEADS, type Salvo, type Warhead } from '@game/barrage';
 import { distance, ground, SIZE } from '@game/board';
 import type { Colony, GameState } from '@game/state';
 import { forecast } from '@render/forecast';
@@ -34,8 +34,8 @@ function Load({ session, aim }: { readonly session: Session; readonly aim: () =>
         {WARHEADS.map((kind) => {
           const wanted = order.filter((other) => other === kind).length, banned = !canUse(state, kind);
           return (
-            <button type="button" key={kind} className={`card ${wanted > 0 ? 'on' : ''}`} disabled={banned} aria-label={`${WARHEAD[kind].name}, ${WARHEAD[kind].cost} cr. ${WARHEAD[kind].does}`}
-              onClick={() => { forget(); session.say(room > 0 ? WARHEAD[kind].does : 'The silos are full.'); if (room > 0) setOrder([...order, kind]); session.changed(); }}>
+            <button type="button" key={kind} className={`card ${wanted > 0 ? 'on' : ''}`} disabled={banned} aria-label={`${WARHEAD[kind].name}, ${WARHEAD[kind].cost} cr. ${warheadDoes(state, kind)}`}
+              onClick={() => { forget(); session.say(room > 0 ? warheadDoes(state, kind) : 'The silos are full.'); if (room > 0) setOrder([...order, kind]); session.changed(); }}>
               <img src={urlOf(`icon-${kind}`)} alt="" draggable={false} /><b>{WARHEAD[kind].name}</b>
               <span className={wanted > 0 ? 'green' : 'amber'}>{wanted > 0 ? `+${wanted}` : `${WARHEAD[kind].cost} cr`}</span>
               {state.barrage.stock[kind] > 0 && <em>{state.barrage.stock[kind]}</em>}
@@ -76,7 +76,7 @@ function Aim({ session, target, back }: { readonly session: Session; readonly ta
           const n = state.barrage.stock[kind], on = n > 0 && use.includes(kind);
           return (
             <button type="button" key={kind} className={`card ${on ? 'on' : 'off'}`} disabled={n === 0} aria-pressed={on} aria-label={`${WARHEAD[kind].name}, ${n} loaded`}
-              onClick={() => { session.looks.barrage = { ...look, kept: on ? [...look.kept, kind] : look.kept.filter((other) => other !== kind) }; session.say(on ? `${WARHEAD[kind].name} stays in the silo.` : WARHEAD[kind].does); session.changed(); }}>
+              onClick={() => { session.looks.barrage = { ...look, kept: on ? [...look.kept, kind] : look.kept.filter((other) => other !== kind) }; session.say(on ? `${WARHEAD[kind].name} stays in the silo.` : warheadDoes(state, kind)); session.changed(); }}>
               <img src={urlOf(`icon-${kind}`)} alt="" draggable={false} /><b>{WARHEAD[kind].name}</b><span className={on ? 'green' : ''}>{n === 0 ? 'None' : on ? `${n} go` : `${n} stay`}</span>
             </button>
           );
@@ -136,7 +136,8 @@ export const barrageView: View<'barrage'> = {
     if (colony.owner === 'us') return loadedNow(state) >= siloRoom(state) ? 'The silos are full. Time to aim.' : 'Tap a warhead to load it.';
     if (loadedNow(state) === 0) return 'The silos are empty now.';
     const stops = greatShield(state, colony.rock);
-    if (stops === Infinity) return `Their great shield stops everything until they fire, on day ${firesOn(state)}.`;
+    if (colony.rock === state.barrage.annex && colony.buildings.length < 6) return `Only ${colony.buildings.length} left standing. Wait, and they will build more.`;
+    if (stops === Infinity) return `Their shield stops everything until they fire, on day ${firesOn(state)}. Each launch weakens it.`;
     if (from === null || to === null) return `Drag across their rock to draw the strike.${stopped ? ' The clock is stopped.' : ''}`;
     if (stops > 0) return `Their great shield stops the first ${stops}. Decoys go first.`;
     return distance(from, to) < 110 ? 'A short line. It hits hard.' : 'A long line. It hits wide.';

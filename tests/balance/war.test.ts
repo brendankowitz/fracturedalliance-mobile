@@ -14,8 +14,8 @@ const RACKED: Order = ['fighter', ['gun', 'rack']];
 const wins = (days: readonly number[]): number => days.filter((day) => day < Infinity).length;
 
 describe('5a, Dry dock', () => {
-  const played = (list: readonly Kind[], orders: readonly Order[], after: number): number[] => SEEDS.map((seed) => {
-    const { state, day } = play(newGame('5a', seed), list, 0.5, true, Infinity, besides(admiral(orders, { after, minds: orders.length > 0 })));
+  const played = (list: readonly Kind[], orders: readonly Order[], after: number, every = 0.5): number[] => SEEDS.map((seed) => {
+    const { state, day } = play(newGame('5a', seed), list, every, true, Infinity, besides(admiral(orders, { after, minds: orders.length > 0 })));
     return state.result === 'won' ? day : Infinity;
   });
   const MINES = ['mine', 'mine', 'solar'] as const, five = (order: Order): Order[] => Array.from({ length: 5 }, () => order);
@@ -31,6 +31,14 @@ describe('5a, Dry dock', () => {
     expect(wins(played(['mine', 'mine', 'solar'], [RACKED, RACKED], 3))).toBeLessThanOrEqual(1);
     expect(wins(played(COLONY, [], 6))).toBeLessThanOrEqual(1);
   }, 90_000);
+  /** A colony with this many turrets, and the power for them. */
+  const guarded = (turrets: number): Kind[] => [...COLONY.filter((kind) => kind !== 'turret'), ...Array.from({ length: turrets }, () => ['turret', 'solar'] as const).flat()];
+  it.each([2, 4, 8])('is not won by %i turrets without a fleet', (turrets) => {
+    for (const every of [1, 2]) expect(wins(played(guarded(turrets), [], 6, every))).toBeLessThanOrEqual(2);
+  }, 120_000);
+  it.each([['one turret', 1], ['eight turrets', 8]] as const)('is not won by drill rams alone, over %s', (_, turrets) => {
+    for (const every of [1, 2]) expect(wins(played(guarded(turrets), five(['scout', ['ram']]), 9, every))).toBeLessThanOrEqual(2);
+  }, 120_000);
   it('is a gamble for three ships and no colony behind them', () => {
     expect(wins(played(['mine', 'mine', 'solar'], [RACKED, RACKED, RACKED], 3))).toBeLessThanOrEqual(6);
   }, 90_000);

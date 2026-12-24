@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DANGER_MONEY, fallOf, foresee, greatShield, grounded, loadedNow, OUR_DAYS, siloRoom, WARHEADS } from './barrage';
+import { DANGER_MONEY, fallOf, firesOn, foresee, greatShield, grounded, loadedNow, OUR_DAYS, siloRoom, WARHEADS } from './barrage';
 import { CELLS, ground, turnBetween, type Point } from './board';
 import { BUILD_TICKS, DAY, type Kind } from './content';
 import { headingOf } from './angle';
@@ -7,13 +7,13 @@ import { addColony, scoutTrip, siteOf } from './belt';
 import { bringContempt, BROADSIDE } from './contempt';
 import { craftAt, FLAGSHIP, MEDALS_FOR, sailors, scramble, shipCost, stuck } from './fleet';
 import { stored } from './colony';
-import { newWarship, partDoes, RACK, SHIELD_PART } from './hulls';
+import { newWarship, partDoes, RACK, RAM, SHIELD_PART } from './hulls';
 import { newGame } from './newGame';
 import { PLAIN } from './rules';
 import { createRng } from './rng';
 import { hauler } from './trade';
-import { ALTITUDE, launch, warning } from './raid';
-import { isEnemy, newBuilding, newColony, type Colony, type GameState, type Ship } from './state';
+import { ALTITUDE, launch, planRaid, warning } from './raid';
+import { dayOf, isEnemy, newBuilding, newColony, type Colony, type GameState, type Ship } from './state';
 import { apply, step } from './step';
 import type { GameEvent } from './systems';
 import { apart, berthOf, harm } from './war';
@@ -142,6 +142,36 @@ it('takes a twin gun to get through the plates of the last act', () => {
   };
   expect([shot(1, ['rack']), shot(1, ['gun'])]).toEqual([1, 1]);
   expect([shot(2, ['rack']), shot(2, ['gun'])]).toEqual([0.1, 1]);
+});
+
+it('lets a drill dent the gunship a little, whether its vents are open or not, and go straight through a raider', () => {
+  const state = dry(), [anvil] = state.rocks, boss = newWarship(state, 'kryll', 'contempt', HERE), raider = newWarship(state, 'kryll', 'raider', HERE), it = state.fleet.contempt;
+  if (it === null) throw new Error('No gunship');
+  const dent = (vent: number, act: number): number => { Object.assign(boss, { hp: boss.most, vent }); it.act = act; harm(state, anvil, boss, RAM.damage, HERE, [], 'ram'); return boss.most - boss.hp; };
+  expect([dent(0, 0), dent(99, 0), dent(99, 1)]).toEqual([dent(0, 1), dent(0, 1), dent(0, 1)]);
+  expect(dent(99, 0)).toBeLessThan(1);
+  expect(dent(99, 2)).toBeLessThan(0.1);
+  harm(state, anvil, raider, RAM.damage, HERE, [], 'ram');
+  expect(raider.most - raider.hp).toBe(RAM.damage);
+});
+it('never sends the gunship out so weak that the first scratch sends it home', () => {
+  const state = dry(), it = state.fleet.contempt;
+  if (it?.next == null) throw new Error('No gunship');
+  Object.assign(it, { act: 1, hp: 70 });
+  state.tick = it.next - warning(state) - 1;
+  until(state, (events) => events.some(({ type }) => type === 'raid'));
+  const boss = state.rocks[0].ships.find(({ hull }) => hull === 'contempt');
+  until(state, () => false, 200);
+  expect(boss?.mode).toBe('attack');
+});
+it('keeps the raids of two rivals a day apart, but not in the contracts that came before the war', () => {
+  const apart = (state: GameState): number => {
+    for (const who of ['kryll', 'hollum', 'grund'] as const) planRaid(state, { who, rock: 0, ships: 1, due: state.tick + 9 * DAY }, []);
+    const due = [...state.raid.coming, ...state.belt.journeys].map((raid) => raid.due).sort((a, b) => a - b);
+    return Math.min(...due.slice(1).map((tick, n) => tick - (due[n] ?? 0)));
+  };
+  expect(apart(dry())).toBeGreaterThanOrEqual(DAY);
+  expect(apart(newGame('4', 4))).toBe(0);
 });
 
 describe('two rocks of ours', () => {
@@ -403,6 +433,24 @@ describe('a barrage', () => {
     step(state);
     return state;
   };
+  it('leaves the ground of the Annex whole, so that it can always be six buildings again, silos first', () => {
+    const state = armed(), annex = theirs(state), { plan } = state.barrage, silo = plan.find(({ kind }) => kind === 'silo')?.cell ?? 0, craters = annex.site.craters.length;
+    annex.buildings = [];
+    state.barrage.stock.blast = 6;
+    apply(state, { type: 'barrage', rock: annex.rock, from: ground(silo), to: ground(silo), use: ['blast'] });
+    until(state, (events) => events.some(({ type }) => type === 'salvoOver'));
+    expect(annex.site.craters).toHaveLength(craters);
+    annex.buildings = [];
+    const sent = state.barrage.sent, day = firesOn(state);
+    until(state, () => annex.buildings.length > 0, 5 * DAY);
+    expect(annex.buildings.map(({ kind }) => kind)).toEqual(['silo']);
+    state.barrage.next = 0;
+    until(state, () => state.barrage.sent > sent, 5 * DAY);
+    expect(state.barrage.sent).toBe(sent + 1);
+    expect(day).toBeGreaterThanOrEqual(dayOf(state) - 1);
+    until(state, () => annex.buildings.length >= 6, 30 * DAY);
+    expect(annex.buildings.length).toBeGreaterThanOrEqual(6);
+  });
   it('loads what there is room for, and nothing more', () => {
     const state = armed();
     expect(siloRoom(state)).toBe(6);

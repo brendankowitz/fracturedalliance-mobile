@@ -131,7 +131,7 @@ function goRound(ship: Ship, big: Ship, room: number): void {
 }
 
 /** One hit on a ship. A shield part takes it first. */
-export function harm(state: GameState, colony: Colony, ship: Ship, damage: number, from: Point, events: GameEvent[], by: 'gun' | 'rocket' = 'gun'): void {
+export function harm(state: GameState, colony: Colony, ship: Ship, damage: number, from: Point, events: GameEvent[], by: 'gun' | 'rocket' | 'ram' = 'gun'): void {
   if (ship.mode === 'dying' || ship.hp <= 0) return;
   const { rock } = colony, here = inPicture(ship, ALTITUDE);
   if (ship.shield > 0) {
@@ -140,7 +140,7 @@ export function harm(state: GameState, colony: Colony, ship: Ship, damage: numbe
     events.push({ type: 'rippled', rock, ship: ship.id, at: from });
     return;
   }
-  ship.hp -= ship.hull === 'contempt' ? damage * armourOf(state, ship, by) : damage;
+  ship.hp -= ship.hull === 'contempt' ? damage * (by === 'ram' ? RAM.dents * scratch(state, ship) : armourOf(state, ship, by)) : damage;
   if (ship.hp > 0) { events.push({ type: 'shipHit', rock, ship: ship.id, at: here }); return; }
   // It keeps a last bit of hull until it has fallen apart, or it would be cleared away with the small wrecks.
   if (ship.hull === 'contempt') { ship.mode = 'dying'; ship.hp = 1; ship.coast = 90; events.push({ type: 'shipHit', rock, ship: ship.id, at: here }); return; }
@@ -172,7 +172,7 @@ function hunt(state: GameState, colony: Colony, ship: Ship, foe: Ship, events: G
   if (off < stats.aim && far < stats.range + (room === null ? 0 : prey.reach) && ship.cool === 0) shoot(state, colony, ship, foe, events);
   ship.coast -= 1;
   if (drills > 0 && far < prey.size + 6) {
-    harm(state, colony, foe, RAM.damage * drills, inPicture(ship, ALTITUDE), events);
+    harm(state, colony, foe, RAM.damage * drills, inPicture(ship, ALTITUDE), events, 'ram');
     events.push({ type: 'rammed', rock: colony.rock, at: inPicture({ x: (ship.x + foe.x) / 2, y: (ship.y + foe.y) / 2 }, ALTITUDE) });
     harm(state, colony, ship, RAM.hurts, inPicture(foe, ALTITUDE), events);
     breakOff(state, ship);
