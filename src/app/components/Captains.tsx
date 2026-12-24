@@ -2,11 +2,11 @@
 import { useState, type ReactElement } from 'react';
 import { codeOf, seedOf } from '@game/code';
 import { canSkipAhead, captainsFor, isUntouched } from '@progress/profile';
-import { urlOf } from '@render/pictures';
 import { CAPTAINS, type CaptainId } from '../../story/captains';
 import type { Game } from '../Game';
 import { CodeEntry } from './CodeEntry';
 import { Deck, Flaw } from './Deck';
+import { Figure } from './Figure';
 import { useSure } from './useSure';
 
 const ENDS = <>End the charter you are in?<small>You keep your plates, and lose the way you have come</small></>;
@@ -18,7 +18,7 @@ export function CaptainScreen({ game }: { readonly game: Game }): ReactElement {
   const ends = !first && game.profile.licences > 0;
   const go = (skip: boolean): void => { if (ends) ask(skip ? 'ahead' : 'leave', () => { game.startCharter(id, skip); }); else game.startCharter(id, skip); };
   return (
-    <Deck game={game} label="Choose your captain" hero={<img key={id} className="bust" src={urlOf(captain.art)} alt="" />}>
+    <Deck game={game} label="Choose your captain" hero={<div className="room"><div key={id} className="bust"><Figure who={id} /></div></div>}>
       {typing ? <CodeEntry read={seedOf} use={(seed) => { game.offerCharter(seed); setTyping(false); setChosen(null); }} close={() => { setTyping(false); }} /> : (
         <>
           <div className="led about">
@@ -29,7 +29,7 @@ export function CaptainScreen({ game }: { readonly game: Game }): ReactElement {
           </div>
           <div className="faces" role="group" aria-label="Captains">
             {three.map((other) => (
-              <button type="button" key={other} className={other === id ? 'on' : ''} aria-pressed={other === id} aria-label={CAPTAINS[other].name} onClick={() => { setChosen(other); forget(); }}><img src={urlOf(CAPTAINS[other].art)} alt="" /></button>
+              <button type="button" key={other} className={other === id ? 'on' : ''} aria-pressed={other === id} aria-label={CAPTAINS[other].name} onClick={() => { setChosen(other); forget(); }}><Figure who={other} habit={other === id} /></button>
             ))}
           </div>
           <button type="button" className={`go whole ${asked === 'leave' ? 'hot' : ''}`} data-testid="sign" onClick={() => { go(false); }}>

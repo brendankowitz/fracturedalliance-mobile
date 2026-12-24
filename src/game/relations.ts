@@ -4,7 +4,7 @@
  */
 import type { Situation } from '../story/people';
 import { daysTo } from './belt';
-import { count, flag, list, number, one, orNull, shape, text, upTo, type Check } from './check';
+import { count, flag, list, number, one, orNull, shape, upTo, type Check } from './check';
 import { supply } from './colony';
 import { DAY, ORES, TANK, type Ore } from './content';
 import { sendOff } from './journeys';
@@ -211,10 +211,20 @@ function comeFor(state: GameState, who: Rival, ships: number, events: GameEvent[
   } else planRaid(state, { who, rock: 0, ships, volleys: volleysOf(ships), due }, events);
 }
 
+/** Whatever sent them, they have only just been, and the next raid of theirs keeps its distance. */
+function landed(state: GameState, { ships }: Colony): void {
+  const { raids } = state.relations;
+  for (const who of RIVALS) {
+    const { sent, last } = raids[who];
+    // One that they sent for what they think of us was written down when it left.
+    if (ships.some(({ side }) => side === who) && (last === null || state.tick > last + DAY)) raids[who] = { sent, last: state.tick };
+  }
+}
+
 /** At no trust at all they come, again and again. */
 function angers(state: GameState, who: Rival, events: GameEvent[]): void {
   const { sent, last } = state.relations.raids[who];
-  if (state.relations.trust[who] > 0 || state.tick < (last === null || who === 'grund' ? PEACE_DAYS[who] * DAY : last + (ANGRY_DAYS - ANNOUNCED_DAYS) * DAY)) return;
+  if (state.relations.trust[who] > 0 || state.tick < (last === null || sent === 0 || who === 'grund' ? PEACE_DAYS[who] * DAY : last + (ANGRY_DAYS - ANNOUNCED_DAYS) * DAY)) return;
   if (!atPeace(state, who)) ring(state, who, 'attack', events);
   comeFor(state, who, 2 + Math.min(3, sent), events);
 }
@@ -494,6 +504,7 @@ function step(state: GameState, events: GameEvent[]): void {
       if (owner !== undefined && owner !== 'us') suffer(state, owner, event.type === 'destroyed', events);
     } else if (event.type === 'raid') {
       const colony = colonyAt(state, event.rock);
+      if (colony !== undefined && contractOf(state).views.includes('comms')) landed(state, colony);
       if (colony?.owner === 'us' && colony.ships.some((ship) => isEnemy(colony, ship)) && contractOf(state).views.includes('comms')) sendHelp(state, colony, events);
     } else if (event.type === 'arrived' && event.journey.kind === 'agent' && event.journey.side === 'us') agentArrives(state, event.journey.to, event.journey.load.task, events);
   }
@@ -507,6 +518,11 @@ function step(state: GameState, events: GameEvent[]): void {
   payBack(state, events);
 }
 
+/** All that they can have said last. A save with anything else in it is not one of ours. */
+const SITUATIONS: Readonly<Record<Situation, true>> = {
+  greeting: true, refused: true, accepted: true, truceOffer: true, truceSigned: true, breakingWarning: true, attack: true, gift: true, giftUnwanted: true,
+  orderOffer: true, orderFilled: true, orderMissed: true, trustUp: true, trustDown: true, agentCaught: true, defeated: true, help: true,
+};
 const everyRival = (check: Check): Check => shape<Record<Rival, unknown>>(perRival(() => check));
 const rival = one(...RIVALS);
 export const relations: System = {
@@ -515,7 +531,7 @@ export const relations: System = {
     whole: shape<RelationsState>({
       trust: everyRival(upTo(MOST_TRUST)), grudge: everyRival(count), halfway: everyRival(flag), truce: everyRival(orNull(count)), broken: list(rival),
       calls: list(shape<Waiting>({ id: count, who: rival, about: one('demand', 'truceOffer', 'breakingWarning', 'attack', 'orderOffer', 'agentCaught'), line: count })),
-      said: everyRival(orNull(shape<{ about: Situation; line: number }>({ about: text, line: count }))), lines: count, gifted: list(rival), offered: list(rival), known: list(rival),
+      said: everyRival(orNull(shape<{ about: Situation; line: number }>({ about: one(...Object.keys(SITUATIONS)), line: count }))), lines: count, gifted: list(rival), offered: list(rival), known: list(rival),
       demands: shape<RelationsState['demands']>({ made: upTo(DEMAND.ships.length), refused: count, due: orNull(count), row: count }),
       breaking: everyRival(orNull(shape<{ due: number; ships: number }>({ due: count, ships: count }))),
       raids: everyRival(shape<{ sent: number; last: number | null }>({ sent: count, last: orNull(count) })),
