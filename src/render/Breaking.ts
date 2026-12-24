@@ -9,7 +9,8 @@ import type { RockPicture } from './Rock';
 export const BREAKS = 1.05;
 const THICK = 4.1, CLEAR = 6.2;
 /** What a rock's picture may fill, buildings and all, about the middle of its board. */
-const FRAME = new Rectangle(-260, -250, 520, 620);
+const FRAME = { x: -260, y: -250, wide: 520, high: 620 } as const;
+const frame = (): Rectangle => new Rectangle(FRAME.x, FRAME.y, FRAME.wide, FRAME.high);
 /** How far out from the blow the cracks turn, and how many there are. */
 const RINGS = [78, 205, 700] as const, SPOKES = 9;
 
@@ -72,7 +73,7 @@ export class Breaking {
   #photograph(): Texture {
     const { view } = this.#rock;
     view.visible = true;
-    const texture = this.#renderer.generateTexture({ target: view, frame: FRAME, resolution: 2 });
+    const texture = this.#renderer.generateTexture({ target: view, frame: frame(), resolution: 2 });
     view.visible = false;
     return texture;
   }
@@ -105,7 +106,7 @@ export class Breaking {
     skin.position.set(FRAME.x, FRAME.y);
     lines.mask = skin;
     both.addChild(lines, skin);
-    const glow = this.#renderer.generateTexture({ target: both, frame: FRAME, resolution: 2 });
+    const glow = this.#renderer.generateTexture({ target: both, frame: frame(), resolution: 2 });
     both.destroy({ children: true });
 
     const spots = this.#rock.spots;
