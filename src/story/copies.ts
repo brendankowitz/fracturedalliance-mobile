@@ -4,7 +4,7 @@ import type { Call } from './types';
 export const COPY_CALLS = {
   sold: {
     id: 'copy-odo', who: 'odo', when: 'As soon as plans are bought from him',
-    lines: ['My friend, your plans! I found them. They fell. Nobody asks from where, and that is what I love about nobody.', 'There may be a coffee ring on page two. If so, build around it.'],
+    lines: ['My friend, your plans! I found them. They fell. From where? My friend, nobody asks.', 'There may be a coffee ring on page two. If so, build around it.'],
     replies: [{ text: 'What coffee ring?' }],
   },
   noticed: {

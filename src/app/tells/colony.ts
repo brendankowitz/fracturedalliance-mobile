@@ -20,7 +20,7 @@ export const colonyTells: Tells = {
       return b === undefined ? null : `${BUILDINGS[b.kind].name} is running.`;
     },
     plansOrdered: ({ kind }, state) => `Ordered. The hauler brings the plans in ${days(landsIn(state, kind))}.`,
-    plansCopied: ({ kind }) => `The ${BUILDINGS[kind].name.toLowerCase()} plans are here. They smell of coffee.`,
+    plansCopied: ({ kind }) => `${BUILDINGS[kind].name} plans, smelling of coffee.`,
     plansLanded: ({ kinds }) => `The ${kinds.map((kind) => BUILDINGS[kind].name.toLowerCase()).join(' and ')} plans are here.`,
     dry: () => 'A seam has run dry. Scrap the mine that stands on it.',
     salvaged: (event) => `${event.crates} ${event.crates === 1 ? 'crate' : 'crates'} of ${ORE[event.ore].name.toLowerCase()} saved from the wreck.`,
