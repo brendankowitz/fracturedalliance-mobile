@@ -1,13 +1,18 @@
-/** The opening: steering Anvil, engines burning, through three beacons to its place in the belt. */
+/** Anvil under way, engines burning. In the opening the player steers it through three beacons. Between contracts it cruises until it is told to land. */
 import { Application, Container, Graphics, Sprite } from 'pixi.js';
 import { cellOf, ground } from '@game/board';
 import { inPicture } from '@game/raid';
+import type { ConditionId } from '@game/rules';
 import { sizeOf, type Art } from './art';
+import { motion } from './motion';
+import { skyOf } from './pictures';
 
 const GATES = [{ at: 7, x: -84 }, { at: 12.5, x: 92 }, { at: 18, x: 0 }] as const;
 /** The mouths of the engines modelled into the rock, as tools/models/rock.py prints them. */
 const NOZZLES = [{ x: -119.8, y: 165.3, radius: 19 }, { x: 109.3, y: 159.1, radius: 19 }, { x: 0, y: 218.4, radius: 23.8 }] as const;
 export const FLIGHT_SECONDS = 22;
+/** How long the engines take to burn out before a landing. */
+const LANDING = 1.8;
 const SPEED = 150;
 
 interface Drift { readonly sprite: Sprite; readonly pace: number }
@@ -25,13 +30,20 @@ export class Flight {
   readonly #gates: Graphics[];
   #passed = 0;
   #age = 0;
+  /** When it is over. */
+  #end: number;
+  readonly #opening: boolean;
   #x = 0;
   #aim = 0;
 
-  constructor(app: Application, art: Art) {
+  /** Without a sky it is the opening. */
+  constructor(app: Application, art: Art, sky?: ConditionId | null) {
     this.#app = app;
     this.#art = art;
-    this.#sky = new Sprite(art.still('sky-war'));
+    this.#opening = sky === undefined;
+    this.#end = this.#opening ? FLIGHT_SECONDS : Infinity;
+    this.#sky = new Sprite(art.still(this.#opening ? 'sky-war' : 'sky-home'));
+    if (sky !== undefined && sky !== null) art.later(skyOf(sky)).then((texture) => { if (!this.#sky.destroyed) this.#sky.texture = texture; }, () => undefined);
     for (let n = 0; n < 12; n += 1) {
       const sprite = new Sprite(art.still('pebble-wild')), side = n % 2 === 0 ? -1 : 1;
       sprite.anchor.set(0.5);
@@ -40,7 +52,7 @@ export class Flight {
       sprite.rotation = n;
       this.#drift.push({ sprite, pace: 0.7 + ((n * 31) % 10) / 12 });
     }
-    this.#gates = GATES.map(() => new Graphics());
+    this.#gates = (this.#opening ? GATES : []).map(() => new Graphics());
     this.#rock.addChild(this.#still('home'));
     for (const nozzle of NOZZLES) {
       const flame = new Sprite(art.flame[0]), glow = new Sprite(art.glow);
@@ -63,7 +75,7 @@ export class Flight {
     const { width, height } = this.#app.screen, cover = Math.max(width / 390, height / 844);
     this.#sky.width = 390 * cover; this.#sky.height = 844 * cover; this.#sky.x = (width - this.#sky.width) / 2;
     this.#world.scale.set(width / 390);
-    this.#world.position.set(width / 2, height * 0.6);
+    this.#world.position.set(width / 2, height * (this.#opening ? 0.6 : 0.36));
   }
   #still(name: string): Sprite {
     const size = sizeOf(name), sprite = new Sprite(this.#art.still(name));
@@ -76,12 +88,17 @@ export class Flight {
   /** Where the finger is, as a place across the screen from -1 to 1. */
   steer(across: number): void { this.#aim = Math.max(-130, Math.min(130, across * 195)); }
 
+  land(): void { this.#end = Math.min(this.#end, this.#age + LANDING); }
+
   /** Returns how many beacons are lit, and whether the flight is over. */
   update(dt: number): { lit: number; passed: boolean; done: boolean; missed: boolean } {
     this.#age += dt;
-    const easing = Math.min(1, this.#age / 2) * Math.min(1, Math.max(0, FLIGHT_SECONDS - this.#age) / 3), push = 0.25 + 0.75 * easing;
+    const easing = Math.min(1, this.#age / 2) * Math.min(1, Math.max(0, this.#end - this.#age) / 3), push = 0.25 + 0.75 * easing;
+    // Nobody steers between contracts, so it weaves a little by itself.
+    if (!this.#opening && !motion.calm) this.#aim = 34 * Math.sin(this.#age * 0.45);
     this.#x += (this.#aim - this.#x) * Math.min(1, dt * 1.7);
-    this.#rock.position.set(this.#x + Math.sin(this.#age * 31) * push, Math.sin(this.#age * 1.3) * 5 + Math.cos(this.#age * 37) * push);
+    const shake = motion.calm ? 0 : push;
+    this.#rock.position.set(this.#x + Math.sin(this.#age * 31) * shake, Math.sin(this.#age * 1.3) * (motion.calm ? 0 : 5) + Math.cos(this.#age * 37) * shake);
     this.#rock.rotation = (this.#aim - this.#x) * 0.0011;
     this.#burners.forEach(({ flame, glow, radius }, n) => {
       const beat = 0.92 + 0.08 * Math.sin(this.#age * 23 + n * 2);
@@ -114,7 +131,7 @@ export class Flight {
       ring.clear().ellipse(gate.x, y - 40, 92 * beat, 40 * beat).stroke({ color, width: 5, alpha: 0.95 }).ellipse(gate.x, y - 40, 104 * beat, 46 * beat).stroke({ color, width: 1.5, alpha: 0.5 });
       ring.visible = y > -620 && y < 420;
     });
-    return { lit: this.#lit, passed, missed, done: this.#age >= FLIGHT_SECONDS };
+    return { lit: this.#lit, passed, missed, done: this.#age >= this.#end };
   }
   #lit = 0;
   readonly #hit: (boolean | undefined)[] = [];

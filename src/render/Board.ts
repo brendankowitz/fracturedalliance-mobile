@@ -3,12 +3,15 @@ import { Application, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { CELLS, CRATERS, FLAT, cellAt, ground, type Point } from '@game/board';
 import { effectHere, fits } from '@game/colony';
 import { BUILD_TICKS, type Kind } from '@game/content';
+import { hauler } from '@game/trade';
 import { ALTITUDE, inPicture, targetsOver, TURRET } from '@game/raid';
 import { colonyAt, finished, isEnemy, type Building, type Colony, type GameState, type Ship, type Side } from '@game/state';
 import type { GameEvent } from '@game/systems';
 import { frameFor, seamArt, sizeOf, TURNING, type Art, type Turning } from './art';
 import { Effects } from './Effects';
-import { DOCK, flybyPose, haulerPose } from './paths';
+import { motion } from './motion';
+import { DOCK, flybyPose, haulerPose, MOORING, odoPose } from './paths';
+import { skyOf } from './pictures';
 import type { Scene } from './scene';
 
 export interface Look {
@@ -94,6 +97,8 @@ export class Board implements Scene<Look> {
   readonly #hauler: Turned;
   readonly #beam = new Graphics();
   readonly #visitor: Turned;
+  /** Odo's ship, where he deals with whoever is on the rock. */
+  #odo: Turned | null = null;
   readonly #ghost: Sprite;
   /** Which rock of which game is laid out. */
   #laid = '';
@@ -101,7 +106,6 @@ export class Board implements Scene<Look> {
   #time = 0;
   #flashed = false;
   #shake = 0;
-  readonly #still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   #middle = 0;
 
   constructor(app: Application, art: Art) {
@@ -156,9 +160,16 @@ export class Board implements Scene<Look> {
         case 'sold': {
           const vaults = colony.buildings.filter((b) => b.kind === 'vault' || b.kind === 'command'), store = vaults[state.shipped % vaults.length];
           const from = this.#top(store?.cell ?? 14);
-          this.#effects.crate(this.#art.still(seamArt(event.ore)), from, { x: DOCK.x - 14 + (state.shipped % 4) * 10, y: DOCK.y + 6 });
+          const to = hauler(state).docked ? { x: DOCK.x - 14 + (state.shipped % 4) * 10, y: DOCK.y + 6 } : MOORING;
+          this.#effects.crate(this.#art.still(seamArt(event.ore)), from, to);
           break;
         }
+        case 'boughtOre': case 'salvaged': {
+          const from = event.type === 'salvaged' ? event.at : MOORING, vault = colony.buildings.find((b) => b.kind === 'vault' || b.kind === 'command');
+          this.#effects.crate(this.#art.still(seamArt(event.ore)), from, this.#top(vault?.cell ?? 14));
+          break;
+        }
+        case 'dry': { const p = this.#top(event.cell); this.#effects.puff(p.x, p.y + 10, 60, 1.6); break; }
         case 'fired': {
           this.#effects.flash(event.at.x, event.at.y, event.side === colony.owner ? 30 : 40, event.side === colony.owner ? 0xffc36a : 0xff4050, 0.1);
           const stood = event.building === null ? undefined : this.#stood.get(event.building);
@@ -194,12 +205,14 @@ export class Board implements Scene<Look> {
     this.#shoot(colony, part);
     this.#effects.update(dt);
     this.#shake = Math.max(0, this.#shake - dt * 3);
-    this.#world.y = this.#middle + Math.sin(this.#time * 60) * (this.#still ? 0 : this.#shake * 4);
+    this.#world.y = this.#middle + Math.sin(this.#time * 60) * (motion.calm ? 0 : this.#shake * 4);
   }
 
   #layRock(state: GameState, colony: Colony): void {
-    const laid = `${state.seed}|${colony.rock}|${colony.owner}|${colony.site.craters.length}`;
+    const laid = `${state.seed}|${colony.rock}|${colony.owner}|${colony.site.craters.length}|${colony.site.seams.filter((seam) => seam !== null).length}`;
     if (this.#laid === laid) return;
+    const sky = skyOf(state.condition);
+    this.#art.later(sky).then((texture) => { if (this.#laid === laid && !this.#sky.destroyed) this.#sky.texture = texture; }, () => undefined);
     this.#laid = laid;
     for (const sprite of this.#seams.values()) sprite.destroy();
     for (const stood of this.#stood.values()) stood.view.destroy({ children: true });
@@ -328,7 +341,7 @@ export class Board implements Scene<Look> {
       }
       if (b.kind === 'shield' && b.on && b.restUntil <= state.tick && Math.random() < dt * 1.6) { const p = this.#top(b.cell); this.#effects.flash(p.x, p.y - 14, 34, 0x59d8ff, 0.5); }
       // The tower stands still. Only the point of the drill is busy.
-      if (b.kind === 'mine' && b.on && !colony.alert && !this.#still) {
+      if (b.kind === 'mine' && b.on && !colony.alert && !motion.calm) {
         const pit = inPicture(ground(b.cell), 3);
         if (Math.random() < dt * 0.7) { this.#effects.ember(pit.x, pit.y, 28, 0xffa844, 1.8); this.#effects.sparks(pit.x, pit.y, 2, 11, 0xffc46a); }
         if (Math.random() < dt * 0.3) this.#effects.puff(pit.x + 5, pit.y, 13, 1.5);
@@ -381,6 +394,11 @@ export class Board implements Scene<Look> {
           this.#beam.poly([DOCK.x - 26 * k, DOCK.y + 14, DOCK.x + 26 * k, DOCK.y + 14, 4 + 62 * k, -10, 4 - 62 * k, -10]).fill({ color: 0xffd68c, alpha: 0.02 });
         }
       }
+    }
+    const odo = home ? odoPose(state, part) : null;
+    if (odo !== null) {
+      if (this.#odo === null) { this.#odo = new Turned(this.#art, 'odo'); this.#air.addChild(this.#odo.view); }
+      this.#odo.pose(odo.x, odo.y, odo.heading, odo.thrust);
     }
     const visitor = home ? flybyPose(state, part) : null;
     this.#visitor.view.visible = visitor !== null;

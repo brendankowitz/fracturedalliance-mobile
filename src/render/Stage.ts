@@ -1,6 +1,7 @@
 /** The one canvas of the game, and whichever scene is on it. */
 import 'pixi.js/unsafe-eval';
 import { Application, loadTextures } from 'pixi.js';
+import type { ConditionId } from '@game/rules';
 import { loadArt, type Art } from './art';
 import { Barrage, type BarrageLook } from './Barrage';
 import { Board, type Look } from './Board';
@@ -65,7 +66,8 @@ export class Stage {
     this.scene = new SCENES[name](this.#app, this.#art);
     this.#fit();
   }
-  showFlight(): Flight { this.clear(); this.flight = new Flight(this.#app, this.#art); return this.flight; }
+  /** The opening, with its beacons. Between contracts there are none, and the sky is that of the next site. */
+  showFlight(sky?: ConditionId | null): void { this.clear(); this.flight = new Flight(this.#app, this.#art, sky); }
   clear(): void {
     this.flight?.destroy();
     this.scene?.destroy();
