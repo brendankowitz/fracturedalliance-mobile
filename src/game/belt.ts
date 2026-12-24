@@ -91,14 +91,17 @@ export type BeltEvent =
 /** What each kind of journey of this system carries, and the check for it in a save. */
 export type ScoutLoad = Readonly<Record<string, never>>;
 export const scoutLoad = shape<ScoutLoad>({});
-export interface SettlersLoad { readonly people: number }
-export const settlersLoad = shape<SettlersLoad>({ people: count });
+/** Only people with a kit can live on a wild rock. The others are moving house, or on their way home. */
+export interface SettlersLoad { readonly people: number; readonly kit: boolean }
+export const settlersLoad = shape<SettlersLoad>({ people: count, kit: flag });
 
 /** Steps of the map a day, and what each trip takes. The kit is the command centre that settlers live in. */
 export const SCOUT = { speed: 14 } as const;
 export const SETTLERS = { speed: 8, people: 4, kit: 400, stay: 2 } as const;
 /** What the holder of the middle of a long drift asks of whoever goes by. */
 export const TOLL = 15;
+/** How many times that when he does not trust us at all. He never shuts the way, or the rock behind it could not be reached. */
+const GRUDGE = 3;
 /** How close to the middle of a minefield is too close. */
 const MINEFIELD = 7;
 
@@ -158,11 +161,11 @@ const inDays = (ticks: number): number => Math.max(1, Math.ceil(ticks / DAY));
 export const ticksTo = (state: GameState, from: number, to: number, speed: number, side: Side = 'us'): number =>
   Math.max(DAY, Math.round((daysTo(state, from, to, speed) * DAY) / (side === 'us' ? state.rules.shipSpeed : 1)));
 
-/** The toll on the way, or the reason that we are not let through. */
-export function tollFor(state: GameState, from: number, to: number): { readonly credits: number; readonly trouble: string | null } {
+/** The toll that we pay on the way. */
+export function tollFor(state: GameState, from: number, to: number): number {
   const middle = gate(state, from, to), who = middle?.owner ?? null;
-  if (middle === null || who === null || who === 'us') return { credits: 0, trouble: null };
-  return state.relations.trust[who] === 0 ? { credits: 0, trouble: `${middle.name} will not let us past` } : { credits: TOLL, trouble: null };
+  if (who === null || who === 'us') return 0;
+  return state.relations.trust[who] === 0 ? TOLL * GRUDGE : TOLL;
 }
 const short = (state: GameState, credits: number): string | null => (credits > 0 && credits > state.credits ? `Short ${Math.ceil(credits - state.credits)} cr` : null);
 
@@ -175,8 +178,8 @@ export function scoutTrip(state: GameState, from: number, to: number): Trip {
   const home = out === undefined ? 0 : out.due - state.tick + (colonyAt(state, out.to)?.owner === 'us' ? 0 : ticksTo(state, out.to, out.from ?? 0, SCOUT.speed));
   const known = rock === undefined || (rock.seen && !rock.find && rock.salvage === 0 && !mined);
   return {
-    days: inDays(ticks), credits: toll.credits, people: 0, risk: null,
-    trouble: known ? 'Late Fee has seen it all' : out !== undefined ? `Late Fee is out for ${inDays(home)} more ${inDays(home) === 1 ? 'day' : 'days'}` : toll.trouble ?? short(state, toll.credits),
+    days: inDays(ticks), credits: toll, people: 0, risk: null,
+    trouble: known ? 'Late Fee has seen it all' : out !== undefined ? `Late Fee is out for ${inDays(home)} more ${inDays(home) === 1 ? 'day' : 'days'}` : short(state, toll),
   };
 }
 
@@ -185,13 +188,13 @@ export const isWreck = (rock: BeltRock): boolean => rock.look === 'map-wreck';
 const coming = (state: GameState, to: number): number =>
   state.belt.journeys.reduce((sum, trip) => sum + (trip.kind === 'settlers' && trip.side === 'us' && trip.to === to ? trip.load.people : 0), 0);
 export function settleTrip(state: GameState, from: number, to: number): Trip {
-  const rock = beltRock(state, to), home = colonyAt(state, from), toll = tollFor(state, from, to), credits = SETTLERS.kit + toll.credits, { people, stay } = SETTLERS;
+  const rock = beltRock(state, to), home = colonyAt(state, from), toll = tollFor(state, from, to), credits = SETTLERS.kit + toll, { people, stay } = SETTLERS;
   const trouble = rock === undefined || home?.owner !== 'us' ? 'Nobody to send'
     : !rock.seen ? 'Send Late Fee to look first'
     : isWreck(rock) ? 'Nobody can live on a wreck'
     : rock.owner !== null ? 'Somebody lives there'
     : coming(state, to) > 0 ? 'Settlers are on their way'
-    : home.people < people + stay ? `Needs ${people + stay - home.people} more people here first` : toll.trouble ?? short(state, credits);
+    : home.people < people + stay ? `Needs ${people + stay - home.people} more people here first` : short(state, credits);
   return { days: inDays(ticksTo(state, from, to, SETTLERS.speed)), credits, people, trouble, risk: minesBetween(state, from, to).length > 0 ? 'Mines on the way: we will lose 1' : null };
 }
 /** Moving people between two rocks of ours: as many as there is room for, up to a shipload. */
@@ -199,8 +202,8 @@ export function moveTrip(state: GameState, from: number, to: number): Trip {
   const home = colonyAt(state, from), there = colonyAt(state, to), toll = tollFor(state, from, to);
   const spare = Math.max(0, (home?.people ?? 0) - SETTLERS.stay), room = there === undefined ? 0 : Math.max(0, roomIn(supply(state, there)) - there.people - coming(state, to));
   return {
-    days: inDays(ticksTo(state, from, to, SETTLERS.speed)), credits: toll.credits, people: Math.min(SETTLERS.people, spare, room), risk: minesBetween(state, from, to).length > 0 ? 'Mines on the way: we will lose 1' : null,
-    trouble: there?.owner !== 'us' || home?.owner !== 'us' ? 'Not our rock' : room === 0 ? 'No room for more people there' : spare === 0 ? 'Too few people here to spare any' : toll.trouble ?? short(state, toll.credits),
+    days: inDays(ticksTo(state, from, to, SETTLERS.speed)), credits: toll, people: Math.min(SETTLERS.people, spare, room), risk: minesBetween(state, from, to).length > 0 ? 'Mines on the way: we will lose 1' : null,
+    trouble: there?.owner !== 'us' || home?.owner !== 'us' ? 'Not our rock' : room === 0 ? 'No room for more people there' : spare === 0 ? 'Too few people here to spare any' : short(state, toll),
   };
 }
 
@@ -208,7 +211,7 @@ export function moveTrip(state: GameState, from: number, to: number): Trip {
 export function payToll(state: GameState, side: Journey['side'], from: number, to: number, events: GameEvent[]): void {
   const middle = gate(state, from, to);
   if (middle === null || (side === 'us') === (middle.owner === 'us')) return;
-  const credits = side === 'us' ? -Math.min(TOLL, state.credits) : TOLL;
+  const credits = side === 'us' ? -Math.min(tollFor(state, from, to), state.credits) : TOLL;
   state.credits += credits;
   events.push({ type: 'toll', rock: middle.id, credits });
 }
@@ -226,12 +229,12 @@ const dark = (state: GameState): BeltRock[] => {
 };
 export const allSeen = (state: GameState): boolean => dark(state).length === 0;
 
-function send(state: GameState, kind: 'scout' | 'settlers', { rock: from, to }: { readonly rock: number; readonly to: number }, trip: Trip, events: GameEvent[]): void {
+function send(state: GameState, kind: 'scout' | 'settlers', { rock: from, to }: { readonly rock: number; readonly to: number }, trip: Trip, events: GameEvent[], kit = false): void {
   payToll(state, 'us', from, to, events);
   if (kind === 'scout') {
     const slow = minesBetween(state, from, to).length > 0 ? 2 : 1;
     sendOff(state, { kind, side: 'us', from, to, due: state.tick + ticksTo(state, from, to, SCOUT.speed) * slow, load: {} }, events);
-  } else sendOff(state, { kind, side: 'us', from, to, due: state.tick + ticksTo(state, from, to, SETTLERS.speed), load: { people: trip.people } }, events);
+  } else sendOff(state, { kind, side: 'us', from, to, due: state.tick + ticksTo(state, from, to, SETTLERS.speed), load: { people: trip.people, kit } }, events);
 }
 
 /** What a scout of ours turns up, and then it comes home. */
@@ -254,16 +257,17 @@ function look(state: GameState, { from, to }: Journey, events: GameEvent[]): voi
 function goBack(state: GameState, kind: 'scout' | 'settlers', from: number, home: number, events: GameEvent[], people = 0): void {
   const to = colonyAt(state, home)?.owner === 'us' ? home : 0;
   if (kind === 'scout') sendOff(state, { kind, side: 'us', from, to, due: state.tick + ticksTo(state, from, to, SCOUT.speed), load: {} }, events);
-  else sendOff(state, { kind, side: 'us', from, to, due: state.tick + ticksTo(state, from, to, SETTLERS.speed), load: { people } }, events);
+  else sendOff(state, { kind, side: 'us', from, to, due: state.tick + ticksTo(state, from, to, SETTLERS.speed), load: { people, kit: false } }, events);
 }
 
 function landSettlers(state: GameState, { from, to, load }: Extract<Journey, { kind: 'settlers' }>, events: GameEvent[]): void {
   const rock = beltRock(state, to), there = colonyAt(state, to);
-  const { people } = load;
+  const { people, kit } = load;
   if (there?.owner === 'us') {
     there.people += people;
     events.push({ type: 'movedIn', rock: to, people });
-  } else if (rock === undefined || rock.owner !== null) {
+  } else if (!kit) goBack(state, 'settlers', to, from ?? 0, events, people);
+  else if (rock === undefined || rock.owner !== null) {
     // Somebody was quicker. The kit was never unpacked.
     state.credits += SETTLERS.kit;
     events.push({ type: 'late', rock: to });
@@ -286,7 +290,7 @@ function crossMines(state: GameState, events: GameEvent[]): void {
     // The first field on the way is the one that counts, in the one tick that it is crossed.
     if (Math.floor(trip.left + (trip.due - trip.left) * along) !== state.tick) return trip;
     const hit = (people: number, crates: number): void => { events.push({ type: 'mined', at: { x: a.x + x * along, y: a.y + y * along }, people, crates }); };
-    if (trip.kind === 'settlers') { const people = Math.max(1, trip.load.people - 1); hit(trip.load.people - people, 0); return { ...trip, load: { people } }; }
+    if (trip.kind === 'settlers') { const people = Math.max(1, trip.load.people - 1); hit(trip.load.people - people, 0); return { ...trip, load: { ...trip.load, people } }; }
     const [halved, lost] = halve(trip.load);
     if (lost > 0) hit(0, lost);
     return { ...trip, load: halved };
@@ -298,7 +302,7 @@ function giveUp(state: GameState, events: GameEvent[]): void {
   for (const colony of homes(state)) {
     if (colony.rock === 0 || colony.buildings.some((b) => b.kind === 'command')) continue;
     state.rocks = state.rocks.filter((other) => other !== colony) as GameState['rocks'];
-    state.belt.routes = state.belt.routes.filter(({ from, to }) => from !== colony.rock && to !== colony.rock);
+    for (const mine of state.belt.routes) mine.sold ||= mine.from === colony.rock || mine.to === colony.rock;
     const rock = beltRock(state, colony.rock);
     if (rock !== undefined) rock.owner = null;
     events.push({ type: 'given up', rock: colony.rock });
@@ -346,7 +350,7 @@ export const belt: System = {
     whole: (value) => shape<BeltState>({
       shape: one(null, ...SHAPES), map: list(rock), journeys: list(journey), reached: list(text), mines: list(shape<Point>(place)), routes: list(route), ambush: orNull(ambush), seeker: orNull(seeker),
     })(value),
-    entries: { map: { seen: false, rich: [], ice: false, find: false, salvage: 0 }, journeys: {}, routes: { aboard: null } },
+    entries: { map: { seen: false, rich: [], ice: false, find: false, salvage: 0 }, journeys: {}, routes: { sold: false, aboard: null } },
   },
   start(state) {
     const plan = contractOf(state).belt, { rules } = state;
@@ -373,24 +377,24 @@ export const belt: System = {
         if (trip.trouble !== null || home === undefined) return true;
         if (command.type === 'settle') state.credits -= SETTLERS.kit;
         home.people -= trip.people;
-        send(state, 'settlers', command, trip, events);
+        send(state, 'settlers', command, trip, events, command.type === 'settle');
         return true;
       }
       case 'freight': {
         const { rock: from, to, cargo } = command, trip = freightTrip(state, from, to, cargo);
         if (trip.trouble !== null) return true;
         state.credits -= trip.credits;
-        state.belt.routes.push({ id: state.nextId, from, to, cargo, held: false, since: state.tick, hunted: state.tick + 14 * DAY, aboard: null });
+        state.belt.routes.push({ id: state.nextId, from, to, cargo, held: false, since: state.tick, hunted: state.tick + 14 * DAY, sold: false, aboard: null });
         events.push({ type: 'freighter', route: state.nextId });
         state.nextId += 1;
         return true;
       }
       case 'hold': case 'sell': {
         const mine = state.belt.routes.find(({ id }) => id === command.route);
-        if (mine === undefined) return true;
+        if (mine === undefined || mine.sold) return true;
         if (command.type === 'hold') mine.held = !mine.held;
         else {
-          state.belt.routes = state.belt.routes.filter((other) => other !== mine);
+          mine.sold = true;
           state.credits += freightTrip(state, mine.from, mine.to, mine.cargo).credits / 2;
         }
         events.push({ type: 'freighter', route: mine.id });

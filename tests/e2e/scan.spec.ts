@@ -36,7 +36,10 @@ test('pulls a line into the dark to send Late Fee, and taps a rock to settle it'
   const state = newGame('3a', 6), to = violet(state), dark = state.belt.map.find(({ id, seen }) => !seen && id !== to)?.id ?? 0;
   state.belt.map.forEach((rock) => { if (rock.id === to) rock.seen = true; });
   state.rocks[0].people = 9;
-  const errors = await openMap(page, state), [home, there, rock] = await Promise.all([spot(page, state, 0), spot(page, state, dark), spot(page, state, to)]);
+  const errors = await openMap(page, state);
+  // Paused, and still told what to do.
+  await expect(page.getByTestId('note')).toContainText('Pull a line from Anvil');
+  const [home, there, rock] = await Promise.all([spot(page, state, 0), spot(page, state, dark), spot(page, state, to)]);
 
   await page.mouse.move(home.x, home.y);
   await page.mouse.down();
@@ -83,6 +86,14 @@ test('looks after a second rock, and sets up a freighter to it', async ({ page }
   await expect(page.getByRole('heading', { name: 'Anvil' })).toBeVisible();
   await swipe(150);
   await expect(page.getByRole('heading', { name })).toBeVisible();
+  // One that begins on the button to the other rock counts as well.
+  const button = await page.getByRole('button', { name: 'Go to Anvil' }).boundingBox();
+  if (button === null) throw new Error('No button');
+  await page.mouse.move(button.x + button.width - 8, button.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(button.x - 90, button.y + 24, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.getByRole('heading', { name: 'Anvil' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

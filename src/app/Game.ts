@@ -54,7 +54,7 @@ export class Game {
   #owed = 0;
   #ending = 0;
   /** The finger that went down on the picture, and where. Only the same one, lifted there, is a tap. */
-  #finger: { readonly id: number; readonly from: Point; dragging: boolean } | null = null;
+  #finger: { readonly id: number; readonly from: Point; at: Point; dragging: boolean } | null = null;
 
   constructor(store: ProfileStore) {
     this.#store = store;
@@ -153,6 +153,7 @@ export class Game {
     this.session = session;
     this.#ending = 0;
     this.#stage?.show(VIEWS[session.view].scene);
+    session.watch(() => { if (this.#finger !== null && this.#open === null) this.#letGo(); });
     session.listen((events) => {
       this.#stage?.scene?.events(session.state, session.rock, events);
       this.#sound.play(cuesFor(events));
@@ -209,10 +210,11 @@ export class Game {
   }
   startAgain(): void { this.profile = newCharter(this.profile, freshSeed()); this.session = null; this.#save(); this.play(); }
 
-  press(id: number, at: Point): void { this.#finger = { id, from: at, dragging: false }; }
+  press(id: number, at: Point): void { this.#finger = { id, from: at, at, dragging: false }; }
   move(id: number, at: Point): void {
     const finger = this.#finger;
     if (finger?.id !== id) return;
+    finger.at = at;
     finger.dragging ||= Math.abs(at.x - finger.from.x) + Math.abs(at.y - finger.from.y) > DRAG_PIXELS;
     if (finger.dragging) this.#drag(finger.from, at, 'move');
   }
@@ -225,8 +227,15 @@ export class Game {
   cancel(id: number, at: Point): void {
     const finger = this.#finger;
     if (finger?.id !== id) return;
+    finger.at = at;
+    this.#letGo();
+  }
+  /** Ends the drag under way. The view always hears of it, also with a call or the menu over its picture. */
+  #letGo(): void {
+    const finger = this.#finger, { session } = this, scene = this.#stage?.scene;
     this.#finger = null;
-    if (finger.dragging) this.#drag(finger.from, at, 'cancel');
+    if (finger?.dragging !== true || session === null || scene === null || scene === undefined) return;
+    VIEWS[session.view].drag?.(session, scene as Scenes[SceneName], { from: finger.from, to: finger.at, phase: 'cancel' });
   }
   /** The contract, while nothing lies over its picture. */
   get #open(): Session | null { return this.session === null || this.session.call !== null || this.session.menu ? null : this.session; }

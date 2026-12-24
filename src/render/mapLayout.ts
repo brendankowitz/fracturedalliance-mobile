@@ -1,4 +1,5 @@
 /** Where things go on the map: which part of the screen it has, and a place for every word, so that none covers another. */
+import type { RockLook } from '@game/belt';
 import type { Point } from '@game/board';
 
 /** The part of the screen that the belt is laid over, in pixels. */
@@ -25,6 +26,10 @@ export function boxOver(full: Box, held: readonly Point[]): Box {
   return { ...full, height, top: Math.max(first - (high / 140) * height, Math.min(full.top, last - (low / 140) * height)) };
 }
 
+/** How wide the picture of a rock is, and how much of that is rock. */
+export const sizeOf = (look: RockLook): number => (look === 'map-core' ? 132 : look === 'map-tribunal' ? 104 : look === 'map-anvil' ? 86 : look === 'map-wreck' ? 84 : 68);
+export const SOLID = 0.72;
+
 export interface Area { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
 const apart = (a: Area, b: Area): boolean => Math.abs(a.x - b.x) * 2 >= a.width + b.width || Math.abs(a.y - b.y) * 2 >= a.height + b.height;
 /** Words that want a place near something. Whoever is first in the list chooses first. */
@@ -36,25 +41,31 @@ export interface Wish {
   readonly height: number;
   readonly first: 'above' | 'below';
 }
-const EDGE = 4, STEP = 6;
+const EDGE = 4, STEP = 6, FAR = 400;
+/** Further and further out from where words would like to be, all the way round. */
+const ROUND = [[0, 1], [0, -1], [1, 0], [-1, 0], [0.7, 1], [-0.7, 1], [0.7, -1], [-0.7, -1]] as const;
 /** The middle of each one's place. They stay on the screen, off one another, and off the rocks if there is any way to. */
 export function layWords(wishes: readonly Wish[], rocks: readonly Area[], screen: { readonly width: number; readonly top: number; readonly bottom: number }): Point[] {
   const taken: Area[] = [];
   return wishes.map(({ near, clear, width, height, first }) => {
     const up = first === 'above' ? -1 : 1, down = clear + height / 2, side = clear + width / 2;
-    const spots: Point[] = [{ x: 0, y: up * down }, { x: 0, y: -up * down }, { x: side, y: 0 }, { x: -side, y: 0 }];
-    // Then further and further out, all the way round.
-    for (let more = STEP; more < 400; more += STEP) for (const [x, y] of [[0, up], [0, -up], [1, 0], [-1, 0], [0.7, up], [-0.7, up], [0.7, -up], [-0.7, -up]] as const) spots.push({ x: x * (side + more), y: y * (down + more) });
-    const areas = spots.map(({ x, y }) => ({
-      x: Math.max(width / 2 + EDGE, Math.min(screen.width - width / 2 - EDGE, near.x + x)), y: Math.max(screen.top + height / 2 + EDGE, Math.min(screen.bottom - height / 2 - EDGE, near.y + y)), width, height,
-    }));
-    const free = areas.filter((area) => taken.every((other) => apart(area, other)));
-    // A rock may be written over only when everything within reach is full of rocks.
-    const best = free.slice(0, 80).find((area) => rocks.every((rock) => apart(area, rock))) ?? free[0] ?? areas[0] ?? { ...near, width, height };
-    taken.push(best);
-    return { x: best.x, y: best.y };
+    let free: Area | null = null, best: Area | null = null;
+    for (let more = 0; more < FAR && best === null; more += STEP) for (const [x, y] of ROUND) {
+      const area = {
+        x: Math.max(width / 2 + EDGE, Math.min(screen.width - width / 2 - EDGE, near.x + x * (side + more))),
+        y: Math.max(screen.top + height / 2 + EDGE, Math.min(screen.bottom - height / 2 - EDGE, near.y + y * up * (down + more))), width, height,
+      };
+      if (!taken.every((other) => apart(area, other))) continue;
+      free ??= area;
+      if (rocks.every((rock) => apart(area, rock))) { best = area; break; }
+    }
+    const place = best ?? free ?? { ...near, width, height };
+    taken.push(place);
+    return { x: place.x, y: place.y };
   });
 }
+/** How far it is from the edge of some words to a point. */
+export const gapTo = ({ x, y, width, height }: Area, to: Point): number => Math.hypot(Math.max(0, Math.abs(x - to.x) - width / 2), Math.max(0, Math.abs(y - to.y) - height / 2));
 
 /** Where raiders wait for a freighter: at the middle of its way, and moved aside when that is too close to a rock for both rings. */
 export function lurkAt(middle: Point, a: Point, b: Point, room: number): Point {

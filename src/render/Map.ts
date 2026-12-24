@@ -12,7 +12,7 @@ import type { GameEvent } from '@game/systems';
 import { seamArt, type Art, type Turning } from './art';
 import { RAIDERS, Turned } from './Board';
 import { Effects } from './Effects';
-import { boxFor, boxOver, layWords, lurkAt, offMap, onMap, scaleOf, type Area, type Box, type Wish } from './mapLayout';
+import { boxFor, boxOver, layWords, lurkAt, gapTo, offMap, onMap, scaleOf, sizeOf, SOLID, type Area, type Box, type Wish } from './mapLayout';
 import type { Scene } from './scene';
 
 /** What the player holds over it: a rock that was tapped, and a line that is being pulled from one of ours. */
@@ -79,6 +79,8 @@ interface Drawn {
   plain: number;
   readonly size: number;
 }
+/** The room that the picture of an ore takes beside a name. */
+const ICON = 19;
 /** The mines of one field, from its middle, and how big each is. */
 const FIELD = [[0, 0, 6], [-15, -9, 4.6], [14, -11, 4.2], [-8, 14, 4.4], [15, 9, 5]] as const;
 
@@ -316,7 +318,7 @@ export class BeltMap implements Scene<MapLook> {
       seams.addChild(icon);
       this.#art.later(`icon-${seamArt(ore)}`).then((picture) => { if (!icon.destroyed) { icon.texture = picture; icon.width = icon.height = 20; } }, () => undefined);
     });
-    const size = { 'map-core': 132, 'map-wreck': 84, 'map-tribunal': 104, 'map-anvil': 86 }[rock.look as string] ?? 68;
+    const size = sizeOf(rock.look);
     if (rock.look === 'map-anvil') body.anchor.set(0.5, 0.44); else body.anchor.set(0.5);
     this.#art.later(rock.look).then((picture) => { if (!body.destroyed) { body.texture = picture; body.scale.set(size / picture.width); } }, () => undefined);
     const made: Drawn = { view, body, light, name, query, seams, home, size, lit: rock.seen ? 1 : 0, built: rock.owner === 'us' ? 1 : 0, plain: 1 };
@@ -344,14 +346,19 @@ export class BeltMap implements Scene<MapLook> {
     query.visible = lit < 0.5;
     if (lit >= 0.5 && rock.find && !faint) this.#findMark(p.x + drawn.size * scale * 0.36, p.y - drawn.size * scale * 0.34);
     name.text = rock.seen ? rock.name : '';
-    name.visible = rock.seen && !faint;
+    // A wreck looks like one. It says its name only when it is asked.
+    name.visible = rock.seen && !faint && (held || rock.look !== 'map-wreck');
     seams.visible = lit > 0.9 && !faint;
     if (name.visible) {
-      const many = seams.children.length, lamp = owner === null ? 0 : 16, high = many > 0 ? 36 : 17;
-      this.#wish(name, { near: p, clear: drawn.size * scale * 0.5 + 3, width: Math.max(name.width + lamp, many * 19), height: high, first: 'below' }, ({ x, y }) => {
-        name.position.set(x + lamp / 2, y - high / 2 + 8);
-        if (owner !== null) badge(this.#marks, owner, name.x - name.width / 2 - 7, name.y, 5.5);
-        seams.children.forEach((icon, n) => { icon.position.set(x + (n - (many - 1) / 2) * 19, y + high / 2 - 11); });
+      // The badge, the name and the ores stand in one line, which finds a place more easily than two.
+      const ores = seams.visible ? seams.children.length * ICON : 0, lamp = owner === null ? 0 : 16, width = lamp + name.width + ores, clear = drawn.size * scale * 0.5 + 3;
+      this.#wish(name, { near: p, clear, width, height: 18, first: 'below' }, ({ x, y }) => {
+        const left = x - width / 2;
+        name.position.set(left + lamp + name.width / 2, y);
+        if (owner !== null) badge(this.#marks, owner, left + 7, y, 5.5);
+        seams.children.forEach((icon, n) => { icon.position.set(left + lamp + name.width + (n + 0.5) * ICON, y); });
+        // A name that had to go further away is tied to its rock.
+        if (gapTo({ x, y, width, height: 18 }, p) > clear + 14) { const long = Math.hypot(x - p.x, y - p.y), out = drawn.size * scale * 0.42 / long, end = { x: Math.max(left, Math.min(left + width, p.x)), y: y + (p.y < y ? -10 : 10) }; this.#marks.moveTo(p.x + (x - p.x) * out, p.y + (y - p.y) * out).lineTo(end.x, end.y).stroke({ color: 0xc6cfe4, width: 1.2, alpha: 0.55 }); }
       });
     }
 
@@ -376,7 +383,7 @@ export class BeltMap implements Scene<MapLook> {
   /** Every word in this picture gets its place at once: what the finger does first, then warnings, then names. */
   #layWords({ belt: { map, mines } }: GameState, dt: number): void {
     this.#ease = this.#still ? 1 : 1 - Math.exp(-dt * 12);
-    const rocks = map.map((rock): Area => { const wide = (this.#drawn.get(rock.id)?.size ?? 0) * this.#scale * 0.72; return { ...this.#at(rock), width: wide, height: wide }; });
+    const rocks = map.map((rock): Area => { const wide = sizeOf(rock.look) * this.#scale * SOLID; return { ...this.#at(rock), width: wide, height: wide }; });
     // Names keep off the mines too: a red light under a word is easily missed.
     for (const mine of mines) rocks.push({ ...this.#at(mine), width: 46, height: 42 });
     const order = [...this.#wishes].sort((a, b) => Number(a.wish.first === 'below') - Number(b.wish.first === 'below'));

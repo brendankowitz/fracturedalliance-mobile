@@ -1,6 +1,7 @@
 import { beltRock, homes, isWreck } from '@game/belt';
-import { flightOf } from '@game/freight';
+import { flightOf, waitsFor } from '@game/freight';
 import { supply } from '@game/colony';
+import { standsAlone } from '@game/seeker';
 import { ORE } from '@game/content';
 import { colonyAt, underAttack, type GameState, type Rival } from '@game/state';
 import type { Tells } from './tells';
@@ -30,7 +31,7 @@ export const beltTells: Tells = {
     'given up': ({ rock }, state) => `${nameOf(state, rock)} is lost. Whoever is left is coming home.`,
     robbed: () => 'Raiders have emptied a freighter. The crew are fine, and cross.',
     ambush: () => 'Raiders are after a freighter. Hold it in Scan until they give up.',
-    setOff: ({ journey: { kind, side, to } }, state) => (kind === 'raid' && side !== 'us' && colonyAt(state, to)?.owner === 'us' ? `Raiders are on their way to ${nameOf(state, to)}!` : null),
+    setOff: ({ journey: { kind, side, to } }, state) => (kind === 'raid' && side !== 'us' && colonyAt(state, to)?.owner === 'us' ? `Raiders are on their way to ${nameOf(state, to)}!${to !== 0 && standsAlone(colonyAt(state, to) ?? state.rocks[0]) ? ' Build something on it, or it stands alone.' : ''}` : null),
   },
   cues: {
     lit: { name: 'gate' }, salvage: { name: 'sell' }, settled: { name: 'built', pitch: -3 }, swept: { name: 'boom', pitch: 5 }, mined: { name: 'boom', pitch: 1 }, toll: { name: 'sell', pitch: -6 }, claimed: { name: 'call', pitch: -4 }, late: { name: 'refuse' },
@@ -41,6 +42,10 @@ export const beltTells: Tells = {
     if (hit !== undefined) return `${nameOf(state, hit.rock)} is under attack!`;
     const { ambush, routes } = state.belt, prey = routes.find(({ id }) => id === ambush?.route);
     if (ambush !== null && prey !== undefined && !prey.held && flightOf(state, prey) === undefined) return `Raiders wait for the ${nameOf(state, prey.from)} freighter for ${days(ambush.until - state.tick)}. Hold it in Scan.`;
+    const lone = others.find((home) => standsAlone(home) && state.belt.journeys.some(({ kind, side, to }) => kind === 'raid' && side !== 'us' && to === home.rock));
+    if (lone !== undefined) return `Build something on ${nameOf(state, lone.rock)}, or it stands alone when the raiders come.`;
+    const full = routes.find(({ aboard }) => aboard !== null);
+    if (full !== undefined) return `A freighter waits. ${(waitsFor(state, full) ?? '').replace('Waiting to unload: the', 'The')}.`;
     const dry = others.find((home) => { const s = supply(state, home); return home.people > Math.min(s.air, s.water); });
     if (dry === undefined) return null;
     const s = supply(state, dry);

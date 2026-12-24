@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { beltRock, homes, moveTrip, scoutTrip, settleTrip, SETTLERS, TOLL, tollFor, type BeltRock } from './belt';
-import { DAY } from './content';
-import { FREIGHTER, freightTrip, waitsFor } from './freight';
+import { DAY, ORES } from './content';
+import { FREIGHTER, freightTrip, makes, waitsFor } from './freight';
 import { FINDS } from '../story/finds';
 import { digging, storeSize } from './colony';
 import { isRich, RICH_DAYS } from './finds';
@@ -60,13 +60,13 @@ describe('the shapes', () => {
   it('make whoever holds the middle of a drift a toll keeper, and us when we hold it', () => {
     const state = shaped('drift'), order = [...state.belt.map].sort((a, b) => a.y - b.y), middle = order[Math.floor(order.length / 2)], far = order[1];
     if (middle === undefined || far === undefined) throw new Error('No drift');
-    expect(tollFor(state, 0, far.id).credits).toBe(0);
+    expect(tollFor(state, 0, far.id)).toBe(0);
     middle.owner = 'hollum';
-    expect(tollFor(state, 0, far.id)).toEqual({ credits: TOLL, trouble: null });
+    expect(tollFor(state, 0, far.id)).toBe(TOLL);
     state.relations.trust.hollum = 0;
-    expect(tollFor(state, 0, far.id).trouble).toContain('will not let us past');
+    expect(tollFor(state, 0, far.id)).toBe(TOLL * 3);
     middle.owner = 'us';
-    expect(tollFor(state, 0, far.id)).toEqual({ credits: 0, trouble: null });
+    expect(tollFor(state, 0, far.id)).toBe(0);
   });
   it('leave wrecks in a wreck field, with scrap for whoever looks first', () => {
     const state = shaped('wrecks'), wreck = state.belt.map.find(({ look }) => look === 'map-wreck');
@@ -180,7 +180,7 @@ describe('freight', () => {
     const [route] = state.belt.routes;
     if (route === undefined) throw new Error('No route');
     expect(anvil.stores.nightglass).toBe(0);
-    expect(waitsFor(state, route)).toContain('Waiting for room');
+    expect(waitsFor(state, route)).toContain('Waiting to unload');
     anvil.stores.greyline = 0;
     days(state, 1);
     expect(anvil.stores.nightglass).toBe(12);
@@ -223,6 +223,127 @@ describe('freight', () => {
     const careless = colonyAt(other, to), events: GameEvent[] = [];
     for (let n = 0; n < 12; n += 1) { if (careless !== undefined) careless.stores.nightglass = 12; events.push(...days(other, 1)); }
     expect(types(events)).toContain('robbed');
+  });
+});
+
+describe('what the review found', () => {
+  /** A freighter with twelve crates of nightglass, on its way to Anvil. */
+  function sailing(): { state: GameState; to: number; far: number } {
+    const { state, to } = settled(), colony = colonyAt(state, to);
+    if (colony === undefined) throw new Error('No colony');
+    colony.stores.nightglass = 12;
+    apply(state, { type: 'freight', rock: to, to: 0, cargo: 'ore' });
+    days(state, 1);
+    expect(state.belt.journeys).toContainEqual(expect.objectContaining({ kind: 'freighter', to: 0 }));
+    return { state, to, far: freightTrip(state, to, 0, 'ore').days + 1 };
+  }
+  it('says a freighter has delivered only when crates have gone into the store', () => {
+    const { state, far } = sailing(), [anvil] = state.rocks;
+    anvil.stores.greyline = storeSize(anvil);
+    expect(types(days(state, far + 2))).not.toContain('delivered');
+    anvil.stores.greyline -= 5;
+    expect(types(days(state, 1)).filter((type) => type === 'delivered')).toHaveLength(1);
+    expect([anvil.stores.nightglass, state.belt.routes[0]?.aboard?.nightglass]).toEqual([5, 7]);
+  });
+  it('gets to unload whatever fills the store, once the hauler has taken some of it', () => {
+    for (const ore of ORES) {
+      const { state, far } = sailing(), [anvil] = state.rocks;
+      for (const other of ORES) anvil.stores[other] = 0;
+      anvil.stores[ore] = storeSize(anvil);
+      days(state, far);
+      expect(state.belt.routes[0]?.aboard).not.toBeNull();
+      for (let tick = 0; tick < 20 * DAY && state.belt.routes[0]?.aboard !== null; tick += 1) { apply(state, { type: 'load', rock: 0, ore, crates: 5 }); step(state); }
+      expect(state.belt.routes[0]?.aboard, ore).toBeNull();
+    }
+  });
+  it('delivers what is on its way when the last freighter is sold', () => {
+    const { state, far } = sailing(), { credits } = state;
+    apply(state, { type: 'sell', route: state.belt.routes[0]?.id ?? 0 });
+    expect(state.credits).toBe(credits + FREIGHTER.cost / 2);
+    days(state, far);
+    expect(state.rocks[0].stores.nightglass).toBe(12);
+    expect(state.belt.routes).toEqual([]);
+  });
+  it('sells a freighter once only, and one that waits to unload keeps its crates until it has', () => {
+    const { state, far } = sailing(), [anvil] = state.rocks;
+    anvil.stores.greyline = storeSize(anvil);
+    days(state, far);
+    const id = state.belt.routes[0]?.id ?? 0, { credits } = state;
+    apply(state, { type: 'sell', route: id });
+    apply(state, { type: 'sell', route: id });
+    expect(state.credits).toBe(credits + FREIGHTER.cost / 2);
+    anvil.stores.greyline = 0;
+    days(state, 1);
+    expect(anvil.stores.nightglass).toBe(12);
+    expect(state.belt.routes).toEqual([]);
+  });
+  it('delivers what is on its way when the rock it came from falls', () => {
+    const { state, to, far } = sailing(), colony = colonyAt(state, to);
+    if (colony !== undefined) colony.buildings = [];
+    days(state, far);
+    expect(homes(state)).toHaveLength(1);
+    expect(state.rocks[0].stores.nightglass).toBe(12);
+    expect(state.belt.routes).toEqual([]);
+  });
+  it('brings the crates back when the rock they were going to falls', () => {
+    const { state, to } = settled(), colony = colonyAt(state, to);
+    state.rocks[0].stores.verdite = 9;
+    apply(state, { type: 'freight', rock: 0, to, cargo: 'ore' });
+    days(state, 3);
+    expect(state.belt.journeys).toContainEqual(expect.objectContaining({ kind: 'freighter', to }));
+    const left = state.rocks[0].stores.verdite;
+    if (colony !== undefined) colony.buildings = [];
+    days(state, freightTrip(state, 0, to, 'ore').days * 2 + 1);
+    expect(state.rocks[0].stores.verdite).toBe(left + 9);
+    expect(state.belt.routes).toEqual([]);
+  });
+  it('does not let two rocks live for ever on water that neither makes', () => {
+    const { state, to } = settled(), colony = colonyAt(state, to);
+    if (colony === undefined) throw new Error('No colony');
+    state.rocks[0].people = 8; colony.people = 8;
+    state.rocks[0].tanks.water = colony.tanks.water = state.tick + 9 * DAY;
+    expect([makes(state, state.rocks[0], 'water'), makes(state, colony, 'water')]).toEqual([false, false]);
+  });
+  it('never loses a lone command centre to the ships that Odo sends', () => {
+    let hurt = 0;
+    for (let seed = 1; seed < 31; seed += 1) for (const condition of [null, 'fragile'] as const) {
+      const state = newGame('3a', seed), rock = violet(state);
+      if (condition !== null) Object.assign(state, { rules: { ...state.rules, fragile: true } });
+      state.belt.mines = []; state.credits = 5000; state.rocks[0].people = 12; rock.seen = true;
+      apply(state, { type: 'settle', rock: 0, to: rock.id });
+      const events = days(state, 45);
+      expect(types(events), `seed ${seed}`).not.toContain('given up');
+      if (events.some((event) => event.type === 'hit' && event.rock === rock.id)) hurt += 1;
+    }
+    // He is not harmless either.
+    expect(hurt).toBeGreaterThan(5);
+  });
+  it('founds nothing with people who were only moving house', () => {
+    const { state, to } = settled(), colony = colonyAt(state, to);
+    if (colony === undefined) throw new Error('No colony');
+    state.rocks[0].people = 9; colony.people = 1;
+    apply(state, { type: 'move', rock: 0, to });
+    const sent = 9 - state.rocks[0].people, { credits } = state;
+    expect(sent).toBeGreaterThan(0);
+    colony.people = 0; colony.buildings = [];
+    const events = types(days(state, moveTrip(state, 0, to).days + 1));
+    expect(events).not.toContain('settled');
+    expect(homes(state)).toHaveLength(1);
+    expect(state.credits - credits).toBeLessThan(SETTLERS.kit);
+    expect(state.belt.journeys).toContainEqual(expect.objectContaining({ kind: 'settlers', to: 0, load: expect.objectContaining({ people: sent }) as unknown }));
+  });
+  it('always leaves a way to every rock with nightglass, however little Odo trusts us', () => {
+    for (let seed = 1; seed < 60; seed += 1) {
+      const state = newGame('3a', seed);
+      if (state.belt.shape === 'drift') { const middle = [...state.belt.map].sort((a, b) => a.y - b.y)[Math.floor(state.belt.map.length / 2)]; if (middle !== undefined) middle.owner = 'hollum'; }
+      state.relations.trust.hollum = 0; state.credits = 5000; state.rocks[0].people = 12;
+      for (const rock of state.belt.map) {
+        if (!rock.rich.includes('nightglass') || rock.owner !== null) continue;
+        expect(scoutTrip(state, 0, rock.id).trouble).toBeNull();
+        rock.seen = true;
+        expect(settleTrip(state, 0, rock.id).trouble).toBeNull();
+      }
+    }
   });
 });
 

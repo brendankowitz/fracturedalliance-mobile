@@ -70,7 +70,7 @@ describe('the map', () => {
 describe('journeys', () => {
   it('cross the map in a straight line, and arrive once, on their day', () => {
     const state = newGame('3a', 8), events: GameEvent[] = [], to = 2;
-    const sent = sendOff(state, { kind: 'settlers', side: 'us', from: 0, to, due: 3 * DAY, load: { people: 4 } }, events);
+    const sent = sendOff(state, { kind: 'settlers', side: 'us', from: 0, to, due: 3 * DAY, load: { people: 4, kit: true } }, events);
     expect(events).toEqual([{ type: 'setOff', journey: sent }]);
     expect(whereIs(state, sent)).toMatchObject({ x: beltRock(state, 0)?.x, y: beltRock(state, 0)?.y });
     expect(run(state, 3 * DAY - 1).filter((event) => event.type === 'arrived')).toEqual([]);

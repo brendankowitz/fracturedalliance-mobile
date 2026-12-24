@@ -21,6 +21,8 @@ export interface View<Name extends SceneName = SceneName> {
   /** Whether its panel may cover more of the scene than the usual one. */
   readonly tall?: boolean;
   readonly Panel: (props: { readonly session: Session }) => ReactElement | null;
+  /** Buttons that lie over the picture itself. */
+  readonly Over?: (props: { readonly session: Session }) => ReactElement | null;
   /** Points are in pixels of the canvas. Returns the sound it makes. */
   tap?(session: Session, scene: Scenes[Name], at: Point): CueName | null;
   /** A view without this takes every touch for a tap. Returns the sound it makes. */

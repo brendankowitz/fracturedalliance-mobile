@@ -63,7 +63,7 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   '3a': {
     name: 'Unclaimed', goal: { kind: 'shipOre', ore: 'nightglass', crates: 20 }, deadline: 130, plate: 3, next: ['4'], ready: true,
     views: ['scan', 'rock', 'trade'], buildings: ARMED, raids: [],
-    belt: { rocks: 7, rivals: [{ who: 'hollum', strength: 1 }], missing: 'nightglass', seeker: { who: 'hollum', from: 8, settles: 40 } },
+    belt: { rocks: 7, rivals: [{ who: 'hollum', strength: 1 }], missing: 'nightglass', seeker: { who: 'hollum', from: 8, settles: 44 } },
   },
 
   '3b': {

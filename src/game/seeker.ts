@@ -6,7 +6,7 @@ import { DAY } from './content';
 import { sendOff } from './journeys';
 import { planRaid } from './raid';
 import { newRival } from './rival';
-import { contractOf, dayOf, type GameState } from './state';
+import { contractOf, dayOf, finished, type Colony, type GameState, type Rival } from './state';
 import type { GameEvent } from './systems';
 
 export interface Seeker {
@@ -32,9 +32,22 @@ function wanted(state: GameState, looked: readonly number[]): BeltRock | null {
   return free.length < 2 ? null : open.sort((a, b) => distance(a, anvil) - distance(b, anvil))[0] ?? null;
 }
 
+/** Whether a rock of ours has nothing on it but its command centre. */
+export const standsAlone = (colony: Colony): boolean => !colony.buildings.some((b) => b.kind !== 'command' && finished(b));
+/** His ships may hurt a command centre away from Anvil, but they turn round before they would destroy it. */
+function haveMercy(state: GameState, who: Rival): void {
+  for (const colony of homes(state)) {
+    const command = colony.buildings.find(({ kind }) => kind === 'command');
+    if (colony.rock === 0 || command === undefined || colony.ships.length === 0) continue;
+    const last = command.hurt || state.rules.fragile || colony.shots.some(({ side, sky, target }) => side === who && !sky && target === command.cell);
+    if (last) for (const ship of colony.ships) if (ship.side === who && (ship.target === command.cell || standsAlone(colony))) ship.mode = 'leave';
+  }
+}
+
 export function seek(state: GameState, events: GameEvent[]): void {
   const plan = contractOf(state).belt?.seeker, { seeker: him, map } = state.belt;
   if (plan === undefined || him === null) return;
+  haveMercy(state, plan.who);
   const { who } = plan, home = map.find((rock) => rock.owner === who);
   if (home === undefined) return;
   for (const event of [...events]) {
@@ -57,7 +70,7 @@ export function seek(state: GameState, events: GameEvent[]): void {
   const goal = dayOf(state) >= plan.settles ? wanted(state, him.looked) : null;
   if (goal !== null) {
     payToll(state, who, home.id, goal.id, events);
-    sendOff(state, { kind: 'settlers', side: who, from: home.id, to: goal.id, due: state.tick + ticksTo(state, home.id, goal.id, SETTLERS.speed, who), load: { people: SETTLERS.people } }, events);
+    sendOff(state, { kind: 'settlers', side: who, from: home.id, to: goal.id, due: state.tick + ticksTo(state, home.id, goal.id, SETTLERS.speed, who), load: { people: SETTLERS.people, kit: true } }, events);
     return;
   }
   const next = map.filter((rock) => rock.owner === null && !him.looked.includes(rock.id)).sort((a, b) => distance(a, home) - distance(b, home))[0];

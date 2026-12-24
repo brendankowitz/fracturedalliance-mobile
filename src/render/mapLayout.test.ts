@@ -1,37 +1,45 @@
 import { describe, expect, it } from 'vitest';
-import type { Point } from '@game/board';
+import type { BeltRock } from '@game/belt';
 import { newGame } from '@game/newGame';
 import { SHAPES } from '@game/shapes';
-import { boxFor, boxOver, layWords, onMap, scaleOf, type Area, type Wish } from './mapLayout';
+import { boxFor, boxOver, gapTo, layWords, onMap, scaleOf, sizeOf, SOLID, type Area, type Box, type Wish } from './mapLayout';
 
 /** The smallest phone, with the panels of the map view. */
-const WIDE = 360, HIGH = 640, TOP = 100, BOTTOM = 186, FULL = boxFor(WIDE, HIGH, TOP, BOTTOM), SCREEN = { width: WIDE, top: TOP, bottom: HIGH - BOTTOM };
+const WIDE = 360, HIGH = 640, TOP = 100, BOTTOM = 186, FULL = boxFor(WIDE, HIGH, TOP, BOTTOM);
 const covers = (a: Area, b: Area): boolean => Math.abs(a.x - b.x) * 2 < a.width + b.width - 0.01 && Math.abs(a.y - b.y) * 2 < a.height + b.height - 0.01;
-/** Every rock known by a long name with ores under it, a raid on Anvil, and raiders beside it. */
-function wishes(map: readonly Point[], names: readonly string[], scale: number): Wish[] {
-  const [home = { x: 0, y: 0 }] = map;
+/** Every rock known, by its name with its ores under it, a raid on Anvil, and raiders beside it. */
+function wishes(map: readonly BeltRock[], box: Box): Wish[] {
+  const scale = scaleOf(box), home = onMap(box, map[0] ?? { x: 0, y: 0 });
   return [
-    ...map.map((near, n): Wish => ({ near, clear: 34 * scale, width: (names[n]?.length ?? 9) * 8.5 + 18, height: 36, first: 'below' })),
-    { near: home, clear: 50 * scale, width: 118, height: 20, first: 'above' }, { near: { x: home.x + 40, y: home.y - 30 }, clear: 30, width: 126, height: 19, first: 'above' },
+    { near: home, clear: 50 * scale, width: 118, height: 19, first: 'above' }, { near: { x: home.x + 40, y: home.y - 30 }, clear: 30, width: 126, height: 18, first: 'above' },
+    ...map.filter(({ look }) => look !== 'map-wreck').map((rock): Wish => ({ near: onMap(box, rock), clear: sizeOf(rock.look) * scale * 0.5 + 3, width: rock.name.length * 8.5 + 16 + (rock.rich.length + Number(rock.ice)) * 19, height: 18, first: 'below' })),
   ];
 }
 
 describe('the words on the map', () => {
-  it.each(SHAPES)('never cover one another on a small phone, in a belt of the shape %s, with a raid and an ambush', (shape) => {
-    for (const contract of ['3a', '6'] as const) for (let seed = 1, met = 0; met < 12; seed += 1) {
+  it.each(SHAPES)('never cover one another or a rock, in a belt of the shape %s, with a raid and an ambush', (shape) => {
+    const bad: string[] = [];
+    let words = 0, away = 0;
+    for (const [wide, high] of [[360, 640], [390, 844]] as const) for (const contract of ['3a', '6'] as const) for (let seed = 1, met = 0; met < 12; seed += 1) {
       const { belt } = newGame(contract, seed);
       if (belt.shape !== shape) continue;
       met += 1;
-      const spots = belt.map.map((rock) => onMap(FULL, rock)), all = wishes(spots, belt.map.map(({ name }) => name), scaleOf(FULL));
-      const places = layWords(all, [], SCREEN).map((at, n): Area => ({ ...at, width: all[n]?.width ?? 0, height: all[n]?.height ?? 0 }));
+      const box = boxFor(wide, high, TOP, BOTTOM), bottom = high - BOTTOM, all = wishes(belt.map, box);
+      const rocks = belt.map.map((rock): Area => { const wide = sizeOf(rock.look) * scaleOf(box) * SOLID; return { ...onMap(box, rock), width: wide, height: wide }; });
+      const places = layWords(all, rocks, { width: wide, top: TOP, bottom }).map((at, n): Area => ({ ...at, width: all[n]?.width ?? 0, height: all[n]?.height ?? 0 })), at = `${contract}, seed ${seed}, ${wide}`;
       places.forEach((one, n) => {
-        for (const other of places.slice(n + 1)) expect(covers(one, other), `${contract}, seed ${seed}`).toBe(false);
+        for (const other of [...places.slice(n + 1), ...rocks]) if (covers(one, other)) bad.push(`${at}: ${n}`);
         expect(one.x - one.width / 2).toBeGreaterThanOrEqual(0);
-        expect(one.x + one.width / 2).toBeLessThanOrEqual(WIDE);
-        expect(one.y - one.height / 2).toBeGreaterThanOrEqual(SCREEN.top);
-        expect(one.y + one.height / 2).toBeLessThanOrEqual(SCREEN.bottom);
+        expect(one.x + one.width / 2).toBeLessThanOrEqual(wide);
+        expect(one.y - one.height / 2).toBeGreaterThanOrEqual(TOP);
+        expect(one.y + one.height / 2).toBeLessThanOrEqual(bottom);
       });
+      // A name that is moved has a line to its rock. Only in the fullest belts may that be long, and seldom there.
+      all.forEach(({ near, clear }, n) => { const place = places[n]; if (place !== undefined && gapTo(place, near) > clear + 90) away += 1; });
+      words += all.length;
     }
+    expect(bad.join('; ')).toBe('');
+    expect(away / words).toBeLessThan(0.02);
   });
 });
 

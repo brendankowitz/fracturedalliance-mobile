@@ -3,7 +3,7 @@
  * now and then some lie in wait on the way. They are seen well before they get there, and take nothing from a freighter
  * that stays at home, or that left within a day of the warning.
  */
-import { beltRock, homes, minesBetween, payToll, ticksTo, tollFor, type Trip } from './belt';
+import { beltRock, minesBetween, payToll, ticksTo, tollFor, type Trip } from './belt';
 import { storeSize, stored, supply } from './colony';
 import { count, flag, one, orNull, shape, type Check, type Checks } from './check';
 import { DAY, ORE, ORES, TANK, type Ore } from './content';
@@ -26,6 +26,8 @@ export interface Route {
   since: number;
   /** The tick raiders next think of it. */
   hunted: number;
+  /** Sold, or without one of its rocks. It is gone as soon as whatever it carries has been delivered. */
+  sold: boolean;
   /** What it still has aboard at the far end, until the store there has room. Null when it is anywhere else. */
   aboard: Readonly<Record<Ore, number>> | null;
 }
@@ -43,7 +45,7 @@ export const ambush = shape<Ambush>({ route: count, seen: count, due: count, unt
 export interface FreighterLoad { readonly route: number; readonly crates: Readonly<Record<Ore, number>>; readonly tank: 'air' | 'water' | null }
 const crates = shape<Record<Ore, number>>(Object.fromEntries(ORES.map((ore) => [ore, count])) as Checks<Record<Ore, number>>);
 export const freighterLoad: Check = shape<FreighterLoad>({ route: count, crates, tank: orNull(one('air', 'water')) });
-export const route = shape<Route>({ id: count, from: count, to: count, cargo: one(...CARGOES), held: flag, since: count, hunted: count, aboard: orNull(crates) });
+export const route = shape<Route>({ id: count, from: count, to: count, cargo: one(...CARGOES), held: flag, since: count, hunted: count, sold: flag, aboard: orNull(crates) });
 const NOTHING = { crates: each(() => 0), tank: null } as const;
 
 export const FREIGHTER = { speed: 11, cost: 300, crates: 12 } as const;
@@ -54,15 +56,16 @@ const WAIT = 2 * DAY;
 /** How long raiders lie in wait, and how long until some come back. */
 const LURK = 4 * DAY, REST = 24 * DAY;
 
-export const makes = (state: GameState, colony: Colony, of: 'air' | 'water'): boolean => supply(state, colony)[of] - colony.people >= SPARE;
+/** Only what its buildings make counts, or two rocks could keep each other alive on one tank for ever. */
+export const makes = (state: GameState, colony: Colony, of: 'air' | 'water'): boolean => supply(state, { ...colony, tanks: { air: 0, water: 0 } })[of] - colony.people >= SPARE;
 export function freightTrip(state: GameState, from: number, to: number, cargo: Cargo): Trip {
   const a = colonyAt(state, from), b = colonyAt(state, to), toll = tollFor(state, from, to), credits = FREIGHTER.cost;
   const trouble = a?.owner !== 'us' || b?.owner !== 'us' || a === b ? 'Not our rock'
-    : state.belt.routes.some((other) => other.from === from && other.to === to && other.cargo === cargo) ? 'One does that already'
-    : toll.trouble ?? (credits > state.credits ? `Short ${Math.ceil(credits - state.credits)} cr` : null);
+    : state.belt.routes.some((other) => !other.sold && other.from === from && other.to === to && other.cargo === cargo) ? 'One does that already'
+    : (credits > state.credits ? `Short ${Math.ceil(credits - state.credits)} cr` : null);
   return {
     days: Math.max(1, Math.ceil(ticksTo(state, from, to, FREIGHTER.speed) / DAY)), credits, people: 0, trouble,
-    risk: minesBetween(state, from, to).length > 0 ? 'Mines on the way: half the load is lost' : toll.credits > 0 ? `Pays a toll of ${toll.credits} cr each way` : null,
+    risk: minesBetween(state, from, to).length > 0 ? 'Mines on the way: half the load is lost' : toll > 0 ? `Pays a toll of ${toll} cr each way` : null,
   };
 }
 
@@ -89,11 +92,11 @@ export function halve(load: FreighterLoad): [FreighterLoad, number] {
 }
 
 /** Why a freighter at home is not leaving, in words for the player. Null when it is about to. */
-export function waitsFor(state: GameState, { from, to, cargo, held, aboard }: Route): string | null {
-  const a = colonyAt(state, from), b = colonyAt(state, to);
+export function waitsFor(state: GameState, mine: Route): string | null {
+  const { from, to, cargo, held, aboard } = mine, a = colonyAt(state, from), b = colonyAt(state, to);
   if (a === undefined || b === undefined) return null;
   const name = beltRock(state, from)?.name ?? '', there = beltRock(state, to)?.name ?? '';
-  if (aboard !== null) return `Waiting for room in the store at ${there}`;
+  if (aboard !== null) return `Waiting to unload: the store at ${beltRock(state, berth(state, mine).rock)?.name ?? ''} is full`;
   if (held) return `Held at ${name}`;
   if (cargo !== 'ore') return !makes(state, a, cargo) ? `No ${cargo} to spare at ${name}` : b.tanks[cargo] - state.tick > ticksTo(state, from, to, FREIGHTER.speed) + 2 * DAY ? `Enough ${cargo} at ${there} for now` : null;
   return stored(a) === 0 ? `Nothing to load at ${name}` : `Loading at ${name}`;
@@ -101,7 +104,7 @@ export function waitsFor(state: GameState, { from, to, cargo, held, aboard }: Ro
 
 function setOut(state: GameState, mine: Route, events: GameEvent[]): void {
   const { id, from, to, cargo, held, since } = mine, a = colonyAt(state, from), b = colonyAt(state, to);
-  if (a === undefined || b === undefined || held || mine.aboard !== null || tollFor(state, from, to).trouble !== null) return;
+  if (a === undefined || b === undefined || held || mine.sold || mine.aboard !== null) return;
   let hold: Omit<FreighterLoad, 'route'> = { crates: each(() => 0), tank: cargo === 'ore' ? null : cargo };
   if (cargo === 'ore') {
     hold = { crates: load(state, a), tank: null };
@@ -126,24 +129,34 @@ function unload(colony: Colony, hold: Readonly<Record<Ore, number>>): Record<Ore
   return rest;
 }
 
-function dock(state: GameState, { to, load: hold }: Extract<Journey, { kind: 'freighter' }>, events: GameEvent[]): void {
-  const mine = state.belt.routes.find(({ id }) => id === hold.route), there = colonyAt(state, to);
-  if (there?.owner !== 'us') return;
-  if (hold.tank !== null) there.tanks[hold.tank] = Math.max(state.tick, there.tanks[hold.tank]) + TANK.days * DAY;
-  // One that has been sold in the meantime makes this its last trip.
-  if (mine === undefined) { unload(there, hold.crates); return; }
-  if (to === mine.from) { mine.since = state.tick; return; }
-  if (total(hold.crates) > 0 || hold.tank !== null) events.push({ type: 'delivered', route: mine.id });
-  mine.aboard = hold.crates;
+function dock(state: GameState, { from, to, load: hold }: Extract<Journey, { kind: 'freighter' }>, events: GameEvent[]): void {
+  const mine = state.belt.routes.find(({ id }) => id === hold.route), there = colonyAt(state, to), empty = total(hold.crates) === 0;
+  if (there?.owner !== 'us') {
+    // The rock has fallen in the meantime. What was meant for it goes back to where it came from.
+    if (mine === undefined || empty) return;
+    const home = from !== null && colonyAt(state, from)?.owner === 'us' ? from : 0;
+    sendOff(state, { kind: 'freighter', side: 'us', from: to, to: home, due: state.tick + ticksTo(state, to, home, FREIGHTER.speed), load: { ...hold, tank: null } }, events);
+    return;
+  }
+  if (hold.tank !== null) {
+    there.tanks[hold.tank] = Math.max(state.tick, there.tanks[hold.tank]) + TANK.days * DAY;
+    if (mine !== undefined) events.push({ type: 'delivered', route: mine.id });
+  }
+  if (mine === undefined) return;
+  if (to === mine.from && empty) mine.since = state.tick; else mine.aboard = hold.crates;
 }
-/** At the far end it waits for room, however long that takes, and never carries anything home again. */
+/** Where a freighter with crates aboard is lying: at the far end, or wherever it could still go when that has fallen. */
+const berth = (state: GameState, { from, to }: Route): Colony => [to, from].map((id) => colonyAt(state, id)).find((colony) => colony?.owner === 'us') ?? state.rocks[0];
+/** It waits for room, however long that takes, and never carries anything home again. */
 function empty(state: GameState, mine: Route, events: GameEvent[]): void {
-  const there = colonyAt(state, mine.to);
-  if (mine.aboard === null || there === undefined) return;
+  if (mine.aboard === null) return;
+  const there = berth(state, mine), before = total(mine.aboard);
   mine.aboard = unload(there, mine.aboard);
-  if (total(mine.aboard) > 0) return;
+  const left = total(mine.aboard);
+  if (left < before) events.push({ type: 'delivered', route: mine.id });
+  if (left > 0) return;
   mine.aboard = null;
-  sendOff(state, { kind: 'freighter', side: 'us', from: mine.to, to: mine.from, due: state.tick + ticksTo(state, mine.to, mine.from, FREIGHTER.speed), load: { route: mine.id, ...NOTHING } }, events);
+  if (!mine.sold) sendOff(state, { kind: 'freighter', side: 'us', from: mine.to, to: mine.from, due: state.tick + ticksTo(state, mine.to, mine.from, FREIGHTER.speed), load: { route: mine.id, ...NOTHING } }, events);
 }
 
 /** Hired raiders. Nobody knows who hires them, but they leave Odo's friends alone. */
@@ -159,7 +172,7 @@ function hunt(state: GameState, events: GameEvent[]): void {
     events.push({ type: 'robbed', route: id });
     return;
   }
-  const prey = belt.routes.find((mine) => !mine.held && tick >= mine.hunted);
+  const prey = belt.routes.find((mine) => !mine.held && !mine.sold && tick >= mine.hunted);
   if (prey === undefined) return;
   const rng = createRng(state.rng);
   prey.hunted = tick + REST + Math.floor(rng.next() * 8) * DAY;
@@ -171,9 +184,9 @@ function hunt(state: GameState, events: GameEvent[]): void {
 }
 
 export function runFreight(state: GameState, events: GameEvent[]): void {
-  if (state.belt.routes.length === 0 || homes(state).length < 2) return;
   for (const event of [...events]) if (event.type === 'arrived' && event.journey.kind === 'freighter') dock(state, event.journey, events);
   for (const mine of state.belt.routes) empty(state, mine, events);
   for (const mine of state.belt.routes) if (flightOf(state, mine) === undefined) setOut(state, mine, events);
+  state.belt.routes = state.belt.routes.filter((mine) => { const load = flightOf(state, mine)?.load; return !mine.sold || mine.aboard !== null || (load !== undefined && (load.tank !== null || total(load.crates) > 0)); });
   hunt(state, events);
 }

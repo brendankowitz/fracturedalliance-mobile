@@ -1,5 +1,5 @@
 /** The rock: picking a building and the ground for it, and looking after what stands there. */
-import type { ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
 import type { Point } from '@game/board';
 import { beltRock, homes } from '@game/belt';
 import { canBuild, costOf, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, oreUnder, supply } from '@game/colony';
@@ -129,22 +129,31 @@ function neighbour({ state, rock }: Session, step: 1 | -1): Colony | null {
   const ours = homes(state), n = ours.findIndex((home) => home.rock === rock);
   return ours.length < 2 || n < 0 ? null : ours[(n + step + ours.length) % ours.length] ?? null;
 }
-/** Buttons to our other rocks, with a mark on any that needs somebody. */
+const SWIPE = 70;
+/** The rock that a pull so far sideways turns to. */
+const turned = (session: Session, x: number): Colony | null => (Math.abs(x) > SWIPE ? neighbour(session, x < 0 ? 1 : -1) : null);
+/** Buttons to our other rocks, with a mark on any that needs somebody. They are in the upper corners, where a rock never reaches. */
 function Hop({ session }: { readonly session: Session }): ReactElement | null {
-  const before = neighbour(session, -1), after = neighbour(session, 1);
+  const before = neighbour(session, -1), after = neighbour(session, 1), start = useRef(0);
   if (before === null || after === null) return null;
   const to = (colony: Colony, back: boolean): ReactElement => {
     const trouble = inTrouble(session.state, colony), name = nameOf(session.state, colony.rock);
     return <button type="button" className={trouble ? 'trouble' : ''} aria-label={`Go to ${name}${trouble ? ', which needs help' : ''}`} onClick={() => { session.visit(colony.rock); }}>{back && '‹ '}{trouble && '! '}{name}{!back && ' ›'}</button>;
   };
   // With two rocks both ways lead to the same one, so one button will do.
-  return <div className="hop">{before !== after && to(before, true)}<h2>{nameOf(session.state, session.rock)}</h2>{to(after, false)}</div>;
+  return (
+    // A swipe that begins on a button is still a swipe, and not a press.
+    <div className="hop" onPointerDown={(event) => { start.current = event.clientX; }}
+      onPointerUp={(event) => { const next = turned(session, event.clientX - start.current); if (next !== null) session.visit(next.rock); }}
+      onClickCapture={(event) => { if (event.detail > 0 && Math.abs(event.clientX - start.current) > SWIPE) event.stopPropagation(); }}>
+      {before !== after && to(before, true)}<h2>{nameOf(session.state, session.rock)}</h2>{to(after, false)}
+    </div>
+  );
 }
 
-const SWIPE = 70;
 /** A quick pull sideways turns to the next rock. Anything shorter was meant as a tap. */
 function swipe(session: Session, board: Board, { from, to, phase }: Drag): CueName | null {
-  const x = to.x - from.x, next = Math.abs(x) > SWIPE && Math.abs(x) > Math.abs(to.y - from.y) * 1.5 ? neighbour(session, x < 0 ? 1 : -1) : null;
+  const x = to.x - from.x, next = Math.abs(x) > Math.abs(to.y - from.y) * 1.5 ? turned(session, x) : null;
   if (phase !== 'drop') return null;
   if (next === null) return tapRock(session, board, to);
   session.visit(next.rock);
@@ -173,6 +182,6 @@ function RockPanel({ session }: { readonly session: Session }): ReactElement {
 }
 
 /** Every state of this panel is as tall as the others, so that the rock never jumps. */
-const RockSlot = ({ session }: { readonly session: Session }): ReactElement => <div className="slot"><Hop session={session} /><RockPanel session={session} /></div>;
+const RockSlot = ({ session }: { readonly session: Session }): ReactElement => <div className="slot"><RockPanel session={session} /></div>;
 
-export const rockView: View<'board'> = { id: 'rock', button: { name: 'Rock', icon: 'rock' }, scene: 'board', Panel: RockSlot, tap: tapRock, drag: swipe };
+export const rockView: View<'board'> = { id: 'rock', button: { name: 'Rock', icon: 'rock' }, scene: 'board', Panel: RockSlot, Over: Hop, tap: tapRock, drag: swipe };
