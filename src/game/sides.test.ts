@@ -6,7 +6,7 @@ import { newWarship } from './hulls';
 import { BUILD_TICKS, DAY } from './content';
 import { stuck } from './fleet';
 import { newGame } from './newGame';
-import { runLacks } from './ram';
+import { ramCosts, runLacks } from './ram';
 import { atPeace, homeOf, raidsBy } from './relations';
 import { strike } from './raid';
 import { garrison } from './rival';
@@ -25,6 +25,11 @@ const war = (ally: Party | 'nobody' | null, loan: Loan = 'ships', seed = 3): Gam
 const pass = (state: GameState, days: number, each: (state: GameState) => void = () => undefined): void => { for (let n = 0; n < days * DAY && state.result === null; n += 1) { step(state); each(state); } };
 
 describe('The rock of whoever we stand with', () => {
+  it('costs no trust with them when we ram the other for them, while Vex still minds', () => {
+    const state = war('grund'), rock = homeOf(state, 'hollum')?.rock ?? -1;
+    Object.assign(state.relations.trust, { kryll: 3, hollum: 2, grund: 4 });
+    expect(ramCosts(state, rock).lost).toEqual({ kryll: 1, hollum: 2, grund: 0 });
+  });
   it.each([['grund', true], ['hollum', false]] as const)('turns a fleet round that set out for the Elder before we stood with %s: %s', (ally, turned) => {
     const state = war(null), home = homeOf(state, 'grund');
     if (home === undefined) throw new Error('Nobody home');
