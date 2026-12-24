@@ -3,7 +3,7 @@ import type { Texture } from 'pixi.js';
 import { DAY, HAULER } from '@game/content';
 import { newGame } from '@game/newGame';
 import { apply } from '@game/step';
-import type { Colony, GameState } from '@game/state';
+import { newBuilding, type Colony, type GameState } from '@game/state';
 import { neededFor } from './needed';
 
 /** The sheets that the graphics chip is to have by now. */
@@ -44,4 +44,12 @@ it('keeps the big ones off the graphics chip until they are due', () => {
   expect(soon(hunted)).not.toContain('contempt');
   if (hunted.fleet.contempt !== null) hunted.fleet.contempt.next = null;
   expect(soon(hunted)).toContain('contempt');
+});
+it('fetches the turrets that can be built, but gives the graphics chip only those that stand somewhere', () => {
+  const state = newGame('5b', 4);
+  for (const { buildings } of state.rocks) buildings.splice(0, buildings.length, ...buildings.filter(({ kind }) => kind !== 'popgun' && kind !== 'turret' && kind !== 'catcher'));
+  expect(asked(state)).toEqual(expect.arrayContaining(['popgun']));
+  expect(soon(state)).not.toContain('popgun');
+  state.rocks[0].buildings.push(newBuilding(900, 'popgun', 30));
+  expect(soon(state)).toContain('popgun');
 });

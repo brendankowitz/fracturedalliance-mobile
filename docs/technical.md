@@ -199,9 +199,9 @@ It measures the processor only. A browser without a screen draws in software, so
 
 The raid and the three scenes of the war were measured later than the rest, and their times are the best of a few runs on a busy machine.
 
-The sheets for a fight are fetched long before one, but the hauler, the gunship and the warheads are only given to the graphics chip when they are due (`src/render/needed.ts`). For up to a minute after a barrage has landed, both rocks and the hauler are held at once, which is the 53 MB.
+The sheets for a fight are fetched long before one, but the hauler, the gunship, the warheads and turrets that nobody has built yet are only given to the graphics chip when they are due (`src/render/needed.ts`). For up to a minute after a barrage has landed, both rocks and the hauler are held at once, which is the 53 MB.
 
-Ten minutes of play add up to 2 MB of JavaScript. Pixi takes a texture off the graphics chip when nothing has shown it for a minute, so the rock's are still there just after the map opens. The largest are the hauler (9.5 MB), a sky (5.3), the rock (4.1) and the raiders (3.9). Smoothing the edges of lines costs roughly another 30 MB on top, by reckoning and not by measuring. Without it the beacons and the dotted ways have visible steps.
+Ten minutes of play add up to 2 MB of JavaScript. Pixi takes a texture off the graphics chip when nothing has shown it for a minute, so the rock's are still there just after the map opens. The largest are a kind of turret (10.8 MB each), the hauler (9.5), a sky (5.3), the rock (4.1) and the raiders (3.9). Smoothing the edges of lines costs roughly another 30 MB on top, by reckoning and not by measuring. Without it the beacons and the dotted ways have visible steps.
 
 ### Publishing
 

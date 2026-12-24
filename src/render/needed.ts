@@ -1,6 +1,6 @@
 import type { Texture } from 'pixi.js';
 import { LAUNCH, WARHEADS } from '@game/barrage';
-import { DAY } from '@game/content';
+import { DAY, type Kind } from '@game/content';
 import { isWar } from '@game/raid';
 import { contractOf, type GameState } from '@game/state';
 import { hauler } from '@game/trade';
@@ -31,11 +31,12 @@ export function neededFor(state: GameState, art: Pick<Art, 'turning' | 'strip'>)
   for (const { hull } of fleet.ships) sheets.add(hull);
   for (const { owner } of belt.map) if (owner === 'hollum') sheets.add('odo'); else if (owner === 'grund') sheets.add('grund');
   if (fleet.contempt !== null) sheets.add('contempt');
-  // What stands on any rock, and what could soon stand on ours.
-  for (const kind of [...rocks.flatMap(({ buildings }) => buildings.map((b) => b.kind)), ...contractOf(state).buildings.filter((able) => hasPlans(state, able))]) { const gun = gunOf(kind); if (gun !== undefined) sheets.add(gun.head); }
+  // What stands on any rock, and what could soon stand on ours. The second is only fetched: a turret's sheet is among the biggest.
+  const standing = new Set<Kind>(rocks.flatMap(({ buildings }) => buildings.map((b) => b.kind))), idle = new Set<Turning>();
+  for (const kind of new Set([...standing, ...contractOf(state).buildings.filter((able) => hasPlans(state, able))])) { const head = gunOf(kind)?.head; if (head !== undefined) { sheets.add(head); if (!standing.has(kind)) idle.add(head); } }
   const silos = barrage.annex !== null || rocks.some(({ buildings }) => buildings.some(({ kind }) => kind === 'silo'));
   if (silos) for (const warhead of WARHEADS) sheets.add(warhead);
-  const soon = soonIn(state), waits = (name: Turning): boolean => name === 'docking' || name === 'contempt' || (name !== 'blast' && WARHEADS.some((warhead) => warhead === name));
+  const soon = soonIn(state), waits = (name: Turning): boolean => idle.has(name) || name === 'docking' || name === 'contempt' || (name !== 'blast' && WARHEADS.some((warhead) => warhead === name));
   // Ships fire blasts at each other too, in any battle.
   return [
     ...[...sheets].map((name) => ({ frames: art.turning(name), soon: !waits(name) || soon.has(name) })),
