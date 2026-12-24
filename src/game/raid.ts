@@ -57,12 +57,14 @@ export interface TurretStats {
   /** Ticks between two rounds, and half as many on red alert. */
   readonly every: number;
   readonly damage: number;
+  /** The same for a missile, which is over the rock for two seconds and no more. */
+  readonly missiles: number;
   /** What the gunship feels of a round, as a share, by act. Its belly is all plate, and for the last act far thicker, so it takes ships to finish it. */
   readonly belly: readonly number[];
 }
 /** Everything that shoots from the ground, and all its numbers. It reaches the whole sky, so what tells one kind from another is never distance. */
 export const TURRETS: Partial<Readonly<Record<Kind, TurretStats>>> = {
-  turret: { turn: 4 * PER_TICK, aim: 0.12, every: 22, damage: 1, belly: [0.3, 0.3, 0.01] },
+  turret: { turn: 4 * PER_TICK, aim: 0.12, every: 22, damage: 1, missiles: 3, belly: [0.3, 0.3, 0.01] },
 };
 /** Points of the picture that a turret's round covers in a tick, and the ticks it takes at the least. */
 const ROUND = { speed: 45, least: 4 } as const;
@@ -293,7 +295,7 @@ function runTurret(state: GameState, colony: Colony, turret: Building, stats: Tu
   turret.cool = stats.every;
   turret.hits = 1 - turret.hits;
   const from = muzzle(turret, turret.hits === 1), life = Math.max(ROUND.least, Math.round(distance(from, inPicture(target, target.high)) / ROUND.speed));
-  const damage = stats.damage * (colony.ships.some((s) => s.id === target.id && s.hull === 'contempt') ? stats.belly[state.fleet.contempt?.act ?? 0] ?? 1 : 1);
+  const damage = 'warhead' in target ? stats.missiles : stats.damage * (colony.ships.some((s) => s.id === target.id && s.hull === 'contempt') ? stats.belly[state.fleet.contempt?.act ?? 0] ?? 1 : 1);
   colony.shots.push({ side: colony.owner, kind: 'turret', sky: true, damage, from, to: soon(colony, target.id, life) ?? inPicture(target, target.high), target: target.id, life, age: 0 });
   events.push({ type: 'fired', rock: colony.rock, side: colony.owner, at: from, building: turret.id });
 }

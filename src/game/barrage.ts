@@ -14,13 +14,14 @@ import { chance } from './war';
 
 export const WARHEADS = ['blast', 'scatter', 'burner', 'breaker', 'decoy'] as const;
 export type Warhead = (typeof WARHEADS)[number];
+/** `hp`: one hit of a turret takes 3, so a scatter needs two, and a decoy keeps their turrets busy for four. */
 export interface WarheadDef { readonly name: string; readonly cost: number; readonly hp: number; readonly does: string }
 export const WARHEAD: Readonly<Record<Warhead, WarheadDef>> = {
   blast: { name: 'Blast', cost: 60, hp: 3, does: 'Flattens one building.' },
-  scatter: { name: 'Scatter', cost: 50, hp: 3, does: 'Damages up to three, side by side.' },
+  scatter: { name: 'Scatter', cost: 50, hp: 4, does: 'Damages up to three, side by side.' },
   burner: { name: 'Burner', cost: 45, hp: 3, does: 'Starts a fire that spreads.' },
   breaker: { name: 'Breaker', cost: 120, hp: 3, does: 'A blast that ignores shields.' },
-  decoy: { name: 'Decoy', cost: 20, hp: 8, does: 'Draws their turrets. No damage.' },
+  decoy: { name: 'Decoy', cost: 20, hp: 10, does: 'Draws their turrets. No damage.' },
 };
 type Stock = Record<Warhead, number>;
 const none = (): Stock => ({ blast: 0, scatter: 0, burner: 0, breaker: 0, decoy: 0 });

@@ -41,7 +41,7 @@ const STAYS = 40 * TICKS_PER_SECOND;
  * For the last act it has welded plates over them. Missiles burst on those, and so do the shots of a ship that was
  * built without a gun part. Twin guns go straight through.
  */
-const SHUT = 0.25, OPEN = { gun: [3.4, 3.4, 4.6], rocket: [1.7, 1.7, 0.4] } as const;
+const SHUT = 0.25, OPEN = { gun: [3.4, 3.4, 4.6], rocket: [1.7, 1.7, 0.35] } as const;
 export const armourOf = (state: GameState, ship: Ship, by: keyof typeof OPEN): number => (ship.vent > 0 ? OPEN[by][state.fleet.contempt?.act ?? 0] ?? 1 : SHUT);
 /** What is left of a shot from a ship without a gun part. */
 export const scratch = (state: GameState, foe: Ship): number => (foe.hull === 'contempt' && state.fleet.contempt?.act === 2 ? 0.1 : 1);
