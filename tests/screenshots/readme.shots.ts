@@ -278,3 +278,22 @@ test('aiming and barrage', async ({ page }) => {
   await page.waitForTimeout(4200);
   await snap(page, 'barrage');
 });
+
+test('money', async ({ page }) => {
+  const profile = talking('4', 40);
+  if (profile.run !== null) Object.assign(profile.run.rocks[0].stores, { greyline: 6, ember: 9 });
+  await carryOn(page, profile, false);
+  await page.getByRole('button', { name: /^Credits/ }).tap();
+  await expect(page.locator('.sheet.money')).toBeVisible();
+  await page.waitForTimeout(700);
+  await snap(page, 'money');
+});
+
+test('plans', async ({ page }) => {
+  const profile = talking('4', 14);
+  if (profile.run !== null) { profile.run.credits = 620; profile.run.plans.owned = []; profile.run.plans.coming = []; }
+  await carryOn(page, profile, false);
+  await page.getByRole('button', { name: /^Twin turret/ }).tap();
+  await page.waitForTimeout(700);
+  await snap(page, 'plans');
+});

@@ -48,6 +48,11 @@ smells of coffee.
 **Going badly?** Start the same contract again on the same rock. It costs no licence.
 
 <div align="center">
+<img src="docs/screenshots/money.jpg" width="24%" alt="The credits sheet: rent, wages and what the next hauler will bring" />
+<img src="docs/screenshots/plans.jpg" width="24%" alt="The twin turret's plans: order them for the next hauler, or take Odo's copy now" />
+</div>
+
+<div align="center">
 <img src="docs/screenshots/flight.jpg" width="24%" alt="The opening: steering the asteroid through beacons with three engines burning underneath" />
 <img src="docs/screenshots/call.jpg" width="24%" alt="A call from Magistrate Vex, a red crab in a collar, who says your existence was not applied for" />
 <img src="docs/screenshots/alert.jpg" width="24%" alt="Red alert: the edges glow red, turrets fire twice as fast and the mines have stopped" />
