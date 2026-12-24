@@ -55,11 +55,11 @@ tools/models/fx.py          fire, smoke, exhaust, sky and console metal
 tools/models/pack.py        trims, adds bloom to lamps, writes the small files
 ```
 
-`turn.py` renders everything that aims or flies at 24 headings with the light held still. Turrets get 72, because they turn slowly on the spot, where bigger steps show. Turning a finished picture would turn its shadows too.
+`turn.py` renders everything that aims or flies at 24 headings with the light held still. Turrets get 72, because they turn slowly on the spot, where bigger steps show. The hauler has a second sheet for coming in and leaving, with a picture for every 2.5 degrees of that curve. Turning a finished picture would turn its shadows too.
 
 `bake-all.sh` renders them with Blender's Cycles engine to transparent sprites. The game loads only the images, so **neither the app nor its players need Blender**. Changing a model means editing a few lines and baking again.
 
-All the art is about 6.6 MB, and the limit is 7. A screen loads only what it shows. `pack.py` refuses a sheet or an icon whose glow or shadow is cut off by its edge.
+All the art is about 6.9 MB, and the limit is 7. A screen loads only what it shows. `pack.py` refuses a sheet or an icon whose glow or shadow is cut off by its edge.
 
 On the phone a frame is one rock image, about 30 building sprites and some effects. That should be light work, but it has **not yet been measured on a device**.
 
