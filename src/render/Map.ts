@@ -21,6 +21,8 @@ export interface MapLook {
   readonly rock: number | null;
   /** The rock of ours that a line was pulled from to get there, if one was. */
   readonly from: number | null;
+  /** The player has said that it is the fleet that goes. */
+  readonly fleet?: boolean;
   readonly pull: {
     readonly from: number;
     /** The rock the line has caught, or null while it hangs from the finger. */

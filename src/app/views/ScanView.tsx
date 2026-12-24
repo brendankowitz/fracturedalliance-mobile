@@ -32,18 +32,19 @@ function waits(state: GameState, to: number): string {
   return `${contempt !== null && contempt.lair === to && contempt.hp > 0 ? 'The gunship sleeps here, behind' : 'It has'} ${turrets === 0 ? 'no turrets' : turrets === 1 ? '1 turret' : `${turrets} turrets`}.`;
 }
 
-/** All that could go there, what is most use first. A pulled line sends the first, and the card shows them all. */
-function offersOf(state: GameState, from: number, to: number): Offer[] {
+/** All that could go there, what is most use first. A pulled line sends the first, and the card shows them all. Between two rocks of ours that is a freighter, unless the player has come here to send the `fleet`. */
+function offersOf(state: GameState, from: number, to: number, fleet = false): Offer[] {
   const rock = beltRock(state, to), name = nameOf(state, to);
   if (rock === undefined) return [];
   if (rock.owner !== null && rock.owner !== 'us') return hasDock(state) ? [{ says: `Attack ${name}`, trip: fleetTrip(state, from, to), send: { type: 'sendFleet', from, to } }] : [];
+  if (rock.owner === 'us' && fleet) return [{ says: `The fleet to ${name}`, trip: fleetTrip(state, from, to), send: { type: 'sendFleet', from, to } }];
   if (rock.owner === 'us') return [{ says: `A freighter to ${name}`, trip: { ...freightTrip(state, from, to, 'ore'), trouble: null }, send: null }];
   const scout: Offer = { says: rock.seen ? `Late Fee to ${name}` : 'Late Fee into the dark', trip: scoutTrip(state, from, to), send: { type: 'scout', rock: from, to } }, offers: Offer[] = [];
   if (rock.seen && !isWreck(rock)) { const trip = settleTrip(state, from, to); offers.push({ says: `${trip.people} settlers to ${name}`, trip, send: { type: 'settle', rock: from, to } }); }
   if (!rock.seen || rock.find || rock.salvage > 0 || minesBetween(state, from, to).length > 0) offers.push(scout);
   return offers.sort((a, b) => Number(a.trip.trouble !== null) - Number(b.trip.trouble !== null));
 }
-const offerOf = (state: GameState, from: number, to: number): Offer | null => offersOf(state, from, to)[0] ?? null;
+const offerOf = (state: GameState, from: number, to: number, fleet = false): Offer | null => offersOf(state, from, to, fleet)[0] ?? null;
 
 /** The rock of ours to send from, when the player has not said: the nearest that can, or else the nearest. */
 function bestFrom(state: GameState, to: number): number {
@@ -51,7 +52,9 @@ function bestFrom(state: GameState, to: number): number {
   return able[0]?.rock ?? 0;
 }
 
-const hold = (session: Session, rock: number | null, from: number | null = null): void => { session.looks.map = { rock, from, pull: null }; session.changed(); };
+const hold = (session: Session, rock: number | null, from: number | null = null): void => { session.looks.map = { ...session.looks.map, rock, from, pull: null }; session.changed(); };
+/** The same, and lines between our rocks are for freighters again. */
+const notFleet = (session: Session, rock: number | null, from: number | null = null): void => { session.looks.map = { rock, from, pull: null }; session.changed(); };
 
 function pull(session: Session, map: BeltMap, { held: from, to: finger, phase }: Drag): CueName | null {
   const { state } = session, ours = from !== null && colonyAt(state, from)?.owner === 'us';
@@ -62,12 +65,12 @@ function pull(session: Session, map: BeltMap, { held: from, to: finger, phase }:
     return null;
   }
   // Whatever the line last said is what goes, even if the map has moved since.
-  const near = phase === 'drop' ? session.looks.map.pull?.to ?? null : map.rockAt(finger, 60), to = near === from ? null : near, offer = to === null ? null : offerOf(state, from, to);
+  const near = phase === 'drop' ? session.looks.map.pull?.to ?? null : map.rockAt(finger, 60), to = near === from ? null : near, offer = to === null ? null : offerOf(state, from, to, session.looks.map.fleet);
   if (phase === 'move') {
     const more = offer === null ? (to === null ? 'Pull it to a rock' : LIVES[beltRock(state, to)?.owner ?? 'us']) : offer.trip.trouble ?? `${away(offer.trip.days)}${offer.send?.type === 'sendFleet' ? '' : `, ${price(offer.trip.credits)}`}${offer.trip.risk === null ? '' : state.belt.shape === 'orbit' ? ', maybe mines' : ', mines'}`;
     // While it is pulled, no card covers the map.
     const before = session.looks.map.pull, now = { from, to, finger, says: offer?.says ?? (to === null ? nameOf(state, from) : nameOf(state, to)), more: to !== null && offer === null && beltRock(state, to)?.owner === null ? 'Nothing left to do there' : more, able: offer !== null && offer.trip.trouble === null };
-    session.looks.map = { rock: null, from: null, pull: now };
+    session.looks.map = { ...session.looks.map, rock: null, from: null, pull: now };
     // The picture follows the finger by itself. The rest is only told when the line says something else.
     if (before === null || before.from !== now.from || before.to !== now.to || before.says !== now.says || before.more !== now.more || before.able !== now.able) session.changed();
     return null;
@@ -178,6 +181,22 @@ function Between({ session, from, to, back }: { readonly session: Session; reado
   );
 }
 
+/** Sending the fleet to stay at another rock of ours. It costs nothing and it can come back, so one tap will do. */
+function Guard({ session, from, to }: { readonly session: Session; readonly from: number; readonly to: number }): ReactElement {
+  const { state } = session, trip = fleetTrip(state, from, to), many = sailors(state, from).length;
+  return (
+    <Card look="icon-fighter" title={`${nameOf(state, from)} to ${nameOf(state, to)}`} actions={
+      <>
+        <Close session={session} />
+        <button type="button" className="go dim" data-testid="freight" onClick={() => { notFleet(session, to, from); }}>Freight</button>
+        <button type="button" className="go wide" data-testid="guard" disabled={trip.trouble !== null} onClick={() => { session.send({ type: 'sendFleet', from, to }); notFleet(session, null); }}>Send the fleet<small>{many} {many === 1 ? 'goes' : 'go'}, {away(trip.days)}</small></button>
+      </>
+    }>
+      {trip.trouble === null ? <p>They stay there and guard it, until you send them on.</p> : <p className="red">{trip.trouble}.</p>}
+    </Card>
+  );
+}
+
 function doing(state: GameState, route: Route): string {
   const flight = flightOf(state, route);
   if (route.sold) return flight === undefined ? `Sold. ${waitsFor(state, route) ?? ''}.` : 'Sold. It delivers what it has aboard, and is gone.';
@@ -215,6 +234,7 @@ function Freighters({ session, routes, back, more }: { readonly session: Session
 function Ours({ session, rock }: { readonly session: Session; readonly rock: number }): ReactElement {
   const { state } = session, { from } = session.looks.map, [page, setPage] = useState<'rock' | 'freight' | 'where'>('rock'), colony = colonyAt(state, rock), spot = beltRock(state, rock), others = homes(state).filter((home) => home.rock !== rock), routes = state.belt.routes.filter((route) => route.from === rock || route.to === rock), [next, ...rest] = others;
   if (colony === undefined || spot === undefined) return <div />;
+  if (from !== null && session.looks.map.fleet === true) return <Guard session={session} from={from} to={rock} />;
   if (from !== null) return <Between session={session} from={from} to={rock} back={() => { hold(session, from); }} />;
   const back = (): void => { setPage('rock'); }, more = (): void => { if (rest.length > 0) setPage('where'); else if (next !== undefined) hold(session, next.rock, rock); };
   if (page === 'freight' && routes.length > 0) return <Freighters session={session} routes={routes} back={back} more={more} />;
@@ -275,10 +295,11 @@ function ScanPanel({ session }: { readonly session: Session }): ReactElement | n
 }
 
 /** The next thing to do on the map, while there is one. */
-function hint(state: GameState): string | null {
+function hint({ state, looks }: Session): string | null {
   const hit = homes(state).find(underAttack);
   if (hit !== undefined) return `Raiders at ${nameOf(state, hit.rock)}! Tap it, and go there.`;
-  if (hasDock(state) && sailors(state, 0).length > 0) return 'Pull a line from Anvil to send the fleet, or Late Fee into the dark.';
+  if (looks.map.fleet === true) return 'Pull a line to where the fleet should go.';
+  if (hasDock(state) && sailors(state, 0).length > 0) return 'Pull a line from Anvil to a rival to attack, or into the dark to scout.';
   const { goal } = contractOf(state), { map, journeys } = state.belt, wanted = goal.kind === 'shipOre' ? map.filter(({ rich }) => rich.includes(goal.ore)) : [];
   if (state.belt.ambush !== null || homes(state).length > 1) return null;
   const free = wanted.find(({ seen, owner }) => seen && owner === null), dark = map.some(({ seen }) => !seen);
@@ -288,4 +309,4 @@ function hint(state: GameState): string | null {
   return dark ? 'Pull a line from Anvil into the dark. Late Fee will go and look.' : null;
 }
 
-export const scanView: View<'map'> = { id: 'scan', button: { name: 'Scan', icon: 'scan' }, scene: 'map', Panel: ScanPanel, tap, grab: (map, at) => map.rockAt(at), drag: pull, hint: ({ state }) => hint(state) };
+export const scanView: View<'map'> = { id: 'scan', button: { name: 'Scan', icon: 'scan' }, scene: 'map', Panel: ScanPanel, tap, grab: (map, at) => map.rockAt(at), drag: pull, hint };

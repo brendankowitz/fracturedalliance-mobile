@@ -1,6 +1,7 @@
 /** The space dock: a hull on the drawing board, and parts that are dragged onto it. */
 import { useRef, useState, type CSSProperties, type PointerEvent, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
+import { homes } from '@game/belt';
 import { FLAGSHIP, fitCost, isFlagship, isReady, MEDALS_FOR, mendCost, MOST_SHIPS, sailors, shipCost, type Craft } from '@game/fleet';
 import { CRAFT_HULLS, CRAFTS, fitted, GUN_ADDS, hullOf, OVERDRIVE, PART_NAMES, PARTS, SHIELD_PART, WAR, type CraftHull, type Part } from '@game/hulls';
 import type { GameState } from '@game/state';
@@ -80,6 +81,8 @@ export function Dock({ session }: { readonly session: Session }): ReactElement {
   const [plan, setPlan] = useState<Plan>(() => (first === undefined ? FRESH : planFor(first)));
   const [drag, setDrag] = useState<{ readonly part: Part; readonly x: number; readonly y: number; readonly over: boolean } | null>(null);
   const { asked, ask, forget } = useSure<'build' | 'fit' | 'mend' | 'refit'>(), stage = useRef<HTMLDivElement>(null), down = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  // Wherever there is somebody to send.
+  const port = homes(state).find(({ rock }) => sailors(state, rock).length > 0)?.rock ?? 0;
   const busy = session.call !== null || session.menu;
   const craft = ships.find(({ id }) => id === plan.craft), room = CRAFTS[plan.hull].mounts, spacer = document.querySelector('.play > .spacer');
   // A ship can be lost while it is on the drawing board.
@@ -115,7 +118,7 @@ export function Dock({ session }: { readonly session: Session }): ReactElement {
         : craft.whole < 1 && home ? spend('mend', 'Repair', mend, () => { session.send({ type: 'mendShip', ship: craft.id }); }, craft.flown)
           : refit !== undefined ? spend('refit', `Refit as ${CRAFTS[refit].name.toLowerCase()}`, 0, () => { session.send({ type: 'refitFlagship', hull: refit }); setPlan({ ...now, hull: refit }); })
             : <button type="button" className="go dim" disabled={!home} aria-pressed={craft.stays} onClick={() => { session.send({ type: 'stay', ship: craft.id }); }}>{craft.stays ? 'On guard' : 'Goes out'}<small>{craft.stays ? 'Tap to let it go' : 'Tap to keep it home'}</small></button>}
-      <button type="button" className="go hot" disabled={sailors(state, 0).length === 0} onClick={() => { session.open('scan'); session.say('Pull a line from Anvil to any rock.'); session.changed(); }}>Send fleet<small>{sailors(state, 0).length} ready</small></button>
+      <button type="button" className="go hot" disabled={sailors(state, port).length === 0} onClick={() => { session.openForFleet(); session.say(`Pull a line from ${nameOf(state, port)} to where the fleet should go.`); session.changed(); }}>Send fleet<small>{sailors(state, port).length} ready</small></button>
     </>
   );
 

@@ -115,6 +115,8 @@ export class Session {
     if (view === 'trade') this.rock = 0;
     this.#putDown();
   }
+  /** Opens the map, where the next line between two rocks of ours is for the fleet. */
+  openForFleet(): void { this.open('scan'); this.looks.map = { ...this.looks.map, fleet: true }; }
   /** Goes to look at a rock that somebody lives on. */
   visit(rock: number): void { this.rock = rock; this.view = 'rock'; this.#putDown(); }
   /** Puts another rock on the screen, under the panel that is up. */

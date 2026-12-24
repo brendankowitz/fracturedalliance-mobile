@@ -6,6 +6,7 @@ import { newColony, type GameState } from '@game/state';
 import type { BeltMap } from '@render/Map';
 import { CONTRACT_STORY } from '../../story/contracts';
 import { Session } from '../Session';
+import { Dock } from './Dock';
 import { scanView } from './ScanView';
 
 const HEARD = ['3a-hello', '3a-scout', '3a-found', '3a-settled'];
@@ -141,6 +142,27 @@ describe('the fleet, on the map', () => {
     live(plain, id);
     panel(other, id, 0);
     expect(screen.getAllByTestId('send-fleet')).toHaveLength(1);
+  });
+  it('is what a line sends to another rock of ours, once Send fleet has been tapped', () => {
+    const { state, session } = war(), free = rockOf(state, ({ owner, look }) => owner === null && look !== 'map-wreck');
+    live(state, free.id);
+    document.body.innerHTML = '<div class="play"><div class="spacer"></div></div>';
+    const dock = render(<Dock session={session} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Send fleet/ }));
+    dock.unmount();
+    expect(session.view).toBe('scan');
+    const line = (phase: 'move' | 'drop'): void => { scanView.drag?.(session, { rockAt: () => free.id } as unknown as BeltMap, { from: { x: 0, y: 0 }, to: { x: 9, y: 9 }, held: 0, phase }); };
+    line('move');
+    expect(session.looks.map.pull).toMatchObject({ says: `The fleet to ${free.name}`, able: true });
+    expect(session.looks.map.pull?.more).toMatch(/^\d+ days?$/);
+    line('drop');
+    expect(sent(state)).toEqual([]);
+    render(<scanView.Panel session={session} />);
+    fireEvent.click(screen.getByTestId('guard'));
+    expect(sent(state)).toEqual([[0, free.id]]);
+    // That was it: the next line is a freighter again.
+    line('move');
+    expect(session.looks.map.pull?.says).toBe(`A freighter to ${free.name}`);
   });
   it('is told on the line itself why it cannot go', () => {
     const { state, session, theirs } = war();
