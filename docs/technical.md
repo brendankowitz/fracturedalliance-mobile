@@ -146,7 +146,7 @@ The open belt is played by people with different habits, on 36 belts each. Round
 - **Each release has its own cache**, and a page only gets files of one release. `index.html` comes from the cache too. One fetched from the net could belong to a later release, and an older game would then find a newer save the next time there is no net.
 - **A new release** is looked for at every start, and each hour in a game that stays open. Only what has changed is fetched. It takes over when the game has been closed everywhere, or when the player taps "A new version is ready" on the title. It never reloads a game being played.
 - **The page knows its release** from a tag that the build writes, and a waiting worker is asked for its own. So nothing is announced when they are the same, as after a release was taken back.
-- **While it takes over**, the screen is covered. If the old worker is still busy after ten seconds, the player goes on and the page is not reloaded. Once the new release is at work, the title offers it again.
+- **While it takes over**, the screen is covered. If the browser has not let go of the old worker after ten seconds, the new release is fetched from the net, as "Try again" does.
 - **Old caches go** at the next start, unless another window is open or another release is waiting or arriving. A file that the phone has lost is fetched again then.
 - **A net that goes away** leaves what has arrived, and the next visit fetches the rest. A full phone keeps nothing. Without a worker, as in some private windows, the game loads as any page does. If the phone's storage has not answered after three seconds, the net is asked as well.
 

@@ -36,7 +36,7 @@ export function App({ game }: { readonly game: Game }): ReactElement {
         <div className="over solid" role="alert"><div className="metal sheet">
           <div className="led center"><h2 className="red">The game could not start</h2><p>Check your connection and try again. It also needs a browser with 3D graphics turned on.</p></div>
           {/* What fails twice may be the release that is kept. */}
-          <button type="button" className="go whole" onClick={() => { if (failed) startAfresh(); else { setFailed(true); void game.start(); } }}>Try again</button>
+          <button type="button" className="go whole" onClick={() => { if (failed) startAfresh(true); else { setFailed(true); void game.start(); } }}>Try again</button>
         </div></div>
       )}
       {screen === 'title' && <Title game={game} />}

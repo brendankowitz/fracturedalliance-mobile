@@ -41,10 +41,10 @@
         }).then(leave, leave);
       }
       // Every "Try again" that starts the page anew, also those inside the game. A plain reload would bring back the same kept release.
-      // It leaves word of which release it fetched. If that one breaks as well, the game offers to clear the save.
-      function again() {
+      // After something `broke`, it leaves word of which release it fetched. If that one breaks as well, the game offers to clear the save.
+      function again(broke) {
         drop(function (newest) {
-          try { if (newest !== null) sessionStorage.setItem('fractured-alliance.afresh', newest); } catch (error) { /* Then it is not remembered. */ }
+          try { if (broke && newest !== null) sessionStorage.setItem('fractured-alliance.afresh', newest); } catch (error) { /* Then it is not remembered. */ }
           location.reload();
         });
       }
@@ -59,7 +59,7 @@
       <div style="position: fixed; inset: 0 0 auto; height: var(--screen, 100%); box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; justify-content: center; gap: 12px; font-family: system-ui, sans-serif; background: #05060d; color: #f4ead2">
         <h2 style="margin: 0; font-size: 28px">Could not load.</h2>
         <p style="margin: 0">Try again, and the game picks up from your last save.</p>
-        <button type="button" onclick="this.disabled = true; this.textContent = 'One moment'; again()" style="height: 54px; border: 0; border-radius: 10px; font: 700 17px system-ui, sans-serif; background: #e79a36; color: #1d0f04">Try again</button>
+        <button type="button" onclick="this.disabled = true; this.textContent = 'One moment'; again(true)" style="height: 54px; border: 0; border-radius: 10px; font: 700 17px system-ui, sans-serif; background: #e79a36; color: #1d0f04">Try again</button>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

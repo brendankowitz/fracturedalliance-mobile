@@ -84,31 +84,27 @@ describe('a new version', () => {
     registration.arrive('one');
     await vi.waitFor(() => { expect(offline.ready).toBe(false); });
   });
-  it('covers the screen while it takes over, and never starts the page afresh once the player has gone on', async () => {
-    const reload = vi.fn();
+  it('covers the screen while it takes over, and comes from the net when the old one does not let go', async () => {
+    const reload = vi.fn(), again = vi.fn();
     vi.stubGlobal('location', { reload });
+    vi.stubGlobal('again', again);
     const offline = new Offline();
     registration.arrive();
     await offline.start();
     registration.arrive();
     await vi.waitFor(() => { expect(offline.ready).toBe(true); });
+    navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
+    expect(reload).not.toHaveBeenCalled();
     vi.useFakeTimers();
     offline.takeOver();
     expect(offline.leaving).toBe(true);
     navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
     expect(reload).toHaveBeenCalledOnce();
+    expect(again).not.toHaveBeenCalled();
     vi.advanceTimersByTime(10_000);
-    expect(offline.leaving).toBe(false);
-    // It took over late. Then there is still a tap to start it.
-    vi.useRealTimers();
-    registration.active = registration.waiting;
-    registration.waiting = null;
-    navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
-    await new Promise((later) => { setTimeout(later, 100); });
-    expect(offline.ready).toBe(true);
-    expect(reload).toHaveBeenCalledOnce();
-    offline.takeOver();
-    expect(reload).toHaveBeenCalledTimes(2);
+    // Nothing broke, so nothing is to be blamed on the save later.
+    expect(again).toHaveBeenCalledExactlyOnceWith(false);
+    expect(offline.leaving).toBe(true);
   });
   it('is told of when it was already waiting', async () => {
     registration.arrive();

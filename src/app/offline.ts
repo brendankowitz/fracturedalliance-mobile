@@ -1,8 +1,8 @@
 /** The page's side of the service worker: asks for it once the title is up, and says when a new version waits. */
-import { ownVersion } from './afresh';
+import { ownVersion, startAfresh } from './afresh';
 
 const HOUR_MS = 3_600_000;
-/** How long the player looks at a covered screen, at most, while a new release takes over. */
+/** How long a new release may take to take over, before it is fetched from the net instead. */
 const TAKES_MS = 10_000;
 /** How long a waiting worker has to say which release it is. */
 const SAYS_MS = 3000;
@@ -62,16 +62,10 @@ export class Offline {
   async #see(): Promise<void> {
     // Beside a worker at work, one that waits is another release. The first one never waits. But a page that came from the net
     // can be that release already, and one that was taken back can leave this very release waiting.
-    const other = (): ServiceWorker | null => {
-      const { active, waiting } = this.#registration ?? { active: null, waiting: null };
-      // One that took over too late for the cover is at work already, and only needs the page to start afresh.
-      return active === null ? null : waiting ?? (this.#sent ? active : null);
-    };
-    const one = other(), ready = one !== null && await versionOf(one) !== ownVersion();
-    if (other() === one) this.#tell({ ready });
+    const waiting = this.#registration?.active == null ? null : this.#registration.waiting;
+    const ready = waiting !== null && await versionOf(waiting) !== ownVersion();
+    if ((this.#registration?.waiting ?? null) === waiting) this.#tell({ ready });
   }
-  /** Whether a release has been told to take over. */
-  #sent = false;
   #tell(now: { readonly ready?: boolean; readonly leaving?: boolean }): void {
     const { ready = this.ready, leaving = this.leaving } = now;
     if (ready === this.ready && leaving === this.leaving) return;
@@ -91,13 +85,12 @@ export class Offline {
   /** Lets the new release take over, and starts it. */
   takeOver(): void {
     const waiting = this.#registration?.waiting ?? null;
-    // It has taken over already, from another window or late.
+    // Another window was quicker.
     if (waiting === null) { location.reload(); return; }
-    this.#sent = true;
     this.#tell({ leaving: true });
     waiting.postMessage('take over');
-    // The old worker may be busy for long. Then the player can go on, and nothing starts the page afresh any more.
-    setTimeout(() => { this.#tell({ leaving: false }); }, TAKES_MS);
+    // A browser may never let go of the old worker while the page is open. The screen stays covered until the page goes, so nothing is being played.
+    setTimeout(() => { startAfresh(false); }, TAKES_MS);
   }
 }
 export const offline = new Offline();

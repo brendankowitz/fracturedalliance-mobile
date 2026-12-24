@@ -1,13 +1,13 @@
 /** The page's own script in index.html starts the game afresh from the net, so that it can do so even when nothing in here runs. */
-declare global { interface Window { again(): void } }
+declare global { interface Window { again(broke: boolean): void } }
 
 const KEY = 'fractured-alliance.afresh';
 /** The build writes into the page which release it is. */
 export const ownVersion = (): string => document.querySelector<HTMLMetaElement>('meta[name=release]')?.content ?? '';
 
-/** Fetches the newest release in place of the one that is kept, without touching the save. */
-export function startAfresh(): void { window.again(); }
-/** Whether this very release is the one that was fetched so, because another had broken. */
+/** Fetches the newest release in place of the one that is kept, without touching the save. Whether something `broke` is remembered, in case the newest breaks too. */
+export function startAfresh(broke: boolean): void { window.again(broke); }
+/** Whether this very release is the one that was fetched so, because one had broken. */
 export function startedAfresh(): boolean {
   try { return sessionStorage.getItem(KEY) === ownVersion(); } catch { return true; }
 }

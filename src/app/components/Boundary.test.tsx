@@ -14,7 +14,7 @@ it('starts afresh from the net, and says nothing of clearing the save before tha
   expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Try again']);
   expect(screen.queryByText(/damaged/)).toBeNull();
   fireEvent.click(screen.getByText('Try again'));
-  expect(again).toHaveBeenCalledOnce();
+  expect(again).toHaveBeenCalledExactlyOnceWith(true);
   // It can take a while on a slow line.
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'One moment' }).disabled).toBe(true);
 });

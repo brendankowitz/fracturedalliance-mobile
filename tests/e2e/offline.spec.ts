@@ -54,13 +54,10 @@ test.setTimeout(150_000);
 const title = async (page: Page): Promise<void> => { await expect(page.getByTestId('start')).toBeVisible({ timeout: 60_000 }); };
 /** Until this page is served by a worker that has everything. */
 const kept = async (page: Page): Promise<void> => { await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated', null, { timeout: 60_000 }); };
-/** Taps on the new version until it is there. A busy machine can take longer over it than the game covers the screen, and then it asks for another tap. */
+/** One tap brings the new release, also when the old worker does not let go, as it often does under these tests. */
 const takeOver = async (page: Page, to: Release): Promise<void> => {
-  await expect(page.getByTestId('fresh')).toBeVisible({ timeout: 60_000 });
-  await expect(async () => {
-    if (await release(page) !== to) await page.getByTestId('fresh').tap({ timeout: 1000 });
-    await expect(page.locator('body')).toHaveAttribute('data-release', to, { timeout: 15_000 });
-  }).toPass({ timeout: 90_000 });
+  await page.getByTestId('fresh').tap({ timeout: 60_000 });
+  await expect(page.locator('body')).toHaveAttribute('data-release', to, { timeout: 60_000 });
 };
 const release = (page: Page): Promise<string | null> => page.locator('body').getAttribute('data-release');
 
