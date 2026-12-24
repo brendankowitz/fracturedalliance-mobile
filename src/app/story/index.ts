@@ -43,7 +43,7 @@ function contractCall(state: GameState, heard: readonly string[], charter: Chart
  * leave the state as they are answered. Calls from rivals do not ring: they wait under Comms.
  */
 export const nextCall = (state: GameState, heard: readonly string[], charter: Charter): Call | null =>
-  contractCall(state, heard, charter) ?? clueCall(state, heard, charter) ?? findCall(state);
+  contractCall(state, heard, charter) ?? clueCall(state, heard, charter) ?? findCall(state, charter.truth ?? 'clerk');
 
 /** What somebody has to say about how a contract ended. */
 export function lastWord(contract: ContractId, how: 'won' | 'late' | 'command'): Talk {

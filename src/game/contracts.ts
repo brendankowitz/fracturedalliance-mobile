@@ -45,6 +45,8 @@ export interface ContractDef {
   readonly demands?: { readonly who: Rival; readonly first: number; readonly every: number };
   /** Whether rivals at peace with us offer standing deals. */
   readonly deals?: boolean;
+  /** The day head office lends a second rock and a freighter to whoever has never had them. */
+  readonly lends?: number;
   /** The piece of the recorder that winning it turns up. */
   readonly plate: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   /** What can be played after it. Two means a choice. */
@@ -69,9 +71,9 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   },
 
   '3a': {
-    name: 'Unclaimed', goal: { kind: 'shipOre', ore: 'nightglass', crates: 20 }, deadline: 130, plate: 3, next: ['4'], ready: false,
+    name: 'Unclaimed', goal: { kind: 'shipOre', ore: 'nightglass', crates: 20 }, deadline: 130, plate: 3, next: ['4'], ready: true,
     views: ['scan', 'rock', 'trade'], buildings: ARMED, raids: [],
-    belt: { rocks: 7, rivals: [{ who: 'hollum', strength: 1 }] },
+    belt: { rocks: 7, rivals: [{ who: 'hollum', strength: 1 }], missing: 'nightglass', seeker: { who: 'hollum', from: 8, settles: 44 } },
   },
 
   '3b': {
@@ -92,7 +94,7 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   '4': {
     name: 'The Magistrate', goal: { kind: 'ship', crates: 320 }, deadline: 140, plate: 4, next: ['5a', '5b'], ready: true,
     views: ['scan', 'rock', 'trade', 'comms'], buildings: ARMED, raids: [],
-    demands: { who: 'kryll', first: 10, every: 14 }, deals: true,
+    demands: { who: 'kryll', first: 10, every: 14 }, deals: true, lends: 8,
     orders: [
       { day: 26, who: 'hollum', ore: 'ember', crates: 14, days: 30 },
       { day: 58, who: 'grund', ore: 'verdite', crates: 16, days: 34 },

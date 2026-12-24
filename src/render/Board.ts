@@ -33,11 +33,11 @@ function place(sprite: Sprite, name: string): Sprite {
 /** Ships whose engines burn orange. */
 const WARM: readonly Turning[] = ['raider', 'gunship', 'odo', 'contempt'];
 /** What a raider looks like, by who sent it. */
-const RAIDERS: Readonly<Record<Side, Turning>> = { us: 'raider', kryll: 'raider', hollum: 'odo', grund: 'grund', helion: 'helion' };
+export const RAIDERS: Readonly<Record<Side, Turning>> = { us: 'raider', kryll: 'raider', hollum: 'odo', grund: 'grund', helion: 'helion' };
 /** Who has sent ships to help us. They fly on our side, in their own colours. */
 const lookOf = ({ hull, side }: Ship, helper: Side | null): Turning => (hull === 'raider' ? RAIDERS[side === 'us' ? helper ?? side : side] : hull);
 
-class Turned {
+export class Turned {
   readonly view = new Container();
   readonly shadow: Sprite;
   readonly #body: Sprite;

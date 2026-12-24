@@ -30,7 +30,6 @@
 .fa .offers .go:disabled, .fa .task:disabled { filter: saturate(.4) brightness(.82); opacity: .92; } .offers .go:disabled { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .6), 0 0 0 2px #1a1c22; background: #232833; } .fa .offers .go:disabled { color: #b4bccd; }
 .agent { display: flex; flex-direction: column; gap: 8px; padding: 0 3px; }
 .fa .task { display: flex; justify-content: space-between; align-items: center; text-align: left; gap: 10px; } .odds { flex: none; text-align: right; }
-.visit { display: flex; flex-direction: column; gap: 10px; } .visit .led { text-shadow: none; }
 @media (max-height: 700px) {
   /* Too low for a button under the words, so it stands beside them. */
   .rivals { --room: calc(100dvh - 338px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); gap: 7px; }

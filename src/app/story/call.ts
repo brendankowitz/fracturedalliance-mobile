@@ -26,6 +26,10 @@ export interface Call {
   readonly until?: string;
   /** Something about whoever is calling is slightly wrong. */
   readonly odd?: boolean;
+  /** The rock that pays and is paid. Anvil when it is not given. */
+  readonly rock?: number;
+  /** A picture instead of the caller, for something found. */
+  readonly scene?: { readonly art: string; readonly title: string; readonly where: string };
 }
 
 /** What the story so far has to do with who calls. */
@@ -42,15 +46,15 @@ export interface ContractCalls {
 
 const isCost = (effect: Effect): boolean => ('credits' in effect && effect.credits < 0) || ('crates' in effect && effect.crates.n < 0) || ('people' in effect && effect.people < 0);
 
-/** Everything a reply brings lands on Anvil. */
-export function toCall({ id, who, lines, replies }: Written, deeds: ContractCalls['deeds'] = {}): Call {
+/** Everything a reply brings lands on Anvil, unless another rock is named. */
+export function toCall({ id, who, lines, replies }: Omit<Written, 'when'> & Partial<Written>, deeds: ContractCalls['deeds'] = {}, rock = 0): Call {
   return {
     id, who, lines,
     replies: replies.map(({ text, likely, effects = [], deed }) => {
       const cost = effects.filter(isCost);
       return {
         text, ...(likely === undefined ? {} : { likely }), ...(cost.length === 0 ? {} : { cost }),
-        then: [...effects.filter((effect) => !isCost(effect)).map((effect) => ({ type: 'effect', rock: 0, effect }) as const), ...(deed === undefined ? [] : deeds[deed] ?? [])],
+        then: [...effects.filter((effect) => !isCost(effect)).map((effect) => ({ type: 'effect', rock, effect }) as const), ...(deed === undefined ? [] : deeds[deed] ?? [])],
       };
     }),
   };

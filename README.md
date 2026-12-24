@@ -44,6 +44,17 @@ crate you sell pushes its price down, so it pays to wait, and to sell a mix. Wai
 <img src="docs/screenshots/plate.jpg" width="24%" alt="Contract complete, and a scorched plate from an old flight recorder with a few words on it" />
 </div>
 
+**Then the map opens.** From the third contract you send *Late Fee* into the dark, settle a second rock and
+set up a freighter between the two. Every belt is laid out differently: rings, clusters, wreck fields, rocks that
+slowly orbit. Out there are mines, raiders lying in wait, Uncle Odo racing you to the best rock, and
+the odd thing that somebody left behind.
+
+<div align="center">
+<img src="docs/screenshots/map.jpg" width="24%" alt="The belt map: two settled rocks, a scout on its way through the dark, and rocks nobody has looked at yet" />
+<img src="docs/screenshots/second.jpg" width="24%" alt="A second rock called Ladle, with two mines on its nightglass" />
+<img src="docs/screenshots/find.jpg" width="24%" alt="A find: a cracked dome with a garden still growing in it, and three things to do about it" />
+</div>
+
 And every contract turns up a **plate**: a few seconds from the last night of the planet this belt used to be.
 
 ## How far along it is
@@ -52,8 +63,9 @@ And every contract turns up a **plate**: a few seconds from the last night of th
 |---|---|
 | **1. First rock** | Playable. Fly the rock in, build a colony and ship 240 crates |
 | **2. Company** | Playable. The same, with three raids on the way |
+| **3. Unclaimed** | Playable. A map, a second rock, and 20 crates of nightglass to bring home |
 | **Open belt** | In the works. A quick game with a belt of the day |
-| **Contracts 3 to 7** | In the works. More rocks, rivals to talk to, fleets, missiles, ramming, and who broke the world |
+| **Contracts 4 to 7** | In the works. Rivals to talk to, fleets, missiles, ramming, and who broke the world |
 
 The whole design is in [`docs/functional-design.md`](docs/functional-design.md).
 
@@ -82,7 +94,7 @@ rendered with Blender. Ships and turrets are rendered at 24 headings under one l
 **So is every sound.** Web Audio makes them as they play.
 
 **Balance is played, not guessed.** A scripted player runs whole contracts on six rocks. Only building
-mines loses. Growing a colony wins. In contract 2, a colony without turrets loses every time.
+mines loses. Growing a colony wins. In contract 2, a colony without turrets loses every time. In contract 3, so does one that never looks at the map.
 
 | Where | What |
 |---|---|

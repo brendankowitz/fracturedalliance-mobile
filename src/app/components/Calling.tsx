@@ -1,7 +1,8 @@
 /** Somebody on the line. Whoever has a face fills the screen with it. */
 import type { ReactElement } from 'react';
 import { ORE } from '@game/content';
-import type { GameState, Rival } from '@game/state';
+import { colonyAt, type GameState, type Rival } from '@game/state';
+import { urlOf } from '@render/pictures';
 import type { Speaker, Talk } from '../../story/types';
 import type { Session } from '../Session';
 import { SPEAKERS, type Call, type Reply } from '../story';
@@ -35,7 +36,8 @@ export function Said({ talk }: { readonly talk: Talk }): ReactElement {
 }
 
 /** What a reply still needs before it can be given, or null. */
-export function lackingFor({ credits, rocks: [{ stores }] }: GameState, { cost = [] }: Reply): string | null {
+export function lackingFor(state: GameState, { cost = [] }: Reply, rock = 0): string | null {
+  const { credits } = state, { stores } = colonyAt(state, rock) ?? state.rocks[0];
   for (const effect of cost) {
     if ('credits' in effect && credits + effect.credits < 0) return `Short ${Math.ceil(-effect.credits - credits)} cr`;
     if ('crates' in effect && stores[effect.crates.ore] + effect.crates.n < 0) return `Short ${-effect.crates.n - stores[effect.crates.ore]} ${ORE[effect.crates.ore].name.toLowerCase()}`;
@@ -49,7 +51,7 @@ function Replies({ session, call, answer }: { readonly session: Session; readonl
   return (
     <>
       {call.replies.map((reply, n) => {
-        const lacks = lackingFor(session.state, reply), sure = asked === reply.text, give = (): void => { answer(reply); };
+        const lacks = lackingFor(session.state, reply, call.rock), sure = asked === reply.text, give = (): void => { answer(reply); };
         return (
           <button type="button" key={reply.text} className={`go whole ${sure ? 'hot' : ''}`} data-testid="answer" autoFocus={n === 0} disabled={!session.canGive(reply)}
             onClick={() => { if (reply.cost === undefined) give(); else ask(reply.text, give); }}>
@@ -62,7 +64,7 @@ function Replies({ session, call, answer }: { readonly session: Session; readonl
 }
 
 export function Calling({ session, call, answer }: { readonly session: Session; readonly call: Call; readonly answer: (reply: Reply) => void }): ReactElement {
-  const who = SPEAKERS[call.who], rival = RIVAL[call.who], { relations } = session.state;
+  const who = SPEAKERS[call.who], rival = RIVAL[call.who], { relations } = session.state, { scene } = call;
   const speech = <div className="led speech">{call.lines.map((line) => <p key={line}>{line}</p>)}{call.until !== undefined && <p className="amber until">{call.until}</p>}</div>;
   const replies = (
     <>
@@ -71,9 +73,10 @@ export function Calling({ session, call, answer }: { readonly session: Session; 
     </>
   );
   if (rival === undefined) return (
-    <div className="over" role="dialog" aria-modal="true" aria-label={`Call from ${who.name}`}>
+    <div className="over" role="dialog" aria-modal="true" aria-label={scene?.title ?? `Call from ${who.name}`}>
       <div className="metal sheet call">
-        <div className="led caller"><Badge /><div><h2>{who.name}</h2><p className="blue">{who.from}</p></div></div>
+        {scene === undefined ? <div className="led caller"><Badge /><div><h2>{who.name}</h2><p className="blue">{who.from}</p></div></div>
+          : <figure className="found"><img src={urlOf(scene.art)} alt="" /><figcaption><h2>{scene.title}</h2><p className="blue">{scene.where}</p></figcaption></figure>}
         {speech}{replies}
       </div>
     </div>

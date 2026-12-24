@@ -183,7 +183,7 @@ describe('demands', () => {
     apply(state, { type: 'answer', met: true });
     expect(state.relations.trust.kryll).toBe(3);
     expect(state.raid.coming).toMatchObject([{ who: 'kryll', ships, due: state.tick + 6 * DAY }]);
-    expect(ships).toBe(DEMAND.ships[1]! + 1);
+    expect(ships).toBe(DEMAND.ships[1] + 1);
     expect(ifMet(state)).toBe('warning');
   });
   it('are safe to meet again after a refusal, and while a truce holds', () => {

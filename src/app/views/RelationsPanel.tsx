@@ -1,12 +1,12 @@
 /** The three rivals: what they think of us, what they want now, and what can be done about it. */
-import { useEffect, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { ORE } from '@game/content';
 import { orderOf } from '@game/orders';
 import {
-  AGENTS, agentDays, agentOut, atPeace, canDeal, canGift, giftFor, canSend, canSign, CAUGHT_TRUST, DEALS, dealWith, firstCall, GIFT, hasDeals, homeOf, isBroken, isRaiding, isUseful, MOST_TRUST,
+  AGENTS, agentDays, agentOut, atPeace, canDeal, canGift, giftFor, canSend, canSign, canVisit, CAUGHT_TRUST, DEALS, dealWith, firstCall, GIFT, hasDeals, homeOf, isBroken, isRaiding, isUseful, MOST_TRUST,
   RIVALS, scapegoat, SLEEP_DAYS, TRUCE, TRUCE_TRUST, truceLeft, type Task,
 } from '@game/relations';
-import { colonyAt, type GameState, type Rival } from '@game/state';
+import type { GameState, Rival } from '@game/state';
 import { Portrait } from '../components/Portrait';
 import { moodOf, Trust } from '../components/Trust';
 import { useSure } from '../components/useSure';
@@ -112,8 +112,8 @@ function errand(state: GameState, who: Rival): string {
   return away !== undefined ? `Our agent arrives in ${days(away.due - state.tick)}.` : `Our agent needs ${agentDays(state, who)} days to get there. If they are caught, it costs ${CAUGHT_TRUST} trust.`;
 }
 
-function Agent({ session, who, visit, back }: { readonly session: Session; readonly who: Rival; readonly visit: () => void; readonly back: () => void }): ReactElement {
-  const { asked, ask } = useSure<Task>(), { state } = session;
+function Agent({ session, who, back }: { readonly session: Session; readonly who: Rival; readonly back: () => void }): ReactElement {
+  const { asked, ask } = useSure<Task>(), { state } = session, home = homeOf(state, who);
   return (
     <section className="agent" aria-label="Agent">
       {TASKS.map((task) => {
@@ -124,33 +124,15 @@ function Agent({ session, who, visit, back }: { readonly session: Session; reado
           </button>
         );
       })}
-      <div className="actions"><button type="button" className="go dim" onClick={back}>Back</button>{state.relations.known.includes(who) && <button type="button" className="go" onClick={visit}>See their rock</button>}</div>
+      <div className="actions"><button type="button" className="go dim" onClick={back}>Back</button>{home !== undefined && canVisit(state, who) && <button type="button" className="go" onClick={() => { session.visit(home.rock); }}>See their rock</button>}</div>
     </section>
   );
 }
 
-/** Their rock, as the agent saw it. The panel is short, so that the rock can be seen. */
-export function Visit({ session, who, back }: { readonly session: Session; readonly who: Rival; readonly back: () => void }): ReactElement {
-  const home = homeOf(session.state, who)?.rock ?? 0, colony = colonyAt(session.state, home), { tick } = session.state;
-  useEffect(() => {
-    session.visit(home);
-    return () => { session.visit(0); };
-  }, [session, home]);
-  const has = (kind: string): number => colony?.buildings.filter((b) => b.kind === kind).length ?? 0, turrets = has('turret'), shields = has('shield');
-  const asleep = Math.max(0, ...(colony?.buildings.filter((b) => b.kind === 'turret').map((b) => b.restUntil - tick) ?? []));
-  return (
-    <section className="visit">
-      <div className="led"><h2>{atStart(SHORT[who])}’s rock</h2><p>{colony?.buildings.length ?? 0} buildings, {turrets} {turrets === 1 ? 'turret' : 'turrets'}, {shields === 0 ? 'no shield' : `${shields} ${shields === 1 ? 'shield' : 'shields'}`}.{asleep > 0 ? ` The turrets sleep for ${days(asleep)}.` : ''}</p></div>
-      <button type="button" className="go whole dim" onClick={back}>Back to Comms</button>
-    </section>
-  );
-}
-
-export type Talking = { readonly who: Rival; readonly about: 'all' | 'agent' | 'visit' } | null;
+export type Talking = { readonly who: Rival; readonly about: 'all' | 'agent' } | null;
 export function RelationsPanel({ session, talking, talk }: { readonly session: Session; readonly talking: Talking; readonly talk: (to: Talking) => void }): ReactElement {
   if (talking === null) return <div className="rivals">{RIVALS.map((who) => <Card key={who} session={session} who={who} open={() => { talk({ who, about: 'all' }); }} />)}</div>;
   const { state } = session, { who, about } = talking, { name, from } = personOf(who), trust = state.relations.trust[who], call = waitingCall(state, who), truce = truceLeft(state, who);
-  if (about === 'visit') return <Visit session={session} who={who} back={() => { talk({ who, about: 'agent' }); }} />;
   return (
     <div className="rivals talk">
       <div className="banner">
@@ -162,7 +144,7 @@ export function RelationsPanel({ session, talking, talk }: { readonly session: S
           {about === 'all' && truce !== null && <p className="amber">Truce holds for {days(truce)}.</p>}
         </div>
       </div>
-      {about === 'agent' ? <Agent session={session} who={who} visit={() => { talk({ who, about: 'visit' }); }} back={() => { talk({ who, about: 'all' }); }} /> : (
+      {about === 'agent' ? <Agent session={session} who={who} back={() => { talk({ who, about: 'all' }); }} /> : (
         <>
           <OrdersPanel session={session} who={who} />
           {!isBroken(state, who) && <Offers session={session} who={who} openAgent={() => { talk({ who, about: 'agent' }); }} />}

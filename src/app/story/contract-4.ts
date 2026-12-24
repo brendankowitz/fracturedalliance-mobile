@@ -10,8 +10,8 @@ export const contract4: ContractCalls = {
     '4-hello': () => true,
     '4-truce': (s) => dayOf(s) >= 5 && s.relations.trust.kryll < TRUCE_TRUST,
     '4-orders': (s, { path }) => dayOf(s) >= 8 && !path.includes('3b'),
-    // Marlow may not promise a freighter before there is one to lend.
-    '4-freight': () => false,
+    // Not before both are really there.
+    '4-freight': (s) => s.belt.routes.some(({ lent }) => lent),
     '4-why': (s) => s.relations.demands.made >= 2 && s.relations.demands.due === null,
     '4-sign': (s) => canSign(s, 'kryll'),
     '4-deal': (s) => atPeace(s, 'kryll') && dealWith(s, 'kryll') === undefined,

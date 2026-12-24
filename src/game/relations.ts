@@ -192,8 +192,12 @@ export function forgetCalls(state: GameState, who: Rival, ...about: readonly Top
 /** How many buildings each ship of a raid goes for: the bigger the raid, the angrier. */
 const volleysOf = (ships: number): number => Math.min(4, ships + 1);
 
+/** The ticks at which raids of theirs land, on any rock and for any reason. */
+export const raidsBy = ({ raid, belt }: GameState, who: Rival): number[] =>
+  [...raid.coming.filter((coming) => coming.who === who), ...belt.journeys.filter(({ kind, side }) => kind === 'raid' && side === who)].map(({ due }) => due);
+
 /** The tick for a raid this many days from now, or later when the last one would still be fresh. */
-const nextDue = (state: GameState, who: Rival, days: number): number => Math.max(state.tick + days * DAY, (state.relations.raids[who].last ?? -Infinity) + APART_DAYS * DAY);
+const nextDue = (state: GameState, who: Rival, days: number): number => Math.max(state.tick + days * DAY, Math.max(state.relations.raids[who].last ?? -Infinity, ...raidsBy(state, who)) + APART_DAYS * DAY);
 
 /** Sends a raid for what they think of us. Under a truce they first break it, and that takes longer. */
 function comeFor(state: GameState, who: Rival, ships: number, events: GameEvent[]): void {
@@ -277,9 +281,8 @@ function breakTruces(state: GameState, events: GameEvent[]): void {
 }
 
 /** Whether a raid of theirs on us is announced, on its way or here. */
-export const isRaiding = ({ raid, belt, rocks }: GameState, who: Rival): boolean =>
-  raid.coming.some((coming) => coming.who === who) || belt.journeys.some(({ kind, side }) => kind === 'raid' && side === who)
-  || rocks.some(({ owner, ships }) => owner === 'us' && ships.some(({ side }) => side === who));
+export const isRaiding = (state: GameState, who: Rival): boolean =>
+  raidsBy(state, who).length > 0 || state.rocks.some(({ owner, ships }) => owner === 'us' && ships.some(({ side }) => side === who));
 /** What has been announced still comes. A truce is for afterwards. */
 export const canSign = (state: GameState, who: Rival): boolean => state.relations.trust[who] >= TRUCE_TRUST && !atPeace(state, who) && !isBroken(state, who) && !isRaiding(state, who);
 /** An offer that can no longer be signed is taken back, and may be made again. */
@@ -306,6 +309,8 @@ export const giftFor = (state: GameState, who: Rival): Ore => [GIFT.likes[who], 
 export const dealWith = (state: GameState, who: Rival): StandingDeal | undefined => state.relations.deals.find((deal) => deal.who === who);
 /** Whether standing deals are to be had in this contract at all. */
 export const hasDeals = (state: GameState): boolean => contractOf(state).deals === true;
+/** Whether their rock can be looked at. Where agents can be hired, one has to have been there. */
+export const canVisit = (state: GameState, who: Rival): boolean => !hasDeals(state) || state.relations.known.includes(who);
 export const canDeal = (state: GameState, who: Rival): boolean => hasDeals(state) && atPeace(state, who) && dealWith(state, who) === undefined;
 
 /** Water that our own buildings make. A hired tank is not ours to give away. */
