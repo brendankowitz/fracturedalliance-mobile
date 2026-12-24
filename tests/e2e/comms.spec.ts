@@ -57,6 +57,8 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await page.getByRole('button', { name: 'Answer' }).tap();
       const pay = page.getByRole('button', { name: /Costs 40 credits/ });
       await pay.tap();
+      // A second tap straight after the first is taken for a slip.
+      await page.waitForTimeout(400);
       if (await pay.isVisible()) await pay.tap();
       await expect(page.getByTestId('credits')).toHaveText('460');
       // Vex says at once what a second payment brings.
@@ -71,6 +73,15 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await expect(page.getByRole('img', { name: 'Trust 2 of 5' })).toBeVisible();
       await page.getByRole('button', { name: /Send 10 greyline/ }).tap();
       await expect(page.getByRole('img', { name: 'Trust 3 of 5' })).toBeVisible();
+    });
+
+    test('sending an agent to Vex: the price of being caught can be read', async ({ page }) => {
+      await comms(page, '4', 30, heardAll('4'), (state) => { state.credits = 900; state.relations.calls = []; });
+      await page.getByRole('button', { name: 'Open Magistrate Vex' }).tap({ position: { x: 20, y: 20 } });
+      await page.getByRole('button', { name: /Send an agent/ }).tap();
+      await expect(page.getByText(/caught costs/)).toBeVisible();
+      expect(await page.locator('.banner .about').evaluate((box) => box.scrollHeight - box.clientHeight)).toBeLessThanOrEqual(0);
+      await expectReach(page);
     });
 
     test('a held Load lets go when a call opens under the finger', async ({ page }) => {

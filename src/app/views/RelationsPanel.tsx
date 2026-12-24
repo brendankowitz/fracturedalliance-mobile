@@ -119,7 +119,7 @@ function promise(state: GameState, who: Rival, task: Task): string {
 /** What sending an agent there comes to, or where ours is. */
 function errand(state: GameState, who: Rival): string {
   const away = agentOut(state);
-  return away !== undefined ? `Our agent arrives in ${days(away.due - state.tick)}.` : `${agentDays(state, who)} days to get there. If our agent is caught, it costs ${CAUGHT_TRUST} trust.`;
+  return away !== undefined ? `Our agent arrives in ${days(away.due - state.tick)}.` : `${agentDays(state, who)} days away. Getting caught costs ${CAUGHT_TRUST} trust.`;
 }
 
 function Agent({ session, who, back }: { readonly session: Session; readonly who: Rival; readonly back: () => void }): ReactElement {
@@ -144,7 +144,7 @@ export function RelationsPanel({ session, talking, talk }: { readonly session: S
   if (talking === null) return <div className="rivals">{RIVALS.map((who) => <Card key={who} session={session} who={who} open={() => { talk({ who, about: 'all' }); }} />)}</div>;
   const { state } = session, { who, about } = talking, { name, from } = personOf(who), trust = state.relations.trust[who], call = waitingCall(state, who), truce = truceLeft(state, who);
   return (
-    <div className="rivals talk">
+    <div className={`rivals talk about-${about}`}>
       <div className="banner">
         <Face state={state} who={who} close />
         <div className="about">

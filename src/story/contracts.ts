@@ -97,7 +97,7 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
     id: '3b', name: 'The long haul',
     brief: ['Fill three special orders before they run out.', 'Every buyer wants a different ore, and the losers remember.'],
     opening: [
-      { id: '3b-hello', who: 'marlow', when: 'At the start', lines: ['You have customers, captain! Real ones, with names and tempers.', 'Fill three orders before they run out. They pay better than the hauler. The hauler never shouts.'], replies: [{ text: 'Show me the orders' }] },
+      { id: '3b-hello', who: 'marlow', when: 'At the start', lines: ['You have customers, captain! Real ones, with names and tempers.', 'Fill three orders before they run out. They pay better than the hauler, most days. The hauler never shouts.'], replies: [{ text: 'Show me the orders' }] },
       { id: '3b-how', who: 'marlow', when: 'The first order arrives', lines: ['Each order wants so many crates of one ore by a certain day. Crates you give one buyer, no other buyer gets.', 'I find it helps to decide early who you are going to upset.'], replies: REPLY.understood },
     ],
     mid: [

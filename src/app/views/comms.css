@@ -39,6 +39,6 @@
   .marks > small { display: none; } .banner { grid-template-columns: 34% 1fr; } .quote { font-size: 13px; line-height: 1.22; } .banner .people { display: none; } .banner .about { padding: 6px 9px; gap: 2px; }
   .offers { gap: 7px; } .offers .go { min-height: 46px; padding: 3px 6px; font-size: 14px; } .agent { gap: 6px; } .agent .go { min-height: 44px; padding: 2px 10px; font-size: 14px; } .talk .actions .go { min-height: 44px; }
   /* No room for a row of its own, so the way back stands in the corner. */
-  .talk { position: relative; } .talk .actions .everyone { position: absolute; top: 5px; right: 5px; width: 76px; padding: 2px; font-size: 13px; } .talk:has(.everyone) .banner h2 { margin-right: 80px; white-space: normal; line-height: 1.05; }
+  .talk { position: relative; } .talk .actions .everyone { position: absolute; top: 5px; right: 5px; width: 76px; padding: 2px; font-size: 13px; } .about-all .banner h2 { margin-right: 80px; } .talk .banner h2 { white-space: normal; line-height: 1.05; }
 }
 @media (prefers-reduced-motion: reduce) { .answer, .order-bar .going { animation: none; } .order-bar .going { display: none; } }
