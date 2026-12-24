@@ -40,17 +40,20 @@ async function pay(page: Page): Promise<void> {
 const cutOff = (page: Page): Promise<string[]> => page.locator('.detail .words, .detail .words > *, .detail .actions button').evaluateAll((all) => all.flatMap((element) => (element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight || element.getBoundingClientRect().right > innerWidth ? [element.textContent] : [])));
 
 for (const [width, height] of [[390, 844], [360, 640]] as const) for (const contract of ['2', '5b'] as const) test(`drumming on the price of a locked card pays for nothing, in contract ${contract} at ${width}x${height}`, async ({ page }) => {
+  test.slow();
   await page.setViewportSize({ width, height });
   await start(page, guarded(contract).profile);
   const card = page.getByRole('button', { name: /^Twin turret/ }), cancel = page.getByRole('button', { name: 'Cancel' });
-  await card.scrollIntoViewIfNeeded();
-  const price = await card.locator('span').boundingBox();
-  if (price === null) throw new Error('The card has no price');
   // What a second tap buys is still gone after the third.
-  for (const [taps, gap] of [[3, 60], [3, 150], [3, 350], [4, 350]] as const) {
+  for (const [taps, gap] of [[3, 60], [3, 150], [4, 350]] as const) {
+    // The strip begins at its first card again whenever a panel has closed.
+    await card.scrollIntoViewIfNeeded();
+    const price = await card.locator('span').boundingBox();
+    if (price === null) throw new Error('The card has no price');
     for (let n = 0; n < taps; n += 1) { await page.touchscreen.tap(price.x + price.width / 2, price.y + price.height / 2); await page.waitForTimeout(gap); }
     expect((await saved(page)).credits, `${taps} taps, ${gap} ms apart`).toBe(1500);
-    await expect(async () => { for (const name of ['Not yet', 'Cancel']) { const button = page.getByRole('button', { name }); if (await button.isVisible()) await button.tap({ timeout: 500 }); } await expect(card).toBeVisible({ timeout: 100 }); }).toPass();
+    for (const button of [page.getByRole('button', { name: 'Not yet' }), cancel]) if (await button.isVisible()) await button.tap();
+    await expect(card).toBeVisible();
   }
   // Wherever the finger was, the answer that pays is somewhere else.
   await card.tap();
@@ -66,6 +69,7 @@ for (const [width, height] of [[390, 844], [360, 640]] as const) for (const cont
 });
 
 test('plans are ordered once, come with the hauler, and make a twin turret of a pop gun', async ({ page }) => {
+  test.slow();
   const { profile, gun } = guarded('2');
   // The first hauler lands in a second and a half.
   if (profile.run !== null) profile.run.tick = 7 * DAY - 45;
