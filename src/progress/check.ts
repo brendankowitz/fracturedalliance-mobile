@@ -9,7 +9,7 @@ import { newGame } from '@game/newGame';
 import { CAPTAIN_IDS, CONDITION_IDS, STANDARD } from '@game/rules';
 import { newBuilding, newColony, type Building, type Colony, type GameState, type Missile, type Price, type Rocket, type Ship, type Shot, type Slices } from '@game/state';
 import { SYSTEMS } from '@game/systems';
-import { lastTied } from '@game/trade';
+import { castOff, lastTied } from '@game/trade';
 
 export const isSeed = (value: unknown): value is number => isWhole(value, 0, 0xffffffff);
 /** A contract that can be played in this version of the game. */
@@ -92,6 +92,10 @@ export function readRun(saved: unknown): GameState | null {
     if (isRecord(kept)) for (const [name, usual] of Object.entries(slice?.entries ?? {})) kept[name] = fillEach(kept[name], usual);
   }
   if (!isRun(whole)) return null;
-  if (isRecord(saved['fleet']) && saved['fleet']['tied'] === undefined) whole.fleet.tied = lastTied(whole);
+  if (isRecord(saved['fleet']) && saved['fleet']['tied'] === undefined) {
+    whole.fleet.tied = lastTied(whole);
+    // The older game has settled the deals of this visit already. What is `fresh` is not counted as missed when it ends.
+    if (castOff(whole)) for (const deal of whole.relations.deals) deal.fresh = true;
+  }
   return whole;
 }

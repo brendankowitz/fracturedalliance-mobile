@@ -24,6 +24,7 @@ export function showcase(): GameState {
     const open = Array.from({ length: CELLS }, (_, cell) => cell).filter((cell) => fits(state, anvil, kind, cell)), cell = open[(n * 5) % open.length];
     if (cell !== undefined) anvil.buildings.push(newBuilding(100 + n, kind, cell, BUILD_TICKS));
   });
+  state.nextId = 100 + STANDING.length;
   state.tick = 22 * DAY;
   return state;
 }

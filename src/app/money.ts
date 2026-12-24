@@ -13,6 +13,11 @@ export const ours = (state: GameState): readonly Colony[] => state.rocks.filter(
 /** What all our rocks bring or cost in a day, before anything is sold. */
 export const balanceOf = (state: GameState): number => ours(state).reduce((sum, colony) => { const { rent, canteen, upkeep } = daily(state, colony); return sum + rent + canteen - upkeep; }, 0);
 
+/** What Helion's tab takes of a good day. */
+export const dueOf = (state: GameState): number => Math.min(state.tab, Math.max(0, balanceOf(state)) * TAB.share);
+/** What is left of that in our own pocket. */
+export const banked = (state: GameState): number => balanceOf(state) - dueOf(state);
+
 export const MAKES: Readonly<Record<Need, Kind>> = { housing: 'habitat', air: 'life', water: 'water' };
 /** "3 more places in housing and 2 in air". */
 const places = (lacks: readonly Lack[]): string =>

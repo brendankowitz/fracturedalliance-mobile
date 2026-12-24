@@ -53,6 +53,8 @@ export function lastTied(state: GameState): number | null {
   if (hauler(state).docked) return state.tick;
   return away !== null && start >= 0 && away.from > start && away.from <= start + state.rules.haulerStays * DAY ? Math.min(away.from - 1, state.tick) : null;
 }
+/** Whether the hauler has cast off in the middle of this visit. Before the state kept `tied`, that was when deals were settled. */
+export const castOff = (state: GameState): boolean => { const { away } = state.fleet; return midVisit(state) && away !== null && away.from <= state.tick && away.from > state.tick - sinceDue(state); };
 /** Whether everybody on this hauler has got off already. It is here, or waits out a battle in the middle of its visit. */
 export const midVisit = (state: GameState): boolean => tiedUp(state) && haulerVisit(state) !== null;
 /** When it comes and goes, for all that a battle does to it. */

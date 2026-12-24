@@ -150,7 +150,7 @@ export class Show {
     this.#t += 1;
     this.#dusk += 1;
     this.#hauler += 1;
-    if (this.calm) this.#quiet();
+    if (this.calm) this.#quiet(hold);
     else if (this.#playing === null) this.#rest(hold);
     else this.#direct(this.#playing, before);
 
@@ -219,13 +219,14 @@ export class Show {
     for (const ship of this.state.rocks[0].ships) if (ship.hull === 'contempt' && ship.mode !== 'leave') ship.hp = Math.min(ship.hp, ENOUGH); else ship.mode = 'leave';
   }
   /** No battles: whatever was in the sky is gone at once, because less movement may be asked for in the middle of one. */
-  #quiet(): void {
+  #quiet(hold: (sheets: readonly Sheet[]) => boolean): void {
     const { state } = this, [anvil] = state.rocks;
     if (this.#playing !== null) {
       anvil.ships = []; anvil.missiles = []; anvil.rockets = []; anvil.shots = [];
       state.belt.journeys = []; state.barrage.salvos = [];
       this.#dusk = Infinity;
       this.#end();
+      hold([]);
     }
     if (this.#hauler > CALLS) this.trade();
     this.#mend();

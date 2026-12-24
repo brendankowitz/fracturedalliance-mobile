@@ -13,6 +13,7 @@ import { dayOf, type GameState } from '@game/state';
 import { PLANNED } from '@game/turrets';
 import type { CaptainId } from '../story/captains';
 import type { EndingId } from '../story/endings';
+import { TAB_CALL } from '../story/tab';
 import type { TruthId } from '../story/types';
 import { isContract, isSeed, readRun } from './check';
 import { fromVersion1 } from './version1';
@@ -154,9 +155,9 @@ export const blueprintsFor = ({ seed, picks, blueprints }: Profile): readonly Bl
 export const pick = (profile: Profile, id: BlueprintId, friend: Friend | null): Profile =>
   (blueprintsFor(profile).includes(id) ? { ...profile, blueprints: [...profile.blueprints, id], picks: profile.picks - 1, friend: id === 'friends' ? friend : profile.friend } : profile);
 
-/** What was said between a captain and the others when they first met is not said again in the same charter. */
+/** What was said between a captain and the others when they first met is not said again in the same charter, nor what a full tab is. */
 export const LASTING = 'captain-';
-export const lasting = (heard: readonly string[]): readonly string[] => heard.filter((id) => id.startsWith(LASTING));
+export const lasting = (heard: readonly string[]): readonly string[] => heard.filter((id) => id.startsWith(LASTING) || id === TAB_CALL.id);
 
 export function afterWin(profile: Profile, contract: ContractId, day: number): Profile {
   const { plate } = CONTRACTS[contract];
@@ -247,8 +248,8 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
     craters: those(data['craters'], isCell),
     flown: typeof flown === 'boolean' ? flown : fresh.flown,
     endings: Array.isArray(data['endings']) ? data['endings'].flatMap((e: unknown) => (isRecord(e) && isTruth(e['truth']) && isEnding(e['ending']) ? [{ truth: e['truth'], ending: e['ending'] }] : [])) : [],
-    // Before there were plans anybody could build the twin turret from contract 2 on, also whoever lost that one. More tries than wins tell of a loss.
-    plans: data['plans'] === undefined && (path.some((id) => id !== '1') || (playing !== '1' && isWhole(attempts, path.length + 1))) ? ['turret'] : those(data['plans'], isPlan),
+    // Before there were plans anybody could build the twin turret from contract 2 on, also whoever lost that one. More tries than wins tell of a loss. Whoever is playing it now has them in the run, and keeps them when it is started again.
+    plans: data['plans'] === undefined && (path.some((id) => id !== '1') || (playing !== '1' && (whole?.contract === playing || isWhole(attempts, path.length + 1)))) ? ['turret'] : those(data['plans'], isPlan),
     copied: flag(data, 'copied', false),
     unlocks: those(data['unlocks'], isText),
     hints: amount(data, 'hints', 0, 4),
