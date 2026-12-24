@@ -78,6 +78,14 @@ it('begins each act with everything whole, and burns and mends something in a ba
   expect(burned).toBeGreaterThan(0);
 });
 
+it('has somebody else hit each time, and not always the vault', () => {
+  const show = new Show(3), hits: string[] = [], kinds = new Map(show.state.rocks[0].buildings.map(({ cell, kind }) => [cell, kind]));
+  watch(show, 6, (_tick, events) => { for (const event of events) if ((event.type === 'hit' || event.type === 'destroyed') && show.act !== 'barrage') hits.push(kinds.get(event.cell) ?? 'silo'); });
+  expect(hits.length).toBeGreaterThan(12);
+  expect(hits.filter((kind) => kind === 'vault').length).toBeLessThan(hits.length / 8);
+  expect(new Set(hits).size).toBeGreaterThan(6);
+});
+
 it('grows nothing in ten rounds', () => {
   const show = new Show(4), sizes: number[] = [];
   let last: string | null = null;

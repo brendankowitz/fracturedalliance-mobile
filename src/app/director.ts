@@ -5,12 +5,13 @@
  */
 import { cos, sin } from '@game/angle';
 import type { Warhead } from '@game/barrage';
-import { CELLS, ground, TAU, touches, turnBetween } from '@game/board';
+import { CELLS, distance, ground, TAU, touches, turnBetween } from '@game/board';
 import { fits } from '@game/colony';
-import { bringContempt } from '@game/contempt';
+import { bringContempt, NEAREST } from '@game/contempt';
 import { TICKS_PER_SECOND } from '@game/content';
 import { lookOf, newWarship, WAR, type Hull, type Part } from '@game/hulls';
 import { sendOff } from '@game/journeys';
+import { ALTITUDE, inPicture } from '@game/raid';
 import { createRng, type Rng } from '@game/rng';
 import { finished, newBuilding, type GameState, type Ship, type Side } from '@game/state';
 import { step } from '@game/step';
@@ -123,6 +124,8 @@ export class Show {
   #passing: Passage[] = [];
   /** Ticks since dusk began. */
   #dusk = Infinity;
+  /** The cells that are still to be hit. Once all of them have been, they come again in another order. */
+  #victims: number[] = [];
   /** Ours stay in formation until their guests have come. */
   #waiting = false;
   /** What happened in the last tick, and what the show itself did in this one. */
@@ -148,13 +151,21 @@ export class Show {
     // The game would send whoever leaves up or down, so the show flies them itself.
     const going = anvil.ships.filter(({ mode }) => mode === 'leave');
     anvil.ships = anvil.ships.filter(({ mode }) => mode !== 'leave');
+    // The game has raiders go for the vault, every time. Here everybody should see something else hit.
+    for (const ship of anvil.ships) if (ship.volleys > 0 && ship.hull !== 'contempt') ship.target ??= this.#victim();
     if (this.#waiting) for (const ship of anvil.ships) if (ship.mode === 'form') ship.coast = LOOKS;
     events.push(...step(state));
+    if (events.some(({ type }) => type === 'marked')) {
+      const gunship = anvil.ships.find(({ hull }) => hull === 'contempt');
+      if (gunship !== undefined && gunship.target !== null) gunship.target = this.#victim((cell) => distance(inPicture(gunship, ALTITUDE), inPicture(ground(cell))) > NEAREST) ?? gunship.target;
+    }
     for (const ship of going) this.#leave(ship);
     // With no map there is nobody to say that a missile has arrived.
     state.belt.journeys = state.belt.journeys.filter(({ due }) => due > state.tick);
     anvil.ships.push(...going.filter(({ x }) => Math.abs(x) < SIDE + 60));
     for (const ship of anvil.ships) if (ship.y < HIGH && sin(ship.heading) < 0) ship.heading += level(ship.heading) - ship.spin;
+    // Ships also push one another aside, and beside the gunship that can be upwards.
+    for (const ship of anvil.ships) if (ship.y < HIGH - 25) ship.y += (HIGH - 25 - ship.y) * 0.15;
     for (const rocket of anvil.rockets) if (rocket.y < HIGH && sin(rocket.heading) < 0) rocket.heading += level(rocket.heading, ROCKETS_TURN);
     return events;
   }
@@ -240,6 +251,15 @@ export class Show {
     state.fleet.sunk = [];
   }
 
+  /** Whoever is hit next: something whole, and not what was hit a moment ago. The command centre stays out of it. */
+  #victim(may: (cell: number) => boolean = () => true): number | null {
+    const open = this.state.rocks[0].buildings.filter((b) => b.kind !== 'command' && finished(b) && !b.hurt && may(b.cell)).map(({ cell }) => cell);
+    if (!this.#victims.some((cell) => open.includes(cell))) this.#victims = this.#plan.map(({ cell }) => ({ cell, at: this.#rng.next() })).sort((a, b) => a.at - b.at).map(({ cell }) => cell);
+    const next = this.#victims.find((cell) => open.includes(cell)) ?? null;
+    this.#victims = this.#victims.filter((cell) => cell !== next);
+    return next;
+  }
+
   #leave(ship: Ship): void {
     const out = ship.x + cos(ship.heading) * 120 < 0 ? -1 : 1;
     bank(ship, { x: out * 1000, y: Math.max(-250, Math.min(20, ship.y)) }, WAR[lookOf(ship)].turn * 1.4);
@@ -263,15 +283,13 @@ export class Show {
   }
   /** Decoys for the turrets, a few that they shoot down, and one or two that get through, and burn. */
   bombard(decoys: number, others: number, burners: number): void {
-    const { state } = this, [anvil] = state.rocks, salvo = state.nextId, covered = anvil.buildings.filter(({ kind }) => kind === 'shield');
-    const open = anvil.buildings.filter(({ kind, cell }) => !['command', 'shield', 'turret', 'silo'].includes(kind) && !covered.some((shield) => touches(shield.cell, cell)));
-    const cells = open.map(({ cell }) => ({ cell, at: this.#rng.next() })).sort((a, b) => a.at - b.at).map(({ cell }) => cell);
+    const { state } = this, [anvil] = state.rocks, salvo = state.nextId, shields = anvil.buildings.filter(({ kind }) => kind === 'shield').map(({ cell }) => cell), guns = anvil.buildings.filter(({ kind }) => kind === 'turret' || kind === 'silo').map(({ cell }) => cell);
     const all: Warhead[] = [...new Array<Warhead>(decoys).fill('decoy'), ...new Array<Warhead>(others).fill('scatter'), ...new Array<Warhead>(burners).fill('burner')];
     state.nextId += 1;
     all.forEach((warhead, n) => {
       const start = { x: (n % 2 === 0 ? 1 : -1) * SIDE, y: this.some(60, 190) };
       anvil.missiles.push({
-        id: state.nextId, side: 'kryll', warhead, target: cells[n % Math.max(1, cells.length)] ?? 0, ...start, start, bend: this.some(-30, 30), heading: 0, high: SIDE, salvo, age: -WARNS - n * APART, life: 120,
+        id: state.nextId, side: 'kryll', warhead, target: this.#victim((cell) => !guns.includes(cell) && !shields.some((shield) => shield === cell || touches(shield, cell))) ?? 0, ...start, start, bend: this.some(-30, 30), heading: 0, high: SIDE, salvo, age: -WARNS - n * APART, life: 120,
         // One hit is enough for some. The burners come last, and nothing stops them.
         hp: warhead === 'decoy' ? 10 : warhead === 'scatter' ? 1 : 1000,
       });
