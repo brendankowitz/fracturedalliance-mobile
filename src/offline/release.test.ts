@@ -88,9 +88,9 @@ describe('a release', () => {
     const shelf = new Shelf(), awake = new Promise<void>((ready) => { wake = ready; });
     await keeper(shelf, OLD, net('one')).fill();
     const slow = { keys: shelf.keys, open: (name: string) => awake.then(() => shelf.open(name)) } as unknown as Shelf;
-    const online = read(keeper(slow, OLD, net('two')), 'index.html'), offline = read(keeper(slow, OLD, gone), 'index.html');
+    const online = read(keeper(slow, OLD, () => Promise.resolve(new Response('two id="entry-failed"'))), 'index.html'), offline = read(keeper(slow, OLD, gone), 'index.html');
     await vi.advanceTimersByTimeAsync(3000);
-    expect(await online).toBe('two index.html');
+    expect(await online).toBe('two id="entry-failed"');
     wake();
     expect(await offline).toBe('one index.html');
     vi.useRealTimers();
@@ -100,11 +100,19 @@ describe('a release', () => {
     const shelf = new Shelf(), missing = () => Promise.resolve(new Response('Gone', { status: 404 })), wifi = () => Promise.resolve(new Response('Sign in', { headers: { 'content-type': 'text/html; charset=utf-8' } }));
     await keeper(shelf, OLD, net('one')).fill();
     const slow = { keys: shelf.keys, open: (name: string) => new Promise((ready) => { setTimeout(ready, 5000); }).then(() => shelf.open(name)) } as unknown as Shelf;
-    const answers = Promise.all([read(keeper(slow, OLD, missing), 'index.html'), read(keeper(slow, OLD, wifi), 'assets/rock.webp')]);
+    const answers = Promise.all([read(keeper(slow, OLD, missing), 'index.html'), read(keeper(slow, OLD, wifi), 'assets/rock.webp'), read(keeper(slow, OLD, wifi), 'index.html')]);
     await vi.advanceTimersByTimeAsync(20_000);
-    expect(await answers).toEqual(['one index.html', 'one assets/rock.webp']);
+    expect(await answers).toEqual(['one index.html', 'one assets/rock.webp', 'one index.html']);
     vi.useRealTimers();
     expect(await read(keeper(new Shelf(), OLD, missing), 'index.html')).toBe('Gone');
+  });
+  it('is what the net said, good or bad, where the phone never answers', async () => {
+    vi.useFakeTimers();
+    const dead = { keys: () => new Promise(() => undefined), open: () => new Promise(() => undefined) } as unknown as Shelf;
+    const answer = read(keeper(dead, OLD, () => Promise.resolve(new Response('Gone', { status: 404 }))), 'index.html');
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(await answer).toBe('Gone');
+    vi.useRealTimers();
   });
   it('is asked for once more, past the browser\'s own store, when a file is not what it should be', async () => {
     const shelf = new Shelf(), good = net('one');
