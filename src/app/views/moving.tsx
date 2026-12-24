@@ -4,8 +4,9 @@ import { beltRock, daysTo, drifted, SETTLERS } from '@game/belt';
 import { distance, type Point } from '@game/board';
 import { DAY } from '@game/content';
 import { burnsADay, enginesOn, flightLeft, flightPlan, type FlightPlan } from '@game/move';
-import { forecast, runLacks } from '@game/ram';
-import { colonyAt, type GameState } from '@game/state';
+import { forecast, ramCosts, runLacks } from '@game/ram';
+import { RIVALS } from '@game/relations';
+import { colonyAt, type Colony, type GameState, type Rival } from '@game/state';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
 import { nameOf } from '../tells/belt';
@@ -70,13 +71,23 @@ export function UnderWay({ session, close }: { readonly session: Session; readon
   );
 }
 
+const NAMES: Readonly<Record<Rival, string>> = { kryll: 'Kryll', hollum: 'Hollum', grund: 'Grund' };
+/** What it does to us in the eyes of all three, whether their command breaks or not. */
+function grief(state: GameState, { rock, owner }: Colony): string {
+  const { lost, truce } = ramCosts(state, rock), others = RIVALS.filter((who) => who !== owner && lost[who] > 0).map((who) => `${NAMES[who]} −${lost[who]}`);
+  return `${truce ? 'It ends the truce. ' : ''}${owner === 'us' ? '' : NAMES[owner]} will trust us no more, and hold a grudge.${others.length === 0 ? '' : ` Trust of others: ${others.join(', ')}.`}`;
+}
+
 /** Flying into somebody. The first tap says what it will cost, and what is likely to be left. */
 export function RamButton({ session, rock, asked, ask }: { readonly session: Session; readonly rock: number; readonly asked: boolean; readonly ask: (yes: () => void) => void }): ReactElement {
   return <button type="button" className={`go ${asked ? 'hot' : ''}`} data-testid="ram" disabled={runLacks(session.state, rock) !== null} onClick={() => { ask(() => { session.send({ type: 'ram', rock }); }); }}>{asked ? 'Really ram them?' : 'Ram it'}</button>;
 }
-export function RamWords({ state, rock }: { readonly state: GameState; readonly rock: number }): ReactElement | null {
+export function RamWords({ state, rock }: { readonly state: GameState; readonly rock: number }): readonly ReactElement[] | null {
   const target = colonyAt(state, rock), a = burnsADay(state);
   if (target === undefined || beltRock(state, rock) === undefined) return null;
   const { least, most, breaks } = forecast(state, target);
-  return <p className="amber">{a === 0 ? '' : `Costs ${a} ember. `}Flown well, we keep {least === most ? most : `${least} to ${most}`}% of Anvil, and what is lost stays lost. Their command {breaks === 'easily' ? 'breaks' : breaks === 'overburning' ? 'breaks if we overburn' : 'is too strong for us'}.</p>;
+  return [
+    <p key="cost" className="amber">{a === 0 ? '' : `Costs ${a} ember. `}Flown well, we keep {least === most ? most : `${least} to ${most}`}% of Anvil, and what is lost stays lost. Their command {breaks === 'easily' ? 'breaks' : breaks === 'overburning' ? 'breaks if we overburn' : 'is too strong for us'}.</p>,
+    <p key="trust" className="red">{grief(state, target)}</p>,
+  ];
 }

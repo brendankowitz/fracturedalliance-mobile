@@ -104,8 +104,8 @@ export function strike(state: GameState, colony: Colony, cell: number, from: Poi
 /** Ticks until the next raid on a rock of ours, or null when there are none to come. */
 export function nextRaid(state: GameState): number | null {
   const planned = contractOf(state).raids[state.raid.sent], ours = (rock: number): boolean => colonyAt(state, rock)?.owner === 'us';
-  const due = [...state.raid.coming.filter(({ rock }) => ours(rock)), ...state.belt.journeys.filter(({ kind, to }) => kind === 'raid' && ours(to))].map((raid) => raid.due);
-  if (planned !== undefined) due.push((planned.day - 1) * DAY);
+  const due = [...state.raid.coming.filter(({ who, rock }) => ours(rock) && !silent(state, who)), ...state.belt.journeys.filter(({ kind, to }) => kind === 'raid' && ours(to))].map((raid) => raid.due);
+  if (planned !== undefined && !silent(state, 'kryll')) due.push((planned.day - 1) * DAY);
   return due.length === 0 ? null : Math.min(...due) - state.tick;
 }
 
@@ -118,15 +118,18 @@ export function planRaid(state: GameState, { due = 0, volleys = 2, ...raid }: Om
   setOff(state, events);
 }
 
+/** Whether somebody has a rock on the map, and all they have is broken. Nobody is left there to send a ship. */
+const silent = ({ belt: { map } }: GameState, who: Side): boolean => { const homes = map.filter(({ owner }) => owner === who); return homes.length > 0 && homes.every(({ broken }) => broken); };
 /** Puts every raid that is near enough on the map, for all to see. A contract without a map has only the countdown. */
 function setOff(state: GameState, events: GameEvent[]): void {
   const { belt: { map }, raid, tick } = state;
   if (map.length === 0) return;
+  raid.coming = raid.coming.filter(({ who }) => !silent(state, who));
   const near = raid.coming.filter(({ due }) => due - tick <= warning(state));
   if (near.length === 0) return;
   raid.coming = raid.coming.filter((other) => !near.includes(other));
   for (const { who, rock, ships, volleys, due } of near) {
-    sendOff(state, { kind: 'raid', side: who, from: map.find(({ owner }) => owner === who)?.id ?? null, to: rock, due, load: { ships, volleys } }, events);
+    sendOff(state, { kind: 'raid', side: who, from: map.find(({ owner, broken }) => owner === who && !broken)?.id ?? null, to: rock, due, load: { ships, volleys } }, events);
   }
 }
 

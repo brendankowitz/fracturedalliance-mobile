@@ -10,9 +10,9 @@ import { count, flag, list, number, one, orNull, shape } from './check';
 import { TICKS_PER_SECOND } from './content';
 import { burnsADay, lieBeside } from './move';
 import { BARREL, TURRET, inPicture, strike } from './raid';
-import { provoke } from './relations';
+import { changeTrust, MOST_TRUST, provoke, RIVALS } from './relations';
 import { createRng } from './rng';
-import { colonyAt, underAttack, type Building, type Colony, type GameState } from './state';
+import { colonyAt, underAttack, type Building, type Colony, type GameState, type Rival } from './state';
 import type { GameEvent } from './systems';
 import { hauler } from './trade';
 
@@ -163,6 +163,22 @@ export function runLacks(state: GameState, target: number): string | null {
 export function forecast(state: GameState, target: Colony): { readonly least: number; readonly most: number; readonly breaks: 'easily' | 'overburning' | 'no' } {
   const engines = enginesOf(state.rocks[0]).length, calm = likely(state, target, topSpeed(state, engines, false)), hard = likely(state, target, topSpeed(state, engines, true));
   return { least: calm.ours, most: hard.ours, breaks: calm.breaks ? 'easily' : hard.breaks ? 'overburning' : 'no' };
+}
+
+/** What it costs to have flown into them, whether they broke or not. Whoever liked us has seen it. */
+function payWithTrust(state: GameState, who: Rival, events: GameEvent[]): void {
+  changeTrust(state, who, -MOST_TRUST, events);
+  state.relations.grudge[who] += 2;
+  for (const other of RIVALS) if (other !== who && state.relations.trust[other] >= 3) changeTrust(state, other, -1, events);
+}
+/** The trust that ramming a rock would cost, worked out on a copy by the rules themselves, so that the card can promise it. */
+export function ramCosts(state: GameState, rock: number): { readonly lost: Readonly<Record<Rival, number>>; readonly truce: boolean } {
+  const who = colonyAt(state, rock)?.owner, then: GameState = { ...state, relations: structuredClone(state.relations) }, lost = { kryll: 0, hollum: 0, grund: 0 };
+  if (who === undefined || who === 'us') return { lost, truce: false };
+  provoke(then, who, []);
+  payWithTrust(then, who, []);
+  for (const each of RIVALS) lost[each] = state.relations.trust[each] - then.relations.trust[each];
+  return { lost, truce: state.relations.truce[who] !== null };
 }
 
 /** The player's own way into a run. An ending that calls for one can go straight to `beginRun`, which asks for nothing. */
@@ -346,6 +362,7 @@ function meet(state: GameState, run: Run, target: Colony, events: GameEvent[]): 
     if (target.owner !== 'us' && !state.relations.broken.includes(target.owner)) state.relations.broken.push(target.owner);
     events.push({ type: 'fallen', rock: target.rock, owner: target.owner });
   }
+  if (target.owner !== 'us') payWithTrust(state, target.owner, events);
   events.push({ type: 'rammed', rock: target.rock });
   if (!deadly || run.says !== 'deadly') return;
   state.rocks[0].buildings = state.rocks[0].buildings.filter((b) => b.kind !== 'command');

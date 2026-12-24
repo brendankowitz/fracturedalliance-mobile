@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { canVeer, secondsLeft } from '@game/ram';
+import { DAY } from '@game/content';
+import { newGame } from '@game/newGame';
+import { nextRaid, planRaid } from '@game/raid';
+import { canVeer, ramCosts, secondsLeft } from '@game/ram';
 import type { GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { newProfile, parseProfile } from '@progress/profile';
@@ -127,4 +130,49 @@ describe('a contract that a crash decides', () => {
     state.burn.run = null;
     expect(parseProfile(JSON.stringify(profile))?.run).toBeNull();
   });
+});
+
+describe('what ramming somebody costs', () => {
+  const trusted = (strength: number, truce: boolean): GameState => {
+    const state = ready(3, { strength, engines: 3 });
+    Object.assign(state.relations.trust, { grund: 4, hollum: 4, kryll: 2 });
+    if (truce) state.relations.truce.grund = 0;
+    return state;
+  };
+  const rockOf = (state: GameState): number => state.rocks[1]?.rock ?? 0;
+  it('is all their trust, a grudge, and some of the trust of whoever liked us, just as the card says', () => {
+    for (const strength of [1, 5]) for (const truce of [false, true]) {
+      const state = trusted(strength, truce), said = ramCosts(state, rockOf(state)), before = { ...state.relations.trust };
+      const { kept } = fly(state, strength === 1 ? STEADY : NOBODY);
+      expect(kept?.breaks).toBe(strength === 1);
+      expect(state.relations.trust).toEqual(truce ? { grund: 0, hollum: 2, kryll: 1 } : { grund: 0, hollum: 3, kryll: 2 });
+      expect(state.relations.grudge).toEqual({ grund: 2, hollum: 0, kryll: 0 });
+      for (const who of ['grund', 'hollum', 'kryll'] as const) expect(said.lost[who]).toBe(before[who] - state.relations.trust[who]);
+      expect(said.truce).toBe(truce);
+    }
+  });
+  it('is nothing when we veer off in time', () => {
+    const state = trusted(4, false);
+    fly(state, NOBODY, 60);
+    apply(state, { type: 'veer' });
+    while (state.burn.run !== null) step(state);
+    expect(state.relations).toMatchObject({ trust: { grund: 4, hollum: 4, kryll: 2 }, grudge: { grund: 0 } });
+  });
+});
+
+it('stops all ships from a broken rock, but not from another one that they have', () => {
+  const quiet = (broken: boolean, second = false): Set<string> => {
+    const state = newGame('3a', 4), mine = state.belt.map.find(({ owner }) => owner === 'kryll' || owner === 'hollum' || owner === 'grund'), who = mine?.owner, sent = new Set<string>();
+    if (mine === undefined || who === undefined || who === null || who === 'us') throw new Error('Nobody there');
+    mine.broken = broken;
+    const free = state.belt.map.find(({ owner }) => owner === null);
+    if (second && free !== undefined) free.owner = who;
+    planRaid(state, { who, rock: 0, ships: 1, due: 12 * DAY }, []);
+    if (nextRaid(state) !== null) sent.add('countdown');
+    for (let n = 0; n < 40 * DAY; n += 1) for (const event of step(state)) if (event.type === 'setOff' && event.journey.side === who) sent.add(event.journey.kind);
+    return sent;
+  };
+  expect([...quiet(false)]).toEqual(expect.arrayContaining(['countdown', 'scout', 'raid']));
+  expect([...quiet(true)]).toEqual([]);
+  expect([...quiet(true, true)]).toEqual(expect.arrayContaining(['countdown', 'scout', 'raid']));
 });
