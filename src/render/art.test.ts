@@ -1,17 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { FLAT, TAU, turnBetween } from '@game/board';
+import { TAU, turnBetween } from '@game/board';
 import { pictureFor, seenAt } from './art';
 
-describe('A picture that is baked from 24 sides', () => {
-  it('points exactly where it should on the board, and does not jump when the next picture takes over', () => {
-    let before = pictureFor(0), changes = 0;
-    for (let n = 1; n <= 7200; n += 1) {
-      const heading = (n / 7200) * TAU, now = pictureFor(heading), taken = seenAt((now.frame / 24) * TAU, 0.788);
-      expect(Math.abs(turnBetween(taken + now.tilt, seenAt(heading, FLAT)))).toBeLessThan(1e-9);
-      expect(Math.abs(now.tilt)).toBeLessThan(0.18);
-      if (now.frame !== before.frame) changes += 1;
-      before = now;
+describe('A turret, baked from 24 sides', () => {
+  it('is not tilted where it was baked', () => {
+    for (let n = 0; n < 24; n += 1) {
+      const { frame, tilt } = pictureFor((n / 24) * TAU);
+      expect(frame).toBe(n);
+      expect(tilt).toBeCloseTo(0, 9);
     }
-    expect(changes).toBe(24);
+  });
+  it('points exactly where it aims in between, with little tilt, also where the next picture takes over', () => {
+    for (let n = 0; n < 7200; n += 1) {
+      const heading = (n / 7200) * TAU, { frame, tilt } = pictureFor(heading);
+      expect(Math.abs(turnBetween(seenAt((frame / 24) * TAU) + tilt, seenAt(heading)))).toBeLessThan(1e-9);
+      // Half a step of 15 degrees, where the squashed circle is seen to turn fastest.
+      expect(Math.abs(tilt)).toBeLessThan(0.21);
+    }
   });
 });

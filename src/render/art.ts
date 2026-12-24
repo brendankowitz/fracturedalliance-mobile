@@ -42,14 +42,12 @@ export const TURNING: Readonly<Record<Turning, Placed>> = {
 };
 
 export const frameFor = (heading: number): number => ((Math.round((heading / TAU) * HEADINGS) % HEADINGS) + HEADINGS) % HEADINGS;
-/** How far the camera that took the pictures squashed a circle on the ground. The board is a little flatter still. */
-const SQUASH = 0.788;
-/** The angle in the picture of something that points along a heading, by how flat the ground looks. */
-export const seenAt = (heading: number, flat: number): number => Math.atan2(Math.sin(heading) * flat, Math.cos(heading));
-/** Which of its pictures points along a heading on the board, and how far that one has to be tilted to do so exactly. */
+/** The angle in the picture of something on the board that points along a heading. */
+export const seenAt = (heading: number): number => Math.atan2(Math.sin(heading) * FLAT, Math.cos(heading));
+/** Which picture of a turret points along a heading, and how far it has to be tilted to do so exactly. A turret was taken from where the board is seen, unlike the ships. */
 export function pictureFor(heading: number): { readonly frame: number; readonly tilt: number } {
-  const wanted = seenAt(heading, FLAT), frame = frameFor(Math.atan2(Math.sin(wanted) / SQUASH, Math.cos(wanted)));
-  return { frame, tilt: turnBetween(seenAt((frame / HEADINGS) * TAU, SQUASH), wanted) };
+  const frame = frameFor(heading);
+  return { frame, tilt: turnBetween(seenAt((frame / HEADINGS) * TAU), seenAt(heading)) };
 }
 
 function slice(sheet: Texture, columns: number, rows: number): Texture[] {
