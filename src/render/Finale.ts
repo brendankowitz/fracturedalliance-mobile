@@ -50,7 +50,7 @@ function sunrise(app: Application, art: Art): Picture {
   return {
     view, sky: 'sky-tribunal', shade: 0,
     update(age) {
-      const up = ease(age, 0, 2.2), calm = motion.calm, breath = calm ? 1 : 1 + 0.03 * Math.sin(age * 0.7), open = 1 - Math.exp(-age / 5);
+      const up = ease(age, 0, 2.2), calm = motion.calm, breath = calm ? 1 : 1 + 0.03 * Math.sin(age * 0.7), open = calm ? 1 : 1 - Math.exp(-age / 5);
       behind.begin();
       for (let n = 0; n < 14; n += 1) {
         const turn = (n / 14) * TAU + (calm ? 0 : age * 0.012) + chance(n) * 0.3, long = (150 + chance(n + 9) * 200) * up;
@@ -77,7 +77,7 @@ function sunrise(app: Application, art: Art): Picture {
       }
       front.end();
       const sway = calm ? 0 : Math.sin(age * 0.5) * 3;
-      ship.pose(-104 - Math.min(age, 40) * 0.25, 150 + sway, 2.35);
+      ship.pose(-104 - (calm ? 20 : Math.min(age, 40)) * 0.25, 150 + sway, 2.35);
       ship.body.tint = 0xc89a86;
     },
   };
