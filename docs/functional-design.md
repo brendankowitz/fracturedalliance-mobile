@@ -197,7 +197,7 @@ There are nine contracts. You play seven, because twice you choose between two. 
 
 **Unclaimed.** Goal: find and settle a rock with nightglass, then ship 20 crates of it by day 130. New: scouting, settling a second rock, freight. The catch: Odo's scouts are looking too, and Odo waves.
 
-**The long haul.** Goal: fill three special orders before they expire. New: orders, and rivals bidding against the hauler. The catch: every buyer wants the same ore, and the losers remember.
+**The long haul.** Goal: fill three special orders before they expire. New: orders, from rivals who pay more than the hauler. The catch: every buyer wants a different ore, nobody can dig enough of them all, and the losers remember.
 
 - **Plate:** the announcement. Four leaders say their people voted yes.
 
@@ -205,9 +205,9 @@ There are nine contracts. You play seven, because twice you choose between two. 
 
 *Vex offers a truce. It is a very long document.*
 
-- **Goal:** ship 250 crates by day 140, while Vex sends a new demand every 20 days.
+- **Goal:** ship 320 crates by day 140, while Vex sends a new demand every 12 days.
 - **New:** calls, trust, truces, standing deals.
-- **The catch:** each demand is worse than the last. Obey and you may miss the deadline. Refuse and the raids begin. You choose when peace costs too much.
+- **The catch:** each demand is worse than the last. Obey and you may miss the deadline. Refuse and the raids begin. Pay twice in a row and Vex comes to see what else you have, with twice the ships and after saying so; a refusal, that raid or a truce starts the count again. However friendly you were before, Vex starts with trust 2 at most. You choose when peace costs too much.
 - **Plate:** a frightened engineer asks to stop the engines. Nobody answers.
 
 ### 5. Choose: Dry dock or Answering fire

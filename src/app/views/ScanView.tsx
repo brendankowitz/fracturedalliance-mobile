@@ -2,8 +2,9 @@
 import { useState, type ReactElement } from 'react';
 import { beltRock, homes, isWreck, lateFee, minesBetween, moveTrip, scoutTrip, settleTrip, type BeltCommand, type Trip } from '@game/belt';
 import { supply } from '@game/colony';
+import { canVisit, MOST_TRUST, raidsBy, truceLeft } from '@game/relations';
 import { DAY, ORE, ORES } from '@game/content';
-import { FREIGHTER, flightOf, freightTrip, waitsFor, type Cargo, type Route } from '@game/freight';
+import { FREIGHTER, flightOf, freightTrip, resale, waitsFor, type Cargo, type Route } from '@game/freight';
 import { colonyAt, contractOf, underAttack, type GameState, type Owner } from '@game/state';
 import type { BeltMap } from '@render/Map';
 import { seamArt, urlOf } from '@render/pictures';
@@ -11,6 +12,7 @@ import type { CueName } from '../audio/cues';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
 import { hasWhat, nameOf } from '../tells/belt';
+import { days as inDays } from '../tells/words';
 import type { Drag, View } from './view';
 import './scan.css';
 
@@ -167,7 +169,8 @@ function Between({ session, from, to, back }: { readonly session: Session; reado
 
 function doing(state: GameState, route: Route): string {
   const flight = flightOf(state, route);
-  if (route.sold) return flight === undefined ? `Sold. ${waitsFor(state, route) ?? ''}.` : 'Sold. It delivers what it has aboard, and is gone.';
+  const gone = route.lent ? 'Going back' : 'Sold';
+  if (route.sold) return flight === undefined ? `${gone}. ${waitsFor(state, route) ?? ''}.` : `${gone}. It delivers what it has aboard, and is gone.`;
   if (flight === undefined) return `${waitsFor(state, route) ?? 'About to leave'}.`;
   const crates = ORES.filter((ore) => flight.load.crates[ore] > 0).map((ore) => `${flight.load.crates[ore]} ${ORE[ore].name.toLowerCase()}`).join(', ');
   return `${flight.to === route.from ? 'On its way back' : crates === '' ? `Carrying ${flight.load.tank ?? 'nothing'}` : `Carrying ${crates}`}, ${away(Math.max(1, Math.ceil((flight.due - state.tick) / DAY)))} to go.`;
@@ -190,7 +193,7 @@ function Freighters({ session, routes, back, more }: { readonly session: Session
         {routes.length > 1 && <button type="button" className="go dim" onClick={() => { forget(); setN(n + 1); }}>Next</button>}
         <button type="button" className="go dim" onClick={more}>Add</button>
         <button type="button" className={`go ${hunted && !route.held ? '' : 'dim'}`} data-testid="hold" disabled={route.sold} onClick={() => { session.send({ type: 'hold', route: route.id }); }}>{route.held ? 'Let go' : 'Hold'}</button>
-        <button type="button" className={`go ${asked === null ? 'dim' : 'hot'}`} disabled={route.sold} onClick={() => { ask('sell', () => { session.send({ type: 'sell', route: route.id }); }); }}>{asked === null ? 'Sell' : `For ${FREIGHTER.cost / 2}?`}</button>
+        <button type="button" className={`go ${asked === null ? 'dim' : 'hot'}`} disabled={route.sold} onClick={() => { ask('sell', () => { session.send({ type: 'sell', route: route.id }); }); }}>{route.lent ? (asked === null ? 'Return' : 'Really?') : asked === null ? 'Sell' : `For ${resale(route)}?`}</button>
       </>
     }>
       {hunted ? <p className="red">Raiders are after it. {whereabouts(state, route)}</p> : <p>{doing(state, route)}</p>}
@@ -230,7 +233,17 @@ function Ours({ session, rock }: { readonly session: Session; readonly rock: num
 function Theirs({ session, rock, owner }: { readonly session: Session; readonly rock: number; readonly owner: Owner }): ReactElement {
   const spot = beltRock(session.state, rock);
   if (spot === undefined) return <div />;
-  return <Card look={spot.look} title={spot.name} actions={<><Close session={session} /><button type="button" className="go dim" onClick={() => { session.visit(rock); }}>Have a look</button></>}><p>{LIVES[owner]} They wave when we go by.</p></Card>;
+  const { state } = session, look = <button type="button" className="go dim" onClick={() => { session.visit(rock); }}>Have a look</button>;
+  if (owner === 'us' || !contractOf(state).views.includes('comms')) return <Card look={spot.look} title={spot.name} actions={<><Close session={session} />{look}</>}><p>{LIVES[owner]} They wave when we go by.</p></Card>;
+  const raid = Math.min(...raidsBy(state, owner)), truce = truceLeft(state, owner), known = canVisit(state, owner);
+  return (
+    <Card look={spot.look} title={spot.name} actions={<><Close session={session} />{known && look}<button type="button" className="go" onClick={() => { session.open('comms'); }}>Comms</button></>}>
+      {[
+        <p key="who">{LIVES[owner]} Trust {state.relations.trust[owner]} of {MOST_TRUST}.</p>,
+        raid < Infinity ? <p key="raid" className="red">Their raid lands in {inDays(raid - state.tick)}.</p> : truce !== null ? <p key="truce" className="amber">Truce holds for {inDays(truce)}.</p> : known ? null : <p key="agent">An agent could tell us more.</p>,
+      ]}
+    </Card>
+  );
 }
 
 function ScanPanel({ session }: { readonly session: Session }): ReactElement | null {

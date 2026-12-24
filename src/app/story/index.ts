@@ -5,8 +5,9 @@ import { LASTING } from '@progress/profile';
 import { CAPTAINS } from '../../story/captains';
 import { CONTRACT_STORY } from '../../story/contracts';
 import { EVIDENCE, PLATES, WHOLE_NIGHT, type Plate } from '../../story/plates';
-import type { Speaker, TruthId } from '../../story/types';
-import { toCall, type Call, type ContractCalls } from './call';
+import type { Speaker, Talk, TruthId } from '../../story/types';
+import { toCall, type Call, type Charter, type ContractCalls } from './call';
+import { clueCall } from './clues';
 import { contract1 } from './contract-1';
 import { contract2 } from './contract-2';
 import { contract3a } from './contract-3a';
@@ -17,10 +18,9 @@ import { contract5b } from './contract-5b';
 import { contract6 } from './contract-6';
 import { contract7 } from './contract-7';
 import { findCall } from './finds';
-import { peopleCall } from './people';
 import { quickCall } from './quick';
 
-export { isUseless, type Call, type Reply } from './call';
+export { isUseless, NO_CHARTER, type Call, type Charter, type Reply } from './call';
 
 export const SPEAKERS: Readonly<Record<Speaker, { readonly name: string; readonly from: string; readonly art: string | null }>> = {
   marlow: { name: 'Marlow', from: 'Helion head office', art: null },
@@ -40,15 +40,30 @@ function helloFrom(who: Speaker, { captain }: GameState, heard: readonly string[
   if (captain === null || heard.includes(LASTING + who) || !(who === 'marlow' || who === 'vex' || who === 'odo' || who === 'elder')) return null;
   return { id: LASTING + who, who, lines: CAPTAINS[captain].hello[who], replies: [{ text: 'Hello', then: [] }] };
 }
-
-function contractCall(state: GameState, heard: readonly string[]): Call | null {
-  const { opening, mid } = CONTRACT_STORY[state.contract], { when, deeds } = CONTRACT_CALLS[state.contract];
-  const due = [...opening, ...mid].find(({ id }) => !heard.includes(id) && when[id]?.(state) === true);
-  return due === undefined ? null : helloFrom(due.who, state, heard) ?? toCall(state, due, { deeds });
+/** A call that waited under Comms, after their hello when they have never spoken to this captain. */
+export function greeted(state: GameState, heard: readonly string[], call: Call): Call {
+  const hello = helloFrom(call.who, state, heard);
+  return hello === null ? call : { ...hello, replies: hello.replies.map((reply) => ({ ...reply, after: call })) };
 }
-/** The contract's own calls come first. The others wait, and so must leave the state as they are answered. */
-export const nextCall = (state: GameState, heard: readonly string[], truth: TruthId): Call | null =>
-  (state.mode === 'quick' ? quickCall(state) : contractCall(state, heard) ?? peopleCall(state)) ?? findCall(state, truth);
+
+/** What the story rings by itself. The contract's own calls come first, then what gives the truth away. */
+function storyCall(state: GameState, heard: readonly string[], charter: Charter): Call | null {
+  const { opening, mid } = CONTRACT_STORY[state.contract], { when, deeds } = CONTRACT_CALLS[state.contract];
+  const due = [...opening, ...mid].find(({ id }) => !heard.includes(id) && when[id]?.(state, charter) === true), call = due === undefined ? clueCall(state, heard, charter) : toCall(state, due, { deeds });
+  return call === null ? null : helloFrom(call.who, state, heard) ?? call;
+}
+/**
+ * What rings by itself. Finds come last, and so must leave the state as they are answered. In a contract, calls from
+ * rivals do not ring: they wait under Comms.
+ */
+export const nextCall = (state: GameState, heard: readonly string[], charter: Charter): Call | null =>
+  (state.mode === 'quick' ? quickCall(state) : storyCall(state, heard, charter)) ?? findCall(state, charter.truth ?? 'clerk');
+
+/** What somebody has to say about how a contract ended. */
+export function lastWord(contract: ContractId, how: 'won' | 'late' | 'command'): Talk {
+  const { won, lost } = CONTRACT_STORY[contract];
+  return how === 'won' ? won : how === 'late' ? lost.deadline : lost.command;
+}
 
 export function plateOf(contract: ContractId, truth: TruthId): Plate {
   const { plate } = CONTRACTS[contract];

@@ -1,0 +1,23 @@
+/* The face above, and what they say under it, as on the wall of a small bridge. */
+.fa .over.on-screen { padding: 0; justify-content: flex-end; }
+.on-screen > .portrait { flex: 1 1 0; min-height: 170px; box-shadow: inset 0 -30px 40px -20px #000; }
+.fa .over.on-screen .sheet.call { margin: 0; gap: 11px; padding: 14px 12px calc(14px + env(safe-area-inset-bottom)); }
+.on-screen .sheet::before { border-radius: 0; }
+.on-screen .caller { justify-content: space-between; padding: 7px 12px; }
+.mood { display: grid; justify-items: end; gap: 3px; } .mood small { font-size: 13px; color: #aeb6c8; }
+.until { font-size: 14px; }
+.trust { display: inline-flex; align-items: center; gap: 4px; color: #7ff0b4; }
+.trust.mid { color: #ffc877; } .trust.low { color: #ff7a66; }
+.trust small { font-size: 13px; color: #c6cfe4; margin-right: 3px; }
+.trust i { width: 14px; height: 10px; border-radius: 2px; background: #2b3142; box-shadow: inset 0 0 0 1px #4a5266; }
+.trust i.on { background: currentColor; box-shadow: 0 0 7px -1px currentColor; }
+.fa .key.rings { color: #fff; background: radial-gradient(ellipse at 50% 0, #ffb347, #8c4a14 62%, #4d2408); animation: beat .8s infinite alternate; }
+.key.rings::after { content: ""; position: absolute; top: -3px; right: 6px; width: 13px; height: 13px; border-radius: 50%; background: #ff5c48; box-shadow: 0 0 0 2px #15181f, 0 0 10px #ff5c48; }
+.fa .key.rings { position: relative; }
+/* Dark on a dimmed button could not be read, and this is the one thing there that matters. */
+.lacks { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 5px; background: rgba(6, 8, 13, .86); color: #ff9d8c; font-size: 13px; line-height: 20px; }
+.said { display: grid; grid-template-columns: 76px 1fr; gap: 11px; align-items: center; text-shadow: none; } .said p { font-size: 14px; line-height: 1.25; } .said p + p { margin-top: 5px; }
+.said > .portrait, .said > .face { width: 76px; height: 84px; border-radius: 6px; } .said > .face { height: 76px; }
+@media (max-height: 700px) {
+  .said { padding-block: 6px; } .said p { font-size: 13px; line-height: 1.2; } .on-screen .speech { font-size: 15px; line-height: 1.28; } .fa .over.on-screen .sheet.call { gap: 9px; padding-top: 11px; } }
+@media (prefers-reduced-motion: reduce) { .fa .key.rings { animation: none; } }

@@ -37,7 +37,8 @@ function place(sprite: Sprite, name: string): Sprite {
 const WARM: readonly Turning[] = ['raider', 'gunship', 'odo', 'contempt'];
 /** What a raider looks like, by who sent it. */
 export const RAIDERS: Readonly<Record<Side, Turning>> = { us: 'raider', kryll: 'raider', hollum: 'odo', grund: 'grund', helion: 'helion' };
-const lookOf = ({ hull, side }: Ship): Turning => (hull === 'raider' ? RAIDERS[side] : hull);
+/** Who has sent ships to help us. They fly on our side, in their own colours. */
+const lookOf = ({ hull, side }: Ship, helper: Side | null): Turning => (hull === 'raider' ? RAIDERS[side === 'us' ? helper ?? side : side] : hull);
 
 export class Turned {
   readonly view = new Container();
@@ -201,7 +202,7 @@ export class Board implements Scene<Look> {
     this.#layRock(state, colony);
     this.#layTiles(state, colony, look);
     this.#stand(state, colony, dt);
-    this.#fly(colony, part);
+    this.#fly(colony, state.relations.helper, part);
     this.#visit(state, colony, part);
     this.#shoot(colony, part);
     this.#effects.update(dt);
@@ -357,7 +358,7 @@ export class Board implements Scene<Look> {
     }
   }
 
-  #fly(colony: Colony, part: number): void {
+  #fly(colony: Colony, helper: Side | null, part: number): void {
     const alive = new Set(colony.ships.map((s) => s.id));
     for (const [id, ship] of this.#ships) {
       if (alive.has(id)) continue;
@@ -369,7 +370,7 @@ export class Board implements Scene<Look> {
     for (const ship of colony.ships) {
       let shown = this.#ships.get(ship.id);
       if (shown === undefined) {
-        shown = { turned: new Turned(this.#art, lookOf(ship), ship.side === 'us' ? 0.8 : 0.86), bar: new Graphics(), hp: ship.hp };
+        shown = { turned: new Turned(this.#art, lookOf(ship, helper), ship.side === 'us' ? 0.8 : 0.86), bar: new Graphics(), hp: ship.hp };
         this.#shadows.addChild(shown.turned.shadow);
         this.#air.addChild(shown.turned.view, shown.bar);
         this.#ships.set(ship.id, shown);

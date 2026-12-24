@@ -8,7 +8,7 @@ import { PLATES } from '../../story/plates';
 import { FINDS } from '../../story/finds';
 import { PEOPLE } from '../../story/people';
 import { toCall, type Call } from './call';
-import { CONTRACT_CALLS, nextCall, plateOf } from '.';
+import { CONTRACT_CALLS, NO_CHARTER, nextCall, plateOf } from '.';
 
 const STATE = newGame('2', 9);
 
@@ -47,7 +47,7 @@ describe('nobody is ever stuck in a call', () => {
   it('and so has everything that rings in the open belt, where that answer also closes the call', () => {
     const state = newGame('2', 9, PLAIN, 'quick');
     const rings = (id: string, type: string): void => {
-      const call = nextCall(state, [], 'clerk');
+      const call = nextCall(state, [], NO_CHARTER);
       if (call === null) throw new Error(`${id} never rings`);
       expect(free(call), id).toBeGreaterThan(0);
       for (const reply of call.replies) expect(reply.then.at(-1), id).toMatchObject({ type });

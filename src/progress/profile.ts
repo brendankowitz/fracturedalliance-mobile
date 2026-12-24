@@ -1,4 +1,5 @@
 /** What is kept between visits: licences, plates, the way through the charter, and the contract being played. */
+import { promise } from '@game/belt';
 import { carryFrom, type Carry } from '@game/carry';
 import { isRecord, isWhole } from '@game/check';
 import { beltOfDay, CODES } from '@game/code';
@@ -109,7 +110,10 @@ function siteOf(profile: Profile): { readonly seed: number; readonly condition: 
 export const conditionOf = (profile: Profile): ConditionId | null => siteOf(profile).condition;
 export function deal(profile: Profile): GameState {
   const { seed, condition } = siteOf(profile), { captain, blueprints, friend } = profile;
-  return newGame(profile.contract, seed, { captain, blueprints, friend, condition, terms: [], shape: null, carry: carryOf(profile) });
+  const state = newGame(profile.contract, seed, { captain, blueprints, friend, condition, terms: [], shape: null, carry: carryOf(profile) });
+  // Contract 3a is where a second rock and freighters come in.
+  if (!profile.path.includes('3a')) promise(state);
+  return state;
 }
 
 /** The one after it. The same one stays where the charts end, and where there are two to choose from. */

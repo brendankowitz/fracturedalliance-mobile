@@ -8,7 +8,7 @@ import { dealSite, distance, type Point, type Site } from './board';
 import { count, flag, list, number, one, orNull, shape, text } from './check';
 import { roomIn, supply } from './colony';
 import { DAY, ORES, RESERVE_DAYS, type Ore, type Seam } from './content';
-import { ambush, freightTrip, halve, route, runFreight, type Ambush, type Cargo, type Route } from './freight';
+import { ambush, freightTrip, halve, newRoute, resale, route, runFreight, type Ambush, type Cargo, type Route } from './freight';
 import { journey, moveJourneys, sendOff, type Journey } from './journeys';
 import { newRival, rebuild } from './rival';
 import { mixSeed } from './rng';
@@ -64,6 +64,8 @@ export interface BeltState {
   routes: Route[];
   ambush: Ambush | null;
   seeker: Seeker | null;
+  /** The tick head office lends a second rock and a freighter, or null when it will not, or has. */
+  lends: number | null;
 }
 
 export type BeltCommand =
@@ -73,7 +75,7 @@ export type BeltCommand =
   | { readonly type: 'hold' | 'sell'; readonly route: number };
 export type BeltEvent =
   /** A rock is seen for the first time, or somebody of ours has landed on it for good. */
-  | { readonly type: 'lit' | 'settled'; readonly rock: number }
+  | { readonly type: 'lit' | 'settled' | 'lent'; readonly rock: number }
   /** A scout has come upon something strange. */
   | { readonly type: 'odd'; readonly rock: number }
   | { readonly type: 'salvage' | 'toll'; readonly rock: number; readonly credits: number }
@@ -264,6 +266,12 @@ function goBack(state: GameState, kind: 'scout' | 'settlers', from: number, home
   else sendOff(state, { kind, side: 'us', from, to, due: state.tick + ticksTo(state, from, to, SETTLERS.speed), load: { people, kit: false, struck: false } }, events);
 }
 
+/** Seen from afar, a rock may still have something odd on it that nobody has been to look at. */
+function lookRound(rock: BeltRock, events: GameEvent[]): void {
+  if (!rock.find) return;
+  rock.find = false;
+  events.push({ type: 'odd', rock: rock.id });
+}
 function landSettlers(state: GameState, { from, to, load }: Extract<Journey, { kind: 'settlers' }>, events: GameEvent[]): void {
   const rock = beltRock(state, to), there = colonyAt(state, to);
   const { people, kit } = load;
@@ -280,8 +288,7 @@ function landSettlers(state: GameState, { from, to, load }: Extract<Journey, { k
     addColony(state, newColony(to, 'us', siteOf(state, rock), people, state.nextId));
     state.nextId += 1;
     events.push({ type: 'settled', rock: to });
-    // Seen from afar, it may still have something odd on it that nobody has been to look at.
-    if (rock.find) { rock.find = false; events.push({ type: 'odd', rock: to }); }
+    lookRound(rock, events);
   }
 }
 
@@ -339,6 +346,26 @@ function drift({ belt: { shape: kind, map } }: GameState): void {
   }
 }
 
+/** For whoever has never had a second rock: head office will lend one, if the contract says so. */
+export function promise(state: GameState): void {
+  const { lends } = contractOf(state);
+  if (lends !== undefined) state.belt.lends = (lends - 1) * DAY;
+}
+/** The nearest rock that is free, with people on it, and a freighter to bring its ore home. */
+function lend(state: GameState, events: GameEvent[]): void {
+  const { belt: { lends, map } } = state, [anvil] = map;
+  if (lends === null || state.tick < lends || anvil === undefined) return;
+  state.belt.lends = null;
+  const rock = map.filter((other) => other.owner === null && !isWreck(other) && coming(state, other.id) === 0).sort((a, b) => distance(a, anvil) - distance(b, anvil))[0];
+  if (rock === undefined) return;
+  addColony(state, newColony(rock.id, 'us', siteOf(state, rock), SETTLERS.people, state.nextId));
+  state.nextId += 1;
+  state.belt.routes.push(newRoute(state, rock.id, 0, 'ore', true));
+  state.nextId += 1;
+  events.push({ type: 'lent', rock: rock.id });
+  lookRound(rock, events);
+}
+
 /** Takes the missing ore out of Anvil, and leaves something plainer there. */
 function hide(state: GameState): void {
   const missing = contractOf(state).belt?.missing, [anvil] = state.rocks;
@@ -355,13 +382,13 @@ export const belt: System = {
     name: 'belt',
     // Put together only when a save is read, because these files import one another.
     whole: (value) => shape<BeltState>({
-      shape: one(null, ...SHAPES), map: list(rock), journeys: list(journey), reached: list(text), mines: list(shape<Point>(place)), routes: list(route), ambush: orNull(ambush), seeker: orNull(seeker),
+      shape: one(null, ...SHAPES), map: list(rock), journeys: list(journey), reached: list(text), mines: list(shape<Point>(place)), routes: list(route), ambush: orNull(ambush), seeker: orNull(seeker), lends: orNull(count),
     })(value),
-    entries: { map: { seen: false, rich: [], ice: false, find: false, salvage: 0 }, journeys: {}, routes: { sold: false, aboard: null } },
+    entries: { map: { seen: false, rich: [], ice: false, find: false, salvage: 0 }, journeys: {}, routes: { lent: false, sold: false, aboard: null } },
   },
   start(state) {
     const plan = contractOf(state).belt, { rules } = state;
-    state.belt = { shape: null, map: [], journeys: [], reached: [], mines: [], routes: [], ambush: null, seeker: null };
+    state.belt = { shape: null, map: [], journeys: [], reached: [], mines: [], routes: [], ambush: null, seeker: null, lends: null };
     if (plan === undefined) return;
     Object.assign(state.belt, dealMap(state.seed, plan, rules));
     if (rules.minefield) state.belt.mines = dealMines(state.seed, state.belt.map);
@@ -391,7 +418,7 @@ export const belt: System = {
         const { rock: from, to, cargo } = command, trip = freightTrip(state, from, to, cargo);
         if (trip.trouble !== null) return true;
         state.credits -= trip.credits;
-        state.belt.routes.push({ id: state.nextId, from, to, cargo, held: false, since: state.tick, hunted: state.tick + 14 * DAY, sold: false, aboard: null });
+        state.belt.routes.push(newRoute(state, from, to, cargo, false));
         events.push({ type: 'freighter', route: state.nextId });
         state.nextId += 1;
         return true;
@@ -402,7 +429,7 @@ export const belt: System = {
         if (command.type === 'hold') mine.held = !mine.held;
         else {
           mine.sold = true;
-          state.credits += freightTrip(state, mine.from, mine.to, mine.cargo).credits / 2;
+          state.credits += resale(mine);
         }
         events.push({ type: 'freighter', route: mine.id });
         return true;
@@ -427,6 +454,7 @@ export const belt: System = {
       if (event.journey.kind === 'settlers') landSettlers(state, event.journey, events);
     }
     giveUp(state, events);
+    lend(state, events);
     runFreight(state, events);
     seek(state, events);
     if (state.tick % DAY === 0) for (const colony of state.rocks) if (colony.owner !== 'us') rebuild(state, colony);

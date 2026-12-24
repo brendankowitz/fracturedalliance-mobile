@@ -1,0 +1,26 @@
+.portrait { position: relative; overflow: hidden; background: #101320; }
+.portrait svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* An old screen: faint lines, and light that falls away at the edges. */
+.portrait::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .2) 0 1px, transparent 1px 3px), radial-gradient(ellipse at 50% 42%, transparent 48%, rgba(0, 0, 0, .55)); }
+.of-kryll { background: linear-gradient(180deg, rgba(0, 0, 0, .1), rgba(0, 0, 0, .55)), repeating-linear-gradient(90deg, #2c0408 0, #7a1420 13px, #4b0a12 21px, #2c0408 28px); }
+.of-hollum { background: radial-gradient(ellipse at 50% 30%, rgba(255, 196, 92, .5), transparent 62%), repeating-linear-gradient(0deg, #4a2c0c 0 30px, #2d1905 31px 33px), #4a2c0c; }
+.of-grund { background: radial-gradient(ellipse at 24% 18%, rgba(126, 134, 255, .5), transparent 52%), linear-gradient(200deg, #2b2f66, #0d0f26 70%); }
+
+.lean { transform-origin: 390px 820px; animation: lean 9s infinite alternate ease-in-out; }
+.of-hollum .lean { animation-duration: 6.5s; } .of-grund .lean { animation-duration: 14s; }
+.lid { transform: translateY(var(--up, -100px)); animation: blink 5.3s infinite; }
+.of-hollum .lid { animation-duration: 4.1s; } .of-grund .lid { animation-duration: 8.7s; }
+.gaze { animation: glance 13s infinite ease-in-out; }
+.of-hollum .gaze { animation-duration: 8s; } .of-grund .gaze { animation-duration: 21s; }
+@keyframes lean { from { transform: rotate(-.9deg) scale(1.02); } to { transform: rotate(.9deg) translateY(4px) scale(1.035); } }
+@keyframes blink { 0%, 94% { transform: translateY(var(--up, -100px)); } 96%, 97% { transform: none; } 100% { transform: translateY(var(--up, -100px)); } }
+@keyframes glance { 0%, 58% { transform: none; } 61%, 70% { transform: translateX(9px); } 73%, 84% { transform: translateX(-9px); } 87%, 100% { transform: none; } }
+
+.sour { --up: -58px; }
+/* The mask slips: the light goes cold, and they lean in. */
+.odd { filter: saturate(.55) brightness(.86) hue-rotate(-14deg); }
+.odd .lean { transform: scale(1.12); animation: closer 11s infinite alternate ease-in-out; }
+.odd .lid { animation: none; } .odd .gaze { animation: none; }
+.odd.of-hollum .gaze { transform: translateX(13px); } .odd.of-hollum .lean { transform-origin: 300px 820px; }
+@keyframes closer { from { transform: scale(1.1); } to { transform: scale(1.17); } }
+@media (prefers-reduced-motion: reduce) { .portrait .lean, .portrait .lid, .portrait .gaze { animation: none; } }
