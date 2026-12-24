@@ -121,6 +121,8 @@ const SCENES: Readonly<Record<string, Recorded>> = {
 
 const at = (sorted: readonly number[], part: number): string => (sorted[Math.floor(sorted.length * part)] ?? 0).toFixed(1);
 const spread = (list: readonly number[]): string => { const sorted = [...list].sort((a, b) => a - b); return `${at(sorted, 0.5)} / ${at(sorted, 0.95)}`; };
+/** Slowing down is done by stopping now and then, which the average sees better than the middle does. */
+const mean = (list: readonly number[]): string => (list.reduce((a, b) => a + b, 0) / Math.max(1, list.length)).toFixed(1);
 
 for (const [name, { profile, start }] of Object.entries(SCENES)) test(name, async ({ page }) => {
   const errors: string[] = [];
@@ -138,7 +140,7 @@ for (const [name, { profile, start }] of Object.entries(SCENES)) test(name, asyn
     await page.evaluate((seconds) => window.meter.run(seconds), SECONDS);
     await wire.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     const { frames, draws } = await page.evaluate(() => ({ frames: window.meter.frames, draws: window.meter.draws }));
-    row.push(`${rate}x ${spread(frames)} ms`, `draws ${spread(draws)}`);
+    row.push(`${rate}x ${spread(frames)} ms, mean ${mean(frames)}`, `draws ${spread(draws)}`);
     // Somebody calling, or a lost colony, would make a pretty number of nothing.
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.locator('main')).toHaveAttribute('data-screen', name === 'title' ? 'title' : 'play');

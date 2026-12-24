@@ -2,18 +2,28 @@
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import type { Art } from './art';
 
-interface Live { readonly view: Container; readonly life: number; age: number; readonly move: (p: number, dt: number) => void }
+interface Live { readonly views: readonly Container[]; readonly life: number; age: number; readonly move: (p: number, dt: number) => void }
 
 export class Effects {
   readonly view = new Container();
+  /**
+   * Lights and solid things apart. Each change between the two is one more order to the graphics chip, and a raid
+   * throws dozens of both. What shines lies on top, and only the glow behind a crate lies underneath.
+   */
+  readonly #under = new Container();
+  readonly #solid = new Container();
+  readonly #light = new Container();
   readonly #art: Art;
   #live: Live[] = [];
 
-  constructor(art: Art) { this.#art = art; }
+  constructor(art: Art) { this.#art = art; this.view.addChild(this.#under, this.#solid, this.#light); }
 
   #add(view: Container, life: number, move: Live['move']): void {
-    this.view.addChild(view);
-    this.#live.push({ view, life, age: 0, move });
+    (view.blendMode === 'add' ? this.#light : this.#solid).addChild(view);
+    this.#start([view], life, move);
+  }
+  #start(views: readonly Container[], life: number, move: Live['move']): void {
+    this.#live.push({ views, life, age: 0, move });
     move(0, 0);
   }
   #sprite(texture: Texture, x: number, y: number, size: number, tint = 0xffffff, light = true): Sprite {
@@ -79,13 +89,13 @@ export class Effects {
   /** A crate on its way from the store up into the hold. */
   crate(texture: Texture, from: { x: number; y: number }, to: { x: number; y: number }): void {
     const glow = this.#sprite(this.#art.glow, from.x, from.y, 40, 0xffd98a), crate = this.#sprite(texture, from.x, from.y, 44, 0xffffff, false);
-    const both = new Container();
-    both.addChild(glow, crate);
-    this.#add(both, 0.62, (p) => {
+    this.#under.addChild(glow);
+    this.#solid.addChild(crate);
+    this.#start([glow, crate], 0.62, (p) => {
       const q = p * p * (3 - 2 * p), x = from.x + (to.x - from.x) * q, y = from.y + (to.y - from.y) * q;
       crate.position.set(x, y); glow.position.set(x, y);
       crate.width = crate.height = 44 - 22 * q;
-      both.alpha = p > 0.9 ? (1 - p) * 10 : 1;
+      glow.alpha = crate.alpha = p > 0.9 ? (1 - p) * 10 : 1;
     });
   }
 
@@ -93,7 +103,7 @@ export class Effects {
     for (const live of this.#live) {
       live.age += dt;
       if (live.age < live.life) live.move(live.age / live.life, dt);
-      else live.view.destroy({ children: true });
+      else for (const view of live.views) view.destroy();
     }
     this.#live = this.#live.filter((live) => live.age < live.life);
   }
