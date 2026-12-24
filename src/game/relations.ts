@@ -482,7 +482,10 @@ function suffer(state: GameState, who: Rival, destroyed: boolean, events: GameEv
 function payBack(state: GameState, events: GameEvent[]): void {
   const { relations } = state, { owed } = relations;
   if (owed === 0 || isBroken(state, 'grund') || state.rocks.some((colony) => colony.owner === 'grund' && underAttack(colony))) return;
-  const ships = Math.min(6, owed), volleys = Math.min(4, Math.ceil((2 * owed) / ships)), due = nextDue(state, 'grund', ANNOUNCED_DAYS);
+  // In a war over us they come by a timetable as well. So what they pay back is smaller, and one visit pays for every salvo up to then.
+  const { sides } = contractOf(state);
+  if (sides !== undefined && raidsBy(state, 'grund').length > 0) return;
+  const ships = Math.min(sides?.paysBack ?? 6, owed), volleys = Math.min(4, Math.ceil((2 * owed) / ships)), due = nextDue(state, 'grund', ANNOUNCED_DAYS);
   relations.owed = 0;
   relations.raids.grund = { sent: relations.raids.grund.sent + 1, last: due };
   ring(state, 'grund', 'attack', events);

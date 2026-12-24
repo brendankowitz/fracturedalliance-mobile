@@ -8,9 +8,10 @@ import { newGame } from './newGame';
 import { runLacks } from './ram';
 import { atPeace, homeOf, raidsBy } from './relations';
 import { strike } from './raid';
+import { garrison } from './rival';
 import { PLAIN } from './rules';
 import { LENT, enemyOf, refusedBy, stands, type Loan, type Party } from './sides';
-import { contractOf, dayOf, newBuilding, type GameState } from './state';
+import { contractOf, dayOf, newBuilding, type Colony, type GameState } from './state';
 import { apply, step } from './step';
 
 const cells = Array.from({ length: CELLS }, (_, cell) => cell);
@@ -123,5 +124,24 @@ describe('What contract 6 leaves behind', () => {
     const trust = { kryll: 0, hollum: 4, grund: 2 };
     expect((['kryll', 'hollum', 'grund'] as const).map((who) => stands({ trust, refused: null }, who))).toEqual(['enemy', 'friend', 'neither']);
     expect(stands({ trust, refused: 'hollum' }, 'hollum')).toBe('enemy');
+  });
+});
+
+describe('What the war adds to the raids', () => {
+  it('the Elder pays back in one visit for every salvo up to then, and with two ships at most', () => {
+    const state = war('hollum'), owes = (hits: number): void => { state.relations.owed += hits; pass(state, 1); };
+    owes(5);
+    expect([...state.raid.coming, ...state.belt.journeys.flatMap(({ kind, load }) => (kind === 'raid' ? [load] : []))].map(({ ships }) => ships)).toEqual([2]);
+    owes(4); owes(3);
+    expect(raidsBy(state, 'grund')).toHaveLength(1);
+    expect(state.relations.owed).toBe(7);
+  });
+  it('Odo has one more ship ready than in any other contract', () => {
+    const state = war('grund'), odo = homeOf(state, 'hollum'), other = newGame('5a', 3, PLAIN);
+    const usual = other.rocks.find(({ owner }) => owner === 'hollum' || owner === 'grund' || owner === 'kryll');
+    if (odo === undefined || usual === undefined) throw new Error('No rival');
+    const turrets = (colony: Colony): number => colony.buildings.filter(({ kind, on }) => kind === 'turret' && on).length;
+    expect(garrison(state, odo)).toHaveLength(2 + Math.floor(turrets(odo) / 2));
+    expect(garrison(other, usual)).toHaveLength(1 + Math.floor(turrets(usual) / 2));
   });
 });

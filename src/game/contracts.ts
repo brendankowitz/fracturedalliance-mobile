@@ -53,6 +53,10 @@ export interface ContractDef {
   readonly sides?: {
     /** How the one we refuse comes for us: the first day, the days between, and the ships. The Elder's are bastions, so fewer do. */
     readonly first: number; readonly every: number; readonly ships: Readonly<Record<'hollum' | 'grund', readonly number[]>>;
+    /** The most ships that the Elder sends for what we did to them, besides those. */
+    readonly paysBack: number;
+    /** How many more ships than usual come up to meet an attack on each. */
+    readonly guards: Readonly<Record<'hollum' | 'grund', number>>;
     /** The hits that the walls round each command take before it feels one. */
     readonly walls: Readonly<Record<'hollum' | 'grund', number>>;
   };
@@ -135,7 +139,7 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   '6': {
     name: 'Crossfire', grant: 1200, goal: { kind: 'breakOrPeace', trust: 4 }, deadline: 150, plate: 6, next: ['7'], ready: true,
     views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine', 'silo'], raids: [], agents: true, deals: true,
-    later: { engine: 8 }, mostTrust: 3, sides: { first: 24, every: 22, ships: { hollum: [2, 2, 3, 3], grund: [1, 1, 1, 2] }, walls: { hollum: 16, grund: 10 } },
+    later: { engine: 8 }, mostTrust: 3, sides: { first: 24, every: 22, ships: { hollum: [2, 2, 3, 3], grund: [1, 1, 1, 2] }, paysBack: 2, guards: { hollum: 1, grund: 0 }, walls: { hollum: 16, grund: 8 } },
     belt: { rocks: 9, rivals: [{ who: 'hollum', strength: 3 }, { who: 'grund', strength: 3 }] },
   },
 

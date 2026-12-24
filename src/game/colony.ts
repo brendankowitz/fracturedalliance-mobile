@@ -98,6 +98,8 @@ export function oreUnder(colony: Colony, cell: number): Ore | null {
   return seam === undefined || seam === null || seam === 'ice' ? null : seam;
 }
 
+/** Whether the next hit on Anvil's command centre ends it all. */
+export const commandHurt = ({ rocks: [anvil] }: GameState): boolean => anvil.buildings.some(({ kind, hurt }) => kind === 'command' && hurt);
 /** Whether a seam still gives twice as much, while mines dig double for some days. */
 const isFresh = ({ rules: { richDays } }: GameState, colony: Colony, cell: number): boolean => colony.owner === 'us' && (colony.worn[cell] ?? 0) < richDays * DAY;
 /** Crates a day from one mine that is running: twice as many beside a refinery, in a rich vein, and while the rock is rich. */
