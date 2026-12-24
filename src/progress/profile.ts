@@ -184,10 +184,15 @@ export interface ProfileStore {
   readOld?(): string | null;
 }
 
-/** Whether a save was written by a later game than this one. It is not ours to change. */
+/** Whether a save was written by a later game than this one: in a later version, or on a contract that cannot be played here yet. It is not ours to change. */
 export function isNewer(text: string | null): boolean {
   if (text === null) return false;
-  try { const data: unknown = JSON.parse(text); return isRecord(data) && Number(data['version']) > 2; } catch { return false; }
+  try {
+    const data: unknown = JSON.parse(text);
+    if (!isRecord(data)) return false;
+    const { version, contract } = data;
+    return Number(version) > 2 || (version === 2 && typeof contract === 'string' && Object.hasOwn(CONTRACTS, contract) && !isContract(contract));
+  } catch { return false; }
 }
 export interface Opened {
   readonly profile: Profile;
