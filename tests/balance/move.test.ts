@@ -117,6 +117,19 @@ describe('a raid on a rock that moves', () => {
     apply(state, { type: 'fly', x: 0, y: 0, beside: to });
     expect(run(state, 6).some(({ type }) => type === 'raid')).toBe(true);
   });
+  it('still finds us at the very edge of where it looks, however the numbers are rounded, and the card and the raid agree', () => {
+    const state = raided(3), here = { ...anvilOf(state) }, raid = state.belt.journeys.find(({ kind }) => kind === 'raid')?.id ?? 0;
+    state.belt.map = state.belt.map.filter(({ id }) => id === 0);
+    let beyond = 0;
+    for (let n = 0; n < 200; n += 1) {
+      const at = { x: here.x + MISSES * Math.cos(n / 10), y: here.y - MISSES * Math.abs(Math.sin(n / 10)) }, lies = { ...state, belt: { ...state.belt, map: state.belt.map.map((rock) => ({ ...rock, ...at })) } };
+      if (at.x < 5 || at.x > 95 || at.y < 5) continue;
+      if (distance(here, at) > MISSES) beyond += 1;
+      expect(flightPlan(state, at, null).found).toBe(true);
+      expect(missesUs(lies, raid)).toBe(false);
+    }
+    expect(beyond).toBeGreaterThan(5);
+  });
   it('sent later flies to the new place', () => {
     const state = raided(3);
     apply(state, { type: 'fly', x: 0, y: 0, beside: farRock(state) });

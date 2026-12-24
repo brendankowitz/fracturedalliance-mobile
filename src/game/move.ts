@@ -108,7 +108,7 @@ export function flightPlan(state: GameState, to: Point, beside: number | null): 
   const ticks = course?.ticks ?? 0, all = days(ticks), lasts = a === 0 ? all : Math.min(all, Math.floor(state.rocks[0].stores.ember / a)), flown = Math.min(ticks, lasts * DAY), clock = hauler(state), raid = raidOnUs(state), aim = raid === undefined ? here : aimOf(state, raid.id) ?? here;
   return {
     at: { x: at.x, y: at.y }, days: all, ember: all * a, lasts, flown, ends: anvilIn(state, at, pace, flown, flown), missed: visitsUntil(state, state.tick + flown),
-    found: raid === undefined ? null : distance(aim, anvilIn(state, at, pace, flown, looksIn(state, raid))) <= MISSES,
+    found: raid === undefined ? null : distance(aim, anvilIn(state, at, pace, flown, looksIn(state, raid))) <= MISSES + NEAR,
     trouble: engines === 0 ? 'Needs a working engine' : state.burn.flight !== null ? 'We are under way' : underAttack(state.rocks[0]) ? 'Not with raiders overhead'
       : clock.docked ? `The hauler is tied up here for ${say(days(state.rules.haulerStays * DAY - clock.ticks))} more`
       : course === null ? 'No room for us there' : distance(here, at) < 2 ? 'We are there already' : lasts === 0 ? `Needs ${a} ember for the first day` : null,
@@ -121,13 +121,13 @@ export const aimOf = (state: GameState, journey: number): Point | undefined => s
 /** Whether a raid on its way will find nobody, as things are. */
 export function missesUs(state: GameState, journey: number): boolean {
   const aim = aimOf(state, journey), raid = state.belt.journeys.find(({ id }) => id === journey), [anvil] = state.belt.map;
-  return aim !== undefined && raid !== undefined && anvil !== undefined && distance(aim, anvilIn(state, state.burn.flight ?? anvil, paceOf(state), flightLeft(state), looksIn(state, raid))) > MISSES;
+  return aim !== undefined && raid !== undefined && anvil !== undefined && distance(aim, anvilIn(state, state.burn.flight ?? anvil, paceOf(state), flightLeft(state), looksIn(state, raid))) > MISSES + NEAR;
 }
 /** Ticks until a raid that we could still fly away from, or null. */
 export function canDodge(state: GameState): number | null {
   const raid = raidOnUs(state), a = burnsADay(state), pace = paceOf(state);
   if (raid === undefined || pace === 0 || state.burn.flight !== null || missesUs(state, raid.id) || hauler(state).docked) return null;
-  const away = Math.floor(MISSES / pace) + 1;
+  const away = Math.floor((MISSES + NEAR) / pace) + 1;
   return away <= looksIn(state, raid) && state.rocks[0].stores.ember >= a * days(away) ? raid.due - state.tick : null;
 }
 /** Ticks until we lie still again, as things are: there, out of ember, or tired of waiting for an engine. */
