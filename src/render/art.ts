@@ -30,6 +30,8 @@ export function place(sprite: Sprite, name: string): Sprite {
   return sprite;
 }
 
+/** After a picture did not come it is not asked for again for so many milliseconds, though whoever wants it asks every frame. */
+export const AGAIN = 5000;
 const HEADINGS = 24, COLUMNS = 6, ROWS = 4;
 /** The first five come with the game, and the others when something first asks for them. */
 const AT_ONCE = ['turret', 'raider', 'hauler', 'scout', 'gunship'] as const;
@@ -119,7 +121,7 @@ async function load(progress?: (done: number) => void): Promise<Art> {
     if (known !== undefined) return known;
     const cut: Texture[] = [];
     strips.set(name, cut);
-    later(name).then((row) => { cut.push(...slice(row, frames, 1)); }, () => { strips.delete(name); });
+    later(name).then((row) => { cut.push(...slice(row, frames, 1)); }, () => { setTimeout(() => { strips.delete(name); }, AGAIN); });
     return cut;
   };
   const asked = new Set<Turning>(AT_ONCE);
@@ -129,8 +131,8 @@ async function load(progress?: (done: number) => void): Promise<Art> {
     sheets.set(name, frames);
     if (asked.has(name)) return frames;
     asked.add(name);
-    // Without the picture the ship cannot be seen, but the fight goes on. The next ship asks again.
-    later(`turn-${name}`).then((sheet) => { frames.push(...slice(sheet, COLUMNS, ROWS)); }, () => { asked.delete(name); });
+    // Without the picture the ship cannot be seen, but the fight goes on. Whoever needs it asks again a little later.
+    later(`turn-${name}`).then((sheet) => { frames.push(...slice(sheet, COLUMNS, ROWS)); }, () => { setTimeout(() => { asked.delete(name); }, AGAIN); });
     return frames;
   };
   return {
