@@ -8,7 +8,7 @@ vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: fa
 const over: { rock: number; shown: string; frame: (seconds: number) => void } = { rock: 0, shown: 'map', frame: () => undefined };
 const scene = { rockAt: () => { if (over.shown !== 'map') throw new Error('Not the map'); return over.rock; }, events: () => undefined, draw: () => undefined };
 vi.mock('@render/Stage', () => ({
-  Stage: { create: () => Promise.resolve({ scene, flight: null, get shown() { return over.shown; }, show: (name: string) => { over.shown = name; }, onFrame: (frame: (seconds: number) => void) => { over.frame = frame; }, onGraphics: () => undefined, leave: () => undefined }) },
+  Stage: { create: () => Promise.resolve({ scene, flight: null, get shown() { return over.shown; }, show: (name: string) => { over.shown = name; }, onFrame: (frame: (seconds: number) => void) => { over.frame = frame; }, onGraphics: () => undefined, hurry: () => undefined, leave: () => undefined }) },
 }));
 
 let game: Game;

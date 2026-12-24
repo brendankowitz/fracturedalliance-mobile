@@ -7,10 +7,18 @@ import { Board, type Look } from './Board';
 import { Burn, type BurnLook } from './Burn';
 import { Flight, type Way } from './Flight';
 import { BeltMap, type MapLook } from './Map';
+import { Pace } from './pace';
 import type { Scene } from './scene';
 
 // Plain image elements load everywhere, whatever a page's security policy says about workers and fetches.
 if (loadTextures.config !== undefined) { loadTextures.config.preferWorkers = false; loadTextures.config.preferCreateImageBitmap = false; }
+
+/** Past 2 the eye gains nothing and the phone gets hot. */
+const FINEST = 2;
+/** Pixi waits for whole milliseconds, so that asking for 30 on a screen of 60 would give 20. */
+const HALF = 32;
+/** How often to draw: every frame, half as often to spare the battery, or not at all. */
+export type Haste = 'full' | 'half' | 'none';
 
 /** One class to a scene, each in its own file. The flight to a new place stands apart, because no contract is running. */
 const SCENES = { board: Board, map: BeltMap, barrage: Barrage, burn: Burn } as const;
@@ -27,6 +35,8 @@ export class Stage {
   scene: Scene<Looks[SceneName]> | null = null;
   flight: Flight | null = null;
   #room = { top: 0, bottom: 0 };
+  readonly #pace = new Pace();
+  #haste: Haste = 'full';
 
   private constructor(app: Application, art: Art) {
     this.#app = app;
@@ -37,9 +47,7 @@ export class Stage {
   static async create(host: HTMLElement, progress: (done: number) => void): Promise<Stage> {
     const app = new Application();
     await app.init({
-      resizeTo: host, background: 0x05060d, antialias: true, autoDensity: true, preference: 'webgl',
-      // Past 2 the eye gains nothing and the phone gets hot.
-      resolution: Math.min(2, window.devicePixelRatio),
+      resizeTo: host, background: 0x05060d, antialias: true, autoDensity: true, preference: 'webgl', resolution: Math.min(FINEST, window.devicePixelRatio),
     });
     let art: Art;
     // Every try makes a canvas of its own, and a phone has only a few to give.
@@ -51,7 +59,21 @@ export class Stage {
 
   /** Passes on the real seconds since the last frame, however many. Pixi's own delta stops at a tenth of one. */
   onFrame(frame: (seconds: number) => void): void {
-    this.#app.ticker.add((ticker) => { frame(ticker.elapsedMS / 1000); });
+    this.#app.ticker.add(({ elapsedMS }) => {
+      const fineness = this.#haste === 'full' ? this.#pace.frame(elapsedMS) : null;
+      // The canvas is empty after this, and is drawn again before anybody sees it: Pixi draws at the end of this same frame.
+      if (fineness !== null) { const { renderer, screen } = this.#app; renderer.resize(screen.width, screen.height, Math.min(FINEST, window.devicePixelRatio) * fineness); }
+      frame(elapsedMS / 1000);
+    });
+  }
+  /** Drawing at half speed goes on with everything else at its usual pace, because every frame says how long it took. */
+  hurry(haste: Haste): void {
+    if (haste === this.#haste) return;
+    this.#haste = haste;
+    this.#pace.rest();
+    const { ticker } = this.#app;
+    ticker.maxFPS = haste === 'half' ? HALF : 0;
+    if (haste === 'none') ticker.stop(); else ticker.start();
   }
   /** Says when the phone takes the graphics away, and when they are back. Pixi has rebuilt the picture by then. */
   onGraphics(change: (lost: boolean) => void): void {

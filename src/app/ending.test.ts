@@ -11,7 +11,7 @@ vi.mock('pixi.js', () => ({
   Application: class {
     canvas = document.createElement('canvas');
     renderer = { on: (): void => undefined };
-    ticker = { add: (listener: (ticker: { deltaMS: number; elapsedMS: number }) => void): void => {
+    ticker = { maxFPS: 0, start: (): void => undefined, stop: (): void => undefined, add: (listener: (ticker: { deltaMS: number; elapsedMS: number }) => void): void => {
       slow.frame = (seconds) => { listener({ deltaMS: Math.min(100, seconds * 1000), elapsedMS: seconds * 1000 }); };
     } };
     init = (): Promise<void> => Promise.resolve();
