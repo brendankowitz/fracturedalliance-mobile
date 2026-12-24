@@ -72,4 +72,23 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) t
     await expect(page.getByRole('img', { name: '2 of 3 licences left' })).toBeVisible();
     expect(errors).toEqual([]);
   });
+
+  test('the card of whoever we stand with offers no attack, and has room for all it says', async ({ page }) => {
+    let name = '';
+    const errors = await open(page, [...opening, ...mid].map(({ id }) => id), (run) => {
+      apply(run, { type: 'side', ally: 'grund' });
+      name = run.belt.map.find(({ owner }) => owner === 'grund')?.name ?? '';
+    }), card = page.getByTestId('card');
+    await page.getByRole('button', { name: 'Scan', exact: true }).tap();
+    await page.getByRole('navigation', { name: 'Rocks' }).getByRole('button', { name, exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(card).toContainText('We stand with them');
+    await expect(page.getByTestId('attack')).toHaveCount(0);
+    const room = await card.locator('.words').evaluate((words) => {
+      const box = words.getBoundingClientRect(), all = [...words.children].map((child) => child.getBoundingClientRect());
+      return Math.min(...all.map(({ top, bottom }) => Math.min(top - box.top, box.bottom - bottom)));
+    });
+    expect(room).toBeGreaterThanOrEqual(3);
+    expect(errors).toEqual([]);
+  });
 });

@@ -289,7 +289,7 @@ function Theirs({ session, rock, owner }: { readonly session: Session; readonly 
   // With a fleet and engines there are five buttons, and only a word fits on each.
   const short = engines && fleet !== null;
   return (
-    <Card tall={asked === 'ram' || (comms && lacks !== null)} look={mapArt(spot)} title={spot.name} actions={
+    <Card tall={asked === 'ram' || ally || (comms && lacks !== null)} look={mapArt(spot)} title={spot.name} actions={
       <>
         <Close session={session} />
         {known && <button type="button" className="go dim" onClick={() => { session.visit(rock); }}>{short ? 'Look' : 'Have a look'}</button>}
