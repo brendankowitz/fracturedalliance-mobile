@@ -5,7 +5,8 @@ import { contractOf, deadlineOf } from '@game/state';
 import { LICENCES } from '@progress/profile';
 import type { Game } from '../Game';
 import type { Session } from '../Session';
-import { plateOf } from '../story';
+import { lastWord, plateOf } from '../story';
+import { Said } from './Calling';
 import { Icon } from './icons';
 import { useSure } from './useSure';
 
@@ -71,6 +72,7 @@ export function PlateScreen({ game }: { readonly game: Game }): ReactElement | n
           {plate.lines.map((line) => <p key={line}>{line}</p>)}
         </article>
         <p className="aside">{plate.after}</p>
+        <Said talk={lastWord(outcome.contract, 'won')} />
         <button type="button" className="go whole" data-testid="onward" autoFocus onClick={() => { game.afterPlate(); }}>{nextContracts(outcome.contract).length > 0 ? 'Next contract' : 'Keep the plate'}</button>
       </div>
     </div>
@@ -88,6 +90,7 @@ export function LostScreen({ game }: { readonly game: Game }): ReactElement {
           <Licences left={profile.licences} />
           <p>{over ? 'No licences left. You keep every plate you have found.' : 'The next rock has its ore in different places.'}</p>
         </div>
+        {outcome !== null && outcome.reason !== 'gaveUp' && <Said talk={lastWord(outcome.contract, outcome.reason)} />}
         <button type="button" className="go whole" data-testid="again" autoFocus onClick={() => { if (over) game.startAgain(); else game.play(); }}>{over ? 'Start a new charter' : 'Try again'}</button>
         <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Title</button>
       </div>

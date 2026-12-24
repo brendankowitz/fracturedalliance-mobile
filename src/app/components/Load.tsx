@@ -1,9 +1,21 @@
 import { useEffect, useRef, type ReactElement } from 'react';
+import type { Session } from '../Session';
 
 const EVERY_MS = 85;
 
-/** Loads one crate at once, then more for as long as it is held, at the same rate however slow the phone is. `load` says whether any went. */
-export function Load({ label, able, load }: { readonly label: string; readonly able: boolean; readonly load: (crates: number) => boolean }): ReactElement {
+/**
+ * Loads one crate at once, then more for as long as it is held, at the same rate however slow the phone is. Whatever
+ * opens over it lets go of it, even under a finger that has not moved, and it must then be pressed anew.
+ */
+export function Load({ session, label, able, missing, load }: {
+  readonly session: Session;
+  readonly label: string;
+  readonly able: boolean;
+  /** Why it cannot be pressed, when it cannot. */
+  readonly missing: string;
+  /** Says whether any went. */
+  readonly load: (crates: number) => boolean;
+}): ReactElement {
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const stop = (): void => { if (timer.current !== null) clearInterval(timer.current); timer.current = null; };
   useEffect(() => stop, []);
@@ -13,6 +25,7 @@ export function Load({ label, able, load }: { readonly label: string; readonly a
     const start = performance.now();
     let loaded = 1;
     timer.current = setInterval(() => {
+      if (session.covered) { stop(); return; }
       const due = 1 + Math.floor((performance.now() - start) / EVERY_MS), crates = due - loaded;
       loaded = due;
       if (crates > 0) send(crates);
@@ -28,6 +41,6 @@ export function Load({ label, able, load }: { readonly label: string; readonly a
       }}
       onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={(e) => { e.preventDefault(); }}
       // From a keyboard there is no pointer to hold.
-      onClick={(e) => { if (e.detail === 0) send(1); }}>Load</button>
+      onClick={(e) => { if (e.detail === 0) send(1); }}>Load{!able && <small>{missing}</small>}</button>
   );
 }

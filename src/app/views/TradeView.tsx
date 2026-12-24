@@ -38,7 +38,7 @@ function TradePanel({ session }: { readonly session: Session }): ReactElement {
           <div className="words"><b>{ORE[ore].name}</b><span className={state.prices[ore].level >= 1 ? 'green' : 'red'}>{priceOf(state, ore).toFixed(1)} each</span></div>
           <Trend history={state.prices[ore].history} />
           <b className="count" data-testid={`stock-${ore}`}>{colony.stores[ore]}</b>
-          <Load label={`Load ${ORE[ore].name}`} able={here && colony.stores[ore] > 0} load={(crates) => session.send({ type: 'load', rock, ore, crates })} />
+          <Load session={session} label={`Load ${ORE[ore].name}`} missing={here ? 'None' : 'No hauler'} able={here && colony.stores[ore] > 0} load={(crates) => session.send({ type: 'load', rock, ore, crates })} />
         </div>
       ))}
       {owed > 0 && <p className="amber">The next {owed} crates repay Marlow. They still count.</p>}

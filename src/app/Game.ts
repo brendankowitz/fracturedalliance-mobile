@@ -16,7 +16,7 @@ import type { Drag } from './views/view';
 
 export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'lost' | 'over' | 'choice' | 'end';
 /** What the last contract came to, for the screens after it. */
-export interface Outcome { readonly contract: ContractId; readonly day: number; readonly goal: Progress; readonly reason: 'late' | 'command' }
+export interface Outcome { readonly contract: ContractId; readonly day: number; readonly goal: Progress; readonly reason: 'late' | 'command' | 'gaveUp' }
 
 const freshSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
 const ENDING_SECONDS = 1.8;
@@ -193,8 +193,8 @@ export class Game {
     }
   }
 
-  #settle(state: GameState): void {
-    this.outcome = { contract: state.contract, day: dayOf(state), goal: goalOf(state), reason: state.rocks[0].buildings.some((b) => b.kind === 'command') ? 'late' : 'command' };
+  #settle(state: GameState, gaveUp = false): void {
+    this.outcome = { contract: state.contract, day: dayOf(state), goal: goalOf(state), reason: gaveUp ? 'gaveUp' : state.rocks[0].buildings.some((b) => b.kind === 'command') ? 'late' : 'command' };
     this.profile = settle(this.profile, state);
     this.#save();
   }
@@ -204,7 +204,7 @@ export class Game {
     const state = this.session?.state;
     if (state === undefined || state.result !== null) return;
     state.result = 'lost';
-    this.#settle(state);
+    this.#settle(state, true);
     this.#finish(state);
   }
   startAgain(): void { this.profile = newCharter(this.profile, freshSeed()); this.session = null; this.#save(); this.play(); }

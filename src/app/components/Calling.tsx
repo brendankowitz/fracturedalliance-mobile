@@ -1,7 +1,8 @@
 /** Somebody on the line. Whoever has a face fills the screen with it. */
 import type { ReactElement } from 'react';
-import type { Rival } from '@game/state';
-import type { Speaker } from '../../story/types';
+import { ORE } from '@game/content';
+import type { GameState, Rival } from '@game/state';
+import type { Speaker, Talk } from '../../story/types';
 import type { Session } from '../Session';
 import { SPEAKERS, type Call, type Reply } from '../story';
 import { Portrait } from './Portrait';
@@ -22,17 +23,37 @@ function Badge(): ReactElement {
   );
 }
 
+/** Somebody's last word on a contract, under its result. */
+export function Said({ talk }: { readonly talk: Talk }): ReactElement {
+  const who = SPEAKERS[talk.who], rival = RIVAL[talk.who];
+  return (
+    <div className="led said" data-testid="said">
+      {rival === undefined ? <Badge /> : <Portrait who={rival} close />}
+      <div><b className="blue">{who.name}</b>{talk.lines.map((line) => <p key={line}>{line}</p>)}</div>
+    </div>
+  );
+}
+
+/** What a reply still needs before it can be given, or null. */
+export function lackingFor({ credits, rocks: [{ stores }] }: GameState, { cost = [] }: Reply): string | null {
+  for (const effect of cost) {
+    if ('credits' in effect && credits + effect.credits < 0) return `Short ${Math.ceil(-effect.credits - credits)} cr`;
+    if ('crates' in effect && stores[effect.crates.ore] + effect.crates.n < 0) return `Short ${-effect.crates.n - stores[effect.crates.ore]} ${ORE[effect.crates.ore].name.toLowerCase()}`;
+  }
+  return null;
+}
+
 /** What there is to say. A reply that costs something asks first, and one that cannot be paid for is greyed out. */
 function Replies({ session, call, answer }: { readonly session: Session; readonly call: Call; readonly answer: (reply: Reply) => void }): ReactElement {
   const { asked, ask } = useSure<string>();
   return (
     <>
       {call.replies.map((reply, n) => {
-        const sure = asked === reply.text, give = (): void => { answer(reply); };
+        const lacks = lackingFor(session.state, reply), sure = asked === reply.text, give = (): void => { answer(reply); };
         return (
           <button type="button" key={reply.text} className={`go whole ${sure ? 'hot' : ''}`} data-testid="answer" autoFocus={n === 0} disabled={!session.canGive(reply)}
             onClick={() => { if (reply.cost === undefined) give(); else ask(reply.text, give); }}>
-            {sure ? `Really? ${reply.text}` : reply.text}{reply.likely !== undefined && <small>{reply.likely}</small>}
+            {sure ? `Really? ${reply.text}` : reply.text}{lacks !== null && <b className="lacks">{lacks}</b>}{reply.likely !== undefined && <small>{reply.likely}</small>}
           </button>
         );
       })}

@@ -24,9 +24,9 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
     fit();
     return () => { watcher.disconnect(); };
   }, [game]);
-  const { views, buildings } = contractOf(state), armed = buildings.includes('turret'), danger = underAttack(colony), holding = session.looks.board;
+  const { views, buildings } = contractOf(state), armed = buildings.includes('turret'), { ours } = session, danger = underAttack(ours), holding = session.looks.board;
   const loading = session.view === 'trade' && canLoad(state, colony) && stored(colony) > 0 && !danger;
-  const tell = session.note !== '' ? session.note : holding.kind !== null && holding.cell === null ? 'Tap a lit spot.' : session.speed === 0 ? 'Paused. You can still build and trade.' : loading ? 'Hold Load to keep the crates coming.' : advice(state, colony);
+  const tell = session.note !== '' ? session.note : holding.kind !== null && holding.cell === null ? 'Tap a lit spot.' : session.speed === 0 ? 'Paused. You can still build and trade.' : loading ? 'Hold Load to keep the crates coming.' : advice(state, ours);
   // With only the rock and the trade sheet, everything fits one row. After that the clock gets a row of its own.
   const crowded = views.length > 2;
   const buttons = views.map((id) => {
@@ -37,12 +37,12 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
     <>
       <button type="button" className={`key ${session.speed === 0 ? 'on' : ''}`} aria-pressed={session.speed === 0} onClick={() => { session.setSpeed(session.speed === 0 ? 1 : 0); }}><Icon name={session.speed === 0 ? 'play' : 'pause'} />{session.speed === 0 ? 'Go' : 'Pause'}</button>
       <button type="button" className={`key ${session.speed === 2 ? 'on' : ''}`} aria-pressed={session.speed === 2} onClick={() => { session.setSpeed(session.speed === 2 ? 1 : 2); }}><Icon name="fast" />Fast</button>
-      {armed && <button type="button" className={`key alarm ${colony.alert ? 'on' : ''} ${danger && !colony.alert ? 'call-me' : ''}`} aria-pressed={colony.alert} onClick={() => { session.send({ type: 'alert', rock: session.rock }); }}><Icon name="alert" />Alert</button>}
+      {armed && <button type="button" className={`key alarm ${ours.alert ? 'on' : ''} ${danger && !ours.alert ? 'call-me' : ''}`} aria-pressed={ours.alert} onClick={() => { session.send({ type: 'alert', rock: ours.rock }); }}><Icon name="alert" />Alert</button>}
     </>
   );
   return (
     <div className={`play ${crowded ? 'crowded' : ''}`} data-tick={state.tick} data-testid="play">
-      {colony.alert && <div className="alarm-glow" aria-hidden="true" />}
+      {ours.alert && <div className="alarm-glow" aria-hidden="true" />}
       <div ref={top}><Header session={session} /></div>
       <div className="spacer" />
       <div className={`metal bottom ${view.tall === true ? 'tall' : ''}`}>

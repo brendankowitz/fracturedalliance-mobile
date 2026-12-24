@@ -109,7 +109,7 @@ html, body, #root { margin: 0; height: 100%; background: #05060d; overflow: hidd
 .ore img { width: 42px; height: 42px; object-fit: contain; } .ore .words { font-size: 14px; line-height: 1.2; } .ore .words b { color: #fff; } .ore .words span { font-size: 13px; }
 .count { font-size: 20px; text-align: right; color: #fff; font-variant-numeric: tabular-nums; }
 .trend { width: 60px; height: 24px; fill: none; } .trend path { stroke: #4a5266; stroke-dasharray: 2 3; } .trend polyline { stroke: #9db4ff; stroke-width: 1.8; stroke-linejoin: round; }
-.go.load { min-height: 44px; touch-action: none; }
+.go.load { min-height: 44px; padding: 2px 4px; line-height: 1.15; touch-action: none; } .fa .go.load small { color: #ffe3b8; opacity: 1; } .fa .go.load:disabled { filter: none; opacity: 1; background: #3a342b; color: #d9cdb8; text-shadow: none; }
 .trade > p { font-size: 13px; text-align: center; background: rgba(6, 8, 13, .84); border-radius: 6px; padding: 3px; }
 
 /* Over everything */
@@ -139,5 +139,5 @@ html, body, #root { margin: 0; height: 100%; background: #05060d; overflow: hidd
 .loading { width: 200px; margin: auto; text-align: center; display: grid; gap: 12px; }
 @media (max-height: 700px) { .title h1 { font-size: 42px; } .face { width: 76px; height: 76px; } .goal { height: 19px; } .bottom { gap: 8px; }
   /* The whole trade sheet has to fit, with a question open and Marlow lending. */
-  .bottom.tall { gap: 6px; padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); } .tall .trade { gap: 5px; } .tall .note { min-height: 34px; } }
+  .bottom.tall { gap: 6px; padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); } .tall .trade { gap: 3px; } .tall .ore { padding-block: 1px; } .tall .ore img { width: 36px; height: 36px; justify-self: center; } .tall .trade .actions .go, .tall .trade .whole { min-height: 44px; padding-block: 1px; } .tall .note { min-height: 34px; } }
 @media (prefers-reduced-motion: reduce) { .call-me, .play > .alarm-glow { animation: none; } }

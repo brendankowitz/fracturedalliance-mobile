@@ -4,7 +4,7 @@
  */
 import { DAY, ORE } from '@game/content';
 import { haulerPays, orderOf } from '@game/orders';
-import { atPeace, MOST_TRUST, TRUCE, type Waiting } from '@game/relations';
+import { atPeace, firstCall, MOST_TRUST, TRUCE, type Waiting } from '@game/relations';
 import { dayOf, type GameState, type Rival } from '@game/state';
 import { PEOPLE, type Situation } from '../../story/people';
 import type { Reply as Written } from '../../story/types';
@@ -58,7 +58,7 @@ function repliesTo(state: GameState, { id, who, about }: Waiting): readonly Repl
 
 /** The call that a rival is waiting to make, or null. */
 export function waitingCall(state: GameState, who: Rival): Call | null {
-  const waiting = state.relations.calls.find((call) => call.who === who);
+  const waiting = firstCall(state, who);
   if (waiting === undefined) return null;
   if (waiting.about === 'demand') return demandCall(state, waiting);
   return { id: `people-${waiting.id}`, who: PEOPLE[who].speaker, lines: linesFor(state, who, waiting.about, waiting.line), waits: true, replies: repliesTo(state, waiting), ...(waiting.about === 'breakingWarning' ? { odd: true } : {}) };

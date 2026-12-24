@@ -19,7 +19,7 @@ function Need({ icon, name, used, have }: { readonly icon: IconName; readonly na
 
 export function Header({ session }: { readonly session: Session }): ReactElement {
   // Over a rival's rock it goes on about our own.
-  const { state } = session, goal = goalOf(state), deadline = deadlineOf(state), colony = session.colony.owner === 'us' ? session.colony : state.rocks[0], s = supply(state, colony), ships = contractOf(state).goal.kind === 'ship';
+  const { state } = session, goal = goalOf(state), deadline = deadlineOf(state), colony = session.ours, s = supply(state, colony), ships = contractOf(state).goal.kind === 'ship';
   const balance = state.rocks.reduce((sum, c) => (c.owner === 'us' ? sum + rent(state, c) - upkeep(c) : sum), 0);
   const left = deadline - dayOf(state), raid = raidWatch(state);
   return (

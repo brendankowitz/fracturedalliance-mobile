@@ -3,7 +3,7 @@ import { CONTRACTS, type ContractId } from '@game/contracts';
 import type { GameState } from '@game/state';
 import { CONTRACT_STORY } from '../../story/contracts';
 import { EVIDENCE, PLATES, WHOLE_NIGHT, type Plate } from '../../story/plates';
-import type { Speaker, TruthId } from '../../story/types';
+import type { Speaker, Talk, TruthId } from '../../story/types';
 import { toCall, type Call, type Charter, type ContractCalls } from './call';
 import { clueCall } from './clues';
 import { contract1 } from './contract-1';
@@ -44,6 +44,12 @@ function contractCall(state: GameState, heard: readonly string[], charter: Chart
  */
 export const nextCall = (state: GameState, heard: readonly string[], charter: Charter): Call | null =>
   contractCall(state, heard, charter) ?? clueCall(state, heard, charter) ?? findCall(state);
+
+/** What somebody has to say about how a contract ended. */
+export function lastWord(contract: ContractId, how: 'won' | 'late' | 'command'): Talk {
+  const { won, lost } = CONTRACT_STORY[contract];
+  return how === 'won' ? won : how === 'late' ? lost.deadline : lost.command;
+}
 
 export function plateOf(contract: ContractId, truth: TruthId): Plate {
   const { plate } = CONTRACTS[contract];

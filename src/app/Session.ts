@@ -47,6 +47,10 @@ export class Session {
   listen(listener: Listener): () => void { this.#listeners.add(listener); return () => { this.#listeners.delete(listener); }; }
   changed(): void { this.version += 1; for (const watcher of this.#watchers) watcher(); }
   get colony(): Colony { return colonyAt(this.state, this.rock) ?? this.state.rocks[0]; }
+  /** Our own rock, even while we look at somebody else's. */
+  get ours(): Colony { return this.colony.owner === 'us' ? this.colony : this.state.rocks[0]; }
+  /** Something lies over the game, so whatever was being held is let go of. */
+  get covered(): boolean { return this.call !== null || this.menu; }
   say(note: string): void { this.note = note; this.#noteFor = NOTE_SECONDS; }
   hush(): void { this.note = ''; this.#noteFor = 0; }
 

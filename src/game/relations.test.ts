@@ -3,7 +3,7 @@ import { PEOPLE } from '../story/people';
 import { DAY } from './content';
 import { newGame } from './newGame';
 import { planRaid, strike, warning } from './raid';
-import { agentDays, AGENTS, atPeace, canSend, DEMAND, dealWith, GIFT, homeOf, provoke, relations, RIVALS, TRUCE, truceLeft } from './relations';
+import { agentDays, AGENTS, atPeace, canSend, DEMAND, dealWith, GIFT, giftFor, homeOf, isRaiding, provoke, relations, RIVALS, TRUCE, truceLeft } from './relations';
 import { newBuilding, type GameState, type Rival } from './state';
 import { apply, step } from './step';
 import type { GameEvent } from './systems';
@@ -45,11 +45,35 @@ describe('a truce', () => {
     expect(days(state, 20)).toContainEqual({ type: 'truceOver', who: 'grund' });
     expect(state.relations.trust.grund).toBe(5);
   });
-  it('keeps home the ships that have not set off', () => {
-    const state = calm();
-    state.raid.coming.push({ who: 'kryll', rock: 0, ships: 2, due: 90 * DAY, volleys: 2 }, { who: 'hollum', rock: 0, ships: 2, due: 90 * DAY, volleys: 2 });
+  it('cannot be signed while a raid of theirs is announced or on its way, and never calls one off', () => {
+    const state = calm(5, '4');
+    days(state, 9);
+    apply(state, { type: 'answer', met: false });
+    let landed = 0;
+    for (let n = 0; n < 12 * DAY && landed === 0; n += 1) {
+      expect(isRaiding(state, 'kryll')).toBe(true);
+      apply(state, { type: 'truce', who: 'kryll' });
+      expect(atPeace(state, 'kryll')).toBe(false);
+      if (step(state).some((event) => event.type === 'raid')) landed = state.tick;
+    }
+    expect(landed).toBeGreaterThan(0);
     apply(state, { type: 'truce', who: 'kryll' });
-    expect(state.raid.coming.map((raid) => raid.who)).toEqual(['hollum']);
+    expect(atPeace(state, 'kryll')).toBe(false);
+    days(state, 8);
+    expect(isRaiding(state, 'kryll')).toBe(false);
+    apply(state, { type: 'truce', who: 'kryll' });
+    expect(atPeace(state, 'kryll')).toBe(true);
+  });
+  it('is no longer offered once trust falls below 3, and is offered again when it is back', () => {
+    const state = calm();
+    days(state, 2);
+    expect(about(state, 'hollum')).toEqual(['truceOffer']);
+    state.relations.trust.hollum = 2;
+    step(state);
+    expect(about(state, 'hollum')).toEqual([]);
+    state.relations.trust.hollum = 3;
+    days(state, 2);
+    expect(about(state, 'hollum')).toEqual(['truceOffer']);
   });
   it.each(['kryll', 'hollum'] as const)('is only broken by %s with a slightly wrong call at least 6 days before the raid', (who) => {
     const state = calm();
@@ -80,11 +104,20 @@ describe('a truce', () => {
 describe('no trust at all', () => {
   it('brings Vex and Odo again and again, and never sooner than announced', () => {
     const state = calm(0);
-    expect(days(state, 19).some((event) => event.type === 'raid')).toBe(false);
-    expect(days(state, 62).filter((event) => event.type === 'raid').length).toBeGreaterThanOrEqual(3);
+    expect(days(state, 25).some((event) => event.type === 'raid')).toBe(false);
+    expect(days(state, 56).filter((event) => event.type === 'raid').length).toBeGreaterThanOrEqual(3);
     expect(state.relations.raids.kryll.sent).toBeGreaterThanOrEqual(2);
     expect(state.relations.raids.hollum.sent).toBeGreaterThanOrEqual(2);
     expect(state.relations.raids.grund.sent).toBe(0);
+  });
+  it('never brings two raids by the same rival within 8 days, whatever they are about', () => {
+    const state = newGame('4', 8);
+    state.relations.trust.kryll = 0;
+    const due = new Set<number>();
+    for (let n = 0; n < 110 * DAY && state.result === null; n += 1) { step(state); mend(state); for (const raid of state.raid.coming) if (raid.who === 'kryll') due.add(raid.due); }
+    const all = [...due].sort((a, b) => a - b);
+    expect(all.length).toBeGreaterThan(5);
+    all.slice(1).forEach((tick, n) => { expect(tick - (all[n] ?? 0)).toBeGreaterThanOrEqual(8 * DAY); });
   });
   it('brings nobody where there is no way to talk to them', () => {
     const state = newGame('2', 3);
@@ -115,12 +148,12 @@ describe('demands', () => {
   it('bring as many ships as the story says', () => {
     expect(PEOPLE.kryll.demands.map(({ refuse }) => refuse.effects?.flatMap((effect) => ('raid' in effect ? [effect.raid.ships] : []))[0])).toEqual([...DEMAND.ships]);
   });
-  it('come every 20 days, and no answer is a no', () => {
+  it('come every 14 days, and no answer is a no', () => {
     const state = newGame('4', 8), made: number[] = [];
     let before = 0;
     for (let n = 0; n < 72 * DAY && state.result === null; n += 1) { step(state); mend(state); if (state.relations.demands.made > before) { before += 1; made.push(Math.floor(state.tick / DAY) + 1); } }
-    expect(made).toEqual([10, 30, 50, 70]);
-    expect(state.relations.demands.refused).toBe(3);
+    expect(made).toEqual([10, 24, 38, 52, 66]);
+    expect(state.relations.demands.refused).toBe(4);
     expect(state.relations.trust.kryll).toBe(0);
   });
   it('bring trust when met, and a raid with fair warning when refused', () => {
@@ -142,7 +175,7 @@ describe('gifts and deals', () => {
   it('takes one gift from each contract', () => {
     const state = calm(1), [{ stores }] = state.rocks;
     stores[GIFT.likes.kryll] = 25;
-    for (let n = 0; n < 2; n += 1) apply(state, { type: 'gift', who: 'kryll' });
+    for (let n = 0; n < 2; n += 1) apply(state, { type: 'gift', who: 'kryll', ore: GIFT.likes.kryll });
     expect(stores[GIFT.likes.kryll]).toBe(15);
     expect(state.relations.trust.kryll).toBe(2);
     expect(state.shipped).toBe(0);
@@ -162,6 +195,30 @@ describe('gifts and deals', () => {
     expect(later).toContainEqual({ type: 'dealMissed', who: 'hollum' });
     expect(later).toContainEqual({ type: 'dealEnded', who: 'hollum' });
     expect(dealWith(state, 'hollum')).toBeUndefined();
+  });
+  it('thanks for the wrong ore, but brings no trust, and the right one can still be sent', () => {
+    const state = calm(1), [{ stores }] = state.rocks;
+    stores.verdite = 10;
+    expect(giftFor(state, 'kryll')).toBe('verdite');
+    apply(state, { type: 'gift', who: 'kryll', ore: 'verdite' });
+    expect(stores.verdite).toBe(0);
+    expect(state.relations.trust.kryll).toBe(1);
+    expect(state.relations.said.kryll?.about).toBe('giftUnwanted');
+    stores.greyline = 10;
+    apply(state, { type: 'gift', who: 'kryll', ore: giftFor(state, 'kryll') });
+    expect(state.relations.trust.kryll).toBe(2);
+  });
+  it('gives the Elder only water that our own buildings make', () => {
+    const keeps = (tank: boolean): boolean => {
+      const state = calm(3, '4'), [anvil] = state.rocks;
+      apply(state, { type: 'truce', who: 'grund' });
+      apply(state, { type: 'deal', who: 'grund' });
+      if (tank) anvil.tanks.water = 60 * DAY;
+      else for (const cell of [1, 2]) anvil.buildings.push(newBuilding((state.nextId += 1) - 1, 'water', cell, 0));
+      return days(state, 14).some((event) => event.type === 'dealKept');
+    };
+    expect(keeps(true)).toBe(false);
+    expect(keeps(false)).toBe(true);
   });
 });
 

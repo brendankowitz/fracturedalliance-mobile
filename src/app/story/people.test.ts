@@ -20,6 +20,13 @@ function on(contract: '3b' | '4', day: number): GameState {
 }
 
 describe('a demand', () => {
+  it('is what they talk about first, however long another call has waited', () => {
+    const state = on('4', 9);
+    ring(state, 'kryll', 'attack', []);
+    while (state.relations.demands.due === null) step(state);
+    expect(state.relations.calls.filter(({ who }) => who === 'kryll').map(({ about }) => about)).toEqual(['attack', 'demand']);
+    expect(waitingCall(state, 'kryll')?.until).toBe('Answer within 8 days. No answer is a no.');
+  });
   it('waits under Comms, can be put off, and is met or refused only once', () => {
     const state = on('4', 10), session = new Session(state, ['4-hello', '4-truce', '4-orders'], false), call = waitingCall(state, 'kryll');
     expect(session.call).toBeNull();

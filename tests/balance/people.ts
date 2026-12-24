@@ -1,7 +1,7 @@
 /** Players who fill orders and answer calls as the app puts them, for contracts 3b and 4. */
-import { affords } from '@game/colony';
-import { DAY, ORES } from '@game/content';
-import { RIVALS } from '@game/relations';
+import { affords, oreUnder } from '@game/colony';
+import { DAY, ORES, type Kind, type Ore } from '@game/content';
+import { GIFT, RIVALS } from '@game/relations';
 import { apply } from '@game/step';
 import type { GameState } from '@game/state';
 import { hauler } from '@game/trade';
@@ -15,28 +15,38 @@ function give(state: GameState, reply: Reply): void {
   for (const effect of reply.cost ?? []) apply(state, { type: 'effect', rock: 0, effect });
   for (const command of reply.then) apply(state, command);
 }
-/** Opens every call. Demands are met until day `payUntil` when they can be, and refused on their last day when they cannot. */
-function answerCalls(state: GameState, payUntil: number): void {
+/** Opens every call. Of the demands, those with these numbers are met, or refused on their last day when they cannot be. */
+function answerCalls(state: GameState, meets: readonly number[]): void {
   for (const who of RIVALS) {
-    const call = waitingCall(state, who), { due } = state.relations.demands;
+    const call = waitingCall(state, who), { due, made } = state.relations.demands, meet = meets.includes(made);
     if (call === null) continue;
     const [first, second] = call.replies;
     if (call.until === undefined || second === undefined) { if (first !== undefined) give(state, first); continue; }
-    if (first !== undefined && state.tick < payUntil * DAY && canGive(state, first)) give(state, first);
-    else if (state.tick >= payUntil * DAY || (due !== null && due - state.tick < DAY)) give(state, second);
+    if (first !== undefined && meet && canGive(state, first)) give(state, first);
+    else if (!meet || (due !== null && due - state.tick < DAY)) give(state, second);
   }
+}
+
+/** With no trust left Vex comes again and again, so a sensible player saves up the gift that Vex likes. Returns that ore, which is not to be sold. */
+function makeUp(state: GameState): Ore | null {
+  const { trust, gifted } = state.relations, ore = GIFT.likes.kryll;
+  if (trust.kryll > 0 || gifted.includes('kryll')) return null;
+  apply(state, { type: 'gift', who: 'kryll', ore });
+  return ore;
 }
 
 /** Sends greyline to whoever's order can still be filled soonest, and sells the rest. */
 export const FILLER: Manner = {
-  want: 'greyline',
+  sensible: true,
+  want: () => 'greyline',
   manage(state) {
     const [anvil] = state.rocks;
-    answerCalls(state, Infinity);
+    answerCalls(state, []);
+    const saved = makeUp(state);
     const [order] = [...state.orders.open].filter((o) => o.crates - o.sent <= ((o.due - state.tick) / DAY) * 3 + anvil.stores[o.ore]).sort((a, b) => a.due - b.due);
     if (order !== undefined) apply(state, { type: 'deliver', rock: 0, order: order.id, crates: 5 });
     if (!hauler(state).docked) return;
-    for (const ore of ORES) if (ore !== order?.ore) apply(state, { type: 'load', rock: 0, ore, crates: 5 });
+    for (const ore of ORES) if (ore !== order?.ore && ore !== saved) apply(state, { type: 'load', rock: 0, ore, crates: 5 });
   },
 };
 /** Sends a crate to everybody in turn, and so fills nobody's. */
@@ -46,16 +56,37 @@ export const PLEASER: Manner = {
     sellAll(state);
   },
 };
-/** Ships what it can, with a truce as soon as Vex will sign one. Meets demands until a chosen day. */
-export const talker = (payUntil: number): Manner => ({
+/** What each demand asks for, in credits and in greyline. */
+const asks = (made: number, what: 'credits' | 'greyline'): number => (PEOPLE.kryll.demands[made - 1]?.meet.effects ?? [])
+  .reduce((sum, effect) => sum + (what === 'credits' ? ('credits' in effect ? -effect.credits : 0) : 'crates' in effect ? -effect.crates.n : 0), 0);
+/**
+ * Contract 4: ships what it can, and meets the demands with these numbers, first to seventh, when it can afford them.
+ * With `truce` it signs one whenever Vex will, and a deal with it. Whoever means to give greyline digs it in time.
+ */
+export const talker = (meets: readonly number[], truce: boolean): Manner => ({
+  sensible: true,
+  want(state) {
+    const [anvil] = state.rocks, mines = anvil.buildings.filter(({ kind }) => kind === 'mine');
+    return meets.some((n) => asks(n, 'greyline') > 0) && mines.length >= 2 && !mines.some(({ cell }) => oreUnder(anvil, cell) === 'greyline') ? 'greyline' : undefined;
+  },
+  keeps({ relations: { demands } }) { return demands.due !== null && meets.includes(demands.made) ? asks(demands.made, 'credits') : 0; },
   manage(state) {
-    answerCalls(state, payUntil);
-    if (payUntil > state.tick / DAY) { apply(state, { type: 'truce', who: 'kryll' }); apply(state, { type: 'deal', who: 'kryll' }); }
-    const made = state.relations.demands, asks = PEOPLE.kryll.demands[made.made - 1]?.meet.effects ?? [];
-    const owed = made.due !== null && state.tick < payUntil * DAY ? asks.reduce((sum, effect) => sum + ('crates' in effect ? -effect.crates.n : 0), 0) : 0;
+    const { demands } = state.relations;
+    answerCalls(state, meets);
+    const saved = makeUp(state);
+    if (truce) { apply(state, { type: 'truce', who: 'kryll' }); apply(state, { type: 'deal', who: 'kryll' }); }
     for (const { id } of [...state.orders.open]) apply(state, { type: 'deliver', rock: 0, order: id, crates: 5 });
     if (!hauler(state).docked) return;
-    const spare = state.rocks[0].stores.greyline - owed;
-    for (const ore of ORES) if (ore !== 'greyline' || spare > 0) apply(state, { type: 'load', rock: 0, ore, crates: ore === 'greyline' ? Math.min(5, spare) : 5 });
+    const next = demands.due === null ? demands.made + 1 : demands.made, spare = state.rocks[0].stores.greyline - (meets.includes(next) ? asks(next, 'greyline') : 0);
+    for (const ore of ORES) if (ore !== saved && (ore !== 'greyline' || spare > 0)) apply(state, { type: 'load', rock: 0, ore, crates: ore === 'greyline' ? Math.min(5, spare) : 5 });
   },
 });
+/** Never opens Comms. */
+export const SILENT: Manner = { sensible: true, manage: sellAll };
+/** The greyline and the 350 credits are what hurts, so this one meets the rest. */
+export const MIX = [1, 3, 5] as const, EVERY = [1, 2, 3, 4, 5, 6, 7] as const;
+const LATER: readonly Kind[] = ['mine', 'mine', 'refinery', 'vault', 'mine', 'mine', 'refinery', 'mine', 'solar', 'mine', 'refinery', 'habitat', 'mine', 'mine', 'refinery', 'vault', 'mine', 'mine', 'refinery'];
+/** For whoever is `sensible`, and so adds power, people, air and water as they go. */
+export const NO_TURRETS: readonly Kind[] = ['mine', 'mine', 'solar', 'habitat', 'mine', 'refinery', 'mine', 'solar', 'mine', 'refinery', 'habitat', ...LATER];
+export const SOME_TURRETS: readonly Kind[] = ['mine', 'mine', 'solar', 'habitat', 'mine', 'refinery', 'turret', 'mine', 'solar', 'mine', 'refinery', 'habitat', 'turret', ...LATER];
+export const GOOD_TURRETS: readonly Kind[] = ['mine', 'mine', 'solar', 'habitat', 'turret', 'mine', 'refinery', 'turret', 'mine', 'solar', 'mine', 'refinery', 'habitat', 'turret', 'shield', 'mine', 'mine', 'refinery', 'vault', 'mine', 'mine', 'refinery', 'turret', ...LATER];

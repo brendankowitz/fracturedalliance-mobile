@@ -14,5 +14,10 @@
 .fa .key.rings { color: #fff; background: radial-gradient(ellipse at 50% 0, #ffb347, #8c4a14 62%, #4d2408); animation: beat .8s infinite alternate; }
 .key.rings::after { content: ""; position: absolute; top: -3px; right: 6px; width: 13px; height: 13px; border-radius: 50%; background: #ff5c48; box-shadow: 0 0 0 2px #15181f, 0 0 10px #ff5c48; }
 .fa .key.rings { position: relative; }
-@media (max-height: 700px) { .on-screen .speech { font-size: 15px; line-height: 1.28; } .fa .over.on-screen .sheet.call { gap: 9px; padding-top: 11px; } }
+/* Dark on a dimmed button could not be read, and this is the one thing there that matters. */
+.lacks { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 5px; background: rgba(6, 8, 13, .86); color: #ff9d8c; font-size: 13px; line-height: 20px; }
+.said { display: grid; grid-template-columns: 76px 1fr; gap: 11px; align-items: center; text-shadow: none; } .said p { font-size: 14px; line-height: 1.25; }
+.said > .portrait, .said > .face { width: 76px; height: 84px; border-radius: 6px; } .said > .face { height: 76px; }
+@media (max-height: 700px) {
+  .said { padding-block: 6px; } .said p { font-size: 13px; line-height: 1.2; } .on-screen .speech { font-size: 15px; line-height: 1.28; } .fa .over.on-screen .sheet.call { gap: 9px; padding-top: 11px; } }
 @media (prefers-reduced-motion: reduce) { .fa .key.rings { animation: none; } }

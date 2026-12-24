@@ -89,9 +89,9 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   },
 
   '4': {
-    name: 'The Magistrate', goal: { kind: 'ship', crates: 250 }, deadline: 140, plate: 4, next: ['5a', '5b'], ready: true,
+    name: 'The Magistrate', goal: { kind: 'ship', crates: 320 }, deadline: 140, plate: 4, next: ['5a', '5b'], ready: true,
     views: ['scan', 'rock', 'trade', 'comms'], buildings: ARMED, raids: [],
-    demands: { who: 'kryll', first: 10, every: 20 }, deals: true,
+    demands: { who: 'kryll', first: 10, every: 14 }, deals: true,
     orders: [
       { day: 26, who: 'hollum', ore: 'ember', crates: 14, days: 30 },
       { day: 58, who: 'grund', ore: 'verdite', crates: 16, days: 34 },

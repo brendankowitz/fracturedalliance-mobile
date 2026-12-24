@@ -2,15 +2,22 @@ import { expect, test, type Page } from '@playwright/test';
 import { DAY } from '../../src/game/content';
 import type { ContractId } from '../../src/game/contracts';
 import { deal, newProfile } from '../../src/progress/profile';
+import { TRUCE } from '../../src/game/relations';
 import type { GameState } from '../../src/game/state';
 import { step } from '../../src/game/step';
+import { CONTRACT_STORY } from '../../src/story/contracts';
+import { PEOPLE } from '../../src/story/people';
+import { TRUTHS } from '../../src/story/truths';
 
 const KEY = 'fractured-alliance.profile.2';
 
+/** Every call that opens by itself, so that none of them gets in the way, but for the one that a test is about. */
+const heardAll = (id: '3b' | '4', but = ''): string[] => [...CONTRACT_STORY[id].opening, ...CONTRACT_STORY[id].mid, ...TRUTHS.flatMap((truth) => [...truth.tell.calls, ...truth.falseTrail.calls])].map((call) => call.id).filter((call) => call !== but);
 /** Opens Comms on a chosen day of a contract. A saved game always opens paused. */
 async function comms(page: Page, contract: ContractId, day: number, heard: readonly string[], change: (state: GameState) => void): Promise<void> {
   const profile = { ...newProfile(3), contract, flown: true, heard }, run = deal(profile);
-  while (run.tick < (day - 1) * DAY + 1) step(run);
+  // Nobody answers Vex on the way there, so somebody has to keep the rock standing.
+  while (run.tick < (day - 1) * DAY + 1 && run.result === null) { step(run); for (const b of run.rocks[0].buildings) b.hurt = false; }
   change(run);
   await page.addInitScript(([key, save]) => { if (localStorage.getItem(key) === null) localStorage.setItem(key, save); }, [KEY, JSON.stringify({ ...profile, run })] as const);
   await page.goto('/');
@@ -70,6 +77,61 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await expect(page.getByRole('img', { name: 'Trust 2 of 5' })).toBeVisible();
       await page.getByRole('button', { name: /Send 10 greyline/ }).tap();
       await expect(page.getByRole('img', { name: 'Trust 3 of 5' })).toBeVisible();
+    });
+
+    test('a held Load lets go when a call opens under the finger', async ({ page, browserName }) => {
+      // A mouse is seen to leave when something covers the button. A still finger is not, and only Chromium can be given one.
+      test.skip(browserName !== 'chromium');
+      // Vex's own offer opens by itself, a moment after the old truce runs out.
+      await comms(page, '4', 45, heardAll('4', '4-sign'), (state) => {
+        // Just before the end of a day, which is when a truce runs out.
+        while (state.tick % DAY !== DAY - 25) step(state);
+        state.rocks[0].stores.ember = 60;
+        state.raid.coming = [];
+        state.belt.journeys = [];
+        state.rocks[0].ships = [];
+        state.relations.demands.due = null;
+        state.relations.calls = [];
+        state.relations.breaking.kryll = null;
+        state.relations.trust.kryll = 3;
+        state.relations.truce.kryll = state.tick - TRUCE.days * DAY;
+      });
+      await page.getByRole('button', { name: 'Trade', exact: true }).tap();
+      const box = await page.getByRole('button', { name: 'Load Ember' }).boundingBox(), left = page.getByTestId('stock-ember');
+      if (box === null) throw new Error('Nothing to load');
+      await page.getByRole('button', { name: 'Go', exact: true }).tap();
+      const finger = await page.context().newCDPSession(page);
+      await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
+      await page.getByRole('dialog').waitFor();
+      const before = Number(await left.innerText());
+      expect(before).toBeLessThan(60);
+      expect(before).toBeGreaterThan(5);
+      await page.waitForTimeout(1200);
+      expect(Number(await left.innerText())).toBe(before);
+      await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    });
+
+    test('the Elder with an order: nothing they say is cut', async ({ page }) => {
+      const longest = (lines: readonly (readonly string[])[]): number => lines.reduce((best, line, n) => (line.join(' ').length > (lines[best]?.join(' ').length ?? 0) ? n : best), 0);
+      await comms(page, '4', 60, heardAll('4'), (state) => {
+        state.relations.calls = [];
+        const line = longest(PEOPLE.grund.says.orderOffer);
+        state.relations.said.grund = { about: 'orderOffer', line };
+      });
+      await page.getByRole('button', { name: /Open.*Elder/ }).tap({ position: { x: 20, y: 20 } });
+      const about = page.locator('.talk .about');
+      await expect(page.locator('.talk .order')).toBeVisible();
+      expect(await about.evaluate((box) => box.scrollHeight - box.clientHeight)).toBeLessThanOrEqual(0);
+      await expectReach(page);
+    });
+
+    test('Trade with a loan to be had: every button is on the screen, and an empty Load says why', async ({ page }) => {
+      await comms(page, '3b', 23, heardAll('3b'), (state) => { state.relations.calls = []; state.rocks[0].stores.greyline = 0; state.credits = 40; });
+      await expect(page.getByRole('button', { name: /^Load Greyline for/ }).first()).toContainText('No greyline in store');
+      await page.getByRole('button', { name: 'Trade', exact: true }).tap();
+      await page.getByRole('button', { name: /Borrow/ }).waitFor();
+      const cut = await page.locator('.go:visible, .key:visible').evaluateAll((buttons) => buttons.filter((button) => { const box = button.getBoundingClientRect(); return box.bottom > innerHeight || box.top < 0 || box.height < 43.5; }).map((button) => `${button.ariaLabel ?? button.textContent} ${JSON.stringify(button.getBoundingClientRect())}`));
+      expect(cut).toEqual([]);
     });
   });
 }

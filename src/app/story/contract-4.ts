@@ -1,5 +1,5 @@
 import { DAY } from '@game/content';
-import { atPeace, dealWith, TRUCE_TRUST } from '@game/relations';
+import { atPeace, canSign, dealWith, TRUCE_TRUST } from '@game/relations';
 import { dayOf, underAttack, type GameState } from '@game/state';
 import type { ContractCalls } from './call';
 
@@ -13,7 +13,7 @@ export const contract4: ContractCalls = {
     // Marlow may not promise a freighter before there is one to lend.
     '4-freight': () => false,
     '4-why': (s) => s.relations.demands.made >= 2 && s.relations.demands.due === null,
-    '4-sign': (s) => s.relations.trust.kryll >= TRUCE_TRUST && !atPeace(s, 'kryll'),
+    '4-sign': (s) => canSign(s, 'kryll'),
     '4-deal': (s) => atPeace(s, 'kryll') && dealWith(s, 'kryll') === undefined,
     '4-odo': (s) => dayOf(s) >= 65,
     '4-agent': (s) => dayOf(s) >= 80,

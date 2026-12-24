@@ -1,7 +1,7 @@
 /** Players that follow a shopping list, for checking that contracts are neither trivial nor hopeless. */
 import { CELLS, touches } from '@game/board';
-import { canBuild, fits, isNoisy, lacking } from '@game/colony';
-import { DAY, ORE, ORES, REPAIR, type Kind, type Ore } from '@game/content';
+import { canBuild, costOf, fits, isNoisy, lacking, powerOf, roomIn, supply, tightest } from '@game/colony';
+import { BUILDINGS, DAY, ORE, ORES, REPAIR, type Kind, type Ore } from '@game/content';
 import { apply, step } from '@game/step';
 import { contractOf, dayOf, underAttack, type Colony, type GameState } from '@game/state';
 import { hauler } from '@game/trade';
@@ -22,14 +22,24 @@ function worth(colony: Colony, kind: Kind, cell: number, want: Ore | undefined):
   }
 }
 
+/** What to build before this, or null when it can go up or only takes waiting for. */
+function neededFirst(state: GameState, colony: Colony, kind: Kind): Kind | null {
+  const plan = supply(state, colony, true), power = (what: Kind): boolean => powerOf(state, what) > plan.power - plan.powerUsed;
+  if (kind !== 'solar' && powerOf(state, kind) > 0 && power(kind)) return 'solar';
+  if (BUILDINGS[kind].workers <= colony.people - plan.workersUsed || roomIn(plan) > colony.people) return null;
+  const more: Kind = { housing: 'habitat', air: 'life', water: 'water' }[tightest(plan)] as Kind;
+  if (more === kind || !Array.from({ length: CELLS }, (_, cell) => cell).some((cell) => fits(state, colony, more, cell))) return null;
+  return power(more) ? 'solar' : more;
+}
+
 export interface Played { readonly state: GameState; readonly day: number; readonly hits: number }
 
 /** What a player does besides building: how they sell, and what they say to whom. */
-export interface Manner { readonly manage: (state: GameState) => void; /** The ore they dig first. */ readonly want?: Ore }
+export interface Manner { readonly manage: (state: GameState) => void; /** The ore they dig first, for as long as they want it. */ readonly want?: (state: GameState) => Ore | undefined; /** Builds first whatever the next building is short of, as anybody would who reads the button. */ readonly sensible?: boolean; /** Credits not to build with. */ readonly keeps?: (state: GameState) => number }
 export function sellAll(state: GameState): void { if (hauler(state).docked) for (const ore of ORES) apply(state, { type: 'load', rock: 0, ore, crates: 5 }); }
 
 /** Plays to the end, or to a tick. `pause` is how many days the player takes to notice that something can be built. */
-export function play(state: GameState, list: readonly Kind[], pause = 0.5, alert = true, until = Infinity, { manage, want }: Manner = { manage: sellAll }): Played {
+export function play(state: GameState, list: readonly Kind[], pause = 0.5, alert = true, until = Infinity, { manage, want, sensible = false, keeps = () => 0 }: Manner = { manage: sellAll }): Played {
   const queue = [...list], [anvil] = state.rocks, { rock } = anvil;
   let hits = 0, ready = 0;
   while (state.result === null && state.tick < until) {
@@ -44,10 +54,12 @@ export function play(state: GameState, list: readonly Kind[], pause = 0.5, alert
     if (kind === undefined || !contractOf(state).buildings.includes(kind)) { queue.shift(); continue; }
     const open = Array.from({ length: CELLS }, (_, cell) => cell).filter((cell) => fits(state, anvil, kind, cell));
     if (open.length === 0) { queue.shift(); continue; }
-    if (lacking(state, anvil, kind) !== null) { ready = 0; continue; }
+    const first = sensible ? neededFirst(state, anvil, kind) : null;
+    if (first !== null) { queue.unshift(first); ready = 0; continue; }
+    if (lacking(state, anvil, kind) !== null || state.credits - costOf(state, kind) < keeps(state)) { ready = 0; continue; }
     ready += 15;
     if (ready < pause * DAY) continue;
-    const cell = open.sort((a, b) => worth(anvil, kind, b, want) - worth(anvil, kind, a, want))[0];
+    const cell = open.sort((a, b) => worth(anvil, kind, b, want?.(state)) - worth(anvil, kind, a, want?.(state)))[0];
     if (cell !== undefined && canBuild(state, anvil, kind, cell)) apply(state, { type: 'build', rock, kind, cell });
     queue.shift();
     ready = 0;

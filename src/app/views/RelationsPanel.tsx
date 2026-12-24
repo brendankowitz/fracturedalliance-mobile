@@ -3,7 +3,7 @@ import { useEffect, type ReactElement } from 'react';
 import { ORE } from '@game/content';
 import { orderOf } from '@game/orders';
 import {
-  AGENTS, agentDays, agentOut, atPeace, canDeal, canGift, canSend, canSign, CAUGHT_TRUST, DEALS, dealWith, GIFT, hasDeals, homeOf, isBroken, isUseful, MOST_TRUST,
+  AGENTS, agentDays, agentOut, atPeace, canDeal, canGift, giftFor, canSend, canSign, CAUGHT_TRUST, DEALS, dealWith, firstCall, GIFT, hasDeals, homeOf, isBroken, isRaiding, isUseful, MOST_TRUST,
   RIVALS, scapegoat, SLEEP_DAYS, TRUCE, TRUCE_TRUST, truceLeft, type Task,
 } from '@game/relations';
 import { colonyAt, type GameState, type Rival } from '@game/state';
@@ -25,7 +25,7 @@ function Face({ state, who, close = false }: { readonly state: GameState; readon
 
 /** The one thing about them that matters most now. */
 function matter(state: GameState, who: Rival): string {
-  const { demands, calls } = state.relations, call = calls.find((waiting) => waiting.who === who), order = orderOf(state, who), left = truceLeft(state, who);
+  const { demands } = state.relations, call = firstCall(state, who), order = orderOf(state, who), left = truceLeft(state, who);
   if (isBroken(state, who)) return 'Has nothing more to say.';
   if (call?.about === 'demand' && demands.due !== null) return `Calling with a demand. Answer within ${days(demands.due - state.tick)}.`;
   if (call !== undefined) return 'Calling you now.';
@@ -60,16 +60,16 @@ interface Offer { readonly name: string; readonly line: string; readonly able: b
 
 function offers(session: Session, who: Rival, openAgent: () => void): readonly Offer[] {
   const { state } = session, { relations, rocks: [{ stores }] } = state, name = SHORT[who], trust = relations.trust[who];
-  const ore = GIFT.likes[who], oreName = ORE[ore].name.toLowerCase(), gifted = relations.gifted.includes(who);
+  const ore = giftFor(state, who), oreName = ORE[ore].name.toLowerCase(), liked = ore === GIFT.likes[who], gifted = relations.gifted.includes(who);
   const gift: Offer = {
-    name: gifted ? 'Gift sent' : 'Send a gift', able: canGift(state, who), go: () => { session.send({ type: 'gift', who }); },
+    name: gifted ? 'Gift sent' : 'Send a gift', able: canGift(state, who, ore), go: () => { session.send({ type: 'gift', who, ore }); },
     line: gifted ? 'One each contract' : trust === MOST_TRUST ? 'No need for gifts' : `${GIFT.crates} ${oreName}, we have ${stores[ore]}`,
-    sure: `Send ${GIFT.crates} ${oreName}?`, result: `Not shipped, and not paid for. +1 trust`,
+    sure: `Send ${GIFT.crates} ${oreName}?`, result: liked ? 'Not shipped, and not paid for. +1 trust' : 'Not what they like. No trust for it',
   };
   const left = truceLeft(state, who);
   const truce: Offer = {
     name: left !== null ? 'Truce signed' : 'Sign a truce', able: canSign(state, who), go: () => { session.send({ type: 'truce', who }); },
-    line: left !== null ? `${days(left)} left` : trust < TRUCE_TRUST ? `Needs trust ${TRUCE_TRUST}` : `Holds for ${TRUCE.days} days`, sure: 'Sign it?', result: 'Break it and lose all trust',
+    line: left !== null ? `${days(left)} left` : trust < TRUCE_TRUST ? `Needs trust ${TRUCE_TRUST}` : isRaiding(state, who) ? 'After their raid' : `Holds for ${TRUCE.days} days`, sure: 'Sign it?', result: 'Break it and lose all trust',
   };
   if (!hasDeals(state)) return [gift, truce];
   const terms = DEALS[who], deal = dealWith(state, who), away = agentOut(state), home = homeOf(state, who);
@@ -167,7 +167,7 @@ export function RelationsPanel({ session, talking, talk }: { readonly session: S
           <OrdersPanel session={session} who={who} />
           {!isBroken(state, who) && <Offers session={session} who={who} openAgent={() => { talk({ who, about: 'agent' }); }} />}
           <div className="actions">
-            <button type="button" className="go dim" onClick={() => { talk(null); }}>Everyone</button>
+            <button type="button" className="go dim everyone" onClick={() => { talk(null); }}>Everyone</button>
             {call !== null && <button type="button" className="go hot answer" onClick={() => { session.take(call); }}>Answer the call</button>}
           </div>
         </>
