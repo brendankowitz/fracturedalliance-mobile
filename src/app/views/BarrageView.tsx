@@ -1,7 +1,7 @@
 /** Silos and strikes: loading them, drawing the line that they fall along, and watching it land. */
 import { useEffect, useState, type ReactElement } from 'react';
 import { canUse, fallOf, firesOn, greatShield, grounded, LAUNCH, loadCost, loadedNow, siloRoom, WARHEAD, WARHEADS, type Salvo, type Warhead } from '@game/barrage';
-import { distance } from '@game/board';
+import { distance, ground, SIZE } from '@game/board';
 import type { Colony, GameState } from '@game/state';
 import { forecast } from '@render/forecast';
 import { urlOf } from '@render/pictures';
@@ -67,6 +67,10 @@ function Aim({ session, target, back }: { readonly session: Session; readonly ta
   const shots = from === null || to === null ? [] : fallOf(state.barrage.stock, use, from, to), { flat, hurt, soaked } = forecast(state, target.rock, shots), many = use.reduce((sum, kind) => sum + state.barrage.stock[kind], 0), why = grounded(state, target.rock);
   return (
     <>
+      {/* A line drawn with a finger can go anywhere. These are for keys and screen readers. */}
+      <nav className="rocks" aria-label="Lines to strike">
+        {Array.from({ length: SIZE }, (_, row) => <button type="button" key={row} onClick={() => { session.looks.barrage = { ...look, from: ground(row * SIZE), to: ground(row * SIZE + SIZE - 1) }; session.changed(); }}>Row {row + 1}</button>)}
+      </nav>
       <div className="warheads" role="group" aria-label="Warheads to fire">
         {WARHEADS.map((kind) => {
           const n = state.barrage.stock[kind], on = n > 0 && use.includes(kind);

@@ -1,9 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { addColony, beltRock, homes, siteOf, type BeltRock } from '@game/belt';
 import { newGame } from '@game/newGame';
 import { newColony, type GameState } from '@game/state';
 import type { BeltMap } from '@render/Map';
+import { CONTRACT_STORY } from '../../story/contracts';
 import { Session } from '../Session';
 import { scanView } from './ScanView';
 
@@ -108,4 +109,43 @@ it('only tells the panels about a line when it says something new', () => {
   move(2);
   expect(session.version).toBe(version);
   expect(session.looks.map.pull?.finger.x).toBe(2);
+});
+
+describe('the fleet, on the map', () => {
+  const ALL = [...CONTRACT_STORY['5a'].opening, ...CONTRACT_STORY['5a'].mid].map(({ id }) => id);
+  const war = (): { readonly state: GameState; readonly session: Session; readonly theirs: number } => { const state = newGame('5a', 6); state.belt.mines = []; return { state, session: new Session(state, ALL, true), theirs: rockOf(state, ({ owner }) => owner === 'kryll').id }; };
+  const sent = (state: GameState): unknown[] => state.belt.journeys.filter(({ kind }) => kind === 'fleet').map(({ from, to }) => [from, to]);
+  it('attacks a rock of theirs only when the card has been asked twice', () => {
+    const { state, session, theirs } = war();
+    pull(session, 0, theirs);
+    expect(sent(state)).toEqual([]);
+    render(<scanView.Panel session={session} />);
+    const attack = screen.getByTestId('attack');
+    expect(attack.textContent).toMatch(/^Attack1 go, \d+ days?$/);
+    fireEvent.click(attack);
+    expect(sent(state)).toEqual([]);
+    vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 5000);
+    fireEvent.click(attack);
+    vi.restoreAllMocks();
+    expect(sent(state)).toEqual([[0, theirs]]);
+    // Nobody is left to send.
+    expect(state.fleet.ships.map(({ at }) => at)).toEqual([null]);
+  });
+  it('goes to guard another rock of ours, and is not offered where there is no dock', () => {
+    const { state, session } = war(), free = rockOf(state, ({ owner, look }) => owner === null && look !== 'map-wreck').id;
+    live(state, free);
+    pull(session, 0, free);
+    render(<scanView.Panel session={session} />);
+    expect(screen.getByTestId('send-fleet')).toBeTruthy();
+    const plain = newGame('3a', 6), other = new Session(plain, HEARD, true), { id } = violet(plain);
+    live(plain, id);
+    panel(other, id, 0);
+    expect(screen.getAllByTestId('send-fleet')).toHaveLength(1);
+  });
+  it('is told on the line itself why it cannot go', () => {
+    const { state, session, theirs } = war();
+    for (const own of state.fleet.ships) own.stays = true;
+    scanView.drag?.(session, { rockAt: () => theirs } as unknown as BeltMap, { from: { x: 0, y: 0 }, to: { x: 9, y: 9 }, held: 0, phase: 'move' });
+    expect(session.looks.map.pull).toMatchObject({ to: theirs, able: false, more: 'No ship is ready to go' });
+  });
 });

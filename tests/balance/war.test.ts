@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Warhead } from '@game/barrage';
 import { DAY, type Kind } from '@game/content';
+import { CONTRACTS } from '@game/contracts';
 import { newGame } from '@game/newGame';
 import type { GameState } from '@game/state';
 import { apply, step } from '@game/step';
@@ -74,6 +75,8 @@ describe('5b, Answering fire', () => {
 
 it('can be saved and read back at any moment of the war', () => {
   const saved = (contract: '5a' | '5b', list: readonly Kind[], also: ReturnType<typeof admiral>): void => {
+    // A save of a contract that is not open yet is turned away, and this is about its contents.
+    Object.assign(CONTRACTS[contract], { ready: true });
     play(newGame(contract, 7), list, 0.5, true, 70 * DAY, (state) => {
       also(state);
       if (state.tick % 30 === 0 && state.result === null) { const text = JSON.stringify(state); expect(JSON.stringify(readRun(JSON.parse(text)))).toBe(text); }

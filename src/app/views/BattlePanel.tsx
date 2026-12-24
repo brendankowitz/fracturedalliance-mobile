@@ -1,5 +1,6 @@
 /** What we can call to our ships in a battle: focus is a tap on the sky, the alert is on the clock's row, and these are the other two. */
 import { useState, type ReactElement } from 'react';
+import { BUILDINGS } from '@game/content';
 import { CONTEMPT } from '@game/contempt';
 import { isEnemy, type Colony, type Ship } from '@game/state';
 import { useSure } from '../components/useSure';
@@ -21,8 +22,16 @@ export function BattlePanel({ session, colony }: { readonly session: Session; re
   const enemies = colony.ships.filter((ship) => (colony.owner === 'us' ? isEnemy(colony, ship) : ship.side !== 'us')), ours = colony.ships.filter((ship) => ship.side === 'us');
   const whole = (ships: readonly Ship[]): number => ships.reduce((sum, ship) => sum + ship.most, 0), boss = enemies.find((ship) => ship.hull === 'contempt'), loaded = ours.filter((ship) => ship.racks > 0 && ship.mode !== 'leave'), racks = loaded.length, twice = loaded.some((ship) => ship.racks > 1);
   const going = ours.length > 0 && ours.every((ship) => ship.mode === 'leave');
+  // A tap on the sky does the same. This is for keys and screen readers.
+  const marks = [
+    ...enemies.filter(({ mode }) => mode !== 'dying').map(({ id, hull }, n) => ({ id, name: hull === 'contempt' ? CONTEMPT : `Ship ${n + 1}` })),
+    ...(colony.owner === 'us' ? [] : colony.buildings.filter(({ kind }) => kind === 'turret' || kind === 'shield' || kind === 'command').map(({ id, kind }) => ({ id, name: `${BUILDINGS[kind].name} ${id}` }))),
+  ];
   return (
     <div className="battle">
+      <nav className="rocks" aria-label="Focus on">
+        {marks.map(({ id, name }) => <button type="button" key={id} aria-pressed={colony.focus === id} onClick={() => { session.send({ type: 'focus', rock, ship: id }); }}>{name}</button>)}
+      </nav>
       <div className="led sides">
         <Side name="Our fleet" ships={ours} most={whole(ours)} blocks={6} tint="green" />
         {boss === undefined ? <Side name={NAMES[enemies[0]?.side ?? ''] ?? 'Clear'} ships={enemies} most={whole(enemies)} blocks={6} tint="red" /> : <Side name={CONTEMPT} ships={[boss]} most={boss.most} blocks={9} tint="red thirds" />}

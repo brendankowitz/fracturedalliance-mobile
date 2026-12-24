@@ -1,15 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import { BUILD_TICKS, type Kind } from '../../src/game/content';
-import type { ContractId } from '../../src/game/contracts';
+import { CONTRACTS, type ContractId } from '../../src/game/contracts';
 import { apply, step } from '../../src/game/step';
 import { newBuilding, type GameState } from '../../src/game/state';
 import { deal, newProfile } from '../../src/progress/profile';
 import { CONTRACT_STORY } from '../../src/story/contracts';
+import { touching } from './touching';
 
 const KEY = 'fractured-alliance.profile.2';
 
 /** Opens a contract on its first morning, with every call already answered. */
 async function carryOn(page: Page, contract: ContractId, change: (run: GameState) => void): Promise<string[]> {
+  test.skip(!CONTRACTS[contract].ready, 'Nobody can play it yet');
   const errors: string[] = [], { opening, mid } = CONTRACT_STORY[contract];
   page.on('pageerror', (error) => errors.push(error.message));
   const profile = { ...newProfile(3), contract, flown: true, heard: [...opening, ...mid].map(({ id }) => id) }, run = deal(profile);
@@ -22,10 +24,10 @@ async function carryOn(page: Page, contract: ContractId, change: (run: GameState
 
 /** Drags one finger across the page. */
 async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }): Promise<void> {
-  const touch = await page.context().newCDPSession(page), at = (p: number): { x: number; y: number } => ({ x: from.x + (to.x - from.x) * p, y: from.y + (to.y - from.y) * p });
-  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
-  for (let n = 1; n <= 8; n += 1) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at(n / 8)] });
-  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  const touch = await touching(page), at = (p: number): [{ id: number; x: number; y: number }] => [{ id: 1, x: from.x + (to.x - from.x) * p, y: from.y + (to.y - from.y) * p }];
+  await touch('touchStart', at(0));
+  for (let n = 1; n <= 8; n += 1) await touch('touchMove', at(n / 8));
+  await touch('touchEnd', []);
 }
 const middle = async (page: Page, selector: string): Promise<{ x: number; y: number }> => {
   const box = await page.locator(selector).first().boundingBox();
@@ -33,8 +35,7 @@ const middle = async (page: Page, selector: string): Promise<{ x: number; y: num
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 };
 
-test('the dock: drag a rack onto a new fighter, and build it with a second tap', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'Only Chromium can be given a finger that moves');
+test('the dock: drag a rack onto a new fighter, and build it with a second tap', async ({ page }) => {
   const errors = await carryOn(page, '5a', (run) => { run.credits = 2000; });
   await page.getByRole('button', { name: 'Fleet' }).tap();
   await page.getByRole('button', { name: 'New ship' }).tap();
@@ -50,9 +51,8 @@ test('the dock: drag a rack onto a new fighter, and build it with a second tap',
   expect(errors).toEqual([]);
 });
 
-test('a barrage: draw the line, see what it does, launch it and read the count', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'Only Chromium can be given a finger that moves');
-  test.setTimeout(120_000);
+test('a barrage: draw the line, see what it does, launch it and read the count', async ({ page }) => {
+  test.slow();
   const errors = await carryOn(page, '5b', (run) => {
     const [anvil] = run.rocks, free = (): number => Array.from({ length: 36 }, (_, cell) => cell).find((cell) => anvil.site.seams[cell] === null && !anvil.site.craters.includes(cell) && !anvil.buildings.some((b) => b.cell === cell)) ?? 0;
     for (const kind of ['solar', 'solar', 'silo'] satisfies Kind[]) { anvil.buildings.push(newBuilding(run.nextId, kind, free(), BUILD_TICKS)); run.nextId += 1; }

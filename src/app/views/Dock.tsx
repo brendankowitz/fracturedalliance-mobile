@@ -140,7 +140,10 @@ export function Dock({ session }: { readonly session: Session }): ReactElement {
       <div className="parts" role="group" aria-label="Parts">
         {PART_NAMES.map((part) => (
           <button type="button" key={part} className="card part" aria-label={`${PARTS[part].name}, ${PARTS[part].cost} cr. ${PARTS[part].does}`}
-            onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); down.current = { x: event.clientX, y: event.clientY, moved: false }; }}
+            onPointerDown={(event) => {
+                  // A finger stays with what it came down on by itself.
+                  if (event.pointerType === 'mouse') event.currentTarget.setPointerCapture(event.pointerId);
+                  down.current = { x: event.clientX, y: event.clientY, moved: false }; }}
             onPointerMove={(event) => {
               const from = down.current;
               if (from === null) return;

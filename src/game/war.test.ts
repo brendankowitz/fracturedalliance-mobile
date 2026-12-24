@@ -3,14 +3,15 @@ import { DANGER_MONEY, fallOf, foresee, greatShield, grounded, loadedNow, OUR_DA
 import { CELLS, ground, turnBetween, type Point } from './board';
 import { BUILD_TICKS, DAY, type Kind } from './content';
 import { headingOf } from './angle';
+import { addColony, scoutTrip, siteOf } from './belt';
 import { bringContempt, BROADSIDE } from './contempt';
-import { craftAt, FLAGSHIP, MEDALS_FOR, scramble, shipCost, stuck } from './fleet';
+import { craftAt, FLAGSHIP, MEDALS_FOR, sailors, scramble, shipCost, stuck } from './fleet';
 import { newWarship, RACK, SHIELD_PART } from './hulls';
 import { newGame } from './newGame';
 import { createRng } from './rng';
 import { hauler } from './trade';
 import { ALTITUDE, launch, warning } from './raid';
-import { isEnemy, newBuilding, type Colony, type GameState, type Ship } from './state';
+import { isEnemy, newBuilding, newColony, type Colony, type GameState, type Ship } from './state';
 import { apply, step } from './step';
 import type { GameEvent } from './systems';
 import { apart, berthOf, harm } from './war';
@@ -121,6 +122,47 @@ describe('a raid that goes on', () => {
     const seen = until(state, docked, DAY);
     expect(docked()).toBe(true);
     expect(seen.some(({ type }) => type === 'movedIn')).toBe(false);
+  });
+});
+
+describe('two rocks of ours', () => {
+  /** A second home, with ships that have gone there. */
+  const second = (): { readonly state: GameState; readonly there: Colony } => {
+    const state = dry(), rock = state.belt.map.find(({ owner, look }) => owner === null && look !== 'map-wreck');
+    if (rock === undefined) throw new Error('No free rock');
+    if (state.fleet.contempt !== null) state.fleet.contempt.next = null;
+    const there = newColony(rock.id, 'us', siteOf(state, rock), 4, 5000);
+    addColony(state, there);
+    put(state, there, 'solar', 0);
+    apply(state, { type: 'sendFleet', from: 0, to: rock.id });
+    until(state, (events) => events.some(({ type }) => type === 'fleetHome'), 60 * DAY);
+    return { state, there };
+  };
+  it('are each defended by the ships that are there', () => {
+    const { state, there } = second(), [anvil] = state.rocks, ours = (colony: Colony): number => colony.ships.filter(({ side }) => side === 'us').length;
+    expect(craftAt(state, there.rock)).toHaveLength(1);
+    launch(state, there, { who: 'kryll', ships: 1, volleys: 1 }, []);
+    launch(state, anvil, { who: 'kryll', ships: 1, volleys: 1 }, []);
+    expect([ours(there), ours(anvil)]).toEqual([1, 0]);
+    // The hauler only calls at Anvil, and only a battle there keeps it away.
+    anvil.ships = [];
+    step(state);
+    expect(state.fleet.away).toBeNull();
+  });
+  it('send their ships home when one of them is lost', () => {
+    const { state, there } = second();
+    there.buildings = [];
+    until(state, () => craftAt(state, 0).length === 1, 60 * DAY);
+    expect(craftAt(state, 0)).toHaveLength(1);
+  });
+  it('do not have Late Fee in the fleet while it is out scouting', () => {
+    const state = dry(), dark = state.belt.map.find(({ seen }) => !seen)?.id ?? 0;
+    apply(state, { type: 'scout', rock: 0, to: dark });
+    expect(sailors(state, 0)).toEqual([]);
+    expect(stuck(state, 0, theirs(state).rock)).toBe('No ship is ready to go');
+    until(state, () => craftAt(state, 0).length === 1, 60 * DAY);
+    apply(state, { type: 'sendFleet', from: 0, to: theirs(state).rock });
+    expect(scoutTrip(state, 0, state.belt.map.find(({ seen }) => !seen)?.id ?? 0).trouble).toBe('Late Fee is with the fleet');
   });
 });
 
