@@ -2,6 +2,7 @@
  * Special orders: so many crates of one ore for one buyer, by a certain day. They are loaded straight from Anvil's
  * store, whether or not the hauler is in. Every buyer pays more than the hauler.
  */
+import { bank } from './colony';
 import { count, flag, list, one, shape } from './check';
 import { DAY, ORE, ORES, type Ore } from './content';
 import { changeTrust, forgetCalls, isBroken, ring, RIVALS, speak } from './relations';
@@ -88,7 +89,7 @@ function deliver(state: GameState, { order: id, crates }: OrdersCommand, events:
   state.orders.filled += 1;
   for (const other of state.orders.open) other.passed = true;
   const pay = payFor(order);
-  state.credits += pay;
+  bank(state, pay, events);
   speak(state, order.who, 'orderFilled');
   changeTrust(state, order.who, 1, events);
   events.push({ type: 'orderFilled', who: order.who, pay });
@@ -97,7 +98,7 @@ function deliver(state: GameState, { order: id, crates }: OrdersCommand, events:
 /** They keep what was sent, at the hauler's price, and think less of us. */
 function miss(state: GameState, order: Order, events: GameEvent[]): void {
   close(state, order);
-  state.credits += (order.sent - order.unpaid) * priceOf(state, order.ore);
+  bank(state, (order.sent - order.unpaid) * priceOf(state, order.ore), events);
   speak(state, order.who, 'orderMissed');
   changeTrust(state, order.who, -1, events);
   events.push({ type: 'orderMissed', who: order.who });

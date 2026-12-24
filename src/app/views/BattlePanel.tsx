@@ -3,6 +3,7 @@ import { useState, type ReactElement } from 'react';
 import { BUILDINGS } from '@game/content';
 import { CONTEMPT } from '@game/contempt';
 import { isEnemy, type Colony, type Ship } from '@game/state';
+import { isTurret } from '@game/turrets';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
 
@@ -25,7 +26,7 @@ export function BattlePanel({ session, colony }: { readonly session: Session; re
   // A tap on the sky does the same. This is for keys and screen readers.
   const marks = [
     ...enemies.filter(({ mode }) => mode !== 'dying').map(({ id, hull }, n) => ({ id, name: hull === 'contempt' ? CONTEMPT : `Ship ${n + 1}` })),
-    ...(colony.owner === 'us' ? [] : colony.buildings.filter(({ kind }) => kind === 'turret' || kind === 'shield' || kind === 'command').map(({ id, kind }) => ({ id, name: `${BUILDINGS[kind].name} ${id}` }))),
+    ...(colony.owner === 'us' ? [] : colony.buildings.filter((b) => isTurret(b) || b.kind === 'shield' || b.kind === 'command').map(({ id, kind }) => ({ id, name: `${BUILDINGS[kind].name} ${id}` }))),
   ];
   return (
     <div className="battle">

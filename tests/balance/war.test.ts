@@ -35,16 +35,19 @@ describe('5a, Dry dock', () => {
   }, 90_000);
   /**
    * Plays with this many turrets, put up as soon as there is a colony of nine to pay for them, and with whatever they need.
-   * Gives the wins, and how many turrets and ships there were at the most in each game: a wish list says nothing of that.
+   * Those with plans have twin turrets, and the others two pop guns for each. Gives the wins, and how many turrets (two pop guns count as one)
+   * and ships there were at the most in each game: a wish list says nothing of that.
    */
-  const guarded = (turrets: number, orders: readonly Order[], every: number): { readonly won: number; readonly stood: number; readonly flew: number } => {
+  const guarded = (turrets: number, orders: readonly Order[], every: number, plans: boolean): { readonly won: number; readonly stood: number; readonly flew: number } => {
     const others = COLONY.filter((kind) => kind !== 'turret'), list = [...others.slice(0, 9), ...Array.from({ length: turrets }, () => ['turret', 'solar'] as const).flat(), ...others.slice(9)];
     const games = SEEDS.map((seed) => {
       let stood = 0, flew = 0;
       const command = admiral(orders, { after: 9 + turrets, minds: orders.length > 0 });
-      const { state } = play(newGame('5a', seed), list, every, true, Infinity, { ...besides((now) => {
+      const game = newGame('5a', seed);
+      if (plans) game.plans.owned = ['turret'];
+      const { state } = play(game, list, every, true, Infinity, { ...besides((now) => {
         command(now);
-        stood = Math.max(stood, now.rocks[0].buildings.filter((b) => b.kind === 'turret' && finished(b)).length);
+        stood = Math.max(stood, now.rocks[0].buildings.reduce((sum, b) => sum + (!finished(b) ? 0 : b.kind === 'turret' ? 1 : b.kind === 'popgun' ? 0.5 : 0), 0));
         flew = Math.max(flew, now.fleet.ships.length);
       }, true), sensible: true });
       return { won: state.result === 'won', stood, flew };
@@ -53,15 +56,16 @@ describe('5a, Dry dock', () => {
     return { won: games.filter(({ won }) => won).length, stood: mean(({ stood }) => stood), flew: mean(({ flew }) => flew) };
   };
   it.each([2, 4, 8])('is not won by %i turrets without a fleet', (turrets) => {
-    for (const every of [1, 2]) {
-      const { won, stood } = guarded(turrets, [], every);
-      expect(stood).toBeGreaterThan(0.7 * turrets);
+    for (const every of [1, 2]) for (const plans of [false, true]) {
+      const { won, stood } = guarded(turrets, [], every, plans);
+      // Sixteen pop guns, which is what eight come to, hardly find the ground and the people.
+      expect(stood).toBeGreaterThan((plans ? 0.7 : 0.6) * turrets);
       expect(won).toBeLessThanOrEqual(2);
     }
   }, 180_000);
   it.each([['one turret', 1], ['four turrets', 4]] as const)('is not won by drill rams alone, over %s', (_, turrets) => {
-    for (const every of [1, 2]) {
-      const { won, stood, flew } = guarded(turrets, five(['scout', ['ram']]), every);
+    for (const every of [1, 2]) for (const plans of [false, true]) {
+      const { won, stood, flew } = guarded(turrets, five(['scout', ['ram']]), every, plans);
       expect(stood).toBeGreaterThan(0.6 * turrets);
       expect(flew).toBeGreaterThanOrEqual(3);
       expect(won).toBeLessThanOrEqual(2);
@@ -106,7 +110,7 @@ describe('5b, Answering fire', () => {
       while (state.tick < 32 * DAY) step(state);
       state.credits = 0;
       apply(state, { type: 'loan' });
-      return play(state, ['mine', 'solar', 'mine', 'habitat', 'mine', 'solar', 'turret', 'solar', 'silo', 'mine', 'silo', 'solar', 'shield'], 0.5, true, Infinity, besides(strategist())).state.result === 'won';
+      return play(state, ['mine', 'solar', 'mine', 'habitat', 'mine', 'solar', 'turret', 'solar', 'silo', 'mine', 'silo', 'solar', 'shield'], 0.5, true, Infinity, { ...besides(strategist()), sensible: true }).state.result === 'won';
     });
     expect(won.length).toBeGreaterThanOrEqual(6);
   }, 90_000);

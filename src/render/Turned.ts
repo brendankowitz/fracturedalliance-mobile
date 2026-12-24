@@ -1,7 +1,7 @@
 /** Anything baked from every side: ships, haulers and missiles. It points where it is going to a hair, though its picture only turns in steps. */
 import { Container, Sprite, Texture } from 'pixi.js';
 import { FLAT, TAU, type Point } from '@game/board';
-import { frameFor, TURNING, type Art, type Turning } from './art';
+import { DOCKING, frameFor, TURNING, type Art, type Turning } from './art';
 import type { Lights } from './Lights';
 
 /** How far a circle on the ground is squashed by the camera that took the pictures. */
@@ -19,9 +19,16 @@ const JETS: Partial<Readonly<Record<Turning, readonly (readonly [number, number,
   contempt: [[-1.18, 0.26, 0.29, 1.5], [-1.18, -0.26, 0.29, 1.5], [-1.02, 0.5, 0.28, 1], [-1.02, -0.5, 0.28, 1]],
   gunship: [[-1.1, 0.2, 0.2, 1.3], [-1.1, -0.2, 0.2, 1.3]],
   freighter: [[-1.46, 0.2, 0.2, 1.1], [-1.46, -0.2, 0.2, 1.1], [-0.53, 0.65, 0.16, 0.7], [-0.53, -0.65, 0.16, 0.7]],
-  hauler: [[-1.3, 0.3, 0.2, 1.2], [-1.3, -0.3, 0.2, 1.2]],
+  hauler: [[-1.3, 0.3, 0.2, 1.2], [-1.3, -0.3, 0.2, 1.2]], docking: [[-1.3, 0.3, 0.2, 1.2], [-1.3, -0.3, 0.2, 1.2]],
 };
 const WARM: readonly Turning[] = ['raider', 'gunship', 'odo', 'contempt'];
+
+/** The picture nearest to a heading, and the heading it was taken at. */
+export function pictureOf(name: Turning, heading: number): { readonly frame: number; readonly taken: number } {
+  if (name !== 'docking') { const frame = frameFor(heading); return { frame, taken: frame * STEP }; }
+  const { first, step, count } = DOCKING, frame = Math.max(0, Math.min(count - 1, Math.round((heading - first) / step)));
+  return { frame, taken: first + frame * step };
+}
 
 export class Turned {
   readonly view = new Container();
@@ -55,8 +62,8 @@ export class Turned {
   pose(x: number, y: number, heading: number): void { this.point(x, y, Math.atan2(Math.sin(heading) * FLAT, Math.cos(heading))); }
   /** Points it along an angle in the picture. */
   point(x: number, y: number, angle: number): void {
-    const size = TURNING[this.name], frames = this.#art.turning(this.name), frame = frameFor(Math.atan2(Math.sin(angle) / SQUASH, Math.cos(angle)));
-    this.#taken = frame * STEP;
+    const size = TURNING[this.name], frames = this.#art.turning(this.name), { frame, taken } = pictureOf(this.name, Math.atan2(Math.sin(angle) / SQUASH, Math.cos(angle)));
+    this.#taken = taken;
     const off = angle - Math.atan2(Math.sin(this.#taken) * SQUASH, Math.cos(this.#taken));
     this.#tilt = Math.atan2(Math.sin(off), Math.cos(off));
     this.view.position.set(x, y);
@@ -72,14 +79,14 @@ export class Turned {
     const x = unit * (ahead * c - right * s), y = unit * (SQUASH * (ahead * s + right * c) - LIFT * up), ct = Math.cos(this.#tilt), st = Math.sin(this.#tilt);
     return { x: this.view.x + x * ct - y * st, y: this.view.y + x * st + y * ct };
   }
-  /** Flames out of the back of every engine. */
+  /** Flames out of the back of every engine. The hauler's grow out of nothing at the dock, and die down to it. They fade with the ship. */
   burn(lights: Lights, thrust: number, flicker: number): void {
     if (thrust <= 0) return;
-    const tint = WARM.includes(this.name) ? 0xff7a2a : 0x59b4ff;
+    const tint = WARM.includes(this.name) ? 0xff7a2a : 0x59b4ff, grown = this.name === 'docking' ? Math.min(1, thrust * 4) : 1, bright = 0.9 * this.view.alpha;
     for (const [ahead, right, up, size] of JETS[this.name] ?? []) {
-      const long = (0.32 + 0.42 * thrust) * size * (1 + flicker), root = this.spot(ahead, right, up), tip = this.spot(ahead - long, right, up), wide = 15 * size * this.#scale;
-      lights.beam(root, tip, wide, tint, 0.9);
-      lights.beam(root, this.spot(ahead - long * 0.45, right, up), wide * 0.55, 0xffffff, 0.9);
+      const long = (0.32 + 0.42 * thrust) * grown * size * (1 + flicker), root = this.spot(ahead, right, up), tip = this.spot(ahead - long, right, up), wide = 15 * size * this.#scale;
+      lights.beam(root, tip, wide, tint, bright);
+      lights.beam(root, this.spot(ahead - long * 0.45, right, up), wide * 0.55, 0xffffff, bright);
     }
   }
 }

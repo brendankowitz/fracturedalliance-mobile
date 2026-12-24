@@ -56,13 +56,16 @@ export interface QuickState {
   call: string | null;
   /** How many demands Vex has made. */
   demands: number;
+  /** Marlow has said what a full tab means. A belt keeps this itself, because it begins with whatever was heard in a contract. */
+  tabHeard: boolean;
 }
 export type QuickCommand =
   | { readonly type: 'gift'; readonly choice: number }
   /** Puts a deep drill in a mine. */
   | { readonly type: 'drill'; readonly rock: number; readonly cell: number }
   /** The demand has been answered. What the answer costs and brings comes as effects of its own. */
-  | { readonly type: 'answered' };
+  | { readonly type: 'answered' }
+  | { readonly type: 'tabHeard' };
 export type QuickEvent =
   | { readonly type: 'haulerFull' | 'haulerShort'; readonly hauler: number }
   | { readonly type: 'giftsOffered' | 'giftTaken' }
@@ -203,6 +206,7 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
     events.push({ type: 'drilled', rock: command.rock, cell: command.cell });
     return true;
   }
+  if (command.type === 'tabHeard') { quick.tabHeard = true; return true; }
   if (command.type !== 'answered') return false;
   quick.call = null;
   return true;
@@ -274,11 +278,11 @@ export const quick: System = {
       shape: one(...SHAPES), blueprints: list(one(...BLUEPRINT_IDS)), hauler: count, full: flag, filled: count, missed: count,
       before: shape<Record<Ore, number>>({ greyline: count, ember: count, verdite: count, nightglass: count }), gifts: list(gift), free: list(one(...KINDS)),
       deep: list(count), freeDrills: count, stock: count,
-      call: orNull(text), demands: count,
+      call: orNull(text), demands: count, tabHeard: flag,
     }),
   },
   start(state) {
-    state.quick = { shape: 'ring', blueprints: [], hauler: 1, full: false, filled: 0, missed: 0, before: each(() => 0), gifts: [], free: [], deep: [], freeDrills: 0, stock: ODO.stock, call: null, demands: 0 };
+    state.quick = { shape: 'ring', blueprints: [], hauler: 1, full: false, filled: 0, missed: 0, before: each(() => 0), gifts: [], free: [], deep: [], freeDrills: 0, stock: ODO.stock, call: null, demands: 0, tabHeard: false };
   },
   apply,
   step,

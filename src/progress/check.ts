@@ -9,6 +9,7 @@ import { newGame } from '@game/newGame';
 import { CAPTAIN_IDS, CONDITION_IDS, STANDARD } from '@game/rules';
 import { newBuilding, newColony, type Building, type Colony, type GameState, type Missile, type Price, type Rocket, type Ship, type Shot, type Slices } from '@game/state';
 import { SYSTEMS } from '@game/systems';
+import { lastTied } from '@game/trade';
 
 export const isSeed = (value: unknown): value is number => isWhole(value, 0, 0xffffffff);
 /** A contract that can be played in this version of the game. */
@@ -39,7 +40,7 @@ const colony = shape<Colony>({
 const run = shape<Omit<GameState, keyof Slices>>({
   version: one(2), mode: one('contract', 'quick'), contract: isContract, seed: isSeed, rng: isSeed, tick: count, nextId: count, credits: number, captain: one(null, ...CAPTAIN_IDS), condition: one(null, ...CONDITION_IDS),
   rules: shape({ ...Object.fromEntries(Object.entries(STANDARD).map(([key, usual]) => [key, typeof usual === 'boolean' ? flag : number])), haulerEvery: level, seats: count } as Checks<typeof STANDARD>),
-  shipped: count, shippedOf: perOre(count), prices: perOre(price), loan: shape<GameState['loan']>({ taken: flag, owed: upTo(LOAN.crates) }), tab: (value) => number(value) && Number(value) >= 0 && Number(value) <= TAB.most,
+  shipped: count, shippedOf: perOre(count), prices: perOre(price), loan: shape<GameState['loan']>({ taken: flag, owed: upTo(LOAN.crates) }), tab: (value) => number(value) && Number(value) >= 0 && Number(value) <= TAB.most, crewUnpaid: flag,
   rocks: (value) => list(colony)(value) && (value as unknown[]).length > 0, result: one(null, 'won', 'lost'),
 });
 
@@ -84,9 +85,13 @@ export function readRun(saved: unknown): GameState | null {
   if (!isRecord(saved) || !isContract(saved['contract']) || !isSeed(saved['seed'])) return null;
   const { rocks: [anvil], ...fresh } = newGame(saved['contract'], saved['seed']), whole = fill(saved, fresh) as Record<string, unknown>;
   whole['rocks'] = Array.isArray(saved['rocks']) ? saved['rocks'].map((colony) => fillColony(colony, anvil)) : null;
+  // Before there were plans anybody could build the twin turret, so whoever was playing has them.
+  if (saved['plans'] === undefined && CONTRACTS[saved['contract']].buildings.includes('turret')) whole['plans'] = { ...fresh.plans, owned: ['turret'] };
   for (const { slice } of SYSTEMS) {
     const kept = slice === undefined ? null : whole[slice.name];
     if (isRecord(kept)) for (const [name, usual] of Object.entries(slice?.entries ?? {})) kept[name] = fillEach(kept[name], usual);
   }
-  return isRun(whole) ? whole : null;
+  if (!isRun(whole)) return null;
+  if (isRecord(saved['fleet']) && saved['fleet']['tied'] === undefined) whole.fleet.tied = lastTied(whole);
+  return whole;
 }

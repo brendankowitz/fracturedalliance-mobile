@@ -62,9 +62,11 @@ export interface ContractDef {
 }
 
 const COLONY: readonly Kind[] = ['mine', 'solar', 'habitat', 'life', 'water', 'refinery', 'vault'];
-const GUARDED: readonly Kind[] = [...COLONY, 'turret', 'shield'];
+const GUARDED: readonly Kind[] = [...COLONY, 'popgun', 'turret', 'shield'];
 /** The canteen waits for the third contract. In the second, whoever builds one early has no turret in time. */
-const ARMED: readonly Kind[] = [...COLONY, 'canteen', 'turret', 'shield'];
+const ARMED: readonly Kind[] = [...COLONY, 'canteen', 'popgun', 'turret', 'shield'];
+/** Where missiles may come down on us. Elsewhere there would be nothing for a catcher to catch. */
+const SHELLED: readonly Kind[] = [...COLONY, 'canteen', 'popgun', 'turret', 'catcher', 'shield'];
 
 export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   '1': {
@@ -119,7 +121,7 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
 
   '5b': {
     name: 'Answering fire', grant: 700, goal: { kind: 'barrage', buildings: 6 }, deadline: 150, plate: 5, next: ['6'], ready: true,
-    views: ['scan', 'rock', 'trade', 'comms'], buildings: [...ARMED, 'silo'], raids: [], agents: true,
+    views: ['scan', 'rock', 'trade', 'comms'], buildings: [...SHELLED, 'silo'], raids: [], agents: true,
     belt: { rocks: 8, rivals: [{ who: 'kryll', strength: 3 }] },
   },
 

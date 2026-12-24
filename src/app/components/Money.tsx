@@ -4,14 +4,16 @@ import { beltRock } from '@game/belt';
 import { daily, fedHabitats, stored } from '@game/colony';
 import { CANTEEN, DAY, ORE, TAB, UPKEEP } from '@game/content';
 import { payFor } from '@game/orders';
-import { dealPrice, DEALS, spareWater } from '@game/relations';
+import { DEALS } from '@game/relations';
 import type { Colony, GameState } from '@game/state';
-import { hauler, worthOfStore } from '@game/trade';
+import { takings, waterLeft } from '@game/takings';
+import { hauler } from '@game/trade';
 import { balanceOf, howToRaise, ours, rate, signed, whyRent, worstOff } from '../money';
 import { CONDITIONS } from '../names';
 import type { Session } from '../Session';
 import { atStart, SHORT } from '../story/people';
 import { days } from '../tells/words';
+import { fromTop, useSheet } from './useSheet';
 
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 const nameOf = (state: GameState, { rock }: Colony): string => beltRock(state, rock)?.name ?? 'Anvil';
@@ -40,16 +42,17 @@ function EachDay({ state }: { readonly state: GameState }): ReactElement {
 
 /** What is sold when the hauler is in, and to whom else. */
 function AtHauler({ state }: { readonly state: GameState }): ReactElement {
-  const [anvil] = state.rocks, crates = stored(anvil), { loan, relations, orders } = state;
+  const [anvil] = state.rocks, crates = stored(anvil), { loan, relations, orders } = state, { store, bonus, deals, tab } = takings(state);
+  const claim = loan.owed > 0 ? `. The first ${loan.owed === 1 ? 'repays' : `${loan.owed} repay`} Marlow` : deals.some(({ credits }) => credits > 0) ? ', less what deals take' : ', at today’s prices';
   return (
     <ul className="sums">
-      <Sum name="Ore in store" of={`${count(crates, 'crate', 'crates')}${loan.owed > 0 ? `. The first ${loan.owed} repay Marlow` : ', at today’s prices'}`} n={Math.floor(worthOfStore(state))} about={crates > 0} />
-      {state.tab > 0 && <Sum name="Helion’s tab" of="Unpaid upkeep. Takes half of each sale" n={-Math.ceil(state.tab)} />}
-      {relations.deals.map(({ who, sent }) => {
-        const terms = DEALS[who], name = `Deal with ${SHORT[who]}`;
-        return 'crates' in terms ? <Sum key={who} name={name} of={`${terms.crates - sent} ${ORE[terms.ore].name.toLowerCase()} to go`} n={Math.round((terms.crates - sent) * dealPrice(state, terms))} about />
-          : <Sum key={who} name={name} of={`Needs water for ${terms.spare} to spare, you have ${Math.max(0, spareWater(state))}`} n={spareWater(state) >= terms.spare ? terms.pay : 0} />;
+      <Sum name="Ore in store" of={`${count(crates, 'crate', 'crates')}${claim}${bonus > 0 ? `. ${bonus} of it for a full hold` : ''}`} n={Math.round(store)} about={store > 0} />
+      {relations.deals.map(({ who, sent }, n) => {
+        const terms = DEALS[who], name = `Deal with ${SHORT[who]}`, credits = Math.round(deals[n]?.credits ?? 0);
+        return 'crates' in terms ? <Sum key={who} name={name} of={sent >= terms.crates ? 'All aboard' : `${terms.crates - sent} ${ORE[terms.ore].name.toLowerCase()} to go, you have ${anvil.stores[terms.ore]}`} n={credits} about={credits > 0} />
+          : <Sum key={who} name={name} of={`Needs water for ${terms.spare} to spare, you ${hauler(state).docked ? '' : 'will '}have ${Math.max(0, waterLeft(state))}`} n={credits} />;
       })}
+      {state.tab > 0 && <Sum name="To Helion’s tab" of={`You owe ${Math.ceil(state.tab)}. It takes half of each sale, order and good day`} n={-Math.round(tab)} about={tab > 0} />}
       {orders.open.map((order) => <Sum key={order.id} name={`${atStart(SHORT[order.who])}’s order`} of={`${order.crates - order.sent} ${ORE[order.ore].name.toLowerCase()} to go, at any time`} n={payFor(order)} />)}
     </ul>
   );
@@ -57,20 +60,20 @@ function AtHauler({ state }: { readonly state: GameState }): ReactElement {
 
 export function MoneySheet({ session }: { readonly session: Session }): ReactElement {
   const { state } = session, clock = hauler(state), rock = worstOff(state), sky = state.condition === null ? null : CONDITIONS[state.condition], many = ours(state).length > 1;
-  const close = (): void => { session.setMoney(false); };
+  const close = (): void => { session.setMoney(false); }, onKeyDown = useSheet(close);
   return (
-    <div className="over" role="dialog" aria-modal="true" aria-label="Credits">
+    <div className="over" ref={fromTop} role="dialog" aria-modal="true" aria-label="Credits" onKeyDown={onKeyDown}>
       <div className="metal sheet money">
         <div className="led center"><h2>{Math.floor(state.credits).toLocaleString('en')} credits</h2></div>
         <div className="led about">
           <EachDay state={state} />
-          <p>{many && `${nameOf(state, rock)}: `}{whyRent(state, rock)} {Math.floor(state.credits) === 0 && (state.tab === 0 ? 'What upkeep you cannot pay goes on Helion’s tab.' : state.tab < TAB.most ? '' : 'Helion’s tab is full, so upkeep waits.')}</p>
+          <p>{many && `${nameOf(state, rock)}: `}{whyRent(state, rock)} {Math.floor(state.credits) === 0 && (state.tab === 0 ? 'What upkeep you cannot pay goes on Helion’s tab.' : state.tab < TAB.most ? '' : 'No more is written on it.')}</p>
           <h3>{clock.docked ? `The hauler is here for ${days(state.rules.haulerStays * DAY - clock.ticks)}` : `When the hauler lands, in ${days(clock.ticks)}`}</h3>
           <AtHauler state={state} />
         </div>
         <div className="led about"><h3 className="tip">To earn more{many && ` on ${nameOf(state, rock)}`}</h3><p>{howToRaise(state, rock)}</p>
           {sky !== null && <><h3>{sky.name}</h3><p>{sky.line}</p></>}</div>
-        <button type="button" className="go whole" autoFocus onClick={close}>Back to the rock</button>
+        <button type="button" className="go whole stays" autoFocus onClick={close}>Back to the rock</button>
       </div>
     </div>
   );

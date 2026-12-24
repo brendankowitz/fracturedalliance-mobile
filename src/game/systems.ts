@@ -15,6 +15,7 @@ import { finds, type FindsCommand, type FindsEvent } from './finds';
 import { fleet, type FleetCommand, type FleetEvent } from './fleet';
 import type { JourneyEvent } from './journeys';
 import { orders, type OrdersCommand, type OrdersEvent } from './orders';
+import { plans, type PlansCommand, type PlansEvent } from './plans';
 import { quick, type QuickCommand, type QuickEvent } from './quick';
 import { raid, type RaidCommand, type RaidEvent } from './raid';
 import { relations, type RelationsCommand, type RelationsEvent } from './relations';
@@ -27,6 +28,7 @@ export interface EffectCommand { readonly type: 'effect'; readonly rock: number;
 interface Commands {
   any: EffectCommand;
   colony: ColonyCommand;
+  plans: PlansCommand;
   trade: TradeCommand;
   raid: RaidCommand;
   belt: BeltCommand;
@@ -46,6 +48,7 @@ interface Events {
   any: { readonly type: 'day' | 'won' | 'lost' } | EffectCommand;
   journeys: JourneyEvent;
   colony: ColonyEvent;
+  plans: PlansEvent;
   trade: TradeEvent;
   raid: RaidEvent;
   belt: BeltEvent;
@@ -84,4 +87,4 @@ export interface System {
 }
 
 /** Relations come last, so that they see everything the others did to a rival in the same tick. */
-export const SYSTEMS: readonly System[] = [colony, trade, belt, raid, orders, fleet, barrage, burn, finds, quick, crisis, relations];
+export const SYSTEMS: readonly System[] = [colony, trade, plans, belt, raid, orders, fleet, barrage, burn, finds, quick, crisis, relations];

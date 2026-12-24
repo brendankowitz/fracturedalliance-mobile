@@ -1,10 +1,13 @@
 /** Who calls, and when, and what the plates say. Every word comes from src/story. */
+import { DAY } from '@game/content';
 import { CONTRACTS, type ContractId } from '@game/contracts';
 import type { GameState } from '@game/state';
 import { LASTING } from '@progress/profile';
 import { CAPTAINS } from '../../story/captains';
 import { CONTRACT_STORY } from '../../story/contracts';
 import { EVIDENCE, PLATES, WHOLE_NIGHT, type Plate } from '../../story/plates';
+import { COPY_CALLS } from '../../story/copies';
+import { TAB_CALL } from '../../story/tab';
 import type { Speaker, Talk, TruthId } from '../../story/types';
 import { CONDITIONS } from '../names';
 import { toCall, type Call, type Charter, type ContractCalls } from './call';
@@ -49,10 +52,17 @@ export function greeted(state: GameState, heard: readonly string[], call: Call):
   return hello === null ? call : { ...hello, replies: hello.replies.map((reply) => ({ ...reply, after: call })) };
 }
 
+/** Once in a charter somebody says something about plans from Odo: he does, and later Marlow. */
+function copyCall(state: GameState, heard: readonly string[]): Call | null {
+  const { copied } = state.plans;
+  if (copied === null) return null;
+  const { sold, noticed } = COPY_CALLS, due = [sold, ...(state.tick >= copied + 10 * DAY ? [noticed] : [])].map((call) => ({ ...call, id: LASTING + call.id })).find(({ id, who }) => !heard.includes(id) && !isSilent(state, who));
+  return due === undefined ? null : toCall(state, due);
+}
 /** What the story rings by itself. The contract's own calls come first, then what gives the truth away. */
 function storyCall(state: GameState, heard: readonly string[], charter: Charter): Call | null {
   const { opening, mid } = CONTRACT_STORY[state.contract], { when, deeds } = CONTRACT_CALLS[state.contract];
-  const due = [...opening, ...mid].find(({ id, who }) => !heard.includes(id) && !isSilent(state, who) && when[id]?.(state, charter) === true), call = due === undefined ? clueCall(state, heard, charter) : toCall(state, due, { deeds });
+  const due = [...opening, ...mid].find(({ id, who }) => !heard.includes(id) && !isSilent(state, who) && when[id]?.(state, charter) === true), call = due === undefined ? copyCall(state, heard) ?? clueCall(state, heard, charter) : toCall(state, due, { deeds });
   if (call === null) return null;
   const sky = due === opening[0] && state.condition !== null ? CONDITIONS[state.condition] : null;
   return helloFrom(call.who, state, heard) ?? (sky === null ? call : { ...call, plain: `${sky.name}: ${sky.line}` });
@@ -62,7 +72,14 @@ function storyCall(state: GameState, heard: readonly string[], charter: Charter)
  * rivals do not ring: they wait under Comms.
  */
 export const nextCall = (state: GameState, heard: readonly string[], charter: Charter): Call | null =>
-  (state.mode === 'quick' ? crisisCall(state) ?? quickCall(state) : storyCall(state, heard, charter)) ?? findCall(state, charter.truth ?? 'clerk');
+  (state.mode === 'quick' ? crisisCall(state) ?? quickCall(state) : storyCall(state, heard, charter)) ?? findCall(state, charter.truth ?? 'clerk') ?? tabCall(state, heard);
+
+/** Marlow, the first time the crew goes unpaid in a charter, and in each belt. */
+function tabCall(state: GameState, heard: readonly string[]): Call | null {
+  const quick = state.mode === 'quick';
+  if (!state.crewUnpaid || (quick ? state.quick.tabHeard : heard.includes(TAB_CALL.id))) return null;
+  return toCall(state, TAB_CALL, quick ? { close: () => [{ type: 'tabHeard' }] } : {});
+}
 
 /** What somebody has to say about how a contract ended. */
 export function lastWord(contract: ContractId, how: 'won' | 'late' | 'command'): Talk {

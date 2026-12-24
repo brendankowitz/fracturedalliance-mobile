@@ -19,7 +19,7 @@ export function sizeOf(name: string): Placed {
   return sizes[name] ?? BUILDING;
 }
 /** The buildings that did not come with the game. Their pictures are fetched when the first of them is seen. */
-const LATE: readonly string[] = ['silo', 'engine', 'popgun', 'popgun_base', 'catcher', 'catcher_base'];
+const LATE: readonly string[] = ['silo', 'engine', 'popgun', 'popgun_base', 'catcher', 'catcher_base', 'canteen', 'canteen_dark'];
 export const isLate = (name: string): boolean => LATE.includes(name);
 /** Gives a sprite its size, and puts its origin where the picture has it. */
 export function place(sprite: Sprite, name: string): Sprite {
@@ -30,17 +30,26 @@ export function place(sprite: Sprite, name: string): Sprite {
   return sprite;
 }
 
+/** After a picture did not come it is not asked for again for so many milliseconds, though whoever wants it asks every frame. */
+export const AGAIN = 5000;
 const HEADINGS = 24, COLUMNS = 6, ROWS = 4;
+/** Turrets turn slowly and on the spot, where steps of 15 degrees would show. They have a picture for every 5. */
+export const GUN_HEADINGS = 72;
+const GUN_COLUMNS = 9, GUN_ROWS = 8;
 /** The first five come with the game, and the others when something first asks for them. */
-const AT_ONCE = ['turret', 'raider', 'hauler', 'scout', 'gunship'] as const;
-export type Turning = (typeof AT_ONCE)[number] | 'popgun' | 'catcher' | 'odo' | 'grund' | 'helion' | 'fighter' | 'bastion' | 'freighter' | 'contempt' | 'blast' | 'scatter' | 'burner' | 'breaker' | 'decoy';
+const AT_ONCE = ['turret', 'raider', 'docking', 'scout', 'gunship'] as const;
+export type Turning = (typeof AT_ONCE)[number] | 'hauler' | 'popgun' | 'catcher' | 'odo' | 'grund' | 'helion' | 'fighter' | 'bastion' | 'freighter' | 'contempt' | 'blast' | 'scatter' | 'burner' | 'breaker' | 'decoy';
 const GUN: Placed = { width: 88, height: 88, x: 44, y: 58 };
+/** The hauler over our own rock is always on show and turns slowly. It has close steps, but only for the headings it comes and goes on, from bow up to bow down. */
+export const DOCKING = { first: (-37.5 / 360) * TAU, step: (2.5 / 360) * TAU, count: 28 } as const;
+const DOCKING_COLUMNS = 7, DOCKING_ROWS = 4;
+const HAULER: Placed = { width: 172, height: 172, x: 86, y: 90 };
 const MISSILE: Placed = { width: 80, height: 80, x: 40, y: 40 };
 /** Frame size on the board, and the point the model turns about. */
 export const TURNING: Readonly<Record<Turning, Placed>> = {
   turret: GUN, popgun: GUN, catcher: GUN,
   raider: { width: 92, height: 92, x: 46, y: 50 },
-  hauler: { width: 172, height: 172, x: 86, y: 90 },
+  hauler: HAULER, docking: HAULER,
   scout: { width: 64, height: 64, x: 32, y: 36 },
   gunship: { width: 150, height: 150, x: 75, y: 79 },
   odo: { width: 104, height: 104, x: 52, y: 56 },
@@ -53,10 +62,12 @@ export const TURNING: Readonly<Record<Turning, Placed>> = {
   blast: MISSILE, scatter: MISSILE, burner: MISSILE, breaker: MISSILE, decoy: MISSILE,
 };
 
-export const frameFor = (heading: number): number => ((Math.round((heading / TAU) * HEADINGS) % HEADINGS) + HEADINGS) % HEADINGS;
+export const frameFor = (heading: number, headings = HEADINGS): number => ((Math.round((heading / TAU) * headings) % headings) + headings) % headings;
 /** The angle in the picture of something on the board that points along a heading. */
 export const seenAt = (heading: number): number => Math.atan2(Math.sin(heading) * FLAT, Math.cos(heading));
 
+/** The frames of a turning sheet. */
+const headingsOf = (name: Turning, sheet: Texture): Texture[] => (TURNING[name] === GUN ? slice(sheet, GUN_COLUMNS, GUN_ROWS) : name === 'docking' ? slice(sheet, DOCKING_COLUMNS, DOCKING_ROWS) : slice(sheet, COLUMNS, ROWS));
 export function slice(sheet: Texture, columns: number, rows: number): Texture[] {
   const w = sheet.width / columns, h = sheet.height / rows;
   return Array.from({ length: columns * rows }, (_, n) =>
@@ -112,14 +123,14 @@ async function load(progress?: (done: number) => void): Promise<Art> {
   await Assets.load(names.map((name) => ({ alias: name, src: urlOf(name) })), progress);
   const still = (name: string): Texture => Assets.get<Texture>(name);
   const later = (name: string): Promise<Texture> => Assets.load<Texture>({ alias: name, src: urlOf(name) });
-  const sheets = new Map<Turning, Texture[]>(AT_ONCE.map((name) => [name, slice(still(`turn-${name}`), COLUMNS, ROWS)]));
+  const sheets = new Map<Turning, Texture[]>(AT_ONCE.map((name) => [name, headingsOf(name, still(`turn-${name}`))]));
   const strips = new Map<string, Texture[]>();
   const strip = (name: string, frames: number): readonly Texture[] => {
     const known = strips.get(name);
     if (known !== undefined) return known;
     const cut: Texture[] = [];
     strips.set(name, cut);
-    later(name).then((row) => { cut.push(...slice(row, frames, 1)); }, () => { strips.delete(name); });
+    later(name).then((row) => { cut.push(...slice(row, frames, 1)); }, () => { setTimeout(() => { strips.delete(name); }, AGAIN); });
     return cut;
   };
   const asked = new Set<Turning>(AT_ONCE);
@@ -129,8 +140,8 @@ async function load(progress?: (done: number) => void): Promise<Art> {
     sheets.set(name, frames);
     if (asked.has(name)) return frames;
     asked.add(name);
-    // Without the picture the ship cannot be seen, but the fight goes on. The next ship asks again.
-    later(`turn-${name}`).then((sheet) => { frames.push(...slice(sheet, COLUMNS, ROWS)); }, () => { asked.delete(name); });
+    // Without the picture the ship cannot be seen, but the fight goes on. Whoever needs it asks again a little later.
+    later(`turn-${name}`).then((sheet) => { frames.push(...headingsOf(name, sheet)); }, () => { setTimeout(() => { asked.delete(name); }, AGAIN); });
     return frames;
   };
   return {

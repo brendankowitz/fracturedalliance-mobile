@@ -61,6 +61,6 @@ it('plays the colony behind the title at one pace, whatever the screen refreshes
   slow.frame(1 / 120);
   const from = ticks();
   for (let n = 0; n < 120; n += 1) slow.frame(1 / 120);
-  expect(ticks() - from).toBeGreaterThan(55);
-  expect(ticks() - from).toBeLessThan(65);
+  expect(ticks() - from).toBeGreaterThan(27);
+  expect(ticks() - from).toBeLessThan(33);
 });

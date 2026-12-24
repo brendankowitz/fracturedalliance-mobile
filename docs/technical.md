@@ -40,7 +40,7 @@ The 1996 game rendered 3D models to sprites. We do the same, with the models wri
 
 ```
 tools/models/forge.py       materials, shapes, light and camera
-tools/models/buildings.py   the 13 buildings and the scaffold
+tools/models/buildings.py   the 14 buildings and the scaffold
 tools/models/ships.py       hulls, warheads, engine bell
 tools/models/rock.py        terrain, ore seams, loose rocks
 tools/models/hulls.py       the ships of both sides, and the missiles in flight
@@ -55,11 +55,11 @@ tools/models/fx.py          fire, smoke, exhaust, sky and console metal
 tools/models/pack.py        trims, adds bloom to lamps, writes the small files
 ```
 
-`turn.py` renders everything that aims or flies at 24 headings with the light held still. Turning a finished picture would turn its shadows too.
+`turn.py` renders everything that aims or flies at 24 headings with the light held still. Turrets get 72, because they turn slowly on the spot, where bigger steps show. The hauler has a second sheet for coming in and leaving, with a picture for every 2.5 degrees of that curve. Turning a finished picture would turn its shadows too.
 
 `bake-all.sh` renders them with Blender's Cycles engine to transparent sprites. The game loads only the images, so **neither the app nor its players need Blender**. Changing a model means editing a few lines and baking again.
 
-All the art is about 6.2 MB, and the limit is 7. A screen loads only what it shows. `pack.py` refuses a sheet or an icon whose glow or shadow is cut off by its edge.
+All the art is about 6.9 MB, and the limit is 7. A screen loads only what it shows. `pack.py` refuses a sheet or an icon whose glow or shadow is cut off by its edge.
 
 On the phone a frame is one rock image, about 30 building sprites and some effects. That should be light work, but it has **not yet been measured on a device**.
 
@@ -87,7 +87,8 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/game/contracts.ts`, `goal.ts` | The contracts as data, and how far along a goal is |
 | `src/game/systems.ts` | The systems in the order they take their turn. Each is one file with its own part of the state, commands and events |
 | `src/game/step.ts` | The only two ways the game moves on: a command, or one tick |
-| `src/game/raid.ts`, `hulls.ts` | Ships over a rock, turrets and rounds in the air, and what each hull can take |
+| `src/game/raid.ts`, `hulls.ts` | Ships over a rock, whom turrets shoot at, and rounds in the air, and what each hull can take |
+| `src/game/turrets.ts`, `plans.ts` | Every number of each kind of turret, and the plans that have to be ordered for some. They land by the clock in `trade.ts` |
 | `src/game/belt.ts`, `journeys.ts`, `rival.ts` | The map of rocks, whatever flies between them, and the rivals' colonies |
 | `src/game/shapes.ts` | The six shapes a belt can have, and how each is dealt |
 | `src/game/freight.ts`, `seeker.ts` | Freighters and those who rob them, and Uncle Odo looking for a rock of his own |
@@ -99,6 +100,7 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/render/Postcard.ts` | The picture of a finished round, drawn on the phone and sent nowhere |
 | `src/render/Map.ts`, `mapLayout.ts` | Draws the belt, and finds room for its names |
 | `src/render/paths.ts` | How the hauler and the gunship come and go, always nose first |
+| `src/render/Comings.ts` | Lets the hauler fade from one place to another when something changes its way, so that it never jumps |
 | `src/app/Session.ts` | One contract: the clock, and what the player is holding |
 | `src/app/Game.ts` | Screens, saves and sound |
 | `src/app/flight.ts`, `src/render/Flight.ts` | The way to each new place: its beacons, who goes by, and what is said |
@@ -107,7 +109,7 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/render/pace.ts` | How finely a slow phone draws |
 | `src/app/views` | One file for each button under the thumb |
 | `src/app/tells` | What each system says, sounds like and advises |
-| `src/app/money.ts` | Why the credits go up or down, in words. Its figures come from `daily` in `src/game/colony.ts`, which the rules pay by |
+| `src/app/money.ts` | Why the credits go up or down, in words. Its figures come from `daily` in `src/game/colony.ts`, which the rules pay by, and from `src/game/takings.ts`, which loads the next hauler in a copy |
 | `src/app/story` | When each call in `src/story` comes, and what a reply does |
 | `src/story` | Every word people say, as plain data |
 | `src/progress/profile.ts` | Licences, plates and saves. An app can pass in its own store |
@@ -123,7 +125,7 @@ A day is 180 ticks of a thirtieth of a second. The game saves every day, and whe
 |---|---|---|
 | Only builds mines | Loses all | – |
 | Grows a colony, no turrets | Wins all, around day 80 | Loses all |
-| Grows a colony, with turrets | – | Wins all, around day 107 |
+| Grows a colony, with pop guns | – | Wins all, around day 104 |
 
 Contract 3, "Unclaimed", is played on 88 belts in each of its conditions. Someone who scouts and settles soon wins them all by day 110 of 130, and someone who never opens the map wins none.
 
@@ -134,11 +136,13 @@ The open belt is played by people with different habits, on 36 belts each. Round
 | Player | Haulers filled | Minutes |
 |---|---|---|
 | Digs, and buys deep drills | 9.1 | 12.7 |
-| A bit of each | 8.6 | 12.1 |
-| Fights, and lives off wrecks | 8.2 | 11.7 |
-| Lets rooms, and buys from Odo | 7.7 | 11.2 |
+| A bit of each | 8.3 | 11.8 |
+| Fights, and lives off wrecks | 7.9 | 11.4 |
+| Lets rooms, and buys from Odo | 7.6 | 11.1 |
 | Buys all that Odo has | 7.1 | 10.6 |
 | Never repairs or looks after anyone | 5.3 | 8.2 |
+
+"Flattens up to" on the barrage card is counted with nothing shot down, so a barrage nearly always does that or less. In 2,500 test barrages one did one building more: a scatter hits whatever still stands beside it, and a missile lost before it had left more standing.
 
 ### Without a net
 
@@ -197,9 +201,9 @@ It measures the processor only. A browser without a screen draws in software, so
 
 The raid and the three scenes of the war were measured later than the rest, and their times are the best of a few runs on a busy machine.
 
-The sheets for a fight are fetched long before one, but the hauler, the gunship and the warheads are only given to the graphics chip when they are due (`src/render/needed.ts`). For up to a minute after a barrage has landed, both rocks and the hauler are held at once, which is the 53 MB.
+The sheets for a fight are fetched long before one, but the hauler, the gunship, the warheads and turrets that nobody has built yet are only given to the graphics chip when they are due (`src/render/needed.ts`). For up to a minute after a barrage has landed, both rocks and the hauler are held at once, which is the 53 MB.
 
-Ten minutes of play add up to 2 MB of JavaScript. Pixi takes a texture off the graphics chip when nothing has shown it for a minute, so the rock's are still there just after the map opens. The largest are the hauler (9.5 MB), a sky (5.3), the rock (4.1) and the raiders (3.9). Smoothing the edges of lines costs roughly another 30 MB on top, by reckoning and not by measuring. Without it the beacons and the dotted ways have visible steps.
+Ten minutes of play add up to 2 MB of JavaScript. Pixi takes a texture off the graphics chip when nothing has shown it for a minute, so the rock's are still there just after the map opens. The largest are a kind of turret (10.8 MB each), the hauler (9.5), a sky (5.3), the rock (4.1) and the raiders (3.9). Smoothing the edges of lines costs roughly another 30 MB on top, by reckoning and not by measuring. Without it the beacons and the dotted ways have visible steps.
 
 ### Publishing
 

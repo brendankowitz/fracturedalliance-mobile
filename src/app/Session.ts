@@ -1,6 +1,6 @@
 /** One contract being played: the clock, what the player is holding, and what has just happened. */
 import { affords } from '@game/colony';
-import { TICKS_PER_SECOND } from '@game/content';
+import { TICKS_PER_SECOND, type Kind } from '@game/content';
 import { colonyAt, type Colony, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import type { Command, GameEvent } from '@game/systems';
@@ -28,6 +28,8 @@ export class Session {
   note = '';
   version = 0;
   menu = false;
+  /** Kinds that can be built from now on, until the player has seen them light up in the strip. */
+  fresh: readonly Kind[] = [];
   /** The sheet behind the Credits box. */
   money = false;
   readonly #charter: Charter;
@@ -118,6 +120,7 @@ export class Session {
   #tell(events: readonly GameEvent[]): void {
     if (events.some(({ type }) => type === 'ramBegan')) { this.open('burn'); this.rock = 0; }
     if (events.some(({ type }) => type === 'ramOver')) this.visit(0);
+    for (const event of events) if (event.type === 'plansLanded') this.fresh = event.kinds; else if (event.type === 'plansCopied') this.fresh = [event.kind];
     for (const event of events) for (const { notes } of TELLS) {
       const note = (notes?.[event.type] as ((event: GameEvent, state: GameState) => string | null) | undefined)?.(event, this.state);
       if (typeof note === 'string') this.say(note);

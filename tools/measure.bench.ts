@@ -85,9 +85,15 @@ function meter(): void {
   };
 }
 
+/** The run of somebody who bought the plans long ago. Without them the money goes on pop guns, and no big barrage is ever launched. */
+function withPlans(profile: Profile): GameState {
+  const run = deal(profile);
+  run.plans.owned = ['turret'];
+  return run;
+}
 /** A big, armed colony in the second contract. */
 function colony(change: (run: GameState) => void = () => undefined): Profile {
-  const profile: Profile = { ...newProfile(7), contract: '2', path: ['1'], plates: [1], flown: true, heard: ['hello', 'hauler', 'grow', 'picture', 'notice', 'guard', 'first', 'second'] }, run = deal(profile);
+  const profile: Profile = { ...newProfile(7), contract: '2', path: ['1'], plates: [1], flown: true, heard: ['hello', 'hauler', 'grow', 'picture', 'notice', 'guard', 'first', 'second'] }, run = withPlans(profile);
   play(run, GUARDED, 0.5, true, 84 * DAY);
   run.shipped = 0;
   run.rocks[0].alert = false;
@@ -111,7 +117,7 @@ function belt(): Profile {
 const war = (contract: '5a' | '5b'): Profile => ({ ...newProfile(7), contract, path: ['1', '2', '3a', '4'], plates: [1, 2, 3, 4], flown: true, heard: [...CONTRACT_STORY[contract].opening, ...CONTRACT_STORY[contract].mid].map(({ id }) => id) });
 /** Six ships of each side over a big colony. */
 function battle(): Profile {
-  const profile = war('5a'), run = deal(profile);
+  const profile = war('5a'), run = withPlans(profile);
   play(run, COLONY, 0.5, true, 60 * DAY);
   const [anvil] = run.rocks;
   anvil.ships.length = 0;
@@ -122,7 +128,7 @@ function battle(): Profile {
 }
 /** The biggest barrage of scatter warheads, as it leaves the silos or just before it comes down. */
 function barrage(when: 'leaves' | 'lands'): Profile {
-  const profile = war('5b'), run = deal(profile), plan = gunner(['scatter'], ['scatter'], { waits: 18 }), seen: { size: number; run?: GameState } = { size: 0 };
+  const profile = war('5b'), run = withPlans(profile), plan = gunner(['scatter'], ['scatter'], { waits: 18 }), seen: { size: number; run?: GameState } = { size: 0 };
   play(run, SILOS, 0.5, true, 140 * DAY, besides((state) => {
     plan(state);
     const salvo = state.barrage.salvos.find(({ side }) => side === 'us'), journey = state.belt.journeys.find(({ id }) => id === salvo?.id);

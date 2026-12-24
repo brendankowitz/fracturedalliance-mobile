@@ -71,7 +71,7 @@ export class Ships {
     this.#wrecks = [];
   }
 
-  draw(state: GameState, colony: Colony, part: number, dt: number, below: Lights, above: Lights): void {
+  draw(state: GameState, colony: Colony, part: number, dt: number, bars: boolean, below: Lights, above: Lights): void {
     for (const [id, shown] of this.#shown) {
       if (colony.ships.some((ship) => ship.id === id)) continue;
       this.#drop(shown);
@@ -81,12 +81,12 @@ export class Ships {
     for (const ship of colony.ships) {
       let shown = this.#shown.get(ship.id);
       if (shown === undefined) { shown = this.#raise(ship, state.relations.helper, ship.id === state.crisis.closer); this.#shown.set(ship.id, shown); }
-      this.#pose(state, colony, ship, shown, part, dt, below, above);
+      this.#pose(state, colony, ship, shown, part, dt, bars, below, above);
     }
     this.#fall(dt, above);
   }
 
-  #pose(state: GameState, colony: Colony, ship: Ship, shown: Shown, part: number, dt: number, below: Lights, above: Lights): void {
+  #pose(state: GameState, colony: Colony, ship: Ship, shown: Shown, part: number, dt: number, bars: boolean, below: Lights, above: Lights): void {
     const { turned, trail } = shown, closer = ship.id === state.crisis.closer, step = (ship.speed / 30) * part, heading = ship.heading + ship.spin * part, look = lookOf(ship, state.relations.helper), size = WAR[look].size * (closer ? CLOSER : 1);
     const x = ship.x + Math.cos(heading) * step, ground = (ship.y + Math.sin(heading) * step) * FLAT, y = ground - ALTITUDE, enemy = ship.side !== 'us';
     turned.pose(x, y, heading);
@@ -106,7 +106,7 @@ export class Ships {
     shown.bubble.position.set(x, y);
     shown.bubble.alpha = 0.2 + shown.ripple * 0.8;
 
-    const whole = Math.max(0, ship.hp / ship.most), told = enemy || whole < 1, wide = look === 'contempt' || closer ? 96 : 30, top = y - size - 14;
+    const whole = Math.max(0, ship.hp / ship.most), told = bars && (enemy || whole < 1), wide = look === 'contempt' || closer ? 96 : 30, top = y - size - 14;
     shown.back.visible = shown.bar.visible = told && ship.mode !== 'dying';
     shown.back.position.set(x - wide / 2 - 1, top - 1);
     shown.back.width = wide + 2;

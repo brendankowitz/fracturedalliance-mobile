@@ -6,6 +6,7 @@ import { isRich } from './finds';
 import { createRng } from './rng';
 import { at, colonyAt, contractOf, dayOf, deadlineOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
 import type { Command, GameEvent, System } from './systems';
+import { hasPlans, isTurret } from './turrets';
 
 const NOISY: ReadonlySet<Kind> = new Set<Kind>(['mine', 'refinery']);
 
@@ -19,6 +20,8 @@ export type ColonyEvent =
   | { readonly type: 'dug'; readonly rock: number; readonly cell: number; readonly ore: Ore }
   /** Upkeep could not be paid, for the first time since the last tab was paid. */
   | { readonly type: 'tabOpened' }
+  /** `crewPaid`: the tab is down far enough for the crew to be paid again. */
+  | { readonly type: 'tabPaid' | 'crewPaid' }
   | { readonly type: 'full' | 'powerCut' | 'alert'; readonly rock: number }
   /** A seam has nothing left in it. */
   | { readonly type: 'dry'; readonly rock: number; readonly cell: number }
@@ -40,7 +43,7 @@ export const costToBuild = (state: GameState, kind: Kind): number => (coldOne(st
 /** What scrapping one pays, damaged or not. What was free pays nothing, or it could be built and scrapped for ever. */
 export const refundOf = (state: GameState, b: Building): number => (b.gift === true ? 0 : costOf(state, b.kind) / 2);
 export const powerOf = (state: GameState, kind: Kind): number =>
-  kind === 'habitat' ? state.rules.habitatPower : kind === 'turret' ? state.rules.turretPower : BUILDINGS[kind].power;
+  kind === 'habitat' ? state.rules.habitatPower : state.rules.turretsNeedAlert && isTurret({ kind }) ? 0 : BUILDINGS[kind].power;
 /** What one building houses here. */
 export const housesHere = (state: GameState, colony: Colony, cell: number): number => (isNoisy(colony, cell) ? state.rules.noisyHousing : HOUSING);
 
@@ -86,7 +89,7 @@ export const isComfortable = (state: GameState, colony: Colony): boolean => want
 export interface Daily {
   /** What each person pays, which can be half a credit. */
   readonly each: number;
-  /** A red alert has halved it. */
+  /** A red alert has halved it, or a tab that leaves the crew unpaid. */
   readonly halved: boolean;
   readonly rent: number;
   /** Habitats that eat in a canteen, as far as there are people to fill them, and what they spend there. */
@@ -97,8 +100,9 @@ export interface Daily {
   readonly upkeep: number;
 }
 export const rentsOf = ({ rules }: GameState): { readonly crowded: number; readonly comfortable: number } => RENT[rules.fussy ? 'festival' : 'usual'];
+/** At the end of the day, which is when it is paid. */
 export function daily(state: GameState, colony: Colony, comfortable = isComfortable(state, colony)): Daily {
-  const pays = rentsOf(state), each = comfortable ? pays.comfortable : pays.crowded, halved = colony.crossUntil > state.tick;
+  const pays = rentsOf(state), each = comfortable ? pays.comfortable : pays.crowded, halved = state.crewUnpaid || colony.crossUntil > Math.ceil(state.tick / DAY) * DAY;
   const running = colony.buildings.filter((b) => b.kind !== 'command' && !b.hurt).length;
   const eating = Math.min(fedHabitats(state, colony).size, Math.floor(colony.people / HOUSING));
   return { each, halved, rent: Math.floor(colony.people * each * (halved ? 0.5 : 1)), eating, canteen: eating * CANTEEN.spends, running, upkeep: running * UPKEEP };
@@ -153,11 +157,14 @@ export function fits(state: GameState, colony: Colony, kind: Kind, cell: number)
   if (kind === 'water') return seam === 'ice' || (state.rules.waterAnywhere && seam === null);
   return seam === null;
 }
+/** The squares that wait for a kind: none until the plans for it are here. */
+export const openTo = (state: GameState, colony: Colony, kind: Kind): readonly number[] => (hasPlans(state, kind) ? colony.site.seams.flatMap((_, cell) => (fits(state, colony, kind, cell) ? [cell] : [])) : []);
 
 /** Why this cannot be afforded or run, in words for the player. Null when it can. */
 export function lacking(state: GameState, colony: Colony, kind: Kind): string | null {
   const needs = powerOf(state, kind), hands = BUILDINGS[kind].workers, cost = costToBuild(state, kind), plan = supply(state, colony, true);
   const power = needs - (plan.power - plan.powerUsed), workers = hands - (colony.people - plan.workersUsed);
+  if (!hasPlans(state, kind)) return 'Needs the plans';
   if (needs > 0 && power > 0) return `Needs ${power} more power`;
   if (hands > 0 && workers > 0) return `Needs ${workers} more ${workers === 1 ? 'worker' : 'workers'}`;
   if (cost > state.credits) return `Short ${Math.ceil(cost - state.credits)} cr`;
@@ -176,9 +183,8 @@ export function ruleOf({ rules }: GameState, kind: Kind): string {
     case 'life': return `Makes air for ${rules.airSupply} people.`;
     case 'water': return `Makes water for ${rules.waterSupply} people.${rules.waterAnywhere ? '' : ' Needs ice.'}`;
     case 'vault': return `Stores ${VAULT_STORE} more crates.${rules.vaultsHidden ? ' Raiders cannot find it.' : ' Raiders go for it first.'}`;
-    case 'turret': return rules.turretsNeedAlert ? 'Shoots any raider in the sky, but only on red alert.' : BUILDINGS.turret.rule;
     case 'silo': return `Holds ${rules.siloHolds} warheads.`;
-    default: return BUILDINGS[kind].rule;
+    default: return `${BUILDINGS[kind].rule}${rules.turretsNeedAlert && isTurret({ kind }) ? ' Only on red alert.' : ''}`;
   }
 }
 
@@ -211,8 +217,13 @@ export function effectHere(state: GameState, colony: Colony, kind: Kind, cell: n
     return `${mines === 0 ? 'Touches no mine' : `Doubles ${mines} ${mines === 1 ? 'mine' : 'mines'}`}${near('habitat').length > 0 ? ', disturbs housing' : ''}`;
   }
   if (kind === 'canteen') {
-    const fed = fedHabitats(state, colony), { brings, days, left } = canteenHere(state, colony, cell);
-    if (!near('habitat').some((b) => !fed.has(b.id) && isQuiet(state, colony, b.cell))) return 'Touches no quiet habitat that needs one. It would earn nothing here.';
+    const fed = fedHabitats(state, colony), hungry = near('habitat').filter((b) => !fed.has(b.id) && isQuiet(state, colony, b.cell)), { brings, days, left } = canteenHere(state, colony, cell);
+    if (hungry.length === 0) return 'Touches no quiet habitat that needs one. It would earn nothing here.';
+    const s = supply(state, colony), dark = s.powerUsed + powerOf(state, kind) > s.power;
+    if (dark || hungry.every((b) => !b.on)) {
+      const why = (dark ? colony.buildings.filter((b) => b.kind === 'solar') : hungry).some((b) => b.hurt) ? 'Repair what is damaged first' : dark ? 'Needs more power first' : 'Get the habitats here running first';
+      return `${why}. Until then it earns nothing here.`;
+    }
     if (brings <= 0) return 'Earns nothing until more people fill the habitats here.';
     return `Brings ${brings} a day for ${BUILDINGS.canteen.workers} worker. Pays for itself in ${days} days${days > left ? `, but only ${left} ${left === 1 ? 'is' : 'are'} left` : ''}.`;
   }
@@ -323,6 +334,16 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
   return true;
 }
 
+/** Banks what was earned, less what goes to pay the tab. Returns what is left. */
+export function bank(state: GameState, earned: number, events: GameEvent[]): number {
+  const taken = Math.min(state.tab, earned * TAB.share);
+  state.tab -= taken;
+  state.credits += earned - taken;
+  if (state.crewUnpaid && state.tab <= TAB.paid) { state.crewUnpaid = false; events.push({ type: 'crewPaid' }); }
+  if (taken > 0 && state.tab === 0) events.push({ type: 'tabPaid' });
+  return earned - taken;
+}
+
 function dig(state: GameState, colony: Colony, events: GameEvent[]): void {
   if (colony.alert) return;
   const doubled = doubledMines(colony), { rock } = colony, { richDays } = state.rules;
@@ -364,13 +385,16 @@ function step(state: GameState, events: GameEvent[]): void {
     dig(state, colony, events);
   }
   if (state.tick % DAY !== 0) return;
-  // Nobody slides into debt. What cannot be paid goes on the tab, which only ever takes a part of what is sold.
-  let credits = state.credits;
-  for (const colony of ours) { const { rent, canteen, upkeep } = daily(state, colony); credits = credits + rent + canteen - upkeep; }
-  state.credits = Math.max(Math.min(state.credits, 0), credits);
-  const tab = Math.min(TAB.most, state.tab + Math.max(0, state.credits - credits));
-  if (state.tab === 0 && tab > 0) events.push({ type: 'tabOpened' });
-  state.tab = tab;
+  // Nobody slides into debt. What cannot be paid goes on the tab, which only ever takes a part of what is earned.
+  const net = ours.reduce((sum, colony) => { const { rent, canteen, upkeep } = daily(state, colony); return sum + rent + canteen - upkeep; }, 0);
+  if (net > 0) bank(state, net, events);
+  else {
+    const credits = state.credits + net, tab = Math.min(TAB.most, state.tab + Math.max(0, Math.min(state.credits, 0) - credits));
+    state.credits = Math.max(Math.min(state.credits, 0), credits);
+    if (state.tab === 0 && tab > 0) events.push({ type: 'tabOpened' });
+    state.tab = tab;
+    if (tab === TAB.most) state.crewUnpaid = true;
+  }
   events.push({ type: 'day' });
 }
 

@@ -4,7 +4,7 @@ export const ORES = ['greyline', 'ember', 'verdite', 'nightglass'] as const;
 export type Ore = (typeof ORES)[number];
 export type Seam = Ore | 'ice';
 
-export const KINDS = ['command', 'mine', 'solar', 'habitat', 'life', 'water', 'refinery', 'vault', 'canteen', 'turret', 'shield', 'silo', 'engine'] as const;
+export const KINDS = ['command', 'mine', 'solar', 'habitat', 'life', 'water', 'refinery', 'vault', 'canteen', 'popgun', 'turret', 'catcher', 'shield', 'silo', 'engine'] as const;
 export type Kind = (typeof KINDS)[number];
 
 export interface BuildingDef {
@@ -25,7 +25,9 @@ export const BUILDINGS: Readonly<Record<Kind, BuildingDef>> = {
   refinery: { name: 'Refinery', cost: 420, power: 3, workers: 2, rule: 'Doubles up to 2 mines that it touches.' },
   vault: { name: 'Vault', cost: 180, power: 0, workers: 0, rule: 'Stores 20 more crates. Raiders go for it first.' },
   canteen: { name: 'Canteen', cost: 200, power: 1, workers: 1, rule: 'Earns 3 a day from each of 2 quiet habitats that it touches.' },
-  turret: { name: 'Turret', cost: 300, power: 2, workers: 1, rule: 'Shoots any raider in the sky.' },
+  popgun: { name: 'Pop gun', cost: 150, power: 1, workers: 1, rule: 'Shoots ships and missiles, slowly.' },
+  turret: { name: 'Twin turret', cost: 300, power: 2, workers: 1, rule: 'Shoots ships and missiles, twice as fast as a pop gun.' },
+  catcher: { name: 'Missile catcher', cost: 260, power: 2, workers: 1, rule: 'Shoots down missiles, very fast. No use against ships.' },
   shield: { name: 'Shield', cost: 450, power: 3, workers: 0, rule: 'Takes hits for the 8 cells around it.' },
   engine: { name: 'Engine', cost: 600, power: 2, workers: 1, rule: 'Moves the rock. Burns 1 ember a day.' },
   silo: { name: 'Silo', cost: 420, power: 2, workers: 1, rule: 'Holds 6 warheads.' },
@@ -54,8 +56,8 @@ export const COMFORT = 2;
 export const REPAIR = 90;
 export const TANK = { cost: 60, people: 12, days: 12 } as const;
 export const LOAN = { credits: 300, crates: 15, below: 100 } as const;
-/** Upkeep that could not be paid is written up by Helion, up to this much, and taken from what is sold later, never more than this share of it. */
-export const TAB = { most: 60, share: 0.5 } as const;
+/** Upkeep that could not be paid is written up by Helion, up to `most`, and taken from what is earned later, never more than this share of it. Once it is full the crew goes unpaid, until it is down to `paid`. */
+export const TAB = { most: 60, share: 0.5, paid: 30 } as const;
 export const RESERVE_DAYS = 5;
 
 export const HAULER = { first: 8, every: 12, stays: 5, seats: 6 } as const;
