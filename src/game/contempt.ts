@@ -41,14 +41,14 @@ const STAYS = 40 * TICKS_PER_SECOND;
  * For the last act it has welded plates over them. Missiles burst on those, and so do the shots of a ship that was
  * built without a gun part. Twin guns go straight through.
  */
-const SHUT = 0.25, OPEN = { gun: [3.4, 3.4, 3.4], rocket: [1.7, 1.7, 0.4] } as const;
+const SHUT = 0.25, OPEN = { gun: [3.4, 3.4, 4.6], rocket: [1.7, 1.7, 0.4] } as const;
 export const armourOf = (state: GameState, ship: Ship, by: keyof typeof OPEN): number => (ship.vent > 0 ? OPEN[by][state.fleet.contempt?.act ?? 0] ?? 1 : SHUT);
 /** What is left of a shot from a ship without a gun part. */
 export const scratch = (state: GameState, foe: Ship): number => (foe.hull === 'contempt' && state.fleet.contempt?.act === 2 ? 0.1 : 1);
 /** Ships that come with it, by act. */
 const BAILIFFS = [0, 2, 3] as const;
-/** Hull it mends in a day, but never beyond the act it is in. */
-const MENDS = 1;
+/** Hull it mends in a day, by act, but never beyond the act it is in. The last third has to go in one or two good fights, and not be worn down by a few ships that keep coming back. */
+const MENDS = [1, 1, 4] as const;
 /** How long it stays at home after a hunt. That lets every other hauler through, so there is always something to earn. */
 const REST = 14 * DAY;
 /** How far out of line a shot can go. */
@@ -86,7 +86,7 @@ export function bringContempt(state: GameState, colony: Colony): void {
 export function planContempt(state: GameState, events: GameEvent[]): void {
   const it = state.fleet.contempt;
   if (it === null || it.next === null || it.hp <= 0) return;
-  if (state.tick % DAY === 0) it.hp = Math.min((MOST * (3 - it.act)) / 3, it.hp + MENDS);
+  if (state.tick % DAY === 0) it.hp = Math.min((MOST * (3 - it.act)) / 3, it.hp + (MENDS[it.act] ?? 0));
   if (it.next - state.tick > warning(state)) return;
   sendOff(state, { kind: 'raid', side: 'kryll', from: it.lair, to: 0, due: it.next, load: { ships: 1, volleys: 0, contempt: true } }, events);
   it.next = null;

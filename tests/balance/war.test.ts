@@ -22,12 +22,13 @@ describe('5a, Dry dock', () => {
     return state.result === 'won' ? day : Infinity;
   });
   const MINES = ['mine', 'mine', 'solar'] as const, five = (order: Order): Order[] => Array.from({ length: 5 }, () => order);
-  it('is won by a colony that earns well and flies a whole fleet', () => {
+  it('is won by a colony that earns well and flies a whole fleet, with a month to spare', () => {
     const days = played(COLONY, five(RACKED), 9).sort((a, b) => a - b);
     expect(wins(days)).toBeGreaterThanOrEqual(9);
+    expect(days[5]).toBeLessThanOrEqual(115);
   }, 90_000);
   it.each([['two mines', MINES, 3], ['a colony', COLONY, 9]] as const)('is not won with racks alone, from %s', (_, list, after) => {
-    for (const order of [['scout', ['rack']]] as const) expect(wins(played(list, five(order), after))).toBeLessThanOrEqual(2);
+    for (const order of [['scout', ['rack']], ['fighter', ['rack', 'rack']]] as const) expect(wins(played(list, five(order), after))).toBeLessThanOrEqual(2);
   }, 120_000);
   it('is lost by two ships, and by whoever leaves it to Late Fee and the turrets', () => {
     expect(wins(played(['mine', 'mine', 'solar'], [RACKED, RACKED], 3))).toBeLessThanOrEqual(1);
