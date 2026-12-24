@@ -4,15 +4,17 @@
  * nothing here fires before it is pointing at what it means to hit.
  */
 import { cos, headingOf, sin } from './angle';
-import { beltRock, daysTo } from './belt';
+import { beltRock, daysTo, inPieces } from './belt';
 import { CELLS, COMMAND_CELL, FLAT, TAU, column, ground, row, turnBetween, type Point } from './board';
 import { count, flag, list, number, one, orNull, shape } from './check';
 import { TICKS_PER_SECOND } from './content';
-import { burnsADay, lieBeside } from './move';
+import { CONTEMPT } from './contempt';
+import { isHome } from './fleet';
+import { burnsADay, lieBeside, skyOver } from './move';
 import { BARREL, TURRET, inPicture, strike } from './raid';
 import { changeTrust, isBlamed, MOST_TRUST, provoke, RIVALS, silence } from './relations';
 import { createRng } from './rng';
-import { colonyAt, underAttack, type Building, type Colony, type GameState, type Rival } from './state';
+import { colonyAt, type Building, type Colony, type GameState, type Rival, type Side } from './state';
 import type { GameEvent } from './systems';
 import { hauler } from './trade';
 
@@ -140,7 +142,7 @@ export const likelyNow = (state: GameState, run: Run): Likely => {
   return target === undefined ? { ours: 100, theirs: 0, breaks: false, deadly: false } : likely(state, target, run.speed, run.x);
 };
 
-/** Ships that come out to stop us. Whatever stands on their rock decides, until fleets have a place of their own to be read from. */
+/** Ships that come out to stop us. Fewer than a fleet of ours would meet, because a run is over in a minute and shoots back with turrets only. */
 const shipsOf = (colony: Colony): number => Math.ceil(colony.buildings.filter((b) => b.kind === 'turret').length / 2);
 /** Seconds between two rounds of a turret, and between two missiles from the command centre. */
 const EVERY = { turret: 9, missile: 11 } as const;
@@ -154,8 +156,11 @@ const VEER_TICKS = 3 * TICKS_PER_SECOND;
 export const RUN_UP = 24;
 /** What a run needs, in words for the player. Null when it can begin. */
 export function runLacks(state: GameState, target: number): string | null {
-  const need = burnsADay(state), left = hauler(state);
-  return enginesOf(state.rocks[0]).length === 0 ? 'Needs a working engine' : state.burn.flight !== null ? 'We are under way' : underAttack(state.rocks[0]) ? 'Not with raiders overhead'
+  const need = burnsADay(state), left = hauler(state), [anvil] = state.rocks, there = colonyAt(state, target), ours = ({ side }: { readonly side: Side }): boolean => side === 'us';
+  if (there === undefined || inPieces(state, target)) return 'Nobody lives there';
+  // What flies over either rock would hang in the air for the whole run, and come down on whatever is left.
+  return enginesOf(anvil).length === 0 ? 'Needs a working engine' : state.burn.flight !== null ? 'We are under way' : skyOver(anvil) !== null ? skyOver(anvil)
+    : there.ships.some(ours) ? 'Not while our own ships are over them' : there.missiles.some(ours) ? 'Not while our own missiles come down there'
     : left.docked ? 'Not while the hauler is tied up here' : daysTo(state, 0, target, 1) > RUN_UP ? 'Too far away to ram: move the rock beside them first'
     : state.rocks[0].stores.ember < need ? `Needs ${need} ember` : null;
 }
@@ -366,6 +371,11 @@ function meet(state: GameState, run: Run, target: Colony, events: GameEvent[]): 
     if (spot !== undefined) spot.broken = true;
     if (target.owner !== 'us' && !state.relations.broken.includes(target.owner)) state.relations.broken.push(target.owner);
     events.push({ type: 'fallen', rock: target.rock, owner: target.owner });
+    // Nobody is left to fire its silos, or to put anything back.
+    if (state.barrage.annex === target.rock) state.barrage.annex = null;
+    // Asleep at its berth, the gunship goes down with it. Out hunting, it goes on: it answers to nobody.
+    const { contempt, sunk } = state.fleet;
+    if (contempt !== null && isHome(state, target.rock)) { contempt.hp = 0; sunk.push(CONTEMPT); events.push({ type: 'sunk', rock: target.rock, ship: CONTEMPT, at: inPicture(ground(COMMAND_CELL)) }); }
   }
   if (target.owner !== 'us') payWithTrust(state, target.owner, events);
   events.push({ type: 'collided', rock: target.rock });

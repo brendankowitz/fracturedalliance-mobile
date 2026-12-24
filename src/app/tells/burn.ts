@@ -12,7 +12,7 @@ export const burnTells: Tells = {
     ranDry: () => 'The ember has run out. We stay where we are.',
     stalled: () => 'No engine runs. If none starts within a day, we stop here.',
     wentCold: () => 'The engines have gone cold. We lie still, and the hauler can land again.',
-    missedUs: () => 'The raiders found nobody, and went home cross.',
+    missedUs: ({ what }) => ({ raid: 'The raiders found nobody, and went home cross.', gunship: 'The gunship found nobody, and has gone home to think.', missiles: 'The missiles came down where we used to be. Nobody was in.' })[what],
     crushed: () => 'We flew into some old mines. The rock did not notice.',
   },
   cues: {
@@ -22,8 +22,8 @@ export const burnTells: Tells = {
   },
   urgent(state) {
     if (state.burn.flight !== null && enginesOn(state) === 0) return `No engine runs. Start one within ${days(flightLeft(state))}, or we stop here.`;
-    const raid = canDodge(state);
-    return raid === null ? null : `Raid in ${days(raid)}. Move the rock before they arrive, and they will miss.`;
+    const attack = canDodge(state);
+    return attack === null ? null : `${{ raid: 'Raid', gunship: 'Gunship', missiles: 'Missiles' }[attack.what]} in ${days(attack.ticks)}. Move the rock before then, and ${attack.what === 'gunship' ? 'it' : 'they'} will miss.`;
   },
   calm: (state) => (state.burn.flight === null ? null : `Under way. ${days(Math.max(DAY, flightLeft(state)))} to go.`),
 };

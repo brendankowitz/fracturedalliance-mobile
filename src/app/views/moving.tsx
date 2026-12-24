@@ -49,8 +49,8 @@ export function MoveCard({ session, spot, back, gone }: { readonly session: Sess
       {plan.trouble !== null ? <p className="red">{plan.trouble}.</p> : [
         short ? <p key="cost" className="amber">Needs {cost}, {has}. After {days(plan.lasts * DAY)} of {plan.days} we stop on the way.</p> : <p key="cost"><b>{days(plan.days * DAY)}, {cost}</b>{plan.ember === 0 ? '.' : `, ${has}.`}</p>,
         <p key="reach">{reach(state, plan, spot.beside)}</p>,
-        plan.found === null ? <p key="hauler" className={plan.missed > 0 ? 'amber' : ''}>{plan.missed > 0 ? `We miss ${haulers(plan.missed)}. The one after finds us.` : 'The hauler finds us, but cannot land while we burn.'}</p>
-          : <p key="raid" className={plan.found ? 'red' : 'green'}>{plan.found ? 'Not far enough: the raid still finds us.' : 'The raid will find nobody.'}{plan.missed > 0 ? ` We miss ${haulers(plan.missed)}.` : ''}</p>,
+        plan.attack === null ? <p key="hauler" className={plan.missed > 0 ? 'amber' : ''}>{plan.missed > 0 ? `We miss ${haulers(plan.missed)}. The one after finds us.` : 'The hauler finds us, but cannot land while we burn.'}</p>
+          : <p key="raid" className={plan.attack.finds ? 'red' : 'green'}>{plan.attack.finds ? `Not far enough: the ${plan.attack.what} still ${plan.attack.what === 'missiles' ? 'find' : 'finds'} us.` : `The ${plan.attack.what} will find nobody.`}{plan.missed > 0 ? ` We miss ${haulers(plan.missed)}.` : ''}</p>,
       ]}
     </Card>
   );

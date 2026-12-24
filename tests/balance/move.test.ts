@@ -104,7 +104,7 @@ describe('a raid on a rock that moves', () => {
   const raided = (engines: number): GameState => { const state = engined(engines); planRaid(state, { who: 'grund', rock: 0, ships: 2 }, []); step(state); return state; };
   it('finds nothing when Anvil is a day away from where it lay, goes home, and holds nothing against us', () => {
     const state = raided(3), trust = structuredClone(state.relations), to = farRock(state);
-    expect(flightPlan(state, { x: 0, y: 0 }, to).found).toBe(false);
+    expect(flightPlan(state, { x: 0, y: 0 }, to).attack?.finds).toBe(false);
     apply(state, { type: 'fly', x: 0, y: 0, beside: to });
     const events = run(state, 6);
     expect(events).toContainEqual(expect.objectContaining({ type: 'missedUs', who: 'grund' }));
@@ -113,7 +113,7 @@ describe('a raid on a rock that moves', () => {
   });
   it('finds us when we have not gone far enough, and said so', () => {
     const state = raided(1), to = farRock(state);
-    expect(flightPlan(state, { x: 0, y: 0 }, to).found).toBe(true);
+    expect(flightPlan(state, { x: 0, y: 0 }, to).attack?.finds).toBe(true);
     apply(state, { type: 'fly', x: 0, y: 0, beside: to });
     expect(run(state, 6).some(({ type }) => type === 'raid')).toBe(true);
   });
@@ -125,7 +125,7 @@ describe('a raid on a rock that moves', () => {
       const at = { x: here.x + MISSES * Math.cos(n / 10), y: here.y - MISSES * Math.abs(Math.sin(n / 10)) }, lies = { ...state, belt: { ...state.belt, map: state.belt.map.map((rock) => ({ ...rock, ...at })) } };
       if (at.x < 5 || at.x > 95 || at.y < 5) continue;
       if (distance(here, at) > MISSES) beyond += 1;
-      expect(flightPlan(state, at, null).found).toBe(true);
+      expect(flightPlan(state, at, null).attack?.finds).toBe(true);
       expect(missesUs(lies, raid)).toBe(false);
     }
     expect(beyond).toBeGreaterThan(5);
@@ -184,7 +184,7 @@ describe('what the card promises', () => {
       apply(state, { type: 'fly', ...to, beside });
       const events: GameEvent[] = [];
       let over = 0, raided: boolean | null = null, haulers = 0;
-      for (let n = 0; n < 60 * DAY && (over === 0 || (plan.found !== null && raided === null)); n += 1) {
+      for (let n = 0; n < 60 * DAY && (over === 0 || (plan.attack !== null && raided === null)); n += 1) {
         for (const event of step(state)) {
           events.push(event);
           if (event.type === 'arrived there' || event.type === 'ranDry') over = state.tick - start;
@@ -203,7 +203,7 @@ describe('what the card promises', () => {
       expect(events.some(({ type }) => type === 'ranDry'), `seed ${seed}`).toBe(plan.lasts < plan.days);
       expect(before - state.rocks[0].stores.ember, `seed ${seed}`).toBe((plan.ember / plan.days) * plan.lasts);
       // Under some skies a raid is seen late, and nobody can promise anything about one that is not in sight yet.
-      if (plan.found !== null) expect(raided, `seed ${seed}`).toBe(plan.found);
+      if (plan.attack !== null) expect(raided, `seed ${seed}`).toBe(plan.attack.finds);
       expect(plan.missed, `seed ${seed}`).toBe(haulers);
       shapes.add(state.belt.shape);
       short += Number(plan.lasts < plan.days); missed += Number(raided === false); found += Number(raided === true);
@@ -254,7 +254,7 @@ describe('running from every raid in contract 6', () => {
     const coming = state.belt.journeys.find(({ kind, to }) => kind === 'raid' && to === 0);
     if (coming === undefined || state.burn.flight !== null || missesUs(state, coming.id) || underAttack(state.rocks[0])) return;
     const { x, y } = anvilOf(state), far = MISSES + 2;
-    for (const [dx, dy] of [[0, -far], [far, 0], [-far, 0], [0, far]] as const) if (flightPlan(state, { x: x + dx, y: y + dy }, null).found === false) apply(state, { type: 'fly', x: x + dx, y: y + dy, beside: null });
+    for (const [dx, dy] of [[0, -far], [far, 0], [-far, 0], [0, far]] as const) if (flightPlan(state, { x: x + dx, y: y + dy }, null).attack?.finds === false) apply(state, { type: 'fly', x: x + dx, y: y + dy, beside: null });
   };
   /** What a colony brings to contract 6 is not known yet, so both start with the same good purse. */
   const RICH = 5000;

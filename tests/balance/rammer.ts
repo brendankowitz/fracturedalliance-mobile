@@ -8,7 +8,7 @@ import { lieBeside } from '@game/move';
 import { WAY, canVeer, secondsLeft, type Run } from '@game/ram';
 import { newRival } from '@game/rival';
 import { PLAIN, type Setup } from '@game/rules';
-import { newBuilding, type GameState, type Rival } from '@game/state';
+import { newBuilding, type Colony, type GameState, type Rival } from '@game/state';
 import { apply, step } from '@game/step';
 
 const STANDING: readonly Kind[] = ['mine', 'mine', 'mine', 'water', 'refinery', 'solar', 'solar', 'solar', 'habitat', 'habitat', 'life', 'turret', 'turret', 'turret', 'vault', 'shield'];
@@ -32,6 +32,23 @@ export function ready(seed: number, { who = 'grund', strength, engines }: { read
   anvil.stores.ember = 9;
   lieBeside(state, theirs.rock);
   return state;
+}
+
+/** A war contract with engines on Anvil and its first rival beside it, whose rock is weak enough to break for certain. */
+export function armed(contract: '5a' | '5b', seed = 3): { readonly state: GameState; readonly anvil: Colony; readonly target: Colony } {
+  const state = newGame(contract, seed, PLAIN), [anvil] = state.rocks, target = state.rocks.find(({ owner }) => owner !== 'us');
+  if (target === undefined) throw new Error('Nobody to ram');
+  for (const cell of ENGINE_CELLS) { anvil.buildings.push({ ...newBuilding(state.nextId, 'engine', cell, BUILD_TICKS), on: true }); state.nextId += 1; }
+  for (let cell = 0, left = 14; cell < CELLS && left > 0; cell += 1) {
+    if (!fits(state, anvil, 'solar', cell)) continue;
+    anvil.buildings.push({ ...newBuilding(state.nextId, 'solar', cell, BUILD_TICKS), on: true });
+    state.nextId += 1;
+    left -= 1;
+  }
+  target.buildings = target.buildings.filter(({ kind }) => kind === 'command' || kind === 'solar' || kind === 'silo');
+  anvil.stores.ember = 40;
+  lieBeside(state, target.rock);
+  return { state, anvil, target };
 }
 
 /** Decides where to go and whether to burn too hard, a few times a second. */

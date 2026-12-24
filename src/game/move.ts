@@ -3,8 +3,10 @@ import { distance, type Point } from './board';
 import { beltRock, drifted, inside, type BeltRock } from './belt';
 import { count, number, orNull, shape } from './check';
 import { DAY } from './content';
+import { goHome } from './contempt';
+import type { Journey } from './journeys';
 import type { Raider } from './raid';
-import { underAttack, type GameState } from './state';
+import { isEnemy, underAttack, type Colony, type GameState } from './state';
 import type { GameEvent } from './systems';
 import { hauler, haulerVisit, visitsUntil } from './trade';
 
@@ -31,10 +33,13 @@ export type MoveEvent =
   | { readonly type: 'stalled' }
   /** It lies still again: where it was going, because it was told to stop, or because the ember or the last engine gave out. */
   | { readonly type: 'arrived there' | 'halted' | 'ranDry' | 'wentCold'; readonly beside: number | null }
-  /** Raiders came to where Anvil had been, and went home. */
-  | { readonly type: 'missedUs'; readonly who: Raider; readonly at: Point }
+  /** Raiders or missiles came to where Anvil had been, and found nobody. */
+  | { readonly type: 'missedUs'; readonly what: Attack; readonly who: Raider; readonly at: Point }
   /** Old mines that Anvil has flown into. The rock does not notice. */
   | { readonly type: 'crushed'; readonly at: Point };
+
+/** What can be on its way to us, for whoever puts it in words. */
+export type Attack = 'raid' | 'gunship' | 'missiles';
 
 /** Steps of the map a day with none, one, two and three engines. */
 const PACE = [0, 4, 6.5, 8.5] as const;
@@ -42,7 +47,7 @@ const PACE = [0, 4, 6.5, 8.5] as const;
 const BESIDE = 18, ROOM = 15;
 /** So near is there. It is far more than all the rounding of a long flight, and far less than anybody can see. */
 const NEAR = 1e-6;
-/** A raid flies to where Anvil lay when it set off. If Anvil is further from there than Late Fee flies in a day, it finds nobody. */
+/** Raids and missiles fly to where Anvil lay when they set off. If Anvil is further from there than Late Fee flies in a day, they find nobody. */
 export const MISSES = 14;
 
 export const enginesOn = (state: GameState): number => state.rocks[0].buildings.filter((b) => b.kind === 'engine' && b.on).length;
@@ -84,11 +89,13 @@ export interface FlightPlan {
   readonly flown: number;
   /** How many haulers come while we burn, and cannot land. */
   readonly missed: number;
-  /** Whether a raid that is on its way would find us, or null when there is none. */
-  readonly found: boolean | null;
+  /** The attack that comes first, or null when none is on its way, and whether it would find us. */
+  readonly attack: { readonly what: Attack; readonly finds: boolean } | null;
   /** Why it cannot begin, in words for the player. */
   readonly trouble: string | null;
 }
+/** Why the engines have to wait for what is in the sky over us, in words for the player. */
+export const skyOver = (colony: Colony): string | null => (underAttack(colony) ? 'Not with raiders overhead' : colony.missiles.some((missile) => isEnemy(colony, missile)) ? 'Not with missiles coming down' : null);
 const days = (ticks: number): number => Math.max(1, Math.ceil(ticks / DAY));
 const say = (n: number): string => `${n} ${n === 1 ? 'day' : 'days'}`;
 /** Some of the way from one place to another. */
@@ -108,14 +115,15 @@ export function flightPlan(state: GameState, to: Point, beside: number | null): 
   const ticks = course?.ticks ?? 0, all = days(ticks), lasts = a === 0 ? all : Math.min(all, Math.floor(state.rocks[0].stores.ember / a)), flown = Math.min(ticks, lasts * DAY), clock = hauler(state), raid = raidOnUs(state), aim = raid === undefined ? here : aimOf(state, raid.id) ?? here;
   return {
     at: { x: at.x, y: at.y }, days: all, ember: all * a, lasts, flown, ends: anvilIn(state, at, pace, flown, flown), missed: visitsUntil(state, state.tick + flown),
-    found: raid === undefined ? null : distance(aim, anvilIn(state, at, pace, flown, looksIn(state, raid))) <= MISSES + NEAR,
-    trouble: engines === 0 ? 'Needs a working engine' : state.burn.flight !== null ? 'We are under way' : underAttack(state.rocks[0]) ? 'Not with raiders overhead'
+    attack: raid === undefined ? null : { what: whatIs(raid), finds: distance(aim, anvilIn(state, at, pace, flown, looksIn(state, raid))) <= MISSES + NEAR },
+    trouble: engines === 0 ? 'Needs a working engine' : state.burn.flight !== null ? 'We are under way' : skyOver(state.rocks[0]) !== null ? skyOver(state.rocks[0])
       : clock.docked ? `The hauler is tied up here for ${say(days(state.rules.haulerStays * DAY - clock.ticks))} more`
       : course === null ? 'No room for us there' : distance(here, at) < 2 ? 'We are there already' : lasts === 0 ? `Needs ${a} ember for the first day` : null,
   };
 }
 
-const raidOnUs = (state: GameState): GameState['belt']['journeys'][number] | undefined => raidsOnUs(state).sort((a, b) => a.due - b.due)[0];
+const whatIs = (trip: Journey): Attack => (trip.kind === 'missiles' ? 'missiles' : trip.kind === 'raid' && trip.load.contempt === true ? 'gunship' : 'raid');
+const raidOnUs = (state: GameState): Journey | undefined => raidsOnUs(state).sort((a, b) => a.due - b.due)[0];
 /** The place a raid on Anvil is flying to. */
 export const aimOf = (state: GameState, journey: number): Point | undefined => state.burn.aims.find(({ id }) => id === journey);
 /** Whether a raid on its way will find nobody, as things are. */
@@ -123,12 +131,12 @@ export function missesUs(state: GameState, journey: number): boolean {
   const aim = aimOf(state, journey), raid = state.belt.journeys.find(({ id }) => id === journey), [anvil] = state.belt.map;
   return aim !== undefined && raid !== undefined && anvil !== undefined && distance(aim, anvilIn(state, state.burn.flight ?? anvil, paceOf(state), flightLeft(state), looksIn(state, raid))) > MISSES + NEAR;
 }
-/** Ticks until a raid that we could still fly away from, or null. */
-export function canDodge(state: GameState): number | null {
+/** An attack that we could still fly away from, and the ticks until it is here. */
+export function canDodge(state: GameState): { readonly what: Attack; readonly ticks: number } | null {
   const raid = raidOnUs(state), a = burnsADay(state), pace = paceOf(state);
   if (raid === undefined || pace === 0 || state.burn.flight !== null || missesUs(state, raid.id) || hauler(state).docked) return null;
   const away = Math.floor((MISSES + NEAR) / pace) + 1;
-  return away <= looksIn(state, raid) && state.rocks[0].stores.ember >= a * days(away) ? raid.due - state.tick : null;
+  return away <= looksIn(state, raid) && state.rocks[0].stores.ember >= a * days(away) ? { what: whatIs(raid), ticks: raid.due - state.tick } : null;
 }
 /** Ticks until we lie still again, as things are: there, out of ember, or tired of waiting for an engine. */
 export function flightLeft(state: GameState): number {
@@ -195,7 +203,7 @@ export function lieBeside(state: GameState, rock: number): void {
   if (anvil !== undefined && course !== null) Object.assign(anvil, pick(course));
 }
 
-const raidsOnUs = (state: GameState): GameState['belt']['journeys'] => state.belt.journeys.filter(({ kind, side, to }) => kind === 'raid' && side !== 'us' && to === 0);
+const raidsOnUs = (state: GameState): Journey[] => state.belt.journeys.filter(({ kind, side, to }) => (kind === 'raid' || kind === 'missiles') && side !== 'us' && to === 0);
 /** Remembers where each raid on Anvil is flying to. */
 function watchRaids(state: GameState, anvil: BeltRock): void {
   if (state.belt.journeys.length === 0 && state.burn.aims.length === 0) return;
@@ -207,6 +215,9 @@ function turnBack(state: GameState, events: GameEvent[]): void {
     const at = aimOf(state, raid.id);
     if (at === undefined || raid.side === 'us' || raid.due > state.tick + 1 || !missesUs(state, raid.id)) continue;
     state.belt.journeys = state.belt.journeys.filter((other) => other !== raid);
-    events.push({ type: 'missedUs', who: raid.side, at: pick(at) });
+    // Nothing of theirs has come down, so there is no danger money for it.
+    state.barrage.salvos = state.barrage.salvos.filter(({ id }) => id !== raid.id);
+    if (whatIs(raid) === 'gunship') goHome(state);
+    events.push({ type: 'missedUs', what: whatIs(raid), who: raid.side, at: pick(at) });
   }
 }
