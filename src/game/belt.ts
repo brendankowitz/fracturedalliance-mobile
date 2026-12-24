@@ -144,11 +144,11 @@ export function minesBetween(state: GameState, from: number, to: number): Point[
 export const mineRisk = (state: GameState, from: number, to: number, cost: string): string | null =>
   state.belt.mines.length === 0 ? null : state.belt.shape === 'orbit' ? 'There may be mines on the way' : minesBetween(state, from, to).length > 0 ? `Mines on the way: ${cost}` : null;
 
-/** The rock in the middle of a long drift, when it is somebody's and lies between these two. */
+/** The rock in the middle of a long drift, when it is somebody's and lies between these two. It stays the same one when Anvil moves. */
 function gate(state: GameState, from: number, to: number): BeltRock | null {
   const { shape: kind, map } = state.belt, a = beltRock(state, from), b = beltRock(state, to);
   if (kind !== 'drift' || a === undefined || b === undefined) return null;
-  const middle = [...map].sort((one, other) => one.y - other.y)[Math.floor(map.length / 2)];
+  const middle = map.filter(({ id }) => id !== 0).sort((one, other) => one.y - other.y)[Math.floor(map.length / 2)];
   return middle === undefined || middle.owner === null || (middle.y - a.y) * (middle.y - b.y) >= 0 ? null : middle;
 }
 
@@ -331,10 +331,12 @@ function leave(state: GameState, events: GameEvent[]): void {
 }
 
 /** On a slow orbit every rock goes round the middle, and the inner ones overtake the outer ones. */
-function drift({ belt: { shape: kind, map } }: GameState): void {
+function drift({ belt: { shape: kind, map }, burn: { flight } }: GameState): void {
   if (kind !== 'orbit') return;
   const outer = ORBITS[2].across;
   for (const rock of map) {
+    // Whoever burns engines goes their own way.
+    if (rock.id === 0 && flight !== null) continue;
     const x = rock.x - 50, y = (rock.y - 66) / TALL, turn = (0.016 * outer) / Math.max(1, distance({ x, y }, { x: 0, y: 0 })) / DAY, c = cos(turn), s = sin(turn);
     rock.x = 50 + x * c - y * s;
     rock.y = 66 + (x * s + y * c) * TALL;

@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest';
+import { distance, ENGINE_CELLS, type Point } from '@game/board';
+import { beltRock, daysTo, TOLL, tollFor } from '@game/belt';
+import { BUILD_TICKS, DAY, type Kind } from '@game/content';
+import { flightPlan, missesUs, MISSES } from '@game/move';
+import { newGame } from '@game/newGame';
+import { planRaid } from '@game/raid';
+import { newBuilding, underAttack, type GameState } from '@game/state';
+import { apply, step } from '@game/step';
+import type { GameEvent } from '@game/systems';
+import { hauler } from '@game/trade';
+import { BALANCED, play } from './player';
+
+/** Contract 6 with engines that run and ember to burn, before the first hauler. */
+function engined(engines: number, ember = 60, seed = 4): GameState {
+  const state = newGame('6', seed), [anvil] = state.rocks;
+  for (const cell of ENGINE_CELLS.slice(0, engines)) { anvil.buildings.push({ ...newBuilding(state.nextId, 'engine', cell, BUILD_TICKS), on: true }); state.nextId += 1; }
+  for (let n = 0; n < 3; n += 1) { const cell = anvil.site.seams.findIndex((seam, at) => seam === null && !anvil.site.craters.includes(at) && !anvil.buildings.some((b) => b.cell === at)); anvil.buildings.push({ ...newBuilding(state.nextId, 'solar', cell, BUILD_TICKS), on: true }); state.nextId += 1; }
+  anvil.stores.ember = ember;
+  return state;
+}
+const anvilOf = (state: GameState): Point => { const rock = beltRock(state, 0); if (rock === undefined) throw new Error('No Anvil'); return rock; };
+/** The first rock that can be flown to, the furthest first. */
+const farRock = (state: GameState): number => [...state.belt.map].filter(({ id }) => id !== 0).sort((a, b) => distance(b, anvilOf(state)) - distance(a, anvilOf(state)))[0]?.id ?? 1;
+function run(state: GameState, days: number, stop: (event: GameEvent) => boolean = () => false): GameEvent[] {
+  const all: GameEvent[] = [];
+  for (let n = 0; n < days * DAY; n += 1) { const events = step(state); all.push(...events); if (events.some(stop)) break; }
+  return all;
+}
+
+describe('flying Anvil across the map', () => {
+  it('takes the days and the ember that it said, and brings what it said within reach', () => {
+    for (const engines of [1, 2, 3]) {
+      const state = engined(engines), to = farRock(state), plan = flightPlan(state, { x: 0, y: 0 }, to), before = daysTo(state, 0, to, 8);
+      expect(plan.trouble).toBeNull();
+      apply(state, { type: 'fly', x: 0, y: 0, beside: to });
+      const start = state.tick;
+      run(state, 60, ({ type }) => type === 'arrived there');
+      expect(Math.ceil((state.tick - start) / DAY)).toBe(plan.days);
+      expect(state.rocks[0].stores.ember).toBe(60 - plan.ember);
+      expect(distance(anvilOf(state), plan.at)).toBeLessThan(0.1);
+      expect(daysTo(state, 0, to, 8)).toBeLessThan(Math.min(2, before));
+    }
+  });
+  it('is faster with more engines, and a quarter faster for the racer', () => {
+    const daysOf = (state: GameState): number => flightPlan(state, { x: 0, y: 0 }, farRock(state)).days;
+    expect(daysOf(engined(3))).toBeLessThan(daysOf(engined(2)));
+    expect(daysOf(engined(2))).toBeLessThan(daysOf(engined(1)));
+    const racer = engined(2);
+    racer.rules = { ...racer.rules, engineSpeed: 1.25 };
+    expect(daysOf(racer)).toBeLessThan(daysOf(engined(2)));
+  });
+  it('stops where it is when the ember runs out, and said so', () => {
+    const state = engined(2, 7), to = farRock(state), plan = flightPlan(state, { x: 0, y: 0 }, to);
+    expect(plan).toMatchObject({ trouble: null, lasts: 3 });
+    apply(state, { type: 'fly', x: 0, y: 0, beside: to });
+    const events = run(state, 60, ({ type }) => type === 'ranDry');
+    expect(events.at(-1)).toMatchObject({ type: 'ranDry' });
+    expect(distance(anvilOf(state), plan.ends)).toBeLessThan(0.1);
+    expect(state.burn.flight).toBeNull();
+    expect(flightPlan(engined(2, 1), { x: 0, y: 0 }, to).trouble).toMatch(/ember/);
+  });
+  it('burns nothing in one cold engine', () => {
+    const state = engined(1, 0), to = farRock(state);
+    state.rules = { ...state.rules, freeEngine: true };
+    expect(flightPlan(state, { x: 0, y: 0 }, to)).toMatchObject({ trouble: null, ember: 0 });
+  });
+  it('lets no hauler land while it burns, and is found again when it lies still', () => {
+    const state = engined(1), to = farRock(state);
+    expect(flightPlan(state, { x: 0, y: 0 }, to).noHauler).toBe(true);
+    apply(state, { type: 'fly', x: 0, y: 0, beside: to });
+    const events = run(state, 60, ({ type }) => type === 'arrived there'), wait = hauler(state).ticks;
+    expect(events.filter(({ type }) => type === 'docked' || type === 'undocked' || type === 'left')).toEqual([]);
+    expect(run(state, 20, ({ type }) => type === 'docked').at(-1)).toMatchObject({ type: 'docked' });
+    expect(wait).toBeLessThan(13 * DAY);
+    expect(flightPlan(state, { x: 50, y: 60 }, null).trouble).toMatch(/hauler/);
+  });
+  it('can be stopped, and carries on after a save', () => {
+    const state = engined(2), to = farRock(state);
+    apply(state, { type: 'fly', x: 0, y: 0, beside: to });
+    run(state, 2);
+    const again = JSON.parse(JSON.stringify(state)) as GameState;
+    run(state, 2); run(again, 2);
+    expect(again).toEqual(state);
+    apply(state, { type: 'halt' });
+    const here = { ...anvilOf(state) };
+    run(state, 2);
+    expect(distance(here, anvilOf(state))).toBe(0);
+  });
+  it('pays the same gate on a long drift, wherever Anvil lies', () => {
+    const state = [...Array(60).keys()].map((seed) => engined(3, 90, seed)).find(({ belt }) => belt.shape === 'drift');
+    if (state === undefined) throw new Error('No drift');
+    const far = farRock(state);
+    expect(tollFor(state, 0, far)).toBe(TOLL);
+    apply(state, { type: 'fly', x: 0, y: 0, beside: far });
+    run(state, 60, ({ type }) => type === 'arrived there');
+    expect(tollFor(state, 0, far)).toBe(0);
+  });
+});
+
+describe('a raid on a rock that moves', () => {
+  const raided = (engines: number): GameState => { const state = engined(engines); planRaid(state, { who: 'grund', rock: 0, ships: 2 }, []); step(state); return state; };
+  it('finds nothing when Anvil is a day away from where it lay, goes home, and holds nothing against us', () => {
+    const state = raided(3), trust = structuredClone(state.relations), to = farRock(state);
+    expect(flightPlan(state, { x: 0, y: 0 }, to).found).toBe(false);
+    apply(state, { type: 'fly', x: 0, y: 0, beside: to });
+    const events = run(state, 6);
+    expect(events).toContainEqual(expect.objectContaining({ type: 'missedUs', who: 'grund' }));
+    expect(events.some(({ type }) => type === 'raid')).toBe(false);
+    expect(state.relations).toEqual(trust);
+  });
+  it('finds us when we have not gone far enough, and said so', () => {
+    const state = raided(1), to = farRock(state);
+    expect(flightPlan(state, { x: 0, y: 0 }, to).found).toBe(true);
+    apply(state, { type: 'fly', x: 0, y: 0, beside: to });
+    expect(run(state, 6).some(({ type }) => type === 'raid')).toBe(true);
+  });
+  it('sent later flies to the new place', () => {
+    const state = raided(3);
+    apply(state, { type: 'fly', x: 0, y: 0, beside: farRock(state) });
+    run(state, 30, ({ type }) => type === 'arrived there');
+    planRaid(state, { who: 'grund', rock: 0, ships: 1 }, []);
+    expect(run(state, 6).some(({ type }) => type === 'raid')).toBe(true);
+  });
+});
+
+describe('running from every raid in contract 6', () => {
+  const RAIDS = [22, 38, 54, 70, 86, 102, 118], LAST = 130 * DAY;
+  /** Raids of the size of contract 2, from the ones we would not stand by. */
+  const raid = (state: GameState): void => { for (const [n, day] of RAIDS.entries()) if (state.tick === day * DAY) planRaid(state, { who: 'grund', rock: 0, ships: Math.min(5, 2 + n), volleys: 3 }, []); };
+  /** Goes wherever is far enough, and stays there. */
+  const dodge = (state: GameState): void => {
+    raid(state);
+    const coming = state.belt.journeys.find(({ kind, to }) => kind === 'raid' && to === 0);
+    if (coming === undefined || state.burn.flight !== null || missesUs(state, coming.id) || underAttack(state.rocks[0])) return;
+    const { x, y } = anvilOf(state), far = MISSES + 2;
+    for (const [dx, dy] of [[0, -far], [far, 0], [-far, 0], [0, far]] as const) if (flightPlan(state, { x: x + dx, y: y + dy }, null).found === false) apply(state, { type: 'fly', x: x + dx, y: y + dy, beside: null });
+  };
+  /** What a colony brings to contract 6 is not known yet, so both start with the same good purse. */
+  const RICH = 5000;
+  const POWERED: readonly Kind[] = ['solar', ...BALANCED.slice(0, 12), 'solar', 'habitat'];
+  const seeds = [1, 2, 3, 4, 5, 6];
+  const earned = (list: readonly Kind[], also: (state: GameState) => void, keepEmber = 0): { credits: number; hits: number }[] =>
+    seeds.map((seed) => { const start = newGame('6', seed); start.credits = RICH; const { state, hits } = play(start, list, 0.5, true, LAST, { also, keepEmber }); return { credits: state.credits, hits }; });
+  it('costs more than two turrets do', () => {
+    const sum = (of: { credits: number }[]): number => of.reduce((all, { credits }) => all + credits, 0) / of.length;
+    const runner = earned([...POWERED, 'engine', 'engine', ...BALANCED.slice(12)], dodge, 12), guard = earned([...POWERED, 'turret', 'turret', ...BALANCED.slice(12)], raid);
+    // Both the ember and the missed haulers count: with turrets a colony ends about twice as rich.
+    expect(sum(runner)).toBeLessThan(0.7 * sum(guard));
+  });
+});

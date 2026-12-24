@@ -4,15 +4,17 @@
  * nothing here fires before it is pointing at what it means to hit.
  */
 import { cos, headingOf, sin } from './angle';
-import { beltRock } from './belt';
+import { beltRock, daysTo } from './belt';
 import { CELLS, COMMAND_CELL, FLAT, TAU, column, ground, row, turnBetween, type Point } from './board';
 import { count, flag, list, number, one, orNull, shape } from './check';
-import { BUILDINGS, TICKS_PER_SECOND } from './content';
+import { TICKS_PER_SECOND } from './content';
+import { burnsADay, lieBeside } from './move';
 import { BARREL, TURRET, inPicture, strike } from './raid';
 import { provoke } from './relations';
 import { createRng } from './rng';
-import { colonyAt, type Building, type Colony, type GameState } from './state';
+import { colonyAt, underAttack, type Building, type Colony, type GameState } from './state';
 import type { GameEvent } from './systems';
+import { hauler } from './trade';
 
 const PER_TICK = 1 / TICKS_PER_SECOND;
 
@@ -148,21 +150,41 @@ const REACH = { round: 112, missile: 128 } as const;
 export const CRASH_TICKS = 6.4 * TICKS_PER_SECOND;
 const VEER_TICKS = 3 * TICKS_PER_SECOND;
 
-export function beginRun(state: GameState, target: number, events: GameEvent[]): boolean {
+/** How near we have to be on the map before a run can begin, in its steps. */
+export const RUN_UP = 24;
+/** What a run needs, in words for the player. Null when it can begin. */
+export function runLacks(state: GameState, target: number): string | null {
+  const need = burnsADay(state), left = hauler(state);
+  return enginesOf(state.rocks[0]).length === 0 ? 'Needs a working engine' : state.burn.flight !== null ? 'We are under way' : underAttack(state.rocks[0]) ? 'Not with raiders overhead'
+    : left.docked ? 'Not while the hauler is tied up here' : daysTo(state, 0, target, 1) > RUN_UP ? 'Too far away. Move the rock beside them first'
+    : state.rocks[0].stores.ember < need ? `Needs ${need} ember` : null;
+}
+/** What is likely to be left of us, from no overburn at all to all of it, and whether their command centre can go. Whatever they hit on the way comes off that. */
+export function forecast(state: GameState, target: Colony): { readonly least: number; readonly most: number; readonly breaks: 'easily' | 'overburning' | 'no' } {
+  const engines = enginesOf(state.rocks[0]).length, calm = likely(state, target, topSpeed(state, engines, false)), hard = likely(state, target, topSpeed(state, engines, true));
+  return { least: calm.ours, most: hard.ours, breaks: calm.breaks ? 'easily' : hard.breaks ? 'overburning' : 'no' };
+}
+
+/** The player's own way into a run. An ending that calls for one can go straight to `beginRun`, which asks for nothing. */
+export function askRun(state: GameState, target: number, events: GameEvent[]): void {
+  if (runLacks(state, target) !== null || colonyAt(state, target)?.owner === 'us') return;
+  state.rocks[0].stores.ember -= burnsADay(state);
+  beginRun(state, target, events);
+}
+export function beginRun(state: GameState, target: number, events: GameEvent[]): void {
   const colony = colonyAt(state, target), engines = enginesOf(state.rocks[0]).length;
-  if (state.burn.run !== null || colony === undefined || colony.owner === 'us' || engines === 0) return false;
+  if (state.burn.run !== null || colony === undefined || colony.owner === 'us') return;
   state.burn.run = {
     target, far: WAY.long, speed: topSpeed(state, engines, false) * 0.4, x: 0, aim: 0, overburn: false, says: 'holds', doubt: 0, lost: null, phase: 'flying', age: 0, since: 0, threats: [], kept: null,
   };
   provoke(state, colony.owner, events);
   events.push({ type: 'ramBegan' });
-  return true;
 }
 
 export function applyRun(state: GameState, run: Run, command: RamCommand, events: GameEvent[]): void {
   if (run.phase === 'crash') {
     if (command.type === 'hurry') run.since = Math.max(run.since, CRASH_TICKS);
-    if (command.type === 'home' && run.since >= CRASH_TICKS) endRun(state, events);
+    if (command.type === 'home' && run.since >= CRASH_TICKS) endRun(state, run, events);
     return;
   }
   if (run.phase !== 'flying') return;
@@ -171,7 +193,8 @@ export function applyRun(state: GameState, run: Run, command: RamCommand, events
   if (command.type === 'veer' && canVeer(run)) { run.phase = 'veered'; run.since = 0; run.overburn = false; run.threats = []; events.push({ type: 'veered' }); }
 }
 
-function endRun(state: GameState, events: GameEvent[]): void {
+function endRun(state: GameState, run: Run, events: GameEvent[]): void {
+  if (run.kept !== null) lieBeside(state, run.target);
   state.burn.run = null;
   state.burn.heat = {};
   events.push({ type: 'ramOver' });
@@ -343,7 +366,7 @@ export function stepRun(state: GameState, run: Run, events: GameEvent[]): void {
   const target = colonyAt(state, run.target);
   run.age += 1;
   run.since += 1;
-  if (target === undefined || (run.phase === 'veered' && run.since >= VEER_TICKS)) { endRun(state, events); return; }
+  if (target === undefined || (run.phase === 'veered' && run.since >= VEER_TICKS)) { endRun(state, run, events); return; }
   if (run.phase === 'crash') return;
   run.x += Math.max(-WAY.slide, Math.min(WAY.slide, (run.aim - run.x) * 3.2)) * PER_TICK;
   if (run.phase === 'veered') return;
@@ -355,5 +378,3 @@ export function stepRun(state: GameState, run: Run, events: GameEvent[]): void {
   look(state, run);
   if (run.far <= 0) meet(state, run, target, events);
 }
-/** What a run needs, in words for the player. Null when it can begin. */
-export const runLacks = (state: GameState): string | null => (enginesOf(state.rocks[0]).length === 0 ? `Needs a working ${BUILDINGS.engine.name.toLowerCase()}` : null);

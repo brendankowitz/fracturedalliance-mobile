@@ -4,6 +4,7 @@ import { beltRock } from '@game/belt';
 import { fits } from '@game/colony';
 import { BUILD_TICKS, type Kind } from '@game/content';
 import { newGame } from '@game/newGame';
+import { lieBeside } from '@game/move';
 import { WAY, canVeer, secondsLeft, type Run } from '@game/ram';
 import { newRival } from '@game/rival';
 import { newBuilding, type GameState, type Rival } from '@game/state';
@@ -26,6 +27,9 @@ export function ready(seed: number, { who = 'grund', strength, engines }: { read
   for (const cell of ENGINE_CELLS.slice(0, engines)) { anvil.buildings.push({ ...newBuilding(state.nextId, 'engine', cell, BUILD_TICKS), on: true }); state.nextId += 1; }
   STANDING.forEach((kind, n) => { put(kind, n, kind === 'turret' || kind === 'shield'); });
   anvil.people = 16;
+  // Beside them, with something to burn.
+  anvil.stores.ember = 9;
+  lieBeside(state, theirs.rock);
   return state;
 }
 

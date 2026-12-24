@@ -1,6 +1,7 @@
 /** The hauler, what it pays, what it brings, and the one loan. It only ever lands on Anvil. */
 import { fillTank, roomIn, supply } from './colony';
 import { DAY, HAULER, LOAN, ORE, ORES, PRICE_RETURN, RESERVE_DAYS, SALE_DROP, TANK, type Ore } from './content';
+import { flightLeft } from './move';
 import { createRng } from './rng';
 import { colonyAt, type Colony, type GameState } from './state';
 import type { Command, GameEvent, System } from './systems';
@@ -23,11 +24,19 @@ export interface HaulerClock {
   /** Ticks since the last one left. Only means something once one has. */
   readonly sinceLeft: number;
 }
+/** The number of the visit that is due now, whether the hauler has come or not. */
+export function haulerVisit(state: GameState): number | null {
+  const every = state.rules.haulerEvery * DAY, t = state.tick - (HAULER.first - 1) * DAY;
+  return t >= 0 && t % every < state.rules.haulerStays * DAY ? Math.floor(t / every) : null;
+}
 export function hauler(state: GameState): HaulerClock {
-  const every = state.rules.haulerEvery * DAY, stays = state.rules.haulerStays * DAY, t = state.tick - (HAULER.first - 1) * DAY;
-  if (t < 0) return { docked: false, ticks: -t, sinceLeft: Infinity };
-  const k = t % every;
-  return k < stays ? { docked: true, ticks: k, sinceLeft: Infinity } : { docked: false, ticks: every - k, sinceLeft: k - stays };
+  const every = state.rules.haulerEvery * DAY, stays = state.rules.haulerStays * DAY, t = state.tick - (HAULER.first - 1) * DAY, k = t < 0 ? t : t % every, visit = haulerVisit(state);
+  const { flight, skipped } = state.burn;
+  if (visit !== null && flight === null && skipped !== visit) return { docked: true, ticks: k, sinceLeft: Infinity };
+  // It cannot land on a rock that is under way, and tries again at its next time.
+  let next = t < 0 ? -t : every - k;
+  for (const left = flightLeft(state); next < left;) next += every;
+  return { docked: false, ticks: next, sinceLeft: k < stays || (skipped !== null && skipped === Math.floor(t / every)) ? Infinity : k - stays };
 }
 /** Whether crates can be loaded from this rock now. */
 export const canLoad = (state: GameState, colony: Colony): boolean => colony === state.rocks[0] && hauler(state).docked;

@@ -25,13 +25,14 @@ export function worth(colony: Colony, kind: Kind, cell: number): number {
 export interface Played { readonly state: GameState; readonly day: number; readonly hits: number }
 
 /** Plays to the end, or to a tick. `pause` is how many days the player takes to notice that something can be built. */
-export function play(state: GameState, list: readonly Kind[], pause = 0.5, alert = true, until = Infinity): Played {
+export function play(state: GameState, list: readonly Kind[], pause = 0.5, alert = true, until = Infinity, { keepEmber = 0, also = (): void => undefined }: { readonly keepEmber?: number; readonly also?: (state: GameState) => void } = {}): Played {
   const queue = [...list], [anvil] = state.rocks, { rock } = anvil;
   let hits = 0, ready = 0;
   while (state.result === null && state.tick < until) {
     for (const event of step(state)) if (event.type === 'hit') hits += 1;
     if (state.tick % 15 !== 0) continue;
-    if (hauler(state).docked) for (const ore of ORES) apply(state, { type: 'load', rock, ore, crates: 5 });
+    also(state);
+    if (hauler(state).docked) for (const ore of ORES) apply(state, { type: 'load', rock, ore, crates: Math.max(0, Math.min(5, anvil.stores[ore] - (ore === 'ember' ? keepEmber : 0))) });
     if (anvil.buildings.some((b) => b.hurt) && state.credits < REPAIR) apply(state, { type: 'loan' });
     for (const b of anvil.buildings) if (b.hurt) apply(state, { type: 'repair', rock, cell: b.cell });
     const raiding = underAttack(anvil);
