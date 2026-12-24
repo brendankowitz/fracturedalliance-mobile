@@ -72,11 +72,12 @@ export function enliven(face: HTMLElement, who: FigureId, habit: boolean): () =>
       move.onfinish = () => { running.delete(move); };
     }
   };
-  /** Does it after a while, again and again. It is let pass while they are busy with their trait, or meant to be still. */
+  /** Does it after a while, again and again. It waits until they are done with their trait, and is let pass while they are meant to be still. */
   const every = (name: string, first: number, wait: () => number, act: () => void): void => {
     timers.set(name, window.setTimeout(() => {
-      if (performance.now() >= busy && face.closest('.calm') === null) act();
-      every(name, wait(), wait, act);
+      const left = busy - performance.now();
+      if (left <= 0 && face.closest('.calm') === null) act();
+      every(name, left > 0 ? left + between(100, 900) : wait(), wait, act);
     }, first));
   };
   const blink = (at = 0): Move[] => [show('half', at, takes), show('shut', at + takes * 0.25, takes * 0.45)];

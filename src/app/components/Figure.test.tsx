@@ -12,6 +12,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   moves = [];
   cancelled = 0;
+  let dice = 7;
+  vi.spyOn(Math, 'random').mockImplementation(() => { dice = (dice * 16_807) % 2_147_483_647; return dice / 2_147_483_647; });
   vi.spyOn(Element.prototype, 'animate').mockImplementation(function animate(this: Element, frames, options) {
     const { delay = 0, duration = 0 } = options as KeyframeAnimationOptions;
     for (const frame of frames as Keyframe[]) expect(Object.keys(frame).filter((key) => !['opacity', 'transform', 'offset', 'easing'].includes(key))).toEqual([]);
