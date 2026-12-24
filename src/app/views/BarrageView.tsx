@@ -22,10 +22,7 @@ function airborne(state: GameState): { readonly salvo: Salvo; readonly climbing:
 const targetsOf = (state: GameState): Colony[] => state.rocks.filter(({ owner }) => owner !== 'us');
 const inUse = (session: Session): Warhead[] => WARHEADS.filter((kind) => !session.looks.barrage.kept.includes(kind));
 
-function result({ size, down, flattened, damaged }: Salvo): string {
-  const shot = down === 0 ? 'Every one got through.' : `${down} of ${size} shot down.`;
-  return `${flattened === 0 ? 'Nothing flattened' : `${buildings(flattened)} flattened`}${damaged > 0 ? `, ${damaged} hit` : ''}. ${shot}`;
-}
+const result = ({ size, down, damaged }: Salvo): string => `${damaged > 0 ? `${damaged} more hit. ` : ''}${down === 0 ? 'All got through.' : `${down} of ${size} shot down.`}`;
 
 function Load({ session, aim }: { readonly session: Session; readonly aim: () => void }): ReactElement {
   const { state } = session, { asked, ask, forget } = useSure<'load'>(), [order, setOrder] = useState<readonly Warhead[]>([]);
@@ -85,7 +82,7 @@ function Aim({ session, target, back }: { readonly session: Session; readonly ta
         <button type="button" className={`go ${shots.length > 0 ? 'hot' : ''}`} data-testid="launch" disabled={why !== null || shots.length === 0} onClick={() => {
           ask('launch', () => { if (from !== null && to !== null) { session.send({ type: 'barrage', rock: target.rock, from, to, use }); session.looks.barrage = { ...session.looks.barrage, ...NO_LINE }; } });
         }}>
-          {asked === null ? `Launch ${missiles(many)}` : 'Sure? They do not come back.'}
+          {asked === null ? `Launch ${missiles(many)}` : `Sure? Launch ${many}`}
           <small>{why ?? (shots.length === 0 ? 'Draw a line first' : `Flattens up to ${flat.length}${hurt.length > 0 ? `, hits ${hurt.length} more` : ''}`)}</small>
         </button>
       </div>
@@ -97,23 +94,22 @@ function BarragePanel({ session }: { readonly session: Session }): ReactElement 
   const { state } = session, [aiming, setAiming] = useState(loadedNow(state) > 0), [chosen, choose] = useState<number | null>(null), [shown, setShown] = useState<number | null>(null);
   const targets = targetsOf(state), target = targets.find(({ rock }) => rock === chosen) ?? targets.find(({ rock }) => rock === state.barrage.annex) ?? targets[0], air = airborne(state);
   // From the silos to the target, with the missiles. The answer stays up until it has been read.
-  const { last } = state.barrage, landed = air === null && last !== null && shown === last.id ? last : null, aloft = air?.salvo.id;
+  const { last } = state.barrage, landed = air === null && last !== null && shown === last.id && session.looks.barrage.from === null ? last : null, aloft = air?.salvo.id;
   if (aloft !== undefined && aloft !== shown) setShown(aloft);
   const rock = air !== null ? (air.climbing ? 0 : air.salvo.rock) : landed !== null ? landed.rock : aiming ? target?.rock ?? 0 : 0;
   useEffect(() => { session.visit(rock); }, [session, rock]);
   useEffect(() => () => { session.looks.barrage = { ...session.looks.barrage, ...NO_LINE }; session.visit(0); }, [session]);
   const name = state.belt.map.find(({ id }) => id === target?.rock)?.name ?? '';
-  const left = air === null ? 0 : air.salvo.left - (target?.missiles.length ?? 0);
   return (
     <div className="slot strike">
       {air !== null ? (
         <div className="led flight-note">
           <h2>{air.climbing ? 'Away they go' : air.due > 0 ? `${missiles(air.salvo.size)} on the way` : 'Coming down'}</h2>
-          <p>{air.due > 0 ? `Landing in ${Math.max(1, Math.ceil(air.due / 30))} seconds.` : `${air.salvo.flattened} flattened so far${left > 0 ? '' : ''}.`}</p>
+          <p>{air.due > 0 ? `Landing in ${Math.max(1, Math.ceil(air.due / 30))} seconds.` : `${air.salvo.flattened} flattened so far.`}</p>
         </div>
       ) : landed !== null ? (
         <>
-          <div className="led flight-note"><h2 className={landed.flattened > 0 ? 'green' : 'amber'}>{landed.flattened === 0 ? 'Not a dent' : `${buildings(landed.flattened)} flattened`}</h2><p>{result(landed).split('. ').at(-1)}{landed.damaged > 0 ? ` ${landed.damaged} hits, and some are smoking.` : ''}</p></div>
+          <div className="led flight-note"><h2 className={landed.flattened > 0 ? 'green' : 'amber'}>{landed.flattened === 0 ? 'Not a dent' : `${buildings(landed.flattened)} flattened`}</h2><p>{result(landed)}</p></div>
           <div className="actions"><button type="button" className="go dim" onClick={() => { session.open('rock'); }}>Home</button><button type="button" className="go" onClick={() => { setShown(null); setAiming(false); }}>Load again</button></div>
         </>
       ) : aiming && target !== undefined ? (
@@ -132,6 +128,7 @@ export const barrageView: View<'barrage'> = {
     const { state, colony, looks: { barrage: { from, to } } } = session;
     if (airborne(state) !== null) return 'Hold on to something.';
     if (colony.owner === 'us') return loadedNow(state) >= siloRoom(state) ? 'The silos are full. Time to aim.' : 'Tap a warhead to load it.';
+    if (loadedNow(state) === 0) return 'The silos are empty now.';
     if (from === null || to === null) return 'Drag across their rock to draw the strike.';
     return distance(from, to) < 110 ? 'A short line. It hits hard.' : 'A long line. It hits wide.';
   },

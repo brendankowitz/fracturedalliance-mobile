@@ -73,7 +73,7 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
   }, [game]);
   const { views, buildings } = contractOf(state), armed = buildings.includes('turret'), danger = underAttack(colony), holding = session.looks.board;
   const loading = session.view === 'trade' && canLoad(state, colony) && stored(colony) > 0 && !danger;
-  const tell = session.note !== '' ? session.note : holding.kind !== null && holding.cell === null ? 'Tap a lit spot.' : session.speed === 0 ? 'Paused. You can still build and trade.' : loading ? 'Hold Load to keep the crates coming.' : view.tell?.(session) ?? advice(state, colony);
+  const tell = session.note !== '' ? session.note : holding.kind !== null && holding.cell === null ? 'Tap a lit spot.' : view.tell?.(session) ?? (session.speed === 0 ? 'Paused. You can still build and trade.' : loading ? 'Hold Load to keep the crates coming.' : advice(state, colony));
   // With only the rock and the trade sheet, everything fits one row. After that the clock gets a row of its own.
   const crowded = views.length > 2;
   const buttons = views.map((id) => {

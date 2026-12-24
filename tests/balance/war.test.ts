@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Warhead } from '@game/barrage';
 import { DAY, type Kind } from '@game/content';
 import { newGame } from '@game/newGame';
+import { readRun } from '@progress/check';
 import { admiral, gunner, type Order } from './captain';
 import { play } from './player';
 
@@ -42,3 +43,14 @@ describe('5b, Answering fire', () => {
     expect(lucky.length).toBeLessThanOrEqual(1);
   });
 });
+
+it('can be saved and read back at any moment of the war', () => {
+  const saved = (contract: '5a' | '5b', list: readonly Kind[], also: ReturnType<typeof admiral>): void => {
+    play(newGame(contract, 7), list, 0.5, true, 70 * DAY, (state) => {
+      also(state);
+      if (state.tick % 30 === 0 && state.result === null) { const text = JSON.stringify(state); expect(JSON.stringify(readRun(JSON.parse(text)))).toBe(text); }
+    });
+  };
+  saved('5a', HOME, admiral([RACKED, GUNS]));
+  saved('5b', SILOS, gunner(['scatter'], ['blast'], { waits: 12 }));
+}, 60_000);

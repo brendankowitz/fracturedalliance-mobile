@@ -67,7 +67,7 @@ export class Missiles {
         const age = state.tick + part - journey.left - n * LAUNCH.apart, silo = silos[n % silos.length];
         if (age < 0 || age > LAUNCH.climb || silo === undefined) return;
         const base = inPicture(ground(silo.cell), 30), lean = n % 2 === 0 ? 1 : -1;
-        const path = (p: number): Point => ({ x: base.x + lean * 190 * p ** 3.2, y: base.y - 30 * p - 480 * p ** 2.1 }), p = age / LAUNCH.climb;
+        const path = (p: number): Point => ({ x: base.x + lean * 330 * p ** 2.7, y: base.y - 30 * p - 480 * p ** 2.1 }), p = age / LAUNCH.climb;
         if (p < 0.28) { this.#effects.puff(base.x + (Math.random() - 0.5) * 16, base.y + 16, 26, 1.1, 8); lights.spot(base.x, base.y + 10, 90 * (1 - p * 3), 0xffa040, 0.8); }
         this.#fly(`l${journey.id}-${n}`, warhead, path(p), path(p + 0.01), 0.8, 0.9, dt, lights);
       });
@@ -107,11 +107,10 @@ export class Missiles {
     const due = [
       ...state.belt.journeys.flatMap((journey) => (journey.kind === 'missiles' && journey.to === colony.rock ? journey.load.shots.map(({ warhead, cell }) => ({ warhead, cell, near: Math.max(0, Math.min(1, 1 - (journey.due - state.tick) / 600)) })) : [])),
       ...colony.missiles.map(({ warhead, target }) => ({ warhead, cell: target, near: 1 })),
-    ];
+    ].filter((mark, n, all) => all.findIndex(({ cell }) => cell === mark.cell) === n);
     for (let n = this.#rings.length; n < due.length; n += 1) {
       const ring = new Sprite(this.#art.ring);
       ring.anchor.set(0.5);
-      ring.blendMode = 'add';
       this.marks.addChild(ring);
       this.#rings.push(ring);
     }

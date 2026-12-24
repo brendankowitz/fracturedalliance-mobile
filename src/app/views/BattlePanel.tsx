@@ -1,5 +1,5 @@
 /** What we can call to our ships in a battle: focus is a tap on the sky, the alert is on the clock's row, and these are the other two. */
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { CONTEMPT } from '@game/contempt';
 import { isEnemy, type Colony, type Ship } from '@game/state';
 import { useSure } from '../components/useSure';
@@ -10,7 +10,9 @@ const strength = (ships: readonly Ship[]): number => ships.reduce((sum, ship) =>
 
 /** One side's hull, all its ships together, in blocks that go out one by one. */
 function Side({ name, ships, most, blocks, tint }: { readonly name: string; readonly ships: readonly Ship[]; readonly most: number; readonly blocks: number; readonly tint: string }): ReactElement {
-  const lit = Math.ceil((strength(ships) / Math.max(1, most)) * blocks);
+  // Whoever is lost leaves a gap: it is measured against the most there has been.
+  const [peak, setPeak] = useState(most), lit = Math.min(blocks, Math.ceil((strength(ships) / Math.max(1, peak)) * blocks));
+  if (most > peak) setPeak(most);
   return <div className={`side ${tint}`}><b>{name}</b><i role="img" aria-label={`${lit} of ${blocks}`}>{Array.from({ length: blocks }, (_, n) => <span key={n} className={n < lit ? 'lit' : ''} />)}</i></div>;
 }
 

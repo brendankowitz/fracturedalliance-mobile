@@ -4,7 +4,7 @@ import { FLAT, type Point } from '@game/board';
 import { BROADSIDE, markOf } from '@game/contempt';
 import { cruise, fitted, lookOf, WAR } from '@game/hulls';
 import { ALTITUDE } from '@game/raid';
-import { isEnemy, type Colony, type GameState, type Ship } from '@game/state';
+import type { Colony, GameState, Ship } from '@game/state';
 import type { Art } from './art';
 import type { Effects } from './Effects';
 import type { Lights } from './Lights';
@@ -82,7 +82,7 @@ export class Ships {
 
   #pose(state: GameState, colony: Colony, ship: Ship, shown: Shown, part: number, dt: number, below: Lights, above: Lights): void {
     const { turned, trail } = shown, step = (ship.speed / 30) * part, heading = ship.heading + ship.spin * part, look = lookOf(ship), { size } = WAR[look];
-    const x = ship.x + Math.cos(heading) * step, ground = (ship.y + Math.sin(heading) * step) * FLAT, y = ground - ALTITUDE, enemy = isEnemy(colony, ship);
+    const x = ship.x + Math.cos(heading) * step, ground = (ship.y + Math.sin(heading) * step) * FLAT, y = ground - ALTITUDE, enemy = ship.side !== 'us';
     turned.pose(x, y, heading);
     shown.vx = Math.cos(heading) * ship.speed;
     shown.vy = Math.sin(heading) * ship.speed * FLAT;

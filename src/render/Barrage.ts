@@ -46,9 +46,9 @@ export class Barrage implements Scene<BarrageLook> {
       }
       this.#line.stroke({ color: 0xffd0a0, width: 3, cap: 'round' });
       const { flat, hurt } = foresee(state, colony, shots);
-      // A cross on whatever goes, and a chip off whatever is only damaged.
+      // A cross on whatever goes, and an exclamation mark on whatever is only damaged.
       for (const cell of flat) { const p = inPicture(ground(cell), 34); this.#line.circle(p.x, p.y, 11).fill({ color: 0x3a0a06, alpha: 0.9 }).stroke({ color: 0xff6a50, width: 2 }).moveTo(p.x - 5, p.y - 5).lineTo(p.x + 5, p.y + 5).moveTo(p.x + 5, p.y - 5).lineTo(p.x - 5, p.y + 5).stroke({ color: 0xffffff, width: 2.6, cap: 'round' }); }
-      for (const cell of hurt) { const p = inPicture(ground(cell), 34); this.#line.circle(p.x, p.y, 8).fill({ color: 0x2a1c08, alpha: 0.9 }).stroke({ color: 0xffb347, width: 2 }).moveTo(p.x + 1, p.y - 5).lineTo(p.x - 2, p.y).lineTo(p.x + 2, p.y + 1).lineTo(p.x - 1, p.y + 5).stroke({ color: 0xffe0a8, width: 2, cap: 'round' }); }
+      for (const cell of hurt) { const p = inPicture(ground(cell), 34); this.#line.circle(p.x, p.y, 8).fill({ color: 0x2a1c08, alpha: 0.9 }).stroke({ color: 0xffb347, width: 2 }).moveTo(p.x, p.y - 4).lineTo(p.x, p.y + 1).moveTo(p.x, p.y + 4).lineTo(p.x, p.y + 4.5).stroke({ color: 0xffe0a8, width: 2.4, cap: 'round' }); }
     }
     this.#mark(shots);
   }
@@ -59,7 +59,6 @@ export class Barrage implements Scene<BarrageLook> {
     for (let n = this.#rings.length; n < shots.length; n += 1) {
       const ring = new Sprite(this.#art.ring);
       ring.anchor.set(0.5);
-      ring.blendMode = 'add';
       this.#board.over.addChildAt(ring, 0);
       this.#rings.push(ring);
     }

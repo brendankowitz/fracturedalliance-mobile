@@ -108,7 +108,7 @@ export class Board implements Scene<Look> {
     const scale = Math.min(width / WIDE, Math.max(0.6 - 0.08 * ease, free / (overhead + BELOW)));
     this.#world.scale.set(scale);
     this.#world.x = width / 2;
-    this.#middle = top + Math.max(free / 2, overhead * scale);
+    this.#middle = top + Math.min(Math.max(free / 2, overhead * scale), free - BELOW * scale * (1 - 0.3 * ease));
     this.#world.y = this.#middle;
     const cover = Math.max(width / WIDE, height / 844);
     this.#sky.width = WIDE * cover;
@@ -373,7 +373,7 @@ export class Board implements Scene<Look> {
     const ship = targetsOver(colony).find(({ id }) => id === colony.focus), building = colony.buildings.find(({ id }) => id === colony.focus);
     const at = ship !== undefined ? inPicture(ship, ship.high) : building !== undefined ? this.#top(building.cell) : null;
     if (at === null) return;
-    const turn = this.#still ? 0 : this.#time * 1.5, size = 36;
+    const turn = this.#still ? 0 : this.#time * 1.5, size = colony.ships.find(({ id }) => id === colony.focus)?.hull === 'contempt' ? 74 : 36;
     for (let n = 0; n < 4; n += 1) {
       const a = turn + n * (Math.PI / 2);
       this.#above.beam({ x: at.x + Math.cos(a) * size, y: at.y + Math.sin(a) * size }, { x: at.x + Math.cos(a + 0.8) * size, y: at.y + Math.sin(a + 0.8) * size }, 7, 0xffc060, 1);

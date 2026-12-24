@@ -12,11 +12,11 @@ import { days } from '../tells/words';
 
 /** What each part looks like on the drawing board. */
 const PICTURE: Readonly<Record<Part, string>> = { gun: 'icon-turret', rack: 'icon-scatter', shield: 'icon-shield', overdrive: 'icon-reactor', ram: 'icon-mine' };
-/** Where the mounts are on each hull's picture, as shares of it, and how wide that picture is for its height. */
+/** Where the mounts are on each hull's picture, as shares of it, the left one of each pair first, and how wide that picture is for its height. */
 const MOUNTS: Readonly<Record<CraftHull, { readonly wide: number; readonly at: readonly (readonly [number, number])[] }>> = {
-  scout: { wide: 280 / 280, at: [[0.5, 0.52]] },
-  fighter: { wide: 360 / 400, at: [[0.29, 0.6], [0.71, 0.6]] },
-  bastion: { wide: 440 / 680, at: [[0.5, 0.3], [0.22, 0.52], [0.78, 0.52], [0.5, 0.56]] },
+  scout: { wide: 280 / 280, at: [[0.38, 0.5]] },
+  fighter: { wide: 360 / 400, at: [[0.2, 0.62], [0.8, 0.62]] },
+  bastion: { wide: 440 / 680, at: [[0.4, 0.25], [0.6, 0.25], [0.2, 0.74], [0.8, 0.74]] },
 };
 /** A finger that moves less than this wanted to tap. */
 const SLIP = 8;
@@ -29,7 +29,7 @@ function Worth({ state, hull, parts }: { readonly state: GameState; readonly hul
   const stats = WAR[hull];
   return (
     <div className="worth">
-      <Pips name="Hull" n={share(hullOf(state, { hull, side: 'us' }) + fitted(parts, 'shield') * SHIELD_PART.takes * 2, 110)} />
+      <Pips name="Hull" n={share(hullOf(state, { hull, side: 'us' }) + fitted(parts, 'shield') * SHIELD_PART.takes * 2, 90)} />
       <Pips name="Guns" n={share((stats.damage / stats.every) * (1 + GUN_ADDS * fitted(parts, 'gun')) + fitted(parts, 'rack') * 0.08 + fitted(parts, 'ram') * 0.06, 0.42)} />
       <Pips name="Speed" n={share(stats.speed * (fitted(parts, 'overdrive') > 0 ? OVERDRIVE.speed : 1), 150)} />
     </div>
@@ -55,17 +55,21 @@ function Berth({ state, craft, on, pick }: { readonly state: GameState; readonly
 
 /** The hull itself, as large as there is room for. A part shows where it is bolted on, and what it does shows too. */
 function Hull({ plan, take, over }: { readonly plan: Plan; readonly take: (mount: number) => void; readonly over: boolean }): ReactElement {
-  const { hull, parts } = plan, { wide, at } = MOUNTS[hull];
+  const { hull, parts } = plan, { wide, at } = MOUNTS[hull], boosted = fitted(parts, 'overdrive') > 0;
   return (
-    <div className={`hull ${hull} ${over ? 'over' : ''}`} style={{ '--wide': wide } as CSSProperties}>
-      {fitted(parts, 'overdrive') > 0 && <span className="boost" />}
-      <img src={urlOf(hull)} alt={CRAFTS[hull].name} draggable={false} />
-      {fitted(parts, 'shield') > 0 && <span className="bubble" />}
+    <div className={`plan ${over ? 'over' : ''}`} style={{ '--wide': wide } as CSSProperties}>
+      <div className="hull">
+        {boosted && <span className="boost" />}
+        <img src={urlOf(hull)} alt={CRAFTS[hull].name} draggable={false} />
+        {fitted(parts, 'shield') > 0 && <span className="bubble" />}
+      </div>
       {at.map(([x, y], n) => {
-        const part = parts[n], style = { left: `${x * 100}%`, top: `${y * 100}%` };
-        return part === undefined
-          ? <span key={n} className="mount" style={style} aria-hidden="true">+</span>
-          : <button type="button" key={n} className="mount full" style={style} aria-label={`Take off ${PARTS[part].name}`} onClick={() => { take(n); }}><img src={urlOf(PICTURE[part])} alt="" draggable={false} /></button>;
+        const part = parts[n], style = { '--in': Math.abs(x - 0.5) * wide, top: `${y * 100}%` } as CSSProperties;
+        return (
+          <div key={n} className={`mount ${x < 0.5 ? 'left' : 'right'} ${part === undefined ? '' : 'full'}`} style={style}>
+            {part === undefined ? <span aria-hidden="true">+</span> : <button type="button" aria-label={`Take off ${PARTS[part].name}`} onClick={() => { take(n); }}><img src={urlOf(PICTURE[part])} alt="" draggable={false} /></button>}
+          </div>
+        );
       })}
     </div>
   );

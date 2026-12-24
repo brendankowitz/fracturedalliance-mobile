@@ -80,13 +80,13 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   },
 
   '5a': {
-    name: 'Dry dock', grant: 700, goal: { kind: 'destroyShip', ship: 'Contempt of Court' }, deadline: 150, plate: 5, next: ['6'], ready: false,
+    name: 'Dry dock', grant: 700, goal: { kind: 'destroyShip', ship: 'Contempt of Court' }, deadline: 150, plate: 5, next: ['6'], ready: true,
     views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: ARMED, raids: [],
     belt: { rocks: 8, rivals: [{ who: 'kryll', strength: 3 }] },
   },
 
   '5b': {
-    name: 'Answering fire', grant: 700, goal: { kind: 'barrage', buildings: 6 }, deadline: 150, plate: 5, next: ['6'], ready: false,
+    name: 'Answering fire', grant: 700, goal: { kind: 'barrage', buildings: 6 }, deadline: 150, plate: 5, next: ['6'], ready: true,
     views: ['scan', 'rock', 'trade', 'comms'], buildings: [...ARMED, 'silo'], raids: [],
     belt: { rocks: 8, rivals: [{ who: 'kryll', strength: 3 }] },
   },
