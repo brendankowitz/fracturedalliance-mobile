@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { DAY, HAULER } from '../../src/game/content';
 import type { ContractId } from '../../src/game/contracts';
-import { deal, newProfile, type Profile } from '../../src/progress/profile';
+import { blueprintsFor, deal, newProfile, type Profile } from '../../src/progress/profile';
+import { canLoad } from '../../src/game/trade';
 import { TRUCE } from '../../src/game/relations';
 import type { GameState } from '../../src/game/state';
 import { step } from '../../src/game/step';
@@ -197,6 +198,47 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await expect(page.getByRole('dialog', { name: /Marlow/ })).toBeVisible();
       await page.getByTestId('answer').first().tap();
       await expect(page.getByRole('dialog')).toContainText('320 crates');
+    });
+
+    test('Old friends: the Elder is picked as the friend, and trusts us in Comms', async ({ page }) => {
+      const before: Profile = { ...newProfile(3), contract: '3b', path: ['1', '2'], picks: 1, flown: true, heard: [...heardAll('3b')] };
+      const seed = Array.from({ length: 200 }, (_, n) => n + 1).find((n) => blueprintsFor({ ...before, seed: n }).includes('friends')) ?? 0;
+      await start(page, { ...before, seed });
+      await page.getByRole('button', { name: /Old friends/ }).tap();
+      await page.getByRole('button', { name: 'The Elder', exact: true }).tap();
+      await expectWhole(page);
+      await page.getByTestId('keep').tap();
+      await page.getByRole('button', { name: 'Comms', exact: true }).tap();
+      await expect(page.locator('.rivals').getByRole('img', { name: /^Trust/ })).toHaveCount(3);
+      await expect(page.locator('.rivals').getByRole('img', { name: /^Trust/ }).last()).toHaveAccessibleName('Trust 3 of 5');
+      await expectReach(page);
+      await again(page);
+      const kept = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}') as Profile, KEY);
+      expect([kept.friend, kept.picks, kept.run?.relations.trust.grund]).toEqual(['grund', 0, 3]);
+    });
+
+    test('the smuggler sells to Odo between haulers, and Odo\'s order still waits for its own crates', async ({ page }) => {
+      const profile: Profile = { ...newProfile(3), captain: 'smuggler', contract: '4', path: ['1', '2', '3a'], flown: true, heard: ['captain-marlow', 'captain-vex', ...heardAll('4')] }, run = deal(profile);
+      while (run.tick < 34 * DAY || canLoad(run, run.rocks[0])) { step(run); for (const b of run.rocks[0].buildings) b.hurt = false; }
+      run.relations.calls = [];
+      run.finds.open = null;
+      run.rocks[0].stores.ember = 9;
+      const order = run.orders.open.find(({ who }) => who === 'hollum'), sent = order?.sent ?? -1, shipped = run.shipped;
+      expect(sent).toBeGreaterThanOrEqual(0);
+      await start(page, { ...profile, run });
+      await page.getByRole('button', { name: 'Trade', exact: true }).tap();
+      await expect(page.getByText('Odo is buying')).toBeVisible();
+      await page.getByRole('button', { name: 'Load Ember', exact: true }).tap();
+      await expect(page.getByTestId('stock-ember')).not.toHaveText('9');
+      await page.getByTestId('load-all').tap();
+      await expect(page.getByTestId('stock-ember')).toHaveText('0');
+      await again(page);
+      const kept = await page.evaluate((key) => (JSON.parse(localStorage.getItem(key) ?? '{}') as Profile).run, KEY);
+      expect(kept?.orders.open.find(({ id }) => id === order?.id)?.sent).toBe(sent);
+      expect(kept?.shipped).toBeGreaterThanOrEqual(shipped + 9);
+      await page.getByRole('button', { name: 'Comms', exact: true }).tap();
+      await expect(page.getByRole('button', { name: /^Load Ember for Odo/ })).toContainText('No ember in store');
+      await expectReach(page);
     });
 
     test('contract 4 after 3b: a second rock and a freighter are there when head office says so', async ({ page }) => {
