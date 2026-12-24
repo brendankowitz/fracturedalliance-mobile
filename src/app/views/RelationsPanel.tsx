@@ -17,10 +17,20 @@ import { days } from '../tells/words';
 import { PEOPLE } from '../../story/people';
 import { LoadOrder, OrderBar, OrdersPanel } from './OrdersPanel';
 
+/** Letters that fit under a name in the list of three, on any phone. */
+const ROOM = 60;
 const personOf = (who: Rival): { readonly name: string; readonly from: string } => SPEAKERS[PEOPLE[who].speaker];
 
 function Face({ state, who, close = false }: { readonly state: GameState; readonly who: Rival; readonly close?: boolean }): ReactElement {
   return <Portrait who={who} close={close} odd={state.relations.breaking[who] !== null} sour={state.relations.trust[who] === 0} />;
+}
+
+/** As many whole sentences as there is room for beside two others. All of it is there once they are opened. */
+function brief(said: string): string {
+  const [first = '', ...rest] = said.match(/[^.?!]+[.?!]+/g) ?? [said];
+  let all = first;
+  for (const next of rest) { if ((all + next).length > ROOM) break; all += next; }
+  return all;
 }
 
 /** The one thing about them that matters most now. */
@@ -31,7 +41,7 @@ function matter(state: GameState, who: Rival): string {
   if (call !== undefined) return 'Calling you now.';
   if (order !== undefined) return `${order.crates} ${ORE[order.ore].name.toLowerCase()} for ${order.pay} cr`;
   if (left !== null) return `Truce holds for ${days(left)}.`;
-  return quote(state, who);
+  return brief(quote(state, who));
 }
 
 function Card({ session, who, open }: { readonly session: Session; readonly who: Rival; readonly open: () => void }): ReactElement {
@@ -109,7 +119,7 @@ function promise(state: GameState, who: Rival, task: Task): string {
 /** What sending an agent there comes to, or where ours is. */
 function errand(state: GameState, who: Rival): string {
   const away = agentOut(state);
-  return away !== undefined ? `Our agent arrives in ${days(away.due - state.tick)}.` : `Our agent needs ${agentDays(state, who)} days to get there. If they are caught, it costs ${CAUGHT_TRUST} trust.`;
+  return away !== undefined ? `Our agent arrives in ${days(away.due - state.tick)}.` : `${agentDays(state, who)} days to get there. If our agent is caught, it costs ${CAUGHT_TRUST} trust.`;
 }
 
 function Agent({ session, who, back }: { readonly session: Session; readonly who: Rival; readonly back: () => void }): ReactElement {

@@ -1,18 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
-import { BUILD_TICKS, type Kind } from '../../src/game/content';
-import { CONTRACTS, type ContractId } from '../../src/game/contracts';
+import { BUILD_TICKS, DAY, HAULER, type Kind } from '../../src/game/content';
+import type { ContractId } from '../../src/game/contracts';
 import { launch } from '../../src/game/raid';
 import { apply, step } from '../../src/game/step';
 import { newBuilding, type GameState } from '../../src/game/state';
-import { deal, newProfile } from '../../src/progress/profile';
+import { deal, newProfile, type Profile } from '../../src/progress/profile';
 import { CONTRACT_STORY } from '../../src/story/contracts';
+import { again, expectReach, expectWhole, KEY, start } from './between';
 import { touching } from './touching';
-
-const KEY = 'fractured-alliance.profile.2';
 
 /** Opens a contract on its first morning, with every call already answered. */
 async function carryOn(page: Page, contract: ContractId, change: (run: GameState) => void): Promise<string[]> {
-  test.skip(!CONTRACTS[contract].ready, 'Nobody can play it yet');
   const errors: string[] = [], { opening, mid } = CONTRACT_STORY[contract];
   page.on('pageerror', (error) => errors.push(error.message));
   const profile = { ...newProfile(3), contract, flown: true, heard: [...opening, ...mid].map(({ id }) => id) }, run = deal(profile);
@@ -106,4 +104,102 @@ test('a barrage: a finger draws its line, also when it comes down on a button th
   await drag(page, { x, y }, { x: x + 90, y: y + 50 });
   await expect(page.getByTestId('launch')).toBeEnabled();
   expect(errors).toEqual([]);
+});
+
+for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) test.describe(`at ${size.width} by ${size.height}`, () => {
+  test.use({ viewport: size });
+
+  for (const [id, name, goal, button] of [['5a', 'Dry dock', /gunship/, 'Fleet'], ['5b', 'Answering fire', /Annex/, 'Comms']] as const) test(`from the end of contract 4 to ${name}: each step once, and each kept`, async ({ page }) => {
+    test.slow();
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    const heard = [...CONTRACT_STORY['4'].opening, ...CONTRACT_STORY['4'].mid].map((call) => call.id);
+    const profile: Profile = { ...newProfile(3), captain: 'smuggler', contract: '4', path: ['1', '2', '3a'], blueprints: ['salvage', 'veins', 'hold'], flown: true, heard: ['captain-marlow', 'captain-vex', 'captain-odo', 'captain-elder', ...heard] }, run = deal(profile);
+    while (run.tick < (HAULER.first - 1) * DAY + 30) step(run);
+    run.shipped = 316;
+    run.rocks[0].stores.ember = 5;
+    await start(page, { ...profile, run });
+    await page.getByRole('button', { name: 'Trade', exact: true }).tap();
+    await page.getByTestId('load-all').tap();
+    await page.getByTestId('onward').tap();
+
+    const blueprints = page.getByRole('region', { name: 'Choose a blueprint' }), choice = page.getByRole('region', { name: 'Choose the next contract' }), flight = page.getByTestId('flight'), marlow = page.getByRole('dialog', { name: /Marlow/ });
+    await expect(blueprints).toBeVisible();
+    await expectWhole(page);
+    await again(page);
+    await expect(blueprints).toBeVisible();
+    await blueprints.locator('.option').first().tap();
+    await page.getByTestId('keep').tap();
+
+    await expect(choice).toBeVisible();
+    await expectWhole(page);
+    await again(page);
+    await choice.getByRole('button', { name }).tap();
+    await page.getByTestId('route').tap();
+
+    await expect(flight).toContainText(name);
+    await again(page);
+    await expect(flight).toContainText(name);
+    await page.getByTestId('skip').tap();
+    await expect(marlow).toContainText(goal);
+    await expectReach(page);
+    await again(page);
+    await expect(marlow).toContainText(goal);
+    for (let n = 0; n < 2; n += 1) await page.getByTestId('answer').first().tap();
+    await expect(marlow).toHaveCount(0);
+    await page.getByRole('button', { name: button, exact: true }).tap();
+    await expect(page.locator('.nav').last().locator('button')).toHaveCount(id === '5a' ? 5 : 4);
+    expect(errors).toEqual([]);
+  });
+
+  test('Comms in a war: every word of it is there, and a truce says what it does and does not cover', async ({ page }) => {
+    const errors = await carryOn(page, '5a', (run) => { run.credits = 900; run.relations.trust = { kryll: 3, hollum: 5, grund: 0 }; run.relations.offered = ['kryll', 'hollum', 'grund']; }), whole = async (where: string): Promise<void> => {
+      expect(await page.locator(where).evaluateAll((all) => all.filter((on) => on.scrollHeight > on.clientHeight + 1 || on.scrollWidth > on.clientWidth + 1).map((on) => on.textContent))).toEqual([]);
+    };
+    await expect(page.locator('.nav').last().locator('button')).toHaveCount(5);
+    await whole('.nav button');
+    await page.getByRole('button', { name: 'Comms', exact: true }).tap();
+    await expectReach(page);
+    await whole('.rival .about, .rival .about p');
+    await page.getByRole('button', { name: 'Open Magistrate Vex' }).tap({ position: { x: 60, y: 30 } });
+    const sign = page.locator('.offers button').nth(1);
+    await sign.tap();
+    await page.waitForTimeout(700);
+    await sign.tap();
+    await expect(sign).toContainText('Truce signed');
+    await page.getByRole('button', { name: /^Send an agent/ }).tap();
+    await expectReach(page);
+    await whole('.banner .about, .task');
+    await page.getByRole('button', { name: 'Scan', exact: true }).tap();
+    // The list for keys, which shows itself when it is reached.
+    await page.locator('.rocks button', { hasText: /^(?!Dark|Anvil)/ }).first().evaluate((button: HTMLElement) => { button.click(); });
+    await expect(page.getByTestId('card')).toContainText('keep the truce');
+    await whole('.detail .words');
+    expect(errors).toEqual([]);
+  });
+
+  for (const id of ['5a', '5b'] as const) test(`winning ${id} is where the charts end: the plate, a blueprint, and no flight again`, async ({ page }) => {
+    const last: Profile = { ...newProfile(3), captain: 'smuggler', contract: id, path: ['1', '2', '3a', '4'], blueprints: ['salvage'], plates: [1, 2, 3, 4], flown: true, heard: [...CONTRACT_STORY[id].opening, ...CONTRACT_STORY[id].mid].map((call) => call.id) }, end = deal(last);
+    end.barrage.best = id === '5b' ? 6 : 0;
+    if (end.fleet.contempt !== null) { end.fleet.contempt.hp = 0; end.fleet.sunk.push('Contempt of Court'); }
+    await start(page, { ...last, run: end });
+    await page.getByRole('button', { name: 'Go', exact: true }).tap();
+    const onward = page.getByTestId('onward');
+    await expect(onward).toHaveText('Keep the plate');
+    await expect(page.getByText('Contract complete')).toBeVisible();
+    await expectWhole(page);
+    await onward.tap();
+    await expect(page.getByText('That is as far as the charts go')).toBeVisible();
+    await expectWhole(page);
+    // Whoever comes back can choose a blueprint and play it again, on a new rock that is there already.
+    await page.reload();
+    await expect(page.getByText(/^Contract 5: /)).toBeVisible();
+    await page.getByTestId('start').tap();
+    await page.getByRole('region', { name: 'Choose a blueprint' }).locator('.option').first().tap();
+    await page.getByTestId('keep').tap();
+    await expect(page.getByRole('dialog', { name: /Marlow/ })).toBeVisible();
+    await expect(page.getByTestId('flight')).toHaveCount(0);
+    const kept = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}') as Profile, KEY);
+    expect([kept.contract, kept.path, kept.blueprints.length, kept.picks, kept.plates]).toEqual([id, ['1', '2', '3a', '4', id], 2, 0, [1, 2, 3, 4, 5]]);
+  });
 });

@@ -36,7 +36,7 @@ export interface Played { readonly state: GameState; readonly day: number; reado
 
 /** What a player does besides building: how they sell, and what they say to whom. */
 export interface Manner { readonly manage: (state: GameState) => void; /** The ore they dig first, for as long as they want it. */ readonly want?: (state: GameState) => Ore | undefined; /** Builds first whatever the next building is short of, as anybody would who reads the button. */ readonly sensible?: boolean; /** Puts up more solar panels than its list has when the power runs short. */ readonly adapts?: boolean; /** Credits not to build with. */ readonly keeps?: (state: GameState) => number }
-export function sellAll(state: GameState): void { if (hauler(state).docked) for (const ore of ORES) apply(state, { type: 'load', rock: 0, ore, crates: 5 }); }
+export function sellAll(state: GameState, but: Ore | null = null): void { if (hauler(state).docked) for (const ore of ORES) if (ore !== but) apply(state, { type: 'load', rock: 0, ore, crates: 5 }); }
 
 /** Sells everything, and does this as well, before it. One that `adapts` puts up more solar panels than its list has when the power runs short. */
 export const besides = (also: (state: GameState) => void, adapts = false): Manner => ({ manage: (state) => { also(state); sellAll(state); }, adapts });

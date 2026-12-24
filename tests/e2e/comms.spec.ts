@@ -9,9 +9,8 @@ import { step } from '../../src/game/step';
 import { CONTRACT_STORY } from '../../src/story/contracts';
 import { PEOPLE } from '../../src/story/people';
 import { TRUTHS } from '../../src/story/truths';
+import { again, expectReach, expectWhole, KEY, start } from './between';
 import { touching } from './touching';
-
-const KEY = 'fractured-alliance.profile.2';
 
 /** Every call that opens by itself, so that none of them gets in the way, but for the one that a test is about. */
 const heardAll = (id: '3b' | '4', but = ''): string[] => [...CONTRACT_STORY[id].opening, ...CONTRACT_STORY[id].mid, ...TRUTHS.flatMap((truth) => [...truth.tell.calls, ...truth.falseTrail.calls])].map((call) => call.id).filter((call) => call !== but);
@@ -26,36 +25,6 @@ async function comms(page: Page, contract: ContractId, day: number, heard: reado
   await page.getByTestId('start').tap();
   await page.getByRole('button', { name: 'Comms', exact: true }).tap();
 }
-/** Goes on from a save, but only the first time, so that a reload shows what the game itself saved. */
-async function start(page: Page, profile: Profile): Promise<void> {
-  await page.addInitScript(([key, save]) => { if (localStorage.getItem(key) === null) localStorage.setItem(key, save); }, [KEY, JSON.stringify(profile)] as const);
-  await page.goto('/');
-  await page.getByTestId('start').tap();
-}
-/** Leaves, comes back, and goes on. */
-async function again(page: Page): Promise<void> {
-  await page.reload();
-  await page.getByTestId('start').tap();
-}
-/** Every button on a screen between contracts is there without scrolling, and big enough for a thumb. */
-async function expectWhole(page: Page): Promise<void> {
-  const bad = await page.locator('.go:visible, .option:visible, .tabs button:visible').evaluateAll((buttons) => buttons.flatMap((button) => {
-    const box = button.getBoundingClientRect();
-    return box.top >= 0 && box.bottom <= innerHeight + 0.5 && box.left >= 0 && box.right <= innerWidth + 0.5 && box.height >= 43.5 ? [] : [`${button.textContent} ${Math.round(box.top)}-${Math.round(box.bottom)}`];
-  }));
-  expect(bad).toEqual([]);
-}
-/** Everything that can be tapped is big enough for a thumb, and none of it is cut off or under something else. */
-async function expectReach(page: Page): Promise<void> {
-  const calling = await page.getByRole('dialog').count() > 0;
-  const bad = await page.locator(calling ? '.sheet button' : '.rivals button').evaluateAll((buttons) => buttons.flatMap((button) => {
-    if (button.classList.contains('whole-card')) return [];
-    const box = button.getBoundingClientRect(), on = (y: number): boolean => { const hit = document.elementFromPoint(box.x + box.width / 2, y); return hit !== null && button.contains(hit); };
-    return box.height >= 43.5 && box.width >= 43.5 && on(box.top + 3) && on(box.bottom - 3) ? [] : [`${button.textContent} ${Math.round(box.width)}x${Math.round(box.height)}`];
-  }));
-  expect(bad).toEqual([]);
-}
-
 for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
   test.describe(`at ${size.width} by ${size.height}`, () => {
     test.use({ viewport: size });

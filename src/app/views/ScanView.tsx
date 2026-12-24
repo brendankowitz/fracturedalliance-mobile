@@ -1,5 +1,6 @@
 /** The belt map: pull a line from a rock of ours to send something down it, or tap a rock to see what it is. */
 import { useState, type ReactElement } from 'react';
+import { firesOn } from '@game/barrage';
 import { beltRock, homes, isWreck, lateFee, minesBetween, moveTrip, scoutTrip, settleTrip, type BeltCommand, type Trip } from '@game/belt';
 import { supply } from '@game/colony';
 import { canVisit, MOST_TRUST, raidsBy, truceLeft } from '@game/relations';
@@ -28,12 +29,12 @@ function fleetTrip(state: GameState, from: number, to: number): Trip {
   const going = sailors(state, from);
   return { days: going.length === 0 ? 0 : Math.ceil(fleetDays(state, from, to, going)), credits: 0, people: 0, trouble: stuck(state, from, to), risk: null };
 }
-/** What is known to wait there for whoever comes to fight. Nobody can count turrets on a rock that no one has seen. */
-function waits(state: GameState, to: number, known: boolean): string {
-  const { contempt } = state.fleet, turrets = colonyAt(state, to)?.buildings.filter(({ kind }) => kind === 'turret').length ?? 0;
-  const lair = contempt === null || contempt.lair !== to || contempt.hp <= 0 ? null : isHome(state, to) ? 'The gunship sleeps here' : 'The gunship is out hunting';
-  if (!known) return `${lair === null ? '' : `${lair}. `}An agent could count the turrets.`;
-  return `${lair === null ? 'It has' : `${lair}${isHome(state, to) ? ', behind' : '. It left'}`} ${turrets === 0 ? 'no turrets' : turrets === 1 ? '1 turret' : `${turrets} turrets`}.`;
+/** What is known to wait there for whoever comes to fight. Nobody can count turrets on a rock that no one has seen. The card has room for one line of it on a small phone. */
+function waits(state: GameState, to: number, owner: Owner, known: boolean): string {
+  const { contempt } = state.fleet, count = colonyAt(state, to)?.buildings.filter(({ kind }) => kind === 'turret').length ?? 0, turrets = count === 0 ? 'no turrets' : count === 1 ? '1 turret' : `${count} turrets`;
+  if (contempt === null || contempt.lair !== to || contempt.hp <= 0) return known ? `${LIVES[owner]} It has ${turrets}.` : LIVES[owner];
+  if (!isHome(state, to)) return known ? `The gunship is out. It left ${turrets}.` : 'The gunship is out hunting.';
+  return known ? `The gunship is here, behind ${turrets}.` : 'The gunship sleeps here.';
 }
 
 /** All that could go there, what is most use first. A pulled line sends the first, and the card shows them all. Between two rocks of ours that is a freighter, unless the player has come here to send the `fleet`. */
@@ -270,9 +271,10 @@ function Standing({ state, owner, rock, trouble, attack, known }: { readonly sta
   const raid = Math.min(...raidsBy(state, owner)), truce = truceLeft(state, owner);
   if (trouble !== null) return <p className="red">{trouble}.</p>;
   if (raid < Infinity) return <p className="red">Their raid lands in {inDays(raid - state.tick)}.</p>;
-  if (truce !== null && attack) return breaksTruce(state, rock) ? <p className="red">Attacking now breaks our truce.</p> : <p className="amber">The truce holds. We only fight the gunship.</p>;
+  if (truce !== null && attack) return breaksTruce(state, rock) ? <p className="red">Attacking now breaks our truce.</p> : <p className="amber">We can fight it and keep the truce.</p>;
+  if (rock === state.barrage.annex) return <p className="red">It fires on day {firesOn(state)}, truce or not.</p>;
   if (truce !== null) return <p className="amber">Truce holds for {inDays(truce)}.</p>;
-  return known || attack ? null : <p>An agent could tell us more.</p>;
+  return known ? null : <p>An agent could tell us more.</p>;
 }
 
 function Theirs({ session, rock, owner }: { readonly session: Session; readonly rock: number; readonly owner: Owner }): ReactElement {
@@ -295,7 +297,7 @@ function Theirs({ session, rock, owner }: { readonly session: Session; readonly 
       </>
     }>
       {[
-        <p key="who">{LIVES[owner]} {fleet !== null ? waits(state, rock, known) : `Trust ${state.relations.trust[owner]} of ${MOST_TRUST}.`}</p>,
+        <p key="who">{fleet !== null ? waits(state, rock, owner, known) : `${LIVES[owner]} Trust ${state.relations.trust[owner]} of ${MOST_TRUST}.`}</p>,
         <Standing key="now" state={state} owner={owner} rock={rock} trouble={offer?.trip.trouble ?? null} attack={fleet !== null} known={known} />,
       ]}
     </Card>

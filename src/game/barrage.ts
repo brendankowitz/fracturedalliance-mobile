@@ -132,8 +132,8 @@ export function fallOf(stock: Readonly<Stock>, use: readonly Warhead[], from: Po
   return [...along(new Array<Warhead>(use.includes('decoy') ? stock.decoy : 0).fill('decoy')), ...along(mixed)];
 }
 
-/** What stands in a cell and beside it, nearest first, for warheads that come apart. */
-const around = (colony: Colony, cell: number): number[] => [cell, ...colony.buildings.map((b) => b.cell).filter((other) => touches(other, cell)).sort((a, b) => distance(ground(a), ground(cell)) - distance(ground(b), ground(cell)))];
+/** What stands in a cell and beside it, nearest first, for warheads that come apart. Bits of one are not what takes our command centre, however thin its walls. */
+const around = (colony: Colony, cell: number): number[] => [cell, ...colony.buildings.filter((b) => colony.owner !== 'us' || b.kind !== 'command').map((b) => b.cell).filter((other) => touches(other, cell)).sort((a, b) => distance(ground(a), ground(cell)) - distance(ground(b), ground(cell)))];
 /** The cells one warhead hits, one entry for each hit. */
 function cellsHit(state: GameState, colony: Colony, warhead: Warhead, cell: number): number[] {
   switch (warhead) {
