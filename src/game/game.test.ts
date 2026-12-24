@@ -185,7 +185,7 @@ describe('a raid', () => {
   it('comes when it was announced', () => {
     const state = raided();
     expect(nextRaid(state)).toBe(1);
-    expect(run(state, 1)).toContainEqual({ type: 'raid', rock: 0 });
+    expect(run(state, 1)).toContainEqual({ type: 'raid', rock: 0, who: 'kryll' });
     expect(anvilOf(state).ships.filter((s) => s.side === 'kryll')).toHaveLength(2);
   });
   it('only ever fires a turret that points at its target', () => {

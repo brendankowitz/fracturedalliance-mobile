@@ -8,7 +8,7 @@ import { count, flag, list, number, one, orNull, shape, upTo, type Check } from 
 import { supply } from './colony';
 import { DAY, ORES, TANK, type Ore } from './content';
 import { sendOff } from './journeys';
-import { isWar, planRaid, warning } from './raid';
+import { isWar, planRaid, warning, type Coming } from './raid';
 import { createRng } from './rng';
 import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState, type Rival } from './state';
 import type { Command, GameEvent, System } from './systems';
@@ -223,14 +223,27 @@ function comeFor(state: GameState, who: Rival, ships: number, events: GameEvent[
   } else planRaid(state, { who, rock: 0, ships, volleys: volleysOf(ships), due }, events);
 }
 
-/** Whatever sent them, they have only just been, and the next raid of theirs keeps its distance. */
-function landed(state: GameState, { ships }: Colony): void {
-  const { raids } = state.relations;
-  for (const who of RIVALS) {
-    const { sent, last } = raids[who];
-    // One that they sent for what they think of us was written down when it left.
-    if (ships.some(({ side, hull }) => side === who && hull !== 'contempt') && (last === null || state.tick > last + DAY)) raids[who] = { sent, last: state.tick };
-  }
+/** Whatever sent them, they have only just been, and the next raid of theirs keeps its distance. One that is planned for later still counts from its own day. */
+function landed({ relations: { raids }, tick }: GameState, who: Rival): void {
+  raids[who] = { ...raids[who], last: Math.max(raids[who].last ?? 0, tick) };
+}
+/**
+ * A choice of ours has brought them on for the tick `due`, and that is when they come. Whatever they had planned (`own`)
+ * near that day waits, unless it is on the map already.
+ */
+export function makeWay(state: GameState, who: Rival, due: number, own: readonly Coming[]): void {
+  const { raids, breaking } = state.relations, apart = APART_DAYS * DAY, warned = breaking[who];
+  let free = due + apart;
+  const later = (planned: number): number => {
+    if (planned <= due - apart) return planned;
+    const day = Math.max(planned, free);
+    free = day + apart;
+    if (raids[who].last !== null) raids[who] = { ...raids[who], last: Math.max(raids[who].last, day) };
+    return day;
+  };
+  const moved = new Map([...own].sort((a, b) => a.due - b.due).map((coming) => [coming, later(coming.due)]));
+  state.raid.coming = state.raid.coming.map((coming) => ({ ...coming, due: moved.get(coming) ?? coming.due }));
+  if (warned !== null) breaking[who] = { ...warned, due: later(warned.due) };
 }
 
 /** At no trust at all they come, again and again. */
@@ -526,7 +539,8 @@ function step(state: GameState, events: GameEvent[]): void {
       const colony = colonyAt(state, event.rock);
       if (colony === undefined || !contractOf(state).views.includes('comms')) continue;
       if (colony.owner !== 'us') { see(state, colony.owner); continue; }
-      landed(state, colony);
+      const rival = RIVALS.find((who) => who === event.who);
+      if (rival !== undefined) landed(state, rival);
       if (colony.ships.some((ship) => isEnemy(colony, ship))) sendHelp(state, colony, events);
     } else if (event.type === 'arrived' && event.journey.kind === 'agent' && event.journey.side === 'us') agentArrives(state, event.journey.to, event.journey.load.task, events);
   }

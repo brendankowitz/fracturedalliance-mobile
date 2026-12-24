@@ -9,6 +9,7 @@ import { bringContempt } from './contempt';
 import { scramble } from './fleet';
 import { HULLS, newShip, newWarship, type Hull } from './hulls';
 import { sendOff } from './journeys';
+import { makeWay } from './relations';
 import { createRng } from './rng';
 import { STANDARD } from './rules';
 import { at, colonyAt, contractOf, finished, isEnemy, underAttack, type Building, type Colony, type GameState, type Owner, type Ship, type Side } from './state';
@@ -37,7 +38,9 @@ export const raidLoad = shape<RaidLoad>({ ships: count, volleys: count, contempt
 
 export interface RaidCommand { readonly type: 'focus'; readonly rock: number; readonly ship: number }
 export type RaidEvent =
-  | { readonly type: 'raid' | 'raidOver'; readonly rock: number }
+  /** `who` has come. The gunship answers to nobody. */
+  | { readonly type: 'raid'; readonly rock: number; readonly who: Side | null }
+  | { readonly type: 'raidOver'; readonly rock: number }
   /** A rock other than Anvil has lost its command centre. */
   | { readonly type: 'fallen'; readonly rock: number; readonly owner: Owner }
   | { readonly type: 'fired'; readonly rock: number; readonly side: Side; readonly at: Point; readonly building: number | null }
@@ -137,8 +140,8 @@ export function nextRaid(state: GameState): number | null {
 /** Ticks between seeing an attack on its way and feeling it. Nothing that attacks us may be `due` sooner, missiles included. */
 export const warning = (state: GameState): number => Math.ceil(state.rules.raidWarningDays * DAY);
 
-/** Plans a raid by anyone on any rock. Whatever hides it from us never brings it sooner. */
-export function planRaid(state: GameState, { due = 0, volleys = 2, ...raid }: Omit<Coming, 'due' | 'volleys'> & Partial<Coming>, events: GameEvent[]): void {
+/** Plans a raid by anyone on any rock, and returns when it comes. Whatever hides it from us never brings it sooner. */
+export function planRaid(state: GameState, { due = 0, volleys = 2, ...raid }: Omit<Coming, 'due' | 'volleys'> & Partial<Coming>, events: GameEvent[]): number {
   let day = Math.max(due, state.tick + Math.ceil(Math.max(STANDARD.raidWarningDays, state.rules.raidWarningDays) * DAY));
   if (isWar(state)) {
     // Two rivals never fall on one rock on the same day.
@@ -147,6 +150,7 @@ export function planRaid(state: GameState, { due = 0, volleys = 2, ...raid }: Om
   }
   state.raid.coming.push({ ...raid, volleys, due: day });
   setOff(state, events);
+  return day;
 }
 
 /** Puts every raid that is near enough on the map, for all to see. A contract without a map has only the countdown. */
@@ -178,7 +182,7 @@ export function launch(state: GameState, colony: Colony, { who, ships, volleys, 
     colony.ships.push(newShip(state, who, hull, { x: (n - (ships - 1) / 2) * 92, y: -EDGE - n * APART, heading: Math.PI / 2 }, volleys, target));
   }
   if (colony.owner === 'us') scramble(state, colony);
-  events.push({ type: 'raid', rock: colony.rock });
+  events.push({ type: 'raid', rock: colony.rock, who });
 }
 
 function launchDue(state: GameState, events: GameEvent[]): void {
@@ -196,7 +200,7 @@ function launchDue(state: GameState, events: GameEvent[]): void {
     if (load.contempt !== true) { launch(state, colony, { who, ...load }, events); return; }
     bringContempt(state, colony);
     scramble(state, colony);
-    events.push({ type: 'raid', rock });
+    events.push({ type: 'raid', rock, who: null });
   };
   for (const event of [...events]) if (event.type === 'arrived' && event.journey.kind === 'raid') arrive(event.journey.side, event.journey.to, event.journey.load);
   const here = state.raid.coming.filter((raid) => raid.due <= state.tick);
@@ -352,7 +356,9 @@ export const raid: System = {
       return true;
     }
     if (command.type !== 'effect' || !('raid' in command.effect)) return false;
-    planRaid(state, { rock: command.rock, ...command.effect.raid }, events);
+    const { who } = command.effect.raid, own = state.raid.coming.filter((coming) => coming.who === who);
+    const due = planRaid(state, { rock: command.rock, ...command.effect.raid }, events);
+    makeWay(state, who, due, own);
     events.push(command);
     return true;
   },

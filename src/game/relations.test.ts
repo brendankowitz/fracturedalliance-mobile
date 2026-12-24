@@ -6,7 +6,7 @@ import { lookOf, WAR } from './hulls';
 import { newGame } from './newGame';
 import { planRaid, strike, warning } from './raid';
 import { agentDays, AGENTS, atPeace, canSend, canVisit, DEMAND, dealWith, GIFT, giftFor, homeOf, ifMet, isRaiding, provoke, raidsBy, relations, RIVALS, shipsIfMet, TRUCE, truceLeft } from './relations';
-import { PLAIN } from './rules';
+import { PLAIN, STANDARD } from './rules';
 import { newBuilding, type GameState, type Rival } from './state';
 import { apply, step } from './step';
 import type { GameEvent } from './systems';
@@ -166,6 +166,41 @@ describe('no trust at all', () => {
     days(state, 6);
     for (const due of raidsBy(state, 'hollum')) expect(due - landed).toBeGreaterThanOrEqual(8 * DAY);
     expect(raidsBy(state, 'hollum')).not.toEqual([]);
+  });
+  it('notes a raid only for whoever has arrived, and not for others who are still over the rock', () => {
+    const state = newGame('4', 8), due = state.tick + 6 * DAY;
+    planRaid(state, { who: 'hollum', rock: 0, ships: 1, volleys: 40, due }, []);
+    planRaid(state, { who: 'kryll', rock: 0, ships: 1, due: due + DAY + 20 }, []);
+    const came: number[] = [];
+    for (let n = 0; n < 9 * DAY && came.length < 2; n += 1) if (step(state).some((event) => event.type === 'raid')) came.push(state.tick);
+    expect(state.rocks[0].ships.some(({ side }) => side === 'hollum')).toBe(true);
+    expect([state.relations.raids.hollum.last, state.relations.raids.kryll.last]).toEqual(came);
+  });
+  it.each([['the day after', [1], [8]], ['four days after', [4], [8]], ['twice after', [4, 12], [8, 16]], ['long after', [12], [12]]] as const)('a raid from a find comes when the find says, and one of their own that was due %s waits', (_, own, waits) => {
+    const state = calm(3);
+    state.tick = 35 * DAY;
+    const find = state.tick + Math.ceil(STANDARD.raidWarningDays * DAY);
+    state.raid.coming = own.map((after) => ({ who: 'kryll' as const, rock: 0, ships: 3, volleys: 1, due: find + after * DAY }));
+    state.relations.raids.kryll = { sent: own.length, last: find + (own.at(-1) ?? 0) * DAY };
+    apply(state, { type: 'effect', rock: 0, effect: { raid: { who: 'kryll', ships: 2 } } });
+    const dues = raidsBy(state, 'kryll').sort((a, b) => a - b), last = find + (waits.at(-1) ?? 0) * DAY;
+    expect(dues).toEqual([find, ...waits.map((after) => find + after * DAY)]);
+    expect(state.relations.raids.kryll.last).toBe(last);
+    // The landing of the first does not hide the later one either.
+    state.relations.trust.kryll = 0;
+    days(state, Math.ceil(STANDARD.raidWarningDays) + 1);
+    expect(state.tick).toBeGreaterThan(find);
+    expect(state.relations.raids.kryll.last).toBeGreaterThanOrEqual(last);
+  });
+  it('also puts off a raid that breaks a truce', () => {
+    const state = calm(3), now = state.tick;
+    state.relations.truce.kryll = now + 60 * DAY;
+    state.relations.breaking.kryll = { due: now + 8 * DAY, ships: 3 };
+    state.relations.raids.kryll = { sent: 1, last: now + 8 * DAY };
+    apply(state, { type: 'effect', rock: 0, effect: { raid: { who: 'kryll', ships: 2 } } });
+    const due = Math.max(...raidsBy(state, 'kryll'));
+    expect(state.relations.breaking.kryll?.due).toBe(due + 8 * DAY);
+    expect(state.relations.raids.kryll.last).toBe(due + 8 * DAY);
   });
   it('brings nobody where there is no way to talk to them', () => {
     const state = newGame('2', 3);
