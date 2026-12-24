@@ -51,7 +51,7 @@ the odd thing that somebody left behind.
 
 <div align="center">
 <img src="docs/screenshots/map.jpg" width="24%" alt="The belt map: two settled rocks, a scout on its way through the dark, and rocks nobody has looked at yet" />
-<img src="docs/screenshots/second.jpg" width="24%" alt="A second rock called Ladle, with two mines on its nightglass" />
+<img src="docs/screenshots/second.jpg" width="24%" alt="A second rock called Thimble, with two mines on its nightglass" />
 <img src="docs/screenshots/find.jpg" width="24%" alt="A find: a cracked dome with a garden still growing in it, and three things to do about it" />
 </div>
 
