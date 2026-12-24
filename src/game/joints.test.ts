@@ -167,7 +167,8 @@ describe('raids by anyone', () => {
     expect(nextRaid(state)).toBeNull();
   });
   it('wait until it is time to set off', () => {
-    const state = newGame('4', 8), due = 30 * DAY;
+    // Before Vex could send any of their own over a demand.
+    const state = newGame('4', 8), due = 14 * DAY;
     planRaid(state, { who: 'kryll', rock: 0, ships: 1, due }, []);
     expect(state.belt.journeys).toEqual([]);
     while (state.belt.journeys.length === 0) step(state);

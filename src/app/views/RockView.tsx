@@ -5,6 +5,7 @@ import { beltRock, homes } from '@game/belt';
 import { canBuild, costToBuild, daysLeft, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, oreUnder, refundOf, ruleOf, supply } from '@game/colony';
 import { BUILDINGS, DAY, DRILL, ORE, type Kind } from '@game/content';
 import { canDeepen, drillCost } from '@game/quick';
+import { hasDeals } from '@game/relations';
 import { at, contractOf, finished, underAttack, type Building, type Colony, type GameState } from '@game/state';
 import type { Board } from '@render/Board';
 import { urlOf } from '@render/pictures';
@@ -121,13 +122,18 @@ function Confirm({ session, kind, cell }: { readonly session: Session; readonly 
   );
 }
 
+/** What an agent has counted there. */
+function strengthOf({ buildings }: Colony, tick: number): string {
+  const all = (kind: Kind): Building[] => buildings.filter((b) => b.kind === kind), turrets = all('turret'), shields = all('shield').length, asleep = Math.max(0, ...turrets.map(({ restUntil }) => restUntil - tick));
+  return `${buildings.length} buildings, ${turrets.length} ${turrets.length === 1 ? 'turret' : 'turrets'}, ${shields === 0 ? 'no shield' : `${shields} ${shields === 1 ? 'shield' : 'shields'}`}.${asleep > 0 ? ` The turrets sleep for ${days(asleep)}.` : ''}`;
+}
 /** A rock of somebody else's: only to be looked at. */
 function Visit({ session }: { readonly session: Session }): ReactElement {
   const spot = beltRock(session.state, session.rock);
   return (
     <section className="detail" aria-label="Somebody else's rock">
       <img src={urlOf(spot?.look ?? 'map-rock-1')} alt="" />
-      <div className="words"><h2>{spot?.name ?? 'Not ours'}</h2><p>{spot?.broken === true ? 'Broken in four. Nobody is left here to mind that we look.' : 'Not our rock. We may look, and they know that we are looking.'}</p></div>
+      <div className="words"><h2>{spot?.name ?? 'Not ours'}</h2><p>{spot?.broken === true ? 'Broken in four. Nobody is left here to mind that we look.' : hasDeals(session.state) ? strengthOf(session.colony, session.state.tick) : 'Not our rock. We may look, and they know that we are looking.'}</p></div>
       <div className="actions"><button type="button" className="go dim" onClick={() => { session.visit(0); }}>Home to Anvil</button><button type="button" className="go" onClick={() => { session.open('scan'); }}>Back to the map</button></div>
     </section>
   );

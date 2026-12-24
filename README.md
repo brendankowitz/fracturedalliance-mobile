@@ -55,6 +55,16 @@ the odd thing that somebody left behind.
 <img src="docs/screenshots/find.jpg" width="24%" alt="A find: a cracked dome with a garden still growing in it, and three things to do about it" />
 </div>
 
+**And the neighbours want things.** Magistrate Vex fines you for casting a shadow. Uncle Odo buys what the hauler
+will not wait for. The Elder waits. Fill their orders, pay up or refuse, send gifts, spies and signed truces. Pay Vex
+twice in a row and they come to see what else you have.
+
+<div align="center">
+<img src="docs/screenshots/choice.jpg" width="24%" alt="Two contracts to choose from: one with a map, one with three buyers" />
+<img src="docs/screenshots/comms.jpg" width="24%" alt="Comms: Vex, Odo and the Elder, how far each trusts you, and what each has ordered" />
+<img src="docs/screenshots/demand.jpg" width="24%" alt="Magistrate Vex makes a demand, with the price of each answer on its button" />
+</div>
+
 And every contract turns up a **plate**: a few seconds from the last night of the planet this belt used to be.
 
 ## Playing it again
@@ -79,8 +89,10 @@ leave short end it. A belt code of three words gives a friend the same belt, and
 | **1. First rock** | Playable. Fly the rock in, build a colony and ship 240 crates |
 | **2. Company** | Playable. The same, with three raids on the way |
 | **3. Unclaimed** | Playable. A map, a second rock, and 20 crates of nightglass to bring home |
+| **3. The long haul** | Playable, in place of the other one. Three orders to fill, from three neighbours |
+| **4. The Magistrate** | Playable. 320 crates, while Vex sends a demand every 12 days |
 | **Open belt** | Playable, once you have won contract 2. A quick game with a belt of the day |
-| **Contracts 4 to 7** | In the works. Rivals to talk to, fleets, missiles, ramming, and who broke the world |
+| **Contracts 5 to 7** | In the works. Fleets, missiles, ramming, and who broke the world |
 
 The whole design is in [`docs/functional-design.md`](docs/functional-design.md).
 
@@ -110,6 +122,7 @@ rendered with Blender. Ships and turrets are rendered at 24 headings under one l
 
 **Balance is played, not guessed.** A scripted player runs whole contracts on six rocks. Only building
 mines loses. Growing a colony wins. In contract 2, a colony without turrets loses every time. In contract 3, so does one that never looks at the map.
+In contract 4, talking wins and silence loses.
 
 | Where | What |
 |---|---|

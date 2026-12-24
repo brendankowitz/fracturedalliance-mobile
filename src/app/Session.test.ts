@@ -33,12 +33,12 @@ it('does not sell a better map to somebody who has seen every rock', () => {
 });
 
 it('reads out each hint of the truth of this charter once, and pays for any after the fourth', () => {
-  const state = newGame('3a', 3), session = new Session(state, HEARD, true, 'vote'), heard = new Set<string>(), { credits } = state;
+  const state = newGame('3a', 3), session = new Session(state, HEARD, true, { truth: 'vote', path: [] }), heard = new Set<string>(), { credits } = state;
   for (let n = 0; n < 4; n += 1) {
     state.finds.open = null;
     session.send({ type: 'effect', rock: 0, effect: { plateHint: true } });
     session.call = null;
-    const next = new Session(state, HEARD, true, 'vote');
+    const next = new Session(state, HEARD, true, { truth: 'vote', path: [] });
     heard.add(next.call?.lines[0] ?? '');
     next.answer();
     expect(state.finds.hinting).toBe(false);

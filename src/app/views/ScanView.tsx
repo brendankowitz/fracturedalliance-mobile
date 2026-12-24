@@ -2,17 +2,19 @@
 import { useState, type ReactElement } from 'react';
 import { beltRock, homes, isWreck, lateFee, minesBetween, moveTrip, scoutTrip, settleTrip, type BeltCommand, type Trip } from '@game/belt';
 import { supply } from '@game/colony';
+import { canVisit, MOST_TRUST, raidsBy, truceLeft } from '@game/relations';
 import { DAY, ORE, ORES } from '@game/content';
-import { FREIGHTER, flightOf, freightTrip, waitsFor, type Cargo, type Route } from '@game/freight';
+import { FREIGHTER, flightOf, freightTrip, resale, waitsFor, type Cargo, type Route } from '@game/freight';
 import { enginesOn, flightPlan } from '@game/move';
 import { runLacks } from '@game/ram';
-import { colonyAt, contractOf, underAttack, type GameState, type Owner } from '@game/state';
+import { colonyAt, contractOf, underAttack, type GameState, type Owner, type Rival } from '@game/state';
 import type { BeltMap } from '@render/Map';
 import { seamArt, urlOf } from '@render/pictures';
 import type { CueName } from '../audio/cues';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
 import { hasWhat, nameOf } from '../tells/belt';
+import { days as inDays } from '../tells/words';
 import { Card } from './Card';
 import { MoveButton, MoveCard, RamButton, RamWords, UnderWay, canMove, planMove } from './moving';
 import type { Drag, View } from './view';
@@ -165,7 +167,8 @@ function Between({ session, from, to, back }: { readonly session: Session; reado
 
 function doing(state: GameState, route: Route): string {
   const flight = flightOf(state, route);
-  if (route.sold) return flight === undefined ? `Sold. ${waitsFor(state, route) ?? ''}.` : 'Sold. It delivers what it has aboard, and is gone.';
+  const gone = route.lent ? 'Going back' : 'Sold';
+  if (route.sold) return flight === undefined ? `${gone}. ${waitsFor(state, route) ?? ''}.` : `${gone}. It delivers what it has aboard, and is gone.`;
   if (flight === undefined) return `${waitsFor(state, route) ?? 'About to leave'}.`;
   const crates = ORES.filter((ore) => flight.load.crates[ore] > 0).map((ore) => `${flight.load.crates[ore]} ${ORE[ore].name.toLowerCase()}`).join(', ');
   return `${flight.to === route.from ? 'On its way back' : crates === '' ? `Carrying ${flight.load.tank ?? 'nothing'}` : `Carrying ${crates}`}, ${away(Math.max(1, Math.ceil((flight.due - state.tick) / DAY)))} to go.`;
@@ -188,7 +191,7 @@ function Freighters({ session, routes, back, more }: { readonly session: Session
         {routes.length > 1 && <button type="button" className="go dim" onClick={() => { forget(); setN(n + 1); }}>Next</button>}
         <button type="button" className="go dim" onClick={more}>Add</button>
         <button type="button" className={`go ${hunted && !route.held ? '' : 'dim'}`} data-testid="hold" disabled={route.sold} onClick={() => { session.send({ type: 'hold', route: route.id }); }}>{route.held ? 'Let go' : 'Hold'}</button>
-        <button type="button" className={`go ${asked === null ? 'dim' : 'hot'}`} disabled={route.sold} onClick={() => { ask('sell', () => { session.send({ type: 'sell', route: route.id }); }); }}>{asked === null ? 'Sell' : `For ${FREIGHTER.cost / 2}?`}</button>
+        <button type="button" className={`go ${asked === null ? 'dim' : 'hot'}`} disabled={route.sold} onClick={() => { ask('sell', () => { session.send({ type: 'sell', route: route.id }); }); }}>{route.lent ? (asked === null ? 'Return' : 'Really?') : asked === null ? 'Sell' : `For ${resale(route)}?`}</button>
       </>
     }>
       {hunted ? <p className="red">Raiders are after it. {whereabouts(state, route)}</p> : <p>{doing(state, route)}</p>}
@@ -226,19 +229,33 @@ function Ours({ session, rock }: { readonly session: Session; readonly rock: num
   );
 }
 
+/** What is between us and them now, or how to find out more. */
+function Standing({ state, who }: { readonly state: GameState; readonly who: Rival }): ReactElement | null {
+  const raid = Math.min(...raidsBy(state, who)), truce = truceLeft(state, who);
+  if (raid < Infinity) return <p className="red">Their raid lands in {inDays(raid - state.tick)}.</p>;
+  if (truce !== null) return <p className="amber">Truce holds for {inDays(truce)}.</p>;
+  return canVisit(state, who) ? null : <p>An agent could tell us more.</p>;
+}
 function Theirs({ session, rock, owner }: { readonly session: Session; readonly rock: number; readonly owner: Owner }): ReactElement {
   const { state } = session, spot = beltRock(state, rock), { asked, ask } = useSure<'ram'>(), lacks = runLacks(state, rock), engines = enginesOn(state) > 0;
   if (spot === undefined) return <div />;
+  const comms = owner !== 'us' && !spot.broken && contractOf(state).views.includes('comms');
   return (
     <Card tall={asked !== null} look={spot.look} title={spot.name} actions={
       <>
         <Close session={session} />
-        <button type="button" className="go dim" onClick={() => { session.visit(rock); }}>Have a look</button>
+        {(owner === 'us' || spot.broken || canVisit(state, owner)) && <button type="button" className="go dim" onClick={() => { session.visit(rock); }}>Have a look</button>}
+        {/* With engines there is something more pressing to press, and Comms is one tap away below. */}
+        {comms && !engines && <button type="button" className="go" onClick={() => { session.open('comms'); }}>Comms</button>}
         {canMove(state) && (spot.broken || lacks !== null) && <MoveButton session={session} beside={rock} name="Move the rock" />}
         {engines && !spot.broken && <RamButton session={session} rock={rock} asked={asked !== null} ask={(yes) => { ask('ram', yes); }} />}
       </>
     }>
-      {asked !== null ? <RamWords state={state} rock={rock} /> : spot.broken ? <p>Broken. Nobody answers, and nobody waves.</p> : <p>{LIVES[owner]} {engines && lacks !== null ? `${lacks}.` : 'They wave when we go by.'}</p>}
+      {asked !== null ? <RamWords state={state} rock={rock} /> : spot.broken ? <p>Broken. Nobody answers, and nobody waves.</p> : [
+        <p key="who">{LIVES[owner]} {comms ? `Trust ${state.relations.trust[owner]} of ${MOST_TRUST}.` : engines && lacks !== null ? '' : 'They wave when we go by.'}</p>,
+        engines && lacks !== null ? <p key="lacks">{lacks}.</p> : null,
+        comms ? <Standing key="standing" state={state} who={owner} /> : null,
+      ]}
     </Card>
   );
 }

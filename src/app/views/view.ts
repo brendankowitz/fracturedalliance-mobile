@@ -23,6 +23,8 @@ export interface View<Name extends SceneName = SceneName> {
   readonly id: ViewId;
   /** Its button, if it has one. */
   readonly button?: { readonly name: string; readonly icon: IconName };
+  /** Whether something there waits for the player. Its button then glows. */
+  readonly rings?: (session: Session) => boolean;
   readonly scene: Name;
   /** Whether its panel may cover more of the scene than the usual one. */
   readonly tall?: boolean;

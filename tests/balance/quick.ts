@@ -8,7 +8,7 @@ import type { Setup } from '@game/rules';
 import { dayOf, finished, underAttack, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { askedFor, canBuy, hauler } from '@game/trade';
-import { nextCall } from '../../src/app/story';
+import { nextCall, NO_CHARTER } from '../../src/app/story';
 import { worth } from './player';
 
 export interface Habit {
@@ -85,7 +85,7 @@ function next(state: GameState, habit: Habit): Kind | null {
 
 /** Returns whether there was a choice: two answers or more that it could pay for. */
 function answer(state: GameState, habit: Habit): boolean {
-  const call = nextCall(state, [], 'clerk');
+  const call = nextCall(state, [], NO_CHARTER);
   if (call === null) return false;
   const ready = call.who === 'vex' && habit.dares ? [...call.replies].reverse() : call.replies;
   const open = ready.filter(({ cost = [] }) => cost.every((effect) => affords(state, state.rocks[0], effect))), reply = open.find(({ cost = [] }) => !cost.some((effect) => 'credits' in effect && effect.credits < -200));

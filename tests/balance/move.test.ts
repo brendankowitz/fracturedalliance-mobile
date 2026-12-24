@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { distance, ENGINE_CELLS, type Point } from '@game/board';
 import { beltRock, daysTo, drifted, TOLL, tollFor } from '@game/belt';
-import { BUILD_TICKS, DAY, HAULER, type Kind } from '@game/content';
+import { BUILD_TICKS, DAY, HAULER, ORES, type Kind } from '@game/content';
 import { flightPlan, missesUs, MISSES, lieBeside } from '@game/move';
 import { newGame } from '@game/newGame';
 import { planRaid } from '@game/raid';
@@ -247,8 +247,12 @@ describe('running from every raid in contract 6', () => {
   const RICH = 5000;
   const POWERED: readonly Kind[] = ['solar', ...BALANCED.slice(0, 12), 'solar', 'habitat'];
   const seeds = [1, 2, 3, 4, 5, 6];
+  /** Everything goes to the hauler, except the ember that the engines need. */
+  const sell = (state: GameState, keep: number): void => {
+    if (hauler(state).docked) for (const ore of ORES) apply(state, { type: 'load', rock: 0, ore, crates: Math.max(0, Math.min(5, state.rocks[0].stores[ore] - (ore === 'ember' ? keep : 0))) });
+  };
   const earned = (list: readonly Kind[], also: (state: GameState) => void, keepEmber = 0): { credits: number; hits: number }[] =>
-    seeds.map((seed) => { const start = newGame('6', seed); start.credits = RICH; const { state, hits } = play(start, list, 0.5, true, LAST, { also, keepEmber }); return { credits: state.credits, hits }; });
+    seeds.map((seed) => { const start = newGame('6', seed); start.credits = RICH; const { state, hits } = play(start, list, 0.5, true, LAST, { manage: (now) => { also(now); sell(now, keepEmber); } }); return { credits: state.credits, hits }; });
   it('costs more than two turrets do', () => {
     const sum = (of: { credits: number }[]): number => of.reduce((all, { credits }) => all + credits, 0) / of.length;
     const runner = earned([...POWERED, 'engine', 'engine', ...BALANCED.slice(12)], dodge, 12), guard = earned([...POWERED, 'turret', 'turret', ...BALANCED.slice(12)], raid);

@@ -58,6 +58,20 @@ it('spends money on the second tap of a reply, and never on a fast one', () => {
   expect(state.rocks[0].alert).toBe(true);
   expect(session.call).not.toBe(demand);
 });
+it('says what a reply is short of', () => {
+  playing('2', demand);
+  expect(screen.getByRole('button', { name: /Pay more/ }).textContent).toMatch(/Short [\d,]+ cr/);
+  expect(screen.getByRole('button', { name: /^Pay up/ }).textContent).not.toContain('Short');
+});
+it('puts our own rock on alert while we look at somebody else\'s', () => {
+  const session = playing('5a'), theirs = session.state.rocks.find(({ owner }) => owner !== 'us');
+  if (theirs === undefined) throw new Error('Nobody to visit');
+  act(() => { session.visit(theirs.rock); });
+  press(/^Alert/);
+  expect(theirs.alert).toBe(false);
+  expect(session.state.rocks[0].alert).toBe(true);
+  expect(document.querySelector('.alarm-glow')).not.toBeNull();
+});
 it('takes a reply that costs nothing at once', () => {
   const session = playing('2', demand);
   act(() => { press(/^No$/); });
