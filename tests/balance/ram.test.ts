@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { DAY } from '@game/content';
+import { goalOf, type Progress } from '@game/goal';
 import { newGame } from '@game/newGame';
 import { nextRaid, planRaid } from '@game/raid';
 import { canVeer, ramCosts, secondsLeft } from '@game/ram';
-import type { GameState } from '@game/state';
+import type { GameState, Rival } from '@game/state';
 import { ring } from '@game/relations';
 import { PLAIN, type Setup } from '@game/rules';
 import { apply, step } from '@game/step';
@@ -134,6 +135,16 @@ describe('a contract that a crash decides', () => {
     state.burn.run = null;
     expect(parseProfile(JSON.stringify(profile))?.run).toBeNull();
   });
+});
+
+it('says who is broken when that has met the goal, and how the trust stands before', () => {
+  const state = newGame('6', 3), said = (...broken: Rival[]): Progress => { state.relations.broken = broken; return goalOf(state); };
+  Object.assign(state.relations.trust, { hollum: 0, grund: 2 });
+  expect(said()).toMatchObject({ done: 0, text: 'Trust with both: 0 of 4' });
+  expect(said('kryll').done).toBe(0);
+  expect(said('hollum')).toEqual({ done: 4, of: 4, text: 'Odo’s command is broken' });
+  expect(said('grund').text).toBe('The Elder’s command is broken');
+  expect(said('grund', 'hollum').text).toBe('Both commands are broken');
 });
 
 describe('what ramming somebody costs', () => {
