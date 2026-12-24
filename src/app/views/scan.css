@@ -4,6 +4,8 @@
 /* A card with more to say grows upwards over the map, which makes room for it. */
 .on-scan .slot { height: auto; } .detail.tall { height: 170px; grid-template-rows: 112px 48px; } .detail.tall .words { gap: 2px; }
 .on-scan .actions .go { min-width: 0; padding: 4px; font-size: 14px; } .on-scan .actions .wide { flex: 2.2; }
+/* Between two rocks of ours there can be six buttons. */
+.on-scan .actions:has(> :nth-child(6)) .go { padding: 4px 1px; font-size: 13px; }
 .seams .icons img { width: 20px; height: 20px; object-fit: contain; vertical-align: -5px; margin-right: 3px; }
 /* From one rock of ours to the next. It hangs in the upper corners of the picture. */
 .spacer { position: relative; }

@@ -80,8 +80,8 @@ function grief(state: GameState, { rock, owner }: Colony): string {
 }
 
 /** Flying into somebody. The first tap says what it will cost, and what is likely to be left. */
-export function RamButton({ session, rock, asked, ask }: { readonly session: Session; readonly rock: number; readonly asked: boolean; readonly ask: (yes: () => void) => void }): ReactElement {
-  return <button type="button" className={`go ${asked ? 'hot' : ''}`} data-testid="ram" disabled={runLacks(session.state, rock) !== null} onClick={() => { ask(() => { session.send({ type: 'ram', rock }); }); }}>{asked ? 'Really ram them?' : 'Ram it'}</button>;
+export function RamButton({ session, rock, short, asked, ask }: { readonly session: Session; readonly rock: number; readonly short: boolean; readonly asked: boolean; readonly ask: (yes: () => void) => void }): ReactElement {
+  return <button type="button" className={`go ${asked ? 'hot' : ''}`} data-testid="ram" disabled={runLacks(session.state, rock) !== null} onClick={() => { ask(() => { session.send({ type: 'ram', rock }); }); }}>{asked ? (short ? 'Sure?' : 'Really ram them?') : short ? 'Ram' : 'Ram it'}</button>;
 }
 export function RamWords({ state, rock }: { readonly state: GameState; readonly rock: number }): readonly ReactElement[] | null {
   const target = colonyAt(state, rock), a = burnsADay(state);

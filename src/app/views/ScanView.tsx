@@ -179,7 +179,7 @@ function Between({ session, from, to, back }: { readonly session: Session; reado
     }}>{asked === what && trip.trouble === null ? (what === 'fleet' ? 'Sure?' : `${price(trip.credits)}?`) : name}</button>
   );
   return (
-    <Card look="icon-freighter" title={`${nameOf(state, from)} to ${nameOf(state, to)}`} actions={<>{from === 0 && canMove(state) ? <MoveButton session={session} beside={to} name="Move the rock" /> : <button type="button" className="go dim" onClick={back}>Back</button>}{(['ore', 'water', 'air'] as const).map((cargo) => button(cargo, CARGO[cargo]))}{button('people', 'People')}{hasDock(state) && button('fleet', 'Fleet')}</>}>
+    <Card look="icon-freighter" title={`${nameOf(state, from)} to ${nameOf(state, to)}`} actions={<>{from === 0 && canMove(state) ? <MoveButton session={session} beside={to} name={hasDock(state) ? 'Move' : 'Move the rock'} /> : <button type="button" className="go dim" onClick={back}>Back</button>}{(['ore', 'water', 'air'] as const).map((cargo) => button(cargo, CARGO[cargo]))}{button('people', 'People')}{hasDock(state) && button('fleet', 'Fleet')}</>}>
       {asked !== null && trip.trouble === null && trip.risk !== null ? <p className="amber">{trip.risk}.</p> : <p className={asked !== null && trip.trouble !== null ? 'red' : ''}>{says}</p>}
     </Card>
   );
@@ -282,20 +282,22 @@ function Theirs({ session, rock, owner }: { readonly session: Session; readonly 
   if (spot === undefined) return <div />;
   const engines = enginesOn(state) > 0, lacks = engines && !spot.broken ? runLacks(state, rock) : null, comms = owner !== 'us' && !spot.broken && contractOf(state).views.includes('comms');
   const known = owner === 'us' || spot.broken || canVisit(state, owner), fleet = comms ? offer?.send ?? null : null, trouble = fleet === null ? null : offer?.trip.trouble ?? null;
+  // With a fleet and engines there are five buttons, and only a word fits on each.
+  const short = engines && fleet !== null;
   return (
     <Card tall={asked === 'ram' || (comms && lacks !== null)} look={spot.look} title={spot.name} actions={
       <>
         <Close session={session} />
-        {known && <button type="button" className="go dim" onClick={() => { session.visit(rock); }}>Have a look</button>}
+        {known && <button type="button" className="go dim" onClick={() => { session.visit(rock); }}>{short ? 'Look' : 'Have a look'}</button>}
         {/* Comms is always under the thumb, so where the fleet or the rock itself can go, that takes its place. */}
         {comms && !engines && fleet === null && <button type="button" className="go" onClick={() => { session.open('comms'); }}>Comms</button>}
-        {canMove(state) && (spot.broken || lacks !== null) && <MoveButton session={session} beside={rock} name="Move the rock" />}
+        {canMove(state) && (spot.broken || lacks !== null) && <MoveButton session={session} beside={rock} name={short ? 'Move' : 'Move the rock'} />}
         {fleet !== null && offer !== null && (
           <button type="button" className={`go wide ${asked === 'attack' ? 'hot' : ''}`} data-testid="attack" disabled={trouble !== null} onClick={() => { ask('attack', () => { session.send(fleet); hold(session, null); }); }}>
-            {asked === 'attack' ? 'Really attack?' : 'Attack'}<small>{sailors(state, from).length} go, {away(offer.trip.days)}</small>
+            {asked !== 'attack' ? 'Attack' : short ? 'Sure?' : 'Really attack?'}<small>{sailors(state, from).length} go, {away(offer.trip.days)}</small>
           </button>
         )}
-        {engines && !spot.broken && <RamButton session={session} rock={rock} asked={asked === 'ram'} ask={(yes) => { ask('ram', yes); }} />}
+        {engines && !spot.broken && <RamButton session={session} rock={rock} short={short} asked={asked === 'ram'} ask={(yes) => { ask('ram', yes); }} />}
       </>
     }>
       {asked === 'ram' ? <RamWords state={state} rock={rock} /> : spot.broken ? <p>Broken. Nobody answers, and nobody waves.</p> : [
