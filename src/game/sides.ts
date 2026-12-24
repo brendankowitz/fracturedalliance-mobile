@@ -91,7 +91,7 @@ function comeAgain(state: GameState, events: GameEvent[]): void {
   const { raids } = state.relations, both = [raids.hollum, raids.grund] as const, sent = both[0].sent + both[1].sent, last = both.reduce<number | null>((late, each) => (each.last === null ? late : Math.max(late ?? 0, each.last)), null), next = last === null ? (plan.first - 1) * DAY : last + plan.every * DAY;
   if (state.tick < next - ANNOUNCED_DAYS * DAY) return;
   ring(state, who, 'attack', events);
-  comeFor(state, who, plan.ships[Math.min(sent, plan.ships.length - 1)] ?? 2, events);
+  comeFor(state, who, plan.ships[who][Math.min(sent, plan.ships[who].length - 1)] ?? 2, events);
 }
 
 export const sides: System = {
@@ -100,8 +100,7 @@ export const sides: System = {
     whole: shape<SidesState>({ ally: one(null, 'hollum', 'grund', 'nobody'), loan: one('ships', 'missiles'), due: orNull(count), lent: one(true, false), crated: one(true, false), walls: shape({ hollum: count, grund: count }) }),
   },
   start(state) {
-    const walls = contractOf(state).sides?.walls ?? 0;
-    state.sides = { ally: null, loan: 'ships', due: null, lent: false, crated: false, walls: { hollum: walls, grund: walls } };
+    state.sides = { ally: null, loan: 'ships', due: null, lent: false, crated: false, walls: { ...(contractOf(state).sides?.walls ?? { hollum: 0, grund: 0 }) } };
   },
   apply(state, command, events) {
     if (command.type !== 'side') return false;

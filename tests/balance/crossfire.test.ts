@@ -16,6 +16,9 @@ describe('contract 6', () => {
     expect(days.length).toBeGreaterThanOrEqual(wins);
     expect(days[Math.floor(days.length / 2)]).toBeLessThanOrEqual(middle);
   }, 240_000);
+  it.each(['ram', 'barrage', 'fleet'] as const)('is as open against the Elder as against Odo, by %s', (road) => {
+    for (const ally of ['hollum', 'grund'] as const) expect([1, 2, 3, 4].filter((seed) => travel(road, 'steady', seed, undefined, ally).state.result === 'won').length, ally).toBeGreaterThanOrEqual(3);
+  }, 240_000);
   it.each(['ram', 'barrage', 'peace', 'fleet'] as const)('is not given away by %s', (road) => {
     expect(won(road, 'careless').length).toBeLessThanOrEqual(4);
   }, 240_000);

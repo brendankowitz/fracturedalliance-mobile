@@ -45,9 +45,9 @@ export function goalOf(state: GameState): Progress {
       const sides = ['hollum', 'grund'] as const, least = Math.min(...sides.map((who) => relations.trust[who]));
       const broken = sides.filter((who) => relations.broken.includes(who));
       if (broken.length > 0) return { done: goal.trust, of: goal.trust, text: broken.length > 1 ? 'Both commands are broken' : `${broken[0] === 'hollum' ? 'Odo' : 'The Elder'}’s command is broken` };
-      const against = refusedBy(state), walls = contractOf(state).sides?.walls ?? 0;
+      const against = refusedBy(state);
       if (against === null || least >= goal.trust) return { done: least, of: goal.trust, text: `Trust with both: ${least} of ${goal.trust}` };
-      const left = state.sides.walls[against], whose = against === 'hollum' ? 'Hollum' : 'Grund';
+      const left = state.sides.walls[against], walls = contractOf(state).sides?.walls[against] ?? 0, whose = against === 'hollum' ? 'Odo’s' : 'The Elder’s';
       return { done: walls - left, of: walls + 1, text: left === walls ? `${whose} command still stands` : left === 0 ? `${whose} command has no walls left` : `${whose} command: ${left} of ${walls} walls left` };
     }
     case 'reach': {

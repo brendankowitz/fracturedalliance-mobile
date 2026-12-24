@@ -8,7 +8,7 @@ import { atPeace, homeOf, raidsBy } from './relations';
 import { strike } from './raid';
 import { PLAIN } from './rules';
 import { LENT, enemyOf, refusedBy, stands, type Loan, type Party } from './sides';
-import { dayOf, newBuilding, type GameState } from './state';
+import { contractOf, dayOf, newBuilding, type GameState } from './state';
 import { apply, step } from './step';
 
 const cells = Array.from({ length: CELLS }, (_, cell) => cell);
@@ -86,7 +86,7 @@ describe('The war around us', () => {
     home.buildings = home.buildings.filter(({ kind }) => kind !== 'shield');
     const hit = (): void => { strike(state, home, cell, { x: 0, y: 0 }, []); };
     for (let n = 0; n < left; n += 1) hit();
-    expect(state.sides.walls).toEqual({ hollum: 0, grund: left });
+    expect(state.sides.walls).toEqual({ hollum: 0, grund: contractOf(state).sides?.walls.grund });
     expect(home.buildings.some(({ kind, hurt }) => kind === 'command' && !hurt)).toBe(true);
     hit(); hit();
     expect(home.buildings.some(({ kind }) => kind === 'command')).toBe(false);

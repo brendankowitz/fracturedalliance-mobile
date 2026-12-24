@@ -45,3 +45,14 @@ it('ends with a face and what they have to say, but not about a deadline nobody 
     lost.unmount();
   }
 });
+
+it('calls people by their names when a command of ours is lost to them', () => {
+  const game = gameWith(JSON.stringify(newProfile(3))), state = newGame('6', 3);
+  for (const [ally, words] of [['grund', 'and Odo’s command still stands.'], ['hollum', 'and the Elder’s command still stands.']] as const) {
+    state.sides.ally = ally;
+    game.outcome = { contract: '6', day: 46, goal: goalOf(state), reason: 'command', said: null };
+    const lost = render(<LostScreen game={game} />);
+    screen.getByText(`Day 46, ${words}`);
+    lost.unmount();
+  }
+});

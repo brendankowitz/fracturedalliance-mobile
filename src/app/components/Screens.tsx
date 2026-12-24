@@ -141,7 +141,7 @@ export function PlateScreen({ game }: { readonly game: Game }): ReactElement | n
 /** How far it got, as a reason to have another go. */
 function howClose({ goal, reason, contract, day }: Outcome): string {
   const left = goal.of - goal.done;
-  if (reason === 'command') return `Day ${day}, and ${goal.text.charAt(0).toLowerCase()}${goal.text.slice(1)}.`;
+  if (reason === 'command') return `Day ${day}, and ${goal.text.startsWith('Odo') ? goal.text : goal.text.charAt(0).toLowerCase() + goal.text.slice(1)}.`;
   return CONTRACTS[contract].goal.kind === 'ship' && left <= goal.of / 4 ? `Only ${left} ${left === 1 ? 'crate' : 'crates'} short. So close.` : `${goal.text}.`;
 }
 
