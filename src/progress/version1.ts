@@ -5,9 +5,11 @@
 import { isRecord } from '@game/check';
 import { ORES } from '@game/content';
 
-/** Our ships and their shots were "ours", and are now "us". */
-const sides = (value: unknown): unknown =>
-  Array.isArray(value) ? value.map((thing: unknown) => (isRecord(thing) && thing['side'] === 'ours' ? { ...thing, side: 'us' } : thing)) : value;
+/** Our ships and their shots were "ours", and are now "us". Only ours shot at the sky, and there was one hull to a side. */
+function sides(value: unknown, ours: object, theirs: object): unknown {
+  if (!Array.isArray(value)) return value;
+  return value.map((thing: unknown) => (!isRecord(thing) ? thing : thing['side'] === 'ours' ? { ...thing, side: 'us', ...ours } : { ...thing, ...theirs }));
+}
 
 function run(old: unknown): unknown {
   if (!isRecord(old) || old['version'] !== 1) return null;
@@ -17,7 +19,7 @@ function run(old: unknown): unknown {
     version: 2, mode: 'contract', contract: String(contract), seed, rng, tick, nextId, credits, shipped, prices, loan, result, raid: { sent: raids, coming: [] },
     // It never counted one ore apart from another, and no contract it had asks for that.
     shippedOf: Object.fromEntries(ORES.map((ore) => [ore, 0])),
-    rocks: [{ rock: 0, owner: 'us', site, people, stores, buildings, short, tanks, alert, focus, ships: sides(ships), shots: sides(shots) }],
+    rocks: [{ rock: 0, owner: 'us', site, people, stores, buildings, short, tanks, alert, focus, ships: sides(ships, { hull: 'scout' }, { hull: 'raider' }), shots: sides(shots, { sky: true }, { sky: false }) }],
   };
 }
 

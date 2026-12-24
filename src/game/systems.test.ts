@@ -117,9 +117,14 @@ describe('more rocks than one', () => {
     const cell = anvil.site.seams.findIndex((seam, c) => seam === null && c !== anvil.buildings[0]?.cell && !anvil.site.craters.includes(c));
     apply(state, { type: 'build', rock: 3, kind: 'solar', cell });
     expect([anvil.buildings.length, second.buildings.length]).toEqual([1, 2]);
-    state.raid.coming.push({ at: 5, rock: 3, who: 'grund', ships: 1, volleys: 2 });
+    state.raid.coming.push({ due: 5, rock: 3, who: 'grund', ships: 1, volleys: 2 });
     for (let n = 0; n < 5; n += 1) step(state);
     expect([anvil.ships.length, second.ships.length]).toEqual([0, 2]);
+  });
+  it('leave effects on rocks that are not ours to the systems they belong to', () => {
+    const { state } = belt();
+    expect(apply(state, { type: 'effect', rock: 5, effect: { raid: { who: 'kryll', ships: 1 } } })).toHaveLength(1);
+    expect(apply(state, { type: 'effect', rock: 5, effect: { credits: 50 } })).toEqual([]);
   });
   it('take no orders from us when they are not ours', () => {
     const { state, theirs } = belt();

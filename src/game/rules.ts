@@ -4,6 +4,7 @@
  */
 import type { CaptainId } from '../story/captains';
 import type { Rival } from '../story/types';
+import type { Carry } from './carry';
 import { BUILDINGS, HAULER, NOISY_HOUSING, RAID_WARNING_DAYS, REPAIR, SOLAR_POWER, START, SUPPLY } from './content';
 
 export const STANDARD = {
@@ -41,6 +42,16 @@ export const STANDARD = {
   vaultsHidden: false,
   /** How fast our ships fly, as a share of the usual. */
   shipSpeed: 1,
+  /** How much they can take, as a share of the usual. */
+  shipHull: 1,
+
+  // What rivals think of us when a charter starts
+  trustKryll: 1,
+  trustHollum: 2,
+  trustGrund: 2,
+  /** Whatever happened before, every contract starts with at least this much. */
+  leastHollum: 0,
+  leastGrund: 0,
 
   /** As a share of the contract's own. */
   deadline: 1,
@@ -52,7 +63,6 @@ export const STANDARD = {
   richDays: 0,
   /** Crates left by every ship shot down. */
   salvage: 0,
-  shipHull: 1,
   rackVolleys: 1,
   siloHolds: 6,
   scatterSplits: false,
@@ -62,9 +72,6 @@ export const STANDARD = {
   freeEngine: false,
   scannedRocks: 0,
   sellToOdo: false,
-  trustKryll: 1,
-  trustHollum: 2,
-  trustGrund: 2,
   /** For how many days prices are high. */
   rushDays: 0,
   minefield: false,
@@ -125,15 +132,17 @@ export interface Setup {
   readonly friend: Exclude<Rival, 'kryll'> | null;
   readonly condition: ConditionId | null;
   readonly terms: readonly TermId[];
+  /** What the contracts before this one left behind. It changes no rule: each system takes its own part. */
+  readonly carry: Carry | null;
 }
-export const PLAIN: Setup = { captain: null, blueprints: [], friend: null, condition: null, terms: [] };
+export const PLAIN: Setup = { captain: null, blueprints: [], friend: null, condition: null, terms: [], carry: null };
 
 export function rulesFor(setup: Setup): Rules {
   const rules = { ...STANDARD };
   if (setup.captain !== null) CAPTAINS[setup.captain](rules);
   for (const id of setup.blueprints) BLUEPRINTS[id](rules);
-  if (setup.friend === 'hollum') rules.trustHollum = 3;
-  if (setup.friend === 'grund') rules.trustGrund = 3;
+  if (setup.friend === 'hollum') rules.leastHollum = 3;
+  if (setup.friend === 'grund') rules.leastGrund = 3;
   if (setup.condition !== null) CONDITIONS[setup.condition](rules);
   for (const id of setup.terms) TERMS[id](rules);
   return rules;

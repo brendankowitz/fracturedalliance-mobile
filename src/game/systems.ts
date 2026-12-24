@@ -1,16 +1,19 @@
 /**
- * The systems, in the order they take their turn. Each is one file with its own slice of the state, its own commands
+ * The systems, in the order they take their turn. The belt comes before raids and fleets, so that whatever arrives
+ * can act in the same tick. Each is one file with its own slice of the state, its own commands
  * and its own events. A later one can read in `events` what the ones before it did in the same tick.
  */
 import type { Effect } from '../story/types';
 import { barrage, type BarrageCommand, type BarrageEvent } from './barrage';
 import { belt, type BeltCommand, type BeltEvent } from './belt';
 import { burn, type BurnCommand, type BurnEvent } from './burn';
+import type { Carry } from './carry';
 import type { Check } from './check';
 import { colony, type ColonyCommand, type ColonyEvent } from './colony';
 import { crisis, type CrisisCommand, type CrisisEvent } from './crisis';
 import { finds, type FindsCommand, type FindsEvent } from './finds';
 import { fleet, type FleetCommand, type FleetEvent } from './fleet';
+import type { JourneyEvent } from './journeys';
 import { orders, type OrdersCommand, type OrdersEvent } from './orders';
 import { quick, type QuickCommand, type QuickEvent } from './quick';
 import { raid, type RaidCommand, type RaidEvent } from './raid';
@@ -41,6 +44,7 @@ export type Command = Commands[keyof Commands];
 
 interface Events {
   any: { readonly type: 'day' | 'won' | 'lost' } | EffectCommand;
+  journeys: JourneyEvent;
   colony: ColonyEvent;
   trade: TradeEvent;
   raid: RaidEvent;
@@ -57,15 +61,26 @@ interface Events {
 /** Whatever happens on a rock says which, in `rock`. */
 export type GameEvent = Events[keyof Events];
 
+interface SliceOf<Name extends keyof Slices> {
+  readonly name: Name;
+  readonly whole: Check;
+  /** For each list in it, what a field of an entry is when an older save has not got it. */
+  readonly entries?: Readonly<Record<string, object>>;
+}
+
 export interface System {
   /** Its slice, and what must be true of it in a save. */
-  readonly slice?: { readonly name: keyof Slices; readonly whole: Check };
+  readonly slice?: SliceOf<keyof Slices>;
   /** Adds its slice to a new game. */
   start(state: GameState): void;
   /** Returns whether the command was one of its own, even when it had to refuse it. */
   apply(state: GameState, command: Command, events: GameEvent[]): boolean;
-  /** One tick. */
+  /** Takes its part of what the last contract left behind. Called once every system has started. */
+  carryIn?(state: GameState, carry: Carry): void;
+  /** Gives its part for the next contract, when this one is won. */
+  carryOut?(state: GameState): Partial<Carry>;
+  /** One tick. `events` holds what the systems before it did in the same tick, but nothing that commands did. */
   step(state: GameState, events: GameEvent[]): void;
 }
 
-export const SYSTEMS: readonly System[] = [colony, trade, raid, belt, orders, relations, fleet, barrage, burn, finds, quick, crisis];
+export const SYSTEMS: readonly System[] = [colony, trade, belt, raid, orders, relations, fleet, barrage, burn, finds, quick, crisis];

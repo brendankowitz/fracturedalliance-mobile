@@ -1,6 +1,6 @@
 /** One rock: what it has, needs and may build, and the days going by on it. */
 import type { Effect } from '../story/types';
-import { touches } from './board';
+import { COMMAND_CELL, CRATERS, dealSite, touches } from './board';
 import { BUILDINGS, COMFORT, COMMAND, DAY, HOUSING, ORES, REFINERY_REACH, RENT, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
 import { createRng } from './rng';
 import { at, colonyAt, contractOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
@@ -158,8 +158,9 @@ export function affords(state: GameState, colony: Colony, effect: Effect): boole
   return true;
 }
 
-/** Carries out the effects that are a rock's business. The rest belong to other systems. */
-function take(state: GameState, colony: Colony, effect: Effect): boolean {
+/** The effects that are a rock's business. The rest belong to other systems. */
+const isMine = (effect: Effect): boolean => ['credits', 'crates', 'people', 'tank', 'hurt'].some((name) => name in effect);
+function take(state: GameState, colony: Colony, effect: Effect): void {
   if ('credits' in effect) state.credits += effect.credits;
   else if ('crates' in effect) {
     const { ore, n } = effect.crates;
@@ -173,8 +174,7 @@ function take(state: GameState, colony: Colony, effect: Effect): boolean {
       if (b !== undefined) b.hurt = true;
     }
     state.rng = rng.state;
-  } else return false;
-  return true;
+  }
 }
 export function fillTank(state: GameState, colony: Colony, of: 'air' | 'water'): void {
   colony.tanks[of] = Math.max(state.tick, colony.tanks[of]) + TANK.days * DAY;
@@ -185,6 +185,7 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
     case 'build': case 'repair': case 'scrap': case 'alert': case 'effect': break;
     default: return false;
   }
+  if (command.type === 'effect' && !isMine(command.effect)) return false;
   const { rock } = command, colony = colonyAt(state, rock);
   if (colony?.owner !== 'us') return true;
   switch (command.type) {
@@ -217,7 +218,7 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
       break;
     case 'effect':
       if (!affords(state, colony, command.effect)) break;
-      if (!take(state, colony, command.effect)) return false;
+      take(state, colony, command.effect);
       events.push(command);
       break;
   }
@@ -264,4 +265,23 @@ function step(state: GameState, events: GameEvent[]): void {
   events.push({ type: 'day' });
 }
 
-export const colony: System = { start: () => undefined, apply, step };
+/** More would leave too little ground to build on. */
+const MOST_CRATERS = 6;
+/** Makes a crater where something came down too hard. Nothing can stand there again, in this contract or the next. */
+export function addCrater(colony: Colony, cell: number): void {
+  const { seams, craters } = colony.site;
+  if (cell === COMMAND_CELL || craters.includes(cell)) return;
+  colony.buildings = colony.buildings.filter((b) => b.cell !== cell);
+  colony.site = { seams: seams.map((seam, n) => (n === cell ? null : seam)), craters: [...craters, cell] };
+}
+
+export const colony: System = {
+  start: () => undefined,
+  carryIn(state, { craters }) {
+    const made = craters.filter((cell) => cell !== COMMAND_CELL && !CRATERS.includes(cell)).slice(-MOST_CRATERS);
+    if (made.length > 0) state.rocks[0].site = dealSite(state.seed, { moreIce: state.rules.moreIce, craters: [...CRATERS, ...made] });
+  },
+  carryOut: ({ rocks: [anvil] }) => ({ craters: anvil.site.craters.filter((cell) => !CRATERS.includes(cell)) }),
+  apply,
+  step,
+};

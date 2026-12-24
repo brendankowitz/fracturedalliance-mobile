@@ -5,7 +5,7 @@ import type { ContractId } from '../../src/game/contracts';
 import { deal, newProfile, type Profile } from '../../src/progress/profile';
 import { BALANCED, GUARDED, play } from '../balance/player';
 
-const KEY = 'fractured-alliance.profile';
+const KEY = 'fractured-alliance.profile.2';
 const HEARD = ['hello', 'hauler', 'grow', 'picture', 'notice', 'guard', 'first', 'second'];
 
 /** A colony on a chosen day of a contract. */

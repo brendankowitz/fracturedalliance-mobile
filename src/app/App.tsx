@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore, type PointerEvent, type ReactElement } from 'react';
 import type { Point } from '@game/board';
 import type { Game } from './Game';
+import { ChoiceScreen } from './components/ChoiceScreen';
 import { Play } from './components/Play';
 import { EndScreen, FlightOver, GraphicsLost, LostScreen, PlateScreen, Sideways, Title } from './components/Screens';
 
@@ -31,6 +32,7 @@ export function App({ game }: { readonly game: Game }): ReactElement {
       {screen === 'play' && session !== null && <Play game={game} session={session} />}
       {screen === 'plate' && <PlateScreen game={game} />}
       {(screen === 'lost' || screen === 'over') && <LostScreen game={game} />}
+      {screen === 'choice' && <ChoiceScreen game={game} />}
       {screen === 'end' && <EndScreen game={game} />}
       {game.graphics !== 'fine' && <GraphicsLost game={game} />}
       {game.sideways && <Sideways />}

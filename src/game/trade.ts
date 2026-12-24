@@ -14,7 +14,7 @@ export type TradeEvent =
   | { readonly type: 'sold'; readonly rock: number; readonly ore: Ore; readonly credits: number }
   | { readonly type: 'bought'; readonly rock: number }
   | { readonly type: 'docked' | 'undocked' | 'loan' }
-  | { readonly type: 'arrived' | 'left'; readonly rock: number; readonly people: number };
+  | { readonly type: 'movedIn' | 'left'; readonly rock: number; readonly people: number };
 
 export interface HaulerClock {
   readonly docked: boolean;
@@ -87,7 +87,7 @@ function step(state: GameState, events: GameEvent[]): void {
   if (clock.docked && clock.ticks === 0) {
     events.push({ type: 'docked' });
     const people = Math.min(state.rules.seats, Math.max(0, roomIn(s) - anvil.people));
-    if (people > 0) { anvil.people += people; events.push({ type: 'arrived', rock, people }); }
+    if (people > 0) { anvil.people += people; events.push({ type: 'movedIn', rock, people }); }
   } else if (!clock.docked && clock.sinceLeft === 0) {
     events.push({ type: 'undocked' });
     const people = anvil.people - Math.min(s.air, s.water);

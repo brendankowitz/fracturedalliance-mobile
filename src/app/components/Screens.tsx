@@ -37,6 +37,7 @@ export function Title({ game }: { readonly game: Game }): ReactElement {
       <div className="metal sheet foot">
         <div className="led center"><p className="amber">Contract {Number.parseInt(profile.contract)}: {contract.name}</p><p>{goalLine(contract.goal)} by day {contract.deadline}.</p><Licences left={profile.licences} /></div>
         <button type="button" className="go whole" data-testid="start" onClick={() => { game.play(); }}>{profile.run !== null ? 'Carry on' : 'Start'}</button>
+        {!game.kept && <p className="aside">Your save is from a newer version of the game. It is safe, but nothing you do here will be kept. Reload to get the new version.</p>}
         <button type="button" className="go dim whole" onClick={() => { game.setSound(!profile.settings.sound); }}>Sound: {profile.settings.sound ? 'on' : 'off'}</button>
       </div>
     </div>
@@ -94,12 +95,14 @@ export function LostScreen({ game }: { readonly game: Game }): ReactElement {
   );
 }
 
+const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'] as const, LAST_CONTRACT = 7;
 export function EndScreen({ game }: { readonly game: Game }): ReactElement {
+  const { contract } = game.profile, left = LAST_CONTRACT - Number.parseInt(contract);
   return (
     <div className="over solid">
       <div className="metal sheet">
-        <div className="led center"><h2>That is as far as the charts go</h2><p>Five more contracts, the open belt and the other companies are still to come. Your plates are safe.</p></div>
-        <button type="button" className="go whole" autoFocus onClick={() => { game.play(); }}>Play Company on a new rock</button>
+        <div className="led center"><h2>That is as far as the charts go</h2><p>{COUNT[left]} more {left === 1 ? 'contract' : 'contracts'}, the open belt and the other companies are still to come. Your plates are safe.</p></div>
+        <button type="button" className="go whole" autoFocus onClick={() => { game.play(); }}>Play {CONTRACTS[contract].name} on a new rock</button>
         <button type="button" className="go dim whole" onClick={() => { game.startAgain(); }}>Start a new charter</button>
         <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Title</button>
       </div>

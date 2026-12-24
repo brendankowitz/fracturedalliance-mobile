@@ -1,10 +1,12 @@
 /** What is kept between visits: licences, plates, the way through the charter, and the contract being played. */
+import { carryFrom, type Carry } from '@game/carry';
 import { isRecord, isWhole } from '@game/check';
 import { CONTRACTS, nextContracts, type ContractId } from '@game/contracts';
+import { PLAIN_FLAGSHIP } from '@game/fleet';
 import { newGame } from '@game/newGame';
 import { mixSeed } from '@game/rng';
 import type { BlueprintId } from '@game/rules';
-import { dayOf, type GameState, type Rival } from '@game/state';
+import { dayOf, type GameState } from '@game/state';
 import type { CaptainId } from '../story/captains';
 import type { EndingId } from '../story/endings';
 import type { TruthId } from '../story/types';
@@ -16,17 +18,16 @@ export const LICENCES = 3;
 const FIRST_ROCK = 26;
 
 export interface Settings { readonly sound: boolean; readonly leftHanded: boolean; readonly reducedMotion: boolean }
-/** Late Fee, which joins every fight. */
-export interface Flagship { readonly hull: 'scout' | 'fighter' | 'bastion'; readonly scars: number; readonly medals: number }
 
-export interface Profile {
+/** With what one contract leaves for the next. */
+export interface Profile extends Carry {
   readonly version: 2;
   readonly seed: number;
 
   // This charter
   readonly charter: number;
   readonly licences: number;
-  /** The contract being played, or to be played next. */
+  /** The contract being played, or to be played next. While it is one that was won, the player has yet to choose between those after it. */
   readonly contract: ContractId;
   /** The contracts won so far, in order. */
   readonly path: readonly ContractId[];
@@ -39,17 +40,12 @@ export interface Profile {
   /** Null until a charter begins with a choice of captain. */
   readonly captain: CaptainId | null;
   readonly blueprints: readonly BlueprintId[];
-  readonly trust: Readonly<Record<Rival, number>>;
-  readonly flagship: Flagship;
-  /** Cells of Anvil where something was destroyed for good. */
-  readonly craters: readonly number[];
 
   // For ever
   readonly flown: boolean;
   readonly plates: readonly number[];
   readonly truthsSeen: readonly TruthId[];
   readonly endings: readonly { readonly truth: TruthId; readonly ending: EndingId }[];
-  readonly unlocks: readonly string[];
   /** The best day each contract was won on. */
   readonly best: Readonly<Partial<Record<ContractId, number>>>;
   /** The most haulers filled in the open belt, for each shape of belt. */
@@ -64,26 +60,37 @@ function pickTruth(seed: number, seen: readonly TruthId[]): TruthId {
   return open[mixSeed(seed, 7) % open.length] ?? 'engineer';
 }
 
-type Charter = Pick<Profile, 'licences' | 'contract' | 'path' | 'attempts' | 'heard' | 'run' | 'truth' | 'captain' | 'blueprints' | 'trust' | 'flagship' | 'craters'>;
+type Charter = Pick<Profile, 'licences' | 'contract' | 'path' | 'attempts' | 'heard' | 'run' | 'truth' | 'captain' | 'blueprints' | 'trust' | 'grudge' | 'flagship' | 'craters'>;
 const freshCharter = (seed: number, seen: readonly TruthId[]): Charter => ({
   licences: LICENCES, contract: '1', path: [], attempts: 0, heard: [], run: null, truth: pickTruth(seed, seen), captain: null, blueprints: [],
-  trust: { kryll: 1, hollum: 2, grund: 2 }, flagship: { hull: 'scout', scars: 0, medals: 0 }, craters: [],
+  trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: PLAIN_FLAGSHIP, craters: [],
 });
 export const newProfile = (seed: number): Profile => ({
   version: 2, seed, charter: 1, ...freshCharter(seed, []), flown: false, plates: [], truthsSeen: [], endings: [], unlocks: [], best: {}, quickBest: {},
   settings: { sound: true, leftHanded: false, reducedMotion: false },
 });
 
+const carryOf = ({ trust, grudge, flagship, craters, unlocks }: Profile): Carry => ({ trust, grudge, flagship, craters, unlocks });
+
 export function deal(profile: Profile): GameState {
   const first = profile.charter === 1 && profile.contract === '1' && profile.attempts === 0;
   // Its place in the list, which for the first two is the number the first released game mixed in.
   const place = Object.keys(CONTRACTS).indexOf(profile.contract) + 1;
   const seed = first ? FIRST_ROCK : [profile.charter, place, profile.attempts].reduce(mixSeed, profile.seed);
-  return newGame(profile.contract, seed, { captain: profile.captain, blueprints: profile.blueprints, friend: null, condition: null, terms: [] });
+  return newGame(profile.contract, seed, { captain: profile.captain, blueprints: profile.blueprints, friend: null, condition: null, terms: [], carry: carryOf(profile) });
 }
 
-/** Where a choice of two is not offered yet, it is the first. Where the charts end, the same one again. */
-const after = (won: ContractId): ContractId => nextContracts(won)[0] ?? won;
+/** The one after it. The same one stays where the charts end, and where there are two to choose from. */
+function after(won: ContractId): ContractId {
+  const next = nextContracts(won);
+  return next.length === 1 ? next[0] ?? won : won;
+}
+/** The contracts the player has to choose between before going on. Empty when there is nothing to choose. */
+export function choicesOf({ run, path, contract }: Profile): readonly ContractId[] {
+  const next = run === null && path.includes(contract) ? nextContracts(contract) : [];
+  return next.length > 1 ? next : [];
+}
+export const choose = (profile: Profile, contract: ContractId): Profile => (choicesOf(profile).includes(contract) ? { ...profile, contract } : profile);
 
 export function afterWin(profile: Profile, contract: ContractId, day: number): Profile {
   const { plate } = CONTRACTS[contract];
@@ -97,9 +104,12 @@ export function afterWin(profile: Profile, contract: ContractId, day: number): P
 }
 export const afterLoss = (profile: Profile): Profile =>
   ({ ...profile, run: null, heard: [], attempts: profile.attempts + 1, licences: profile.licences - 1 });
-/** Banks a contract that has ended. One that has not is left alone. */
-export const settle = (profile: Profile, run: GameState): Profile =>
-  run.result === 'won' ? afterWin(profile, run.contract, dayOf(run)) : run.result === 'lost' ? afterLoss(profile) : profile;
+/** Banks a contract that has ended. One that has not is left alone. A lost one starts again from what the last one won left, but for unlocks. */
+export function settle(profile: Profile, run: GameState): Profile {
+  if (run.result === null) return profile;
+  const carry = carryFrom(run, carryOf(profile));
+  return run.result === 'won' ? { ...afterWin(profile, run.contract, dayOf(run)), ...carry } : { ...afterLoss(profile), unlocks: carry.unlocks };
+}
 /** What was found and unlocked is kept. The rocks, and the truth, are dealt afresh. */
 export const newCharter = (profile: Profile, seed: number): Profile =>
   ({ ...profile, seed, charter: profile.charter + 1, ...freshCharter(seed, profile.truthsSeen) });
@@ -132,7 +142,7 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
   if (!isRecord(data)) return null;
   if (data['version'] === 1) data = fromVersion1(data);
   if (!isRecord(data) || data['version'] !== 2) return null;
-  const { seed, charter, licences, contract, attempts, flown, truth, captain, trust, flagship, settings } = data;
+  const { seed, charter, licences, contract, attempts, flown, truth, captain, trust, grudge, flagship, settings } = data;
   const whole = readRun(data['run']), fresh = newProfile(isSeed(seed) ? seed : spare), truthsSeen = those(data['truthsSeen'], isTruth);
   const plates = those(data['plates'], isPlate), path = those(data['path'], isContract);
   const playing = isContract(contract) ? contract : whole?.contract ?? (plates.length > 0 ? '2' : '1');
@@ -149,7 +159,8 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
     truth: isTruth(truth) ? truth : pickTruth(fresh.seed, truthsSeen),
     captain: isCaptain(captain) ? captain : null,
     blueprints: those(data['blueprints'], isBlueprint),
-    trust: { kryll: amount(trust, 'kryll', 1, 5), hollum: amount(trust, 'hollum', 2, 5), grund: amount(trust, 'grund', 2, 5) },
+    trust: isRecord(trust) ? { kryll: amount(trust, 'kryll', 1, 5), hollum: amount(trust, 'hollum', 2, 5), grund: amount(trust, 'grund', 2, 5) } : null,
+    grudge: { kryll: amount(grudge, 'kryll', 0, 5), hollum: amount(grudge, 'hollum', 0, 5), grund: amount(grudge, 'grund', 0, 5) },
     flagship: { hull: hull === 'fighter' || hull === 'bastion' ? hull : 'scout', scars: amount(flagship, 'scars', 0), medals: amount(flagship, 'medals', 0) },
     craters: those(data['craters'], isCell),
     flown: typeof flown === 'boolean' ? flown : fresh.flown,
@@ -166,10 +177,34 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
 }
 
 /** Where a profile is kept. The web build uses the browser; an app can supply its own. */
-export interface ProfileStore { read(): string | null; write(text: string): void }
-const KEY = 'fractured-alliance.profile';
+export interface ProfileStore {
+  read(): string | null;
+  write(text: string): void;
+  /** What the first released game left, which is read and never written. */
+  readOld?(): string | null;
+}
+
+/** Whether a save was written by a later game than this one. It is not ours to change. */
+function isNewer(text: string | null): boolean {
+  if (text === null) return false;
+  try { const data: unknown = JSON.parse(text); return isRecord(data) && Number(data['version']) > 2; } catch { return false; }
+}
+export interface Opened {
+  readonly profile: Profile;
+  /** False when what is kept there must stay as it is. */
+  readonly writable: boolean;
+}
+export function openProfile(store: ProfileStore, spare: number): Opened {
+  const text = store.read(), writable = !isNewer(text);
+  const profile = parseProfile(text, spare) ?? (writable ? parseProfile(store.readOld?.() ?? null, spare) : null) ?? newProfile(spare);
+  return { profile, writable };
+}
+
+const KEY = 'fractured-alliance.profile.2', OLD_KEY = 'fractured-alliance.profile';
+const readKey = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
 export const browserStore: ProfileStore = {
-  read() { try { return localStorage.getItem(KEY); } catch { return null; } },
+  read: () => readKey(KEY),
+  readOld: () => readKey(OLD_KEY),
   // A full or forbidden store must not stop the game.
   write(text) { try { localStorage.setItem(KEY, text); } catch { /* The game goes on, unsaved. */ } },
 };

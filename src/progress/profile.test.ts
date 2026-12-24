@@ -1,10 +1,23 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { CRATERS, goodCorners } from '@game/board';
+import { addCrater, fits } from '@game/colony';
 import { DAY } from '@game/content';
+import * as contracts from '@game/contracts';
 import { newGame } from '@game/newGame';
-import { newBuilding } from '@game/state';
+import { newBuilding, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { SYSTEMS } from '@game/systems';
-import { afterLoss, afterWin, deal, newCharter, newProfile, parseProfile, type Profile } from './profile';
+import { afterLoss, afterWin, choicesOf, choose, deal, newCharter, newProfile, openProfile, parseProfile, settle, type Profile, type ProfileStore } from './profile';
+
+/** The second contract in the middle of its first raid, with rounds in the air. */
+function raided(): GameState {
+  const run = newGame('2', 4), [anvil] = run.rocks;
+  run.credits = 5000;
+  for (const cell of [1, 2, 3, 6, 7, 8, 9]) if (fits(run, anvil, 'solar', cell)) anvil.buildings.push(newBuilding((run.nextId += 1) - 1, 'solar', cell, DAY));
+  run.tick = 21 * DAY - 1;
+  while (anvil.shots.length === 0) step(run);
+  return run;
+}
 
 describe('a profile', () => {
   it('comes back from a save with its contract half played', () => {
@@ -53,12 +66,11 @@ describe('a profile', () => {
     const filled = ['rules', ...SYSTEMS.flatMap(({ slice }) => slice?.name ?? [])];
     const bad: object[] = [
       ...Object.keys(run).filter((key) => key !== 'result' && !filled.includes(key)).map((key) => ({ [key]: null })),
-      ...Object.keys(run).filter((key) => !filled.includes(key)).map((key) => ({ [key]: undefined })),
       ...Object.keys(anvil).filter((key) => key !== 'focus').map((key) => rock({ [key]: null })),
-      ...Object.keys(anvil).map((key) => rock({ [key]: undefined })),
+      { rocks: undefined }, { seed: undefined }, { contract: undefined }, rock({ rock: undefined }), rock({ owner: undefined }), rock({ buildings: undefined }),
       { contract: '7' }, { contract: '1' }, { contract: 2 }, { result: 'draw' }, { raid: { sent: 4 } }, { raid: { sent: 0, coming: [{}] } }, { rules: { seats: 'x' } }, { relations: { trust: { kryll: 9 } } },
       { rocks: [] }, { rocks: [anvil, anvil] }, rock({ owner: 'kryll' }), rock({ buildings: [null] }), rock({ buildings: [] }), rock({ buildings: [{ ...command, kind: 'castle' }] }),
-      rock({ buildings: [{ ...command, cell: 36 }] }), rock({ buildings: [command, command] }), rock({ ships: [{}] }), rock({ shots: [null] }), rock({ stores: {} }), rock({ people: -1 }),
+      rock({ buildings: [{ ...command, cell: 36 }] }), rock({ buildings: [command, command] }), rock({ ships: [{}] }), rock({ shots: [null] }), rock({ stores: 'x' }), rock({ people: -1 }),
       rock({ site: { ...anvil.site, seams: [] } }), { nextId: 1 }, { prices: { ...run.prices, ember: { level: 1, history: [] } } }, { tick: 0.5 }, { credits: 'lots' },
     ];
     for (const damage of bad) {
@@ -66,10 +78,25 @@ describe('a profile', () => {
       expect(parseProfile(JSON.stringify(saved)), JSON.stringify(damage)).toMatchObject({ contract: '2', plates: [1], run: null });
     }
   });
-  it('fills in the rules and systems that a run was saved without', () => {
-    const run = newGame('2', 4), { rules, belt, ...older } = run, { seats, ...fewer } = rules;
-    expect([seats, belt]).toBeDefined();
-    expect(parseProfile(JSON.stringify({ ...newProfile(5), contract: '2', run: { ...older, rules: fewer } }))?.run).toEqual(run);
+  it('fills in any one field that a run was saved without, at every level', () => {
+    const run = raided(), [anvil] = run.rocks, profile = { ...newProfile(5), contract: '2' as const, run };
+    expect([anvil.ships.length, anvil.shots.length].every((n) => n > 0)).toBe(true);
+    anvil.missiles.push({ id: run.nextId, side: 'kryll', warhead: 'blast', target: 3, x: 0, y: 0, heading: 1, high: 300, hp: 3 });
+    run.nextId += 1;
+    // Without these there is no telling which thing it was, or where.
+    const itself = ['id', 'kind', 'cell', 'side', 'target', 'x', 'y', 'from', 'to', 'rock', 'owner', 'buildings', 'site'];
+    const levels: [string, (copy: GameState) => object | undefined][] = [
+      ['run', (s) => s], ['rules', (s) => s.rules], ['belt', (s) => s.belt], ['relations.trust', (s) => s.relations.trust], ['fleet.flagship', (s) => s.fleet.flagship], ['loan', (s) => s.loan], ['prices.ember', (s) => s.prices.ember],
+      ['colony', (s) => s.rocks[0]], ['tanks', (s) => s.rocks[0].tanks], ['building', (s) => s.rocks[0].buildings[1]], ['ship', (s) => s.rocks[0].ships[0]], ['shot', (s) => s.rocks[0].shots[0]], ['missile', (s) => s.rocks[0].missiles[0]],
+    ];
+    for (const [name, find] of levels) for (const key of Object.keys(find(run) ?? {}).filter((k) => !itself.includes(k) && !(name === 'run' && ['contract', 'seed', 'rocks', 'nextId', 'raid'].includes(k)))) {
+      const copy = structuredClone(profile), thing = find(copy.run);
+      Reflect.deleteProperty(thing ?? {}, key);
+      const read = parseProfile(JSON.stringify(copy))?.run ?? null;
+      if (read === null) throw new Error(`The run was dropped without ${name}.${key}`);
+      expect(find(read), `${name}.${key}`).toHaveProperty(key);
+      for (let n = 0; n < 60; n += 1) step(read);
+    }
   });
   it('deals the same gentle rock first, and new ones after that', () => {
     expect(deal(newProfile(1)).seed).toBe(deal(newProfile(2)).seed);
@@ -91,4 +118,71 @@ describe('a profile', () => {
     expect(afterLoss(won).licences).toBe(2);
     expect(newCharter(afterLoss(won), 7)).toMatchObject({ licences: 3, contract: '1', plates: [1], charter: 2 });
   });
+});
+
+describe('where a profile is kept', () => {
+  const store = (now: string | null, old: string | null): ProfileStore => ({ read: () => now, readOld: () => old, write: () => undefined });
+  const version1 = JSON.stringify({ version: 1, seed: 77, charter: 1, licences: 2, contract: 2, attempts: 1, plates: [1], best: {}, sound: true, flown: true, heard: [], run: null });
+  const mine = JSON.stringify({ ...newProfile(5), licences: 1 });
+
+  it('is read from the new place first', () => { expect(openProfile(store(mine, version1), 9)).toMatchObject({ writable: true, profile: { seed: 5, licences: 1 } }); });
+  it('is read from the old place when the new one is empty or unreadable', () => {
+    for (const now of [null, '', '{"version":2', '[]', '{"version":"x"}']) expect(openProfile(store(now, version1), 9)).toMatchObject({ writable: true, profile: { version: 2, seed: 77, licences: 2, plates: [1] } });
+  });
+  it('is not to be written over when a later game wrote it', () => { expect(openProfile(store('{"version":3,"seed":1}', version1), 9)).toMatchObject({ writable: false, profile: { seed: 9 } }); });
+  it('starts afresh when there is nothing', () => { expect(openProfile(store(null, null), 9)).toEqual({ writable: true, profile: newProfile(9) }); });
+});
+
+describe('what one contract leaves for the next', () => {
+  const won = (change: (run: GameState) => void, profile: Profile = newProfile(3)): Profile => {
+    const run = deal(profile);
+    change(run);
+    run.result = 'won';
+    return settle(profile, run);
+  };
+  it('is trust, grudges, the flagship, craters and unlocks', () => {
+    const profile = won((run) => {
+      run.relations.trust.kryll = 0;
+      run.relations.grudge.kryll = 2;
+      run.fleet.flagship = { hull: 'fighter', scars: 1, medals: 2 };
+      run.finds.unlocks.push('archive');
+      addCrater(run.rocks[0], 9);
+    });
+    expect(profile).toMatchObject({ contract: '2', trust: { kryll: 0, hollum: 2 }, grudge: { kryll: 2 }, flagship: { hull: 'fighter', scars: 1 }, craters: [9], unlocks: ['archive'] });
+    const kept = parseProfile(JSON.stringify(profile));
+    expect(kept).toEqual(profile);
+    const next = deal(kept ?? profile), [{ site }] = next.rocks;
+    expect(next).toMatchObject({ relations: { trust: { kryll: 0 }, grudge: { kryll: 2 } }, fleet: { flagship: { hull: 'fighter' } }, finds: { unlocks: ['archive'] } });
+    expect(site.craters).toEqual([...CRATERS, 9]);
+    expect(site.seams[9]).toBeNull();
+    expect(newCharter(profile, 1)).toMatchObject({ trust: null, craters: [], flagship: { hull: 'scout' }, unlocks: ['archive'] });
+  });
+  it('is only what was unlocked when the contract is lost', () => {
+    const run = deal(newProfile(3));
+    Object.assign(run, { result: 'lost' });
+    run.relations.trust.kryll = 4;
+    run.finds.unlocks.push('archive');
+    expect(settle(newProfile(3), run)).toMatchObject({ trust: null, unlocks: ['archive'], licences: 2 });
+  });
+  it('changes nothing about the second contract after an ordinary first one', () => {
+    const profile = won(() => undefined), dealt = deal(profile);
+    expect(dealt).toEqual(newGame('2', dealt.seed));
+  });
+  it('always leaves room for a refinery between two mines, however many craters there are', () => {
+    const craters = Array.from({ length: 36 }, (_, cell) => cell);
+    for (let seed = 0; seed < 40; seed += 1) {
+      const [{ site }] = deal({ ...newProfile(seed), attempts: 1, craters }).rocks;
+      expect(goodCorners(site.seams, site.craters).length).toBeGreaterThanOrEqual(3);
+    }
+  });
+});
+
+it('waits for a choice where two contracts can follow, and not where one can', () => {
+  const profile = afterWin(newProfile(1), '2', 80);
+  expect(choicesOf(profile)).toEqual([]);
+  vi.spyOn(contracts, 'nextContracts').mockReturnValue(['3a', '3b']);
+  expect(choicesOf(profile)).toEqual(contracts.CONTRACTS['2'].next);
+  expect(choose(profile, '3b').contract).toBe('3b');
+  expect(choose(profile, '7').contract).toBe('2');
+  vi.restoreAllMocks();
 });

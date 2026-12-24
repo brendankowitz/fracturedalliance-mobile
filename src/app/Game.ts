@@ -5,7 +5,7 @@ import { nextContracts, type ContractId } from '@game/contracts';
 import { goalOf, type Progress } from '@game/goal';
 import { dayOf, type GameState } from '@game/state';
 import { step } from '@game/step';
-import { deal, newCharter, newProfile, parseProfile, settle, type Profile, type ProfileStore } from '@progress/profile';
+import { choicesOf, choose, deal, newCharter, newProfile, openProfile, settle, type Profile, type ProfileStore } from '@progress/profile';
 import type { SceneName, Scenes, Stage } from '@render/Stage';
 import { cuesFor, type CueName } from './audio/cues';
 import { SoundEngine } from './audio/SoundEngine';
@@ -14,7 +14,7 @@ import { showcase, SHOWCASE_DAYS } from './showcase';
 import { VIEWS } from './views';
 import type { Drag } from './views/view';
 
-export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'lost' | 'over' | 'end';
+export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'lost' | 'over' | 'choice' | 'end';
 /** What the last contract came to, for the screens after it. */
 export interface Outcome { readonly contract: ContractId; readonly day: number; readonly goal: Progress; readonly reason: 'late' | 'command' }
 
@@ -39,6 +39,8 @@ export class Game {
   session: Session | null = null;
   outcome: Outcome | null = null;
   sideways = false;
+  /** False when the save is from a later game than this one. It is left as it is, and nothing here is saved. */
+  kept: boolean;
   /** Whether the phone has taken its graphics away, or has given them back and the player has yet to go on. */
   graphics: 'fine' | 'lost' | 'back' = 'fine';
   version = 0;
@@ -56,8 +58,9 @@ export class Game {
 
   constructor(store: ProfileStore) {
     this.#store = store;
-    const seed = freshSeed();
-    this.profile = parseProfile(store.read(), seed) ?? newProfile(seed);
+    const { profile, writable } = openProfile(store, freshSeed());
+    this.profile = profile;
+    this.kept = writable;
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') this.#leave(); else this.#sound.resume();
     });
@@ -108,7 +111,7 @@ export class Game {
   #save(): void {
     const { session } = this;
     if (session !== null && session.state.result === null) this.profile = { ...this.profile, run: session.state, heard: session.heard };
-    this.#store.write(JSON.stringify(this.profile));
+    if (this.kept) this.#store.write(JSON.stringify(this.profile));
   }
   /** Pauses and saves. The player starts the clock again. */
   hold(): void {
@@ -119,6 +122,7 @@ export class Game {
   #leave(): void { this.hold(); this.#sound.suspend(); }
   /** Forgets everything. Letting go of the contract stops it from being saved again on the way out. */
   clear(): void {
+    this.kept = true;
     this.session = null;
     this.profile = newProfile(freshSeed());
     this.#save();
@@ -126,8 +130,11 @@ export class Game {
 
   play(): void {
     if (this.profile.licences <= 0) { this.#go('over'); return; }
+    if (choicesOf(this.profile).length > 0) { this.#go('choice'); return; }
     if (this.profile.run === null && this.profile.contract === '1' && !this.profile.flown) this.#fly(); else this.#begin();
   }
+  /** Answers the choice between two contracts, and starts the one chosen. */
+  choose(contract: ContractId): void { this.profile = choose(this.profile, contract); this.#save(); this.play(); }
   #fly(): void {
     this.#demo = null;
     this.lit = 0;

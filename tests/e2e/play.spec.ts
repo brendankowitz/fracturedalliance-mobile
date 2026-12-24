@@ -4,7 +4,7 @@ import { DAY, HAULER } from '../../src/game/content';
 import { deal, newProfile, type Profile } from '../../src/progress/profile';
 import { step } from '../../src/game/step';
 
-const KEY = 'fractured-alliance.profile';
+const KEY = 'fractured-alliance.profile.2';
 const HEARD = ['hello', 'hauler', 'grow', 'picture', 'notice', 'guard', 'first', 'second'];
 
 /** Starts from a save, but only the first time, so that a reload shows what the game itself saved. */

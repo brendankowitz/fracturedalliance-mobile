@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DAY, HAULER } from '@game/content';
 import { step } from '@game/step';
-import { deal, newProfile, parseProfile, type Profile, type ProfileStore } from '@progress/profile';
+import { browserStore, deal, newProfile, parseProfile, type Profile, type ProfileStore } from '@progress/profile';
 import { Game } from './Game';
 
 /** jsdom has no media queries. This one says whether the phone is on its side. */
@@ -79,4 +79,28 @@ it('turning the phone on its side pauses and saves, and turning it back leaves i
   turn(false);
   expect(game.sideways).toBe(false);
   expect(session?.speed).toBe(0);
+});
+
+it('never writes over a save from a later version, unless it is asked to clear it', () => {
+  const store = keep(newProfile(3)), later = '{"version":3,"seed":1}';
+  store.text = later;
+  const game = new Game(store);
+  game.title();
+  game.play();
+  window.dispatchEvent(new Event('pagehide'));
+  expect(store.text).toBe(later);
+  expect(game.kept).toBe(false);
+  game.clear();
+  expect(store.saved.version).toBe(2);
+});
+
+it('leaves the save of the released game where it is', () => {
+  localStorage.clear();
+  const old = JSON.stringify({ version: 1, seed: 77, charter: 1, licences: 2, contract: 1, attempts: 0, plates: [], best: {}, sound: true, flown: true, heard: [], run: null });
+  localStorage.setItem('fractured-alliance.profile', old);
+  const game = new Game(browserStore);
+  game.title();
+  expect(game.profile.licences).toBe(2);
+  expect(localStorage.getItem('fractured-alliance.profile')).toBe(old);
+  expect(JSON.parse(localStorage.getItem('fractured-alliance.profile.2') ?? '{}')).toMatchObject({ version: 2, seed: 77 });
 });

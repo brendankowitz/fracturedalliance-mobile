@@ -1,7 +1,7 @@
 /**
  * Whole contracts recorded with the first released version of the simulation: what the player did, and a hash of
  * each day. Players have saves from it, so contracts 1 and 2 must go on playing exactly like this. The recordings
- * are never made again, but for three days of one of them, which says why in its `note`. When the state changes shape, only `released` below may change, to read it the old way.
+ * are never made again, but for the last two days of one of them, which says why in its `note`. When the state changes shape, only `released` below may change, to read it the old way.
  */
 import type { GameState } from '@game/state';
 import { apply, step } from '@game/step';
@@ -20,15 +20,17 @@ export interface Recording {
 
 /** What was "ours" is now "us", and everything said nothing of which rock it was on. */
 const releasedSide = (thing: object): object => ('side' in thing && thing.side === 'us' ? { ...thing, side: 'ours' } : thing);
+/** Ships had no hull, and a shot said nothing of what it was for or how hard it hit. */
+const releasedFlyer = (thing: object): object => ({ ...releasedSide(thing), hull: undefined, sky: undefined, damage: undefined });
 /** The state as the released version kept it: one rock, and everything in one place. */
 function released(state: GameState): unknown {
   const { seed, rng, tick, nextId, credits, shipped, prices, loan, result } = state, [{ site, people, stores, buildings, short, tanks, alert, focus, ships, shots }] = state.rocks;
   return {
     version: 1, contract: Number(state.contract), seed, site, rng, tick, nextId, credits, people, shipped, stores, prices, buildings, short, tanks, loan, alert, focus,
-    raids: state.raid.sent, ships: ships.map(releasedSide), shots: shots.map(releasedSide), result,
+    raids: state.raid.sent, ships: ships.map(releasedFlyer), shots: shots.map(releasedFlyer), result,
   };
 }
-const releasedEvent = (event: GameEvent): unknown => ({ ...releasedSide(event), rock: undefined });
+const releasedEvent = (event: GameEvent): unknown => ({ ...releasedSide(event), rock: undefined, ...(event.type === 'movedIn' ? { type: 'arrived' } : {}) });
 /** A command of the released version, as it is given now. */
 export const commandNow = (command: object): Command => ({ ...command, rock: 0 }) as Command;
 

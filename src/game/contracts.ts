@@ -1,4 +1,5 @@
 /** The nine contracts as data. What people say in them is in src/story, and when they say it in src/app/story. */
+import type { BeltPlan } from './belt';
 import type { Kind, Ore } from './content';
 
 export type ContractId = '1' | '2' | '3a' | '3b' | '4' | '5a' | '5b' | '6' | '7';
@@ -34,6 +35,8 @@ export interface ContractDef {
   readonly raids: readonly Raid[];
   /** The day a Kryll ship comes to look, and only looks. */
   readonly flyby?: number;
+  /** Its map. Without one there is no belt to see. */
+  readonly belt?: BeltPlan;
   /** The piece of the recorder that winning it turns up. */
   readonly plate: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   /** What can be played after it. Two means a choice. */
@@ -60,6 +63,7 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   '3a': {
     name: 'Unclaimed', goal: { kind: 'shipOre', ore: 'nightglass', crates: 20 }, deadline: 130, plate: 3, next: ['4'], ready: false,
     views: ['scan', 'rock', 'trade'], buildings: ARMED, raids: [],
+    belt: { rocks: 7, rivals: [{ who: 'hollum', strength: 1 }] },
   },
 
   '3b': {
@@ -70,26 +74,31 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   '4': {
     name: 'The Magistrate', goal: { kind: 'ship', crates: 250 }, deadline: 140, plate: 4, next: ['5a', '5b'], ready: false,
     views: ['scan', 'rock', 'trade', 'comms'], buildings: ARMED, raids: [],
+    belt: { rocks: 7, rivals: [{ who: 'kryll', strength: 2 }] },
   },
 
   '5a': {
     name: 'Dry dock', goal: { kind: 'destroyShip', ship: 'Contempt of Court' }, deadline: 150, plate: 5, next: ['6'], ready: false,
     views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: ARMED, raids: [],
+    belt: { rocks: 8, rivals: [{ who: 'kryll', strength: 3 }] },
   },
 
   '5b': {
     name: 'Answering fire', goal: { kind: 'barrage', buildings: 6 }, deadline: 150, plate: 5, next: ['6'], ready: false,
     views: ['scan', 'rock', 'trade', 'comms'], buildings: ARMED, raids: [],
+    belt: { rocks: 8, rivals: [{ who: 'kryll', strength: 3 }] },
   },
 
   '6': {
     name: 'Crossfire', goal: { kind: 'breakOrPeace', trust: 4 }, deadline: 150, plate: 6, next: ['7'], ready: false,
     views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: ARMED, raids: [],
+    belt: { rocks: 9, rivals: [{ who: 'hollum', strength: 4 }, { who: 'grund', strength: 4 }] },
   },
 
   '7': {
     name: 'Tribunal', goal: { kind: 'reach', place: 'courthouse' }, deadline: 100, plate: 7, next: [], ready: false,
     views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: ARMED, raids: [],
+    belt: { rocks: 9, rivals: [{ who: 'kryll', strength: 5 }] },
   },
 };
 
