@@ -107,6 +107,8 @@ leave short end it. A belt code of three words gives a friend the same belt, and
 | **Open belt** | Playable, once you have won contract 2. A quick game with a belt of the day |
 | **Contracts 6 and 7** | In the works. Taking sides, ramming, and who broke the world |
 
+After one visit it also plays without a connection. Add it to the home screen, and it fills the whole screen.
+
 The whole design is in [`docs/functional-design.md`](docs/functional-design.md).
 
 ## Running it
