@@ -6,9 +6,10 @@ import { DAY } from '@game/content';
 import { burnsADay, enginesOn, flightLeft, flightPlan, type FlightPlan } from '@game/move';
 import { forecast, ramCosts, runLacks } from '@game/ram';
 import { RIVALS } from '@game/relations';
-import { colonyAt, type Colony, type GameState, type Rival } from '@game/state';
+import { colonyAt, type Colony, type GameState } from '@game/state';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
+import { atStart, SHORT } from '../story/people';
 import { nameOf } from '../tells/belt';
 import { days } from '../tells/words';
 import { Card } from './Card';
@@ -71,11 +72,11 @@ export function UnderWay({ session, close }: { readonly session: Session; readon
   );
 }
 
-const NAMES: Readonly<Record<Rival, string>> = { kryll: 'Kryll', hollum: 'Hollum', grund: 'Grund' };
 /** What it does to us in the eyes of all three, whether their command breaks or not. */
 function grief(state: GameState, { rock, owner }: Colony): string {
-  const { lost, truce } = ramCosts(state, rock), others = RIVALS.filter((who) => who !== owner && lost[who] > 0).map((who) => `, ${NAMES[who]} −${lost[who]}`);
-  return `${truce ? 'Truce over. ' : ''}Trust: ${owner === 'us' ? '' : NAMES[owner]} 0 and a grudge${others.join('')}.`;
+  const { lost, truce, blamed } = ramCosts(state, rock), others = RIVALS.filter((who) => who !== owner && lost[who] > 0).map((who) => `, ${SHORT[who]} −${lost[who]}`);
+  if (blamed !== null) return `${atStart(SHORT[blamed])} gets the blame, so it costs no trust.`;
+  return `${truce ? 'Truce over. ' : ''}Trust: ${owner === 'us' ? '' : SHORT[owner]} 0 and a grudge${others.join('')}.`;
 }
 
 /** Flying into somebody. The first tap says what it will cost, and what is likely to be left. */

@@ -4,8 +4,11 @@ import { newGame } from '@game/newGame';
 import { nextRaid, planRaid } from '@game/raid';
 import { canVeer, ramCosts, secondsLeft } from '@game/ram';
 import type { GameState } from '@game/state';
-import type { Setup } from '@game/rules';
+import { ring } from '@game/relations';
+import { PLAIN, type Setup } from '@game/rules';
 import { apply, step } from '@game/step';
+import type { GameEvent } from '@game/systems';
+import { buyer, hauler, priceOf } from '@game/trade';
 import { newProfile, parseProfile } from '@progress/profile';
 import { CARELESS, NOBODY, STEADY, fly, ready, type Pilot } from './rammer';
 
@@ -159,6 +162,62 @@ describe('what ramming somebody costs', () => {
     while (state.burn.run !== null) step(state);
     expect(state.relations).toMatchObject({ trust: { grund: 4, hollum: 4, kryll: 2 }, grudge: { grund: 0 } });
   });
+});
+
+describe('whoever has been broken', () => {
+  /** Right after a crash with the Elder, who had asked for all sorts of things. */
+  const after = (strength: number): { readonly state: GameState; readonly events: string[]; readonly credits: number } => {
+    const state = ready(3, { strength, engines: 3 }), { relations } = state;
+    Object.assign(state, { contract: '6' });
+    Object.assign(relations.trust, { grund: 2, hollum: 2 });
+    state.orders.open.push({ id: 0, who: 'grund', ore: 'verdite', crates: 20, sent: 5, pay: 400, due: state.tick + 9 * DAY, passed: false }, { id: 1, who: 'hollum', ore: 'ember', crates: 20, sent: 0, pay: 400, due: state.tick + 90 * DAY, passed: false });
+    ring(state, 'grund', 'orderOffer', []);
+    ring(state, 'hollum', 'orderOffer', []);
+    relations.deals.push({ who: 'grund', sent: 0, kept: 1, missed: 1, fresh: false });
+    relations.owed = 3;
+    // Still in the dust, so that the way home can be watched.
+    fly(state, strength === 1 ? STEADY : NOBODY, 5000);
+    // The contract would be won here.
+    Object.assign(state, { contract: '7' });
+    const { credits } = state;
+    return { state, credits, events: goHome(state) };
+  };
+  it('asks for nothing any more, and what was open closes with a word and without costing trust', () => {
+    const { state, events, credits } = after(1), trust = { ...state.relations.trust };
+    expect(events).toContain('letGo');
+    expect(state.orders.open.map(({ who }) => who)).toEqual(['hollum']);
+    expect(state.relations.calls.map(({ who }) => who)).toEqual(['hollum']);
+    expect(state.relations.deals).toEqual([]);
+    expect(state.relations.said.grund?.about).toBe('defeated');
+    // Five crates had gone already, and those are paid for.
+    expect(state.credits).toBeCloseTo(credits + 5 * priceOf(state, 'verdite'));
+    const later: GameEvent[] = [];
+    for (let n = 0; n < 30 * DAY; n += 1) later.push(...step(state));
+    expect(later.filter((event) => 'who' in event && event.who === 'grund')).toEqual([]);
+    expect(state.relations.trust).toEqual(trust);
+  });
+  it('is still owed everything when they held', () => {
+    const { state, events } = after(5);
+    expect(events).not.toContain('letGo');
+    expect(state.orders.open).toHaveLength(2);
+    expect(state.relations.calls).toHaveLength(2);
+  });
+  it('buys nothing, not even from a friend of Odo', () => {
+    const state = newGame('4', 3, { ...PLAIN, captain: 'smuggler' });
+    while (hauler(state).docked) step(state);
+    expect(buyer(state, state.rocks[0])).toBe('odo');
+    state.relations.broken.push('hollum');
+    expect(buyer(state, state.rocks[0])).toBeNull();
+  });
+});
+it('costs no trust, and no truce, when an agent has put the blame on somebody else', () => {
+  const state = ready(3, { strength: 5, engines: 2 }), { relations } = state;
+  Object.assign(relations.trust, { grund: 4, hollum: 4, kryll: 4 });
+  relations.truce.grund = 0;
+  relations.blame = { who: 'grund', on: 'kryll', until: null };
+  expect(ramCosts(state, state.rocks[1]?.rock ?? 0)).toEqual({ lost: { grund: 0, hollum: 0, kryll: 0 }, truce: false, blamed: 'kryll' });
+  fly(state, NOBODY);
+  expect(relations).toMatchObject({ trust: { grund: 4, hollum: 4, kryll: 4 }, truce: { grund: 0 }, grudge: { grund: 0 } });
 });
 
 it('stops all ships from a broken rock, but not from another one that they have', () => {

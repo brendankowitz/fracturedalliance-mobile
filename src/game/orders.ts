@@ -4,7 +4,7 @@
  */
 import { count, flag, list, one, shape } from './check';
 import { DAY, ORE, ORES, type Ore } from './content';
-import { changeTrust, forgetCalls, ring, RIVALS, speak } from './relations';
+import { changeTrust, forgetCalls, isBroken, ring, RIVALS, speak } from './relations';
 import { mixSeed } from './rng';
 import { contractOf, type GameState, type Rival } from './state';
 import type { GameEvent, System } from './systems';
@@ -55,6 +55,7 @@ export const orderOf = (state: GameState, who: Rival): Order | undefined => stat
 function arrive(state: GameState, { who, ore, crates, days }: OrderPlan, events: GameEvent[]): void {
   const { orders } = state, id = orders.made;
   orders.made += 1;
+  if (isBroken(state, who)) return;
   // A crate or two either way, so that no two charters ask for quite the same.
   const wants = crates + (mixSeed(state.seed, 500 + id) % 3) - 1;
   orders.open.push({ id, who, ore, crates: wants, sent: 0, pay: inFives(wants * ORE[ore].price * PREMIUM), due: state.tick + days * DAY, passed: false });
@@ -98,7 +99,7 @@ function miss(state: GameState, order: Order, events: GameEvent[]): void {
 }
 
 /** How many more could still be filled, those yet to come included. */
-export const ordersLeft = (state: GameState): number => state.orders.open.length + (contractOf(state).orders?.length ?? 0) - state.orders.made;
+export const ordersLeft = (state: GameState): number => state.orders.open.length + (contractOf(state).orders ?? []).slice(state.orders.made).filter(({ who }) => !isBroken(state, who)).length;
 
 export const orders: System = {
   slice: {

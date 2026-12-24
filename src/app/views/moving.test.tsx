@@ -30,9 +30,13 @@ it('says how many haulers a flight misses', () => {
 it('says before the second tap what ramming somebody does to all their trust', () => {
   const state = ready(3, { strength: 4, engines: 1 }), rock = state.rocks[1]?.rock ?? 0, words = (): string => render(<div>{RamWords({ state, rock })}</div>).container.textContent;
   Object.assign(state.relations.trust, { grund: 2, hollum: 4, kryll: 1 });
-  expect(words()).toContain('Trust: Grund 0 and a grudge, Hollum −1.');
+  expect(words()).toContain('Trust: the Elder 0 and a grudge, Odo −1.');
   state.relations.truce.grund = 0;
-  expect(words()).toContain('Truce over. Trust: Grund 0 and a grudge, Kryll −1, Hollum −2.');
+  expect(words()).toContain('Truce over. Trust: the Elder 0 and a grudge, Vex −1, Odo −2.');
   Object.assign(state.relations, { trust: { grund: 0, hollum: 0, kryll: 0 }, truce: { grund: null, hollum: null, kryll: null } });
-  expect(words()).toMatch(/Trust: Grund 0 and a grudge\.$/);
+  expect(words()).toMatch(/Trust: the Elder 0 and a grudge\.$/);
+  Object.assign(state.relations, { trust: { grund: 4, hollum: 4, kryll: 4 }, truce: { grund: 0, hollum: null, kryll: null }, blame: { who: 'grund', on: 'kryll', until: null } });
+  expect(words()).toMatch(/Vex gets the blame, so it costs no trust\.$/);
+  // Reading the card starts nothing.
+  expect(state.relations.blame?.until).toBeNull();
 });

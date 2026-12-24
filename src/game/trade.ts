@@ -48,9 +48,11 @@ export function hauler(state: GameState): HaulerClock {
 }
 /** Whether crates can be loaded from this rock now. */
 export const canLoad = (state: GameState, colony: Colony): boolean => colony === state.rocks[0] && hauler(state).docked;
+/** Whether Odo buys at any time. A captain can have him for a friend, until his command is broken. */
+export const odoBuys = ({ rules, relations }: GameState): boolean => rules.sellToOdo && !relations.broken.includes('hollum');
 /** Who takes crates here now. The hauler goes first, because it pays more. */
 export const buyer = (state: GameState, colony: Colony): 'hauler' | 'odo' | null =>
-  (canLoad(state, colony) ? 'hauler' : state.rules.sellToOdo && colony === state.rocks[0] ? 'odo' : null);
+  (canLoad(state, colony) ? 'hauler' : odoBuys(state) && colony === state.rocks[0] ? 'odo' : null);
 
 export const priceOf = (state: GameState, ore: Ore): number => ORE[ore].price * state.prices[ore].level;
 /** What a crate brings here now. Odo pays less than the hauler. */

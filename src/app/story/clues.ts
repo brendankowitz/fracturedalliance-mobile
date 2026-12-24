@@ -2,6 +2,7 @@
 import { dayOf, type GameState } from '@game/state';
 import { TRUTHS } from '../../story/truths';
 import { toCall, type Call, type Charter, type When } from './call';
+import { isSilent } from './people';
 
 const from = (contract: number, day: number): When => (state) => Number.parseInt(state.contract) === contract && dayOf(state) >= day;
 /** Before the first rock is scanned: as soon as a scout is on its way, and on day 10 where nobody scans. */
@@ -21,6 +22,6 @@ export const CLUES: Readonly<Record<string, When>> = {
 export function clueCall(state: GameState, heard: readonly string[], charter: Charter): Call | null {
   const truth = state.mode === 'quick' ? undefined : TRUTHS.find(({ id }) => id === charter.truth);
   if (truth === undefined) return null;
-  const due = [...truth.tell.calls, ...truth.falseTrail.calls].find(({ id }) => !heard.includes(id) && CLUES[id]?.(state, charter) === true);
+  const due = [...truth.tell.calls, ...truth.falseTrail.calls].find(({ id, who }) => !heard.includes(id) && !isSilent(state, who) && CLUES[id]?.(state, charter) === true);
   return due === undefined ? null : toCall(state, due);
 }

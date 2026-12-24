@@ -10,7 +10,7 @@ import { count, flag, list, number, one, orNull, shape } from './check';
 import { TICKS_PER_SECOND } from './content';
 import { burnsADay, lieBeside } from './move';
 import { BARREL, TURRET, inPicture, strike } from './raid';
-import { changeTrust, MOST_TRUST, provoke, RIVALS } from './relations';
+import { changeTrust, isBlamed, MOST_TRUST, provoke, RIVALS, silence } from './relations';
 import { createRng } from './rng';
 import { colonyAt, underAttack, type Building, type Colony, type GameState, type Rival } from './state';
 import type { GameEvent } from './systems';
@@ -165,21 +165,22 @@ export function forecast(state: GameState, target: Colony): { readonly least: nu
   return { least: calm.ours, most: hard.ours, breaks: calm.breaks ? 'easily' : hard.breaks ? 'overburning' : 'no' };
 }
 
-/** What it costs to have flown into them, whether they broke or not. Whoever liked us has seen it. */
+/** What it costs to have flown into them, whether they broke or not. Whoever liked us has seen it, unless an agent has put the blame on somebody else. */
 function payWithTrust(state: GameState, who: Rival, events: GameEvent[]): void {
+  if (isBlamed(state, who)) return;
   changeTrust(state, who, -MOST_TRUST, events);
   state.relations.grudge[who] += 2;
   for (const other of RIVALS) if (other !== who && state.relations.trust[other] >= 3) changeTrust(state, other, -1, events);
 }
 /** The trust that ramming a rock would cost, worked out on a copy by the rules themselves, so that the card can promise it. */
-export function ramCosts(state: GameState, rock: number): { readonly lost: Readonly<Record<Rival, number>>; readonly truce: boolean } {
+export function ramCosts(state: GameState, rock: number): { readonly lost: Readonly<Record<Rival, number>>; readonly truce: boolean; /** Who is blamed instead of us, and then it costs none. */ readonly blamed: Rival | null } {
   const who = colonyAt(state, rock)?.owner, { relations: now } = state, lost = { kryll: 0, hollum: 0, grund: 0 };
-  if (who === undefined || who === 'us') return { lost, truce: false };
-  const then: GameState = { ...state, relations: { ...now, trust: { ...now.trust }, grudge: { ...now.grudge }, halfway: { ...now.halfway }, truce: { ...now.truce } } };
+  if (who === undefined || who === 'us') return { lost, truce: false, blamed: null };
+  const then: GameState = { ...state, relations: { ...now, trust: { ...now.trust }, grudge: { ...now.grudge }, halfway: { ...now.halfway }, truce: { ...now.truce }, breaking: { ...now.breaking }, blame: now.blame === null ? null : { ...now.blame } } };
   provoke(then, who, []);
   payWithTrust(then, who, []);
   for (const each of RIVALS) lost[each] = now.trust[each] - then.relations.trust[each];
-  return { lost, truce: now.truce[who] !== null };
+  return { lost, truce: now.truce[who] !== then.relations.truce[who], blamed: isBlamed(then, who) ? then.relations.blame?.on ?? null : null };
 }
 
 /** The player's own way into a run. An ending that calls for one can go straight to `beginRun`, which asks for nothing. */
@@ -211,7 +212,10 @@ export function applyRun(state: GameState, run: Run, command: RamCommand, events
 }
 
 function endRun(state: GameState, run: Run, events: GameEvent[]): void {
+  const who = colonyAt(state, run.target)?.owner;
   if (run.kept !== null) lieBeside(state, run.target);
+  // Said once we are home again, where it can be read.
+  if (run.kept?.breaks === true && who !== undefined && who !== 'us') silence(state, who, events);
   state.burn.run = null;
   state.burn.heat = {};
   events.push({ type: 'ramOver' });
