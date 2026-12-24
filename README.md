@@ -131,7 +131,7 @@ no clock and no `Math.random`, and lint stops anyone adding them. The same seed 
 **React stops at the canvas.** PixiJS draws the rock and everything on it. React draws the panels.
 
 **Every picture is ours, and made in code.** Buildings, ships, rocks and faces are modelled in Python and
-rendered with Blender. Ships and turrets are rendered at 24 headings under one light, so they always face what they are doing.
+rendered with Blender. Ships are rendered at 24 headings and turrets at 72, under one light, so they always face what they are doing.
 
 **So is every sound.** Web Audio makes them as they play.
 
