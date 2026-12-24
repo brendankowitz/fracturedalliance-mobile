@@ -26,7 +26,8 @@ export const CARELESS: Manner = { list: BALANCED, pause: 1, scouts: Infinity, se
 
 export interface Settled { readonly state: GameState; readonly day: number; readonly settled: number | null; readonly claimed: number | null; readonly robbed: number }
 
-export function settle(state: GameState, { list, pause, scouts, settles }: Manner): Settled {
+/** Plays until the contract ends, or until a chosen tick. */
+export function settle(state: GameState, { list, pause, scouts, settles }: Manner, until = Infinity): Settled {
   const queue = [...list], [anvil] = state.rocks;
   let ready = 0, settled: number | null = null, claimed: number | null = null, robbed = 0;
   const build = (colony: Colony, kind: Kind, good: (cell: number) => number): boolean => {
@@ -36,7 +37,7 @@ export function settle(state: GameState, { list, pause, scouts, settles }: Manne
     return true;
   };
   const act = (command: Command): void => { apply(state, command); };
-  while (state.result === null) {
+  while (state.result === null && state.tick < until) {
     for (const event of step(state)) {
       if (event.type === 'settled') settled ??= dayOf(state);
       if (event.type === 'claimed') claimed ??= dayOf(state);
