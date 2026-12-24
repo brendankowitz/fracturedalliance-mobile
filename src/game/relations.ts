@@ -329,9 +329,9 @@ function breakTruces(state: GameState, events: GameEvent[]): void {
   }
 }
 
-/** Whether a raid of theirs on us is announced, on its way or here. */
+/** Whether a raid of theirs on us is announced, on its way or here. The gunship is none, nor are the ships that come with it. */
 export const isRaiding = (state: GameState, who: Rival): boolean =>
-  raidsBy(state, who).length > 0 || state.rocks.some(({ owner, ships }) => owner === 'us' && ships.some(({ side }) => side === who) && !ships.some(({ hull }) => hull === 'contempt'));
+  raidsBy(state, who).length > 0 || state.rocks.some(({ owner, ships }) => owner === 'us' && ships.some(({ side }) => side === who) && !ships.some(({ side, hull }) => side === who && hull === 'contempt'));
 /** What has been announced still comes. A truce is for afterwards. */
 export const canSign = (state: GameState, who: Rival): boolean => state.relations.trust[who] >= TRUCE_TRUST && !atPeace(state, who) && !isBroken(state, who) && !isRaiding(state, who);
 /** An offer that can no longer be signed is taken back, and may be made again. */

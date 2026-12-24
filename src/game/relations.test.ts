@@ -4,8 +4,8 @@ import { DAY } from './content';
 import { breaksTruce } from './fleet';
 import { lookOf, WAR } from './hulls';
 import { newGame } from './newGame';
-import { planRaid, strike, warning } from './raid';
-import { agentDays, AGENTS, atPeace, canSend, canVisit, DEMAND, dealWith, GIFT, giftFor, homeOf, ifMet, isRaiding, provoke, raidsBy, relations, RIVALS, shipsIfMet, TRUCE, truceLeft } from './relations';
+import { launch, planRaid, strike, warning } from './raid';
+import { agentDays, AGENTS, atPeace, canSend, canSign, canVisit, DEMAND, dealWith, GIFT, giftFor, homeOf, ifMet, isRaiding, provoke, raidsBy, relations, RIVALS, shipsIfMet, TRUCE, truceLeft } from './relations';
 import { PLAIN, STANDARD } from './rules';
 import { newBuilding, type GameState, type Rival } from './state';
 import { apply, step } from './step';
@@ -470,6 +470,11 @@ describe('in a war', () => {
     expect(atPeace(state, 'kryll')).toBe(true);
     step(state);
     expect(state.rocks[0].ships.some(({ hull }) => hull === 'contempt')).toBe(true);
+    // It covers nobody else: whoever else has ships over the same rock is raiding us.
+    expect(isRaiding(state, 'hollum')).toBe(false);
+    launch(state, state.rocks[0], { who: 'hollum', ships: 1, volleys: 2 }, []);
+    expect(isRaiding(state, 'hollum')).toBe(true);
+    expect(canSign(state, 'hollum')).toBe(false);
     // Raiders of their own are a raid, wherever the gunship is.
     planRaid(state, { who: 'kryll', rock: 0, ships: 2 }, []);
     expect(isRaiding(state, 'kryll')).toBe(true);
