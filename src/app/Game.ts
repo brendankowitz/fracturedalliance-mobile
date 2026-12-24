@@ -282,14 +282,14 @@ export class Game {
   #finish(state: GameState): void { this.#go(state.mode === 'quick' ? 'beltOver' : state.result === 'won' ? 'plate' : this.profile.licences > 0 ? 'lost' : 'over'); }
   /** Where the charts end there is still a blueprint to choose, for playing the last contract again. */
   afterPlate(): void { if (this.outcome !== null && nextContracts(this.outcome.contract).length === 0) this.#go('end'); else this.play(); }
-  /** The same contract or belt again, on the same rock and from the first day. It costs the days, and nothing else. Its calls come again, because some of them ask something. */
+  /** The same contract or belt again, on the same rock and from the first day. It costs no licence. What was found on the way is still there to be found, and its calls come again, because some of them ask something. */
   restart(): void {
     const { session } = this;
     if (session === null || session.state.result !== null) return;
     const { state } = session;
     if (state.mode === 'contract') this.profile = { ...this.profile, heard: lasting(session.heard) };
     this.session = null;
-    this.#begin(state.mode === 'quick' ? newGame(state.contract, state.seed, setupOf(state.seed), 'quick') : deal(this.profile), false);
+    this.#begin(state.mode === 'quick' ? newGame(state.contract, state.seed, setupOf(state.seed), 'quick') : deal(this.profile, state), false);
   }
   giveUp(): void {
     const state = this.session?.state;

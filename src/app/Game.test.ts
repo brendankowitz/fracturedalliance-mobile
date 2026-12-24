@@ -84,6 +84,11 @@ describe('restarting', () => {
     game.restart();
     expect(game.session?.call?.id).toBe(first);
   });
+  it('stays on the rock it was, also when an earlier version had dealt another', () => {
+    const before = nearlyWon(), { game } = playing({ ...before, run: { ...deal(before, { seed: 77, condition: null }), tick: 900 } });
+    game.restart();
+    expect(game.session?.state).toEqual(deal(before, { seed: 77, condition: null }));
+  });
   it('can be done on the last licence, and again and again', () => {
     const { game, store } = playing({ ...nearlyWon(), licences: 1 });
     for (let n = 0; n < 3; n += 1) game.restart();
