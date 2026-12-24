@@ -9,7 +9,7 @@ import { breaksTruce, fleetDays, hasDock, isHome, sailors, stuck, type FleetComm
 import { FREIGHTER, flightOf, freightTrip, resale, waitsFor, type Cargo, type Route } from '@game/freight';
 import { enginesOn, flightPlan } from '@game/move';
 import { RUN_UP, runLacks } from '@game/ram';
-import { refusedBy } from '@game/sides';
+import { refusedBy, wallsOf } from '@game/sides';
 import { colonyAt, contractOf, underAttack, type GameState, type Owner, type Rival } from '@game/state';
 import type { BeltMap } from '@render/Map';
 import { seamArt, urlOf } from '@render/pictures';
@@ -36,7 +36,7 @@ function fleetTrip(state: GameState, from: number, to: number): Trip {
 }
 /** What is known to wait there for whoever comes to fight. Nobody can count turrets on a rock that no one has seen. The card has room for one line of it on a small phone. */
 function waits(state: GameState, to: number, owner: Owner, known: boolean): string {
-  const walls = owner === 'hollum' || owner === 'grund' ? state.sides.walls[owner] : 0;
+  const walls = wallsOf(state, owner);
   const { contempt } = state.fleet, count = colonyAt(state, to)?.buildings.filter(({ kind }) => kind === 'turret').length ?? 0, turrets = count === 0 ? 'no turrets' : count === 1 ? '1 turret' : `${count} turrets`;
   if (contempt === null || contempt.lair !== to || contempt.hp <= 0) return known ? `${LIVES[owner]} It has ${turrets}${walls === 0 ? '' : `, and ${walls} walls round the command`}.` : LIVES[owner];
   if (!isHome(state, to)) return known ? `The gunship is out. It left ${turrets}.` : 'The gunship is out hunting.';
@@ -337,6 +337,7 @@ function hint({ state, looks }: Session): string | null {
     if (lacks === null) return `We lie beside ${name}. Tap it to ram it.`;
     if (daysTo(state, 0, home.rock, 1) > RUN_UP) return `Pull a line from Anvil to ${name}, and the whole rock flies there.`;
   }
+  if (home !== undefined && hasDock(state) && sailors(state, 0).length > 0) return `Pull a line from Anvil to ${nameOf(state, home.rock)} to attack ${foe === 'hollum' ? 'Odo' : 'the Elder'}.`;
   if (hasDock(state) && sailors(state, 0).length > 0) return 'Pull a line from Anvil to a rival to attack, or into the dark to scout.';
   const { goal } = contractOf(state), { map, journeys } = state.belt, wanted = goal.kind === 'shipOre' ? map.filter(({ rich }) => rich.includes(goal.ore)) : [];
   if (state.belt.ambush !== null || homes(state).length > 1) return null;

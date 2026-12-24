@@ -5,7 +5,7 @@ import { count, one, orNull, shape } from './check';
 import { DAY } from './content';
 import { fleet } from './fleet';
 import { ANNOUNCED_DAYS, atPeace, comeFor, isBroken, raidsBy, ring } from './relations';
-import { contractOf, type GameState, type Rival } from './state';
+import { contractOf, type GameState, type Owner, type Rival } from './state';
 import type { GameEvent, System } from './systems';
 
 export type Party = 'hollum' | 'grund';
@@ -52,6 +52,8 @@ export function stands({ trust, refused }: Pick<Carry, 'trust' | 'refused'>, who
   return refused === who || now === 0 ? 'enemy' : now >= 3 ? 'friend' : 'neither';
 }
 
+/** The walls that still stand round the command of whoever lives there. */
+export const wallsOf = ({ sides: { walls } }: GameState, owner: Owner): number => (owner === 'hollum' || owner === 'grund' ? walls[owner] : 0);
 /** Whether their walls have taken a hit that was meant for a command, and one of them with it. */
 export function walled({ sides: { walls } }: GameState, who: Party, events: GameEvent[]): boolean {
   if (walls[who] === 0) return false;

@@ -223,8 +223,10 @@ There are nine contracts. You play seven, because twice you choose between two. 
 *The Elder and Odo each blame the other for Concord. Both call you at once.*
 
 - **Goal:** by day 150, break the losing side's command, or make peace by reaching trust 4 with both.
-- **New:** asteroid engines of your own, and ramming. Your ally lends you ships or missiles, whichever you have not used yet.
-- **The catch:** whoever you refuse will be waiting at Tribunal. Peace is the hardest path, and brings both as friends.
+- **New:** asteroid engines of your own from day 8, and ramming. Your ally lends you ships or missiles, whichever you have not used yet. If you take no side, the crew find you some.
+- **The war:** refusing a side costs 1 trust with them, and their ships come from day 24, about every 22 days. If you take no side, whoever trusts you less comes, until they sign a truce. Nobody attacks within 8 days of anybody else. Trust starts at 3 at most, so peace is never won on the first day.
+- **Walls:** 12 walls stand round each command. Every hit from a ship or a missile takes one down, and they are not put up again, so a second attack goes on where the first one stopped. A rock flown into them does not notice walls.
+- **The catch:** whoever you refuse will be waiting at Tribunal. What you give to one costs as much trust with the other, so peace is the hardest path. It brings both as friends.
 - **Plate:** the second evidence. It clears two more. Now you can make an accusation.
 
 ### 7. Tribunal
@@ -345,7 +347,7 @@ These words mean the same thing everywhere in the game.
 | **Warning** | Before a rival breaks a truce, their portrait changes and a call says something slightly wrong. The attack comes at least 6 days later |
 | **Trust** | 0 to 5. Vex starts at 1, the others at 2. At 0 they come for you. At 3 they will sign a truce. At 5 they send help |
 | **Gaining trust** | 1 for filling their order, for each demand met, or for 20 days of truce kept. A gift of 10 crates they like also gives 1, once a contract |
-| **Losing trust** | 1 for refusing a demand or selling to their enemy during a war, 2 for a caught agent, all of it for breaking a truce |
+| **Losing trust** | 1 for refusing a demand, 1 when their enemy in a war gets a gift from you or trusts you more for a deal kept, 2 for a caught agent, all of it for breaking a truce |
 | **Grudge** | Trust lost by destroying something. It returns half as fast as other trust |
 | **Broke** | Once a contract, Marlow will lend 300 credits. You owe 15 crates, taken from the next hauler |
 | **Won** | The goal is met, even if a raid is overhead |

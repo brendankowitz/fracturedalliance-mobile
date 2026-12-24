@@ -104,8 +104,9 @@ leave short end it. A belt code of three words gives a friend the same belt, and
 | **4. The Magistrate** | Playable. 320 crates, while Vex sends a demand every 12 days |
 | **5. Dry dock** | Playable. Build a fleet and destroy the *Contempt of Court* |
 | **5. Answering fire** | Playable, in place of the other one. Flatten six buildings in one barrage, while they fire on you |
+| **6. Crossfire** | Playable. The Elder and Odo are at war, and both call you. Take a side or make peace, and fly your rock into somebody |
 | **Open belt** | Playable, once you have won contract 2. A quick game with a belt of the day |
-| **Contracts 6 and 7** | In the works. Taking sides, ramming, and who broke the world |
+| **Contract 7** | In the works. Who broke the world, and what you do about it |
 
 The whole design is in [`docs/functional-design.md`](docs/functional-design.md).
 

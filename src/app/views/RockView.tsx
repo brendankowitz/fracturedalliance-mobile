@@ -7,6 +7,7 @@ import { canBuild, costToBuild, daysLeft, digging, digs, effectHere, fits, house
 import { BUILDINGS, DAY, DRILL, ORE, type Kind } from '@game/content';
 import { canDeepen, drillCost } from '@game/quick';
 import { hasAgents } from '@game/relations';
+import { wallsOf } from '@game/sides';
 import { at, contractOf, finished, underAttack, type Building, type Colony, type GameState } from '@game/state';
 import type { Board } from '@render/Board';
 import { urlOf } from '@render/pictures';
@@ -135,9 +136,9 @@ function Confirm({ session, kind, cell }: { readonly session: Session; readonly 
 }
 
 /** What there is to count there. */
-function strengthOf({ buildings }: Colony, tick: number): string {
+function strengthOf({ buildings }: Colony, tick: number, walls: number): string {
   const all = (kind: Kind): Building[] => buildings.filter((b) => b.kind === kind), turrets = all('turret'), shields = all('shield').length, asleep = Math.max(0, ...turrets.map(({ restUntil }) => restUntil - tick));
-  return `${buildings.length} buildings, ${turrets.length} ${turrets.length === 1 ? 'turret' : 'turrets'}, ${shields === 0 ? 'no shield' : `${shields} ${shields === 1 ? 'shield' : 'shields'}`}.${asleep > 0 ? ` The turrets sleep for ${days(asleep)}.` : ''}`;
+  return `${buildings.length} buildings, ${turrets.length} ${turrets.length === 1 ? 'turret' : 'turrets'}, ${shields === 0 ? 'no shield' : `${shields} ${shields === 1 ? 'shield' : 'shields'}`}.${walls > 0 ? ` ${walls} ${walls === 1 ? 'wall stands' : 'walls stand'} round the command.` : ''}${asleep > 0 ? ` The turrets sleep for ${days(asleep)}.` : ''}`;
 }
 /** A rock of somebody else's: only to be looked at. */
 function Visit({ session }: { readonly session: Session }): ReactElement {
@@ -145,7 +146,7 @@ function Visit({ session }: { readonly session: Session }): ReactElement {
   return (
     <section className="detail" aria-label="Somebody else's rock">
       <img src={urlOf(spot?.look ?? 'map-rock-1')} alt="" />
-      <div className="words"><h2>{spot?.name ?? 'Not ours'}</h2><p>{spot?.broken === true ? 'Broken in four. Nobody is left here to mind that we look.' : hasAgents(session.state) ? strengthOf(session.colony, session.state.tick) : 'Not our rock. We may look, and they know that we are looking.'}</p></div>
+      <div className="words"><h2>{spot?.name ?? 'Not ours'}</h2><p>{spot?.broken === true ? 'Broken in four. Nobody is left here to mind that we look.' : hasAgents(session.state) ? strengthOf(session.colony, session.state.tick, wallsOf(session.state, session.colony.owner)) : 'Not our rock. We may look, and they know that we are looking.'}</p></div>
       <div className="actions"><button type="button" className="go dim" onClick={() => { session.visit(0); }}>Home to Anvil</button><button type="button" className="go" onClick={() => { session.open('scan'); }}>Back to the map</button></div>
     </section>
   );
@@ -193,8 +194,8 @@ function swipe(session: Session, board: Board, { from, to, phase }: Drag): CueNa
 
 /** What the contract cannot be won without comes first. */
 function tray(state: GameState): readonly Kind[] {
-  const { buildings, goal } = contractOf(state);
-  return goal.kind === 'barrage' ? ['silo', ...buildings.filter((kind) => kind !== 'silo')] : buildings;
+  const { buildings, goal } = contractOf(state), first = (kind: Kind): boolean => kind === 'silo' && (goal.kind === 'barrage' || state.sides.crated);
+  return [...buildings.filter(first), ...buildings.filter((kind) => !first(kind))];
 }
 
 function RockPanel({ session }: { readonly session: Session }): ReactElement {

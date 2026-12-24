@@ -178,28 +178,30 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) t
     expect(errors).toEqual([]);
   });
 
-  for (const id of ['5a', '5b'] as const) test(`winning ${id} is where the charts end: the plate, a blueprint, and no flight again`, async ({ page }) => {
-    const last: Profile = { ...newProfile(3), captain: 'smuggler', contract: id, path: ['1', '2', '3a', '4'], blueprints: ['salvage'], plates: [1, 2, 3, 4], flown: true, heard: [...CONTRACT_STORY[id].opening, ...CONTRACT_STORY[id].mid].map((call) => call.id) }, end = deal(last);
-    end.barrage.best = id === '5b' ? 6 : 0;
-    if (end.fleet.contempt !== null) { end.fleet.contempt.hp = 0; end.fleet.sunk.push('Contempt of Court'); }
+  test('winning contract 6 is where the charts end: the plate, a blueprint, and no flight again', async ({ page }) => {
+    const id = '6', last: Profile = { ...newProfile(3), captain: 'smuggler', contract: id, path: ['1', '2', '3a', '4', '5b'], blueprints: ['salvage'], plates: [1, 2, 3, 4, 5], flown: true, heard: [...CONTRACT_STORY[id].opening, ...CONTRACT_STORY[id].mid].map((call) => call.id) }, end = deal(last);
+    apply(end, { type: 'side', ally: 'grund' });
+    end.relations.broken.push('hollum');
     await start(page, { ...last, run: end });
     await page.getByRole('button', { name: 'Go', exact: true }).tap();
     const onward = page.getByTestId('onward');
     await expect(onward).toHaveText('Keep the plate');
     await expect(page.getByText('Contract complete')).toBeVisible();
+    // Whoever lost it has the last word.
+    await expect(page.getByTestId('said')).toContainText('Uncle Odo');
     await expectWhole(page);
     await onward.tap();
     await expect(page.getByText('That is as far as the charts go')).toBeVisible();
     await expectWhole(page);
     // Whoever comes back can choose a blueprint and play it again, on a new rock that is there already.
     await page.reload();
-    await expect(page.getByText(/^Contract 5: /)).toBeVisible();
+    await expect(page.getByText(/^Contract 6: /)).toBeVisible();
     await page.getByTestId('start').tap();
     await page.getByRole('region', { name: 'Choose a blueprint' }).locator('.option').first().tap();
     await page.getByTestId('keep').tap();
-    await expect(page.getByRole('dialog', { name: /Marlow/ })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: /The Elder/ })).toBeVisible();
     await expect(page.getByTestId('flight')).toHaveCount(0);
     const kept = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}') as Profile, KEY);
-    expect([kept.contract, kept.path, kept.blueprints.length, kept.picks, kept.plates]).toEqual([id, ['1', '2', '3a', '4', id], 2, 0, [1, 2, 3, 4, 5]]);
+    expect([kept.contract, kept.path, kept.blueprints.length, kept.picks, kept.plates]).toEqual([id, ['1', '2', '3a', '4', '5b', id], 2, 0, [1, 2, 3, 4, 5, 6]]);
   });
 });

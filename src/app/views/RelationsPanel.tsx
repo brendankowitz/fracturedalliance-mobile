@@ -75,7 +75,7 @@ function offers(session: Session, who: Rival, openAgent: () => void): readonly O
   const gift: Offer = {
     name: gifted ? 'Gift sent' : 'Send a gift', able: canGift(state, who, ore), go: () => { session.send({ type: 'present', who, ore }); },
     line: gifted ? 'One each contract' : trust === MOST_TRUST ? 'No need for gifts' : `${GIFT.crates} ${oreName}, we have ${stores[ore]}`,
-    sure: `Send ${GIFT.crates} ${oreName}?`, result: liked ? (enemy === null ? 'Not shipped, and not paid for. +1 trust' : `+1 trust, and ${SHORT[enemy]} takes 1 away`) : 'Not what they like. No trust for it',
+    sure: `Send ${GIFT.crates} ${oreName}?`, result: liked ? (enemy === null ? 'Not shipped, and not paid for. +1 trust' : `+1 trust, −1 with ${SHORT[enemy]}`) : 'Not what they like. No trust for it',
   };
   const left = truceLeft(state, who);
   const truce: Offer = {
@@ -87,7 +87,7 @@ function offers(session: Session, who: Rival, openAgent: () => void): readonly O
   const standing: Offer = {
     name: deal === undefined ? 'Standing deal' : 'Deal running', able: canDeal(state, who), go: () => { session.send({ type: 'deal', who }); },
     line: deal !== undefined ? `${wants}${deal.kept > 0 ? `, ${deal.kept} kept` : ''}` : atPeace(state, who) ? wants : 'Needs a truce',
-    sure: `Promise ${name}?`, result: `${'crates' in terms ? `Pays ${Math.round((terms.price - 1) * 100)}% over the hauler` : `Pays ${terms.pay} cr`}. ${enemy === null ? 'A miss costs 1 trust' : `Trust it brings, ${SHORT[enemy]} takes away`}`,
+    sure: `Promise ${name}?`, result: `${'crates' in terms ? `Pays ${Math.round((terms.price - 1) * 100)}% over the hauler` : `Pays ${terms.pay} cr`}. ${enemy === null ? 'A miss costs 1 trust' : `Trust won costs as much with ${SHORT[enemy]}`}`,
   };
   const agent: Offer = {
     name: 'Send an agent', able: home !== undefined, go: openAgent,
