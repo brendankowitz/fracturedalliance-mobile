@@ -190,7 +190,7 @@ export function forgetCalls(state: GameState, who: Rival, ...about: readonly Top
 }
 
 /** How many buildings each ship of a raid goes for: the bigger the raid, the angrier. */
-const volleysOf = (ships: number): number => Math.min(4, ships + 1);
+const volleysOf = (ships: number): number => Math.min(4, ships);
 
 /** The ticks at which raids of theirs land, on any rock and for any reason. */
 export const raidsBy = ({ raid, belt }: GameState, who: Rival): number[] =>

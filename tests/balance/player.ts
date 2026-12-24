@@ -1,7 +1,7 @@
 /** Players that follow a shopping list, for checking that contracts are neither trivial nor hopeless. */
 import { CELLS, touches } from '@game/board';
 import { canBuild, costOf, fits, isNoisy, lacking, powerOf, roomIn, supply, tightest } from '@game/colony';
-import { BUILDINGS, DAY, ORE, ORES, REPAIR, type Kind, type Ore } from '@game/content';
+import { BUILDINGS, DAY, ORE, ORES, type Kind, type Ore } from '@game/content';
 import { apply, step } from '@game/step';
 import { contractOf, dayOf, underAttack, type Colony, type GameState } from '@game/state';
 import { hauler } from '@game/trade';
@@ -46,7 +46,7 @@ export function play(state: GameState, list: readonly Kind[], pause = 0.5, alert
     for (const event of step(state)) if (event.type === 'hit') hits += 1;
     if (state.tick % 15 !== 0) continue;
     manage(state);
-    if (anvil.buildings.some((b) => b.hurt) && state.credits < REPAIR) apply(state, { type: 'loan' });
+    if (anvil.buildings.some((b) => b.hurt) && state.credits < state.rules.repairCost) apply(state, { type: 'loan' });
     for (const b of anvil.buildings) if (b.hurt) apply(state, { type: 'repair', rock, cell: b.cell });
     const raiding = underAttack(anvil);
     if (alert && raiding !== anvil.alert) apply(state, { type: 'alert', rock });

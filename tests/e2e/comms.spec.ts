@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DAY } from '../../src/game/content';
+import { DAY, HAULER } from '../../src/game/content';
 import type { ContractId } from '../../src/game/contracts';
-import { deal, newProfile } from '../../src/progress/profile';
+import { deal, newProfile, type Profile } from '../../src/progress/profile';
 import { TRUCE } from '../../src/game/relations';
 import type { GameState } from '../../src/game/state';
 import { step } from '../../src/game/step';
@@ -24,6 +24,25 @@ async function comms(page: Page, contract: ContractId, day: number, heard: reado
   await page.goto('/');
   await page.getByTestId('start').tap();
   await page.getByRole('button', { name: 'Comms', exact: true }).tap();
+}
+/** Goes on from a save, but only the first time, so that a reload shows what the game itself saved. */
+async function start(page: Page, profile: Profile): Promise<void> {
+  await page.addInitScript(([key, save]) => { if (localStorage.getItem(key) === null) localStorage.setItem(key, save); }, [KEY, JSON.stringify(profile)] as const);
+  await page.goto('/');
+  await page.getByTestId('start').tap();
+}
+/** Leaves, comes back, and goes on. */
+async function again(page: Page): Promise<void> {
+  await page.reload();
+  await page.getByTestId('start').tap();
+}
+/** Every button on a screen between contracts is there without scrolling, and big enough for a thumb. */
+async function expectWhole(page: Page): Promise<void> {
+  const bad = await page.locator('.go:visible, .option:visible, .tabs button:visible').evaluateAll((buttons) => buttons.flatMap((button) => {
+    const box = button.getBoundingClientRect();
+    return box.top >= 0 && box.bottom <= innerHeight + 0.5 && box.left >= 0 && box.right <= innerWidth + 0.5 && box.height >= 43.5 ? [] : [`${button.textContent} ${Math.round(box.top)}-${Math.round(box.bottom)}`];
+  }));
+  expect(bad).toEqual([]);
 }
 /** Everything that can be tapped is big enough for a thumb, and none of it is cut off or under something else. */
 async function expectReach(page: Page): Promise<void> {
@@ -122,18 +141,62 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await expect(page.getByTestId('credits')).toHaveText('900');
     });
 
-    for (const [name, says] of [['The long haul', /orders/], ['Unclaimed', /nightglass/]] as const) test(`the choice after contract 2: ${name}, and fly there`, async ({ page }) => {
-      await page.addInitScript(([key, save]) => { localStorage.setItem(key, save); }, [KEY, JSON.stringify({ ...newProfile(3), contract: '2', path: ['1', '2'] })] as const);
-      await page.goto('/');
-      await page.getByTestId('start').tap();
-      await expect(page.getByRole('heading', { name: 'Choose the next contract' })).toBeVisible();
-      const pick = page.getByRole('button', { name });
+    for (const [name, says] of [['The long haul', 'orders'], ['Unclaimed', 'nightglass']] as const) test(`from the end of contract 2 to ${name}: a blueprint, the choice and the flight, each once and each kept`, async ({ page }) => {
+      const profile: Profile = { ...newProfile(3), captain: 'smuggler', contract: '2', path: ['1'], blueprints: ['salvage'], flown: true, heard: ['captain-marlow', 'captain-vex', ...CONTRACT_STORY['2'].opening.map(({ id }) => id)] }, run = deal(profile);
+      while (run.tick < (HAULER.first - 1) * DAY + 30) step(run);
+      run.shipped = 236;
+      run.rocks[0].stores.ember = 5;
+      await start(page, { ...profile, run });
+      await page.getByRole('button', { name: 'Trade', exact: true }).tap();
+      await page.getByTestId('load-all').tap();
+      await page.getByTestId('onward').tap();
+
+      const blueprints = page.getByRole('region', { name: 'Choose a blueprint' }), choice = page.getByRole('region', { name: 'Choose the next contract' }), flight = page.getByTestId('flight');
+      await expect(blueprints).toBeVisible();
+      await expectWhole(page);
+      await again(page);
+      await expect(blueprints).toBeVisible();
+      await blueprints.locator('.option').first().tap();
+      await page.getByTestId('keep').tap();
+
+      await expect(choice).toBeVisible();
+      await expectWhole(page);
+      await again(page);
+      await expect(choice).toBeVisible();
+      const pick = choice.getByRole('button', { name });
       await expect(pick).toContainText(says);
       await pick.tap();
-      await expect(page.getByTestId('flight')).toBeVisible();
+      await page.getByTestId('route').tap();
+
+      await expect(flight).toContainText(name);
+      await again(page);
+      await expect(flight).toContainText(name);
       await page.getByTestId('skip').tap();
-      await expect(page.getByRole('dialog')).toBeVisible();
+      await expect(page.getByRole('dialog', { name: /Marlow/ })).toBeVisible();
       await expectReach(page);
+      await again(page);
+      // The captain and Marlow have met, so it is about the work at once, and nothing before it is asked again.
+      await expect(page.getByRole('dialog', { name: /Marlow/ })).toBeVisible();
+      const kept = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}') as Profile, KEY);
+      expect([kept.blueprints.length, kept.picks, kept.path]).toEqual([2, 0, ['1', '2']]);
+    });
+
+    test('skipping ahead to contract 4: two blueprints, the flight, and the first call', async ({ page }) => {
+      await start(page, { ...newProfile(3), captain: 'union', contract: '4', path: ['1', '2', '3b'], flown: true, licences: 0 });
+      await page.getByTestId('again').tap();
+      await expectWhole(page);
+      await page.getByRole('button', { name: /Start at contract 4/ }).tap();
+      for (const line of ['Then choose one more', 'for the rest of this charter']) {
+        await expect(page.getByRole('region', { name: 'Choose a blueprint' })).toContainText(line);
+        await expectWhole(page);
+        await page.locator('.option').first().tap();
+        await page.getByTestId('keep').tap();
+      }
+      await expect(page.getByTestId('flight')).toContainText('The Magistrate');
+      await page.getByTestId('skip').tap();
+      await expect(page.getByRole('dialog', { name: /Marlow/ })).toBeVisible();
+      await page.getByTestId('answer').first().tap();
+      await expect(page.getByRole('dialog')).toContainText('320 crates');
     });
 
     test('contract 4 after 3b: a second rock and a freighter are there when head office says so', async ({ page }) => {
@@ -147,6 +210,9 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await expect(call).toContainText(/freighter/i);
       await expectReach(page);
       await call.getByRole('button').last().tap();
+      // There is often something odd on the lent rock, which nobody has looked at before.
+      if (run.finds.open !== null) await call.getByRole('button').last().tap();
+      await expect(call).toBeHidden();
       await page.getByRole('button', { name: 'Scan', exact: true }).tap();
       await expect(page.getByTestId('board')).toBeVisible();
     });

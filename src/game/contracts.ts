@@ -87,9 +87,9 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
       { day: 1, who: 'kryll', ore: 'greyline', crates: 20, days: 40 },
       { day: 12, who: 'hollum', ore: 'ember', crates: 24, days: 46 },
       { day: 20, who: 'grund', ore: 'verdite', crates: 24, days: 54 },
-      { day: 62, who: 'kryll', ore: 'greyline', crates: 100, days: 50 },
-      { day: 66, who: 'hollum', ore: 'ember', crates: 100, days: 50 },
-      { day: 70, who: 'grund', ore: 'verdite', crates: 100, days: 50 },
+      { day: 62, who: 'kryll', ore: 'greyline', crates: 100, days: 58 },
+      { day: 66, who: 'hollum', ore: 'ember', crates: 100, days: 58 },
+      { day: 70, who: 'grund', ore: 'verdite', crates: 100, days: 58 },
     ],
   },
 

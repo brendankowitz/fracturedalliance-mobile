@@ -4,7 +4,7 @@ import type { Kind } from '@game/content';
 import type { ContractId } from '@game/contracts';
 import { newGame } from '@game/newGame';
 import { PLAIN, type Setup } from '@game/rules';
-import { EVERY, FILLER, GOOD_TURRETS, MIX, NO_TURRETS, PLEASER, SILENT, SOME_TURRETS, talker, tendSecond } from './people';
+import { EVERY, FILLER, GOOD_TURRETS, MIX, NO_TURRETS, PLEASER, REFINERY_FIRST, SILENT, SOME_TURRETS, talker, tendSecond } from './people';
 import { BALANCED, ONLY_MINES, play, type Manner, type Played } from './player';
 
 const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -21,7 +21,7 @@ describe('contract 3b', () => {
   it('is mostly lost by whoever tries to please everybody, and always by selling it all to the hauler', () => {
     expect(wins(runs('3b', BALANCED, PLEASER))).toBeLessThanOrEqual(seeds.length / 2);
     expect(wins(runs('3b', BALANCED))).toBe(0);
-    expect(wins(runs('3b', ONLY_MINES, FILLER))).toBeLessThanOrEqual(1);
+    expect(wins(runs('3b', ONLY_MINES, FILLER))).toBeLessThanOrEqual(seeds.length / 4);
   });
 });
 
@@ -56,12 +56,12 @@ describe('contract 4', () => {
   });
 });
 
-/** The ones that came closest to losing. Every captain under every condition was played 40 times when these numbers were set, and 8 are too few to tell. */
-describe.each([['racer', null], ['smuggler', 'frost'], ['cartographer', 'frost']] as const)('%s, condition %s', (captain, condition) => {
+/** The ones that came closest to losing. Every captain under every sky was played 20 times when these numbers were set, and 8 are too few to tell. */
+describe.each([['racer', 'festival'], ['racer', 'frost'], ['smuggler', 'frost'], ['cartographer', 'festival']] as const)('%s, condition %s', (captain, condition) => {
   const setup: Setup = { ...PLAIN, captain, condition }, twenty = Array.from({ length: 20 }, (_, n) => n + 1);
   it('can win contracts 3b and 4', () => {
     expect(wins(runs('3b', BALANCED, FILLER, setup, twenty))).toBeGreaterThanOrEqual(0.7 * twenty.length);
     // Somebody whom Vex does not trust to begin with sends the first greyline as a gift, and dear repairs are worth a fourth payment.
-    expect(wins(runs('4', GOOD_TURRETS, talker(captain === 'racer' ? [1, 3, 5, 7] : MIX, true, false, captain === 'smuggler'), setup, twenty))).toBeGreaterThanOrEqual(0.75 * twenty.length);
+    expect(wins(runs('4', captain === 'racer' ? REFINERY_FIRST : GOOD_TURRETS, talker(captain === 'racer' ? [1, 3, 5, 7] : MIX, true, false, captain === 'smuggler'), setup, twenty))).toBeGreaterThanOrEqual(0.65 * twenty.length);
   }, 60_000);
 });

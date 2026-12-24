@@ -1,19 +1,21 @@
 /** Players who fill orders and answer calls as the app puts them, for contracts 3b and 4. */
 import { homes, scoutTrip, settleTrip } from '@game/belt';
 import { CELLS } from '@game/board';
-import { affords, canBuild, doubledMines, oreUnder } from '@game/colony';
+import { affords, canBuild, doubledMines, oreUnder, stored, storeSize } from '@game/colony';
 import { DAY, ORE, ORES, type Kind, type Ore } from '@game/content';
 import type { Order } from '@game/orders';
 import { GIFT, ifMet, RIVALS } from '@game/relations';
 import { apply } from '@game/step';
-import type { GameState } from '@game/state';
-import { hauler } from '@game/trade';
+import { dayOf, type GameState } from '@game/state';
+import { buyer, hauler } from '@game/trade';
 import { PEOPLE } from '../../src/story/people';
 import { waitingCall } from '../../src/app/story/people';
 import type { Reply } from '../../src/app/story';
 import { sellAll, type Manner } from './player';
 
 const canGive = (state: GameState, reply: Reply): boolean => (reply.cost ?? []).every((effect) => affords(state, state.rocks[0], effect));
+/** Whoever has nothing left to build with borrows once, early enough for it to matter. */
+function borrow(state: GameState): void { if (dayOf(state) < 40) apply(state, { type: 'loan' }); }
 function give(state: GameState, reply: Reply): void {
   for (const effect of reply.cost ?? []) apply(state, { type: 'effect', rock: 0, effect });
   for (const command of reply.then) apply(state, command);
@@ -56,6 +58,7 @@ export const FILLER: Manner = {
   },
   manage(state) {
     answerCalls(state, []);
+    borrow(state);
     const saved = makeUp(state);
     // While there is time, what sells for building comes first, and then the order.
     const served = byDue(state).filter((order) => {
@@ -115,7 +118,9 @@ export const talker = (meets: readonly number[], truce: boolean, careful = false
     const saved = makeUp(state, early);
     if (truce) { apply(state, { type: 'truce', who: 'kryll' }); apply(state, { type: 'deal', who: 'kryll' }); }
     for (const { id } of [...state.orders.open]) apply(state, { type: 'deliver', rock: 0, order: id, crates: 5 });
-    if (!hauler(state).docked) return;
+    const [anvil] = state.rocks, to = buyer(state, anvil);
+    // Odo pays less, so only what there is no more room for goes there.
+    if (to === null || (to === 'odo' && stored(anvil) < storeSize(anvil))) return;
     const next = demands.due === null ? demands.made + 1 : demands.made, spare = state.rocks[0].stores.greyline - (meets.includes(next) ? asks(next, 'greyline') : 0);
     for (const ore of ORES) if (ore !== saved && (ore !== 'greyline' || spare > 0)) apply(state, { type: 'load', rock: 0, ore, crates: ore === 'greyline' ? Math.min(5, spare) : 5 });
   },
@@ -129,3 +134,7 @@ const LATER: readonly Kind[] = ['mine', 'mine', 'refinery', 'vault', 'mine', 'mi
 export const NO_TURRETS: readonly Kind[] = ['mine', 'mine', 'solar', 'habitat', 'mine', 'refinery', 'mine', 'solar', 'mine', 'refinery', 'habitat', ...LATER];
 export const SOME_TURRETS: readonly Kind[] = ['mine', 'mine', 'solar', 'habitat', 'mine', 'refinery', 'turret', 'mine', 'solar', 'mine', 'refinery', 'habitat', 'turret', ...LATER];
 export const GOOD_TURRETS: readonly Kind[] = ['mine', 'mine', 'solar', 'habitat', 'turret', 'mine', 'refinery', 'turret', 'mine', 'solar', 'mine', 'refinery', 'habitat', 'turret', 'shield', 'mine', 'mine', 'refinery', 'vault', 'mine', 'mine', 'refinery', 'turret', ...LATER];
+/** The same, with a refinery before the people: what pays when repairs are dear or nobody pays rent. */
+export const REFINERY_FIRST: readonly Kind[] = [
+  'mine', 'mine', 'solar', 'refinery', 'habitat', 'turret', 'mine', 'turret', 'mine', 'mine', 'solar', 'refinery', 'habitat', ...GOOD_TURRETS.slice(12),
+];
