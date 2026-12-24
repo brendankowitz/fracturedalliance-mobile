@@ -17,15 +17,20 @@ function where(event: PointerEvent): Point {
   return { x: event.clientX - box.left, y: event.clientY - box.top };
 }
 
+/** Whether a finger was lifted over the picture itself. A touch belongs to where it began, even when it ends on a panel. */
+const onPicture = (event: PointerEvent): boolean => event.currentTarget.contains(document.elementFromPoint(event.clientX, event.clientY));
+
 export function App({ game }: { readonly game: Game }): ReactElement {
   useSyncExternalStore(game.watch, () => game.version);
   const host = useCallback((element: HTMLDivElement | null) => { if (element !== null) game.attach(element); }, [game]);
   const { screen, session } = game;
   return (
-    <main className={`fa ${game.profile.settings.leftHanded ? 'lefty' : ''} ${game.calm ? 'calm' : 'lively'}`} data-screen={screen}>
+    // A key held down is one press, and must not answer the question it has just asked.
+    <main className={`fa ${game.profile.settings.leftHanded ? 'lefty' : ''} ${game.calm ? 'calm' : 'lively'}`} data-screen={screen}
+      onKeyDown={(event) => { if (event.repeat && event.key === 'Enter') event.preventDefault(); }}>
       <div className="canvas" ref={host} data-testid="board"
         onPointerDown={(event) => { game.press(event.pointerId, where(event)); }} onPointerMove={(event) => { game.move(event.pointerId, where(event)); }}
-        onPointerUp={(event) => { game.lift(event.pointerId, where(event)); }} onPointerCancel={(event) => { game.cancel(event.pointerId, where(event)); }} />
+        onPointerUp={(event) => { if (onPicture(event)) game.lift(event.pointerId, where(event)); else game.cancel(event.pointerId, where(event)); }} onPointerCancel={(event) => { game.cancel(event.pointerId, where(event)); }} />
       {screen === 'loading' && <div className="over solid"><div className="loading"><p>Loading</p><div className="goal"><div style={{ width: `${game.loaded * 100}%` }} /></div></div></div>}
       {screen === 'failed' && (
         <div className="over solid" role="alert"><div className="metal sheet">

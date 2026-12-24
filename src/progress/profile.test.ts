@@ -120,6 +120,23 @@ describe('a profile', () => {
   });
 });
 
+it('drops a run whose first rock is not Anvil, or whose rules would stop the haulers', () => {
+  const bad = (change: (run: GameState) => object): unknown => {
+    const run = newGame('1', 4);
+    return parseProfile(JSON.stringify({ ...newProfile(5), licences: 2, run: { ...run, ...change(run) } }));
+  };
+  expect(bad(() => ({}))).not.toMatchObject({ run: null });
+  for (const change of [
+    (run: GameState) => ({ rocks: [{ ...run.rocks[0], rock: 3 }] }),
+    (run: GameState) => ({ rules: { ...run.rules, haulerEvery: 0 } }),
+    (run: GameState) => ({ rules: { ...run.rules, seats: 0.5 } }),
+  ]) expect(bad(change)).toMatchObject({ licences: 2, run: null });
+});
+
+it('keeps the best days of contracts that only a later version can play', () => {
+  expect(parseProfile(JSON.stringify({ ...newProfile(5), best: { 1: 80, '5a': 120, nonsense: 3 } }))?.best).toEqual({ 1: 80, '5a': 120 });
+});
+
 describe('where a profile is kept', () => {
   const store = (now: string | null, old: string | null): ProfileStore => ({ read: () => now, readOld: () => old, write: () => undefined });
   const version1 = JSON.stringify({ version: 1, seed: 77, charter: 1, licences: 2, contract: 2, attempts: 1, plates: [1], best: {}, sound: true, flown: true, heard: [], run: null });

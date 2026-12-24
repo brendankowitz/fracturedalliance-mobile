@@ -91,13 +91,15 @@ async function load(progress?: (done: number) => void): Promise<Art> {
   const still = (name: string): Texture => Assets.get<Texture>(name);
   const later = (name: string): Promise<Texture> => Assets.load<Texture>({ alias: name, src: urlOf(name) });
   const sheets = new Map<Turning, Texture[]>(AT_ONCE.map((name) => [name, slice(still(`turn-${name}`), COLUMNS, ROWS)]));
+  const asked = new Set<Turning>(AT_ONCE);
   const turning = (name: Turning): readonly Texture[] => {
-    const known = sheets.get(name);
-    if (known !== undefined) return known;
-    const frames: Texture[] = [];
+    // Always the same list, so that a ship already flying appears too once the picture is here.
+    const frames = sheets.get(name) ?? [];
     sheets.set(name, frames);
+    if (asked.has(name)) return frames;
+    asked.add(name);
     // Without the picture the ship cannot be seen, but the fight goes on. The next ship asks again.
-    later(`turn-${name}`).then((sheet) => { frames.push(...slice(sheet, COLUMNS, ROWS)); }, () => { sheets.delete(name); });
+    later(`turn-${name}`).then((sheet) => { frames.push(...slice(sheet, COLUMNS, ROWS)); }, () => { asked.delete(name); });
     return frames;
   };
   return {

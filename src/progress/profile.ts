@@ -233,7 +233,8 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
     flown: typeof flown === 'boolean' ? flown : fresh.flown,
     endings: Array.isArray(data['endings']) ? data['endings'].flatMap((e: unknown) => (isRecord(e) && isTruth(e['truth']) && isEnding(e['ending']) ? [{ truth: e['truth'], ending: e['ending'] }] : [])) : [],
     unlocks: those(data['unlocks'], isText),
-    best: numbers(data['best'], isContract, 1),
+    // Also of contracts that only a later version can play, so that going back to this one loses nothing.
+    best: numbers(data['best'], (id) => Object.hasOwn(CONTRACTS, id), 1),
     quickBest: numbers(data['quickBest'], () => true, 0),
     quickRun: belt?.mode === 'quick' ? belt : null,
     quickDay: isRecord(quickDay) && isWhole(quickDay['day'], 0) && isWhole(quickDay['best'], 0) ? { day: quickDay['day'], best: quickDay['best'] } : null,
