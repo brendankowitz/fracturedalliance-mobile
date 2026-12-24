@@ -20,7 +20,8 @@ describe('contract 6', () => {
     for (const ally of ['hollum', 'grund'] as const) expect([1, 2, 3, 4].filter((seed) => travel(road, 'steady', seed, undefined, ally).state.result === 'won').length, ally).toBeGreaterThanOrEqual(3);
   }, 240_000);
   it.each(['ram', 'barrage', 'peace', 'fleet'] as const)('is not given away by %s', (road) => {
-    expect(won(road, 'careless').length).toBeLessThanOrEqual(4);
+    // Two in three at the most. Half of them win at some roads, and six seeds are too few to tell that from most of them.
+    expect(won(road, 'careless', Array.from({ length: 24 }, (_, n) => n + 1)).length).toBeLessThanOrEqual(16);
   }, 240_000);
 
   it.each([['during a run', 'ram', (s: GameState) => s.burn.run !== null], ['while the rock flies', 'ram', (s: GameState) => s.burn.flight !== null], ['with a silo on the way', 'barrage', (s: GameState) => s.sides.crated]] as const)('goes on from a save as if nothing had happened, %s', (_, road, is) => {
