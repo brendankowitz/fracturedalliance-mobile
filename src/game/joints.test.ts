@@ -34,7 +34,7 @@ describe('the map', () => {
   it('has room for a finger between its rocks, every ore on some free rock, and ice on one', () => {
     for (const id of MAPPED) for (let seed = 0; seed < 60; seed += 1) {
       const { belt: { map } } = newGame(id, seed), free = map.filter((rock) => rock.owner === null);
-      expect(map).toHaveLength(CONTRACTS[id].belt?.rocks ?? 0);
+      expect(map.filter((rock) => rock.look !== 'map-wreck')).toHaveLength(CONTRACTS[id].belt?.rocks ?? 0);
       expect(map[0]).toMatchObject({ id: 0, name: 'Anvil', owner: 'us' });
       expect(new Set(map.map((rock) => rock.name)).size).toBe(map.length);
       for (const a of map) {

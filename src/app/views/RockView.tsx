@@ -1,7 +1,7 @@
 /** The rock: picking a building and the ground for it, and looking after what stands there. */
 import type { ReactElement } from 'react';
 import type { Point } from '@game/board';
-import { canBuild, costOf, digging, doubledMines, effectHere, fits, housesHere, isNoisy, lacking, oreUnder } from '@game/colony';
+import { canBuild, costOf, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, oreUnder } from '@game/colony';
 import { BUILDINGS, ORE, type Kind } from '@game/content';
 import { at, contractOf, finished, type Building, type Colony, type GameState } from '@game/state';
 import type { Board } from '@render/Board';
@@ -65,7 +65,7 @@ function describe(state: GameState, colony: Colony, b: Building): string {
   if (b.hurt) return 'Damaged. Another hit will destroy it.';
   if (!b.on) return 'Stopped: not enough power or workers.';
   const ore = oreUnder(colony, b.cell);
-  if (b.kind === 'mine' && ore !== null) return digging(colony) === 0 ? 'Stopped by the red alert.' : `Digs ${doubledMines(colony).has(b.id) ? 2 : 1} ${ORE[ore].name.toLowerCase()} a day.`;
+  if (b.kind === 'mine' && ore !== null) return digging(state, colony) === 0 ? 'Stopped by the red alert.' : `Digs ${digs(state, colony, b)} ${ORE[ore].name.toLowerCase()} a day.`;
   if (b.kind === 'habitat') return `Houses ${housesHere(state, colony, b.cell)}.${isNoisy(colony, b.cell) ? ' The machines next door are loud.' : ''}`;
   if (b.kind === 'shield') return b.restUntil > state.tick ? 'Resting after three hits.' : `Ready for ${3 - b.hits} more ${b.hits === 2 ? 'hit' : 'hits'}.`;
   return BUILDINGS[b.kind].rule;
