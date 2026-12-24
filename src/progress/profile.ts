@@ -182,7 +182,8 @@ export function settle(profile: Profile, run: GameState): Profile {
 export const isUntouched = ({ captain, contract, attempts, run, path }: Profile): boolean => captain === null && contract === '1' && attempts === 0 && run === null && path.length === 0;
 /** A charter that got as far as contract 4 lets the next one start there, with two blueprints. */
 export const canSkipAhead = ({ contract }: Profile): boolean => matters('4') && Number.parseInt(contract) >= 4;
-const HEAD_START = { contract: '4', path: ['1', '2', '3a'], picks: 2 } as const;
+/** As if by way of 3b, so that head office still lends the rock and the freighter that 3a would have shown them. */
+const HEAD_START = { contract: '4', path: ['1', '2', '3b'], picks: 2 } as const;
 /** What was found and unlocked is kept. The rocks, and the truth, are dealt afresh. */
 export const newCharter = (profile: Profile, seed: number, captain: CaptainId | null = null, ahead = false): Profile => ({
   ...profile, seed, charter: profile.charter + (isUntouched(profile) ? 0 : 1), ...freshCharter(seed), captain, ...(ahead && canSkipAhead(profile) ? HEAD_START : {}),

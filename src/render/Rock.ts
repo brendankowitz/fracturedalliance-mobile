@@ -4,7 +4,7 @@ import { CRATERS, ground, type Point } from '@game/board';
 import { inPicture } from '@game/raid';
 import { beltRock } from '@game/belt';
 import type { Building, Colony, GameState } from '@game/state';
-import { frameFor, place, seamArt, TURNING, type Art } from './art';
+import { frameFor, isLate, place, seamArt, TURNING, type Art } from './art';
 import { Bells, firesOf } from './Bells';
 import { Shards } from './Shards';
 
@@ -72,7 +72,7 @@ export class RockPicture {
   #raise(b: Building): Stood {
     const view = new Container(), at = inPicture(ground(b.cell)), name = b.kind === 'turret' ? 'turret_base' : b.kind;
     const body = new Sprite();
-    if (name === 'engine') this.#later(body, name); else { body.texture = this.#art.still(name); place(body, name); }
+    if (isLate(name)) this.#later(body, name); else { body.texture = this.#art.still(name); place(body, name); }
     let head: Sprite | null = null;
     if (b.kind === 'turret') {
       const size = TURNING.turret;

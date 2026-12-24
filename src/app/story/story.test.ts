@@ -54,7 +54,7 @@ describe('nobody is ever stuck in a call', () => {
     };
     for (const { id } of PEOPLE.kryll.demands) { state.quick.call = id; rings(id, 'answered'); }
     state.quick.call = null;
-    for (const { id, choices } of FINDS.filter(({ quick }) => quick)) if (choices.some((choice) => isOpen('quick', choice))) { state.finds.open = { id, rock: 0 }; rings(id, 'found'); }
+    for (const { id, choices } of FINDS.filter(({ quick }) => quick)) if (choices.some((choice) => isOpen(state, choice))) { state.finds.open = { id, rock: 0 }; rings(id, 'found'); }
   });
   it('and no call that already had one is given another', () => {
     const texts = Object.values(PEOPLE).flatMap(({ demands }) => demands.flatMap(({ id, meet, refuse }) => toCall(STATE, { id, who: 'vex', lines: [], replies: [meet, refuse] }).replies));

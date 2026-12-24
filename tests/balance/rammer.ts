@@ -70,7 +70,7 @@ export function fly(state: GameState, pilot: Pilot, until = Infinity): Flown {
       if (flying && (event.type === 'hit' || event.type === 'destroyed')) hits += 1;
       if (event.type === 'engineBroke') broke += 1;
       if (event.type === 'fallen') fell = true;
-      if (event.type === 'rammed') { seconds = run.age / 30; ({ kept } = run); }
+      if (event.type === 'collided') { seconds = run.age / 30; ({ kept } = run); }
     }
   }
   return { state, seconds, hits, broke, kept, before, left: anvil.buildings.length, fell };

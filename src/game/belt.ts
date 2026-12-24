@@ -8,6 +8,7 @@ import { dealSite, distance, type Point, type Site } from './board';
 import { count, flag, list, number, one, orNull, shape, text } from './check';
 import { roomIn, supply } from './colony';
 import { DAY, ORES, RESERVE_DAYS, type Ore, type Seam } from './content';
+import { lateFeeOf, lateFeeStays } from './fleet';
 import { ambush, freightTrip, halve, newRoute, resale, route, runFreight, type Ambush, type Cargo, type Route } from './freight';
 import { journey, moveJourneys, sendOff, type Journey } from './journeys';
 import { newRival, rebuild } from './rival';
@@ -189,7 +190,7 @@ export function scoutTrip(state: GameState, from: number, to: number): Trip {
   const known = rock === undefined || (rock.seen && !rock.find && rock.salvage === 0 && !mined);
   return {
     days: inDays(ticks), credits: toll, people: 0, risk: null,
-    trouble: known ? 'Late Fee has seen it all' : out !== undefined ? `Late Fee is out for ${inDays(home)} more ${inDays(home) === 1 ? 'day' : 'days'}` : short(state, toll),
+    trouble: known ? 'Late Fee has seen it all' : out !== undefined ? `Late Fee is out for ${inDays(home)} more ${inDays(home) === 1 ? 'day' : 'days'}` : lateFeeStays(state, from) ?? short(state, toll),
   };
 }
 
@@ -242,6 +243,9 @@ export const allSeen = (state: GameState): boolean => dark(state).length === 0;
 function send(state: GameState, kind: 'scout' | 'settlers', { rock: from, to }: { readonly rock: number; readonly to: number }, trip: Trip, events: GameEvent[], kit = false): void {
   payToll(state, 'us', from, to, events);
   if (kind === 'scout') {
+    // While it scouts it cannot fight.
+    const own = lateFeeOf(state);
+    if (own !== undefined) own.at = null;
     const slow = minesBetween(state, from, to).length > 0 ? 2 : 1;
     sendOff(state, { kind, side: 'us', from, to, due: state.tick + ticksTo(state, from, to, SCOUT.speed) * slow, load: {} }, events);
   } else sendOff(state, { kind, side: 'us', from, to, due: state.tick + ticksTo(state, from, to, SETTLERS.speed), load: { people: trip.people, kit, struck: false } }, events);

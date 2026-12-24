@@ -21,7 +21,7 @@ import { findCall } from './finds';
 import { isSilent } from './people';
 import { quickCall } from './quick';
 
-export { isUseless, NO_CHARTER, type Call, type Charter, type Reply } from './call';
+export { NO_CHARTER, useless, type Call, type Charter, type Reply } from './call';
 
 export const SPEAKERS: Readonly<Record<Speaker, { readonly name: string; readonly from: string; readonly art: string | null }>> = {
   marlow: { name: 'Marlow', from: 'Helion head office', art: null },

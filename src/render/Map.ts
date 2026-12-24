@@ -1,28 +1,31 @@
 /** The belt from above: rocks, the ways between them, and whatever crosses the dark. It reads the game's state and never changes it. */
 import { Container, Graphics, Sprite, Text, Texture, type Application } from 'pixi.js';
-import { FLAT, TAU, type Point } from '@game/board';
+import { TAU, type Point } from '@game/board';
 import type { BeltRock } from '@game/belt';
 import { DAY } from '@game/content';
 import type { Route } from '@game/freight';
 import { endsOf, inSight, type Journey, type JourneyKind } from '@game/journeys';
+import { CRAFT_HULLS, lookOf } from '@game/hulls';
 import { MISSES, enginesOn, flightGoal, flightLeft, flightPlan, missesUs } from '@game/move';
 import { STANDARD } from '@game/rules';
 import { lanes } from '@game/shapes';
 import { colonyAt, underAttack, type GameState, type Owner, type Side } from '@game/state';
 import type { GameEvent } from '@game/systems';
-import { seamArt, type Art, type Turning } from './art';
-import { RAIDERS, Turned } from './Board';
+import { seamArt, TURNING, type Art, type Turning } from './art';
 import { Effects } from './Effects';
 import { CARD, TALL_CARD, boxFor, boxOver, layWords, lurkAt, gapTo, offMap, onMap, scaleOf, sizeOf, SOLID, wordRoom, type Area, type Box, type Wish } from './mapLayout';
 import { motion } from './motion';
 import type { Scene } from './scene';
 import { SHARDS, adrift } from './Shards';
+import { Turned } from './Turned';
 
 /** What the player holds over it: a rock that was tapped, and a line that is being pulled from one of ours. */
 export interface MapLook {
   readonly rock: number | null;
   /** The rock of ours that a line was pulled from to get there, if one was. */
   readonly from: number | null;
+  /** The player has said that it is the fleet that goes. */
+  readonly fleet?: boolean;
   readonly pull: {
     readonly from: number;
     /** The rock the line has caught, or null while it hangs from the finger. */
@@ -72,8 +75,17 @@ const on = ({ a, b, bow }: Way, p: number): Point => {
 /** Which way is forward there. */
 const forward = ({ a, b, bow }: Way, p: number): Point => ({ x: (1 - p) * (bow.x - a.x) + p * (b.x - bow.x), y: (1 - p) * (bow.y - a.y) + p * (b.y - bow.y) });
 
-const SHIPS: Readonly<Record<Exclude<JourneyKind, 'raid'>, Turning>> = { scout: 'scout', settlers: 'freighter', freighter: 'freighter', fleet: 'fighter', missiles: 'blast', agent: 'scout' };
-const shipOf = ({ kind, side }: Journey): Turning => (kind === 'raid' ? RAIDERS[side] : SHIPS[kind]);
+const SHIPS: Readonly<Record<Exclude<JourneyKind, 'raid' | 'fleet'>, Turning>> = { scout: 'scout', settlers: 'freighter', freighter: 'freighter', missiles: 'blast', agent: 'scout' };
+/** A fleet is drawn as the biggest ship in it. */
+function shipOf(trip: Journey): Turning {
+  if (trip.kind === 'fleet') return CRAFT_HULLS.filter((hull) => trip.load.hulls.includes(hull)).at(-1) ?? 'scout';
+  if (trip.kind === 'raid') return trip.load.contempt === true ? 'contempt' : lookOf({ hull: 'raider', side: trip.side });
+  return SHIPS[trip.kind];
+}
+/** What is coming, in a word. */
+const coming = (trip: Journey): string => (trip.kind === 'missiles' ? 'Missiles' : trip.kind === 'raid' && trip.load.contempt === true ? 'Gunship' : 'Raid');
+/** Ships whose engines burn orange. */
+const WARM: readonly Turning[] = ['raider', 'odo', 'contempt', 'blast'];
 const isThreat = ({ kind }: Journey): boolean => kind === 'raid' || kind === 'missiles';
 
 interface Drawn {
@@ -93,7 +105,7 @@ const ICON = 19;
 /** The mines of one field, from its middle, and how big each is. */
 const FIELD = [[0, 0, 6], [-15, -9, 4.6], [14, -11, 4.2], [-8, 14, 4.4], [15, 9, 5]] as const;
 
-interface Flown { readonly turned: Turned; readonly tail: Point[]; since: number }
+interface Flown { readonly turned: Turned; readonly jet: Sprite; readonly reach: number; readonly tail: Point[]; since: number }
 
 export class BeltMap implements Scene<MapLook> {
   readonly #app: Application;
@@ -510,8 +522,8 @@ export class BeltMap implements Scene<MapLook> {
   }
 
   /** An attack on a rock of ours: a thick red line with arrowheads running down it, sights on the rock, and the days left. */
-  #threat(state: GameState, { id, due }: Journey, way: Way, gone: number): void {
-    const { tick } = state;
+  #threat(state: GameState, trip: Journey, way: Way, gone: number): void {
+    const { tick } = state, { id, due } = trip;
     const run = motion.calm ? 0.5 : (this.#time * 0.5) % 1, beat = motion.calm ? 0.6 : 0.5 + 0.5 * Math.sin(this.#time * 7), { b } = way;
     this.#curve(way, gone, 1); this.#ways.stroke({ color: DANGER, width: 9, alpha: 0.16 + beat * 0.16 });
     for (let n = 0; n < 3; n += 1) {
@@ -524,7 +536,7 @@ export class BeltMap implements Scene<MapLook> {
     this.#marks.circle(b.x, b.y, r).stroke({ color: DANGER, width: 3 });
     for (let n = 0; n < 4; n += 1) { const c = Math.cos((n * TAU) / 4), s = Math.sin((n * TAU) / 4); this.#marks.moveTo(b.x + c * (r - 7), b.y + s * (r - 7)).lineTo(b.x + c * (r + 8), b.y + s * (r + 8)); }
     this.#marks.stroke({ color: DANGER, width: 3 });
-    const left = Math.max(1, Math.ceil((due - tick) / DAY)), text = this.#warn(id, missesUs(state, id) ? 'They will miss us' : `Raid in ${left} ${left === 1 ? 'day' : 'days'}`);
+    const left = Math.max(1, Math.ceil((due - tick) / DAY)), text = this.#warn(id, missesUs(state, id) ? 'They will miss us' : `${coming(trip)} in ${left} ${left === 1 ? 'day' : 'days'}`);
     this.#wish(text, { near: b, clear: 50 * this.#scale, width: text.width, height: 19, first: 'above' }, ({ x, y }) => { text.position.set(x, y); });
   }
   #warn(id: number, says: string): Text {
@@ -542,13 +554,21 @@ export class BeltMap implements Scene<MapLook> {
   #fly(id: number, name: Turning, { x, y }: Point, ahead: Point, scale: number, alpha: number, color: number, dt: number, size: number): void {
     let flown = this.#flown.get(id);
     if (flown === undefined) {
-      const span = { scout: 1.15, freighter: 0.62, gunship: 0.6, blast: 1 }[name as string] ?? 0.85;
-      flown = { turned: new Turned(this.#art, name, span * size * 1.24 * Math.max(0.85, this.#scale)), tail: [], since: 0 };
+      const span = ({ scout: 1.15, freighter: 0.62, blast: 1, bastion: 0.6, contempt: 0.55 }[name as string] ?? 0.85) * size * 1.24 * Math.max(0.85, this.#scale), turned = new Turned(this.#art, name, span), jet = new Sprite(this.#art.glow), wide = TURNING[name].width * span;
+      jet.anchor.set(0.5);
+      jet.blendMode = 'add';
+      jet.tint = WARM.includes(name) ? 0xff8a3a : 0x9fd8ff;
+      jet.width = jet.height = wide * 0.42;
+      turned.view.addChildAt(jet, 0);
+      flown = { turned, jet, reach: wide * 0.33, tail: [], since: 0 };
       this.#flown.set(id, flown);
       this.#air.addChild(flown.turned.view);
     }
-    const { turned, tail } = flown;
-    turned.pose(x, y, Math.atan2(ahead.y / FLAT, ahead.x), 1);
+    const { turned, jet, reach, tail } = flown, turn = Math.atan2(ahead.y, ahead.x);
+    turned.point(x, y, turn);
+    // The jet is always behind, whichever way the nose is.
+    jet.position.set(-Math.cos(turn) * reach, -Math.sin(turn) * reach);
+    jet.alpha = 0.65 + Math.random() * 0.35;
     turned.view.scale.set(scale);
     turned.view.alpha = alpha;
     flown.since += dt;

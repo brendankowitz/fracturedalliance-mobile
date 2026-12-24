@@ -17,7 +17,7 @@ export const burnTells: Tells = {
   },
   cues: {
     ramBegan: { name: 'dock', pitch: -7 }, roar: { name: 'roar' }, overRoar: { name: 'roar', pitch: 6, strength: 1.7 }, engineBroke: { name: 'cough' }, veered: { name: 'dock', pitch: 4 },
-    ramShot: { name: 'gun', strength: 0.6 }, ramDown: { name: 'boom', pitch: 5, strength: 0.7 }, ramMissed: { name: 'whoosh' }, rammed: { name: 'impact' },
+    ramShot: { name: 'gun', strength: 0.6 }, ramDown: { name: 'boom', pitch: 5, strength: 0.7 }, ramMissed: { name: 'whoosh' }, collided: { name: 'impact' },
     underWay: { name: 'roar', strength: 1.3 }, 'arrived there': { name: 'built', pitch: -5 }, halted: { name: 'dock', pitch: -5 }, ranDry: { name: 'cough', strength: 0.6 }, stalled: { name: 'cough', pitch: 4 }, wentCold: { name: 'cough', pitch: -5 }, missedUs: { name: 'whoosh', strength: 1.4 }, crushed: { name: 'boom', pitch: 3 },
   },
   urgent(state) {

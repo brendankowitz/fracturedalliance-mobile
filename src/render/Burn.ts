@@ -2,19 +2,21 @@
 import { Container, Graphics, Sprite, type Application } from 'pixi.js';
 import { FLAT, TAU, ground, type Point } from '@game/board';
 import { TICKS_PER_SECOND } from '@game/content';
+import { lookOf } from '@game/hulls';
 import { inPicture } from '@game/raid';
 import { ABOVE, CRASH_TICKS, SIZES, WAY, canVeer, secondsLeft, seen, type Run, type Seen, type Threat } from '@game/ram';
 import { colonyAt, type Building, type Colony, type GameState } from '@game/state';
 import type { GameEvent } from '@game/systems';
 import type { Art } from './art';
 import { mouthOf } from './Bells';
-import { RAIDERS, Turned } from './Board';
 import { BREAKS, Breaking } from './Breaking';
 import { Effects } from './Effects';
+import { Lights } from './Lights';
 import { motion } from './motion';
 import { RockPicture, isTribunal, landOf } from './Rock';
 import type { Scene } from './scene';
 import { warmUp } from './Shards';
+import { Turned } from './Turned';
 
 /** What the player holds over it: nothing. Where Anvil is steered is part of the run. */
 export type BurnLook = null;
@@ -24,7 +26,7 @@ const WIDE = 390;
 const OVERHEAD = 385, BELOW = 240, LEAST = 0.74;
 /** How high on the screen they touch, and how many seconds before that it is settled where. */
 const TOUCH = -72, SETTLED = 0.6;
-interface Flying { readonly turned: Turned; x: number; y: number }
+interface Flying { readonly view: Container; readonly turned: Turned; readonly flames: Lights; x: number; y: number }
 
 /** Where they touch, in the picture of their rock, when Anvil is this far to one side. */
 function touching(x: number): Point {
@@ -140,7 +142,7 @@ export class Burn implements Scene<BurnLook> {
           this.#shake = 1.3;
           break;
         }
-        case 'rammed': this.#shake = 1; break;
+        case 'collided': this.#shake = 1; break;
         default: break;
       }
     }
@@ -276,7 +278,7 @@ export class Burn implements Scene<BurnLook> {
 
   #threats(run: Run, target: Colony | undefined, part: number, dt: number): void {
     const alive = new Set(run.threats.map((t) => t.id));
-    for (const [id, { turned }] of this.#flying) if (!alive.has(id)) { turned.view.destroy({ children: true }); turned.shadow.destroy(); this.#flying.delete(id); }
+    for (const [id, { view, turned }] of this.#flying) if (!alive.has(id)) { view.destroy({ children: true }); turned.shadow.destroy(); this.#flying.delete(id); }
     for (const thing of run.threats) {
       const at = seen(run.x, thing.x + (thing.drift * part) / TICKS_PER_SECOND, thing.z, thing.up);
       if (thing.age <= 2) this.#effects.flash(at.x, at.y, 34 * Math.max(0.35, at.size * 1.6), 0xff4050, 0.16);
@@ -299,15 +301,21 @@ export class Burn implements Scene<BurnLook> {
   #pose(thing: Threat, target: Colony | undefined, at: Seen, dt: number): void {
     let flying = this.#flying.get(thing.id);
     if (flying === undefined) {
-      flying = { turned: new Turned(this.#art, thing.kind === 'missile' ? 'breaker' : RAIDERS[target?.owner ?? 'kryll'], thing.kind === 'missile' ? 1 : 1.05), x: at.x, y: at.y - 1 };
-      this.#air.addChild(flying.turned.view);
+      const look = thing.kind === 'missile' ? 'breaker' : lookOf({ hull: 'raider', side: target?.owner ?? 'kryll' });
+      flying = { view: new Container(), turned: new Turned(this.#art, look, thing.kind === 'missile' ? 1 : 1.05), flames: new Lights(this.#art.glow), x: at.x, y: at.y - 1 };
+      flying.view.addChild(flying.flames.view, flying.turned.view);
+      this.#air.addChild(flying.view);
       this.#flying.set(thing.id, flying);
     }
-    const { turned } = flying, dx = at.x - flying.x, dy = at.y - flying.y;
+    const { view, turned, flames } = flying, dx = at.x - flying.x, dy = at.y - flying.y;
     // Ships lean into their weaving, but their guns stay on us.
     const heading = thing.kind === 'ship' ? Math.PI / 2 - thing.drift * 0.007 : Math.atan2(dy / FLAT + 0.001, dx);
-    turned.pose(at.x, at.y, heading, 1);
-    turned.view.scale.set(Math.max(0.16, thing.kind === 'ship' ? at.size * 1.6 : at.size * 1.5));
+    turned.pose(0, 0, heading);
+    flames.begin();
+    turned.burn(flames, 1, motion.calm ? 0 : Math.random() * 0.25);
+    flames.end();
+    view.position.set(at.x, at.y);
+    view.scale.set(Math.max(0.16, thing.kind === 'ship' ? at.size * 1.6 : at.size * 1.5));
     flying.x += dx * 0.5;
     flying.y += dy * 0.5;
     if (thing.kind !== 'missile') return;

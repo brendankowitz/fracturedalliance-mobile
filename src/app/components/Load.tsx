@@ -33,7 +33,7 @@ export function Load({ session, label, able, missing, load }: {
     send(1);
   };
   return (
-    <button type="button" className="go load" disabled={!able} aria-label={label}
+    <button type="button" className="go load" disabled={!able} aria-label={able ? label : `${label}. ${missing}`}
       onPointerDown={(e) => {
         // A touch belongs to the button it began on, so it would never be seen to leave.
         if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);

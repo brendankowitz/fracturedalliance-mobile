@@ -96,7 +96,9 @@ describe('blueprints', () => {
   it('are not taken when they were not offered', () => { expect(pick(won, 'glass', null)).toBe(won); });
   it('wait until there is something for them to change', () => {
     const offered = (): Set<string> => new Set(seeds.flatMap((seed) => blueprintsFor({ ...won, seed })));
-    for (const id of ['glass', 'split', 'cold']) expect(offered()).not.toContain(id);
+    expect(offered()).not.toContain('cold');
+    // Ships and missiles are there, so what changes them is dealt.
+    for (const id of ['glass', 'split']) expect(offered()).toContain(id);
     everythingReady();
     expect(offered().size).toBe(13);
   });

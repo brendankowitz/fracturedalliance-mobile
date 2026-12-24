@@ -83,7 +83,7 @@ export type RamEvent =
   | { readonly type: 'ramBegan' | 'veered' | 'ramOver' }
   /** The engines can be heard. This comes over and over, for as long as they burn. */
   | { readonly type: 'roar' | 'overRoar' }
-  | { readonly type: 'rammed'; readonly rock: number }
+  | { readonly type: 'collided'; readonly rock: number }
   /** Somebody's gun went off. Points are across the way, as `seen` gives them. */
   | { readonly type: 'ramShot'; readonly from: Point; readonly to: Point; readonly building: number | null }
   | { readonly type: 'ramDown'; readonly what: Threat['kind']; readonly at: Point }
@@ -368,7 +368,7 @@ function meet(state: GameState, run: Run, target: Colony, events: GameEvent[]): 
     events.push({ type: 'fallen', rock: target.rock, owner: target.owner });
   }
   if (target.owner !== 'us') payWithTrust(state, target.owner, events);
-  events.push({ type: 'rammed', rock: target.rock });
+  events.push({ type: 'collided', rock: target.rock });
   if (!deadly || run.says !== 'deadly') return;
   state.rocks[0].buildings = state.rocks[0].buildings.filter((b) => b.kind !== 'command');
 }

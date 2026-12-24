@@ -148,6 +148,7 @@ export function ruleOf({ rules }: GameState, kind: Kind): string {
     case 'water': return `Makes water for ${rules.waterSupply} people.${rules.waterAnywhere ? '' : ' Needs ice.'}`;
     case 'vault': return `Stores ${VAULT_STORE} more crates.${rules.vaultsHidden ? ' Raiders cannot find it.' : ' Raiders go for it first.'}`;
     case 'turret': return rules.turretsNeedAlert ? 'Shoots raiders within 2 cells, but only on red alert.' : BUILDINGS.turret.rule;
+    case 'silo': return `Holds ${rules.siloHolds} warheads.`;
     default: return BUILDINGS[kind].rule;
   }
 }
@@ -174,8 +175,12 @@ export function effectHere(state: GameState, colony: Colony, kind: Kind, cell: n
 
 /** Shares out power and workers, oldest building first. Returns whether something has just gone off for lack of them. */
 export function share(state: GameState, colony: Colony): boolean {
-  // Rivals always have what they need.
-  if (colony.owner !== 'us') { for (const b of colony.buildings) b.on = finished(b) && !b.hurt; return false; }
+  // Rivals always have what they need, until nobody is left to run it.
+  if (colony.owner !== 'us') {
+    const run = colony.buildings.some((b) => b.kind === 'command');
+    for (const b of colony.buildings) b.on = run && finished(b) && !b.hurt;
+    return false;
+  }
   let power = COMMAND.power + state.rules.solarPower * colony.buildings.filter((b) => b.kind === 'solar' && finished(b) && !b.hurt).length;
   let workers = colony.people, cut = false;
   for (const b of colony.buildings) {

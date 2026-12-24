@@ -186,7 +186,7 @@ describe('whoever has been broken', () => {
     const state = ready(3, { strength, engines: 3 }), { relations } = state;
     Object.assign(state, { contract: '6' });
     Object.assign(relations.trust, { grund: 2, hollum: 2 });
-    state.orders.open.push({ id: 0, who: 'grund', ore: 'verdite', crates: 20, sent: 5, pay: 400, due: state.tick + 9 * DAY, passed: false }, { id: 1, who: 'hollum', ore: 'ember', crates: 20, sent: 0, pay: 400, due: state.tick + 90 * DAY, passed: false });
+    state.orders.open.push({ id: 0, who: 'grund', ore: 'verdite', crates: 20, sent: 6, unpaid: 1, pay: 400, due: state.tick + 9 * DAY, passed: false }, { id: 1, who: 'hollum', ore: 'ember', crates: 20, sent: 0, unpaid: 0, pay: 400, due: state.tick + 90 * DAY, passed: false });
     ring(state, 'grund', 'orderOffer', []);
     ring(state, 'hollum', 'orderOffer', []);
     relations.deals.push({ who: 'grund', sent: 0, kept: 1, missed: 1, fresh: false });

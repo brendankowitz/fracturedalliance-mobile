@@ -4,7 +4,7 @@ export const ORES = ['greyline', 'ember', 'verdite', 'nightglass'] as const;
 export type Ore = (typeof ORES)[number];
 export type Seam = Ore | 'ice';
 
-export const KINDS = ['command', 'mine', 'solar', 'habitat', 'life', 'water', 'refinery', 'vault', 'turret', 'shield', 'engine'] as const;
+export const KINDS = ['command', 'mine', 'solar', 'habitat', 'life', 'water', 'refinery', 'vault', 'turret', 'shield', 'silo', 'engine'] as const;
 export type Kind = (typeof KINDS)[number];
 
 export interface BuildingDef {
@@ -27,6 +27,7 @@ export const BUILDINGS: Readonly<Record<Kind, BuildingDef>> = {
   turret: { name: 'Turret', cost: 300, power: 2, workers: 1, rule: 'Shoots raiders within 2 cells.' },
   shield: { name: 'Shield', cost: 450, power: 3, workers: 0, rule: 'Takes hits for the 8 cells around it.' },
   engine: { name: 'Engine', cost: 600, power: 2, workers: 1, rule: 'Moves the rock. Burns 1 ember a day.' },
+  silo: { name: 'Silo', cost: 420, power: 2, workers: 1, rule: 'Holds 6 warheads.' },
 };
 
 export const TICKS_PER_SECOND = 30;
