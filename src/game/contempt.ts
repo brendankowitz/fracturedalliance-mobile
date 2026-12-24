@@ -1,0 +1,182 @@
+/**
+ * The gunship Contempt of Court. It comes for our haulers in three acts, one for each third of its hull, and goes home
+ * to look at itself between them. Each broadside is announced: lamps, a red line to whatever it means, and then the
+ * guns. After it the vents stand open, and for that long it takes eight times the damage.
+ */
+import { cos, sin } from './angle';
+import { distance, FLAT, ground, touches, type Point } from './board';
+import { DAY, HAULER, TICKS_PER_SECOND } from './content';
+import { HULLS, newWarship } from './hulls';
+import { sendOff } from './journeys';
+import { ALTITUDE, inPicture, pickTarget, warning } from './raid';
+import { contractOf, NOBODY, type Colony, type GameState, type Ship } from './state';
+import type { GameEvent } from './systems';
+import { hauler } from './trade';
+import { bank, chance, fan, flyOn, foesOf, gunOf } from './war';
+
+export const CONTEMPT = 'Contempt of Court';
+export interface ContemptState {
+  hp: number;
+  /** How many thirds of its hull it has lost for good. */
+  act: number;
+  /** The rock it sleeps at. */
+  readonly lair: number;
+  /** The tick it next arrives over Anvil, or null while it is on its way or here. */
+  next: number | null;
+  /** How often it has gone home damaged. */
+  dented: number;
+}
+
+const MOST = HULLS.contempt.hp;
+/** Ticks: warning lights, then the guns, then the vents, then peace. */
+export const BROADSIDE = { warns: 60, shots: 6, apart: 4, vents: 130, rest: [70, 45, 15] } as const;
+const FIRES = BROADSIDE.shots * BROADSIDE.apart;
+/** How long it stays when nobody stops it. */
+const STAYS = 40 * TICKS_PER_SECOND;
+/** Ships that come with it, by act. */
+const BAILIFFS = [0, 2, 3] as const;
+/** Hull it mends in a day, but never beyond the act it is in. */
+const MENDS = 3;
+/** The first hauler it comes for, and how long after that has docked. */
+const FIRST = 2, AFTER = DAY;
+
+/** The dock, in the picture. It has no place on the ground. */
+export const DOCK: Point = { x: 8, y: -196 };
+
+/** When it can be here for a hauler that docks at or after a tick. */
+function nextHunt(state: GameState, from: number): number {
+  const every = state.rules.haulerEvery * DAY, first = (HAULER.first - 1) * DAY + AFTER;
+  return first + every * Math.max(FIRST, Math.ceil((from - first) / every));
+}
+
+export function newContempt(state: GameState): ContemptState | null {
+  const { goal } = contractOf(state), lair = state.belt.map.find(({ owner }) => owner === 'kryll')?.id;
+  return goal.kind !== 'destroyShip' || lair === undefined ? null : { hp: MOST, act: 0, lair, next: nextHunt(state, 0), dented: 0 };
+}
+
+/** Brings it into the sky over a rock: on a hunt, or at home when we come to it. */
+export function bringContempt(state: GameState, colony: Colony): void {
+  const it = state.fleet.contempt;
+  if (it === null) return;
+  it.next = null;
+  const ship = newWarship(state, 'kryll', 'contempt', { x: 60, y: -640, heading: Math.PI / 2 }, { hp: it.hp });
+  ship.coast = STAYS;
+  ship.cool = 80;
+  ship.way = { x: 70, y: -250 };
+  colony.ships.push(ship);
+  if (colony.owner !== 'us') return;
+  for (let n = 0; n < (BAILIFFS[it.act] ?? 0); n += 1) colony.ships.push(newWarship(state, 'kryll', 'raider', { x: -110 + n * 80, y: -560 - n * 60, heading: Math.PI / 2 }, { volleys: 2 }));
+}
+
+/** Once a tick: mending at home, and setting off for the next hauler. */
+export function planContempt(state: GameState, events: GameEvent[]): void {
+  const it = state.fleet.contempt;
+  if (it === null || it.next === null || it.hp <= 0) return;
+  if (state.tick % DAY === 0) it.hp = Math.min((MOST * (3 - it.act)) / 3, it.hp + MENDS);
+  if (it.next - state.tick > warning(state)) return;
+  sendOff(state, { kind: 'raid', side: 'kryll', from: it.lair, to: 0, due: it.next, load: { ships: 1, volleys: 0, contempt: true } }, events);
+  it.next = null;
+}
+
+/** What its guns are on, in the picture. Null when they are on nothing. */
+export function markOf(colony: Colony, ship: Ship): Point | null {
+  if (ship.charge === 0) return null;
+  const foe = colony.ships.find((s) => s.id === ship.foe);
+  return foe !== undefined ? inPicture(foe, ALTITUDE) : ship.target !== null ? inPicture(ground(ship.target), 14) : DOCK;
+}
+
+/** Whom the next broadside is for: a hauler, then our ships and our buildings in turn. */
+function mark(state: GameState, colony: Colony, ship: Ship): boolean {
+  const foes = foesOf(colony, ship), hunting = colony.owner === 'us';
+  ship.foe = ship.target = null;
+  if (hunting && ship.volleys === 0 && colony === state.rocks[0] && hauler(state).docked) return true;
+  if (foes.length > 0 && (!hunting || ship.volleys % 2 === 1)) ship.foe = chance(state, (rng) => foes[Math.floor(rng.next() * foes.length)]?.id ?? null);
+  else if (hunting) ship.target = pickTarget(state, colony, new Set());
+  return ship.foe !== null || ship.target !== null;
+}
+
+function fire(colony: Colony, ship: Ship, n: number, events: GameEvent[]): void {
+  const to = markOf(colony, ship);
+  if (to === null) return;
+  const from = gunOf(ship, n), foe = colony.ships.find((s) => s.id === ship.foe), life = Math.max(4, Math.round(distance(from, to) / 30));
+  let target: number = foe?.id ?? NOBODY, at = { x: to.x + (n % 2 === 0 ? 8 : -8), y: to.y + ((n * 5) % 9) - 4 };
+  // Of the six shots, one falls on the building it marked, and every other time one on a building beside it.
+  const cell = ship.target === null ? undefined : n === 1 ? ship.target : n === 4 && ship.volleys % 2 === 1 ? colony.buildings.find((b) => b.kind !== 'command' && touches(b.cell, ship.target ?? -1))?.cell : undefined;
+  if (cell !== undefined) { target = cell; at = inPicture(ground(cell), 14); }
+  colony.shots.push({ side: ship.side, kind: 'slug', sky: cell === undefined, damage: HULLS.contempt.damage, from, to: at, target, life, age: 0 });
+  events.push({ type: 'fired', rock: colony.rock, side: ship.side, at: from, building: null });
+}
+
+/** It does not go down at once. */
+function fallApart(state: GameState, colony: Colony, ship: Ship, events: GameEvent[]): void {
+  const here = inPicture(ship, ALTITUDE), { rock } = colony;
+  ship.coast -= 1;
+  ship.spin += (0.012 - ship.spin) * 0.02;
+  ship.heading += ship.spin;
+  ship.speed *= 0.99;
+  ship.x += (cos(ship.heading) * ship.speed) / TICKS_PER_SECOND;
+  ship.y += (sin(ship.heading) * ship.speed) / TICKS_PER_SECOND + 0.35;
+  ship.hp = 1;
+  if (ship.coast % 9 === 0) chance(state, (rng) => { events.push({ type: 'rocketHit', rock, at: { x: here.x + (rng.next() - 0.5) * 110, y: here.y + (rng.next() - 0.5) * 70 } }); });
+  if (ship.coast > 0) return;
+  ship.hp = 0;
+  events.push({ type: 'shipDown', rock, ship: ship.id, at: here });
+  if (state.fleet.contempt !== null) state.fleet.contempt.hp = 0;
+  state.fleet.sunk.push(CONTEMPT);
+  events.push({ type: 'sunk', rock, ship: CONTEMPT });
+}
+
+export function stepContempt(state: GameState, colony: Colony, ship: Ship, events: GameEvent[]): void {
+  if (ship.mode === 'dying') { fallApart(state, colony, ship, events); return; }
+  const it = state.fleet.contempt, { rock } = colony, hunting = colony.owner === 'us', turn = HULLS.contempt.turn;
+  if (it === null) { ship.mode = 'leave'; return; }
+  it.hp = ship.hp;
+  ship.vent = Math.max(0, ship.vent - 1);
+  if (ship.mode === 'leave') { bank(ship, { x: ship.x * 1.1, y: -1400 }, turn * 1.4); flyOn(state, ship, 1.9); return; }
+
+  // A third of its hull gone is the end of an act. On a hunt it goes home, and at home it fights on.
+  const end = (MOST * (2 - it.act)) / 3;
+  if (it.act < 2 && ship.hp <= end) {
+    if (hunting) ship.hp = it.hp = end;
+    it.act += 1;
+    it.dented += 1;
+    events.push({ type: 'dented', rock, at: inPicture(ship, ALTITUDE) });
+    if (hunting) { retreat(state, ship); return; }
+  }
+  if (!hunting && !colony.ships.some((s) => s.side !== ship.side)) { retreat(state, ship); return; }
+  if (hunting) { ship.coast -= 1; if (ship.coast <= 0 && ship.charge === 0) { retreat(state, ship); return; } }
+
+  if (ship.charge > 0) {
+    const to = markOf(colony, ship);
+    ship.charge -= 1;
+    // Its nose follows the red line. The line is in the picture, so it is taken down to the ground plane again.
+    if (to !== null) bank(ship, { x: to.x, y: (to.y + ALTITUDE) / FLAT }, turn * 1.6);
+    if (ship.charge < FIRES && ship.charge % BROADSIDE.apart === 0) fire(colony, ship, ship.charge / BROADSIDE.apart, events);
+    if (ship.charge === FIRES && ship.foe === null && ship.target === null && hunting && hauler(state).docked) { state.fleet.chasedAt = state.tick + 1; events.push({ type: 'chased', rock }); }
+    if (ship.charge === 0) {
+      ship.volleys += 1;
+      ship.vent = BROADSIDE.vents;
+      ship.cool = BROADSIDE.vents + (BROADSIDE.rest[it.act] ?? 0);
+      const foes = foesOf(colony, ship);
+      if (it.act === 2 && foes.length > 0) fan(state, colony, ship, 6, (n) => foes[n % foes.length]?.id ?? null);
+      events.push({ type: 'vented', rock, at: inPicture(ship, ALTITUDE) });
+    }
+    flyOn(state, ship, 0.35);
+    return;
+  }
+  ship.cool = Math.max(0, ship.cool - 1);
+  if (ship.cool === 0 && ship.y > -330 && mark(state, colony, ship)) {
+    ship.charge = BROADSIDE.warns + FIRES;
+    events.push({ type: 'marked', rock, at: inPicture(ship, ALTITUDE) });
+  }
+  if (distance(ship, ship.way) < 55) ship.way = { x: ship.way.x > 0 ? -85 : 85, y: ship.way.y < -200 ? -165 : -275 };
+  bank(ship, ship.way, turn);
+  flyOn(state, ship, 1);
+}
+
+function retreat(state: GameState, ship: Ship): void {
+  ship.mode = 'leave';
+  ship.charge = 0;
+  const it = state.fleet.contempt;
+  if (it !== null) it.next = nextHunt(state, state.tick + 10 * DAY);
+}

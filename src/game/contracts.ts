@@ -41,6 +41,8 @@ export interface ContractDef {
   readonly plate: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   /** What can be played after it. Two means a choice. */
   readonly next: readonly ContractId[];
+  /** Credits from head office on top of the usual, for what this one needs. */
+  readonly grant?: number;
   /** Whether it can be played. The game never offers, nor loads, one that is not. */
   readonly ready: boolean;
 }
@@ -78,14 +80,14 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   },
 
   '5a': {
-    name: 'Dry dock', goal: { kind: 'destroyShip', ship: 'Contempt of Court' }, deadline: 150, plate: 5, next: ['6'], ready: false,
+    name: 'Dry dock', grant: 700, goal: { kind: 'destroyShip', ship: 'Contempt of Court' }, deadline: 150, plate: 5, next: ['6'], ready: false,
     views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: ARMED, raids: [],
     belt: { rocks: 8, rivals: [{ who: 'kryll', strength: 3 }] },
   },
 
   '5b': {
-    name: 'Answering fire', goal: { kind: 'barrage', buildings: 6 }, deadline: 150, plate: 5, next: ['6'], ready: false,
-    views: ['scan', 'rock', 'trade', 'comms'], buildings: ARMED, raids: [],
+    name: 'Answering fire', grant: 700, goal: { kind: 'barrage', buildings: 6 }, deadline: 150, plate: 5, next: ['6'], ready: false,
+    views: ['scan', 'rock', 'trade', 'comms'], buildings: [...ARMED, 'silo'], raids: [],
     belt: { rocks: 8, rivals: [{ who: 'kryll', strength: 3 }] },
   },
 

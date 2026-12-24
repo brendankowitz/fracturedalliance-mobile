@@ -26,7 +26,9 @@ export interface HaulerClock {
 export function hauler(state: GameState): HaulerClock {
   const every = state.rules.haulerEvery * DAY, stays = state.rules.haulerStays * DAY, t = state.tick - (HAULER.first - 1) * DAY;
   if (t < 0) return { docked: false, ticks: -t, sinceLeft: Infinity };
-  const k = t % every;
+  const k = t % every, chased = state.fleet.chasedAt;
+  // Frightened off by the gunship on this visit.
+  if (chased !== null && chased <= state.tick && chased >= state.tick - k) return { docked: false, ticks: every - k, sinceLeft: state.tick - chased };
   return k < stays ? { docked: true, ticks: k, sinceLeft: Infinity } : { docked: false, ticks: every - k, sinceLeft: k - stays };
 }
 /** Whether crates can be loaded from this rock now. */

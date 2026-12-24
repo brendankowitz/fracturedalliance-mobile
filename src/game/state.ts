@@ -9,7 +9,7 @@ import type { BurnState } from './burn';
 import type { CrisisState } from './crisis';
 import type { FindsState } from './finds';
 import type { FleetState } from './fleet';
-import type { Hull } from './hulls';
+import type { Hull, Part } from './hulls';
 import type { OrdersState } from './orders';
 import type { QuickState } from './quick';
 import type { RaidState } from './raid';
@@ -50,11 +50,42 @@ export interface Ship extends Point {
   hp: number;
   cool: number;
   volleys: number;
-  mode: 'attack' | 'away' | 'leave';
-  /** The building or ship it is going for. */
+  /** `form` keeps its place in the formation. `dying` is only for a ship too big to go down at once. */
+  mode: 'form' | 'attack' | 'away' | 'leave' | 'dying';
+  /** The cell of the building it is going for, or the ship where there is no war yet. */
   target: number | null;
   /** Ticks left of flying straight on after a pass. */
   coast: number;
+
+  // From here on, only war.ts and contempt.ts use it.
+  readonly parts: readonly Part[];
+  /** Its hull when it was whole. */
+  readonly most: number;
+  /** What its shield can still take, and the ticks until that comes back. */
+  shield: number;
+  rest: number;
+  /** How often it can still fire its racks in this battle. */
+  racks: number;
+  /** Radians it turned in the last tick, so that every curve starts and ends gently. */
+  spin: number;
+  /** The ship it is after. */
+  foe: number | null;
+  /** Where it is heading between two attacks. */
+  way: Point;
+  /** Ticks left of a broadside, from the first warning light to the last shot, and then of the vents standing open. */
+  charge: number;
+  vent: number;
+}
+
+/** A small missile from a ship's rack. It hunts one ship. */
+export interface Rocket extends Point {
+  readonly id: number;
+  readonly side: Side;
+  foe: number | null;
+  heading: number;
+  speed: number;
+  /** Ticks since it left the rack, below nought while it waits its turn. */
+  age: number;
 }
 
 /** A missile over a rock. barrage.ts flies it, and turrets shoot at it as they do at ships. */
@@ -68,21 +99,34 @@ export interface Missile extends Point {
   /** How far above the ground it is. */
   high: number;
   hp: number;
+  /** The barrage it belongs to. */
+  readonly salvo: number;
+  /** Where it came into sight, and how far its path bends to one side. */
+  readonly start: Point;
+  readonly bend: number;
+  /** Ticks since then, below nought while it waits its turn, and how many it takes to come down. */
+  age: number;
+  readonly life: number;
 }
 
 /** A round in the air. Points are in the picture, so that it leaves the barrel and lands on the target. */
 export interface Shot {
   readonly side: Side;
+  /** What fired it, for how it looks. */
+  readonly kind: 'turret' | 'ship' | 'slug';
   /** Whether it is meant for something in the air, and not for a building. */
   readonly sky: boolean;
   readonly damage: number;
   readonly from: Point;
   readonly to: Point;
-  /** The id of a ship or missile when it is meant for the sky, and a cell when not. */
+  /** The id of a ship or missile when it is meant for the sky, and a cell when not. NOBODY when it will miss. */
   readonly target: number;
   readonly life: number;
   age: number;
 }
+
+/** What a round that will miss is meant for. No ship ever has this id. */
+export const NOBODY = 0;
 
 export interface Price {
   /** Today's price as a share of the usual one. */
@@ -109,6 +153,7 @@ export interface Colony {
   ships: Ship[];
   shots: Shot[];
   missiles: Missile[];
+  rockets: Rocket[];
 }
 
 /** What each system keeps for itself. */
@@ -155,7 +200,7 @@ export const each = <T>(make: () => T): Record<Ore, T> =>
 export function newColony(rock: number, owner: Owner, site: Site, people: number, command: number): Colony {
   return {
     rock, owner, site, people, stores: each(() => 0), buildings: [newBuilding(command, 'command', COMMAND_CELL, BUILD_TICKS)],
-    short: 0, tanks: { air: 0, water: 0 }, alert: false, focus: null, ships: [], shots: [], missiles: [],
+    short: 0, tanks: { air: 0, water: 0 }, alert: false, focus: null, ships: [], shots: [], missiles: [], rockets: [],
   };
 }
 

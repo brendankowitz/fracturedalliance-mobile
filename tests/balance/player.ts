@@ -24,13 +24,14 @@ function worth(colony: Colony, kind: Kind, cell: number): number {
 
 export interface Played { readonly state: GameState; readonly day: number; readonly hits: number }
 
-/** Plays to the end, or to a tick. `pause` is how many days the player takes to notice that something can be built. */
-export function play(state: GameState, list: readonly Kind[], pause = 0.5, alert = true, until = Infinity): Played {
+/** Plays to the end, or to a tick. `pause` is how many days the player takes to notice that something can be built. `also` is what else they do, twice a second. */
+export function play(state: GameState, list: readonly Kind[], pause = 0.5, alert = true, until = Infinity, also: (state: GameState) => void = () => undefined): Played {
   const queue = [...list], [anvil] = state.rocks, { rock } = anvil;
   let hits = 0, ready = 0;
   while (state.result === null && state.tick < until) {
     for (const event of step(state)) if (event.type === 'hit') hits += 1;
     if (state.tick % 15 !== 0) continue;
+    also(state);
     if (hauler(state).docked) for (const ore of ORES) apply(state, { type: 'load', rock, ore, crates: 5 });
     if (anvil.buildings.some((b) => b.hurt) && state.credits < REPAIR) apply(state, { type: 'loan' });
     for (const b of anvil.buildings) if (b.hurt) apply(state, { type: 'repair', rock, cell: b.cell });

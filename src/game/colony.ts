@@ -136,8 +136,12 @@ export function effectHere(state: GameState, colony: Colony, kind: Kind, cell: n
 
 /** Shares out power and workers, oldest building first. Returns whether something has just gone off for lack of them. */
 export function share(state: GameState, colony: Colony): boolean {
-  // Rivals always have what they need.
-  if (colony.owner !== 'us') { for (const b of colony.buildings) b.on = finished(b) && !b.hurt; return false; }
+  // Rivals always have what they need, until nobody is left to run it.
+  if (colony.owner !== 'us') {
+    const run = colony.buildings.some((b) => b.kind === 'command');
+    for (const b of colony.buildings) b.on = run && finished(b) && !b.hurt;
+    return false;
+  }
   let power = COMMAND.power + state.rules.solarPower * colony.buildings.filter((b) => b.kind === 'solar' && finished(b) && !b.hurt).length;
   let workers = colony.people, cut = false;
   for (const b of colony.buildings) {

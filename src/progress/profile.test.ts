@@ -81,7 +81,7 @@ describe('a profile', () => {
   it('fills in any one field that a run was saved without, at every level', () => {
     const run = raided(), [anvil] = run.rocks, profile = { ...newProfile(5), contract: '2' as const, run };
     expect([anvil.ships.length, anvil.shots.length].every((n) => n > 0)).toBe(true);
-    anvil.missiles.push({ id: run.nextId, side: 'kryll', warhead: 'blast', target: 3, x: 0, y: 0, heading: 1, high: 300, hp: 3 });
+    anvil.missiles.push({ id: run.nextId, side: 'kryll', warhead: 'blast', target: 3, x: 0, y: 0, heading: 1, high: 300, hp: 3, salvo: 0, start: { x: 0, y: 0 }, bend: 0, age: 0, life: 1e6 });
     run.nextId += 1;
     // Without these there is no telling which thing it was, or where.
     const itself = ['id', 'kind', 'cell', 'side', 'target', 'x', 'y', 'from', 'to', 'rock', 'owner', 'buildings', 'site'];
