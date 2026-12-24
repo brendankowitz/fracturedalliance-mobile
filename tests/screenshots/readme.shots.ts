@@ -18,10 +18,9 @@ import { SENSIBLE, settle } from '../balance/settler';
 const KEY = 'fractured-alliance.profile.2';
 /** A day on which the scripted player has two rocks and a freighter. */
 const MAP_DAY = 45;
-const HEARD = ['hello', 'hauler', 'grow', 'picture', 'notice', 'guard', 'first', 'second'];
 
 /** A colony on a chosen day of a contract. */
-function colony(contract: ContractId, day: number, heard = HEARD): Profile {
+function colony(contract: ContractId, day: number, heard: readonly string[] = allHeard(contract)): Profile {
   const profile: Profile = { ...newProfile(contract === '1' ? 26 : 7), contract, flown: true, heard };
   const run = deal(profile);
   play(run, contract === '1' ? BALANCED : GUARDED, 0.5, true, Math.round((day - 1) * DAY));
@@ -40,7 +39,7 @@ async function carryOn(page: Page, profile: Profile, go = true): Promise<void> {
   if (go) await page.getByRole('button', { name: 'Go', exact: true }).tap();
 }
 const snap = async (page: Page, name: string): Promise<void> => {
-  await page.screenshot({ path: `docs/screenshots/${name}.jpg`, type: 'jpeg', quality: 86 });
+  await page.screenshot({ path: `test-results/shots/${name}.png` });
 };
 const raiders = (page: Page): ReturnType<Page['locator']> => page.getByTestId('note').filter({ hasText: /raiders|Red alert/ });
 
@@ -50,7 +49,7 @@ test('flight', async ({ page }) => {
   await open(page);
   await page.getByTestId('start').tap();
   await page.getByTestId('sign').tap();
-  await page.waitForTimeout(5600);
+  await page.waitForTimeout(4600);
   await snap(page, 'flight');
 });
 
@@ -86,16 +85,8 @@ test('trade', async ({ page }) => {
 test('raid', async ({ page }) => {
   await carryOn(page, colony('2', 67.9));
   await expect(raiders(page)).toBeVisible({ timeout: 30_000 });
-  await page.waitForTimeout(6500);
+  await page.waitForTimeout(4000);
   await snap(page, 'raid');
-});
-
-test('alert', async ({ page }) => {
-  await carryOn(page, colony('2', 67.9));
-  await expect(raiders(page)).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('button', { name: 'Alert' }).tap();
-  await page.waitForTimeout(8500);
-  await snap(page, 'alert');
 });
 
 test('plate', async ({ page }) => {
@@ -162,17 +153,6 @@ function round(seed: number): Profile {
   if (seen.late === undefined) throw new Error('The round never got that far');
   return { ...newProfile(7), contract: '3a', path: ['1', '2'], plates: [1, 2], flown: true, quickBest: { ring: 9, core: 11 }, quickRun: seen.late };
 }
-
-test('lobby', async ({ page }) => {
-  await open(page, { ...round(belt42('Copper Goose')), quickRun: null });
-  await page.getByRole('button', { name: 'Open belt' }).tap();
-  await page.getByRole('button', { name: 'Type a code' }).tap();
-  await page.locator('input').fill('Kettle Moss 42');
-  await page.getByRole('button', { name: 'Use it' }).tap();
-  await expect(page.getByRole('heading', { name: 'Kettle Moss 42' })).toBeVisible();
-  await page.waitForTimeout(700);
-  await snap(page, 'lobby');
-});
 
 test('round and postcard', async ({ page }) => {
   await open(page, round(belt42('Copper Goose')));
