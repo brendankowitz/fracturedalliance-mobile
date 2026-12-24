@@ -5,7 +5,7 @@
 import { FLAT, type Point } from '@game/board';
 import { contractOf, type GameState } from '@game/state';
 import { DAY } from '@game/content';
-import { hauler, odoBuys } from '@game/trade';
+import { hauler, odoBuys, type HaulerClock } from '@game/trade';
 
 export interface Pose extends Point { readonly heading: number; readonly thrust: number }
 
@@ -21,11 +21,11 @@ export const DOCK: Point = { x: 8, y: -196 };
 export const ARRIVE = DAY * 0.9, DEPART = DAY * 0.8;
 const easeOut = (p: number): number => 1 - (1 - p) ** 2.2;
 
-/** `low`: it comes and goes lower, because something is written across the sky. */
-export function haulerPose(state: GameState, part: number, low = false): Pose | null {
-  const clock = hauler(state);
+export const haulerPose = (state: GameState, part: number): Pose | null => berth(hauler(state), state.tick, part);
+/** The same for any clock, at a tick. `low`: it comes and goes lower, because something is written across the sky. */
+export function berth(clock: HaulerClock, tick: number, part: number, low = false): Pose | null {
   if (clock.docked) {
-    const t = (state.tick + part) / 30;
+    const t = (tick + part) / 30;
     return { x: DOCK.x, y: DOCK.y + Math.sin(t * 1.1) * 2.5, heading: 0, thrust: 0 };
   }
   if (clock.ticks <= ARRIVE) return along({ x: low ? -390 : -330, y: low ? -240 : -330 }, { x: -230, y: low ? -240 : -330 }, { x: -130, y: DOCK.y }, DOCK, easeOut(1 - (clock.ticks - part) / ARRIVE));

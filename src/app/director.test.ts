@@ -65,6 +65,23 @@ it('never cuts: ships only come and go at the sides, turn in curves, and keep be
   }
 });
 
+it('has the hauler come and go in one piece too, and never through a battle', () => {
+  for (const idle of [false, true]) {
+    const show = new Show(2);
+    let was: { x: number; y: number } | null = null, docked = 0;
+    show.idle = idle;
+    watch(show, 2, () => {
+      const pose = show.look(0, true).hauler;
+      if (pose !== null && was !== null) expect(Math.abs(pose.x - was.x) + Math.abs(pose.y - was.y)).toBeLessThan(14);
+      else if (pose !== null || was !== null) expect(Math.abs((pose ?? was)?.x ?? 0)).toBeGreaterThan(370);
+      if (pose !== null) expect(show.state.rocks[0].ships).toEqual([]);
+      if (pose?.thrust === 0) docked += 1;
+      was = pose;
+    });
+    expect(docked).toBeGreaterThan(15 * TICKS_PER_SECOND);
+  }
+});
+
 it('begins each act with everything whole, and burns and mends something in a barrage', () => {
   const show = new Show(8), kinds = new Map<string, number>();
   let last: string | null = null, burned = 0;

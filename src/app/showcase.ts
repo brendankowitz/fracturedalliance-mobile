@@ -18,14 +18,12 @@ export function showcase(): GameState {
   state.raid.sent = Infinity;
   state.fleet.ships = [];
   if (state.fleet.contempt !== null) state.fleet.contempt.next = null;
-  // The hauler comes only half as often, so that it is not in the middle of every fight.
-  state.rules = { ...state.rules, deadline: Infinity, haulerEvery: state.rules.haulerEvery * 2 };
+  state.rules = { ...state.rules, deadline: Infinity };
   anvil.people = PEOPLE;
   STANDING.forEach((kind, n) => {
     const open = Array.from({ length: CELLS }, (_, cell) => cell).filter((cell) => fits(state, anvil, kind, cell)), cell = open[(n * 5) % open.length];
     if (cell !== undefined) anvil.buildings.push(newBuilding(100 + n, kind, cell, BUILD_TICKS));
   });
-  // The hauler has just docked.
   state.tick = 22 * DAY;
   return state;
 }

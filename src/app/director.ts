@@ -18,7 +18,7 @@ import { step } from '@game/step';
 import type { GameEvent } from '@game/systems';
 import { bank, fireRacks, flyOn } from '@game/war';
 import type { TitleLook } from '@render/Board';
-import { along } from '@render/paths';
+import { along, ARRIVE, berth, DEPART } from '@render/paths';
 import type { Sheet } from '@render/Stage';
 import { PEOPLE, showcase } from './showcase';
 
@@ -41,6 +41,9 @@ const WARNS = seconds(3), APART = 11;
 const PATIENCE = seconds(10), LOOKS = 10;
 /** The gunship's hull when it comes, and when it has had enough. It is in its second act, so it smokes all the way home. */
 const STURDY = 160, ENOUGH = 80;
+
+/** How long the hauler stays at the dock, and all of its visit. With less movement asked for it is all that comes, every so often. */
+const STAYS = seconds(11), VISIT = ARRIVE + STAYS + DEPART, CALLS = seconds(55);
 
 type Way = -1 | 1;
 interface Act {
@@ -73,7 +76,7 @@ const ACTS: readonly Act[] = [
     if (t === seconds(7)) show.send('kryll', 'raider', show.some(3, 4), show.from === 1 ? -1 : 1, { volleys: 1 });
     if (t === seconds(11)) show.racks();
   } },
-  { name: 'launch', art: ['trail', 'blast', 'scatter', 'decoy'], least: seconds(15), longest: seconds(20), start(show) { show.launch(show.some(5, 8)); },
+  { name: 'launch', art: ['trail', 'blast', 'scatter', 'decoy'], least: seconds(15), longest: seconds(20), start(show) { show.trade(); show.launch(show.some(5, 8)); },
     during(show, t) { if (t === seconds(5) || t === seconds(10)) show.launch(show.some(3, 5)); } },
   { name: 'barrage', art: ['trail', 'fire', 'decoy', 'scatter', 'burner'], least: seconds(18), longest: seconds(24), start(show) { show.bombard(show.some(2, 3), show.some(2, 4), show.some(1, 2)); } },
   { name: 'contempt', art: ['contempt', 'fighter', 'bastion', 'blast', 'trail'], least: seconds(10), longest: seconds(48), start(show) {
@@ -126,6 +129,8 @@ export class Show {
   #dusk = Infinity;
   /** The cells that are still to be hit. Once all of them have been, they come again in another order. */
   #victims: number[] = [];
+  /** Ticks since the hauler came into sight. The game would have it flee from every battle and come back in the next, so here it only comes when nobody fights. */
+  #hauler = Infinity;
   /** Ours stay in formation until their guests have come. */
   #waiting = false;
   /** What happened in the last tick, and what the show itself did in this one. */
@@ -144,6 +149,7 @@ export class Show {
     const { state } = this, [anvil] = state.rocks, before = this.#events, events: GameEvent[] = this.#events = [];
     this.#t += 1;
     this.#dusk += 1;
+    this.#hauler += 1;
     if (this.calm) this.#quiet();
     else if (this.#playing === null) this.#rest(hold);
     else this.#direct(this.#playing, before);
@@ -173,9 +179,10 @@ export class Show {
   /** Between two acts: everything is mended, and then the next one may begin. */
   #rest(hold: (sheets: readonly Sheet[]) => boolean): void {
     const next = this.#queue[0], whole = this.#mend();
+    if (this.idle && this.#t === 1) this.trade();
     if (next === undefined || this.#t % LOOKS !== 0) return;
     const here = hold(next.art), pause = this.#opening ? LOOKS : this.idle ? LONG_PAUSE : PAUSE;
-    if (this.#t < pause || !(whole || this.#opening)) return;
+    if (this.#t < pause || this.#hauler < VISIT || !(whole || this.#opening)) return;
     if (!here) { if (this.#t > pause + PATIENCE) this.#drop(next); return; }
     this.#opening = false;
     this.#playing = next;
@@ -220,6 +227,7 @@ export class Show {
       this.#dusk = Infinity;
       this.#end();
     }
+    if (this.#hauler > CALLS) this.trade();
     this.#mend();
   }
 
@@ -275,6 +283,8 @@ export class Show {
       state.rocks[0].ships.push(newWarship(state, side, hull, at, { parts, volleys, mode: form ? 'form' : 'attack' }));
     }
   }
+  /** The hauler comes, unless it is here already. */
+  trade(): void { if (this.#hauler >= VISIT) this.#hauler = 0; }
   racks(): void { fireRacks(this.state, this.state.rocks[0], this.#events); }
   /** Missiles for somebody far away, who is on no map. */
   launch(many: number): void {
@@ -318,9 +328,10 @@ export class Show {
 
   /** What the board has to know that is not in the game. */
   look(part: number, wide: boolean): TitleLook {
-    const t = this.#t + part, gone = this.#dusk + part, { falls, stays } = DUSK, dark = Math.max(0, Math.min(1, gone / falls, (falls * 2 + stays - gone) / falls));
+    const t = this.#t + part, gone = this.#dusk + part, { falls, stays } = DUSK, h = this.#hauler, dark = Math.max(0, Math.min(1, gone / falls, (falls * 2 + stays - gone) / falls));
     return {
-      wide, dusk: dark * dark * (3 - 2 * dark),
+      wide, hauler: berth({ docked: h >= ARRIVE && h < ARRIVE + STAYS, ticks: h < ARRIVE ? ARRIVE - h : Infinity, sinceLeft: h < ARRIVE ? Infinity : h - ARRIVE - STAYS }, h, part, true),
+      dusk: dark * dark * (3 - 2 * dark),
       passers: this.#passing.map(({ look, from, high, starts, lasts }) => ({
         look, size: FAR_OFF[look], ...along({ x: from * (SIDE + 60), y: high + 60 }, { x: from * 130, y: high - 10 }, { x: from * -130, y: high - 10 }, { x: from * -(SIDE + 60), y: high + 40 }, (t - starts) / lasts),
       })).filter(({ x }) => Math.abs(x) < SIDE + 59),

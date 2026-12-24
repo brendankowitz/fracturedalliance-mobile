@@ -34,8 +34,8 @@ export interface Look {
 }
 /** Somebody who passes behind the rock, always at the same size. It is only a picture, and not in the game. */
 export interface Passer extends Pose { readonly look: Turning; readonly size: number }
-/** `wide` keeps the view back, as in a battle. `dusk` goes from 0, by day, to 1. */
-export interface TitleLook { readonly wide: boolean; readonly passers: readonly Passer[]; readonly dusk: number }
+/** `wide` keeps the view back, as in a battle. The `hauler` keeps the hours of the show, and not those of the game. `dusk` goes from 0, by day, to 1. */
+export interface TitleLook { readonly wide: boolean; readonly hauler: Pose | null; readonly passers: readonly Passer[]; readonly dusk: number }
 export type Tapped = { readonly type: 'cell'; readonly cell: number } | { readonly type: 'ship'; readonly ship: number } | { readonly type: 'away' };
 
 const WIDE = 390;
@@ -281,7 +281,7 @@ export class Board implements Scene<Look> {
     this.#evening(colony, look.title);
     this.#ships.draw(state, colony, part, dt, look.title === undefined, this.#below, this.#above);
     this.#missiles.draw(state, colony, part, dt, look.title !== undefined, this.#above);
-    this.#visit(state, colony, part, look.title !== undefined);
+    this.#visit(state, colony, part, look.title);
     this.#shoot(colony, part);
     this.#below.end();
     this.#above.end();
@@ -582,9 +582,9 @@ export class Board implements Scene<Look> {
     }
   }
 
-  #visit(state: GameState, colony: Colony, part: number, low: boolean): void {
+  #visit(state: GameState, colony: Colony, part: number, title: TitleLook | undefined): void {
     // Only Anvil has visitors.
-    const home = colony.rock === 0, pose = home ? haulerPose(state, part, low) : null;
+    const home = colony.rock === 0, pose = title !== undefined ? title.hauler : home ? haulerPose(state, part) : null;
     this.#hauler.view.visible = pose !== null;
     this.#beam.clear();
     if (pose !== null) {
