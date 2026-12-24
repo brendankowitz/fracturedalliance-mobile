@@ -36,6 +36,11 @@ def lump(blobs, craters, mat, seed, chip=.16, rough=.1, squash=(1, 1, 1), sub=7,
 def shards(place, way, n, size, mat, seed, spread=.45):
     q = random.Random(seed); way = Vector(way).normalized()
     for _ in range(n): h = size * q.uniform(.45, 1.2); d = (way + Vector([q.gauss(0, spread) for _ in range(3)])).normalized(); c = Vector(place) + Vector([q.gauss(0, size * .22) for _ in range(3)]); lathe([(h * .15, -h * .3), (h * .18, h * .62), (h * .04, h), (0, h * 1.02)], tuple(c), mat, 6, d.to_track_quat('Z', 'Y').to_euler(), sharp=8, bevel=.005)
+def outcrop(ore, place, way, k):
+    """An ore growing out of a slope: its foot at place, its top along way."""
+    before = set(bpy.data.objects); ore(); bpy.context.view_layer.update(); up = Vector(way).normalized(); near = (toward(0, 0, 1) - up * up.dot(toward(0, 0, 1))).normalized(); side = near.cross(up) * -1
+    m = Matrix.Translation(Vector(place)) @ (Matrix((side, near, up)).transposed() @ Matrix((SIDE, NEAR, (0, 0, 1)))).to_4x4() @ Matrix.Scale(k, 4)
+    for o in set(bpy.data.objects) - before: o.matrix_world = m @ o.matrix_world
 def gem(c, e=.15): return plain(c, .05, .12, Transmission_Weight=.35, IOR=1.5, Coat_Weight=1.0, Emission_Color=_hex(c), Emission_Strength=e)
 def crumbs(n, r0, r1, mat, seed, size=.07):
     q = random.Random(seed)
@@ -93,7 +98,7 @@ def core():  # the iron heart of a world, layered like an onion and not yet cold
             n = v.co.normalized(); w = n + .09 * Vector((noise.fractal(n * 3, 1, 2, 4), noise.fractal(n * 3 + Vector((7, 0, 0)), 1, 2, 4), noise.fractal(n * 3 + Vector((0, 7, 0)), 1, 2, 4))); d = sorted((w - p).length for p in pts); gap = d[1] - d[0]; k = min(1, max(0, (gap - .02) / .05)); a = math.acos(max(-1, min(1, n.dot(cut)))) + .14 * noise.fractal(n * 2.6 + Vector((seed, 0, 0)), 1, 2, 4); k *= min(1, max(0, (a - open_) / .05)); c = noise.voronoi(n * 5 + Vector((seed, 0, 0)))[0]; rr = r1 + .09 * (c[1] - c[0] - .3) + .07 * noise.fractal(n * 3.1, 1, 2, 5); v.co = n * (r0 + (rr - r0) * k)
         _obj(bm, mat, bevel=0, sharp=40)
     shell(1.0, 1.3, iron, .3, 3, 26); shell(1.0, 1.47, rust, .62, 4, 22); shell(1.0, 1.66, crust, .9, 5, 20); ball(.46, tuple(cut * .92), warm, n=40); glow(tuple(cut * 1.9), '#ff8a3a', 26, .5)
-    for a, c, s in ((2.4, '#aebfe0', .3), (3.6, '#e2520f', .3), (5.2, '#0fae9c', .32), (1.45, '#8a1fc4', .3)): v = toward(math.cos(a), math.sin(a), .5); shards(tuple(v * 1.6), v, 6, s, gem(c), int(a * 10), .4)
+    for a, ore, k in ((2.4, greyline, .6), (3.6, ember, .62), (5.2, verdite, .6), (1.45, nightglass, .55)): v = toward(math.cos(a), math.sin(a), .5); outcrop(ore, v * 1.58, v, k)
     crumbs(26, 1.75, 2.0, crust, 9, .06)
 def liner():
     """Half a liner, opened along one side. Lies along x with her nose at +x."""

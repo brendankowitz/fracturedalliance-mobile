@@ -30,7 +30,7 @@ def terrain(seed, tints=(), bumps=.1, ridge=.9, far=-6.0, shape=lambda x, y, z: 
 def shot(ox=320, oy=262, px=80, elev=23, sun=3.4, exposure=.35):
     stage(640, 400, ox, oy, elev=math.radians(elev), azim=0, samples=int(os.environ.get('SPP', 140)), scale=float(os.environ.get('SCALE', 1)), ground=False, px=px, sun=sun, exposure=exposure)
 def bulb(p, col='#ffb84a', r=.05, e=6, power=5): ball(r, p, lamp(col, power), n=14); glow(p, col, e, .1)
-def gems(x, y, top, c, size, n, seed, spread=.3): shards((x, y, top(x, y) - .02), (0, 0, 1), n, size, gem(c, .3), seed, spread); glow((x, y, top(x, y) + size), c, size * 7)
+def gems(x, y, top, ore, c, size, turn=0): group(ore, (x, y, top(x, y) - .02), math.pi / 4 + turn, k=size * 1.25); glow((x, y, top(x, y) + size), c, size * 7)
 def lampost(x, y, z, lean=(0, 0), lit=True, h=1.5):
     def post(): lathe([(.13, 0), (.13, .08), (.06, .14), (.045, .3), (.035, h)], (0, 0, 0), DARK(), 18, sharp=40); torus(.05, .014, (0, 0, .34), BRONZE()); lathe([(.04, 0), (.1, .04), (.13, .06)], (0, 0, h), DARK(), 6, sharp=20); lathe([(.1, .05), (.125, .25)], (0, 0, h), lamp('#ffc870', 3 if lit else .15), 6, sharp=20); ring(6, .118, lambda x, y, a: tube([(x * .88, y * .88, h + .05), (x * 1.12, y * 1.12, h + .26)], .012, DARK())); lathe([(.18, .25), (.18, .28), (.04, .4), (.03, .44), (0, .47)], (0, 0, h), DARK(), 6, sharp=20)
     group(post, (x, y, z), .3, lean); lit and glow((x + .15, y, z + h + .1), '#ffcf80', 16, .15)
@@ -83,7 +83,7 @@ def playground():
     for u, v in zip(G, G[1:]):
         for j in range(5): bm.faces.new((u[j], u[j + 1], v[j + 1], v[j]))
     k = _obj(bm, paint('#b8c0c8', .8, .25, 1), bevel=0, sharp=60).modifiers.new('s', 'SOLIDIFY'); k.thickness = .03; [tube([tuple(p + Vector((s, 0, .2))) for p in path], .03, red) for s in (-.3, .3)]; [tube([(x + s, y + 1.75, z(x, y + 1.75)), (x + s, y + 1.75, Z + .72)], .03, tl) for s in (-.24, .24)]
-    gems(x + .1, y + .85, top, '#8a1fc4', .52, 9, 4); gems(x + .55, y + .35, top, '#8a1fc4', .34, 6, 8); gems(x + .5, y + 1.35, top, '#8a1fc4', .26, 5, 9)
+    gems(x + .1, y + .85, top, nightglass, '#8a1fc4', .74); gems(x + .6, y + .3, top, nightglass, '#8a1fc4', .5, .5)
     # Swings. One is still going.
     x, y = -1.5, 2.55; Z = z(x, y); L = 2.1
     for s in (-1, 1): [tube([(x + a, y + s * 1.0, Z - .05), (x, y + s * .92, Z + L)], .042, yel) for a in (-.6, .6)]
@@ -111,7 +111,7 @@ def hum():
     _obj(bm, d, (0, 0, 1.75), bevel=0, sharp=48); ball(.93, (0, 0, 1.75), lamp('#b45aff', 2.6), (1, 1, 1.18), 48); glow((1.6, 0, 1.6), '#a050ff', 60, .7); glow((0, 0, .35), '#b45aff', 60, .5)
     for r, t, k in ((1.62, .022, .1), (2.05, .015, .16), (2.5, .01, .1)): torus(r, t, (0, 0, 1.75), lamp('#c88aff', 2.4), (k, .12 - k, 0), 96)
     for i in range(54): a = q.random() * math.tau; r = q.uniform(1.35, 2.9); s = .03 + .12 * q.random() ** 2.5; boulder((r * math.cos(a), r * math.sin(a), 1.75 + r * (.12 * math.sin(a) + .1 * math.cos(a)) + q.gauss(0, .2)), s, d if i % 2 else m, q.random() * 99, 4, .4)
-    for x, y, s, n in ((-1.7, -2.6, .7, 8), (-1.5, 2.8, .8, 9), (1.4, -3.3, .4, 6), (1.7, 3.4, .45, 6)): gems(x, y, top, '#8a1fc4', s, n, int(x * 10 + y), .25)
+    for x, y, s in ((-1.7, -2.6, .75), (-1.5, 2.8, .9), (1.4, -3.3, .42), (1.7, 3.4, .5)): gems(x, y, top, nightglass, '#8a1fc4', s, x)
     x, y = 2.05, -1.35; Z = top(x, y); [tube([(x + .3 * math.cos(a), y + .3 * math.sin(a), Z), (x, y, Z + .75)], .022, STEEL()) for a in (.3, 2.4, 4.5)]; box((.24, .3, .2), (x, y, Z + .72), CREAM(), (0, 0, .5), .025); lathe([(.05, 0), (.17, .16), (.18, .16), (.06, 0)], (x - .1, y + .08, Z + .84), BRONZE(), 24, (0, -.9, -.6), sharp=40); bulb((x + .05, y, Z + .97), '#7dffb0', .028, 1)
     shot(320, 318, 80, 20, 2.7)
 
@@ -187,7 +187,7 @@ def wreckage():
     group(liner, (-1.0, .15, .72), math.pi / 2 - .12, (.1, .55), 1.95); rubble([(-.1 + q.uniform(-.25, .5), q.uniform(-2.4, 2.4), .02) for _ in range(30)], m, .17, 3)
     for i in range(18): x, y = q.uniform(.4, 2.6), q.uniform(-3.4, 3.2); s = q.uniform(.12, .34); prism([(-s, -s * .5), (s * .8, -s * .7), (s, s * .3), (-s * .3, s * .7)], .03, (x, y, top(x, y) + .02), q.choice((w, v, c, d)), (q.uniform(-.5, .5), q.uniform(-.5, .5), q.random() * 6), .008)
     for x, y, k, col in ((1.35, -1.5, .34, c), (1.7, -1.1, .26, v), (1.45, 2.3, .3, g)): box((k, k, k), (x, y, top(x, y) - .04), col, (.1, .12, x * 3), .02); [box((k * 1.04, k * .12, k * 1.02), (x, y, top(x, y) - .04), d, (.1, .12, x * 3 + j), .004) for j in (0, 1.57)]
-    x, y = 1.05, 1.2; Z = top(x, y); gems(x, y, top, '#e2520f', .3, 6, 3)
+    x, y = 1.05, 1.2; Z = top(x, y); gems(x, y, top, ember, '#e2520f', .3)
     def bell(): lathe([(.4, 0), (.44, .05), (.36, .3), (.24, .6), (.26, .68), (.2, .8), (.12, .8), (.15, .55), (.3, .1)], (0, 0, 0), STEEL(), 48, sharp=40); torus(.4, .03, (0, 0, .08), g); torus(.25, .03, (0, 0, .64), c)
     x, y = 1.2, -2.8; group(bell, (x, y, top(x, y) + .2), .6, (1.35, .2), 1.15)
     for i in range(3): tube([(.0, -2.0 + i * .5, .5), (.5, -2.1 + i * .5, .16), (.9 + i * .2, -1.9 + i * .3, top(.9, -2) + .03)], .022, (d, c, g)[i], True)
@@ -222,7 +222,7 @@ def cache():
     tube([tuple(p + lift) for p in G[A - 5]], .011, seam, True); [torus(.03, .009, tuple(G[A - 3][j] + lift), g, (0, 1.2, 0), 20) for j in range(5, B - 3, 10)]
     for v in (.05, .3, .55): x, y = .4, -1.75 + 2.35 * v; tube([(x, y, top(x, y) + .04), (x + .3, y + .02, top(x + .3, y) + .0)], .014, plain('#d8c08a', 0, .9)); tube([(x + .3, y, top(x + .3, y) - .05), (x + .36, y, top(x + .3, y) + .14)], .022, STEEL())
     # One box is open.
-    x, y = .75, 1.15; z = Z(x, y); a = -.25; [box(s, (x + dx, y + dy, z), wood, bevel=.012) for s, dx, dy in (((.62, .06, .42), 0, -.42), ((.62, .06, .42), 0, .42), ((.06, .9, .42), -.29, 0), ((.06, .9, .42), .29, 0))]; box((.62, .9, .05), (x - .55, y + .1, z + .28), wood, (0, -.9, 0), .012); shards((x, y, z + .3), (0, 0, 1), 16, .3, gem('#e2520f', .5), 5, .7); shards((x, y + .15, z + .3), (0, .3, 1), 7, .24, gem('#0fae9c', .4), 7, .7); glow((x, y, z + .75), '#ff8a3a', 12, .2); [ball(.05, (x + .55 + q.uniform(-.1, .2), y + q.uniform(-.5, .4), top(x + .55, y) + .04), plain('#c0662c', .2, .4), n=8) for _ in range(5)]
+    x, y = .75, 1.15; z = Z(x, y); a = -.25; [box(s, (x + dx, y + dy, z), wood, bevel=.012) for s, dx, dy in (((.62, .06, .42), 0, -.42), ((.62, .06, .42), 0, .42), ((.06, .9, .42), -.29, 0), ((.06, .9, .42), .29, 0))]; box((.62, .9, .05), (x - .55, y + .1, z + .28), wood, (0, -.9, 0), .012); group(ember, (x, y - .14, z + .24), math.pi / 4, k=.55); group(verdite, (x, y + .24, z + .22), math.pi / 4, k=.5); glow((x, y, z + .75), '#ff8a3a', 12, .2); [ball(.05, (x + .55 + q.uniform(-.1, .2), y + q.uniform(-.5, .4), top(x + .55, y) + .04), plain('#c0662c', .2, .4), n=8) for _ in range(5)]
     x, y = .95, -.25; z = Z(x, y); lathe([(.12, 0), (.12, .05), (.08, .07), (.08, .1)], (x, y, z), d, 20); lathe([(.075, 0), (.09, .1), (.075, .22)], (x, y, z + .1), glass('#ffe8c0', .02, .9), 20); ball(.05, (x, y, z + .2), lamp('#ffc05a', 9), n=14); lathe([(.09, 0), (.1, .03), (.03, .1), (0, .1)], (x, y, z + .32), d, 20); torus(.1, .01, (x, y, z + .46), g, (math.pi / 2, 0, .3)); glow((x + .1, y, z + .25), '#ffc05a', 20, .08)
     for i in range(8): x, y = 1.3 + i * .32, -.7 + .12 * (-1) ** i - i * .16; o = ball(.11, (x, y, top(x, y) + .0), plain('#3a3028', 0, 1), (1.25, .62, .12), 14)   # footprints, leaving
     shot(320, 290, 88, 21, 2.6)

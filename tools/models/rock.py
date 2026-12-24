@@ -2,6 +2,7 @@
 import os
 from forge import *
 from forge import _hex, _mix, _ramp, _noise, _new, _obj
+from mathutils import Matrix
 N = 6
 CELL = lambda i, j: (i - (N - 1) / 2, (N - 1) / 2 - j)
 ROCKS = {'home': (3, [(0, 0), (5, 0), (1, 4)]), 'rival': (12, [(0, 5), (3, 2)])}
@@ -133,13 +134,65 @@ def boulder(loc, s, mat, seed, sub=3, amp=.5):
     for v in bm.verts: n = v.co.normalized(); v.co *= 1 + amp * noise.fractal(n * 1.2 + o, 1, 2, 3) + (amp * .2 * noise.noise(n * 5 + o))
     return _obj(bm, mat, loc, bevel=0, sharp=50)
 
-ORE = {'selenium': ('#aebfe0', .05), 'asteros': ('#e2520f', .12), 'crystalite': ('#0fae9c', .14), 'quazinc': ('#8a1fc4', .2), 'ice': ('#bfeaff', .1)}
+SIDE, NEAR = Vector((1, 1, 0)).normalized(), Vector((1, -1, 0)).normalized()  # to the right on the board, and towards the viewer
+def on(s, n, z=0): return tuple(SIDE * s + NEAR * n + Vector((0, 0, z)))
+
+# Every ore has its own shape, so that it can be told without its colour. Each stands on the origin and is about .8 across.
+def greyline():
+    """Plates, stacked like slate. Square shoulders and flat tops."""
+    rnd = random.Random(4); pale, mid, dark = plain('#aebfe0', .3, .3, Coat_Weight=.4), plain('#8b9bbb', .3, .35, Coat_Weight=.4), plain('#66738f', .3, .5)
+    def plate(q, h, x, y, z, m, turn, cut=.16):  # corners broken off, no two alike
+        c = [q * cut * rnd.uniform(.3, 1.6) for _ in range(4)]; a = q / 2; prism([(-a + c[0], -a), (a - c[1], -a * .96), (a, -a + c[1] * .8), (a * .97, a - c[2]), (a - c[2] * .8, a), (-a + c[3], a * .95), (-a, a - c[3]), (-a * .96, -a + c[0] * .7)], h, (x, y, z), m, (0, 0, turn), .012)
+    for s, n, w, count in ((-.1, -.04, .4, 5), (.25, .03, .27, 3), (-.02, .27, .24, 1)):
+        z = -.02
+        for k in range(count):
+            h = .1 * rnd.uniform(.85, 1.2); x, y, _ = on(s + rnd.uniform(-.035, .035), n + rnd.uniform(-.03, .03)); q = w * rnd.uniform(.9, 1.08); turn = rnd.uniform(-.2, .2)
+            plate(q, h, x, y, z, pale if (k + count) % 2 else mid, turn); z += h; box((q * .86, q * .8, .022), (x, y, z - .002), dark, (0, 0, turn), .003); z += .018
+        # the top plate is whole
+        plate(w * .92, .07, *on(s + .02, n)[:2], z, pale, .12, .1)
+def ember():
+    """A heap of round coals, hot where they touch."""
+    rnd = random.Random(8); hot = lamp('#ff7a1e', 2.2); coal = _coal()
+    ball(.25, (0, 0, .06), hot, (1.15, 1.15, .75), 28)
+    for s, n, z, r in ((-.27, .06, .1, .19), (.27, .08, .1, .185), (.02, .24, .09, .18), (0, -.2, .14, .19), (-.12, .02, .32, .18), (.15, -.02, .29, .16), (.33, .33, .03, .07), (-.36, .28, .03, .08)):
+        boulder(on(s, n, z), r, coal, rnd.random() * 99, 5, .16)
+def _coal():
+    """Orange stone, split by glowing cracks."""
+    m, t, b = _new('coal'); L = t.links.new; co = t.nodes.new('ShaderNodeTexCoord'); v = t.nodes.new('ShaderNodeTexVoronoi'); v.feature = 'DISTANCE_TO_EDGE'; v.inputs['Scale'].default_value = 5; L(co.outputs['Object'], v.inputs['Vector']); crack = _ramp(t, v.outputs['Distance'], .075, .015)
+    L(_mix(t, _hex('#7d2408'), _hex('#ff8a2a'), crack), b.inputs['Base Color']); L(_mix(t, _hex('#3a0c00'), _hex('#ff6a10'), crack), b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1.7; b.inputs['Roughness'].default_value = .55; return m
+def verdite():
+    """Flat blades, open like a hand of cards."""
+    m = plain('#087a6b', .1, .16, Transmission_Weight=.15, IOR=1.5, Coat_Weight=.7, Emission_Color=_hex('#0fae9c'), Emission_Strength=.05)
+    for row, (blades, near) in enumerate(((((-1.12, .6, .07), (-.62, .78, .08), (-.12, .95, .09), (.36, .82, .08), (.86, .7, .075)), -.06), (((-.85, .36, .055), (.62, .42, .06)), .1))):
+        for k, (a, h, w) in enumerate(blades):  # parallel sides and a chisel tip, as a mineral grows and a leaf does not
+            pts = [(-w * .8, -.1), (w * .8, -.1), (w, h * .8), (w * .55, h), (-w, h * .84)]; o = prism(pts, .05, (0, 0, 0), m, bevel=.007, sharp=20)
+            # the outline's up is the blade's length; it stands facing the viewer, leaning out by a
+            across, along = SIDE * math.cos(a) - Vector((0, 0, math.sin(a))), SIDE * math.sin(a) + Vector((0, 0, math.cos(a))); out = across.cross(along); turn = Matrix((across, along, out)).transposed(); o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = turn.to_quaternion(); o.location = Vector(on(0, near + .016 * (k % 2 * 2 - 1), .04))
+def nightglass():
+    """One tall dark spire, and nothing beside it to match."""
+    col = '#3f0c78'; m = plain(col, .15, .2, IOR=1.5, Coat_Weight=.6, Emission_Color=_hex('#8a1fc4'), Emission_Strength=.07)
+    lathe([(.13, -.08), (.165, .3), (.12, .82), (.02, 1.12), (0, 1.13)], (0, 0, 0), m, 6, (.05, .04, .4), sharp=8, bevel=.006)
+    for s, n, h, lean in ((-.2, .03, .24, -.45), (.19, .06, .19, .5), (.03, .2, .15, .1)): lathe([(.05, -.05), (.06, h * .6), (0, h)], on(s, n), m, 6, (lean * .7, lean * .7, .3), sharp=8, bevel=.004)
+def frozen_pool():
+    """A frozen pool, and a mound of frost swelling out of it."""
+    rnd = random.Random(3); wet = plain('#5fb8ea', 0, .03, Transmission_Weight=.35, IOR=1.31, Coat_Weight=1.0, Emission_Color=_hex('#4fb4ea'), Emission_Strength=.12); frost = plain('#a9dcf6', 0, .3, Transmission_Weight=.3, IOR=1.31, Coat_Weight=1.0, Coat_Roughness=.03)
+    def pool(size, h, z, m, bevel):
+        way = [Vector((math.cos(math.tau * i / 48), math.sin(math.tau * i / 48), 0)) for i in range(48)]; prism([tuple((d * size * (1 + .12 * noise.noise(d * 1.6 + Vector((0, 0, 5))))).to_2d()) for d in way], h, (0, 0, z), m, bevel=bevel, sharp=60)
+    pool(.52, .05, -.02, frost, .018); pool(.47, .012, .03, wet, .004)
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=6, radius=1); lumps = ((-.05, -.14, .0, .27, .36), (.16, -.12, 0, .19, .2), (-.2, -.04, 0, .14, .13))
+    for v in bm.verts:  # the outline of several domes, seen from inside the largest
+        d = v.co.normalized(); best = 0
+        for s, n_, z, r, h in lumps:
+            c = SIDE * (s + .05) + NEAR * (n_ + .14); e = Vector((d.x / r, d.y / r, d.z / h)); k = Vector((c.x / r, c.y / r, 0)); A = e.dot(e); B = e.dot(k); C = k.dot(k) - 1; D = B * B - A * C
+            if D > 0: best = max(best, (B + math.sqrt(D)) / A)
+        v.co = d * best * (1 + .02 * noise.noise(d * 5)) + Vector(on(-.05, -.14))
+    bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True); _obj(bm, frost, (0, 0, .02), bevel=0, sharp=89)
+SHAPE = {'selenium': greyline, 'asteros': ember, 'crystalite': verdite, 'quazinc': nightglass, 'ice': frozen_pool}
+
 def seam(ore, scale=3):
-    col, g = ORE[ore]; rnd = random.Random(ore); mat = plain(col, .05, .12, Transmission_Weight=.35, IOR=1.5, Coat_Weight=1.0, Emission_Color=_hex(col), Emission_Strength=g); st = stone()
-    for _ in range(9): a = rnd.random() * math.tau; boulder((.3 * math.cos(a) * rnd.random() ** .3, .3 * math.sin(a) * rnd.random() ** .3, .02), .07 + rnd.random() * .07, st, rnd.random() * 99)
-    for k in range(17):
-        a = rnd.random() * math.tau; r = .3 * rnd.random(); s = (.055 + rnd.random() * .035) * (1.25 - r * 2); h = (.5 - r) * rnd.uniform(.8, 1.35)
-        lathe([(s * .8, -.05), (s, h * .68), (s * .15, h), (0, h * 1.01)], (r * math.cos(a), r * math.sin(a), 0), mat, 6, (-math.sin(a) * r * 1.6, math.cos(a) * r * 1.6, a), sharp=8, bevel=.004)
+    rnd = random.Random(ore); st = stone(); SHAPE[ore]()
+    for k in range(7 if ore != 'ice' else 5):  # the ground it broke through, kept low so that it does not hide the shape
+        a = math.tau * (k + rnd.random() * .6) / 7; r = .4 if ore != 'ice' else .55; boulder((r * math.cos(a), r * math.sin(a), .0), .05 + rnd.random() * .05, st, rnd.random() * 99)
     stage(80, 80, 40, 52, scale=scale, samples=int(os.environ.get('SPP', 128)), exposure=.35)
 
 def pebble(k):
