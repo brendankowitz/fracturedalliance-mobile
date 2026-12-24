@@ -47,7 +47,7 @@ describe('flying Anvil across the map', () => {
     expect(daysOf(engined(3))).toBeLessThan(daysOf(engined(2)));
     expect(daysOf(engined(2))).toBeLessThan(daysOf(engined(1)));
     const racer = engined(2);
-    racer.rules = { ...racer.rules, engineSpeed: 1.25 };
+    Object.assign(racer, { rules: { ...racer.rules, engineSpeed: 1.25 } });
     expect(daysOf(racer)).toBeLessThan(daysOf(engined(2)));
   });
   it('stops where it is when the ember runs out, and said so', () => {
@@ -62,7 +62,7 @@ describe('flying Anvil across the map', () => {
   });
   it('burns nothing in one cold engine', () => {
     const state = engined(1, 0), to = farRock(state);
-    state.rules = { ...state.rules, freeEngine: true };
+    Object.assign(state, { rules: { ...state.rules, freeEngine: true } });
     expect(flightPlan(state, { x: 0, y: 0 }, to)).toMatchObject({ trouble: null, ember: 0 });
   });
   it('lets no hauler land while it burns, and is found again when it lies still', () => {

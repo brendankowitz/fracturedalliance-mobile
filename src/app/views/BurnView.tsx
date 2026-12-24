@@ -110,7 +110,7 @@ function BurnPanel({ session }: { readonly session: Session }): ReactElement | n
 function BurnTop({ session }: { readonly session: Session }): ReactElement | null {
   const { run } = session.state.burn;
   if (run === null) return null;
-  return <header className="metal ram-top"><span className="led blue">Anvil, under way</span><span className="led red">{run.phase === 'flying' ? `Impact ${Math.ceil(secondsLeft(run))} s` : run.phase === 'crash' ? 'Impact' : 'Missed them'}</span></header>;
+  return <header className="metal ram-top"><span className="led blue">{run.phase === 'crash' && run.since >= CRASH_TICKS ? 'Anvil, lying still' : 'Anvil, under way'}</span><span className="led red">{run.phase === 'flying' ? `Impact ${Math.ceil(secondsLeft(run))} s` : run.phase === 'crash' ? 'Impact' : 'Missed them'}</span></header>;
 }
 
 export const burnView: View<'burn'> = {

@@ -2,10 +2,15 @@
 import { Container, Sprite, Texture, type Renderer } from 'pixi.js';
 import { CRATERS, ground, type Point } from '@game/board';
 import { inPicture } from '@game/raid';
-import type { Building, Colony } from '@game/state';
+import { beltRock } from '@game/belt';
+import type { Building, Colony, GameState } from '@game/state';
 import { frameFor, place, seamArt, TURNING, type Art } from './art';
 import { Bells, firesOf } from './Bells';
 import { Shards } from './Shards';
+
+/** The picture of the ground of a rock. The courthouse stands on its own, whoever holds it. */
+export const landOf = (state: GameState, { rock, owner }: Colony): string => (owner === 'us' ? 'home' : isTribunal(state, rock) ? 'tribunal' : `rival-${owner}`);
+export const isTribunal = (state: GameState, rock: number): boolean => beltRock(state, rock)?.look === 'map-tribunal';
 
 interface Stood { readonly view: Container; readonly body: Sprite; readonly head: Sprite | null; readonly at: Point }
 

@@ -11,7 +11,7 @@ import { mouthOf } from './Bells';
 import { RAIDERS, Turned } from './Board';
 import { BREAKS, Breaking } from './Breaking';
 import { Effects } from './Effects';
-import { RockPicture } from './Rock';
+import { RockPicture, isTribunal, landOf } from './Rock';
 import type { Scene } from './scene';
 
 /** What the player holds over it: nothing. Where Anvil is steered is part of the run. */
@@ -156,7 +156,7 @@ export class Burn implements Scene<BurnLook> {
     this.#pass(crash ? 0.05 : pace);
     if (!crash) for (const rock of [anvil, target]) if (rock !== undefined) { this.#stood.set(rock.rock, rock.buildings); this.#holes.set(rock.rock, rock.site.craters); }
     this.#ours ??= this.#raise(anvil, 'home', this.#near);
-    if (target !== undefined) this.#theirs ??= this.#raise(target, `rival-${target.owner}`, this.#far);
+    if (target !== undefined) this.#theirs ??= this.#meet(state, target);
     const push = engines === 0 || crash ? 0 : run.overburn ? 1.6 : 1, x = seen(run.x, run.x, 0).x, smoking = this.#ours.update(crash ? this.#falling(anvil, since, { x, y: 0 }, SIZES.ours) : anvil, dt, push, heat), shiver = this.#still ? 0 : push * 0.8;
     // Thrown back when they touch, and again when it breaks.
     const back = crash ? 30 * Math.min(1, since * 3) * Math.exp(-since * 0.5) + (since > BREAKS ? 34 * Math.exp(-(since - BREAKS) * 1.1) * Math.min(1, (since - BREAKS) * 6) + 62 * (1 - Math.exp(-(since - BREAKS) * 0.6)) : 0) : 0;
@@ -177,6 +177,11 @@ export class Burn implements Scene<BurnLook> {
     const away = crash ? 1 - 0.3 * Math.min(1, Math.max(0, since - BREAKS) / 3.2) ** 0.7 : 1;
     this.#world.scale.set(this.#scale * away);
     this.#world.position.set(this.#app.screen.width / 2 + Math.sin(this.#age * 71) * jolt * 5, this.#middle + (1 - away) * -40 * this.#scale + Math.sin(this.#age * 60) * jolt * 6 + kick);
+  }
+  /** Brings their rock into the picture, and the sky that it has. */
+  #meet(state: GameState, target: Colony): RockPicture {
+    if (isTribunal(state, target.rock)) this.#art.later('sky-tribunal').then((texture) => { if (!this.#sky.destroyed) this.#sky.texture = texture; }, () => undefined);
+    return this.#raise(target, landOf(state, target), this.#far);
   }
   #raise(colony: Colony, look: string, layer: Container): RockPicture {
     const rock = new RockPicture(this.#art, colony, look);

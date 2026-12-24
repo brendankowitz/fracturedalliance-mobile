@@ -117,7 +117,7 @@ function Visit({ session }: { readonly session: Session }): ReactElement {
   return (
     <section className="detail" aria-label="Somebody else's rock">
       <img src={urlOf(spot?.look ?? 'map-rock-1')} alt="" />
-      <div className="words"><h2>{spot?.name ?? 'Not ours'}</h2><p>Not our rock. We may look, and they know that we are looking.</p></div>
+      <div className="words"><h2>{spot?.name ?? 'Not ours'}</h2><p>{spot?.broken === true ? 'Broken in four. Nobody is left here to mind that we look.' : 'Not our rock. We may look, and they know that we are looking.'}</p></div>
       <div className="actions"><button type="button" className="go dim" onClick={() => { session.visit(0); }}>Home to Anvil</button><button type="button" className="go" onClick={() => { session.open('scan'); }}>Back to the map</button></div>
     </section>
   );

@@ -10,6 +10,7 @@ import type { GameEvent } from '@game/systems';
 import { frameFor, place, seamArt, sizeOf, TURNING, type Art, type Turning } from './art';
 import { Bells, firesOf } from './Bells';
 import { Effects } from './Effects';
+import { landOf } from './Rock';
 import { Shards } from './Shards';
 import { DOCK, flybyPose, haulerPose } from './paths';
 import type { Scene } from './scene';
@@ -229,7 +230,7 @@ export class Board implements Scene<Look> {
     for (const stood of this.#stood.values()) stood.view.destroy({ children: true });
     this.#seams.clear();
     this.#stood.clear();
-    const look = colony.owner === 'us' ? 'home' : `rival-${colony.owner}`, holes = colony.site.craters.filter((c) => !CRATERS.includes(c));
+    const look = landOf(state, colony), holes = colony.site.craters.filter((c) => !CRATERS.includes(c));
     this.#show(this.#rock, look, 'home', laid);
     for (const old of this.#craters.removeChildren()) old.destroy();
     this.#shards?.destroy();
