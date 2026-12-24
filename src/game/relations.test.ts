@@ -151,6 +151,18 @@ describe('no trust at all', () => {
     const [one = 0, other = 0] = raidsBy(state, 'kryll').sort((a, b) => a - b);
     expect(other - one).toBeGreaterThanOrEqual(8 * DAY);
   });
+  it('waits for 8 days after a raid that something else sent has landed', () => {
+    const state = calm(1);
+    state.tick = 35 * DAY;
+    planRaid(state, { who: 'hollum', rock: 0, ships: 2, due: state.tick + 5 * DAY }, []);
+    let landed = 0;
+    for (let n = 0; n < 9 * DAY && landed === 0; n += 1) if (step(state).some((event) => event.type === 'raid')) landed = state.tick;
+    expect(landed).toBeGreaterThan(0);
+    state.relations.trust.hollum = 0;
+    days(state, 6);
+    for (const due of raidsBy(state, 'hollum')) expect(due - landed).toBeGreaterThanOrEqual(8 * DAY);
+    expect(raidsBy(state, 'hollum')).not.toEqual([]);
+  });
   it('brings nobody where there is no way to talk to them', () => {
     const state = newGame('2', 3);
     state.relations.trust.kryll = 0;
