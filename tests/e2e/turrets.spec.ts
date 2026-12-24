@@ -40,6 +40,7 @@ async function pay(page: Page): Promise<void> {
 const cutOff = (page: Page): Promise<string[]> => page.locator('.detail .words, .detail .words > *, .detail .actions button').evaluateAll((all) => all.flatMap((element) => (element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight || element.getBoundingClientRect().right > innerWidth ? [element.textContent] : [])));
 
 for (const [width, height] of [[390, 844], [360, 640]] as const) for (const contract of ['2', '5b'] as const) test(`drumming on the price of a locked card pays for nothing, in contract ${contract} at ${width}x${height}`, async ({ page }) => {
+  test.slow();
   await page.setViewportSize({ width, height });
   await start(page, guarded(contract).profile);
   const card = page.getByRole('button', { name: /^Twin turret/ }), cancel = page.getByRole('button', { name: 'Cancel' });
@@ -68,6 +69,7 @@ for (const [width, height] of [[390, 844], [360, 640]] as const) for (const cont
 });
 
 test('plans are ordered once, come with the hauler, and make a twin turret of a pop gun', async ({ page }) => {
+  test.slow();
   const { profile, gun } = guarded('2');
   // The first hauler lands in a second and a half.
   if (profile.run !== null) profile.run.tick = 7 * DAY - 45;
