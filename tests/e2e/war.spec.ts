@@ -91,6 +91,42 @@ test('a barrage: draw the line, see what it does, launch it and read the count',
   expect(errors).toEqual([]);
 });
 
+test('a rival\'s rock looks the same after the phone took the graphics away for a moment', async ({ page }) => {
+  test.slow();
+  // The page may only be asked for its pixels if they are kept, and a lost context has to be asked for.
+  await page.addInitScript(() => {
+    const get = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')?.value as (this: HTMLCanvasElement, kind: string, how?: object) => unknown;
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { value(this: HTMLCanvasElement, kind: string, how?: object) { return get.call(this, kind, kind === 'webgl2' ? { ...how, preserveDrawingBuffer: true } : how); } });
+  });
+  const errors = await carryOn(page, '5b', loaded);
+  await page.getByRole('button', { name: /^Missiles/ }).tap();
+  await page.waitForTimeout(1500);
+  /** Which share of the canvas is black in every colour. */
+  const black = (): Promise<number> => page.evaluate(() => {
+    const from = document.querySelector('canvas'), to = document.createElement('canvas');
+    to.width = 195; to.height = 422;
+    const pen = to.getContext('2d');
+    if (from === null || pen === null) return 1;
+    pen.drawImage(from, 0, 0, to.width, to.height);
+    const { data } = pen.getImageData(0, 0, to.width, to.height);
+    let count = 0;
+    for (let n = 0; n < data.length; n += 4) if (Math.max(data[n] ?? 0, data[n + 1] ?? 0, data[n + 2] ?? 0) < 4) count += 1;
+    return count / (to.width * to.height);
+  });
+  const before = await black();
+  expect(before).toBeLessThan(0.9);
+  await page.evaluate(async () => {
+    const lose = document.querySelector('canvas')?.getContext('webgl2')?.getExtension('WEBGL_lose_context');
+    lose?.loseContext();
+    await new Promise((ready) => { setTimeout(ready, 400); });
+    lose?.restoreContext();
+  });
+  await page.getByRole('button', { name: 'Carry on' }).tap();
+  await page.waitForTimeout(700);
+  expect(Math.abs(await black() - before)).toBeLessThan(0.004);
+  expect(errors).toEqual([]);
+});
+
 test('a barrage: a finger draws its line, also when it comes down on a button that is there for keys', async ({ page }) => {
   test.slow();
   const errors = await carryOn(page, '5b', loaded);
