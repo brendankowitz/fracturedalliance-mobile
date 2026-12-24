@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { newGame } from '@game/newGame';
 import { CONTRACT_STORY } from '../../story/contracts';
@@ -37,4 +37,19 @@ it('drops the part when the menu opens under the finger, and does not give it ba
   fireEvent.pointerUp(rack, { clientX: 120, clientY: 210 });
   expect(taken()).toBe(before);
   expect(document.querySelector('.held')).toBeNull();
+});
+it('drops it also when the finger keeps still until the menu or a call has closed again', () => {
+  for (const cover of ['menu', 'call'] as const) {
+    const { session, again, rack } = dragging(), before = taken();
+    if (cover === 'menu') session.menu = true; else session.call = { id: 'hello' } as unknown as Session['call'];
+    again();
+    session.menu = false;
+    session.call = null;
+    again();
+    expect(document.querySelector('.held')).toBeNull();
+    fireEvent.pointerUp(rack, { clientX: 100, clientY: 200 });
+    fireEvent.click(rack);
+    expect(taken()).toBe(before);
+    cleanup();
+  }
 });
