@@ -5,7 +5,6 @@ export type CaptainId = 'racer' | 'union' | 'smuggler' | 'botanist' | 'cartograp
 export interface Captain {
   readonly id: CaptainId;
   readonly name: string;
-  readonly art: string;
   readonly gift: string;
   readonly flaw: string;
   /** Shown on the card where a captain is chosen. */
@@ -16,7 +15,7 @@ export interface Captain {
 
 export const CAPTAINS: Readonly<Record<CaptainId, Captain>> = {
   racer: {
-    id: 'racer', name: 'The racer', art: 'captain-racer',
+    id: 'racer', name: 'The racer',
     gift: 'Ships and engines are a quarter faster.', flaw: 'Repairs cost half as much again.',
     about: ['Won the Belt Cup twice. Crashed it once.', 'The cup, that is. They were holding it at the time.'],
     hello: {
@@ -27,7 +26,7 @@ export const CAPTAINS: Readonly<Record<CaptainId, Captain>> = {
     },
   },
   union: {
-    id: 'union', name: 'The union rep', art: 'captain-union',
+    id: 'union', name: 'The union rep',
     gift: 'Up to 9 people arrive at a time.', flaw: 'Red alert halves rent for 10 days.',
     about: ['Got a tea break written into the law of three moons.', 'Has never once raised their voice. Has never once needed to.'],
     hello: {
@@ -38,7 +37,7 @@ export const CAPTAINS: Readonly<Record<CaptainId, Captain>> = {
     },
   },
   smuggler: {
-    id: 'smuggler', name: 'The smuggler', art: 'captain-smuggler',
+    id: 'smuggler', name: 'The smuggler',
     gift: 'Can sell to Odo at any time, without a hauler.', flaw: 'Vex starts at trust 0.',
     about: ['Wanted on nine rocks, and quite liked on seven of them.', 'Says the coat came with the pockets.'],
     hello: {
@@ -49,7 +48,7 @@ export const CAPTAINS: Readonly<Record<CaptainId, Captain>> = {
     },
   },
   botanist: {
-    id: 'botanist', name: 'The botanist', art: 'captain-botanist',
+    id: 'botanist', name: 'The botanist',
     gift: 'Life domes supply 18 people.', flaw: 'Will not fire burner missiles.',
     about: ['Talks to plants. Reports that they are mostly complaints.', 'Signed on because someone said there might be moss.'],
     hello: {
@@ -60,7 +59,7 @@ export const CAPTAINS: Readonly<Record<CaptainId, Captain>> = {
     },
   },
   cartographer: {
-    id: 'cartographer', name: 'The cartographer', art: 'captain-cartographer',
+    id: 'cartographer', name: 'The cartographer',
     gift: 'Begins each contract with three rocks scanned.', flaw: 'Starts with 200 fewer credits.',
     about: ['Has mapped the whole belt, except for the bits that moved.', 'All of it moved. They are being very brave about it.'],
     hello: {
@@ -71,7 +70,7 @@ export const CAPTAINS: Readonly<Record<CaptainId, Captain>> = {
     },
   },
   debtor: {
-    id: 'debtor', name: 'The debtor', art: 'captain-debtor',
+    id: 'debtor', name: 'The debtor',
     gift: 'Starts with 600 more credits.', flaw: 'Every tenth crate goes to Helion unpaid.',
     about: ['Owes Helion more than the rock is worth.', 'Considers this to be Helion\'s problem, and is very relaxed about it.'],
     hello: {

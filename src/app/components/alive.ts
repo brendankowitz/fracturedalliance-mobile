@@ -75,12 +75,13 @@ const leaning = (n: number): string => `translateX(${(n * 0.25).toFixed(2)}%) ro
 /** A puppet and the hand that moves it. */
 interface Chore { /** The pose at which it is next done. */ due: number; /** Whether it may be done now. Until then it waits. */ readonly free: () => boolean; /** Does it, and tells how many poses later it is due again. */ readonly act: () => number }
 
-const cast = new Set<() => void>();
+const cast = new Map<HTMLElement, () => void>();
+const still = (face: HTMLElement): boolean => face.closest('.calm') !== null;
 let clock = 0;
-/** One clock for every face on the screen, so that the phone draws once for all of them. It stands still while nobody can see it. */
+/** One clock for every face on the screen, so that the phone draws once for all of them. It stands still while nobody can see it, and while nobody may move. */
 function wind(): void {
   clearInterval(clock);
-  if (cast.size > 0 && !document.hidden) clock = window.setInterval(() => { for (const pose of cast) pose(); }, POSE);
+  if (!document.hidden && [...cast.keys()].some((face) => !still(face))) clock = window.setInterval(() => { for (const pose of cast.values()) pose(); }, POSE);
 }
 document.addEventListener('visibilitychange', wind);
 
@@ -120,7 +121,7 @@ export function enliven(face: HTMLElement, who: FigureId, habit: boolean, stares
     eyes = scarf = busy = next = lean = 0;
   };
   const pose = (): void => {
-    if (face.closest('.calm') !== null) return;
+    if (still(face)) return;
     if (chores.length === 0) begin(between(72, 144));
     now += 1;
     for (const chore of chores) if (now >= chore.due && chore.free()) chore.due = now + chore.act();
@@ -131,11 +132,11 @@ export function enliven(face: HTMLElement, who: FigureId, habit: boolean, stares
       if (now - from >= looks.length) moving.delete(key);
     }
   };
-  // The player may ask for less movement while they are in the middle of something. The name of the class is on the whole game.
-  const game = face.closest('main'), asked = new MutationObserver(() => { if (game?.classList.contains('calm') === true) rest(); });
+  // The player may ask for less movement while they are in the middle of something, or for more again. The name of the class is on the whole game.
+  const game = face.closest('main'), asked = new MutationObserver(() => { if (still(face)) rest(); wind(); });
   if (game !== null) asked.observe(game, { attributeFilter: ['class'] });
   begin(between(8, 18));
-  cast.add(pose);
+  cast.set(face, pose);
   wind();
-  return () => { asked.disconnect(); cast.delete(pose); rest(); wind(); };
+  return () => { asked.disconnect(); cast.delete(face); rest(); wind(); };
 }

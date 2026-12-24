@@ -90,8 +90,11 @@ it('stops at once, in the middle of a habit, for whoever asks for less movement,
   await Promise.resolve();
   // Before the clock moves again.
   expect(atRest(look())).toBe(true);
+  expect(vi.getTimerCount()).toBe(0);
   expect(film(700).every(atRest)).toBe(true);
   rerender(page(false));
+  await Promise.resolve();
+  expect(vi.getTimerCount()).toBe(1);
   expect(film(60).every(atRest)).toBe(false);
 });
 it('stares and leans in when it has something to hide', () => {
