@@ -162,7 +162,7 @@ def figure(who):
     return {'size': sheet.size, 'frame': size, 'parts': {n: (box[0], box[1], *img.size, *places[n]) for n, (box, img) in cut_.items()}}
 
 
-NOT_PICKED = ('turret_base', 'home', 'rival', 'pebble', 'bell', 'scaffold', 'command', 'captain', 'map', 'tribunal', 'crater')
+NOT_PICKED = ('turret_base', 'home', 'rival', 'pebble', 'bell', 'scaffold', 'command', 'map', 'tribunal', 'crater')
 UNLIT = ('home', 'rival')  # packed before lamps had halos
 
 for f in sorted(src.iterdir()):

@@ -29,7 +29,7 @@ export function CaptainScreen({ game }: { readonly game: Game }): ReactElement {
           </div>
           <div className="faces" role="group" aria-label="Captains">
             {three.map((other) => (
-              <button type="button" key={other} className={other === id ? 'on' : ''} aria-pressed={other === id} aria-label={CAPTAINS[other].name} onClick={() => { setChosen(other); forget(); }}><Figure who={other} habit={other === id} /></button>
+              <button type="button" key={other} className={other === id ? 'on' : ''} aria-pressed={other === id} aria-label={CAPTAINS[other].name} onClick={() => { setChosen(other); forget(); }}><Figure who={other} habit={other === id} name={CAPTAINS[other].name} /></button>
             ))}
           </div>
           <button type="button" className={`go whole ${asked === 'leave' ? 'hot' : ''}`} data-testid="sign" onClick={() => { go(false); }}>

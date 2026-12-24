@@ -1,20 +1,12 @@
-/* Only transforms and opacity ever move, so nothing is drawn again. */
+/* alive.ts moves these, pose by pose. Only transforms and opacity change, so no piece is drawn again. */
 .figure, .figure div { position: absolute; inset: 0; }
+.figure div { will-change: transform; }
 .figure i { position: absolute; background-repeat: no-repeat; }
 .figure .passing { opacity: 0; }
-/* The shoulders stay where they are at the bottom, and carry the head up as they rise. */
-.chest { transform-origin: 50% 100%; animation: breathe calc(4.3s * var(--pace)) calc(-4.3s * var(--phase)) infinite alternate ease-in-out; }
-.neck { animation: rise calc(4.3s * var(--pace)) calc(-4.3s * var(--phase)) infinite alternate ease-in-out; }
-.nod, .figure [data-piece="bob"] { transform-origin: 50% 77%; }
-.nod { animation: sway calc(11s * var(--pace)) calc(-11s * var(--phase)) infinite ease-in-out; }
-[data-piece="scarf"] { animation: flutter calc(1.9s * var(--pace)) infinite alternate ease-in-out; }
-@keyframes breathe { to { transform: scaleY(1.018); } }
-@keyframes rise { to { transform: translateY(-.42%); } }
-@keyframes sway {
-  0%, 100% { transform: rotate(calc(-1.2deg * var(--much, 1))); }
-  30% { transform: rotate(calc(.5deg * var(--much, 1))) translateX(.3%); }
-  44% { transform: rotate(calc(.2deg * var(--much, 1))) translateX(.2%); }
-  72% { transform: rotate(calc(1.4deg * var(--much, 1))) translateY(.2%); }
-}
-@keyframes flutter { from { transform: rotate(-1.5deg); } to { transform: rotate(2.5deg) skewY(-2deg); } }
-.calm .figure *, .calm .figure { animation: none; }
+/* The shoulders stay where they are at the bottom. */
+[data-piece="chest"] { transform-origin: 50% 100%; }
+[data-piece="nod"], [data-piece="bob"] { transform-origin: 50% 77%; }
+[data-piece="lean"] { transform-origin: 50% 97%; }
+/* Not at once, or it would flash by whenever the picture is quick. */
+.faceless { position: absolute; inset: 0; display: grid; place-items: center; padding: 6px; animation: faceless .6s step-end; }
+@keyframes faceless { from { opacity: 0; } }

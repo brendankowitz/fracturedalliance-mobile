@@ -69,19 +69,19 @@ function whyOver({ quick, rocks: [anvil] }: GameState): string {
 
 type Shared = 'making' | 'ready' | 'failed';
 export function BeltOver({ game }: { readonly game: Game }): ReactElement | null {
-  const { belt } = game, [picture, setPicture] = useState<{ readonly file: File; readonly url: string } | null>(null), [status, setStatus] = useState<Shared>('making');
+  const { belt } = game, [picture, setPicture] = useState<{ readonly file: File; readonly url: string } | null>(null), [status, setStatus] = useState<Shared>('making'), [tries, setTries] = useState(0);
   useEffect(() => {
     if (belt === null) return undefined;
     let url: string | null = null, gone = false;
     // The drawing comes with the renderer, which is here by now.
-    import('@render/Postcard').then(({ postcard }) => postcard(belt.state, { captain: urlOf(CAPTAINS[belt.state.captain ?? 'union'].art), shape: SHAPES[belt.state.quick.shape].name, day: belt.day })).then((file) => {
+    import('@render/Postcard').then(({ postcard }) => postcard(belt.state, { captain: belt.state.captain ?? 'union', shape: SHAPES[belt.state.quick.shape].name, day: belt.day })).then((file) => {
       if (gone) return;
       url = URL.createObjectURL(file);
       setPicture({ file, url });
       setStatus('ready');
     }, () => { if (!gone) setStatus('failed'); });
     return () => { gone = true; if (url !== null) URL.revokeObjectURL(url); };
-  }, [belt]);
+  }, [belt, tries]);
   if (belt === null) return null;
   const { quick, seed } = belt.state, record = quick.filled > belt.best, code = codeOf(seed), gap = belt.best - quick.filled;
   const share = async (): Promise<void> => {
@@ -105,7 +105,9 @@ export function BeltOver({ game }: { readonly game: Game }): ReactElement | null
         <p className="blue">{whyOver(belt.state)}</p>
         <p>{record ? 'Head office has rung the small bell.' : quick.filled === 0 ? 'The first one is the hard one. Mines, then people, then more mines.' : gap === 0 ? `That equals your best in ${SHAPES[quick.shape].name.replace('The', 'the')}.` : `${gap} short of your best in ${SHAPES[quick.shape].name.replace('The', 'the')}.${gap <= 2 ? ' So close.' : ''}`}</p>
       </div>
-      <button type="button" className="go whole" data-testid="share" disabled={picture === null} onClick={() => { void share(); }}>Share the picture</button>
+      {status === 'failed'
+        ? <button type="button" className="go whole" data-testid="picture-again" onClick={() => { setStatus('making'); setTries(tries + 1); }}>Try the picture again</button>
+        : <button type="button" className="go whole" data-testid="share" disabled={picture === null} onClick={() => { void share(); }}>Share the picture</button>}
       <div className="actions">
         <button type="button" className="go dim" onClick={() => { game.offerBelt(seed); }}>Same belt</button>
         <button type="button" className="go dim" data-testid="another" onClick={() => { game.offerBelt(freshSeed()); }}>Another belt</button>
