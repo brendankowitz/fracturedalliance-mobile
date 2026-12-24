@@ -60,17 +60,22 @@ export const canBuy = (state: GameState, colony: Colony, ore: Ore, crates: numbe
 
 export const canBorrow = (state: GameState): boolean => !state.loan.taken && state.credits < LOAN.below;
 
+/** Counts one crate as shipped. False when somebody else has a claim on it, and it pays nothing: Marlow, for the loan, on whatever goes to head office, or a debtor's own creditors, on every so many crates. */
+export function shipOne(state: GameState, ore: Ore, toHauler: boolean): boolean {
+  const { unpaidEvery } = state.rules, owed = toHauler && state.loan.owed > 0;
+  if (owed) state.loan.owed -= 1;
+  state.shipped += 1;
+  state.shippedOf[ore] += 1;
+  return !owed && !(unpaidEvery > 0 && state.shipped % unpaidEvery === 0);
+}
+
 function sell(state: GameState, colony: Colony, ore: Ore, crates: number, events: GameEvent[]): void {
-  const { unpaidEvery } = state.rules, toHauler = buyer(state, colony) === 'hauler';
+  const toHauler = buyer(state, colony) === 'hauler';
   for (let n = Math.min(crates, colony.stores[ore]); n > 0; n -= 1) {
-    const owed = toHauler && state.loan.owed > 0, unpaid = owed || (unpaidEvery > 0 && (state.shipped + 1) % unpaidEvery === 0);
-    const credits = unpaid ? 0 : paidHere(state, colony, ore);
-    if (owed) state.loan.owed -= 1;
-    if (!unpaid) state.prices[ore].level *= SALE_DROP;
+    const price = paidHere(state, colony, ore), paid = shipOne(state, ore, toHauler), credits = paid ? price : 0;
+    if (paid) state.prices[ore].level *= SALE_DROP;
     colony.stores[ore] -= 1;
     state.credits += credits;
-    state.shipped += 1;
-    state.shippedOf[ore] += 1;
     events.push({ type: 'sold', rock: colony.rock, ore, credits });
   }
 }

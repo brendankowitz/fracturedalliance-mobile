@@ -4,16 +4,16 @@
  */
 import type { Situation } from '../story/people';
 import { daysTo } from './belt';
-import { count, flag, list, number, one, orNull, shape, text, upTo, type Check } from './check';
+import { count, flag, list, number, one, orNull, shape, upTo, type Check } from './check';
 import { supply } from './colony';
 import { DAY, ORES, TANK, type Ore } from './content';
 import { sendOff } from './journeys';
 import { isWar, planRaid, warning } from './raid';
 import { createRng } from './rng';
 import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState, type Rival } from './state';
-import type { GameEvent, System } from './systems';
+import type { Command, GameEvent, System } from './systems';
 import { newShip, newWarship } from './hulls';
-import { hauler, priceOf } from './trade';
+import { hauler, priceOf, shipOne } from './trade';
 
 export const RIVALS: readonly Rival[] = ['kryll', 'hollum', 'grund'];
 export const MOST_TRUST = 5;
@@ -223,10 +223,20 @@ function comeFor(state: GameState, who: Rival, ships: number, events: GameEvent[
   } else planRaid(state, { who, rock: 0, ships, volleys: volleysOf(ships), due }, events);
 }
 
+/** Whatever sent them, they have only just been, and the next raid of theirs keeps its distance. */
+function landed(state: GameState, { ships }: Colony): void {
+  const { raids } = state.relations;
+  for (const who of RIVALS) {
+    const { sent, last } = raids[who];
+    // One that they sent for what they think of us was written down when it left.
+    if (ships.some(({ side, hull }) => side === who && hull !== 'contempt') && (last === null || state.tick > last + DAY)) raids[who] = { sent, last: state.tick };
+  }
+}
+
 /** At no trust at all they come, again and again. */
 function angers(state: GameState, who: Rival, events: GameEvent[]): void {
   const { sent, last } = state.relations.raids[who];
-  if (state.relations.trust[who] > 0 || state.tick < (last === null || who === 'grund' ? PEACE_DAYS[who] * DAY : last + (ANGRY_DAYS - ANNOUNCED_DAYS) * DAY)) return;
+  if (state.relations.trust[who] > 0 || state.tick < (last === null || sent === 0 || who === 'grund' ? PEACE_DAYS[who] * DAY : last + (ANGRY_DAYS - ANNOUNCED_DAYS) * DAY)) return;
   if (!atPeace(state, who)) ring(state, who, 'attack', events);
   comeFor(state, who, 2 + Math.min(3, sent), events);
 }
@@ -265,11 +275,13 @@ function demand(state: GameState, events: GameEvent[]): void {
   ring(state, plan.who, 'demand', events);
 }
 
+/** It is looked at once a day, and may have been signed at any moment of one. */
+const fullTurns = (age: number): number => Math.floor(Math.max(0, age) / (TRUCE.earns * DAY));
 function keepTruce(state: GameState, who: Rival, events: GameEvent[]): void {
   const { relations } = state, signed = relations.truce[who];
   if (signed !== null && relations.breaking[who] === null) {
     const age = state.tick - signed;
-    if (age > 0 && age % (TRUCE.earns * DAY) === 0) { speak(state, who, 'trustUp'); changeTrust(state, who, 1, events); }
+    if (fullTurns(age) > fullTurns(age - DAY)) { speak(state, who, 'trustUp'); changeTrust(state, who, 1, events); }
     if (age >= TRUCE.days * DAY) { relations.truce[who] = null; events.push({ type: 'truceOver', who }); }
   }
   // Whoever makes demands has a truce of their own to offer, in the story.
@@ -351,24 +363,33 @@ function endHaul(state: GameState, deal: StandingDeal, events: GameEvent[]): voi
   if (deal.missed >= DEAL.ends) state.relations.deals = state.relations.deals.filter((other) => other !== deal);
   events.push({ type: deal.missed >= DEAL.ends ? 'dealEnded' : 'dealMissed', who });
 }
+/** One promised crate. The hauler carries it, so whoever has a claim on what goes that way takes theirs first. */
+function sendPromised(state: GameState, deal: StandingDeal, events: GameEvent[]): boolean {
+  const terms = DEALS[deal.who], [{ stores, rock }] = state.rocks;
+  if (!('crates' in terms) || deal.sent >= terms.crates || stores[terms.ore] < 1) return false;
+  const price = priceOf(state, terms.ore) * terms.price, credits = shipOne(state, terms.ore, true) ? price : 0;
+  stores[terms.ore] -= 1;
+  deal.sent += 1;
+  state.credits += credits;
+  events.push({ type: 'sold', rock, ore: terms.ore, credits });
+  return true;
+}
+/** Before we load any of an ore ourselves, what we promised of it goes aboard. Otherwise a quick thumb would break the promise. */
+export function promisedFirst(state: GameState, command: Command, events: GameEvent[]): void {
+  if (command.type !== 'load' || command.rock !== state.rocks[0].rock || !hauler(state).docked) return;
+  for (const deal of state.relations.deals) {
+    const terms = DEALS[deal.who];
+    if ('crates' in terms && terms.ore === command.ore) while (sendPromised(state, deal, events));
+  }
+}
 /** What was promised goes aboard first, crate by crate, without being asked for. */
 function runDeals(state: GameState, events: GameEvent[]): void {
   const { deals } = state.relations;
   if (deals.length === 0) return;
-  const clock = hauler(state), [{ stores, rock }] = state.rocks;
+  const clock = hauler(state);
   if (!clock.docked) { if (clock.sinceLeft === 0) for (const deal of deals) endHaul(state, deal, events); return; }
   if (state.tick % DEAL.everyTicks !== 0) return;
-  for (const deal of deals) {
-    const terms = DEALS[deal.who];
-    if (!('crates' in terms) || deal.sent >= terms.crates || stores[terms.ore] < 1) continue;
-    const credits = priceOf(state, terms.ore) * terms.price;
-    stores[terms.ore] -= 1;
-    deal.sent += 1;
-    state.credits += credits;
-    state.shipped += 1;
-    state.shippedOf[terms.ore] += 1;
-    events.push({ type: 'sold', rock, ore: terms.ore, credits });
-  }
+  for (const deal of deals) sendPromised(state, deal, events);
 }
 
 /** Their rock on the map, if they have one. Without it there is nowhere to send an agent. */
@@ -503,9 +524,10 @@ function step(state: GameState, events: GameEvent[]): void {
       if (owner !== undefined && owner !== 'us') suffer(state, owner, event.type === 'destroyed', events);
     } else if (event.type === 'raid') {
       const colony = colonyAt(state, event.rock);
-      if (colony === undefined) continue;
-      if (colony.owner !== 'us') see(state, colony.owner);
-      else if (colony.ships.some((ship) => isEnemy(colony, ship))) sendHelp(state, colony, events);
+      if (colony === undefined || !contractOf(state).views.includes('comms')) continue;
+      if (colony.owner !== 'us') { see(state, colony.owner); continue; }
+      landed(state, colony);
+      if (colony.ships.some((ship) => isEnemy(colony, ship))) sendHelp(state, colony, events);
     } else if (event.type === 'arrived' && event.journey.kind === 'agent' && event.journey.side === 'us') agentArrives(state, event.journey.to, event.journey.load.task, events);
   }
   runDeals(state, events);
@@ -518,6 +540,11 @@ function step(state: GameState, events: GameEvent[]): void {
   payBack(state, events);
 }
 
+/** All that they can have said last. A save with anything else in it is not one of ours. */
+const SITUATIONS: Readonly<Record<Situation, true>> = {
+  greeting: true, refused: true, accepted: true, truceOffer: true, truceSigned: true, breakingWarning: true, attack: true, gift: true, giftUnwanted: true,
+  orderOffer: true, orderFilled: true, orderMissed: true, trustUp: true, trustDown: true, agentCaught: true, defeated: true, help: true,
+};
 const everyRival = (check: Check): Check => shape<Record<Rival, unknown>>(perRival(() => check));
 const rival = one(...RIVALS);
 export const relations: System = {
@@ -526,7 +553,7 @@ export const relations: System = {
     whole: shape<RelationsState>({
       trust: everyRival(upTo(MOST_TRUST)), grudge: everyRival(count), halfway: everyRival(flag), truce: everyRival(orNull(count)), broken: list(rival),
       calls: list(shape<Waiting>({ id: count, who: rival, about: one('demand', 'truceOffer', 'breakingWarning', 'attack', 'orderOffer', 'agentCaught'), line: count })),
-      said: everyRival(orNull(shape<{ about: Situation; line: number }>({ about: text, line: count }))), lines: count, gifted: list(rival), offered: list(rival), known: list(rival),
+      said: everyRival(orNull(shape<{ about: Situation; line: number }>({ about: one(...Object.keys(SITUATIONS)), line: count }))), lines: count, gifted: list(rival), offered: list(rival), known: list(rival),
       demands: shape<RelationsState['demands']>({ made: upTo(DEMAND.ships.length), refused: count, due: orNull(count), row: count }),
       breaking: everyRival(orNull(shape<{ due: number; ships: number }>({ due: count, ships: count }))),
       raids: everyRival(shape<{ sent: number; last: number | null }>({ sent: count, last: orNull(count) })),

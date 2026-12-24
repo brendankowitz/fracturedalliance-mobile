@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DAY } from './content';
 import { CONTRACTS } from './contracts';
 import { newGame } from './newGame';
+import { PLAIN } from './rules';
 import { orderOf, type Order } from './orders';
 import { priceOf } from './trade';
 import type { GameState } from './state';
@@ -50,6 +51,17 @@ describe('an order', () => {
     expect(state.credits).toBeGreaterThan(credits + 9 * priceOf(state, 'greyline'));
     expect(state.relations.trust.kryll).toBe(trust - 1);
   });
+});
+
+it('gives a debtor no way round the tenth crate', () => {
+  const state = newGame('3b', 4, { ...PLAIN, captain: 'debtor' }), [{ stores }] = state.rocks;
+  until(state, 6);
+  const order = theirs(state, 'kryll'), { credits } = state;
+  stores[order.ore] = order.crates;
+  apply(state, { type: 'deliver', rock: 0, order: order.id, crates: order.crates });
+  const kept = Math.floor(order.crates / 10);
+  expect(kept).toBeGreaterThan(0);
+  expect(state.credits - credits).toBe(Math.round(order.pay * (1 - kept / order.crates)));
 });
 
 it('never has two orders open for one buyer, so that neither hides the other', () => {

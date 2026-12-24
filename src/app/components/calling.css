@@ -20,4 +20,4 @@
 .said > .portrait, .said > .face { width: 76px; height: 84px; border-radius: 6px; } .said > .face { height: 76px; }
 @media (max-height: 700px) {
   .said { padding-block: 6px; } .said p { font-size: 13px; line-height: 1.2; } .on-screen .speech { font-size: 15px; line-height: 1.28; } .fa .over.on-screen .sheet.call { gap: 9px; padding-top: 11px; } }
-@media (prefers-reduced-motion: reduce) { .fa .key.rings { animation: none; } }
+.calm .key.rings { animation: none; }

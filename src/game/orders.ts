@@ -8,7 +8,7 @@ import { changeTrust, forgetCalls, ring, RIVALS, speak } from './relations';
 import { mixSeed } from './rng';
 import { contractOf, type GameState, type Rival } from './state';
 import type { GameEvent, System } from './systems';
-import { priceOf } from './trade';
+import { priceOf, shipOne } from './trade';
 
 /** An order as a contract plans it. */
 export interface OrderPlan {
@@ -26,6 +26,8 @@ export interface Order {
   readonly ore: Ore;
   readonly crates: number;
   sent: number;
+  /** How many of those a debtor's creditors had a claim on, so that the buyer's money for them goes elsewhere. */
+  unpaid: number;
   pay: number;
   /** The tick it runs out. */
   readonly due: number;
@@ -57,7 +59,7 @@ function arrive(state: GameState, { who, ore, crates, days }: OrderPlan, events:
   orders.made += 1;
   // A crate or two either way, so that no two charters ask for quite the same.
   const wants = crates + (mixSeed(state.seed, 500 + id) % 3) - 1;
-  orders.open.push({ id, who, ore, crates: wants, sent: 0, pay: inFives(wants * ORE[ore].price * PREMIUM), due: state.tick + days * DAY, passed: false });
+  orders.open.push({ id, who, ore, crates: wants, sent: 0, unpaid: 0, pay: inFives(wants * ORE[ore].price * PREMIUM), due: state.tick + days * DAY, passed: false });
   events.push({ type: 'ordered', who });
   ring(state, who, 'orderOffer', events);
 }
@@ -73,25 +75,25 @@ function deliver(state: GameState, { order: id, crates }: OrdersCommand, events:
   for (let n = Math.min(crates, stores[order.ore], order.crates - order.sent); n > 0; n -= 1) {
     stores[order.ore] -= 1;
     order.sent += 1;
-    // It is shipped all the same, whoever pays for it.
-    state.shipped += 1;
-    state.shippedOf[order.ore] += 1;
+    // It is shipped all the same, whoever pays for it, and a debtor's creditors take their share of this too.
+    if (!shipOne(state, order.ore, false)) order.unpaid += 1;
     events.push({ type: 'sent', rock, who: order.who, ore: order.ore });
   }
   if (order.sent < order.crates) return;
   close(state, order);
   state.orders.filled += 1;
   for (const other of state.orders.open) other.passed = true;
-  state.credits += order.pay;
+  const pay = Math.round(order.pay * (1 - order.unpaid / order.crates));
+  state.credits += pay;
   speak(state, order.who, 'orderFilled');
   changeTrust(state, order.who, 1, events);
-  events.push({ type: 'orderFilled', who: order.who, pay: order.pay });
+  events.push({ type: 'orderFilled', who: order.who, pay });
 }
 
 /** They keep what was sent, at the hauler's price, and think less of us. */
 function miss(state: GameState, order: Order, events: GameEvent[]): void {
   close(state, order);
-  state.credits += order.sent * priceOf(state, order.ore);
+  state.credits += (order.sent - order.unpaid) * priceOf(state, order.ore);
   speak(state, order.who, 'orderMissed');
   changeTrust(state, order.who, -1, events);
   events.push({ type: 'orderMissed', who: order.who });
@@ -105,9 +107,9 @@ export const orders: System = {
     name: 'orders',
     whole: shape<OrdersState>({
       filled: count, made: count,
-      open: list(shape<Order>({ id: count, who: one(...RIVALS), ore: one(...ORES), crates: count, sent: count, pay: count, due: count, passed: flag })),
+      open: list(shape<Order>({ id: count, who: one(...RIVALS), ore: one(...ORES), crates: count, sent: count, unpaid: count, pay: count, due: count, passed: flag })),
     }),
-    entries: { open: { sent: 0, passed: false } },
+    entries: { open: { sent: 0, unpaid: 0, passed: false } },
   },
   start(state) { state.orders = { filled: 0, made: 0, open: [] }; },
   apply(state, command, events) {

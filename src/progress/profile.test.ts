@@ -252,6 +252,10 @@ it('promises a second rock and a freighter for contract 4 to whoever has had nei
   const profile = on(['1', '2', '3b']), run = deal(profile);
   expect(run.belt.lends).toBe(61 * DAY);
   expect(parseProfile(JSON.stringify({ ...profile, run }))?.run?.belt.lends).toBe(61 * DAY);
+  // Skipping ahead is no reason to go without.
+  const ahead = newCharter({ ...newProfile(5), path: ['1', '2', '3a'], contract: '4' }, 6, 'racer', true);
+  expect(ahead.contract).toBe('4');
+  expect(deal(ahead).belt.lends).toBe(61 * DAY);
   Reflect.deleteProperty(run.belt, 'lends');
   expect(parseProfile(JSON.stringify({ ...profile, run }))?.run?.belt.lends).toBeNull();
 });
