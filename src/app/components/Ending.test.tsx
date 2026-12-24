@@ -60,3 +60,15 @@ it('leaves the name alone after an ending that the rock came through', () => {
   render(<CaptainScreen game={choosing('tell')} />);
   expect(screen.queryByRole('textbox')).toBeNull();
 });
+
+it.each([[2, 'amber'], [3, 'green']])('says that selling it cannot be taken back, and with %i turrets that it looks %s', (turrets, colour) => {
+  const state = newGame('7', 3), session = new Session(state, [], false), [anvil] = state.rocks, [first] = anvil.buildings;
+  if (first === undefined) throw new Error('Nothing stands there');
+  anvil.buildings = [...anvil.buildings.filter(({ kind }) => kind !== 'turret'), { ...first, kind: 'engine', on: true }, ...Array.from({ length: turrets }, () => ({ ...first, kind: 'turret' as const, on: true }))];
+  state.court.phase = 'door';
+  session.read();
+  render(<DoorSheet session={session} />);
+  const line = screen.getByText(/A flight across the map/);
+  expect(line.textContent).toContain('no turning back');
+  expect(line.className).toBe(colour);
+});

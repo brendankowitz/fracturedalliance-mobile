@@ -20,7 +20,7 @@ function looks(state: GameState, how: EndingId): { readonly line: string; readon
   switch (how) {
     case 'ram': return { line: engines === 0 ? 'One flight. No engine runs, but from here we fall in by ourselves.' : 'One flight. An engine gets us there sooner, but from here we would fall in without one.', good: true };
     case 'tell': return { line: `4 raids in ${BROADCAST_DAYS} days, the last of 4 ships. ${guns}`, good: turrets >= 3 };
-    case 'sell': return { line: engines === 0 ? 'We have to fly there, and no engine runs.' : `A flight across the map, and 2 ships after us every 5 days. ${guns}`, good: engines > 0 && turrets >= 2 };
+    case 'sell': return { line: engines === 0 ? 'We have to fly there, and no engine runs.' : `A flight across the map, with 2 ships after us every 5 days, and no turning back. ${guns}`, good: engines > 0 && turrets >= 3 };
   }
 }
 
