@@ -101,6 +101,9 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/app/Session.ts` | One contract: the clock, and what the player is holding |
 | `src/app/Game.ts` | Screens, saves and sound |
 | `src/app/flight.ts`, `src/render/Flight.ts` | The way to each new place: its beacons, who goes by, and what is said |
+| `src/app/offline.ts`, `src/offline` | The page's side of the service worker, and the worker |
+| `src/app/install.ts` | Whether the game can go on the home screen, and how |
+| `src/render/pace.ts` | How finely a slow phone draws |
 | `src/app/views` | One file for each button under the thumb |
 | `src/app/tells` | What each system says, sounds like and advises |
 | `src/app/story` | When each call in `src/story` comes, and what a reply does |
@@ -134,6 +137,50 @@ The open belt is played by people with different habits, on 36 belts each. Round
 | Lets rooms, and buys from Odo | 7.7 | 11.2 |
 | Buys all that Odo has | 7.1 | 10.6 |
 | Never repairs or looks after anyone | 5.3 | 8.2 |
+
+### Without a net
+
+`src/offline/worker.ts` is the service worker. The build writes it to `sw.js` and puts in the list of every file of the release, each with its hash. There is none in `vite dev`, nor in an app wrapped with Capacitor.
+
+- **Once the title is up**, it fetches the whole game, three files at a time and at low priority. Only when every file is there and matches its hash does it go to work.
+- **Each release has its own cache**, and a page only gets files of one release. `index.html` comes from the cache too. One fetched from the net could belong to a later release, and an older game would then find a newer save the next time there is no net.
+- **A new release** is looked for at every start, and each hour in a game that stays open. Only what has changed is fetched. It takes over when the game has been closed everywhere, or when the player taps "A new version is ready" on the title. It never reloads a game being played.
+- **Old caches go** at the next start, unless another window still has the old release open.
+- **A net that goes away** leaves what has arrived, and the next visit fetches the rest. A full phone keeps nothing. Without a worker, as in some private windows, the game loads as any page does.
+
+If a published worker is ever broken:
+
+1. Set `RETIRED` in `worker.ts` to `true` and publish. Every phone looks for a new worker when the game starts. This one deletes the caches and takes itself away, and the start after that comes from the net.
+2. Somebody who cannot wait can open the game's address with `?fresh` at the end. "Try again" on the page that says "Could not load" does the same.
+
+Neither touches the save, which is not in the cache.
+
+### On the phone
+
+| What happens | What the game does |
+|---|---|
+| A call, a locked screen, another app | Pauses, saves, stops drawing and stops the sound |
+| Back again, also hours later | Stays paused. After a minute away the sound is made anew at the first touch, because an iPhone's old one may stay silent |
+| Headphones plugged in or pulled out | Pauses, saves and is silent until the next touch |
+| The switch on the side of an iPhone | Silences the game, as it does any other |
+| Paused, or a menu open | Draws 30 times a second |
+| Too slow for 45 frames a second | Draws the picture coarser, at 80% and then 65%. The panels stay sharp. If that is no help it goes back, and it never changes more than a few times (`src/render/pace.ts`) |
+
+### Speed
+
+`npx playwright test -c tools/measure.config.ts` builds the game and plays six recorded scenes with the processor slowed four and six times. It prints the work in each frame (the middle one and the 95th of a hundred), the orders to the graphics chip, and the memory for textures and for JavaScript, also after ten minutes. `SCENES='raid|map'` picks some, `MINUTES=1` is quicker, and `PORT` moves the server.
+
+It measures the processor only. A browser without a screen draws in software, so what the graphics chip needs has to be seen on a phone. The times also swing by half on a busy machine. Compare two versions one after the other, and trust the draws and the memory first.
+
+| | Budget | Title | Rock | Raid of 6 | Map | Late belt | Trade |
+|---|---|---|---|---|---|---|---|
+| 95th frame at 4x, ms | 16 | 7 | 4 | 17 | 15 | 9 | 11 |
+| 95th frame at 6x, ms | 33 | 7 | 5 | 17 | 19 | 10 | 17 |
+| Draws, 95th frame | 30 | 14 | 4 | 16 | 25 | 8 | 8 |
+| Textures, MB | 50 | 36 | 34 | 36 | 43 | 44 | 34 |
+| JavaScript, MB | 12 | 7 | 7 | 8 | 9 | 8 | 8 |
+
+Ten minutes of play add about 1 MB of JavaScript. Pixi takes a texture off the graphics chip when nothing has shown it for a minute, so the rock's are still there just after the map opens. The largest are the hauler (9.5 MB), a sky (5.3), the rock (4.1) and the raiders (3.9). Smoothing the edges of lines costs roughly another 30 MB on top, by reckoning and not by measuring. Without it the beacons and the dotted ways have visible steps.
 
 ### Publishing
 
