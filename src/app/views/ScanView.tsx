@@ -3,13 +3,14 @@ import { useState, type ReactElement } from 'react';
 import { firesOn } from '@game/barrage';
 import { beltRock, homes, isWreck, lateFee, minesBetween, moveTrip, scoutTrip, settleTrip, type BeltCommand, type Trip } from '@game/belt';
 import { supply } from '@game/colony';
-import { canVisit, MOST_TRUST, raidsBy, truceLeft } from '@game/relations';
+import { canVisit, isSpared, MOST_TRUST, raidsBy, truceLeft } from '@game/relations';
 import { DAY, ORE, ORES } from '@game/content';
 import { breaksTruce, fleetDays, hasDock, isHome, sailors, stuck, type FleetCommand } from '@game/fleet';
 import { FREIGHTER, flightOf, freightTrip, resale, waitsFor, type Cargo, type Route } from '@game/freight';
 import { enginesOn, flightPlan } from '@game/move';
 import { runLacks } from '@game/ram';
 import { colonyAt, contractOf, underAttack, type GameState, type Owner, type Rival } from '@game/state';
+import { shootsShips } from '@game/turrets';
 import type { BeltMap } from '@render/Map';
 import { seamArt, urlOf } from '@render/pictures';
 import type { CueName } from '../audio/cues';
@@ -38,6 +39,7 @@ function waits(state: GameState, to: number, owner: Owner, known: boolean): stri
   const { contempt } = state.fleet, colony = colonyAt(state, to), turrets = colony === undefined ? 'no turrets' : guns(colony);
   if (contempt === null || contempt.lair !== to || contempt.hp <= 0) return known ? `${LIVES[owner]} It has ${turrets}.` : LIVES[owner];
   if (!isHome(state, to)) return known ? `The gunship is out. It left ${turrets}.` : 'The gunship is out hunting.';
+  if (known && colony?.buildings.some(shootsShips) === true && isSpared(state, owner)) return 'The gunship is here. Their turrets hold fire.';
   return known ? `The gunship is here, behind ${turrets}.` : 'The gunship sleeps here.';
 }
 

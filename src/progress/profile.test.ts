@@ -3,6 +3,7 @@ import { CRATERS, goodCorners } from '@game/board';
 import { addCrater, fits } from '@game/colony';
 import { DAY } from '@game/content';
 import * as contracts from '@game/contracts';
+import { newShip } from '@game/hulls';
 import { newGame } from '@game/newGame';
 import { newBuilding, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
@@ -278,4 +279,10 @@ it('starts contract 4 with little trust from Vex, however well the last one went
   expect(deal(profile).relations.trust).toEqual({ kryll: 2, hollum: 5, grund: 3 });
   expect(deal({ ...profile, captain: 'smuggler', trust: null, blueprints: [], friend: null }).relations.trust).toEqual({ kryll: 0, hollum: 2, grund: 2 });
   expect(deal({ ...profile, contract: '3b', path: ['1', '2'] }).relations.trust.kryll).toBe(5);
+});
+it('measures a ship from before there was a war against a whole one', () => {
+  const state = newGame('2', 5), raider = newShip(state, 'kryll', 'raider', { x: 0, y: 0, heading: 0 }), old: Record<string, unknown> = { ...raider, hp: 4 };
+  delete old['most'];
+  const read = readRun(JSON.parse(JSON.stringify({ ...state, rocks: [{ ...state.rocks[0], ships: [old] }] })));
+  expect(read?.rocks[0].ships[0]).toMatchObject({ hp: 4, most: 10 });
 });

@@ -245,6 +245,14 @@ describe('two rocks of ours', () => {
     until(state, () => craftAt(state, 0).length === 1, 90 * DAY);
     expect(craftAt(state, 0)).toHaveLength(1);
   });
+  it('do not leave in the middle of a raid that they have fought in, or their racks would be full again', () => {
+    const state = dry(), [craft] = craftAt(state, 0);
+    if (craft === undefined) throw new Error('No ship');
+    craft.flown = true;
+    expect(stuck(state, 0, theirs(state).rock)).toBe('No ship is ready to go');
+    step(state);
+    expect(stuck(state, 0, theirs(state).rock)).toBeNull();
+  });
   it('do not have Late Fee in the fleet while it is out scouting', () => {
     const state = dry(), dark = state.belt.map.find(({ seen }) => !seen)?.id ?? 0;
     apply(state, { type: 'scout', rock: 0, to: dark });
@@ -294,6 +302,19 @@ describe('a battle', () => {
     apply(state, { type: 'fireRacks', rock: 0 });
     expect(anvil.rockets).toHaveLength(RACK.missiles);
     expect(until(state, () => anvil.rockets.length === 0).filter(({ type }) => type === 'rocketHit')).toHaveLength(RACK.missiles);
+  });
+  it('looses them all at the ship that was marked, or else at the gunship, however many others are nearer', () => {
+    for (const marked of [true, false]) {
+      const state = dry(), [anvil] = state.rocks, raiders = [30, 60, 90, 120].map((x) => newWarship(state, 'kryll', 'raider', { x, y: -150, heading: 2 })), far = raiders[3];
+      anvil.ships.push(newWarship(state, 'us', 'fighter', HERE, { parts: ['rack'] }), ...raiders);
+      bringContempt(state, anvil);
+      const gunship = anvil.ships.find(({ hull }) => hull === 'contempt');
+      if (gunship === undefined || far === undefined) throw new Error('Nobody came');
+      gunship.y = -300;
+      if (marked) anvil.focus = far.id;
+      apply(state, { type: 'fireRacks', rock: 0 });
+      expect(anvil.rockets.map(({ foe }) => foe)).toEqual(new Array(RACK.missiles).fill(marked ? far.id : gunship.id));
+    }
   });
   it('looses them twice, from ships that break sooner, for whoever flies a glass cannon', () => {
     const state = newGame('5a', 4, { ...PLAIN, blueprints: ['glass'] }), [anvil] = state.rocks, ship = newWarship(state, 'us', 'fighter', HERE, { parts: ['rack'] });
@@ -433,6 +454,14 @@ describe('a barrage', () => {
     step(state);
     return state;
   };
+  it('does not fire what stood in a silo that was taken down while the game stood still', () => {
+    const state = armed(), annex = theirs(state), [anvil] = state.rocks;
+    put(state, anvil, 'silo', 3);
+    state.barrage.stock.blast = 2 * state.rules.siloHolds;
+    apply(state, { type: 'scrap', rock: 0, cell: 3 });
+    apply(state, { type: 'barrage', rock: annex.rock, from: ground(0), to: ground(4), use: ['blast'] });
+    expect(state.barrage.salvos.at(-1)?.size).toBe(state.rules.siloHolds);
+  });
   it('leaves the ground of the Annex whole, so that it can always be six buildings again, silos first', () => {
     const state = armed(), annex = theirs(state), { plan } = state.barrage, silo = plan.find(({ kind }) => kind === 'silo')?.cell ?? 0, craters = annex.site.craters.length;
     annex.buildings = [];

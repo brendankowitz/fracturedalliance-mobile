@@ -15,8 +15,8 @@ function listRelease(): Plugin {
       const page = join(dir, 'index.html'), list = (): Record<string, string> => Object.fromEntries(readdirSync(dir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
         .map((entry) => join(entry.parentPath, entry.name)).filter((path) => path !== worker).sort()
         .map((path) => [relative(dir, path).split(sep).join('/'), `sha256-${hash(readFileSync(path)).toString('base64')}`]));
-      // The page says which release it is, so that it knows a new one from its own.
-      const version = hash(JSON.stringify(list())).toString('hex').slice(0, 12);
+      // The page says which release it is, so that it knows a new one from its own. A worker that was mended is a new one too.
+      const version = hash(JSON.stringify(list()) + readFileSync(worker, 'utf8')).toString('hex').slice(0, 12);
       writeFileSync(page, readFileSync(page, 'utf8').replace('<head>', `<head>\n    <meta name="release" content="${version}" />`));
       const release = { version, files: list() };
       writeFileSync(worker, readFileSync(worker, 'utf8').replace('__RELEASE__', () => JSON.stringify(release)));

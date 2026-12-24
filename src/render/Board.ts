@@ -96,6 +96,8 @@ export class Board implements Scene<Look> {
   #fresh = true;
   #shake = 0;
   #middle = 0;
+  /** What each picture was last asked to show. One that is still on its way may come after the player has picked something else. */
+  readonly #faces = new WeakMap<Sprite, string>();
   /** From 0 to 1 as the rock gets under way. */
   #away = 0;
   /** Dust that falls behind while we fly. */
@@ -151,12 +153,12 @@ export class Board implements Scene<Look> {
     this.#sky.x = (width - this.#sky.width) / 2;
   }
 
-  /** From pixels of the canvas to the picture of the rock. */
-  place({ x, y }: Point): Point { return { x: (x - this.#world.x) / this.#world.scale.x, y: (y - this.#middle) / this.#world.scale.y }; }
+  /** From pixels of the canvas to the picture of the rock, wherever that is just now: it rises for a flight, and shakes. */
+  place({ x, y }: Point): Point { return { x: (x - this.#world.x) / this.#world.scale.x, y: (y - this.#world.y) / this.#world.scale.y }; }
 
   tap(x: number, y: number, colony: Colony): Tapped {
     const p = this.place({ x, y });
-    const ship = targetsOver(colony).map((s) => ({ s, at: inPicture(s, s.high) }))
+    const ship = targetsOver(colony, 'us').map((s) => ({ s, at: inPicture(s, s.high) }))
       .find(({ at }) => (at.x - p.x) ** 2 + (at.y - p.y) ** 2 < 32 ** 2);
     if (ship !== undefined) return { type: 'ship', ship: ship.s.id };
     // A little below the finger's point, because buildings stand up from their cell.
@@ -375,8 +377,9 @@ export class Board implements Scene<Look> {
   }
 
   #face(sprite: Sprite, name: string): Sprite {
+    this.#faces.set(sprite, name);
     if (!isLate(name)) { sprite.texture = this.#art.still(name); return place(sprite, name); }
-    this.#art.later(name).then((texture) => { if (!sprite.destroyed) { sprite.texture = texture; place(sprite, name); } }, () => undefined);
+    this.#art.later(name).then((texture) => { if (!sprite.destroyed && this.#faces.get(sprite) === name) { sprite.texture = texture; place(sprite, name); } }, () => undefined);
     return place(sprite, name);
   }
 
@@ -416,7 +419,7 @@ export class Board implements Scene<Look> {
       seam.width = size.width * (worked ? 0.55 : 1.02);
       seam.height = size.height * (worked ? 0.55 : 1.02);
     }
-    const busy = targetsOver(colony).length > 0;
+    const busy = targetsOver(colony).length > 0 || colony.ships.some(({ mode }) => mode === 'dying');
     this.#bells.view.visible = colony.rock === 0;
     for (const p of this.#bells.burn(firesOf(colony, state.burn.flight === null ? 0 : 1), dt)) if (Math.random() < dt * 3) this.#effects.puff(p.x, p.y - 10, 34, 1.6);
     for (const b of colony.buildings) {
@@ -506,7 +509,7 @@ export class Board implements Scene<Look> {
   /** A ring round whatever the player has marked, in the air or on the ground. */
   #target(colony: Colony): void {
     if (colony.focus === null) return;
-    const ship = targetsOver(colony).find(({ id }) => id === colony.focus), building = colony.buildings.find(({ id }) => id === colony.focus);
+    const ship = targetsOver(colony, 'us').find(({ id }) => id === colony.focus), building = colony.buildings.find(({ id }) => id === colony.focus);
     const at = ship !== undefined ? inPicture(ship, ship.high) : building !== undefined ? this.#top(building.cell) : null;
     if (at === null) return;
     const turn = motion.calm ? 0 : this.#time * 1.5, size = colony.ships.find(({ id }) => id === colony.focus)?.hull === 'contempt' ? 74 : 36;

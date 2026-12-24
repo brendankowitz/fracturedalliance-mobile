@@ -1,4 +1,5 @@
 /** The only two ways the game moves on: a player's command, and the passing of one tick. */
+import { loseStock } from './barrage';
 import { burn } from './burn';
 import { share } from './colony';
 import { goalOf } from './goal';
@@ -23,6 +24,8 @@ export function apply(state: GameState, command: Command): GameEvent[] {
   promisedFirst(state, command, events);
   SYSTEMS.some((system) => system.apply(state, command, events));
   countFull(state, events);
+  // Also while the game stands still, so that nobody fires them, or counts on them.
+  if (events.some(({ type }) => type === 'scrapped')) loseStock(state);
   for (const colony of state.rocks) share(state, colony);
   judge(state, events);
   return events;

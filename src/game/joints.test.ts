@@ -6,7 +6,7 @@ import { CONTRACTS, type ContractId } from './contracts';
 import { newShip } from './hulls';
 import { inSight, sendOff, whereIs } from './journeys';
 import { newGame } from './newGame';
-import { launch, nextRaid, planRaid, strike } from './raid';
+import { launch, nextRaid, planRaid, strike, targetsOver } from './raid';
 import { atPeace, changeTrust, provoke } from './relations';
 import { newRival } from './rival';
 import { PLAIN } from './rules';
@@ -240,6 +240,16 @@ describe('over a rock', () => {
     }
     expect(most).toBe(1);
     expect(at).toContain(whole);
+  });
+  it('turrets waste nothing on a wreck, though it is marked', () => {
+    const state = newGame('2', 8), [anvil] = state.rocks;
+    anvil.people = 9;
+    for (const cell of [6, 7]) put(state, anvil, 'turret', cell);
+    for (const cell of [24, 25, 26]) put(state, anvil, 'solar', cell);
+    anvil.ships.push({ ...newShip(state, 'kryll', 'contempt', { x: 0, y: -150, heading: 0 }), mode: 'dying', hp: 1 }, newShip(state, 'kryll', 'raider', { x: 60, y: -150, heading: 0 }));
+    const [wreck, raider] = anvil.ships.map(({ id }) => id);
+    anvil.focus = wreck ?? null;
+    expect(targetsOver(anvil).map(({ id }) => id)).toEqual([raider]);
   });
   it('a strike stops at a shield, unless it goes through', () => {
     const state = newGame('2', 8), [anvil] = state.rocks, from = { x: 0, y: 0 };

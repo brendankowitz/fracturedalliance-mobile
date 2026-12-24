@@ -35,7 +35,7 @@ export function BattlePanel({ session, colony }: { readonly session: Session; re
       </nav>
       <div className="led sides">
         <Side name="Our fleet" ships={ours} most={whole(ours)} blocks={6} tint="green" />
-        {boss === undefined ? <Side name={NAMES[enemies[0]?.side ?? ''] ?? 'Clear'} ships={enemies} most={whole(enemies)} blocks={6} tint="red" /> : <Side name={CONTEMPT} ships={[boss]} most={boss.most} blocks={9} tint="red thirds" />}
+        {boss === undefined ? <Side key="ships" name={NAMES[enemies[0]?.side ?? ''] ?? 'Clear'} ships={enemies} most={whole(enemies)} blocks={6} tint="red" /> : <Side key="boss" name={CONTEMPT} ships={[boss]} most={boss.most} blocks={9} tint="red thirds" />}
       </div>
       <div className="actions">
         <button type="button" className={`go ${boss !== undefined && boss.vent > 0 && racks > 0 ? 'call-me' : ''}`} data-testid="racks" disabled={racks === 0 || enemies.length === 0} onClick={() => { session.send({ type: 'fireRacks', rock }); }}>
