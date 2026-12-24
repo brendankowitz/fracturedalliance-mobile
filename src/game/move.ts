@@ -3,7 +3,7 @@ import { distance, type Point } from './board';
 import { beltRock, drifted, inside, type BeltRock } from './belt';
 import { count, number, orNull, shape } from './check';
 import { DAY } from './content';
-import { mustStay } from './court';
+import { leaveCourt, mustStay, tooLate } from './court';
 import { goHome } from './contempt';
 import type { Journey } from './journeys';
 import type { Raider } from './raid';
@@ -122,7 +122,8 @@ export function flightPlan(state: GameState, to: Point, beside: number | null): 
     attack: attacks.find(({ finds }) => finds) ?? attacks[0] ?? null,
     trouble: mustStay(state) ?? (engines === 0 ? 'Needs a working engine' : state.burn.flight !== null ? 'We are under way' : skyOver(state.rocks[0]) !== null ? skyOver(state.rocks[0])
       : clock.docked ? `The hauler is tied up here for ${say(days(state.rules.haulerStays * DAY - clock.ticks))} more`
-      : course === null ? 'No room for us there' : distance(here, at) < 2 ? 'We are there already' : lasts === 0 ? `Needs ${a} ember for the first day` : null),
+      : course === null ? 'No room for us there' : tooLate(state, beside, ticks) !== null ? tooLate(state, beside, ticks)
+      : distance(here, at) < 2 ? 'We are there already' : lasts === 0 ? `Needs ${a} ember for the first day` : null),
   };
 }
 
@@ -137,7 +138,7 @@ export function missesUs(state: GameState, journey: number): boolean {
 /** The first attack that would find us and that we could still fly away from, and the ticks until it is here. */
 export function canDodge(state: GameState): { readonly what: Attack; readonly ticks: number } | null {
   const a = burnsADay(state), pace = paceOf(state), away = Math.floor((MISSES + NEAR) / pace) + 1;
-  if (pace === 0 || mustStay(state) !== null || state.burn.flight !== null || hauler(state).docked || state.rocks[0].stores.ember < a * days(away)) return null;
+  if (pace === 0 || mustStay(state) !== null || tooLate(state, null, away) !== null || state.burn.flight !== null || hauler(state).docked || state.rocks[0].stores.ember < a * days(away)) return null;
   const raid = raidsOnUs(state).find((other) => away <= looksIn(state, other) && !missesUs(state, other.id));
   return raid === undefined ? null : { what: whatIs(raid), ticks: raid.due - state.tick };
 }
@@ -163,6 +164,7 @@ export function applyMove(state: GameState, command: MoveCommand, events: GameEv
   if (trouble !== null) return;
   state.rocks[0].stores.ember -= burnsADay(state);
   state.burn.flight = { ...at, beside: command.beside, since: state.tick, pace, stalled: null };
+  leaveCourt(state, command.beside);
   events.push({ type: 'underWay' });
 }
 

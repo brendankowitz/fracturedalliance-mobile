@@ -15,7 +15,7 @@ import { inPicture, strike } from './raid';
 import { changeTrust, isBlamed, MOST_TRUST, provoke, RIVALS, silence, whatIf } from './relations';
 import { createRng } from './rng';
 import { onOurSide, OUR_SIDE } from './sides';
-import { guardsRecord, RECORD } from './court';
+import { guardsRecord, leaveCourt, RECORD, tooLate } from './court';
 import { colonyAt, type Building, type Colony, type GameState, type Rival, type Side } from './state';
 import type { GameEvent } from './systems';
 import { hauler } from './trade';
@@ -172,7 +172,7 @@ export function runLacks(state: GameState, target: number): string | null {
   // What flies over either rock would hang in the air for the whole run, and come down on whatever is left.
   return enginesOf(anvil).length === 0 ? 'Needs a working engine' : state.burn.flight !== null ? 'We are under way' : skyOver(anvil) !== null ? skyOver(anvil)
     : there.ships.some(ours) ? 'Not while our own ships are over them' : there.missiles.some(ours) ? 'Not while our own missiles come down there'
-    : left.docked ? 'Not while the hauler is tied up here' : daysTo(state, 0, target, 1) > RUN_UP ? 'Too far away to ram: move the rock beside them first'
+    : left.docked ? 'Not while the hauler is tied up here' : tooLate(state, target, 0) !== null ? tooLate(state, target, 0) : daysTo(state, 0, target, 1) > RUN_UP ? 'Too far away to ram: move the rock beside them first'
     : state.rocks[0].stores.ember < need ? `Needs ${need} ember` : null;
 }
 /** What is likely to be left of us, from no overburn at all to all of it, and whether their command centre can go. Whatever they hit on the way comes off that. */
@@ -229,7 +229,7 @@ export function applyRun(state: GameState, run: Run, command: RamCommand, events
 
 function endRun(state: GameState, run: Run, events: GameEvent[]): void {
   const who = colonyAt(state, run.target)?.owner;
-  if (run.kept !== null) lieBeside(state, run.target);
+  if (run.kept !== null) { lieBeside(state, run.target); leaveCourt(state, run.target); }
   // Said once we are home again, where it can be read.
   if (run.kept?.breaks === true && who !== undefined && who !== 'us') silence(state, who, events);
   state.burn.run = null;

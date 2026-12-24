@@ -14,7 +14,7 @@ import { launch, planRaid } from './raid';
 import { beginRun } from './ram';
 import { isBroken, RIVALS } from './relations';
 import { stands } from './sides';
-import { contractOf, isEnemy, underAttack, type Colony, type GameState, type Rival, type Side } from './state';
+import { contractOf, isEnemy, lastDay, underAttack, type Colony, type GameState, type Rival, type Side } from './state';
 import type { GameEvent, System } from './systems';
 
 const TRUTHS: readonly TruthId[] = ['engineer', 'clerk', 'seller', 'vote', 'prospectus', 'family'], ENDINGS: readonly EndingId[] = ['ram', 'tell', 'sell'];
@@ -24,7 +24,7 @@ export interface CourtState {
   phase: Phase;
   /** The tick it began. */
   since: number;
-  /** Whether we have lain beside the courthouse. The guard waits for a raid to be gone, and nobody can be late meanwhile. */
+  /** Whether we lie beside the courthouse, or drift where its slow orbit has left us. The guard waits for a raid to be gone, and nobody can be late meanwhile. Whoever flies away is on the way again. */
   reached: boolean;
   /** Who really kept the engines burning, and whether we have said so. */
   truth: TruthId;
@@ -183,6 +183,11 @@ export function mustStay({ court: { phase } }: GameState): string | null {
     case 'tell': return 'The mast would fall over';
   }
 }
+/** Why the rock may not leave the courthouse for another place, `ticks` away. Null when it may. Nobody loses by one tap: by then the last day would be over. */
+export const tooLate = (state: GameState, to: number | null, ticks: number): string | null =>
+  (state.court.phase === 'way' && state.court.reached && to !== courtRock(state)?.id && state.tick + ticks >= lastDay(state) * DAY ? 'Too late to leave the courthouse' : null);
+/** We leave by our own burn, to some other place. */
+export function leaveCourt(state: GameState, to: number | null): void { if (to !== courtRock(state)?.id) state.court.reached = false; }
 /** How far the ending has come, from 0 to 1. */
 export function endingDone(state: GameState): number {
   const { court: { phase, since, buyer }, belt: { map } } = state, tribunal = courtRock(state);

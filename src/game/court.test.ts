@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ready } from '../../tests/balance/courthouse';
 import { courtRock, endingDone, whoComes, type Phase } from './court';
-import { distance } from './board';
+import { distance, type Point } from './board';
 import { DAY } from './content';
-import { deadlineOf, isEnemy, type GameState } from './state';
+import { dayOf, deadlineOf, isEnemy, type GameState } from './state';
 import { goalOf, outOfReach } from './goal';
-import { flightPlan, lieBeside } from './move';
+import { canDodge, flightPlan, lieBeside } from './move';
 import { newGame } from './newGame';
 import { launch } from './raid';
 import { apply, step } from './step';
@@ -62,6 +62,34 @@ describe('arriving on the very last day, with a raid overhead', () => {
     lieBeside(state, state.belt.map.find(({ id }) => id !== 0 && id !== courtRock(state)?.id)?.id ?? -1);
     until(state, () => false, 1);
     expect(state.result).toBeNull();
+  });
+  /** Beside the courthouse on this day, once the raid is gone and the slow orbits have carried us off. */
+  function adrift(day: number): { state: GameState; other: number; tribunal: number } {
+    const state = justInTime(), court = courtRock(state), tribunal = court?.id ?? -1, away = (rock: Point): number => (court === undefined ? 0 : distance(rock, court));
+    state.tick = day * DAY;
+    step(state);
+    safe(state)();
+    const [far, other] = state.belt.map.filter(({ id }) => id !== 0 && id !== tribunal).sort((a, b) => away(b) - away(a));
+    lieBeside(state, far?.id ?? -1);
+    step(state);
+    expect([state.court.phase, deadlineOf(state)]).toEqual(['way', Infinity]);
+    return { state, other: other?.id ?? -1, tribunal };
+  }
+  it('lets the days count again for whoever flies away, but not on the way back to it', () => {
+    const { state, other, tribunal } = adrift(100), back = JSON.parse(JSON.stringify(state)) as GameState;
+    apply(state, { type: 'fly', x: 0, y: 0, beside: other });
+    expect([state.burn.flight?.beside, deadlineOf(state)]).toEqual([other, 120]);
+    until(state, () => false, 40);
+    expect([state.result, dayOf(state)]).toEqual(['lost', 121]);
+    apply(back, { type: 'fly', x: 0, y: 0, beside: tribunal });
+    expect([back.burn.flight?.beside, deadlineOf(back)]).toEqual([tribunal, Infinity]);
+  });
+  it('does not let anybody lose with one tap, and says why', () => {
+    const { state, other, tribunal } = adrift(140), trouble = (rock: number): string | null => flightPlan(state, { x: 0, y: 0 }, rock).trouble;
+    expect([trouble(other), trouble(tribunal), canDodge(state)]).toEqual(['Too late to leave the courthouse', null, null]);
+    apply(state, { type: 'fly', x: 0, y: 0, beside: other });
+    until(state, () => false, 1);
+    expect([state.burn.flight, state.result]).toEqual([null, null]);
   });
   it('does not help whoever is still on the way', () => {
     const state = newGame('7', 3);
