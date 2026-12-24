@@ -35,15 +35,19 @@ const HEADINGS = 24, COLUMNS = 6, ROWS = 4;
 export const GUN_HEADINGS = 72;
 const GUN_COLUMNS = 9, GUN_ROWS = 8;
 /** The first five come with the game, and the others when something first asks for them. */
-const AT_ONCE = ['turret', 'raider', 'hauler', 'scout', 'gunship'] as const;
-export type Turning = (typeof AT_ONCE)[number] | 'popgun' | 'catcher' | 'odo' | 'grund' | 'helion' | 'fighter' | 'bastion' | 'freighter' | 'contempt' | 'blast' | 'scatter' | 'burner' | 'breaker' | 'decoy';
+const AT_ONCE = ['turret', 'raider', 'docking', 'scout', 'gunship'] as const;
+export type Turning = (typeof AT_ONCE)[number] | 'hauler' | 'popgun' | 'catcher' | 'odo' | 'grund' | 'helion' | 'fighter' | 'bastion' | 'freighter' | 'contempt' | 'blast' | 'scatter' | 'burner' | 'breaker' | 'decoy';
 const GUN: Placed = { width: 88, height: 88, x: 44, y: 58 };
+/** The hauler over our own rock is always on show and turns slowly. It has close steps, but only for the headings it comes and goes on, from bow up to bow down. */
+export const DOCKING = { first: (-37.5 / 360) * TAU, step: (2.5 / 360) * TAU, count: 28 } as const;
+const DOCKING_COLUMNS = 7, DOCKING_ROWS = 4;
+const HAULER: Placed = { width: 172, height: 172, x: 86, y: 90 };
 const MISSILE: Placed = { width: 80, height: 80, x: 40, y: 40 };
 /** Frame size on the board, and the point the model turns about. */
 export const TURNING: Readonly<Record<Turning, Placed>> = {
   turret: GUN, popgun: GUN, catcher: GUN,
   raider: { width: 92, height: 92, x: 46, y: 50 },
-  hauler: { width: 172, height: 172, x: 86, y: 90 },
+  hauler: HAULER, docking: HAULER,
   scout: { width: 64, height: 64, x: 32, y: 36 },
   gunship: { width: 150, height: 150, x: 75, y: 79 },
   odo: { width: 104, height: 104, x: 52, y: 56 },
@@ -61,7 +65,7 @@ export const frameFor = (heading: number, headings = HEADINGS): number => ((Math
 export const seenAt = (heading: number): number => Math.atan2(Math.sin(heading) * FLAT, Math.cos(heading));
 
 /** The frames of a turning sheet. */
-const headingsOf = (name: Turning, sheet: Texture): Texture[] => (TURNING[name] === GUN ? slice(sheet, GUN_COLUMNS, GUN_ROWS) : slice(sheet, COLUMNS, ROWS));
+const headingsOf = (name: Turning, sheet: Texture): Texture[] => (TURNING[name] === GUN ? slice(sheet, GUN_COLUMNS, GUN_ROWS) : name === 'docking' ? slice(sheet, DOCKING_COLUMNS, DOCKING_ROWS) : slice(sheet, COLUMNS, ROWS));
 export function slice(sheet: Texture, columns: number, rows: number): Texture[] {
   const w = sheet.width / columns, h = sheet.height / rows;
   return Array.from({ length: columns * rows }, (_, n) =>

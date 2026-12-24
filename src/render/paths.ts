@@ -21,15 +21,23 @@ export const DOCK: Point = { x: 8, y: -196 };
 export const ARRIVE = DAY * 0.9, DEPART = DAY * 0.8;
 const easeOut = (p: number): number => 1 - (1 - p) ** 2.2;
 
-export function haulerPose(state: GameState, part: number): Pose | null {
-  const clock = hauler(state);
-  if (clock.docked) {
-    const t = (state.tick + part) / 30;
-    return { x: DOCK.x, y: DOCK.y + Math.sin(t * 1.1) * 2.5, heading: 0, thrust: 0 };
+/** It rides a little up and down at the dock, starting from rest. */
+const ride = (ticks: number): number => Math.sin((ticks / 30) * 1.1) * 2.5;
+/** Ticks for the light over the dock to come on and go out. */
+const LIGHT = 24;
+/** Where the hauler is. `moored` is 1 at the dock and 0 on its way, with a moment in between. The way in only ever flattens out, and the way out only ever climbs. */
+export function haulerPose(state: GameState, part: number): (Pose & { readonly moored: number }) | null {
+  const clock = hauler(state), t = clock.ticks + part;
+  if (clock.docked) return { x: DOCK.x, y: DOCK.y + ride(t), heading: 0, thrust: 0, moored: Math.min(1, t / LIGHT) };
+  if (clock.ticks <= ARRIVE) {
+    const p = Math.max(0, 1 - (clock.ticks - part) / ARRIVE);
+    // The engines die down as it slows.
+    return { ...along({ x: -340, y: -290 }, { x: -235, y: -244 }, { x: -130, y: DOCK.y }, DOCK, easeOut(p)), thrust: (1 - p) ** 0.8, moored: 0 };
   }
-  if (clock.ticks <= ARRIVE) return along({ x: -330, y: -330 }, { x: -230, y: -330 }, { x: -130, y: DOCK.y }, DOCK, easeOut(1 - (clock.ticks - part) / ARRIVE));
-  const p = (clock.sinceLeft + part) / DEPART;
-  return p < 1 ? along(DOCK, { x: 110, y: DOCK.y }, { x: 230, y: -260 }, { x: 330, y: -400 }, p ** 1.8) : null;
+  const left = clock.sinceLeft + part, p = left / DEPART;
+  if (p >= 1) return null;
+  const pose = along(DOCK, { x: 120, y: DOCK.y }, { x: 240, y: -232 }, { x: 350, y: -296 }, p ** 1.8), last = Math.max(0, 1 - left / LIGHT);
+  return { ...pose, y: pose.y + ride(state.rules.haulerStays * DAY + left) * last, thrust: Math.min(1, left / LIGHT), moored: last };
 }
 
 /** Where Odo waits, when he deals with this captain or in this belt. He comes on the first day, and stays. */

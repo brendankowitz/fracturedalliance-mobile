@@ -25,21 +25,21 @@ it('asks for a hull as soon as it is on order, and for the gunship long before i
 it('asks for every warhead where there are silos, and for little where there is no war', () => {
   expect(asked(newGame('5b', 4))).toEqual(expect.arrayContaining(['blast', 'scatter', 'burner', 'breaker', 'decoy', 'fire']));
   expect(asked(newGame('5b', 4))).toEqual(expect.arrayContaining(['popgun', 'turret', 'catcher']));
-  expect(asked(newGame('2', 4)).sort()).toEqual(['blast', 'hauler', 'popgun', 'raider', 'scout']);
+  expect(asked(newGame('2', 4)).sort()).toEqual(['blast', 'docking', 'popgun', 'raider', 'scout']);
 });
 it('keeps the big ones off the graphics chip until they are due', () => {
   const state = newGame('5b', 4), hunted = newGame('5a', 4);
   expect(soon(state)).not.toContain('scatter');
-  expect(soon(state)).not.toContain('hauler');
+  expect(soon(state)).not.toContain('docking');
   state.barrage.stock.scatter = 1;
   expect(soon(state)).toContain('scatter');
   expect(soon(state)).toContain('blast');
   state.tick = (HAULER.first - 2) * DAY;
-  expect(soon(state)).toContain('hauler');
+  expect(soon(state)).toContain('docking');
   // Nobody looks at the hauler while our missiles come down somewhere else.
   const elsewhere = state.rocks.find(({ rock }) => rock !== 0);
   elsewhere?.missiles.push({ warhead: 'burner' } as Colony['missiles'][number]);
-  expect(soon(state)).not.toContain('hauler');
+  expect(soon(state)).not.toContain('docking');
   expect(soon(state)).toContain('burner');
   expect(soon(hunted)).not.toContain('contempt');
   if (hunted.fleet.contempt !== null) hunted.fleet.contempt.next = null;

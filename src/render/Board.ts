@@ -116,7 +116,7 @@ export class Board implements Scene<Look> {
     this.#missiles = new Missiles(art, this.#effects);
     this.#below = new Lights(art.glow);
     this.#above = new Lights(art.glow);
-    this.#hauler = new Turned(art, 'hauler');
+    this.#hauler = new Turned(art, 'docking');
     this.#visitor = new Turned(art, 'gunship');
     this.#ghost = new Sprite();
     this.#ghost.visible = false;
@@ -548,10 +548,10 @@ export class Board implements Scene<Look> {
     if (pose !== null) {
       this.#hauler.pose(pose.x, pose.y, pose.heading);
       this.#hauler.burn(this.#below, pose.thrust, motion.calm ? 0 : Math.random() * 0.25);
-      if (pose.thrust === 0) {
+      if (pose.moored > 0) {
         for (let n = 0; n < 9; n += 1) {
           const k = 1 - n / 9;
-          this.#beam.poly([DOCK.x - 26 * k, DOCK.y + 14, DOCK.x + 26 * k, DOCK.y + 14, 4 + 62 * k, -10, 4 - 62 * k, -10]).fill({ color: 0xffd68c, alpha: 0.02 });
+          this.#beam.poly([DOCK.x - 26 * k, DOCK.y + 14, DOCK.x + 26 * k, DOCK.y + 14, 4 + 62 * k, -10, 4 - 62 * k, -10]).fill({ color: 0xffd68c, alpha: 0.02 * pose.moored });
         }
       }
     }

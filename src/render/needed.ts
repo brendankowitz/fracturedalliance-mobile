@@ -14,7 +14,7 @@ function soonIn(state: GameState): Set<Turning> {
   const { fleet: { contempt }, barrage: { stock }, belt: { journeys }, rocks } = state, soon = new Set<Turning>(), { docked, ticks, sinceLeft } = hauler(state);
   // While our missiles are on their way everybody looks at the other rock, which has a sky and a ground of its own to hold.
   const looksAway = journeys.some((journey) => journey.kind === 'missiles' && journey.side === 'us' && state.tick - journey.left > LAUNCH.climb + LAUNCH.apart * journey.load.shots.length) || rocks.some(({ rock, missiles }) => rock !== 0 && missiles.length > 0);
-  if (!looksAway && (docked || ticks < ARRIVE + DAY || sinceLeft < DEPART)) soon.add('hauler');
+  if (!looksAway && (docked || ticks < ARRIVE + DAY || sinceLeft < DEPART)) soon.add('docking');
   // It is on its way or here, or we are going to where it sleeps.
   if (contempt !== null && contempt.hp > 0 && (contempt.next === null || journeys.some(({ kind, to }) => kind === 'fleet' && to === contempt.lair) || rocks.some(({ rock, ships }) => rock === contempt.lair && ships.length > 0))) soon.add('contempt');
   for (const warhead of WARHEADS) if (stock[warhead] > 0) soon.add(warhead);
@@ -27,7 +27,7 @@ function soonIn(state: GameState): Set<Turning> {
 export interface Needed { readonly frames: readonly Texture[]; readonly soon: boolean }
 /** The sheets that a game may need for a fight: one for every hull that is built or on order, for everybody who may come, and for whatever a silo can throw. Asking for one fetches it. */
 export function neededFor(state: GameState, art: Pick<Art, 'turning' | 'strip'>): Needed[] {
-  const { fleet, barrage, belt, rocks } = state, sheets = new Set<Turning>(['blast', 'raider', 'hauler', fleet.flagship.hull]);
+  const { fleet, barrage, belt, rocks } = state, sheets = new Set<Turning>(['blast', 'raider', 'docking', fleet.flagship.hull]);
   for (const { hull } of fleet.ships) sheets.add(hull);
   for (const { owner } of belt.map) if (owner === 'hollum') sheets.add('odo'); else if (owner === 'grund') sheets.add('grund');
   if (fleet.contempt !== null) sheets.add('contempt');
@@ -35,7 +35,7 @@ export function neededFor(state: GameState, art: Pick<Art, 'turning' | 'strip'>)
   for (const kind of [...rocks.flatMap(({ buildings }) => buildings.map((b) => b.kind)), ...contractOf(state).buildings.filter((able) => hasPlans(state, able))]) { const gun = gunOf(kind); if (gun !== undefined) sheets.add(gun.head); }
   const silos = barrage.annex !== null || rocks.some(({ buildings }) => buildings.some(({ kind }) => kind === 'silo'));
   if (silos) for (const warhead of WARHEADS) sheets.add(warhead);
-  const soon = soonIn(state), waits = (name: Turning): boolean => name === 'hauler' || name === 'contempt' || (name !== 'blast' && WARHEADS.some((warhead) => warhead === name));
+  const soon = soonIn(state), waits = (name: Turning): boolean => name === 'docking' || name === 'contempt' || (name !== 'blast' && WARHEADS.some((warhead) => warhead === name));
   // Ships fire blasts at each other too, in any battle.
   return [
     ...[...sheets].map((name) => ({ frames: art.turning(name), soon: !waits(name) || soon.has(name) })),

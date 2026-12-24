@@ -66,7 +66,7 @@ def icon(img, size=160):
 GUNS = ('turn-turret', 'turn-popgun', 'turn-catcher')
 
 
-def grid(name): return (9, 8) if name in GUNS else (6, 4)  # as turn.py lays them out
+def grid(name): return (9, 8) if name in GUNS else (7, 4) if name == 'turn-docking' else (6, 4)  # as turn.py lays them out
 
 
 def turning(sheet, cols=6, rows=4, density=2.2, margin=0):
