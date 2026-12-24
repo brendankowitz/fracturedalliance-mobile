@@ -22,13 +22,13 @@ import { quickCall } from './quick';
 
 export { NO_CHARTER, useless, type Call, type Charter, type Reply } from './call';
 
-export const SPEAKERS: Readonly<Record<Speaker, { readonly name: string; readonly from: string; readonly art: string | null }>> = {
-  marlow: { name: 'Marlow', from: 'Helion head office', art: null },
-  vex: { name: 'Magistrate Vex', from: 'The Kryll', art: 'kryll' },
-  odo: { name: 'Uncle Odo', from: 'The Hollum', art: 'motkaj' },
-  elder: { name: 'The Elder', from: 'The Grund', art: 'brakkat' },
-  crew: { name: 'Your crew', from: 'Anvil', art: null },
-  helion: { name: 'Helion', from: 'Head office', art: null },
+export const SPEAKERS: Readonly<Record<Speaker, { readonly name: string; readonly from: string }>> = {
+  marlow: { name: 'Marlow', from: 'Helion head office' },
+  vex: { name: 'Magistrate Vex', from: 'The Kryll' },
+  odo: { name: 'Uncle Odo', from: 'The Hollum' },
+  elder: { name: 'The Elder', from: 'The Grund' },
+  crew: { name: 'Your crew', from: 'Anvil' },
+  helion: { name: 'Helion', from: 'Head office' },
 };
 
 export const CONTRACT_CALLS: Readonly<Record<ContractId, ContractCalls>> = {

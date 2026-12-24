@@ -1,7 +1,8 @@
 """Usage: pack.py <bake dir> <art dir>   Turns rendered sprites into the small files the game loads."""
-import pathlib, shutil, sys
+import json, pathlib, shutil, sys
 import numpy as np
 from PIL import Image, ImageFilter
+from figures import FIGURES, frame
 
 EFFECTS = {'boom': 12, 'smoke': 1, 'flame': 8, 'trail': 8, 'fire': 8}  # and how many frames lie side by side
 # Px in the file for each board px. The larger ships are drawn smaller on the phone, and a sheet must stay under 400 kB.
@@ -29,14 +30,14 @@ def clean(img):
 
 src, dst = map(pathlib.Path, sys.argv[1:3])
 dst.mkdir(parents=True, exist_ok=True)
-def bloom(img):
+def bloom(img, k0=1):
     """Lets lamps and engines spill coloured light around them."""
     a = np.asarray(img).astype(float) / 255
     rgb, alpha = a[..., :3], a[..., 3:]
     lit = np.clip((rgb.max(-1, keepdims=True) - .93) / .06, 0, 1) * np.clip((rgb.min(-1, keepdims=True) - .55) / .1, 0, 1) * alpha
     tint = np.clip(rgb.max(-1, keepdims=True) - (rgb.max(-1, keepdims=True) - rgb) * 2.6, 0, 1) * lit
     layer = Image.fromarray((tint * 255).astype('uint8'), 'RGB')
-    halo = sum(np.asarray(layer.filter(ImageFilter.GaussianBlur(r))).astype(float) / 255 * k for r, k in ((5, .6), (14, .8), (30, .7)))
+    halo = sum(np.asarray(layer.filter(ImageFilter.GaussianBlur(r * k0))).astype(float) / 255 * k for r, k in ((5, .6), (14, .8), (30, .7)))
     halo = np.clip(halo, 0, 1)
     out = np.clip(1 - (1 - rgb * alpha) * (1 - halo), 0, 1)
     cover = np.clip(np.maximum(alpha, alpha + (1 - alpha) * halo.max(-1, keepdims=True)), 1e-4, 1)
@@ -99,11 +100,73 @@ def cut(path, cols=1, rows=1):
     return a[::h].any() or a[h - 1::h].any() or a[:, ::w].any() or a[:, w - 1::w].any()
 
 
-NOT_PICKED = ('turret_base', 'home', 'rival', 'pebble', 'kryll', 'motkaj', 'brakkat', 'bell', 'scaffold', 'command', 'captain', 'map', 'tribunal', 'crater')
-UNLIT = ('home', 'rival', 'kryll', 'motkaj', 'brakkat')  # packed before lamps had halos
+# Px in the file for each px of a figure's frame. A figure may weigh 60 kB.
+FIGURE_DENSITY = {'captain': 2.5, 'rival': 1.7}
+
+
+def figure(who):
+    """Everything that moves in one face, side by side in a picture, and where each piece of it goes: [x, y, wide, high, x in the picture, y in the picture]."""
+    w, h, *_, scale = frame(who)
+    layers, looks = FIGURES[who]
+    rival = scale == 2
+    density = FIGURE_DENSITY['rival' if rival else 'captain']
+    load = lambda name: Image.open(src / f'{who}@{name}.png').convert('RGBA')
+    glow = lambda img: img if rival else bloom(img, 1.5)
+
+    dark = {}
+
+    def posed(name):
+        """The layer with what was baked of a pose laid into it."""
+        layer, (l, r, lo, hi), _ = looks[name]
+        ox, oy, px = frame(who)[2:5]
+        img = (dark.get(layer) or load(layer)).copy()
+        box = [round(v * scale) for v in (ox + l * px, oy - hi * .9962 * px, ox + r * px, oy - lo * .9962 * px)]
+        box = [box[0] + 2, box[1] + 2, box[2] - 2, box[3] - 2]
+        # What is lit by a lamp goes on beyond the box, so its edge is let fade.
+        fade = Image.new('L', (box[2] - box[0], box[3] - box[1]))
+        fade.paste(255, (12, 12, fade.width - 12, fade.height - 12))
+        baked = Image.composite(load(name).crop(box), img.crop(box), fade.filter(ImageFilter.GaussianBlur(5)))
+        img.paste(baked, box[:2])
+        return img
+
+    def patch(on, off):
+        """What there is of one picture where it differs from another, with a soft edge."""
+        a, b = (np.asarray(i).astype(float) for i in (on, off))
+        a_, b_ = (np.dstack([i[..., :3] * i[..., 3:] / 255, i[..., 3]]) for i in (a, b))
+        differs = Image.fromarray(((np.abs(a_ - b_).max(-1) > 14) * 255).astype('uint8'))
+        soft = differs.filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.MaxFilter(11)).filter(ImageFilter.GaussianBlur(2.5))
+        a[..., 3] *= np.asarray(soft).astype(float) / 255
+        return Image.fromarray(a.round().astype('uint8'), 'RGBA')
+
+    # A lamp that can go out is a piece of its own, with its glow, over a layer that was baked without.
+    if 'dark' in looks:
+        dark[looks['dark'][0]] = posed('dark')
+    pieces = {n: glow(dark.get(n) or load(n)) for n in layers}
+    for n, (layer, *_) in looks.items():
+        pieces['lamp' if n == 'dark' else n] = patch(glow(load(layer) if n == 'dark' else posed(n)), pieces[layer])
+    cut_, size = {}, (round(w * density), round(h * density))
+    for n, img in pieces.items():
+        img = img.resize(size, Image.LANCZOS)
+        box = img.getchannel('A').point(lambda v: 255 if v > 5 else 0).getbbox()
+        cut_[n] = (box, img.crop(box))
+    # On shelves, the tallest first, with a gap so that no piece shows an edge of the next.
+    wide, x, y, shelf, places = round(size[0] * 1.3), 0, 0, 0, {}
+    for n, (box, img) in sorted(cut_.items(), key=lambda e: -e[1][1].height):
+        if x + img.width > wide:
+            x, y, shelf = 0, y + shelf + 2, 0
+        places[n], x, shelf = (x, y), x + img.width + 2, max(shelf, img.height)
+    sheet = Image.new('RGBA', (max(places[n][0] + i.width for n, (_, i) in cut_.items()), y + shelf))
+    for n, (_, img) in cut_.items():
+        sheet.paste(img, places[n])
+    sheet.save(dst / f'figure-{who}.webp', quality=72, alpha_quality=70, method=6)
+    return {'size': sheet.size, 'frame': size, 'parts': {n: (box[0], box[1], *img.size, *places[n]) for n, (box, img) in cut_.items()}}
+
+
+NOT_PICKED = ('turret_base', 'home', 'rival', 'pebble', 'bell', 'scaffold', 'command', 'captain', 'map', 'tribunal', 'crater')
+UNLIT = ('home', 'rival')  # packed before lamps had halos
 
 for f in sorted(src.iterdir()):
-    if f.suffix == '.png':
+    if f.suffix == '.png' and '@' not in f.stem:
         img, small = Image.open(f).convert('RGBA'), {'quality': 88, 'method': 6}
         if f.stem.startswith('turn-'):
             img = turning(img, density=DENSITY.get(f.stem, 2.2), margin=MARGIN.get(f.stem, 0))
@@ -126,8 +189,14 @@ for f in sorted(src.iterdir()):
         img.save(dst / (f.stem + '.webp'), **small)
     elif f.suffix == '.jpg':
         shutil.copy(f, dst)
+figures = {who: figure(who) for who in FIGURES if (src / f'{who}@head.png').exists()}
+if figures:
+    known = json.loads((dst / 'figures.json').read_text()) if (dst / 'figures.json').exists() else {}
+    (dst / 'figures.json').write_text('{\n' + ',\n'.join(f'  {json.dumps(who)}: {json.dumps(at)}' for who, at in sorted({**known, **figures}.items())) + '\n}\n')
 bad = []
 for f in sorted(src.glob('*.png')):
+    if '@' in f.stem:
+        continue
     sheets = [(f.stem, 6, 4)] if f.stem.startswith('turn-') else [(f.stem, EFFECTS.get(f.stem, 1), 1)] if f.stem in EFFECTS or f.stem.startswith('icon-') else [(f'icon-{f.stem}', 1, 1)]
     bad += [name for name, cols, rows in sheets if (dst / f'{name}.webp').exists() and cut(dst / f'{name}.webp', cols, rows)]
 print(len(list(dst.iterdir())), 'files,', sum(f.stat().st_size for f in dst.iterdir()) // 1024, 'kB')
