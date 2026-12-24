@@ -39,7 +39,8 @@ export class Stage {
   #room = { top: 0, bottom: 0 };
   readonly #pace = new Pace();
   #haste: Haste = 'full';
-  readonly #warmed = new Set<TextureSource>();
+  /** The sheets that were asked about, and whether the graphics chip is to have them. */
+  readonly #warmed = new Map<TextureSource, boolean>();
 
   private constructor(app: Application, art: Art) {
     this.#app = app;
@@ -83,14 +84,16 @@ export class Stage {
     this.#app.canvas.addEventListener('webglcontextlost', () => { change(true); });
     this.#app.canvas.addEventListener('webglcontextrestored', () => { change(false); });
   }
-  /** Fetches whatever this game may need for a fight, long before there is one, and gives it to the graphics chip one sheet a frame, so that no battle starts with a hitch or without its ships. */
+  /** Fetches whatever this game may need for a fight, long before there is one, and gives what is soon to be seen to the graphics chip, one sheet a frame, so that no battle starts with a hitch or without its ships. */
   warm(state: GameState): void {
-    for (const frames of neededFor(state, this.#art)) {
+    for (const { frames, soon } of neededFor(state, this.#art)) {
       const source = frames[0]?.source;
-      if (source === undefined || this.#warmed.has(source)) continue;
-      this.#warmed.add(source);
+      if (source === undefined || this.#warmed.get(source) === soon) continue;
+      this.#warmed.set(source, soon);
       // It would otherwise be thrown out again after a quiet minute.
-      source.autoGarbageCollect = false;
+      source.autoGarbageCollect = !soon;
+      // If it is on the screen after all, the next frame brings it back.
+      if (!soon) { source.unload(); continue; }
       this.#app.renderer.texture.initSource(source);
       return;
     }

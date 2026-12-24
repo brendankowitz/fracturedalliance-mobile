@@ -18,7 +18,7 @@ export function along(a: Point, b: Point, c: Point, d: Point, p: number): Pose {
 }
 
 export const DOCK: Point = { x: 8, y: -196 };
-const ARRIVE = DAY * 0.9, DEPART = DAY * 0.8;
+export const ARRIVE = DAY * 0.9, DEPART = DAY * 0.8;
 const easeOut = (p: number): number => 1 - (1 - p) ** 2.2;
 
 export function haulerPose(state: GameState, part: number): Pose | null {
