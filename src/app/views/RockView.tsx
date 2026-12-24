@@ -2,7 +2,7 @@
 import { useEffect, useRef, type ReactElement } from 'react';
 import type { Point } from '@game/board';
 import { beltRock, homes } from '@game/belt';
-import { canBuild, costOf, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, oreUnder, supply } from '@game/colony';
+import { canBuild, costToBuild, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, oreUnder, refundOf, supply } from '@game/colony';
 import { BUILDINGS, ORE, type Kind } from '@game/content';
 import { at, contractOf, finished, underAttack, type Building, type Colony, type GameState } from '@game/state';
 import type { Board } from '@render/Board';
@@ -75,7 +75,7 @@ function describe(state: GameState, colony: Colony, b: Building): string {
 }
 
 function Standing({ session, building: b }: { readonly session: Session; readonly building: Building }): ReactElement {
-  const { asked: sure, ask } = useSure<'scrap'>(), { state, colony, rock } = session, half = costOf(state, b.kind) / 2, { repairCost } = state.rules;
+  const { asked: sure, ask } = useSure<'scrap'>(), { state, colony, rock } = session, back = refundOf(state, b), { repairCost } = state.rules;
   return (
     <section className="detail" aria-label={BUILDINGS[b.kind].name}>
       <img src={picture(b.kind)} alt="" />
@@ -84,7 +84,7 @@ function Standing({ session, building: b }: { readonly session: Session; readonl
         <button type="button" className="go dim" onClick={() => { putDown(session); }}>Close</button>
         {b.kind !== 'command' && (
           <button type="button" className={`go ${sure !== null ? 'hot' : 'dim'}`} onClick={() => { ask('scrap', () => { session.send({ type: 'scrap', rock, cell: b.cell }); putDown(session); }); }}>
-            {sure !== null ? 'Really scrap it?' : `Scrap for ${half}`}
+            {sure !== null ? 'Really scrap it?' : back === 0 ? 'Scrap for nothing' : `Scrap for ${back}`}
           </button>
         )}
         {b.hurt && <button type="button" className="go" disabled={state.credits < repairCost} onClick={() => { session.send({ type: 'repair', rock, cell: b.cell }); }}>Repair, {repairCost}</button>}
@@ -105,7 +105,7 @@ function Confirm({ session, kind, cell }: { readonly session: Session; readonly 
       </div>
       <div className="actions">
         <button type="button" className="go dim" onClick={() => { putDown(session); }}>Cancel</button>
-        <button type="button" className="go" data-testid="build" disabled={trouble !== null} onClick={() => { build(session); }}>Build for {costOf(state, kind)}</button>
+        <button type="button" className="go" data-testid="build" disabled={trouble !== null} onClick={() => { build(session); }}>Build for {costToBuild(state, kind)}</button>
       </div>
     </section>
   );
@@ -176,7 +176,7 @@ function RockPanel({ session }: { readonly session: Session }): ReactElement {
           <button type="button" key={kind} className={`card ${look.kind === kind ? 'on' : ''} ${without !== null || wrong ? 'off' : ''}`} aria-pressed={look.kind === kind} onClick={() => { choose(session, kind); }}>
             <img src={picture(kind)} alt="" draggable={false} />
             <b>{def.name}</b>
-            <span className={without === null ? 'amber' : 'red'}>{without ?? `${costOf(state, kind)} cr`}</span>
+            <span className={without === null ? 'amber' : 'red'}>{without ?? `${costToBuild(state, kind)} cr`}</span>
           </button>
         );
       })}

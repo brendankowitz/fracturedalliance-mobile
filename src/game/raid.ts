@@ -94,7 +94,7 @@ export function strike(state: GameState, colony: Colony, cell: number, from: Poi
     if (colony === state.rocks[0]) { state.result = 'lost'; events.push({ type: 'lost' }); return; }
     events.push({ type: 'fallen', rock, owner: colony.owner });
   }
-  if (ours && state.rules.insured) state.credits += costOf(state, building.kind);
+  if (ours && state.rules.insured && building.gift !== true) state.credits += costOf(state, building.kind);
   for (const ore of ORES) {
     const over = stored(colony) - storeSize(colony);
     if (over > 0) colony.stores[ore] = Math.max(0, colony.stores[ore] - over);

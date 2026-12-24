@@ -27,8 +27,12 @@ export function isNoisy(colony: Colony, cell: number): boolean {
   return colony.buildings.some((b) => NOISY.has(b.kind) && touches(b.cell, cell));
 }
 
+export const costOf = (state: GameState, kind: Kind): number => BUILDINGS[kind].cost * state.rules.buildCost;
 const free = (state: GameState, kind: Kind): boolean => kind === 'engine' && state.rules.freeEngine && !state.rocks[0].buildings.some((b) => b.kind === kind);
-export const costOf = (state: GameState, kind: Kind): number => (free(state, kind) ? 0 : BUILDINGS[kind].cost * state.rules.buildCost);
+/** What putting one up costs now. */
+export const costToBuild = (state: GameState, kind: Kind): number => (free(state, kind) ? 0 : costOf(state, kind));
+/** What scrapping one pays, damaged or not. What was free pays nothing, or it could be built and scrapped for ever. */
+export const refundOf = (state: GameState, b: Building): number => (b.gift === true ? 0 : costOf(state, b.kind) / 2);
 export const powerOf = (state: GameState, kind: Kind): number =>
   kind === 'habitat' ? state.rules.habitatPower : kind === 'turret' ? state.rules.turretPower : BUILDINGS[kind].power;
 /** What one building houses here. */
@@ -109,7 +113,7 @@ export function fits(state: GameState, colony: Colony, kind: Kind, cell: number)
 
 /** Why this cannot be afforded or run, in words for the player. Null when it can. */
 export function lacking(state: GameState, colony: Colony, kind: Kind): string | null {
-  const needs = powerOf(state, kind), hands = BUILDINGS[kind].workers, cost = costOf(state, kind), plan = supply(state, colony, true);
+  const needs = powerOf(state, kind), hands = BUILDINGS[kind].workers, cost = costToBuild(state, kind), plan = supply(state, colony, true);
   const power = needs - (plan.power - plan.powerUsed), workers = hands - (colony.people - plan.workersUsed);
   if (needs > 0 && power > 0) return `Needs ${power} more power`;
   if (hands > 0 && workers > 0) return `Needs ${workers} more ${workers === 1 ? 'worker' : 'workers'}`;
@@ -195,13 +199,15 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
   const { rock } = command, colony = colonyAt(state, rock);
   if (colony?.owner !== 'us') return true;
   switch (command.type) {
-    case 'build':
+    case 'build': {
       if (!canBuild(state, colony, command.kind, command.cell)) break;
-      state.credits -= costOf(state, command.kind);
-      colony.buildings.push(newBuilding(state.nextId, command.kind, command.cell));
+      const cost = costToBuild(state, command.kind);
+      colony.buildings.push({ ...newBuilding(state.nextId, command.kind, command.cell), ...(cost === 0 && { gift: true }) });
+      state.credits -= cost;
       state.nextId += 1;
       events.push({ type: 'placed', rock, cell: command.cell });
       break;
+    }
     case 'repair': {
       const b = at(colony, command.cell);
       if (b === undefined || !b.hurt || state.credits < state.rules.repairCost) break;
@@ -213,7 +219,7 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
     case 'scrap': {
       const b = at(colony, command.cell);
       if (b === undefined || b.kind === 'command') break;
-      state.credits += costOf(state, b.kind) / 2;
+      state.credits += refundOf(state, b);
       colony.buildings = colony.buildings.filter((other) => other !== b);
       events.push({ type: 'scrapped', rock, cell: command.cell });
       break;

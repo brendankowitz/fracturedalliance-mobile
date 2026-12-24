@@ -21,7 +21,7 @@ const point = { x: number, y: number };
 const level: Check = (value) => number(value) && Number(value) > 0;
 const price = shape<Price>({ level, history: (value) => list(level)(value) && (value as unknown[]).length > 0 });
 const building = shape<Building>({
-  id: count, kind: one(...KINDS), cell, built: upTo(BUILD_TICKS), hurt: flag, on: flag, aim: number, cool: count, dug: count, hits: upTo(SHIELD.hits), restUntil: count,
+  id: count, kind: one(...KINDS), cell, built: upTo(BUILD_TICKS), hurt: flag, on: flag, aim: number, cool: count, dug: count, hits: upTo(SHIELD.hits), restUntil: count, gift: one(true, undefined),
 });
 const ship = shape<Ship>({
   ...point, id: count, side, hull: one(...HULL_NAMES), flagship: flag, heading: number, speed: number, hp: number, cool: number, volleys: number,

@@ -38,6 +38,8 @@ export interface Building {
   /** Hits a shield has taken since it last rested, and the tick its rest ends. */
   hits: number;
   restUntil: number;
+  /** It cost nothing, so it pays nothing back. */
+  readonly gift?: true;
 }
 
 export interface Ship extends Point {
