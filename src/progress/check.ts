@@ -24,7 +24,7 @@ const building = shape<Building>({
   id: count, kind: one(...KINDS), cell, built: upTo(BUILD_TICKS), hurt: flag, on: flag, aim: number, cool: count, dug: count, hits: upTo(SHIELD.hits), restUntil: count,
 });
 const ship = shape<Ship>({
-  ...point, id: count, side, hull: one(...HULL_NAMES), heading: number, speed: number, hp: number, cool: number, volleys: number,
+  ...point, id: count, side, hull: one(...HULL_NAMES), flagship: flag, heading: number, speed: number, hp: number, cool: number, volleys: number,
   mode: one('attack', 'away', 'leave'), target: orNull(count), coast: number,
 });
 const missile = shape<Missile>({ ...point, id: count, side, warhead: one(...WARHEADS), target: cell, heading: number, high: number, hp: number });
@@ -63,7 +63,7 @@ const fillEach = (saved: unknown, usual: object): unknown => (Array.isArray(save
 // What a field of these is when a save has not got it. What makes each one itself, such as its id, is not here: without that it is no use.
 const without = (thing: object, ...keys: readonly string[]): object => Object.fromEntries(Object.entries(thing).filter(([key]) => !keys.includes(key)));
 const BUILDING = without(newBuilding(0, 'mine', 0), 'id', 'kind', 'cell');
-const SHIP: Partial<Ship> = { hull: 'raider', heading: 0, speed: 84, hp: 1, cool: 0, volleys: 0, mode: 'leave', target: null, coast: 0 };
+const SHIP: Partial<Ship> = { hull: 'raider', flagship: false, heading: 0, speed: 84, hp: 1, cool: 0, volleys: 0, mode: 'leave', target: null, coast: 0 };
 const SHOT: Partial<Shot> = { sky: false, damage: 1, life: 1, age: 0 };
 const MISSILE: Partial<Missile> = { warhead: 'blast', heading: 0, high: 0, hp: 1 };
 
