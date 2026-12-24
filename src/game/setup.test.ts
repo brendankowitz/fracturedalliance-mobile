@@ -12,7 +12,7 @@ import { apply, step } from './step';
 import type { GameEvent } from './systems';
 import { buyer, priceOf } from './trade';
 
-const CARRY = { trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: PLAIN_FLAGSHIP, craters: [], plans: [], unlocks: [], hints: 0 };
+const CARRY = { trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: PLAIN_FLAGSHIP, craters: [], plans: [], copied: false, unlocks: [], hints: 0 };
 /** Contract 1, where no raid spoils the counting. */
 const game = (setup: Partial<Setup> = {}): GameState => { const state = newGame('1', 4, { ...PLAIN, ...setup }); state.credits = 5000; return state; };
 /** Puts one up on the first ground that takes it, already finished. */
