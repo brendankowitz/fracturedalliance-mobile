@@ -1,9 +1,11 @@
 /** Selling to the hauler, and what can be bought from it. */
-import { useEffect, useRef, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { stored, storeSize } from '@game/colony';
 import { DAY, LOAN, ORE, ORES, TANK, type Ore } from '@game/content';
-import { canBorrow, canLoad, hauler, priceOf } from '@game/trade';
+import { rest } from '@game/quick';
+import { askedFor, buyer, canBorrow, canBuy, canLoad, hauler, paidHere } from '@game/trade';
 import { seamArt, urlOf } from '@render/pictures';
+import { Tabs } from '../components/Deck';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
 import { tapRock } from './RockView';
@@ -41,6 +43,18 @@ function Load({ session, ore, able }: { readonly session: Session; readonly ore:
   );
 }
 
+const LOT = 5;
+/** Five crates from Odo. Money is never spent on the first tap. */
+function Buy({ session, ore }: { readonly session: Session; readonly ore: Ore }): ReactElement {
+  const { asked, ask, forget } = useSure<'buy'>(), { state, colony, rock } = session, cost = askedFor(state, ore, LOT), able = canBuy(state, colony, ore, LOT);
+  if (asked !== null && !able) forget();
+  return (
+    <button type="button" className={`go load ${asked === null ? 'dim' : 'hot'}`} disabled={!able} aria-label={`Buy ${LOT} ${ORE[ore].name}`} onClick={() => { ask('buy', () => { session.send({ type: 'buy', rock, ore, crates: LOT }); }); }}>
+      {asked === null ? `Buy ${LOT}` : 'Sure?'}<small>{cost} cr</small>
+    </button>
+  );
+}
+
 function Trend({ history }: { readonly history: readonly number[] }): ReactElement {
   const points = history.map((v, n) => `${(n / Math.max(1, history.length - 1)) * 60},${22 - ((v - 0.4) / 1.3) * 20}`).join(' ');
   return <svg className="trend" viewBox="0 0 60 24" aria-hidden="true"><path d="M0 12.8H60" /><polyline points={points} /></svg>;
@@ -49,7 +63,9 @@ function Trend({ history }: { readonly history: readonly number[] }): ReactEleme
 type Deal = 'air' | 'water' | 'loan';
 
 function TradePanel({ session }: { readonly session: Session }): ReactElement {
-  const { state, colony, rock } = session, clock = hauler(state), here = canLoad(state, colony), owed = state.loan.owed;
+  const { state, colony, rock } = session, clock = hauler(state), here = canLoad(state, colony), to = buyer(state, colony), owed = state.loan.owed, quick = state.mode === 'quick';
+  const [side, setSide] = useState<'load' | 'buy'>('load'), wanted = quick && here && !state.quick.full ? rest(state, colony) : null;
+  const buying = quick && side === 'buy', asks = quick && here && !state.quick.full;
   // Money is never spent, nor crates promised, on the first tap. An offer that ends takes its question with it.
   const { asked: sure, ask, forget } = useSure<Deal>(), tanks = here && state.credits >= TANK.cost, lends = canBorrow(state);
   if (sure !== null && !(sure === 'loan' ? lends : tanks)) forget();
@@ -62,21 +78,26 @@ function TradePanel({ session }: { readonly session: Session }): ReactElement {
   const wait = Math.ceil((here ? state.rules.haulerStays * DAY - clock.ticks : clock.ticks) / DAY);
   return (
     <section className="trade" aria-label="Trade">
-      <div className="led row"><b className={here ? 'green' : 'amber'}>{here ? 'Hauler docked' : 'No hauler'}</b><span>{here ? 'leaves' : 'arrives'} in {wait} {wait === 1 ? 'day' : 'days'}</span><span className="blue">Store {stored(colony)}/{storeSize(colony)}</span></div>
+      {quick && <Tabs names={{ load: to === 'odo' ? 'Sell to Odo' : 'Load the hauler', buy: `Odo has ${state.quick.stock}` }} open={side} choose={setSide} />}
+      {!quick && <div className="led row"><b className={to === null ? 'amber' : 'green'}>{here ? 'Hauler docked' : to === 'odo' ? 'Odo is buying' : 'No hauler'}</b><span>{here ? 'leaves' : 'arrives'} in {wait} {wait === 1 ? 'day' : 'days'}</span><span className="blue">Store {stored(colony)}/{storeSize(colony)}</span></div>}
       {ORES.map((ore) => (
         <div className="ore" key={ore}>
           <img src={urlOf(`icon-${seamArt(ore)}`)} alt="" />
-          <div className="words"><b>{ORE[ore].name}</b><span className={state.prices[ore].level >= 1 ? 'green' : 'red'}>{priceOf(state, ore).toFixed(1)} each</span></div>
+          <div className="words"><b>{ORE[ore].name}</b><span className={state.prices[ore].level >= 1 ? 'green' : 'red'}>{(buying ? askedFor(state, ore, LOT) / LOT : paidHere(state, colony, ore)).toFixed(1)} each</span></div>
           <Trend history={state.prices[ore].history} />
           <b className="count" data-testid={`stock-${ore}`}>{colony.stores[ore]}</b>
-          <Load session={session} ore={ore} able={here && colony.stores[ore] > 0} />
+          {buying ? <Buy session={session} ore={ore} /> : <Load session={session} ore={ore} able={to !== null && colony.stores[ore] > 0} />}
         </div>
       ))}
       {owed > 0 && <p className="amber">The next {owed} crates repay Marlow. They still count.</p>}
       <div className="actions">
         {tank('air', 'Air')}
         {tank('water', 'Water')}
-        <button type="button" className="go" data-testid="load-all" disabled={!here || stored(colony) === 0} onClick={() => { for (const ore of ORES) session.send({ type: 'load', rock, ore, crates: colony.stores[ore] }); }}>Load all<small>{stored(colony)} crates</small></button>
+        {asks ? (
+          <button type="button" className="go" data-testid="give" disabled={wanted === null} onClick={() => { for (const { ore, crates } of wanted ?? []) session.send({ type: 'load', rock, ore, crates }); }}>Fill it<small>{wanted === null ? 'Not enough yet' : `${wanted.reduce((sum, load) => sum + load.crates, 0)} crates`}</small></button>
+        ) : (
+          <button type="button" className="go" data-testid="load-all" disabled={to === null || stored(colony) === 0} onClick={() => { for (const ore of ORES) session.send({ type: 'load', rock, ore, crates: colony.stores[ore] }); }}>{to === 'odo' ? 'Sell all' : 'Load all'}<small>{stored(colony)} crates</small></button>
+        )}
       </div>
       {lends && (
         <button type="button" className={`go whole ${sure === 'loan' ? 'hot' : 'dim'}`} onClick={() => { offer('loan'); }}>

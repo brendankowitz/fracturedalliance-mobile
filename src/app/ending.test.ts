@@ -47,9 +47,10 @@ it('brings up the plate, and puts notes away, by the clock and not by the frame'
 });
 
 it('never moves the simulation on by more than a tenth of a second a frame', async () => {
-  const game = await started({ ...newProfile(3), flown: true, heard: ['hello'] });
+  const profile: Profile = { ...newProfile(3), flown: true, heard: ['hello'] }, game = await started({ ...profile, run: deal(profile) });
   game.play();
   game.session?.answer();
+  game.session?.setSpeed(1);
   slow.frame(5);
   expect(game.session?.state.tick).toBe(3);
 });

@@ -66,7 +66,7 @@ describe('a profile', () => {
     const rock = (damage: object): object => ({ rocks: [{ ...anvil, ...damage }] });
     const filled = ['rules', ...SYSTEMS.flatMap(({ slice }) => slice?.name ?? [])];
     const bad: object[] = [
-      ...Object.keys(run).filter((key) => key !== 'result' && !filled.includes(key)).map((key) => ({ [key]: null })),
+      ...Object.keys(run).filter((key) => !['result', 'captain', 'condition'].includes(key) && !filled.includes(key)).map((key) => ({ [key]: null })),
       ...Object.keys(anvil).filter((key) => key !== 'focus').map((key) => rock({ [key]: null })),
       { rocks: undefined }, { seed: undefined }, { contract: undefined }, rock({ rock: undefined }), rock({ owner: undefined }), rock({ buildings: undefined }),
       { contract: '7' }, { contract: '1' }, { contract: 2 }, { result: 'draw' }, { raid: { sent: 4 } }, { raid: { sent: 0, coming: [{}] } }, { rules: { seats: 'x' } }, { relations: { trust: { kryll: 9 } } },

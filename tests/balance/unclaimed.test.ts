@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newGame } from '@game/newGame';
-import { PLAIN, type ConditionId } from '@game/rules';
+import { BLUEPRINT_IDS, CAPTAIN_IDS, CONDITION_IDS, PLAIN, type ConditionId, type Setup } from '@game/rules';
 import { SHAPES } from '@game/shapes';
 import { CARELESS, SENSIBLE, settle, SLOW, type Manner, type Settled } from './settler';
 
@@ -30,4 +30,15 @@ it('Unclaimed: a slow one finds Odo there first now and then, and still wins mor
 });
 it('Unclaimed: whoever never opens the map loses, however good the colony', () => {
   expect(won(all(CARELESS, FIRST.slice(0, 10)))).toEqual([]);
+});
+
+/** One belt of every shape. */
+const EACH = SHAPES.map((shape) => FIRST.find((seed) => newGame('3a', seed).belt.shape === shape) ?? 1);
+const SETUPS: readonly (readonly [string, Partial<Setup>])[] = [
+  ...CAPTAIN_IDS.map((captain) => [captain, { captain }] as const), ...BLUEPRINT_IDS.map((id) => [id, { blueprints: [id], friend: id === 'friends' ? 'hollum' : null }] as const), ...CONDITION_IDS.map((condition) => [condition, { condition }] as const),
+  ['the racer in deep frost, behind paper walls', { captain: 'racer', condition: 'frost', blueprints: ['paper'] }], ['the union rep at a festival, on deep veins', { captain: 'union', condition: 'festival', blueprints: ['veins'] }],
+  ['loud neighbours in a minefield', { captain: 'cartographer', condition: 'minefield', blueprints: ['loud'] }],
+];
+describe('Unclaimed: no captain, blueprint or sky makes it hopeless, in a belt of any shape', () => {
+  it.each(SETUPS)('%s', (_, setup) => { expect(EACH.filter((seed) => settle(newGame('3a', seed, { ...PLAIN, ...setup }), SENSIBLE).state.result !== 'won')).toEqual([]); });
 });

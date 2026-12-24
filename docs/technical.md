@@ -88,15 +88,19 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/game/step.ts` | The only two ways the game moves on: a command, or one tick |
 | `src/game/raid.ts`, `hulls.ts` | Ships over a rock, turrets and rounds in the air, and what each hull can take |
 | `src/game/belt.ts`, `journeys.ts`, `rival.ts` | The map of rocks, whatever flies between them, and the rivals' colonies |
-| `src/game/shapes.ts` | The layouts a belt can have |
+| `src/game/shapes.ts` | The six shapes a belt can have, and how each is dealt |
 | `src/game/freight.ts`, `seeker.ts` | Freighters and those who rob them, and Uncle Odo looking for a rock of his own |
+| `src/game/quick.ts` | The open belt: what each hauler asks for, and the gifts, visitors and raids between them |
+| `src/game/code.ts` | Belt codes, and the belt of the day |
 | `src/game/finds.ts` | What Late Fee comes across, and what follows from a choice |
 | `src/game/carry.ts` | What goes with you from one contract to the next |
 | `src/render/Board.ts` | Draws the rock from the state |
+| `src/render/Postcard.ts` | The picture of a finished round, drawn on the phone and sent nowhere |
 | `src/render/Map.ts`, `mapLayout.ts` | Draws the belt, and finds room for its names |
 | `src/render/paths.ts` | How the hauler and the gunship come and go, always nose first |
 | `src/app/Session.ts` | One contract: the clock, and what the player is holding |
 | `src/app/Game.ts` | Screens, saves and sound |
+| `src/app/flight.ts`, `src/render/Flight.ts` | The way to each new place: its beacons, who goes by, and what is said |
 | `src/app/views` | One file for each button under the thumb |
 | `src/app/tells` | What each system says, sounds like and advises |
 | `src/app/story` | When each call in `src/story` comes, and what a reply does |
@@ -117,6 +121,19 @@ A day is 180 ticks of a thirtieth of a second. The game saves every day, and whe
 | Grows a colony, with turrets | – | Wins all, around day 107 |
 
 Contract 3, "Unclaimed", is played on 88 belts in each of its conditions. Someone who scouts and settles soon wins them all by day 110 of 130, and someone who never opens the map wins none.
+
+The third contract is also played with every captain, blueprint and sky, on one belt of each shape. All of those are won.
+
+The open belt is played by people with different habits, on 36 belts each. Rounds are timed at normal speed:
+
+| Player | Haulers filled | Minutes |
+|---|---|---|
+| Digs, and buys deep drills | 9.1 | 12.7 |
+| A bit of each | 8.6 | 12.1 |
+| Fights, and lives off wrecks | 8.2 | 11.7 |
+| Lets rooms, and buys from Odo | 7.7 | 11.2 |
+| Buys all that Odo has | 7.1 | 10.6 |
+| Never repairs or looks after anyone | 5.3 | 8.2 |
 
 ### Publishing
 

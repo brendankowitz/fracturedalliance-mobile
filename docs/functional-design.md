@@ -393,7 +393,7 @@ You keep one of three after each win. Each changes a rule and most have a price.
 | Salvage rights | Every ship shot down leaves 3 crates |
 | Glass cannon | Racks fire twice a battle. Your ships have half the hull |
 | Buried vaults | Raiders cannot find vaults. They look for habitats |
-| Well insured | Destroyed buildings pay back their full price. Repairs cost double |
+| Well insured | Destroyed buildings pay back their price and half again. It makes up for having no turrets |
 
 ## Captains, finds and crises
 
@@ -437,8 +437,9 @@ Late in a quick game, or in a charter with harder terms, something arrives that 
 
 A game you can start with one tap and finish in 10 to 15 minutes, in the spirit of *Mini Motorways*. It opens after contract 2.
 
-- **One rising demand.** Each hauler asks for more crates than the last. Miss three and the game is over.
-- **One choice, often.** After every second hauler, pick one of two: a blueprint, a free building, more people or a warship.
+- **One rising demand.** Each hauler asks for more crates than the last, and after the seventh far more. Miss three and the game is over. A careful player lasts 11 to 13 minutes, and fills 7 to 10.
+- **One choice, often.** After every second hauler, pick one of two: a blueprint, a free building, more people or a warship. Late gifts are bigger: ten people instead of five, or two deep drills instead of a building.
+- **Somewhere for the money to go.** A deep drill makes a mine dig one more crate a day for good. The first costs 250, and each one after it 100 more. Odo sells up to 15 crates between two haulers, at 2.2 times the price.
 - **One score.** How many haulers you filled. Your best is kept for each belt shape.
 - **A belt of the day.** The same for everyone, and new each morning. Share your result as a picture and a belt code.
 
@@ -448,6 +449,7 @@ That kind of game wears thin when every round asks the same question. So each ro
 
 - **A twist on the rules.** Every round has a captain, a belt shape and often a local condition, and they pull against each other. A dusty belt with little ice is a different game from an ore rush beside Odo.
 - **A middle and an end.** Finds and rivals arrive partway through, and a crisis arrives around the tenth hauler. It never becomes only faster.
+- **A hauler for each shape.** It comes every 10 days, and every 12 on the long drift, where it asks for more and the steep part starts after the fifth.
 - **More than one way to win.** Fill the hauler by mining, by trading, by freight from a second rock, or by taking crates from somebody else.
 - **Something to discover.** Quick games can turn up finds that add to your archive.
 

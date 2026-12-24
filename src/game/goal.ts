@@ -10,6 +10,7 @@ export function goalLine(goal: Goal): string {
     case 'shipOre': return `Ship ${goal.crates} crates of ${ORE[goal.ore].name.toLowerCase()}`;
     case 'orders': return `Fill ${goal.orders} special orders`;
     case 'survive': return Number.isFinite(goal.days) ? `Last ${goal.days} days` : 'Last as long as you can';
+    case 'haulers': return 'Fill every hauler';
     case 'destroyShip': return `Destroy the ${goal.ship}`;
     case 'barrage': return `Flatten ${goal.buildings} buildings in one barrage`;
     case 'breakOrPeace': return `Break one side, or reach trust ${goal.trust} with both`;
@@ -29,6 +30,7 @@ export function goalOf(state: GameState): Progress {
     }
     case 'orders': return { done: state.orders.filled, of: goal.orders, text: `Filled ${state.orders.filled} of ${goal.orders} orders` };
     case 'survive': return { done: dayOf(state) - 1, of: goal.days, text: `Lasted ${dayOf(state) - 1} days` };
+    case 'haulers': return { done: state.quick.filled, of: Infinity, text: `Filled ${state.quick.filled} ${state.quick.filled === 1 ? 'hauler' : 'haulers'}` };
     case 'destroyShip': {
       const done = state.fleet.sunk.includes(goal.ship) ? 1 : 0;
       return { done, of: 1, text: done === 1 ? `The ${goal.ship} is gone` : goalLine(goal) };

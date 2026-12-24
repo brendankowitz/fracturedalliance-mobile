@@ -2,8 +2,9 @@
 import { useEffect, useRef, type ReactElement } from 'react';
 import type { Point } from '@game/board';
 import { beltRock, homes } from '@game/belt';
-import { canBuild, costOf, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, oreUnder, supply } from '@game/colony';
-import { BUILDINGS, ORE, type Kind } from '@game/content';
+import { canBuild, costOf, costToBuild, daysLeft, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, oreUnder, ruleOf, supply } from '@game/colony';
+import { BUILDINGS, DRILL, ORE, type Kind } from '@game/content';
+import { canDeepen, drillCost } from '@game/quick';
 import { at, contractOf, finished, underAttack, type Building, type Colony, type GameState } from '@game/state';
 import type { Board } from '@render/Board';
 import { urlOf } from '@render/pictures';
@@ -11,6 +12,7 @@ import type { CueName } from '../audio/cues';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
 import { nameOf } from '../tells/belt';
+import { days } from '../tells/words';
 import type { Drag, View } from './view';
 
 const NOTHING = { kind: null, cell: null } as const;
@@ -63,19 +65,22 @@ function build(session: Session): void {
 
 const picture = (kind: Kind): string => urlOf(kind === 'command' ? 'command' : `icon-${kind}`);
 
+const drying = (state: GameState, colony: Colony, cell: number): string => { const left = daysLeft(state, colony, cell); return left === null ? '' : `, for ${days(left)} more`; };
+
 function describe(state: GameState, colony: Colony, b: Building): string {
   if (!finished(b)) return 'Being built.';
   if (b.hurt) return 'Damaged. Another hit will destroy it.';
+  if (b.kind === 'mine' && oreUnder(colony, b.cell) === null) return 'The seam has run dry. Scrap it, and dig somewhere else.';
   if (!b.on) return 'Stopped: not enough power or workers.';
   const ore = oreUnder(colony, b.cell);
-  if (b.kind === 'mine' && ore !== null) return digging(state, colony) === 0 ? 'Stopped by the red alert.' : `Digs ${digs(state, colony, b)} ${ORE[ore].name.toLowerCase()} a day.`;
+  if (b.kind === 'mine' && ore !== null) return digging(state, colony) === 0 ? 'Stopped by the red alert.' : `Digs ${digs(state, colony, b)} ${ORE[ore].name.toLowerCase()} a day${drying(state, colony, b.cell)}.`;
   if (b.kind === 'habitat') return `Houses ${housesHere(state, colony, b.cell)}.${isNoisy(colony, b.cell) ? ' The machines next door are loud.' : ''}`;
   if (b.kind === 'shield') return b.restUntil > state.tick ? 'Resting after three hits.' : `Ready for ${3 - b.hits} more ${b.hits === 2 ? 'hit' : 'hits'}.`;
-  return BUILDINGS[b.kind].rule;
+  return ruleOf(state, b.kind);
 }
 
 function Standing({ session, building: b }: { readonly session: Session; readonly building: Building }): ReactElement {
-  const { asked: sure, ask } = useSure<'scrap'>(), { state, colony, rock } = session, half = costOf(state, b.kind) / 2, { repairCost } = state.rules;
+  const { asked: sure, ask } = useSure<'scrap' | 'drill'>(), { state, colony, rock } = session, half = costOf(state, b.kind) / 2, { repairCost } = state.rules, drill = drillCost(state);
   return (
     <section className="detail" aria-label={BUILDINGS[b.kind].name}>
       <img src={picture(b.kind)} alt="" />
@@ -83,8 +88,13 @@ function Standing({ session, building: b }: { readonly session: Session; readonl
       <div className="actions">
         <button type="button" className="go dim" onClick={() => { putDown(session); }}>Close</button>
         {b.kind !== 'command' && (
-          <button type="button" className={`go ${sure !== null ? 'hot' : 'dim'}`} onClick={() => { ask('scrap', () => { session.send({ type: 'scrap', rock, cell: b.cell }); putDown(session); }); }}>
-            {sure !== null ? 'Really scrap it?' : `Scrap for ${half}`}
+          <button type="button" className={`go ${sure === 'scrap' ? 'hot' : 'dim'}`} onClick={() => { ask('scrap', () => { session.send({ type: 'scrap', rock, cell: b.cell }); putDown(session); }); }}>
+            {sure === 'scrap' ? 'Really scrap it?' : `Scrap for ${half}`}{state.quick.deep.includes(b.id) && <small>The drill is lost</small>}
+          </button>
+        )}
+        {canDeepen(state, colony, b) && (
+          <button type="button" className={`go ${sure === 'drill' ? 'hot' : ''}`} data-testid="drill" disabled={state.credits < drill} onClick={() => { ask('drill', () => { session.send({ type: 'drill', rock, cell: b.cell }); }); }}>
+            {sure !== 'drill' ? 'Deep drill' : drill === 0 ? 'Drill here?' : `Pay ${drill}?`}<small>{sure === 'drill' ? 'For good' : `${drill === 0 ? 'Free' : drill}, +${DRILL.crates} a day`}</small>
           </button>
         )}
         {b.hurt && <button type="button" className="go" disabled={state.credits < repairCost} onClick={() => { session.send({ type: 'repair', rock, cell: b.cell }); }}>Repair, {repairCost}</button>}
@@ -105,7 +115,7 @@ function Confirm({ session, kind, cell }: { readonly session: Session; readonly 
       </div>
       <div className="actions">
         <button type="button" className="go dim" onClick={() => { putDown(session); }}>Cancel</button>
-        <button type="button" className="go" data-testid="build" disabled={trouble !== null} onClick={() => { build(session); }}>Build for {costOf(state, kind)}</button>
+        <button type="button" className="go" data-testid="build" disabled={trouble !== null} onClick={() => { build(session); }}>{costToBuild(state, kind) === 0 ? 'Build it free' : `Build for ${costToBuild(state, kind)}`}</button>
       </div>
     </section>
   );
@@ -176,7 +186,7 @@ function RockPanel({ session }: { readonly session: Session }): ReactElement {
           <button type="button" key={kind} className={`card ${look.kind === kind ? 'on' : ''} ${without !== null || wrong ? 'off' : ''}`} aria-pressed={look.kind === kind} onClick={() => { choose(session, kind); }}>
             <img src={picture(kind)} alt="" draggable={false} />
             <b>{def.name}</b>
-            <span className={without === null ? 'amber' : 'red'}>{without ?? `${costOf(state, kind)} cr`}</span>
+            <span className={without === null ? 'amber' : 'red'}>{without ?? (costToBuild(state, kind) === 0 ? 'Free' : `${costToBuild(state, kind)} cr`)}</span>
           </button>
         );
       })}

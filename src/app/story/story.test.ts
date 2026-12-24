@@ -1,9 +1,16 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { CONTRACTS, type ContractId } from '@game/contracts';
+import { newGame } from '@game/newGame';
+import { isOpen } from '@game/finds';
+import { PLAIN } from '@game/rules';
 import { CONTRACT_STORY } from '../../story/contracts';
 import { PLATES } from '../../story/plates';
-import { toCall } from './call';
-import { CONTRACT_CALLS, plateOf } from '.';
+import { FINDS } from '../../story/finds';
+import { PEOPLE } from '../../story/people';
+import { toCall, type Call } from './call';
+import { CONTRACT_CALLS, nextCall, plateOf } from '.';
+
+const STATE = newGame('2', 9);
 
 it('knows when every call comes in the contracts that can be played, and asks for none that is not written', () => {
   for (const id of Object.keys(CONTRACTS) as ContractId[]) {
@@ -18,12 +25,39 @@ it('shows the plates that src/story wrote', () => {
 });
 
 it('tells what a reply costs from what it brings', () => {
-  const call = toCall({
-    id: 'x', who: 'odo', when: '', lines: ['Friend!'],
+  const call = toCall(STATE, {
+    id: 'x', who: 'odo', lines: ['Friend!'],
     replies: [{ text: 'Pay', likely: 'Costs 200 credits.', effects: [{ credits: -200 }, { trust: { who: 'hollum', n: 1 } }], deed: 'truce' }, { text: 'No' }],
-  }, { truce: [{ type: 'loan' }] });
+  }, { deeds: { truce: [{ type: 'loan' }] } });
   expect(call.replies).toEqual([
     { text: 'Pay', likely: 'Costs 200 credits.', cost: [{ credits: -200 }], then: [{ type: 'effect', rock: 0, effect: { trust: { who: 'hollum', n: 1 } } }, { type: 'loan' }] },
     { text: 'No', then: [] },
   ]);
+});
+
+describe('nobody is ever stuck in a call', () => {
+  const free = ({ replies }: Call): number => replies.filter(({ cost }) => cost === undefined).length;
+  it('every call, demand and find in the whole story has an answer that costs nothing', () => {
+    const calls = Object.values(CONTRACT_STORY).flatMap(({ opening, mid }) => [...opening, ...mid]).map((call) => toCall(STATE, call));
+    const demands = Object.values(PEOPLE).flatMap(({ speaker, demands: all }) => all.map(({ id, lines, meet, refuse }) => toCall(STATE, { id, who: speaker, lines, replies: [meet, refuse] })));
+    const finds = FINDS.map(({ id, lines, choices }) => toCall(STATE, { id, who: 'crew', lines, replies: choices }));
+    expect(finds.length).toBeGreaterThan(10);
+    for (const call of [...calls, ...demands, ...finds]) expect(free(call), call.id).toBeGreaterThan(0);
+  });
+  it('and so has everything that rings in the open belt, where that answer also closes the call', () => {
+    const state = newGame('2', 9, PLAIN, 'quick');
+    const rings = (id: string, type: string): void => {
+      const call = nextCall(state, [], 'clerk');
+      if (call === null) throw new Error(`${id} never rings`);
+      expect(free(call), id).toBeGreaterThan(0);
+      for (const reply of call.replies) expect(reply.then.at(-1), id).toMatchObject({ type });
+    };
+    for (const { id } of PEOPLE.kryll.demands) { state.quick.call = id; rings(id, 'answered'); }
+    state.quick.call = null;
+    for (const { id, choices } of FINDS.filter(({ quick }) => quick)) if (choices.some((choice) => isOpen('quick', choice))) { state.finds.open = { id, rock: 0 }; rings(id, 'found'); }
+  });
+  it('and no call that already had one is given another', () => {
+    const texts = Object.values(PEOPLE).flatMap(({ demands }) => demands.flatMap(({ id, meet, refuse }) => toCall(STATE, { id, who: 'vex', lines: [], replies: [meet, refuse] }).replies));
+    expect(texts.some(({ text }) => text === 'Not today')).toBe(false);
+  });
 });

@@ -17,6 +17,9 @@ const SHAPES = {
   alert: 'M12 3 2.5 20h19zM12 10v4M12 17v.5',
   menu: 'M4 7h16M4 12h16M4 17h16',
   upright: 'M8 3h8v18H8zM11 18h2',
+  archive: 'M4 4h16v5H4zM6 9v11h12V9M10 13h4',
+  settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  locked: 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',
   licence: 'M5 3h14v18l-7-4-7 4z',
 } as const;
 export type IconName = keyof typeof SHAPES;

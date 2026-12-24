@@ -1,8 +1,13 @@
 import { useCallback, useSyncExternalStore, type PointerEvent, type ReactElement } from 'react';
 import type { Point } from '@game/board';
 import type { Game } from './Game';
+import { ArchiveScreen } from './components/Archive';
+import { BeltLobby, BeltOver } from './components/Belt';
+import { BlueprintScreen } from './components/Blueprints';
+import { CaptainScreen } from './components/Captains';
 import { ChoiceScreen } from './components/ChoiceScreen';
 import { Play } from './components/Play';
+import { SettingsScreen } from './components/Settings';
 import { EndScreen, FlightOver, GraphicsLost, LostScreen, PlateScreen, Sideways, Title } from './components/Screens';
 
 /** Where on the picture a finger is. */
@@ -20,7 +25,8 @@ export function App({ game }: { readonly game: Game }): ReactElement {
   const { screen, session } = game;
   return (
     // A key held down is one press, and must not answer the question it has just asked.
-    <main className="fa" data-screen={screen} onKeyDown={(event) => { if (event.repeat && event.key === 'Enter') event.preventDefault(); }}>
+    <main className={`fa ${game.profile.settings.leftHanded ? 'lefty' : ''} ${game.calm ? 'calm' : 'lively'}`} data-screen={screen}
+      onKeyDown={(event) => { if (event.repeat && event.key === 'Enter') event.preventDefault(); }}>
       <div className="canvas" ref={host} data-testid="board"
         onPointerDown={(event) => { game.press(event.pointerId, where(event)); }} onPointerMove={(event) => { game.move(event.pointerId, where(event)); }}
         onPointerUp={(event) => { if (onPicture(event)) game.lift(event.pointerId, where(event)); else game.cancel(event.pointerId, where(event)); }} onPointerCancel={(event) => { game.cancel(event.pointerId, where(event)); }} />
@@ -37,6 +43,12 @@ export function App({ game }: { readonly game: Game }): ReactElement {
       {screen === 'plate' && <PlateScreen game={game} />}
       {(screen === 'lost' || screen === 'over') && <LostScreen game={game} />}
       {screen === 'choice' && <ChoiceScreen game={game} />}
+      {screen === 'captain' && <CaptainScreen game={game} />}
+      {screen === 'blueprint' && <BlueprintScreen game={game} />}
+      {screen === 'belt' && <BeltLobby game={game} />}
+      {screen === 'beltOver' && <BeltOver game={game} />}
+      {screen === 'archive' && <ArchiveScreen game={game} />}
+      {screen === 'settings' && <SettingsScreen game={game} />}
       {screen === 'end' && <EndScreen game={game} />}
       {game.graphics !== 'fine' && <GraphicsLost game={game} />}
       {game.sideways && <Sideways />}
