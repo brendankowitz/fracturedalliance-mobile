@@ -322,16 +322,17 @@ function fly(state: GameState, run: Run, thing: Threat, events: GameEvent[]): bo
   return false;
 }
 
-/** Our own turrets: each turns to the nearest thing it can hit, and fires once its barrels are on it. With nothing in the way they answer their guns. */
+/** Our own turrets: each turns to the nearest thing it can hit, and fires once its barrels are on it. With nothing in the way they answer their guns. A catcher is only any use against missiles, and rests without one. */
 function defend(state: GameState, run: Run, target: Colony, events: GameEvent[]): void {
-  const near = run.threats.filter((t) => t.kind !== 'round' && t.z < 620 && t.z > 0).sort((a, b) => a.z - b.z), gun = run.far < 1000 ? target.buildings.find((b) => shootsShips(b) && !b.hurt) : undefined;
+  let near = run.threats.filter((t) => t.kind !== 'round' && t.z < 620 && t.z > 0).sort((a, b) => a.z - b.z);
+  const answer = run.far < 1000 ? target.buildings.find((b) => shootsShips(b) && !b.hurt) : undefined;
   const cam = (x: number, z: number, up: number): Seen => seen(run.x, x, z, up);
   for (const turret of state.rocks[0].buildings) {
     const stats = turretStats(turret.kind);
     if (stats === undefined || !turret.on) continue;
     turret.cool = Math.max(0, turret.cool - 1);
     const base = inPicture(ground(turret.cell), stats.muzzles[0].high), here = cam(run.x, 0, 0), from = { x: here.x + base.x * SIZES.ours, y: base.y * SIZES.ours };
-    const prey = near[0], place = prey ?? (gun === undefined ? undefined : theirs(run, gun.cell)), to = place === undefined ? null : cam(place.x, place.z, place.up);
+    const all = shootsShips(turret), prey = all ? near[0] : near.find((t) => t.kind === 'missile'), gun = all ? answer : undefined, place = prey ?? (gun === undefined ? undefined : theirs(run, gun.cell)), to = place === undefined ? null : cam(place.x, place.z, place.up);
     const heading = to === null ? -Math.PI / 2 : headingOf((to.y - from.y) / FLAT, to.x - from.x), off = turnBetween(turret.aim, heading);
     turret.aim = (turret.aim + Math.max(-stats.turn, Math.min(stats.turn, off)) + TAU) % TAU;
     if (place === undefined || to === null || Math.abs(off) > stats.aim || turret.cool > 0) continue;
@@ -346,7 +347,7 @@ function defend(state: GameState, run: Run, target: Colony, events: GameEvent[])
     if (luck < 0.85 - prey.z / 900) prey.hp -= 1;
     if (prey.hp > 0) continue;
     run.threats = run.threats.filter((t) => t !== prey);
-    near.shift();
+    near = near.filter((t) => t !== prey);
     events.push({ type: 'ramDown', what: prey.kind, at: to });
   }
 }
