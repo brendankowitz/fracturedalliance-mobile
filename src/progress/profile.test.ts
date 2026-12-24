@@ -164,7 +164,7 @@ it('flies Anvil to every new place, and leaves it there after a loss', () => {
   expect(afterLoss(there).flown).toBe(true);
   expect(newCharter(there, 7).flown).toBe(false);
   // Where the charts end, the same rock is played again, and it is there already.
-  for (const last of ['5a', '5b'] as const) expect(afterWin({ ...there, contract: last, path: ['1', '2', '3a', '4'] }, last, 80)).toMatchObject({ contract: last, flown: true, plates: [5] });
+  expect(afterWin({ ...there, contract: '6', path: ['1', '2', '3a', '4', '5a'] }, '6', 80)).toMatchObject({ contract: '6', flown: true, plates: [6] });
   // Won when the charts still ended there: the next place is new. One that was already flown to is not.
   expect(parseProfile(JSON.stringify({ ...there, contract: '3a', path: ['1', '2', '3a'] }))).toMatchObject({ contract: '4', flown: false });
   const choosing = parseProfile(JSON.stringify({ ...there, contract: '2', path: ['1', '2'] }));

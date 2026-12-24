@@ -4,7 +4,7 @@ import { COMMAND_CELL, CRATERS, ENGINE_CELLS, dealSite, touches, type Point } fr
 import { BUILDINGS, COMFORT, COMMAND, DAY, DRILL, HOUSING, ORES, REFINERY_REACH, RENT, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
 import { isRich } from './finds';
 import { createRng } from './rng';
-import { at, colonyAt, contractOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
+import { at, colonyAt, contractOf, dayOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
 import type { Command, GameEvent, System } from './systems';
 
 const NOISY: ReadonlySet<Kind> = new Set<Kind>(['mine', 'refinery']);
@@ -125,8 +125,10 @@ export function fits(state: GameState, colony: Colony, kind: Kind, cell: number)
   return seam === null;
 }
 
-/** Why this cannot be afforded or run, in words for the player. Null when it can. */
+/** Why this cannot be built, afforded or run yet, in words for the player. Null when it can. */
 export function lacking(state: GameState, colony: Colony, kind: Kind): string | null {
+  const { later } = contractOf(state), from = later?.[kind] ?? 0;
+  if (dayOf(state) < from) return `From day ${from}`;
   const needs = powerOf(state, kind), hands = BUILDINGS[kind].workers, cost = costToBuild(state, kind), plan = supply(state, colony, true);
   const power = needs - (plan.power - plan.powerUsed), workers = hands - (colony.people - plan.workersUsed);
   if (needs > 0 && power > 0) return `Needs ${power} more power`;

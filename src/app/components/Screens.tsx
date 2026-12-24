@@ -8,7 +8,7 @@ import { CAPTAINS } from '../../story/captains';
 import type { Game, Outcome } from '../Game';
 import { BLUEPRINTS, CONDITIONS, QUIET } from '../names';
 import type { Session } from '../Session';
-import { lastWord, plateOf } from '../story';
+import { plateOf } from '../story';
 import { Said } from './Calling';
 import { Flaw, Tabs } from './Deck';
 import { Icon } from './icons';
@@ -43,6 +43,22 @@ export function MenuSheet({ game, session }: { readonly game: Game; readonly ses
         )}
         <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Save and leave</button>
         <button type="button" className={`go whole ${sure !== null ? 'hot' : 'dim'}`} onClick={() => { ask('give up', () => { game.giveUp(); }); }}>{quick ? (sure !== null ? 'End it here? Your score counts' : 'End this belt') : sure !== null ? 'Lose a licence and give up?' : 'Give up this contract'}</button>
+      </div>
+    </div>
+  );
+}
+
+/** The contract can no longer be won, and the game says so before the player finds out the slow way. */
+export function HopelessSheet({ game, session, why }: { readonly game: Game; readonly session: Session; readonly why: string }): ReactElement {
+  const { asked, ask } = useSure<'again'>(), { licences } = game.profile;
+  return (
+    <div className="over" role="dialog" aria-modal="true" aria-label="This cannot be won any more">
+      <div className="metal sheet">
+        <div className="led center"><h2 className="amber">This cannot be won any more</h2><p>{why}</p><Licences left={licences} /></div>
+        <button type="button" className="go whole" autoFocus onClick={() => { session.playOn(); }}>Play on anyway</button>
+        <button type="button" className={`go whole ${asked === null ? 'dim' : 'hot'}`} data-testid="start-again" onClick={() => { ask('again', () => { game.giveUp(); }); }}>
+          {asked === null ? 'Start it again' : licences > 1 ? 'Really hand in a licence?' : 'Really hand in the last one?'}<small>{licences > 1 ? `Costs one licence, of the ${licences} we have` : 'Costs the last licence, and ends the charter'}</small>
+        </button>
       </div>
     </div>
   );
@@ -115,7 +131,7 @@ export function PlateScreen({ game }: { readonly game: Game }): ReactElement | n
           {plate.lines.map((line) => <p key={line}>{line}</p>)}
         </article>
         <p className="aside">{plate.after}</p>
-        <Said talk={lastWord(outcome.contract, 'won')} />
+        {outcome.said !== null && <Said talk={outcome.said} />}
         <button type="button" className="go whole" data-testid="onward" autoFocus onClick={() => { game.afterPlate(); }}>{nextContracts(outcome.contract).length > 0 ? 'Next contract' : 'Keep the plate'}</button>
       </div>
     </div>
@@ -130,7 +146,7 @@ function howClose({ goal, reason, contract, day }: Outcome): string {
 }
 
 export function LostScreen({ game }: { readonly game: Game }): ReactElement {
-  const { outcome, profile } = game, over = profile.licences <= 0, talk = outcome === null || outcome.reason === 'gaveUp' ? null : lastWord(outcome.contract, outcome.reason);
+  const { outcome, profile } = game, over = profile.licences <= 0, talk = outcome?.said ?? null;
   const known = profile.plates.length;
   return (
     <div className="over solid">

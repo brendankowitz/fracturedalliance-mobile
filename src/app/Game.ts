@@ -15,10 +15,12 @@ import {
 import { motion } from '@render/motion';
 import type { SceneName, Scenes, Stage } from '@render/Stage';
 import type { CaptainId } from '../story/captains';
+import type { Talk } from '../story/types';
 import { cuesFor, type CueName } from './audio/cues';
 import { SoundEngine } from './audio/SoundEngine';
 import { Voyage } from './flight';
 import { Session } from './Session';
+import { lastWord } from './story';
 import { showcase, SHOWCASE_DAYS, stepShowcase } from './showcase';
 import { VIEWS } from './views';
 import type { Drag, ViewId } from './views/view';
@@ -26,7 +28,9 @@ import type { Drag, ViewId } from './views/view';
 export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'lost' | 'over' | 'choice' | 'end'
   | 'captain' | 'blueprint' | 'belt' | 'beltOver' | 'archive' | 'settings';
 /** What the last contract came to, for the screens after it. */
-export interface Outcome { readonly contract: ContractId; readonly day: number; readonly goal: Progress; readonly reason: 'late' | 'command' | 'gaveUp' }
+export interface Outcome { readonly contract: ContractId; readonly day: number; readonly goal: Progress; readonly reason: 'late' | 'command' | 'gaveUp';
+  /** Somebody's last word on it. Nobody has one for a captain who gave up. */
+  readonly said: Talk | null }
 
 /** What a round of the open belt came to. */
 export interface BeltOutcome { readonly state: GameState; readonly best: number;
@@ -261,7 +265,8 @@ export class Game {
       return;
     }
     this.profile = { ...this.profile, heard: this.session?.heard ?? [] };
-    this.outcome = { contract: state.contract, day: dayOf(state), goal: goalOf(state), reason: gaveUp ? 'gaveUp' : state.rocks[0].buildings.some((b) => b.kind === 'command') ? 'late' : 'command' };
+    const reason = gaveUp ? 'gaveUp' : state.rocks[0].buildings.some((b) => b.kind === 'command') ? 'late' : 'command';
+    this.outcome = { contract: state.contract, day: dayOf(state), goal: goalOf(state), reason, said: state.result === 'won' ? lastWord(state, 'won') : reason === 'gaveUp' ? null : lastWord(state, reason) };
     this.profile = settle(this.profile, state);
     this.#save();
   }

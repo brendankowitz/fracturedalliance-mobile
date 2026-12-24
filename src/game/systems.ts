@@ -18,6 +18,7 @@ import { orders, type OrdersCommand, type OrdersEvent } from './orders';
 import { quick, type QuickCommand, type QuickEvent } from './quick';
 import { raid, type RaidCommand, type RaidEvent } from './raid';
 import { relations, type RelationsCommand, type RelationsEvent } from './relations';
+import { sides, type SidesCommand, type SidesEvent } from './sides';
 import type { GameState, Slices } from './state';
 import { trade, type TradeCommand, type TradeEvent } from './trade';
 
@@ -38,6 +39,7 @@ interface Commands {
   finds: FindsCommand;
   quick: QuickCommand;
   crisis: CrisisCommand;
+  sides: SidesCommand;
 }
 /** Whatever acts on a rock says which, in `rock`. */
 export type Command = Commands[keyof Commands];
@@ -57,6 +59,7 @@ interface Events {
   finds: FindsEvent;
   quick: QuickEvent;
   crisis: CrisisEvent;
+  sides: SidesEvent;
 }
 /** Whatever happens on a rock says which, in `rock`. */
 export type GameEvent = Events[keyof Events];
@@ -84,4 +87,4 @@ export interface System {
 }
 
 /** Relations come last, so that they see everything the others did to a rival in the same tick. */
-export const SYSTEMS: readonly System[] = [colony, trade, belt, raid, orders, fleet, barrage, burn, finds, quick, crisis, relations];
+export const SYSTEMS: readonly System[] = [colony, trade, belt, raid, orders, fleet, barrage, burn, finds, quick, crisis, sides, relations];

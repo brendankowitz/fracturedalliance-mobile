@@ -81,10 +81,10 @@ export function unseenFrom(seed: number, { truthsSeen }: Profile): number {
   return from;
 }
 
-type Charter = Pick<Profile, 'licences' | 'contract' | 'path' | 'attempts' | 'heard' | 'run' | 'flown' | 'truth' | 'captain' | 'blueprints' | 'picks' | 'friend' | 'trust' | 'grudge' | 'flagship' | 'craters' | 'hints'>;
+type Charter = Pick<Profile, 'licences' | 'contract' | 'path' | 'attempts' | 'heard' | 'run' | 'flown' | 'truth' | 'captain' | 'blueprints' | 'picks' | 'friend' | 'trust' | 'grudge' | 'refused' | 'flagship' | 'craters' | 'hints'>;
 const freshCharter = (seed: number): Charter => ({
   licences: LICENCES, contract: '1', path: [], attempts: 0, heard: [], run: null, flown: false, truth: truthOf(seed), captain: null, blueprints: [], picks: 0, friend: null,
-  trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: PLAIN_FLAGSHIP, craters: [], hints: 0,
+  trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, refused: null, flagship: PLAIN_FLAGSHIP, craters: [], hints: 0,
 });
 export const newProfile = (seed: number): Profile => ({
   version: 2, seed, charter: 1, ...freshCharter(seed), plates: [], truthsSeen: [], endings: [], unlocks: [], best: {}, quickBest: {}, quickRun: null, quickDay: null,
@@ -97,7 +97,7 @@ const SKIES_WITH_MAP: typeof SKIES = [...SKIES, null, 'minefield'];
 /** Under demands every 12 days a crowd that has to be housed cannot be paid for, and trying again would bring the same sky. */
 const NO_FESTIVAL: readonly ContractId[] = ['4'];
 
-const carryOf = ({ trust, grudge, flagship, craters, unlocks, hints }: Profile): Carry => ({ trust, grudge, flagship, craters, unlocks, hints });
+const carryOf = ({ trust, grudge, refused, flagship, craters, unlocks, hints }: Profile): Carry => ({ trust, grudge, refused, flagship, craters, unlocks, hints });
 
 /** Where the ore is found again after a loss, and what the sky is like, come from the charter's own number. */
 function siteOf(profile: Profile): { readonly seed: number; readonly condition: ConditionId | null } {
@@ -115,6 +115,8 @@ export function deal(profile: Profile): GameState {
   const state = newGame(profile.contract, seed, { captain, blueprints, friend, condition, terms: [], shape: null, carry: carryOf(profile) });
   // Contract 3a is where a second rock and freighters come in.
   if (!profile.path.includes('3a')) promise(state);
+  // Whoever has had ships of their own has never had missiles.
+  if (profile.path.includes('5a')) state.sides.loan = 'missiles';
   return state;
 }
 
@@ -216,7 +218,7 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
   if (!isRecord(data)) return null;
   if (data['version'] === 1) data = fromVersion1(data);
   if (!isRecord(data) || data['version'] !== 2) return null;
-  const { seed, charter, licences, contract, attempts, flown, truth, captain, picks, friend, trust, grudge, flagship, quickDay, settings } = data;
+  const { seed, charter, licences, contract, attempts, flown, truth, captain, picks, friend, trust, grudge, refused, flagship, quickDay, settings } = data;
   const whole = readRun(data['run']), belt = readRun(data['quickRun']), fresh = newProfile(isSeed(seed) ? seed : spare), truthsSeen = those(data['truthsSeen'], isTruth);
   const plates = those(data['plates'], isPlate), path = those(data['path'], isContract);
   const playing = isContract(contract) ? contract : whole?.contract ?? (plates.length > 0 ? '2' : '1');
@@ -237,6 +239,7 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
     friend: friend === 'hollum' || friend === 'grund' ? friend : null,
     trust: isRecord(trust) ? { kryll: amount(trust, 'kryll', 1, 5), hollum: amount(trust, 'hollum', 2, 5), grund: amount(trust, 'grund', 2, 5) } : null,
     grudge: { kryll: amount(grudge, 'kryll', 0, 5), hollum: amount(grudge, 'hollum', 0, 5), grund: amount(grudge, 'grund', 0, 5) },
+    refused: refused === 'hollum' || refused === 'grund' ? refused : null,
     flagship: { hull: hull === 'fighter' || hull === 'bastion' ? hull : 'scout', scars: amount(flagship, 'scars', 0), medals: amount(flagship, 'medals', 0) },
     craters: those(data['craters'], isCell),
     flown: typeof flown === 'boolean' ? flown : fresh.flown,

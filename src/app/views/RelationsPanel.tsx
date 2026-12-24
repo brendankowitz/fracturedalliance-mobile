@@ -6,6 +6,7 @@ import {
   AGENTS, agentDays, agentOut, atPeace, canDeal, canGift, giftFor, canSend, canSign, canVisit, CAUGHT_TRUST, DEALS, dealWith, firstCall, GIFT, hasAgents, hasDeals, homeOf, isBroken, isRaiding, MOST_TRUST, pointless,
   RIVALS, scapegoat, SLEEP_DAYS, TRUCE, TRUCE_TRUST, truceLeft, type Task,
 } from '@game/relations';
+import { enemyOf } from '@game/sides';
 import type { GameState, Rival } from '@game/state';
 import { Portrait } from '../components/Portrait';
 import { moodOf, Trust } from '../components/Trust';
@@ -69,12 +70,12 @@ function Card({ session, who, open }: { readonly session: Session; readonly who:
 interface Offer { readonly name: string; readonly line: string; readonly able: boolean; readonly sure?: string; readonly result?: string; readonly go: () => void }
 
 function offers(session: Session, who: Rival, openAgent: () => void): readonly Offer[] {
-  const { state } = session, { relations, rocks: [{ stores }] } = state, name = SHORT[who], trust = relations.trust[who];
+  const { state } = session, { relations, rocks: [{ stores }] } = state, name = SHORT[who], trust = relations.trust[who], enemy = enemyOf(state, who);
   const ore = giftFor(state, who), oreName = ORE[ore].name.toLowerCase(), liked = ore === GIFT.likes[who], gifted = relations.gifted.includes(who);
   const gift: Offer = {
     name: gifted ? 'Gift sent' : 'Send a gift', able: canGift(state, who, ore), go: () => { session.send({ type: 'present', who, ore }); },
     line: gifted ? 'One each contract' : trust === MOST_TRUST ? 'No need for gifts' : `${GIFT.crates} ${oreName}, we have ${stores[ore]}`,
-    sure: `Send ${GIFT.crates} ${oreName}?`, result: liked ? 'Not shipped, and not paid for. +1 trust' : 'Not what they like. No trust for it',
+    sure: `Send ${GIFT.crates} ${oreName}?`, result: liked ? (enemy === null ? 'Not shipped, and not paid for. +1 trust' : `+1 trust, and ${SHORT[enemy]} takes 1 away`) : 'Not what they like. No trust for it',
   };
   const left = truceLeft(state, who);
   const truce: Offer = {
@@ -86,7 +87,7 @@ function offers(session: Session, who: Rival, openAgent: () => void): readonly O
   const standing: Offer = {
     name: deal === undefined ? 'Standing deal' : 'Deal running', able: canDeal(state, who), go: () => { session.send({ type: 'deal', who }); },
     line: deal !== undefined ? `${wants}${deal.kept > 0 ? `, ${deal.kept} kept` : ''}` : atPeace(state, who) ? wants : 'Needs a truce',
-    sure: `Promise ${name}?`, result: `${'crates' in terms ? `Pays ${Math.round((terms.price - 1) * 100)}% over the hauler` : `Pays ${terms.pay} cr`}. A miss costs 1 trust`,
+    sure: `Promise ${name}?`, result: `${'crates' in terms ? `Pays ${Math.round((terms.price - 1) * 100)}% over the hauler` : `Pays ${terms.pay} cr`}. ${enemy === null ? 'A miss costs 1 trust' : `Trust it brings, ${SHORT[enemy]} takes away`}`,
   };
   const agent: Offer = {
     name: 'Send an agent', able: home !== undefined, go: openAgent,

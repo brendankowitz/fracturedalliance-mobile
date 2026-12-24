@@ -8,6 +8,7 @@ import type { BarrageState, Warhead } from './barrage';
 import type { BeltState } from './belt';
 import type { BurnState } from './burn';
 import type { CrisisState } from './crisis';
+import type { SidesState } from './sides';
 import type { FindsState } from './finds';
 import type { FleetState } from './fleet';
 import type { Hull, Part } from './hulls';
@@ -177,6 +178,7 @@ export interface Slices {
   finds: FindsState;
   quick: QuickState;
   crisis: CrisisState;
+  sides: SidesState;
 }
 
 export interface GameState extends Slices {

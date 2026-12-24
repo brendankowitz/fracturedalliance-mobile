@@ -16,6 +16,8 @@ export interface ContractStory {
   readonly mid: readonly Call[];
   readonly won: Talk;
   readonly lost: { readonly deadline: Talk; readonly command: Talk };
+  /** Where two are at war over us: what each says when we have broken their command, and when they have broken ours. */
+  readonly war?: { readonly beaten: Readonly<Record<'hollum' | 'grund', Talk>>; readonly beatUs: Readonly<Record<'hollum' | 'grund', Talk>> };
 }
 
 /** One reply, no cost. */
@@ -229,7 +231,7 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
         replies: [
           { text: 'Stand with the Elder', likely: 'Costs 1 trust with Odo. The Elder lends us what we have not used yet. Odo will be against us at Tribunal.', deed: 'side-elder', effects: [{ trust: { who: 'hollum', n: -1 } }] },
           { text: 'Stand with Odo', likely: 'Costs 1 trust with the Elder. Odo lends us what we have not used yet. The Elder will be against us at Tribunal.', deed: 'side-odo', effects: [{ trust: { who: 'grund', n: -1 } }] },
-          { text: 'Neither. Make peace', likely: 'The hard way. It needs trust 4 with both by day 150, and neither of them lends us a thing.', deed: 'side-nobody', effects: [] },
+          { text: 'Neither. Make peace', likely: 'The hard way. It needs trust 4 with both by day 150, and what we give to one costs trust with the other.', deed: 'side-nobody', effects: [] },
         ],
       },
     ],
@@ -255,6 +257,16 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
     lost: {
       deadline: { who: 'marlow', lines: ['Day 150, and they are still at it. That is one licence, captain.', 'They have both sent me the same angry letter. I wonder if they know.'] },
       command: { who: 'elder', lines: ['Your command is down. You stood in the middle. The middle is where it lands.'] },
+    },
+    war: {
+      beaten: {
+        hollum: { who: 'odo', lines: ['That was my office, my friend. It was also my house. It had the good chair in it.', 'I am not shouting. When Odo does not shout, you should worry.'] },
+        grund: { who: 'elder', lines: ['It is quiet here. We know how that goes. We have had thirty-one years of it.', 'Take what your miners found, and go. We will not wave.'] },
+      },
+      beatUs: {
+        hollum: { who: 'odo', lines: ['Your command is down, my friend. You picked the stone, and I picked ships.', 'I am sorry about the roof. I am a little proud of the aim.'] },
+        grund: { who: 'elder', lines: ['Your command is down. You chose, and so did we. We did not enjoy it.'] },
+      },
     },
   },
 

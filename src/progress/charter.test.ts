@@ -6,7 +6,7 @@ import { newGame } from '@game/newGame';
 import { setupOf } from '@game/quick';
 import type { GameState } from '@game/state';
 import { CAPTAIN_IDS } from '@game/rules';
-import { step } from '@game/step';
+import { apply, step } from '@game/step';
 import type { TruthId } from '../story/types';
 import { afterLoss, afterWin, blueprintsFor, canSkipAhead, captainsFor, conditionOf, deal, isUntouched, newCharter, newProfile, parseProfile, pick, settle, unseenFrom, type Profile } from './profile';
 
@@ -96,8 +96,11 @@ describe('blueprints', () => {
   it('are not taken when they were not offered', () => { expect(pick(won, 'glass', null)).toBe(won); });
   it('wait until there is something for them to change', () => {
     const offered = (): Set<string> => new Set(seeds.flatMap((seed) => blueprintsFor({ ...won, seed })));
+    // Ships, missiles and engines are there, so what changes them is dealt. Before there was a contract with engines, that was not.
+    vi.spyOn(contracts.CONTRACTS['6'], 'ready', 'get').mockReturnValue(false);
     expect(offered()).not.toContain('cold');
-    // Ships and missiles are there, so what changes them is dealt.
+    vi.restoreAllMocks();
+    expect(offered()).toContain('cold');
     for (const id of ['glass', 'split']) expect(offered()).toContain(id);
     everythingReady();
     expect(offered().size).toBe(13);
@@ -143,4 +146,25 @@ it('keeps what a quick round turned up while a contract was under way, won or lo
     run.result = result;
     expect([...settle(settle({ ...start, run }, round), run).unlocks].sort()).toEqual(['find:cat', 'find:dog', 'find:egg']);
   }
+});
+
+describe('contract 6 in a charter', () => {
+  const near = (path: readonly contracts.ContractId[]): Profile => ({ ...newProfile(5), contract: '6', path, trust: { kryll: 5, hollum: 5, grund: 5 } });
+  it('starts with trust 3 at most, so that peace is never won on the first day', () => {
+    expect(deal(near(['1', '2', '3b', '4', '5a'])).relations.trust).toEqual({ kryll: 3, hollum: 3, grund: 3 });
+  });
+  it('lends whichever of ships and missiles was never used', () => {
+    expect((['5a', '5b'] as const).map((five) => deal(near(['1', '2', '3b', '4', five])).sides.loan)).toEqual(['missiles', 'ships']);
+  });
+  it('is kept for Tribunal: whom we stood against, their trust, and the sixth plate', () => {
+    const start = near(['1', '2', '3b', '4', '5b']), run = deal(start);
+    apply(run, { type: 'side', ally: 'grund' });
+    run.relations.trust.hollum = 0;
+    run.result = 'won';
+    const after = settle({ ...start, run }, run), saved = parseProfile(JSON.stringify(after));
+    expect(saved).toMatchObject({ refused: 'hollum', trust: { hollum: 0, grund: 3 } });
+    expect(saved?.plates).toContain(6);
+    // A save from before there was a war has stood against nobody.
+    expect(parseProfile(JSON.stringify({ ...after, refused: undefined }))?.refused).toBeNull();
+  });
 });

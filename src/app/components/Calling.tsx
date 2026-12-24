@@ -51,11 +51,11 @@ function Replies({ session, call, answer }: { readonly session: Session; readonl
   return (
     <>
       {call.replies.map((reply, n) => {
-        const lacks = lackingFor(session.state, reply, call.rock), sure = asked === reply.text, give = (): void => { answer(reply); };
+        const lacks = lackingFor(session.state, reply, call.rock), sure = asked === reply.text, once = reply.cost === undefined && reply.sure === undefined, give = (): void => { answer(reply); };
         return (
           <button type="button" key={reply.text} className={`go whole ${sure ? 'hot' : ''}`} data-testid="answer" autoFocus={n === 0} disabled={!session.canGive(reply)}
-            onClick={() => { if (reply.cost === undefined) give(); else ask(reply.text, give); }}>
-            {sure ? `Really? ${reply.text}` : reply.text}{lacks !== null && <b className="lacks">{lacks}</b>}{reply.likely !== undefined && <small>{useless(session.state, reply) ?? reply.likely}</small>}
+            onClick={() => { if (once) give(); else ask(reply.text, give); }}>
+            {sure ? `Really? ${reply.text}` : reply.text}{lacks !== null && <b className="lacks">{lacks}</b>}{reply.likely !== undefined && <small>{useless(session.state, reply) ?? (sure ? reply.sure ?? reply.likely : reply.likely)}</small>}
           </button>
         );
       })}

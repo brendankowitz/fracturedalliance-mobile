@@ -10,6 +10,8 @@ export interface Reply {
   readonly text: string;
   /** What it will probably cost or bring, shown under it. */
   readonly likely?: string;
+  /** The same with the numbers in it, for a choice that cannot be taken back. It is asked twice, and this shows in between. */
+  readonly sure?: string;
   /** Credits, crates or people to give up. A reply with a cost asks to be tapped twice, and cannot be given without the means. */
   readonly cost?: readonly Effect[];
   /** What it sets in motion, once it is paid for. */
@@ -44,6 +46,8 @@ export type When = (state: GameState, charter: Charter) => boolean;
 export interface ContractCalls {
   readonly when: Readonly<Record<string, When>>;
   readonly deeds?: Readonly<Partial<Record<Deed, readonly Command[]>>>;
+  /** What a deed comes to exactly, for one that is asked about twice. */
+  readonly sure?: Readonly<Partial<Record<Deed, (state: GameState) => string>>>;
 }
 
 const isCost = (effect: Effect): boolean => ('credits' in effect && effect.credits < 0) || ('crates' in effect && effect.crates.n < 0) || ('people' in effect && effect.people < 0);
@@ -60,16 +64,17 @@ export function useless(state: GameState, reply: Reply): string | null {
 
 interface Around {
   readonly deeds?: ContractCalls['deeds'];
+  readonly sure?: ContractCalls['sure'];
   /** Where everything a reply brings lands. Anvil when it is not given. */
   readonly rock?: number;
   /** What tells the game that this reply was given, by its place among them. -1 is for "Not today". */
   readonly close?: (reply: number) => readonly Command[];
 }
-export function toCall(state: GameState, { id, who, lines, replies }: Omit<Written, 'when'>, { deeds = {}, rock = 0, close = () => [] }: Around = {}): Call {
+export function toCall(state: GameState, { id, who, lines, replies }: Omit<Written, 'when'>, { deeds = {}, sure = {}, rock = 0, close = () => [] }: Around = {}): Call {
   const ready = ({ text, likely, effects = [], deed }: Written['replies'][number], n: number): Reply => {
-    const cost = effects.filter(isCost);
+    const cost = effects.filter(isCost), exact = deed === undefined ? undefined : sure[deed]?.(state);
     return {
-      text, ...(likely === undefined ? {} : { likely }), ...(cost.length === 0 ? {} : { cost }),
+      text, ...(likely === undefined ? {} : { likely }), ...(exact === undefined ? {} : { sure: exact }), ...(cost.length === 0 ? {} : { cost }),
       then: [...effects.filter((effect) => !isCost(effect)).map((effect) => ({ type: 'effect', rock, effect }) as const), ...(deed === undefined ? [] : deeds[deed] ?? []), ...close(n)],
     };
   };

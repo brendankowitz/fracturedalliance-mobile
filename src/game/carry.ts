@@ -9,6 +9,8 @@ export interface Carry {
   readonly trust: Readonly<Record<Rival, number>> | null;
   /** Trust lost by destroying something, and not yet won back. */
   readonly grudge: Readonly<Record<Rival, number>>;
+  /** Whom we stood against when both the Elder and Odo called. */
+  readonly refused: 'hollum' | 'grund' | null;
   readonly flagship: Flagship;
   /** Craters made on Anvil, beyond those it always had. */
   readonly craters: readonly number[];

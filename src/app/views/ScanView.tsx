@@ -1,14 +1,15 @@
 /** The belt map: pull a line from a rock of ours to send something down it, or tap a rock to see what it is. */
 import { useState, type ReactElement } from 'react';
 import { firesOn } from '@game/barrage';
-import { beltRock, homes, isWreck, lateFee, minesBetween, moveTrip, scoutTrip, settleTrip, type BeltCommand, type Trip } from '@game/belt';
+import { beltRock, daysTo, homes, isWreck, lateFee, minesBetween, moveTrip, scoutTrip, settleTrip, type BeltCommand, type Trip } from '@game/belt';
 import { supply } from '@game/colony';
-import { canVisit, MOST_TRUST, raidsBy, truceLeft } from '@game/relations';
+import { canVisit, homeOf, MOST_TRUST, raidsBy, truceLeft } from '@game/relations';
 import { DAY, ORE, ORES } from '@game/content';
 import { breaksTruce, fleetDays, hasDock, isHome, sailors, stuck, type FleetCommand } from '@game/fleet';
 import { FREIGHTER, flightOf, freightTrip, resale, waitsFor, type Cargo, type Route } from '@game/freight';
 import { enginesOn, flightPlan } from '@game/move';
-import { runLacks } from '@game/ram';
+import { RUN_UP, runLacks } from '@game/ram';
+import { refusedBy } from '@game/sides';
 import { colonyAt, contractOf, underAttack, type GameState, type Owner, type Rival } from '@game/state';
 import type { BeltMap } from '@render/Map';
 import { seamArt, urlOf } from '@render/pictures';
@@ -35,8 +36,9 @@ function fleetTrip(state: GameState, from: number, to: number): Trip {
 }
 /** What is known to wait there for whoever comes to fight. Nobody can count turrets on a rock that no one has seen. The card has room for one line of it on a small phone. */
 function waits(state: GameState, to: number, owner: Owner, known: boolean): string {
+  const walls = owner === 'hollum' || owner === 'grund' ? state.sides.walls[owner] : 0;
   const { contempt } = state.fleet, count = colonyAt(state, to)?.buildings.filter(({ kind }) => kind === 'turret').length ?? 0, turrets = count === 0 ? 'no turrets' : count === 1 ? '1 turret' : `${count} turrets`;
-  if (contempt === null || contempt.lair !== to || contempt.hp <= 0) return known ? `${LIVES[owner]} It has ${turrets}.` : LIVES[owner];
+  if (contempt === null || contempt.lair !== to || contempt.hp <= 0) return known ? `${LIVES[owner]} It has ${turrets}${walls === 0 ? '' : `, and ${walls} walls round the command`}.` : LIVES[owner];
   if (!isHome(state, to)) return known ? `The gunship is out. It left ${turrets}.` : 'The gunship is out hunting.';
   return known ? `The gunship is here, behind ${turrets}.` : 'The gunship sleeps here.';
 }
@@ -329,6 +331,12 @@ function hint({ state, looks }: Session): string | null {
   const hit = homes(state).find(underAttack);
   if (hit !== undefined) return `Raiders at ${nameOf(state, hit.rock)}! Tap it, and go there.`;
   if (looks.map.fleet === true) return 'Pull a line to where the fleet should go.';
+  const foe = refusedBy(state), home = foe === null ? undefined : homeOf(state, foe);
+  if (home !== undefined && canMove(state)) {
+    const lacks = runLacks(state, home.rock), name = nameOf(state, home.rock);
+    if (lacks === null) return `We lie beside ${name}. Tap it to ram it.`;
+    if (daysTo(state, 0, home.rock, 1) > RUN_UP) return `Pull a line from Anvil to ${name}, and the whole rock flies there.`;
+  }
   if (hasDock(state) && sailors(state, 0).length > 0) return 'Pull a line from Anvil to a rival to attack, or into the dark to scout.';
   const { goal } = contractOf(state), { map, journeys } = state.belt, wanted = goal.kind === 'shipOre' ? map.filter(({ rich }) => rich.includes(goal.ore)) : [];
   if (state.belt.ambush !== null || homes(state).length > 1) return null;

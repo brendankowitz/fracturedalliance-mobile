@@ -10,6 +10,7 @@ import { DAY, ORES, TANK, type Ore } from './content';
 import { sendOff } from './journeys';
 import { isWar, planRaid, warning } from './raid';
 import { createRng } from './rng';
+import { enemyOf, refusedBy } from './sides';
 import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState, type Rival } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { newShip, newWarship } from './hulls';
@@ -148,6 +149,13 @@ export function changeTrust(state: GameState, who: Rival, n: number, events: Gam
   if (moved !== 0) events.push({ type: 'trust', who, n: moved });
 }
 
+/** What they are given pleases them, and costs as much with whoever is at war with them. */
+function please(state: GameState, who: Rival, events: GameEvent[]): void {
+  const enemy = enemyOf(state, who);
+  changeTrust(state, who, 1, events);
+  if (enemy !== null) changeTrust(state, enemy, -1, events);
+}
+
 /** Whether a truce holds with them. */
 export const atPeace = (state: GameState, who: Rival): boolean => state.relations.truce[who] !== null;
 export const isBroken = (state: GameState, who: Rival): boolean => state.relations.broken.includes(who);
@@ -201,8 +209,14 @@ const volleysOf = (ships: number): number => Math.min(4, ships);
 export const raidsBy = ({ raid, belt }: GameState, who: Rival): number[] =>
   [...raid.coming.filter((coming) => coming.who === who), ...belt.journeys.filter((trip) => trip.kind === 'raid' && trip.side === who && trip.load.contempt !== true)].map(({ due }) => due);
 
+/** The first tick from this one on that is far enough from every raid there has been and will be, whoever sends it. */
+export function apart(state: GameState, from: number): number {
+  const all = RIVALS.flatMap((who) => [...raidsBy(state, who), state.relations.raids[who].last ?? -Infinity]).sort((a, b) => a - b);
+  return all.reduce((due, other) => (Math.abs(due - other) < APART_DAYS * DAY ? other + APART_DAYS * DAY : due), from);
+}
 /** The tick for a raid this many days from now, or later when the last one would still be fresh. */
 function nextDue(state: GameState, who: Rival, days: number): number {
+  if (contractOf(state).sides !== undefined) return apart(state, state.tick + days * DAY);
   const due = Math.max(state.tick + days * DAY, Math.max(state.relations.raids[who].last ?? -Infinity, ...raidsBy(state, who)) + APART_DAYS * DAY), hunt = nextHunt(state);
   // Nobody cares to be there at the same time as the gunship.
   return hunt !== null && Math.abs(due - hunt) < APART_DAYS * DAY ? hunt + APART_DAYS * DAY : due;
@@ -214,7 +228,7 @@ function nextHunt({ rocks: [anvil], fleet: { contempt }, belt: { journeys }, tic
 }
 
 /** Sends a raid for what they think of us. Under a truce they first break it, and that takes longer. */
-function comeFor(state: GameState, who: Rival, ships: number, events: GameEvent[]): void {
+export function comeFor(state: GameState, who: Rival, ships: number, events: GameEvent[]): void {
   const { relations } = state, days = atPeace(state, who) ? BREAKING_DAYS : ANNOUNCED_DAYS, due = nextDue(state, who, days), before = relations.breaking[who];
   // They are on their way already, and only bring more.
   if (before !== null) { relations.breaking[who] = { ...before, ships: Math.max(ships, before.ships) }; return; }
@@ -238,7 +252,8 @@ function landed(state: GameState, { ships }: Colony): void {
 /** At no trust at all they come, again and again. */
 function angers(state: GameState, who: Rival, events: GameEvent[]): void {
   const { sent, last } = state.relations.raids[who];
-  if (state.relations.trust[who] > 0 || state.tick < (last === null || sent === 0 || who === 'grund' ? PEACE_DAYS[who] * DAY : last + (ANGRY_DAYS - ANNOUNCED_DAYS) * DAY)) return;
+  // Whoever is at war over us has a timetable, and needs no other reason.
+  if (who === refusedBy(state) || (state.sides.ally === 'nobody' && who !== 'kryll') || state.relations.trust[who] > 0 || state.tick < (last === null || sent === 0 || who === 'grund' ? PEACE_DAYS[who] * DAY : last + (ANGRY_DAYS - ANNOUNCED_DAYS) * DAY)) return;
   if (!atPeace(state, who)) ring(state, who, 'attack', events);
   comeFor(state, who, 2 + Math.min(3, sent), events);
 }
@@ -355,7 +370,7 @@ function endHaul(state: GameState, deal: StandingDeal, events: GameEvent[]): voi
     deal.kept += 1;
     deal.missed = 0;
     events.push({ type: 'dealKept', who });
-    if (deal.kept % DEAL.earns === 0) changeTrust(state, who, 1, events);
+    if (deal.kept % DEAL.earns === 0) please(state, who, events);
     return;
   }
   deal.kept = 0;
@@ -506,7 +521,7 @@ function obey(state: GameState, command: Parameters<System['apply']>[1], events:
       if (command.ore !== GIFT.likes[command.who]) { speak(state, command.who, 'giftUnwanted'); return true; }
       relations.gifted.push(command.who);
       speak(state, command.who, 'gift');
-      changeTrust(state, command.who, 1, events);
+      please(state, command.who, events);
       return true;
     case 'agent': {
       const { who, task } = command, home = homeOf(state, who);
@@ -584,11 +599,12 @@ export const relations: System = {
     };
   },
   carryIn(state, { trust, grudge }) {
-    const { relations: now, rules } = state, { demands } = contractOf(state);
+    const { relations: now, rules } = state, { demands, mostTrust = MOST_TRUST } = contractOf(state);
     now.grudge = { ...grudge };
     if (trust !== null) now.trust = { ...trust };
     now.trust.hollum = Math.max(now.trust.hollum, rules.leastHollum);
     now.trust.grund = Math.max(now.trust.grund, rules.leastGrund);
+    for (const who of RIVALS) now.trust[who] = Math.min(now.trust[who], mostTrust);
     if (demands !== undefined) now.trust[demands.who] = Math.min(now.trust[demands.who], demands.mostTrust);
   },
   carryOut: ({ relations: { trust, grudge } }) => ({ trust: { ...trust }, grudge: { ...grudge } }),

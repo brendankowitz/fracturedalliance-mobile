@@ -4,6 +4,7 @@ import { goalOf } from '@game/goal';
 import { newGame } from '@game/newGame';
 import { newProfile } from '@progress/profile';
 import { Game } from '../Game';
+import { lastWord } from '../story';
 import { EndScreen, LostScreen, PlateScreen, Title } from './Screens';
 
 vi.stubGlobal('matchMedia', () => new EventTarget());
@@ -31,14 +32,14 @@ it('says so when nothing will be saved, and only then', () => {
 });
 
 it('ends with a face and what they have to say, but not about a deadline nobody waited for', () => {
-  const game = gameWith(JSON.stringify(newProfile(3))), outcome = { contract: '4' as const, day: 100, goal: goalOf(newGame('4', 3)) };
+  const game = gameWith(JSON.stringify(newProfile(3))), state = newGame('4', 3), outcome = { contract: '4' as const, day: 100, goal: goalOf(state) };
   const said = (): string | null | undefined => screen.queryByTestId('said')?.textContent;
-  game.outcome = { ...outcome, reason: 'late' };
+  game.outcome = { ...outcome, reason: 'late', said: lastWord(state, 'won') };
   const won = render(<PlateScreen game={game} />);
   expect(said()).toContain('Vex');
   won.unmount();
   for (const [reason, there] of [['late', true], ['command', true], ['gaveUp', false]] as const) {
-    game.outcome = { ...outcome, reason };
+    game.outcome = { ...outcome, reason, said: reason === 'gaveUp' ? null : lastWord(state, reason) };
     const lost = render(<LostScreen game={game} />);
     expect(said() !== undefined).toBe(there);
     lost.unmount();

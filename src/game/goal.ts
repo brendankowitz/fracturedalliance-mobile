@@ -1,7 +1,12 @@
 /** What a contract asks for, in words, and how far along it is. */
-import { ORE } from './content';
 import type { Goal } from './contracts';
-import { contractOf, dayOf, type GameState } from './state';
+import { loadedNow, OUR_DAYS } from './barrage';
+import { DAY, ORE } from './content';
+import { fleetDays, sailors } from './fleet';
+import { runLacks } from './ram';
+import { homeOf, TRUCE, truceLeft } from './relations';
+import { refusedBy } from './sides';
+import { colonyAt, contractOf, dayOf, deadlineOf, type GameState } from './state';
 
 /** As an instruction, to be followed by "by day 100". */
 export function goalLine(goal: Goal): string {
@@ -40,7 +45,10 @@ export function goalOf(state: GameState): Progress {
       const sides = ['hollum', 'grund'] as const, least = Math.min(...sides.map((who) => relations.trust[who]));
       const broken = sides.filter((who) => relations.broken.includes(who));
       if (broken.length > 0) return { done: goal.trust, of: goal.trust, text: broken.length > 1 ? 'Both commands are broken' : `${broken[0] === 'hollum' ? 'Odo' : 'The Elder'}’s command is broken` };
-      return { done: least, of: goal.trust, text: `Trust with both: ${least} of ${goal.trust}` };
+      const against = refusedBy(state), walls = contractOf(state).sides?.walls ?? 0;
+      if (against === null || least >= goal.trust) return { done: least, of: goal.trust, text: `Trust with both: ${least} of ${goal.trust}` };
+      const left = state.sides.walls[against], whose = against === 'hollum' ? 'Hollum' : 'Grund';
+      return { done: walls - left, of: walls + 1, text: left === walls ? `${whose} command still stands` : left === 0 ? `${whose} command has no walls left` : `${whose} command: ${left} of ${walls} walls left` };
     }
     case 'reach': {
       const done = state.belt.reached.includes(goal.place) ? 1 : 0;
@@ -48,3 +56,33 @@ export function goalOf(state: GameState): Progress {
     }
   }
 }
+
+/** With more days than this left, whatever is still missing can be built and sent. */
+const ENOUGH_DAYS = 10;
+/** The most trust that truces can still bring with each of them, before the end. */
+function trustToCome(state: GameState, who: 'hollum' | 'grund', days: number): number {
+  const left = truceLeft(state, who), held = left === null ? 0 : TRUCE.days - left / DAY;
+  return Math.floor((held + days) / TRUCE.earns) - Math.floor(held / TRUCE.earns);
+}
+/** Whether anything of ours can still be over their command in time: what is there, what is on the way, and what could leave now. */
+function canStrike(state: GameState, rock: number, days: number): boolean {
+  const here = colonyAt(state, rock), loaded = loadedNow(state) > 0;
+  if (here?.ships.some(({ side }) => side === 'us') === true || here?.missiles.some(({ side }) => side === 'us') === true) return true;
+  if (state.belt.journeys.some(({ side, kind, to }) => side === 'us' && to === rock && (kind === 'missiles' || kind === 'raid'))) return true;
+  if (loaded && days >= OUR_DAYS) return true;
+  const going = sailors(state, 0);
+  if (going.length > 0 && fleetDays(state, 0, rock, going) <= days) return true;
+  return state.burn.run !== null || state.burn.flight !== null || runLacks(state, rock) === null;
+}
+/** Why the contract cannot be won any more, in words for the player. Null while it can, or while nobody can tell. A kind of goal that can run out of road has its own case here. */
+export function outOfReach(state: GameState): string | null {
+  const { goal } = contractOf(state), days = deadlineOf(state) - (state.tick / DAY);
+  if (state.mode !== 'contract' || goal.kind !== 'breakOrPeace' || days >= ENOUGH_DAYS) return null;
+  const both = ['hollum', 'grund'] as const, { trust } = state.relations;
+  if (both.flatMap((who) => homeOf(state, who) ?? []).some(({ rock }) => canStrike(state, rock, days))) return null;
+  // What one is given costs as much with the other, so only the two together can fall short.
+  const missing = 2 * goal.trust - both.reduce((sum, who) => sum + Math.min(goal.trust, trust[who]) + trustToCome(state, who, days), 0);
+  return missing <= (refusedBy(state) === null ? SUPPER : 0) ? null : `Nothing of ours can break a command in the ${Math.ceil(days)} ${days <= 1 ? 'day' : 'days'} left, and they will not both trust us by then.`;
+}
+/** Trust that asking them both to supper can still bring. */
+const SUPPER = 2;

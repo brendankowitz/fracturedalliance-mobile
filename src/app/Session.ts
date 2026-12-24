@@ -1,6 +1,7 @@
 /** One contract being played: the clock, what the player is holding, and what has just happened. */
 import { affords } from '@game/colony';
 import { TICKS_PER_SECOND } from '@game/content';
+import { outOfReach } from '@game/goal';
 import { colonyAt, type Colony, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import type { Command, GameEvent } from '@game/systems';
@@ -28,6 +29,9 @@ export class Session {
   note = '';
   version = 0;
   menu = false;
+  /** Why the contract cannot be won any more, until the player has decided what to do about it. */
+  hopeless: string | null = null;
+  #playsOn = false;
   readonly #charter: Charter;
   #noteFor = 0;
   #owed = 0;
@@ -41,6 +45,7 @@ export class Session {
     this.heard = heard;
     if (paused) this.speed = 0;
     if (state.burn.run !== null) this.view = 'burn';
+    this.#look();
     this.#ring();
   }
 
@@ -51,7 +56,7 @@ export class Session {
   /** The rock of ours that the panels are about, also while the player looks at somebody else's. */
   get home(): Colony { return this.colony.owner === 'us' ? this.colony : this.state.rocks[0]; }
   /** Something lies over the game, so whatever was being held is let go of. */
-  get covered(): boolean { return this.call !== null || this.menu || this.choosing; }
+  get covered(): boolean { return this.call !== null || this.menu || this.choosing || this.hopeless !== null; }
   say(note: string): void { this.note = note; this.#noteFor = NOTE_SECONDS; }
   hush(): void { this.note = ''; this.#noteFor = 0; }
 
@@ -59,7 +64,7 @@ export class Session {
   get part(): number { return this.stopped ? 0 : this.#owed; }
   /** Two gifts wait to be chosen between. */
   get choosing(): boolean { return this.state.quick.gifts.length > 0; }
-  get stopped(): boolean { return this.speed === 0 || this.call !== null || this.menu || this.choosing || this.state.result !== null; }
+  get stopped(): boolean { return this.speed === 0 || this.covered || this.state.result !== null; }
 
   /** A run is flown by hand, so Fast has to wait until it is over. */
   get #pace(): number { return this.state.burn.run === null ? this.speed : Math.min(1, this.speed); }
@@ -78,6 +83,7 @@ export class Session {
       const events: GameEvent[] = [];
       while (this.#owed >= 1) { this.#owed -= 1; events.push(...step(this.state)); }
       if (events.length > 0) this.#tell(events);
+      if (events.some(({ type }) => type === 'day')) this.#look();
       // What was held over a rock that has gone must not end up on Anvil.
       if (colonyAt(this.state, this.rock) === undefined) { this.rock = 0; this.#putDown(); }
       this.#ring();
@@ -93,6 +99,8 @@ export class Session {
     this.call = nextCall(this.state, this.heard, this.#charter);
     if (this.call !== null) this.changed();
   }
+  #look(): void { if (!this.#playsOn && this.state.result === null && this.state.burn.run === null) this.hopeless = outOfReach(this.state); }
+  playOn(): void { this.#playsOn = true; this.hopeless = null; this.changed(); }
   /** Opens a call that waits under Comms. */
   take(call: Call): void { this.call = greeted(this.state, this.heard, call); this.changed(); }
   /** Closes it unanswered. It goes on waiting. */

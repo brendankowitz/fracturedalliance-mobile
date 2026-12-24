@@ -10,8 +10,10 @@ import { scramble } from './fleet';
 import { HULLS, newShip, newWarship, type Hull } from './hulls';
 import { sendOff } from './journeys';
 import { missesUs } from './move';
+import { ANNOUNCED_DAYS, apart } from './relations';
 import { createRng } from './rng';
 import { STANDARD } from './rules';
+import { walled } from './sides';
 import { at, colonyAt, contractOf, finished, isEnemy, underAttack, type Building, type Colony, type GameState, type Owner, type Ship, type Side } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { flyWar, harm } from './war';
@@ -68,6 +70,8 @@ function steer(ship: Ship, to: Point, rate: number): number {
 
 /** Vaults first, then anything still whole, then what is damaged, and command only when it stands alone. */
 export function pickTarget(state: GameState, colony: Colony, taken: ReadonlySet<number | null>): number | null {
+  // Where a command has to be broken, ours have been told to go for nothing else.
+  if (colony.owner !== 'us' && contractOf(state).sides !== undefined) return colony.buildings.find(({ kind }) => kind === 'command')?.cell ?? null;
   const rng = createRng(state.rng), first = colony.owner === 'us' && state.rules.vaultsHidden ? 'habitat' : 'vault';
   const standing = colony.buildings.filter((b) => b.kind !== 'command' && finished(b));
   const open = standing.filter((b) => !b.hurt && !taken.has(b.cell));
@@ -86,6 +90,10 @@ export function strike(state: GameState, colony: Colony, cell: number, from: Poi
   if (shield !== undefined) {
     shield.hits += 1;
     if (shield.hits >= SHIELD.hits) { shield.hits = 0; shield.restUntil = state.tick + SHIELD.restDays * DAY; }
+    events.push({ type: 'shielded', rock, cell, at: from });
+    return;
+  }
+  if (building.kind === 'command' && (colony.owner === 'hollum' || colony.owner === 'grund') && walled(state, colony.owner, events)) {
     events.push({ type: 'shielded', rock, cell, at: from });
     return;
   }
@@ -322,7 +330,7 @@ export const raid: System = {
       return true;
     }
     if (command.type !== 'effect' || !('raid' in command.effect)) return false;
-    planRaid(state, { rock: command.rock, ...command.effect.raid }, events);
+    planRaid(state, { rock: command.rock, ...command.effect.raid, ...(contractOf(state).sides === undefined ? {} : { due: apart(state, state.tick + ANNOUNCED_DAYS * DAY) }) }, events);
     events.push(command);
     return true;
   },
