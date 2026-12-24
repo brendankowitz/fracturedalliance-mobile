@@ -10,16 +10,17 @@ import type { Party } from '@game/sides';
 import { dayOf, type GameState } from '@game/state';
 import { apply } from '@game/step';
 import { hauler } from '@game/trade';
+import type { TurretKind } from '@game/turrets';
 import { COLONY, mason } from './captain';
-import { play, type Played } from './player';
+import { gunsOf, play, type Played } from './player';
 import { CARELESS, STEADY } from './rammer';
 import type { Hand } from './crossfire';
 
-export interface Past { readonly refused: Party | null; readonly named: boolean; readonly truth: TruthId; readonly trust: Readonly<Record<'kryll' | Party, number>> }
-/** Whoever stood with one of the two in the war before, and never found out who did it. */
+export interface Past { readonly refused: Party | null; readonly named: boolean; readonly truth: TruthId; readonly trust: Readonly<Record<'kryll' | Party, number>>; readonly plans: readonly TurretKind[] }
+/** Whoever stood with one of the two in the war before, never found out who did it, and has had no plans from anybody. */
 export const usual = (seed: number): Past => {
   const refused = seed % 2 === 0 ? 'hollum' : 'grund', truths = ['engineer', 'clerk', 'seller', 'vote', 'prospectus', 'family'] as const;
-  return { refused, named: false, truth: truths[seed % truths.length] ?? 'clerk', trust: { kryll: 1, hollum: 3, grund: 3, [refused]: 1 } };
+  return { refused, named: false, truth: truths[seed % truths.length] ?? 'clerk', trust: { kryll: 1, hollum: 3, grund: 3, [refused]: 1 }, plans: [] };
 };
 
 /** The first patrol is announced long before it is here, so whoever looks has a turret by then. */
@@ -31,10 +32,11 @@ const GIVES_UP = 250;
 const LEAVES = 70;
 /** For how many days the steady one gets ready at the door. */
 const PATIENCE = 30;
-/** The whole contract, to one of the endings. The steady one goes with three turrets and repairs at the door before choosing. The careless one goes as soon as an engine runs, and chooses at once. */
+/** The whole contract, to one of the endings. The steady one goes with three twin turrets, or as many pop guns as do the same, and repairs at the door before choosing. The careless one goes as soon as an engine runs, and chooses at once. */
 export function tribunal(hand: Hand, how: EndingId, seed: number, past: Past = usual(seed), watch: (state: GameState) => void = () => undefined): Played & { readonly reached: number | null; readonly chose: number | null } {
   const state = newGame('7', seed), steady = hand === 'steady', rebuild = mason(), [anvil] = state.rocks;
   Object.assign(state.relations.trust, past.trust);
+  state.plans.owned = past.plans;
   Object.assign(state.court, { refused: past.refused, named: past.named, truth: past.truth });
   let reached: number | null = null, chose: number | null = null;
   const count = (kind: Kind): number => anvil.buildings.filter((b) => b.kind === kind && b.on).length;
@@ -59,11 +61,11 @@ export function tribunal(hand: Hand, how: EndingId, seed: number, past: Past = u
       if (steady || dayOf(now) % 9 === 0) rebuild(now);
       if (hauler(now).docked) for (const ore of ORES) apply(now, { type: 'load', rock: 0, ore, crates: Math.max(0, Math.min(5, anvil.stores[ore] - (ore === 'ember' ? 30 : 0))) });
       const place = courtRock(now)?.id;
-      if (phase === 'way' && place !== undefined && count('engine') > 0 && (!steady || dayOf(now) > LEAVES || (count('turret') >= 3 && whole))) go(place);
+      if (phase === 'way' && place !== undefined && count('engine') > 0 && (!steady || dayOf(now) > LEAVES || (gunsOf(anvil) >= 3 && whole))) go(place);
       if (phase === 'guard') reached ??= dayOf(now);
       if (phase === 'sell' && buyer !== null) go(buyer);
       // The clock has stopped, so there is time to get ready for what comes next.
-      if (phase !== 'door' || (steady && now.tick - now.court.since < PATIENCE * DAY && (!whole || count('turret') < 4 || (how === 'sell' && anvil.stores.ember < 18))) || (how === 'sell' && count('engine') === 0)) return;
+      if (phase !== 'door' || (steady && now.tick - now.court.since < PATIENCE * DAY && (!whole || gunsOf(anvil) < 4 || (how === 'sell' && anvil.stores.ember < 18))) || (how === 'sell' && count('engine') === 0)) return;
       chose ??= dayOf(now);
       apply(now, { type: 'finish', how });
     },

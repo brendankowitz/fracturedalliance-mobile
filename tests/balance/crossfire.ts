@@ -12,6 +12,7 @@ import { refusedBy, type Loan, type Party } from '@game/sides';
 import { dayOf, type Colony, type GameState } from '@game/state';
 import { apply } from '@game/step';
 import { hauler } from '@game/trade';
+import type { TurretKind } from '@game/turrets';
 import { COLONY, mason, type Order } from './captain';
 import { answerCalls } from './people';
 import { play, type Played } from './player';
@@ -105,8 +106,9 @@ const LISTS: Readonly<Record<Road, readonly Kind[]>> = {
   barrage: ['mine', 'mine', 'solar', 'silo', ...COLONY.slice(3), 'silo', 'solar', ...MORE], peace: [...COLONY, ...MORE],
 };
 /** Two careless rammers in three go as soon as they have two engines, which a careless pilot burns out. Careless captains go with four ships. */
-export function travel(road: Road, hand: Hand, seed: number, loan: Loan = road === 'barrage' ? 'missiles' : 'ships', ally: Party | 'nobody' = road === 'peace' ? 'nobody' : seed % 2 === 0 ? 'grund' : 'hollum', watch: Player = () => undefined): Played {
+export function travel(road: Road, hand: Hand, seed: number, loan: Loan = road === 'barrage' ? 'missiles' : 'ships', ally: Party | 'nobody' = road === 'peace' ? 'nobody' : seed % 2 === 0 ? 'grund' : 'hollum', watch: Player = () => undefined, plans: readonly TurretKind[] = []): Played {
   const state = crossfire(seed, ally, loan), rebuild = mason(), steady = hand === 'steady';
+  state.plans.owned = plans;
   const does = { ram: () => rammer(hand, steady || seed % 3 > 0 ? 2 : 3), fleet: () => captain(RACKED, steady ? 6 : 4, steady ? 9 : 5), barrage: () => gunner(hand, steady ? 12 : 6), peace: () => diplomat(hand) }[road]();
   const keep: Partial<Record<Ore, number>> = road === 'ram' ? { ember: 26 } : road === 'peace' ? { ember: 12, verdite: 12 } : {};
   const list: readonly Kind[] = steady ? LISTS[road] : road === 'ram' ? [...COLONY, 'habitat', 'solar', 'engine', 'engine', 'engine', ...MORE.slice(3)] : LISTS[road].filter((kind, n, all) => kind !== 'shield' && (kind !== 'turret' || all.indexOf(kind) === n));

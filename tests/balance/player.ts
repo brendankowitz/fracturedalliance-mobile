@@ -45,6 +45,8 @@ export function planner(from = 1, kind: 'turret' | 'catcher' = 'turret'): (state
   };
 }
 
+/** What stands there to shoot at ships, counted in twin turrets. */
+export const gunsOf = ({ buildings }: Colony): number => buildings.reduce((sum, { kind, on }) => sum + (on ? { turret: 1, popgun: 0.5 }[kind as string] ?? 0 : 0), 0);
 /** Without the plans, two pop guns do the work of a twin turret. Nothing does that of a catcher, so the next thing on the list goes first. */
 export function makeDo(state: GameState, queue: Kind[]): void {
   if (queue[0] === 'turret' && !hasPlans(state, 'turret') && contractOf(state).buildings.includes('popgun')) queue.splice(0, 1, 'popgun', 'popgun');
