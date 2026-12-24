@@ -33,11 +33,11 @@ async function started(profile: Profile): Promise<Game> {
 it('brings up the plate, and puts notes away, by the clock and not by the frame', async () => {
   const profile: Profile = { ...newProfile(3), flown: true, heard: ['hello', 'hauler'] }, run = deal(profile);
   Object.assign(run, { tick: (HAULER.first - 1) * DAY + 30, shipped: 239 });
-  run.stores.ember = 1;
+  run.rocks[0].stores.ember = 1;
   const game = await started({ ...profile, run });
   game.play();
   game.session?.say('Something happened.');
-  game.session?.send({ type: 'load', ore: 'ember', crates: 1 });
+  game.session?.send({ type: 'load', rock: 0, ore: 'ember', crates: 1 });
   slow.frame(1);
   expect(game.screen).toBe('play');
   slow.frame(1);

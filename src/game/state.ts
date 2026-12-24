@@ -1,5 +1,24 @@
-import { COMMAND_CELL, dealSite, type Point, type Site } from './board';
-import { BUILD_TICKS, CONTRACTS, DAY, ORES, START, type ContractDef, type ContractId, type Kind, type Ore } from './content';
+import { COMMAND_CELL, type Point, type Site } from './board';
+import { BUILD_TICKS, DAY, ORES, type Kind, type Ore } from './content';
+import { CONTRACTS, OPEN_BELT, type ContractDef, type ContractId } from './contracts';
+import type { Rules } from './rules';
+import type { Rival } from '../story/types';
+import type { BarrageState, Warhead } from './barrage';
+import type { BeltState } from './belt';
+import type { BurnState } from './burn';
+import type { CrisisState } from './crisis';
+import type { FindsState } from './finds';
+import type { FleetState } from './fleet';
+import type { Hull } from './hulls';
+import type { OrdersState } from './orders';
+import type { QuickState } from './quick';
+import type { RaidState } from './raid';
+import type { RelationsState } from './relations';
+
+export type { Rival };
+export type Owner = 'us' | Rival;
+/** Whose a ship or a missile is. Helion holds no rock, but can send ships. */
+export type Side = Owner | 'helion';
 
 export interface Building {
   readonly id: number;
@@ -23,7 +42,9 @@ export interface Building {
 
 export interface Ship extends Point {
   readonly id: number;
-  readonly side: 'kryll' | 'ours';
+  readonly side: Side;
+  /** Its stats are in hulls.ts. */
+  readonly hull: Hull;
   heading: number;
   speed: number;
   hp: number;
@@ -36,12 +57,28 @@ export interface Ship extends Point {
   coast: number;
 }
 
+/** A missile over a rock. barrage.ts flies it, and turrets shoot at it as they do at ships. */
+export interface Missile extends Point {
+  readonly id: number;
+  readonly side: Side;
+  readonly warhead: Warhead;
+  /** The cell it comes down on. */
+  readonly target: number;
+  heading: number;
+  /** How far above the ground it is. */
+  high: number;
+  hp: number;
+}
+
 /** A round in the air. Points are in the picture, so that it leaves the barrel and lands on the target. */
 export interface Shot {
-  readonly side: 'kryll' | 'ours';
+  readonly side: Side;
+  /** Whether it is meant for something in the air, and not for a building. */
+  readonly sky: boolean;
+  readonly damage: number;
   readonly from: Point;
   readonly to: Point;
-  /** A ship's id for our shots, a cell for theirs. */
+  /** The id of a ship or missile when it is meant for the sky, and a cell when not. */
   readonly target: number;
   readonly life: number;
   age: number;
@@ -53,64 +90,82 @@ export interface Price {
   history: number[];
 }
 
-export interface GameState {
-  readonly version: 1;
-  readonly contract: ContractId;
-  readonly seed: number;
-  readonly site: Site;
-  rng: number;
-  tick: number;
-  nextId: number;
-  credits: number;
+/** One inhabited rock, and the sky above it. */
+export interface Colony {
+  /** Which rock on the belt map this is. Anvil is 0. */
+  readonly rock: number;
+  owner: Owner;
+  site: Site;
   people: number;
-  shipped: number;
   stores: Record<Ore, number>;
-  prices: Record<Ore, Price>;
   buildings: Building[];
   /** Ticks the colony has gone without enough air or water. */
   short: number;
   /** The tick each hired tank runs dry. */
   tanks: { air: number; water: number };
-  loan: { taken: boolean; owed: number };
   alert: boolean;
   /** The ship every turret should shoot first. */
   focus: number | null;
-  raids: number;
   ships: Ship[];
   shots: Shot[];
-  result: 'won' | 'lost' | null;
+  missiles: Missile[];
 }
 
-export type GameEvent =
-  | { readonly type: 'placed' | 'built' | 'repaired' | 'scrapped'; readonly cell: number }
-  | { readonly type: 'dug'; readonly cell: number; readonly ore: Ore }
-  | { readonly type: 'sold'; readonly ore: Ore; readonly credits: number }
-  | { readonly type: 'docked' | 'undocked' | 'raid' | 'raidOver' | 'won' | 'lost' | 'alert' | 'bought' | 'loan' | 'full' | 'day' | 'powerCut' }
-  | { readonly type: 'arrived' | 'left'; readonly people: number }
-  | { readonly type: 'fired'; readonly side: 'kryll' | 'ours'; readonly at: Point; readonly building: number | null }
-  | { readonly type: 'hit' | 'destroyed' | 'shielded'; readonly cell: number; readonly at: Point }
-  | { readonly type: 'shipHit' | 'shipDown'; readonly at: Point };
+/** What each system keeps for itself. */
+export interface Slices {
+  raid: RaidState;
+  belt: BeltState;
+  orders: OrdersState;
+  relations: RelationsState;
+  fleet: FleetState;
+  barrage: BarrageState;
+  burn: BurnState;
+  finds: FindsState;
+  quick: QuickState;
+  crisis: CrisisState;
+}
+
+export interface GameState extends Slices {
+  readonly version: 2;
+  readonly mode: 'contract' | 'quick';
+  readonly contract: ContractId;
+  readonly seed: number;
+  readonly rules: Rules;
+  rng: number;
+  tick: number;
+  nextId: number;
+  credits: number;
+  shipped: number;
+  shippedOf: Record<Ore, number>;
+  prices: Record<Ore, Price>;
+  loan: { taken: boolean; owed: number };
+  /** Every inhabited rock, ours and theirs. The first is always Anvil. */
+  rocks: [Colony, ...Colony[]];
+  result: 'won' | 'lost' | null;
+}
 
 export function newBuilding(id: number, kind: Kind, cell: number, built = 0): Building {
   return { id, kind, cell, built, hurt: false, on: built >= BUILD_TICKS, aim: Math.PI / 2, cool: 0, dug: 0, hits: 0, restUntil: 0 };
 }
 
-const each = <T>(make: () => T): Record<Ore, T> =>
+export const each = <T>(make: () => T): Record<Ore, T> =>
   Object.fromEntries(ORES.map((ore) => [ore, make()])) as Record<Ore, T>;
 
-export function newGame(contract: ContractId, seed: number): GameState {
+/** A rock with nothing on it but its command centre, whose id is `command`. */
+export function newColony(rock: number, owner: Owner, site: Site, people: number, command: number): Colony {
   return {
-    version: 1, contract, seed, site: dealSite(seed), rng: (seed ^ 0x5eed) >>> 0,
-    tick: 0, nextId: 2, credits: START.credits, people: START.people, shipped: 0,
-    stores: each(() => 0), prices: each(() => ({ level: 1, history: [1] })),
-    buildings: [newBuilding(1, 'command', COMMAND_CELL, BUILD_TICKS)],
-    short: 0, tanks: { air: 0, water: 0 }, loan: { taken: false, owed: 0 },
-    alert: false, focus: null, raids: 0, ships: [], shots: [], result: null,
+    rock, owner, site, people, stores: each(() => 0), buildings: [newBuilding(command, 'command', COMMAND_CELL, BUILD_TICKS)],
+    short: 0, tanks: { air: 0, water: 0 }, alert: false, focus: null, ships: [], shots: [], missiles: [],
   };
 }
 
-export const contractOf = (state: GameState): ContractDef => CONTRACTS[state.contract];
+export const contractOf = (state: GameState): ContractDef => (state.mode === 'quick' ? OPEN_BELT : CONTRACTS[state.contract]);
+export const deadlineOf = (state: GameState): number => Math.round(contractOf(state).deadline * state.rules.deadline);
 /** Days are counted from 1. */
 export const dayOf = (state: GameState): number => Math.floor(state.tick / DAY) + 1;
+export const colonyAt = (state: GameState, rock: number): Colony | undefined => state.rocks.find((colony) => colony.rock === rock);
 export const finished = (building: Building): boolean => building.built >= BUILD_TICKS;
-export const at = (state: GameState, cell: number): Building | undefined => state.buildings.find((b) => b.cell === cell);
+export const at = (colony: Colony, cell: number): Building | undefined => colony.buildings.find((b) => b.cell === cell);
+/** Whether a ship or missile above a rock has come to attack it. */
+export const isEnemy = (colony: Colony, thing: { readonly side: Side }): boolean => thing.side !== colony.owner;
+export const underAttack = (colony: Colony): boolean => colony.ships.some((ship) => isEnemy(colony, ship));

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DAY, HAULER } from '@game/content';
 import { step } from '@game/step';
-import { deal, newProfile, parseProfile, type Profile, type ProfileStore } from '@progress/profile';
+import { browserStore, deal, newProfile, parseProfile, type Profile, type ProfileStore } from '@progress/profile';
 import { Game } from './Game';
 
 /** jsdom has no media queries. This one says whether the phone is on its side. */
@@ -22,7 +22,7 @@ function keep(profile: Profile): Kept {
 function nearlyWon(): Profile {
   const profile: Profile = { ...newProfile(3), flown: true, heard: ['hello', 'hauler', 'grow', 'picture'] }, run = deal(profile);
   while (run.tick < (HAULER.first - 1) * DAY + 30) step(run);
-  run.stores.ember = 5;
+  run.rocks[0].stores.ember = 5;
   run.shipped = 236;
   return { ...profile, run };
 }
@@ -35,11 +35,11 @@ function playing(profile: Profile): { game: Game; store: Kept } {
 describe('the end of a contract', () => {
   it('is saved as won the moment the last crate is loaded, and survives leaving before the plate', () => {
     const { game, store } = playing(nearlyWon());
-    game.session?.send({ type: 'load', ore: 'ember', crates: 5 });
+    game.session?.send({ type: 'load', rock: 0, ore: 'ember', crates: 5 });
     expect(game.screen).toBe('play');
-    expect(store.saved).toMatchObject({ run: null, contract: 2, plates: [1], best: { 1: 8 } });
+    expect(store.saved).toMatchObject({ run: null, contract: '2', plates: [1], best: { 1: 8 } });
     game.title();
-    expect(store.saved).toMatchObject({ run: null, contract: 2, plates: [1], licences: 3 });
+    expect(store.saved).toMatchObject({ run: null, contract: '2', plates: [1], licences: 3 });
   });
   it('is saved as lost at once, and costs one licence only', () => {
     const profile = nearlyWon();
@@ -47,7 +47,7 @@ describe('the end of a contract', () => {
     const { game, store } = playing(profile);
     game.session?.setSpeed(2);
     game.session?.advance(0.1);
-    expect(store.saved).toMatchObject({ run: null, contract: 1, licences: 2 });
+    expect(store.saved).toMatchObject({ run: null, contract: '1', licences: 2 });
     game.giveUp();
     window.dispatchEvent(new Event('pagehide'));
     expect(store.saved.licences).toBe(2);
@@ -55,9 +55,9 @@ describe('the end of a contract', () => {
   it('frees a save that was stuck in a finished contract', () => {
     const profile = nearlyWon();
     if (profile.run !== null) profile.run.result = 'won';
-    expect(parseProfile(JSON.stringify(profile))).toMatchObject({ run: null, contract: 2, plates: [1], best: { 1: 8 } });
+    expect(parseProfile(JSON.stringify(profile))).toMatchObject({ run: null, contract: '2', plates: [1], best: { 1: 8 } });
     if (profile.run !== null) profile.run.result = 'lost';
-    expect(parseProfile(JSON.stringify(profile))).toMatchObject({ run: null, contract: 1, plates: [], licences: 2 });
+    expect(parseProfile(JSON.stringify(profile))).toMatchObject({ run: null, contract: '1', plates: [], licences: 2 });
   });
 });
 
@@ -65,7 +65,7 @@ it('clearing the save forgets everything, even on the way out', () => {
   const { game, store } = playing({ ...nearlyWon(), plates: [1], licences: 1 });
   game.clear();
   window.dispatchEvent(new Event('pagehide'));
-  expect(store.saved).toMatchObject({ run: null, contract: 1, plates: [], licences: 3 });
+  expect(store.saved).toMatchObject({ run: null, contract: '1', plates: [], licences: 3 });
 });
 
 it('turning the phone on its side pauses and saves, and turning it back leaves it paused', () => {
@@ -79,4 +79,28 @@ it('turning the phone on its side pauses and saves, and turning it back leaves i
   turn(false);
   expect(game.sideways).toBe(false);
   expect(session?.speed).toBe(0);
+});
+
+it('never writes over a save from a later version, unless it is asked to clear it', () => {
+  const store = keep(newProfile(3)), later = '{"version":3,"seed":1}';
+  store.text = later;
+  const game = new Game(store);
+  game.title();
+  game.play();
+  window.dispatchEvent(new Event('pagehide'));
+  expect(store.text).toBe(later);
+  expect(game.kept).toBe(false);
+  game.clear();
+  expect(store.saved.version).toBe(2);
+});
+
+it('leaves the save of the released game where it is', () => {
+  localStorage.clear();
+  const old = JSON.stringify({ version: 1, seed: 77, charter: 1, licences: 2, contract: 1, attempts: 0, plates: [], best: {}, sound: true, flown: true, heard: [], run: null });
+  localStorage.setItem('fractured-alliance.profile', old);
+  const game = new Game(browserStore);
+  game.title();
+  expect(game.profile.licences).toBe(2);
+  expect(localStorage.getItem('fractured-alliance.profile')).toBe(old);
+  expect(JSON.parse(localStorage.getItem('fractured-alliance.profile.2') ?? '{}')).toMatchObject({ version: 2, seed: 77 });
 });

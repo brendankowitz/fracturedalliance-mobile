@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react';
 import { rent, supply, upkeep } from '@game/colony';
-import { contractOf, dayOf } from '@game/state';
+import { goalOf } from '@game/goal';
+import { contractOf, dayOf, deadlineOf } from '@game/state';
+import { raidWatch } from '../advice';
 import type { Session } from '../Session';
-import { raidWatch } from '../story';
 import { Icon, type IconName } from './icons';
 
 function Need({ icon, name, used, have }: { readonly icon: IconName; readonly name: string; readonly used: number; readonly have: number }): ReactElement {
@@ -17,7 +18,8 @@ function Need({ icon, name, used, have }: { readonly icon: IconName; readonly na
 }
 
 export function Header({ session }: { readonly session: Session }): ReactElement {
-  const { state } = session, { goal, deadline } = contractOf(state), s = supply(state), balance = rent(state) - upkeep(state);
+  const { state, colony } = session, goal = goalOf(state), deadline = deadlineOf(state), s = supply(state, colony), ships = contractOf(state).goal.kind === 'ship';
+  const balance = state.rocks.reduce((sum, c) => (c.owner === 'us' ? sum + rent(state, c) - upkeep(c) : sum), 0);
   const left = deadline - dayOf(state), raid = raidWatch(state);
   return (
     <header className="metal top">
@@ -27,18 +29,18 @@ export function Header({ session }: { readonly session: Session }): ReactElement
         <button type="button" className="key small" aria-label="Menu" onClick={() => { session.setMenu(true); }}><Icon name="menu" /></button>
       </div>
       <div className="progress">
-        <div className="goal" role="progressbar" aria-label="Crates shipped" aria-valuenow={state.shipped} aria-valuemax={goal}>
-          <div style={{ width: `${Math.min(100, (state.shipped / goal) * 100)}%` }} />
-          <span data-testid="shipped">Shipped {state.shipped} of {goal} crates</span>
+        <div className="goal" role="progressbar" aria-label={ships ? 'Crates shipped' : 'Goal'} aria-valuenow={goal.done} aria-valuemax={goal.of}>
+          <div style={{ width: `${Math.min(100, (goal.done / goal.of) * 100)}%` }} />
+          <span data-testid="shipped">{goal.text}</span>
         </div>
         {raid !== null && <div className={`raid ${raid.near ? 'near' : ''}`} data-testid="raid">{raid.text}</div>}
       </div>
       <div className="needs">
         <Need icon="power" name="Power" used={s.powerUsed} have={s.power} />
-        <Need icon="crew" name="Workers" used={s.workersUsed} have={state.people} />
-        <Need icon="housing" name="Housing" used={state.people} have={s.housing} />
-        <Need icon="air" name="Air" used={state.people} have={s.air} />
-        <Need icon="water" name="Water" used={state.people} have={s.water} />
+        <Need icon="crew" name="Workers" used={s.workersUsed} have={colony.people} />
+        <Need icon="housing" name="Housing" used={colony.people} have={s.housing} />
+        <Need icon="air" name="Air" used={colony.people} have={s.air} />
+        <Need icon="water" name="Water" used={colony.people} have={s.water} />
       </div>
     </header>
   );

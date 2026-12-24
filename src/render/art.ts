@@ -10,6 +10,7 @@ const BUILDING: Placed = { width: 104, height: 128, x: 52, y: 94 };
 const sizes: Readonly<Record<string, Placed>> = {
   home: { width: 480, height: 540, x: 240, y: 200 },
   smoke: { width: 96, height: 96, x: 48, y: 48 },
+  'crater-new': { width: 80, height: 80, x: 40, y: 40 },
 };
 /** Size and origin in board pixels. */
 export function sizeOf(name: string): Placed {
@@ -19,7 +20,10 @@ export function sizeOf(name: string): Placed {
 }
 
 const HEADINGS = 24, COLUMNS = 6, ROWS = 4;
-export type Turning = 'turret' | 'raider' | 'hauler' | 'scout' | 'gunship';
+/** The first five come with the game, and the others when something first asks for them. */
+const AT_ONCE = ['turret', 'raider', 'hauler', 'scout', 'gunship'] as const;
+export type Turning = (typeof AT_ONCE)[number] | 'odo' | 'grund' | 'helion' | 'fighter' | 'bastion' | 'freighter' | 'contempt' | 'blast' | 'scatter' | 'burner' | 'breaker' | 'decoy';
+const MISSILE: Placed = { width: 80, height: 80, x: 40, y: 40 };
 /** Frame size on the board, and the point the model turns about. */
 export const TURNING: Readonly<Record<Turning, Placed>> = {
   turret: { width: 88, height: 88, x: 44, y: 58 },
@@ -27,6 +31,14 @@ export const TURNING: Readonly<Record<Turning, Placed>> = {
   hauler: { width: 172, height: 172, x: 86, y: 90 },
   scout: { width: 64, height: 64, x: 32, y: 36 },
   gunship: { width: 150, height: 150, x: 75, y: 79 },
+  odo: { width: 104, height: 104, x: 52, y: 56 },
+  grund: { width: 156, height: 156, x: 78, y: 82 },
+  helion: { width: 128, height: 128, x: 64, y: 68 },
+  fighter: { width: 92, height: 92, x: 46, y: 50 },
+  bastion: { width: 168, height: 168, x: 84, y: 88 },
+  freighter: { width: 160, height: 160, x: 80, y: 84 },
+  contempt: { width: 204, height: 204, x: 102, y: 106 },
+  blast: MISSILE, scatter: MISSILE, burner: MISSILE, breaker: MISSILE, decoy: MISSILE,
 };
 
 export const frameFor = (heading: number): number => ((Math.round((heading / TAU) * HEADINGS) % HEADINGS) + HEADINGS) % HEADINGS;
@@ -39,7 +51,10 @@ function slice(sheet: Texture, columns: number, rows: number): Texture[] {
 
 export interface Art {
   readonly still: (name: string) => Texture;
-  readonly turning: Readonly<Record<Turning, readonly Texture[]>>;
+  /** The frames of a turning sheet. One that did not come with the game is fetched now, and the list is empty until it is here. */
+  readonly turning: (name: Turning) => readonly Texture[];
+  /** Any other picture in design/art, fetched when it is first asked for. */
+  readonly later: (name: string) => Promise<Texture>;
   readonly boom: readonly Texture[];
   readonly flame: readonly Texture[];
   /** A soft round light, for tinting. */
@@ -71,12 +86,21 @@ export function loadArt(progress?: (done: number) => void): Promise<Art> {
   return loading;
 }
 async function load(progress?: (done: number) => void): Promise<Art> {
-  const turning = Object.keys(TURNING) as Turning[];
-  const names = [...STILL, 'boom', 'flame', ...turning.map((t) => `turn-${t}`)];
+  const names = [...STILL, 'boom', 'flame', ...AT_ONCE.map((t) => `turn-${t}`)];
   await Assets.load(names.map((name) => ({ alias: name, src: urlOf(name) })), progress);
   const still = (name: string): Texture => Assets.get<Texture>(name);
+  const later = (name: string): Promise<Texture> => Assets.load<Texture>({ alias: name, src: urlOf(name) });
+  const sheets = new Map<Turning, Texture[]>(AT_ONCE.map((name) => [name, slice(still(`turn-${name}`), COLUMNS, ROWS)]));
+  const turning = (name: Turning): readonly Texture[] => {
+    const known = sheets.get(name);
+    if (known !== undefined) return known;
+    const frames: Texture[] = [];
+    sheets.set(name, frames);
+    // Without the picture the ship cannot be seen, but the fight goes on. The next ship asks again.
+    later(`turn-${name}`).then((sheet) => { frames.push(...slice(sheet, COLUMNS, ROWS)); }, () => { sheets.delete(name); });
+    return frames;
+  };
   return {
-    still, glow: softLight(), boom: slice(still('boom'), 12, 1), flame: slice(still('flame'), 8, 1),
-    turning: Object.fromEntries(turning.map((t) => [t, slice(still(`turn-${t}`), COLUMNS, ROWS)])) as unknown as Art['turning'],
+    still, later, turning, glow: softLight(), boom: slice(still('boom'), 12, 1), flame: slice(still('flame'), 8, 1),
   };
 }
