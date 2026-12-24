@@ -12,19 +12,8 @@ import { apply } from '@game/step';
 import { hauler } from '@game/trade';
 import { COLONY, mason } from './captain';
 import { play, type Played } from './player';
-import { CARELESS, furnish, STEADY } from './rammer';
+import { CARELESS, STEADY } from './rammer';
 import type { Hand } from './crossfire';
-
-/** Tribunal on day 40, with a colony that is ready to go there. */
-export function ready(seed: number, engines = 3): GameState {
-  const state = newGame('7', seed), [anvil] = state.rocks;
-  furnish(state, engines);
-  anvil.stores.ember = 45;
-  // Nothing has happened until then, so the first two patrols are behind us.
-  state.tick = 40 * DAY;
-  state.court.patrols = 2;
-  return state;
-}
 
 export interface Past { readonly refused: Party | null; readonly named: boolean; readonly truth: TruthId; readonly trust: Readonly<Record<'kryll' | Party, number>> }
 /** Whoever stood with one of the two in the war before, and never found out who did it. */

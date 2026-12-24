@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ready } from '../../tests/balance/court';
+import { ready } from '../../tests/balance/courthouse';
 import { courtRock, endingDone, whoComes, type Phase } from './court';
 import { distance } from './board';
 import { DAY } from './content';

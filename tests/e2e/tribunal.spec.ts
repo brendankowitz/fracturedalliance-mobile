@@ -6,7 +6,7 @@ import type { GameState } from '../../src/game/state';
 import { apply } from '../../src/game/step';
 import { newProfile, type Profile } from '../../src/progress/profile';
 import { ENDINGS, type EndingId } from '../../src/story/endings';
-import { ready } from '../balance/court';
+import { ready } from '../balance/courthouse';
 import { again, expectWhole, start } from './between';
 
 const MET = ['captain-marlow', 'captain-vex', 'captain-odo', 'captain-elder', '7-hello', '7-vex', '7-crew', '7-helion', '7-late', '7-steps'];

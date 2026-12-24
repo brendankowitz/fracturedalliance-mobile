@@ -5,7 +5,7 @@ import { courtRock } from '@game/court';
 import { lieBeside } from '@game/move';
 import { apply, step } from '@game/step';
 import { blueprintsFor, browserStore, deal, newProfile, parseProfile, type Profile, type ProfileStore } from '@progress/profile';
-import { ready } from '../../tests/balance/court';
+import { ready } from '../../tests/balance/courthouse';
 import { Game } from './Game';
 
 /** jsdom has no media queries. This one says whether the phone is on its side. */
