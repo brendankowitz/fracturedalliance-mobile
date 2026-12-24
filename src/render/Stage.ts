@@ -86,7 +86,7 @@ export class Stage {
       // Pixi lays pictures ready in as many places as the chip has, but only clears its notes on the first 16. A building whose
       // picture was in a later one would be a black block, as it is on a full rock.
       const { renderer } = this.#app;
-      if (renderer instanceof WebGLRenderer) for (let unit = 0; unit < renderer.limits.maxTextures; unit += 1) renderer.texture.bind(Texture.WHITE, unit);
+      if (renderer instanceof WebGLRenderer) for (let unit = 0; unit < renderer.limits.maxTextures; unit += 1) { renderer.texture.bind(Texture.EMPTY, unit); renderer.texture.bind(Texture.WHITE, unit); }
       change(false);
     });
   }

@@ -108,7 +108,7 @@ export function loadArt(progress?: (done: number) => void): Promise<Art> {
 async function load(progress?: (done: number) => void): Promise<Art> {
   const names = [...STILL, 'boom', 'flame', ...AT_ONCE.map((t) => `turn-${t}`)];
   // The browser may have stored a wifi's sign-in page in place of a picture, and would give it out again.
-  if (failed) await Promise.all(names.map((name) => fetch(urlOf(name), { cache: 'reload' })));
+  if (failed) await Promise.all(names.filter((name) => !Assets.cache.has(name)).map((name) => fetch(urlOf(name), { cache: 'reload' }).catch(() => undefined)));
   await Assets.load(names.map((name) => ({ alias: name, src: urlOf(name) })), progress);
   const still = (name: string): Texture => Assets.get<Texture>(name);
   const later = (name: string): Promise<Texture> => Assets.load<Texture>({ alias: name, src: urlOf(name) });
