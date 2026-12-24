@@ -72,6 +72,13 @@ describe('blueprints', () => {
     expect(digging(state, anvil)).toBe(0);
     expect(run(state, 3 * DAY).some((e) => e.type === 'dug')).toBe(false);
   });
+  it('deep veins: the last seam of an ore only goes back to one crate a day, so that nobody can ask for what is not there', () => {
+    const state = game({ blueprints: ['veins'] }), [anvil] = state.rocks, cell = put(state, 'mine'), ore = anvil.site.seams[cell];
+    anvil.site = { ...anvil.site, seams: anvil.site.seams.map((seam, at) => (at !== cell && seam === ore ? null : seam)) };
+    const events = Array.from({ length: 41 }, () => { anvil.stores.ember = 0; return run(state, DAY); }).flat();
+    expect(events.some((e) => e.type === 'dry')).toBe(false);
+    expect([anvil.site.seams[cell], digging(state, anvil), daysLeft(state, anvil, cell)]).toEqual([ore, 1, null]);
+  });
   it('salvage rights: three crates from every ship shot down, as far as there is room', () => {
     const state = game({ blueprints: ['salvage'] }), [anvil] = state.rocks, events: GameEvent[] = [];
     for (let n = 0; n < 40; n += 1) salvage(state, anvil, n, { x: 0, y: 0 }, events);

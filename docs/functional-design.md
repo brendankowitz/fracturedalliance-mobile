@@ -386,7 +386,7 @@ You keep one of three after each win. Each changes a rule and most have a price.
 | Split warheads | Scatter missiles split again. Silos hold 4, not 6 |
 | Hungry guns | Turrets need no power, but fire only on red alert |
 | Cold start | One free engine in every contract, and it needs no ember |
-| Deep veins | Mines dig twice as much for 40 days, then run dry |
+| Deep veins | Mines dig twice as much for 40 days, then run dry. The last seam of each ore goes on at the usual pace, so no order is ever impossible |
 | Paper walls | Buildings cost half. Any hit destroys them |
 | Loud neighbours | Habitats are never spoiled by noise. Raids are seen 10 seconds ahead, not 20 |
 | Open hold | The hauler stays 10 days, but comes every 18 |

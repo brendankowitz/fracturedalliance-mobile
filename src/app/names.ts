@@ -21,7 +21,7 @@ export const BLUEPRINTS: Readonly<Record<BlueprintId, Card>> = {
   split: { name: 'Split warheads', art: 'icon-scatter', gain: 'Scatter missiles split again.', price: 'Silos hold 4, not 6.' },
   hungry: { name: 'Hungry guns', art: 'icon-turret', gain: 'Turrets need no power.', price: 'They fire only on red alert.' },
   cold: { name: 'Cold start', art: 'icon-engine', gain: 'One free engine in every contract. It needs no ember.' },
-  veins: { name: 'Deep veins', art: 'icon-mine', gain: 'Mines dig twice as much for 40 days.', price: 'Then their seam runs dry.' },
+  veins: { name: 'Deep veins', art: 'icon-mine', gain: 'Mines dig twice as much for 40 days.', price: 'Then the seam runs dry. Only the last of each ore goes on, at the usual pace.' },
   paper: { name: 'Paper walls', art: 'scaffold', gain: 'Buildings cost half.', price: 'Any hit destroys them.' },
   loud: { name: 'Loud neighbours', art: 'icon-habitat', gain: 'Noise never spoils a habitat.', price: 'Raids are seen half as far ahead.' },
   hold: { name: 'Open hold', art: 'icon-hauler', gain: 'The hauler stays 10 days, not 5.', price: 'It comes every 18, not 12.' },
