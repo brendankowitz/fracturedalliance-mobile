@@ -45,15 +45,20 @@ export class Offline {
     window.addEventListener('online', () => { void this.#register(workers); });
     await this.#register(workers);
     // On the home screen it is somebody's game, and the phone should not clear it away to make room.
-    if (window.matchMedia('(display-mode: standalone)').matches) navigator.storage.persist().catch(() => undefined);
+    if (window.matchMedia('(display-mode: standalone)').matches) try { await navigator.storage.persist(); } catch { /* Older phones cannot be asked. */ }
   }
   async #register(workers: ServiceWorkerContainer): Promise<void> {
     if (this.#registration?.active != null) return;
     try {
       const registration = await workers.register(new URL('sw.js', document.baseURI), { updateViaCache: 'none' });
+      // Another window can have held on to a worker whose files were dropped.
+      registration.active?.postMessage('mend');
       if (registration === this.#registration) return;
       this.#registration = registration;
-      registration.addEventListener('updatefound', () => { registration.installing?.addEventListener('statechange', () => { void this.#see(); }); });
+      const follow = (): void => { registration.installing?.addEventListener('statechange', () => { void this.#see(); }); };
+      registration.addEventListener('updatefound', follow);
+      // One can be on its way already, asked for by another window or by the browser itself.
+      follow();
       void this.#see();
       // Left to itself, a browser takes half a minute to look.
       this.#update();

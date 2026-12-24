@@ -47,7 +47,7 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
     brief: ['Ship 240 crates by day 120.', 'Magistrate Vex has complained about your existence, and will visit three times.'],
     opening: [
       { id: 'notice', who: 'vex', when: 'At the start', lines: ['This is Magistrate Vex. Your existence has come to the attention of this court.', 'It was not applied for. There will be three hearings. You may bring a roof.'], replies: REPLY.noted },
-      { id: 'guard', who: 'marlow', when: 'Day 2 or later', lines: ['Ignore the crab. But do build a turret or two before day 22, near whatever you would miss most.', 'Head office still wants 240 crates by day 120. Your scout, Late Fee, will help when it can.'], replies: REPLY.onIt },
+      { id: 'guard', who: 'marlow', when: 'Day 2 or later', lines: ['Ignore the crab. But do build a turret or two before day 22. They reach the whole sky, so put them anywhere.', 'Head office still wants 240 crates by day 120. Your scout, Late Fee, will help when it can.'], replies: REPLY.onIt },
     ],
     mid: [
       { id: 'first', who: 'vex', when: 'The first raid is over', lines: ['The first hearing is closed. The court found your buildings flammable.', 'Two more to come. Bring witnesses.'], replies: [{ text: 'See you there' }] },
@@ -181,7 +181,7 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
           { text: 'We build our own', likely: 'Costs nothing. Odo says the offer still stands. So does the fighter, mostly.', effects: [] },
         ],
       },
-      { id: '5a-racks', who: 'crew', when: 'Our fleet reaches four ships', lines: ['Four ships! It is starting to look like we mean it.', 'The missile racks only fire once a battle, so shout when. And shout early. Dave is a bit deaf.'], replies: [{ text: 'I will shout for Dave' }] },
+      { id: '5a-racks', who: 'crew', when: 'Our fleet reaches four ships', lines: ['Four ships! It is starting to look like we mean it.', 'The missile racks run dry very quickly, so shout when. And shout early. Dave is a bit deaf.'], replies: [{ text: 'I will shout for Dave' }] },
       { id: '5a-half', who: 'vex', when: 'The gunship first leaves a battle damaged', lines: ['You have dented it. Nobody has dented it before. It has gone home to look at itself.', 'I should be furious. I find that I am whistling. Please do not record it.'], replies: REPLY.noted },
     ],
     won: { who: 'vex', lines: ['The Contempt of Court is destroyed. I had to sign for the pieces.', 'It was the only ship I ever named. I shall name the next one something quieter.'] },
@@ -196,11 +196,11 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
     brief: ['Flatten six buildings in one barrage by day 150.', 'They have silos too.'],
     opening: [
       { id: '5b-hello', who: 'marlow', when: 'At the start', lines: ['The Kryll have built something called the Annex, captain. It is a rock full of missiles and shelving.', 'Flatten six of its buildings in one barrage by day 150. Head office says five is just rude.'], replies: [{ text: 'And if they fire back?' }] },
-      { id: '5b-silo', who: 'marlow', when: 'As soon as the first call is answered', lines: ['Then you will see it coming, about 20 seconds out. Turrets shoot missiles down, bless them.', 'Build silos. Each holds 6 warheads. Then draw a line across their rock: short hits hard, long hits wide.'], replies: REPLY.onIt },
+      { id: '5b-silo', who: 'marlow', when: 'As soon as the first call is answered', lines: ['Then you will see it coming, with a ring wherever it lands. Turrets shoot missiles down, bless them.', 'Build silos, and fill them. Then draw a line across their rock: short hits hard, long hits wide.'], replies: REPLY.onIt },
       { id: '5b-truce', who: 'vex', when: 'Day 3 or later, only if there is a truce with Vex', lines: ['The Annex will be firing on you. It runs on a timetable, and the timetable is older than the truce.', 'I have asked it to stop. It has given me a number. I am ninth.'], replies: [{ text: 'So I may fire back?', likely: 'Yes. Firing on the Annex does not break the truce.', effects: [] }] },
     ],
     mid: [
-      { id: '5b-first', who: 'crew', when: 'Their first missiles land', lines: ['That was them. They have hit the canteen. It was fish day, so opinion is divided.', 'A shield takes three hits before it needs a rest. We would like one over the bunks.'], replies: REPLY.onIt },
+      { id: '5b-first', who: 'crew', when: 'Their first missiles land', lines: ['That was them. They were aiming for the canteen. It was fish day, so opinion is divided.', 'A shield takes three hits before it needs a rest. We would like one over the bunks.'], replies: REPLY.onIt },
       { id: '5b-decoy', who: 'crew', when: 'Our first barrage is mostly shot down', lines: ['Their turrets got nearly all of it. Send decoys in the next one. Turrets shoot at those instead.', 'They do no damage at all. We have named them after our brothers-in-law.'], replies: [{ text: 'Send them all' }] },
       {
         id: '5b-elder', who: 'elder', when: 'Day 60 or later', lines: ['There is a library under their rock. It is ours. It was ours.', 'Do not use burners. Fire does not read.'],

@@ -8,9 +8,9 @@ import { count, flag, list, number, one, orNull, shape, upTo, type Check } from 
 import { supply } from './colony';
 import { DAY, ORES, TANK, type Ore } from './content';
 import { sendOff } from './journeys';
-import { isWar, planRaid, warning } from './raid';
+import { clearDay, isWar, planRaid, warning, type Coming } from './raid';
 import { createRng } from './rng';
-import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState, type Rival } from './state';
+import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState, type Owner, type Rival } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { newShip, newWarship } from './hulls';
 import { bank, hauler, priceOf, shipOne } from './trade';
@@ -163,6 +163,9 @@ export const isBlamed = ({ relations: { blame }, tick }: GameState, who: Rival):
 /** Whether an attack on them would be held against somebody else. */
 export const isFramed = ({ relations: { blame }, tick }: GameState, who: Rival): boolean => blame !== null && blame.who === who && (blame.until === null || tick <= blame.until);
 
+/** Whether they and we leave each other alone on their rock. An attack that somebody else is blamed for is one all the same. */
+export const isSpared = (state: GameState, who: Owner): boolean => who !== 'us' && atPeace(state, who) && !isFramed(state, who);
+
 /** Called by whoever attacks a rival. Breaking a truce costs all of their trust, and some of everybody else's. */
 export function provoke(state: GameState, who: Rival, events: GameEvent[]): void {
   const { relations } = state, { blame } = relations;
@@ -225,13 +228,33 @@ function comeFor(state: GameState, who: Rival, ships: number, events: GameEvent[
   } else planRaid(state, { who, rock: 0, ships, volleys: volleysOf(ships), due }, events);
 }
 
-/** Whatever sent them, they have only just been, and the next raid of theirs keeps its distance. */
-function landed(state: GameState, { ships }: Colony): void {
-  const { raids } = state.relations;
-  for (const who of RIVALS) {
-    const { sent, last } = raids[who];
-    // One that they sent for what they think of us was written down when it left.
-    if (ships.some(({ side, hull }) => side === who && hull !== 'contempt') && (last === null || state.tick > last + DAY)) raids[who] = { sent, last: state.tick };
+/** Whatever sent them, they have only just been, and the next raid of theirs keeps its distance. One that is planned for later still counts from its own day. */
+function landed({ relations: { raids }, tick }: GameState, who: Rival): void {
+  raids[who] = { ...raids[who], last: Math.max(raids[who].last ?? 0, tick) };
+}
+/**
+ * A choice of ours has brought them on for the tick `due`, and that is when they come. Whatever they had planned (`own`)
+ * near that day waits, unless it is on the map already, and so does anybody else who meant to come on that day.
+ */
+export function makeWay(state: GameState, who: Rival, due: number, own: readonly Coming[]): void {
+  const { fleet: { contempt }, relations: { raids, breaking } } = state, apart = APART_DAYS * DAY;
+  if (contempt !== null && contempt.next !== null && Math.abs(contempt.next - due) < DAY) contempt.next = clearDay(state, null, 0, due + DAY);
+  for (const each of [who, ...RIVALS.filter((other) => other !== who)]) {
+    const mine = each === who, warned = breaking[each], near = mine ? apart : DAY;
+    let free = mine ? due + apart : 0;
+    const later = (planned: number, rock: number): number => {
+      if (planned <= due - near) return planned;
+      const day = clearDay(state, each, rock, Math.max(planned, free));
+      if (day === planned) return planned;
+      free = day + apart;
+      raids[each] = { ...raids[each], last: Math.max(raids[each].last ?? 0, day) };
+      return day;
+    };
+    for (const coming of (mine ? [...own] : state.raid.coming.filter((other) => other.who === each)).sort((a, b) => a.due - b.due)) {
+      const day = later(coming.due, coming.rock);
+      state.raid.coming = state.raid.coming.map((other) => (other === coming ? { ...other, due: day } : other));
+    }
+    if (warned !== null) breaking[each] = { ...warned, due: later(warned.due, 0) };
   }
 }
 
@@ -306,9 +329,9 @@ function breakTruces(state: GameState, events: GameEvent[]): void {
   }
 }
 
-/** Whether a raid of theirs on us is announced, on its way or here. */
+/** Whether a raid of theirs on us is announced, on its way or here. The gunship is none, nor are the ships that come with it. */
 export const isRaiding = (state: GameState, who: Rival): boolean =>
-  raidsBy(state, who).length > 0 || state.rocks.some(({ owner, ships }) => owner === 'us' && ships.some(({ side }) => side === who) && !ships.some(({ hull }) => hull === 'contempt'));
+  raidsBy(state, who).length > 0 || state.rocks.some(({ owner, ships }) => owner === 'us' && ships.some(({ side }) => side === who) && !ships.some(({ side, hull }) => side === who && hull === 'contempt'));
 /** What has been announced still comes. A truce is for afterwards. */
 export const canSign = (state: GameState, who: Rival): boolean => state.relations.trust[who] >= TRUCE_TRUST && !atPeace(state, who) && !isBroken(state, who) && !isRaiding(state, who);
 /** An offer that can no longer be signed is taken back, and may be made again. */
@@ -541,7 +564,8 @@ function step(state: GameState, events: GameEvent[]): void {
       const colony = colonyAt(state, event.rock);
       if (colony === undefined || !contractOf(state).views.includes('comms')) continue;
       if (colony.owner !== 'us') { see(state, colony.owner); continue; }
-      landed(state, colony);
+      const rival = RIVALS.find((who) => who === event.who);
+      if (rival !== undefined) landed(state, rival);
       if (colony.ships.some((ship) => isEnemy(colony, ship))) sendHelp(state, colony, events);
     } else if (event.type === 'arrived' && event.journey.kind === 'agent' && event.journey.side === 'us') agentArrives(state, event.journey.to, event.journey.load.task, events);
   }

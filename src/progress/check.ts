@@ -4,7 +4,7 @@ import { CELLS } from '@game/board';
 import { count, flag, isRecord, isWhole, list, number, one, orNull, shape, upTo, type Check, type Checks } from '@game/check';
 import { BUILD_TICKS, KINDS, LOAN, ORES, SHIELD, TAB, type Ore } from '@game/content';
 import { CONTRACTS, type ContractId } from '@game/contracts';
-import { HULL_NAMES, PART_NAMES } from '@game/hulls';
+import { HULL_NAMES, HULLS, PART_NAMES } from '@game/hulls';
 import { newGame } from '@game/newGame';
 import { CAPTAIN_IDS, CONDITION_IDS, STANDARD } from '@game/rules';
 import { newBuilding, newColony, type Building, type Colony, type GameState, type Missile, type Price, type Rocket, type Ship, type Shot, type Slices } from '@game/state';
@@ -69,11 +69,14 @@ const SHIP: Partial<Ship> = { hull: 'raider', flagship: false, heading: 0, speed
 const SHOT: Partial<Shot> = { kind: 'turret', sky: false, damage: 1, life: 1, age: 0 };
 const MISSILE: Partial<Missile> = { warhead: 'blast', heading: 0, high: 0, hp: 1, salvo: 0, start: { x: 0, y: 0 }, bend: 0, age: 0, life: 1 };
 
+/** A ship saved before there was a `most` is measured against a whole one. Those saves had no war yet. */
+const withMost = (ship: unknown): unknown => (isRecord(ship) && ship['most'] === undefined && typeof ship['hp'] === 'number' ? { ...ship, most: Math.max(ship['hp'], HULLS[HULL_NAMES.find((hull) => hull === ship['hull']) ?? 'raider'].hp) } : ship);
+
 function fillColony(saved: unknown, fresh: Colony): unknown {
   const whole = fill(saved, without(newColony(0, 'us', fresh.site, 0, 1), 'rock', 'owner', 'buildings'));
   if (!isRecord(whole)) return whole;
   const { buildings, ships, shots, missiles } = whole;
-  return { ...whole, buildings: fillEach(buildings, BUILDING), ships: fillEach(ships, SHIP), shots: fillEach(shots, SHOT), missiles: fillEach(missiles, MISSILE) };
+  return { ...whole, buildings: fillEach(buildings, BUILDING), ships: fillEach(Array.isArray(ships) ? ships.map(withMost) : ships, SHIP), shots: fillEach(shots, SHOT), missiles: fillEach(missiles, MISSILE) };
 }
 
 /** Reads a contract half played, or null when anything in it is wrong. */

@@ -1,6 +1,6 @@
 /** The one canvas of the game, and whichever scene is on it. */
 import 'pixi.js/unsafe-eval';
-import { Application, loadTextures, type TextureSource } from 'pixi.js';
+import { Application, loadTextures, Texture, WebGLRenderer, type TextureSource } from 'pixi.js';
 import { loadArt, type Art } from './art';
 import type { GameState } from '@game/state';
 import { Barrage, type BarrageLook } from './Barrage';
@@ -82,11 +82,20 @@ export class Stage {
   /** Says when the phone takes the graphics away, and when they are back. Pixi has rebuilt the picture by then. */
   onGraphics(change: (lost: boolean) => void): void {
     this.#app.canvas.addEventListener('webglcontextlost', () => { change(true); });
-    this.#app.canvas.addEventListener('webglcontextrestored', () => { change(false); });
+    this.#app.canvas.addEventListener('webglcontextrestored', () => {
+      // Pixi lays pictures ready in as many places as the chip has, but only clears its notes on the first 16. A building whose
+      // picture was in a later one would be a black block, as it is on a full rock.
+      const { renderer } = this.#app;
+      if (renderer instanceof WebGLRenderer) for (let unit = 0; unit < renderer.limits.maxTextures; unit += 1) { renderer.texture.bind(Texture.EMPTY, unit); renderer.texture.bind(Texture.WHITE, unit); }
+      change(false);
+    });
   }
   /** Fetches whatever this game may need for a fight, long before there is one, and gives what is soon to be seen to the graphics chip, one sheet a frame, so that no battle starts with a hitch or without its ships. */
   warm(state: GameState): void {
-    for (const { frames, soon } of neededFor(state, this.#art)) {
+    const needed = neededFor(state, this.#art), wanted = new Set(needed.map(({ frames }) => frames[0]?.source));
+    // A hull that was lost, or the silos of the last contract. Pixi throws them out when nobody has drawn them for a while.
+    for (const [source, soon] of this.#warmed) if (soon && !wanted.has(source)) { this.#warmed.delete(source); source.autoGarbageCollect = true; }
+    for (const { frames, soon } of needed) {
       const source = frames[0]?.source;
       if (source === undefined || this.#warmed.get(source) === soon) continue;
       this.#warmed.set(source, soon);

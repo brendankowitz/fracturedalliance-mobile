@@ -1,5 +1,5 @@
 /** The space dock: a hull on the drawing board, and parts that are dragged onto it. */
-import { useRef, useState, type CSSProperties, type PointerEvent, type ReactElement } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { homes } from '@game/belt';
 import { FLAGSHIP, fitCost, isFlagship, isReady, MEDALS_FOR, mendCost, MOST_SHIPS, sailors, shipCost, type Craft } from '@game/fleet';
@@ -55,10 +55,10 @@ function Berth({ state, craft, on, pick }: { readonly state: GameState; readonly
 }
 
 /** The hull itself, as large as there is room for. A part shows where it is bolted on, and what it does shows too. */
-function Hull({ plan, take, over }: { readonly plan: Plan; readonly take: (mount: number) => void; readonly over: boolean }): ReactElement {
+function Hull({ plan, take, aimed }: { readonly plan: Plan; readonly take: (mount: number) => void; readonly aimed: boolean }): ReactElement {
   const { hull, parts } = plan, { wide, at } = MOUNTS[hull], boosted = fitted(parts, 'overdrive') > 0;
   return (
-    <div className={`plan ${over ? 'over' : ''}`} style={{ '--wide': wide } as CSSProperties}>
+    <div className={`plan ${aimed ? 'aimed' : ''}`} style={{ '--wide': wide } as CSSProperties}>
       <div className="hull">
         {boosted && <span className="boost" />}
         <img src={urlOf(hull)} alt={CRAFTS[hull].name} draggable={false} />
@@ -80,10 +80,13 @@ export function Dock({ session }: { readonly session: Session }): ReactElement {
   const { state } = session, { fleet: { ships, flagship } } = state, first = ships[0];
   const [plan, setPlan] = useState<Plan>(() => (first === undefined ? FRESH : planFor(first)));
   const [drag, setDrag] = useState<{ readonly part: Part; readonly x: number; readonly y: number; readonly over: boolean } | null>(null);
-  const { asked, ask, forget } = useSure<'build' | 'fit' | 'mend' | 'refit'>(), stage = useRef<HTMLDivElement>(null), down = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const { asked, ask, forget } = useSure<'build' | 'fit' | 'mend' | 'refit'>(), stage = useRef<HTMLDivElement>(null), down = useRef<{ x: number; y: number; moved: boolean; gone: boolean } | null>(null);
   // Wherever there is somebody to send.
   const port = homes(state).find(({ rock }) => sailors(state, rock).length > 0)?.rock ?? 0;
   const busy = session.covered;
+  // A call or the menu takes the part out of the hand. The same finger does not get it back, whatever it does afterwards.
+  if (busy && drag !== null) setDrag(null);
+  useLayoutEffect(() => { if (busy && down.current !== null) down.current.gone = true; }, [busy]);
   const craft = ships.find(({ id }) => id === plan.craft), room = CRAFTS[plan.hull].mounts, spacer = document.querySelector('.play > .spacer');
   // A ship can be lost while it is on the drawing board.
   const now: Plan = plan.craft !== null && craft === undefined ? FRESH : plan, home = craft === undefined || craft.at === 0;
@@ -129,13 +132,13 @@ export function Dock({ session }: { readonly session: Session }): ReactElement {
         {ships.map((own) => <Berth key={own.id} state={state} craft={own} on={own.id === now.craft} pick={() => { change(planFor(own)); }} />)}
         {!full && <button type="button" className={`berth new ${now.craft === null ? 'on' : ''}`} aria-label="New ship" aria-pressed={now.craft === null} onClick={() => { change(FRESH); }}>+</button>}
       </div>
-      <Hull plan={now} over={!busy && drag?.over === true} take={(mount) => { if (home) change({ ...now, parts: now.parts.filter((_, n) => n !== mount) }); }} />
+      <Hull plan={now} aimed={drag?.over === true} take={(mount) => { if (home) change({ ...now, parts: now.parts.filter((_, n) => n !== mount) }); }} />
       <div className="plate-name">
         <h2>{name}{name === FLAGSHIP && <span className="amber">{'★'.repeat(Math.min(5, medals))}</span>}</h2>
         <p>{craft === undefined ? `${CRAFTS[now.hull].job} ${CRAFTS[now.hull].days} days to build.` : craft.at === null ? 'On its way.' : craft.at !== 0 ? `At ${nameOf(state, craft.at)}. Pull a line on the map to bring it home.` : !isReady(state, craft) ? `Ready in ${days(craft.ready - state.tick)}.` : craft.flown ? 'Back from this raid. The yard opens when it is over.' : name === FLAGSHIP && flagship.scars > 0 ? `${flagship.scars} ${flagship.scars === 1 ? 'scar' : 'scars'}, and proud of it.` : CRAFTS[now.hull].job}</p>
       </div>
       <Worth state={state} hull={now.hull} parts={now.parts} />
-      {drag !== null && !busy && <img className="held" src={urlOf(PICTURE[drag.part])} alt="" style={{ left: drag.x, top: drag.y }} />}
+      {drag !== null && <img className="held" src={urlOf(PICTURE[drag.part])} alt="" style={{ left: drag.x, top: drag.y }} />}
     </div>
   );
   return (
@@ -147,20 +150,18 @@ export function Dock({ session }: { readonly session: Session }): ReactElement {
             onPointerDown={(event) => {
               // A finger stays with what it came down on by itself.
               if (event.pointerType === 'mouse') event.currentTarget.setPointerCapture(event.pointerId);
-              down.current = { x: event.clientX, y: event.clientY, moved: false };
+              down.current = { x: event.clientX, y: event.clientY, moved: false, gone: false };
             }}
             onPointerMove={(event) => {
               const from = down.current;
-              if (from === null) return;
-              // A call or the menu takes the part out of the hand. The same finger does not get it back.
-              if (busy) { down.current = null; setDrag(null); return; }
+              if (from === null || from.gone) return;
               from.moved ||= Math.abs(event.clientX - from.x) + Math.abs(event.clientY - from.y) > SLIP;
               const box = stage.current?.getBoundingClientRect();
               if (from.moved && box !== undefined) setDrag({ part, x: event.clientX - box.left, y: event.clientY - box.top, over: inside(event) });
             }}
-            onPointerUp={(event) => { if (!busy && down.current?.moved === true && inside(event)) add(part); setDrag(null); }}
+            onPointerUp={(event) => { if (down.current?.moved === true && !down.current.gone && inside(event)) add(part); setDrag(null); }}
             onPointerCancel={() => { down.current = null; setDrag(null); }}
-            onClick={() => { const slid = down.current?.moved === true; down.current = null; if (!slid) { session.say(partDoes(state, part)); add(part); session.changed(); } }}>
+            onClick={() => { const slid = down.current !== null && (down.current.moved || down.current.gone); down.current = null; if (!slid) { session.say(partDoes(state, part)); add(part); session.changed(); } }}>
             <img src={urlOf(PICTURE[part])} alt="" draggable={false} /><b>{PARTS[part].name}</b><span className="amber">{PARTS[part].cost}</span>
           </button>
         ))}

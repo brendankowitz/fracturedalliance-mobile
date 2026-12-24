@@ -176,7 +176,7 @@ export function ruleOf({ rules }: GameState, kind: Kind): string {
     case 'life': return `Makes air for ${rules.airSupply} people.`;
     case 'water': return `Makes water for ${rules.waterSupply} people.${rules.waterAnywhere ? '' : ' Needs ice.'}`;
     case 'vault': return `Stores ${VAULT_STORE} more crates.${rules.vaultsHidden ? ' Raiders cannot find it.' : ' Raiders go for it first.'}`;
-    case 'turret': return rules.turretsNeedAlert ? 'Shoots raiders within 2 cells, but only on red alert.' : BUILDINGS.turret.rule;
+    case 'turret': return rules.turretsNeedAlert ? 'Shoots any raider in the sky, but only on red alert.' : BUILDINGS.turret.rule;
     case 'silo': return `Holds ${rules.siloHolds} warheads.`;
     default: return BUILDINGS[kind].rule;
   }

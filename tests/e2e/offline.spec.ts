@@ -229,6 +229,26 @@ test('going back to an earlier release finds all its files, also after two windo
   expect(first).toBe(second);
 });
 
+test('what was dropped is fetched again at once, also while another window holds on to the old worker', async ({ page, site, context }) => {
+  await page.goto(site.url);
+  await title(page);
+  await kept(page);
+  const other = await context.newPage();
+  await other.goto(site.url);
+  await title(other);
+  await page.goto(`${site.url}?fresh`);
+  await title(page);
+  const whole = async (): Promise<number> => page.evaluate(async () => { let most = 0; for (const name of await caches.keys()) most = Math.max(most, (await (await caches.open(name)).keys()).length); return most; });
+  const all = readFileSync('dist/sw.js', 'utf8').match(/sha256-/g)?.length ?? 0;
+  expect(all).toBeGreaterThan(20);
+  await expect.poll(whole, { timeout: 60_000 }).toBeGreaterThanOrEqual(all);
+  await other.close();
+  site.down = true;
+  await page.goto('about:blank');
+  await page.goto(site.url);
+  await title(page);
+});
+
 test('the link that starts afresh drops what was kept, and not the save', async ({ page, site }) => {
   await page.goto(site.url);
   await title(page);

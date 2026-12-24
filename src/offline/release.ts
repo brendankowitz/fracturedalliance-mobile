@@ -12,11 +12,13 @@ export interface Release { readonly version: string; readonly files: Readonly<Re
 const PAGE = 'index.html';
 /** Files with their hash in their name. The same name is always the same file, in any release. */
 const isFixed = (file: string): boolean => file.startsWith('assets/');
-const isPage = ({ headers }: Response): boolean => headers.get('content-type')?.startsWith('text/html') === true;
+const isHtml = ({ headers }: Response): boolean => headers.get('content-type')?.startsWith('text/html') === true;
+/** A wifi's sign-in page also answers with all well. */
+const isGame = async (page: Response): Promise<boolean> => (await page.clone().text()).includes('entry-failed');
 /** How many files are fetched at once, so that a slow line has room for the game itself. */
 const AT_ONCE = 3;
-/** A phone's storage can hang. After this long the net is asked as well, and whoever answers first is believed. */
-const HANGS_MS = 3000;
+/** A phone's storage can hang. After this long the net is asked as well, and whoever answers first is believed. If the net has failed too, it is waited for a little longer. */
+const HANGS_MS = 3000, DEAD_MS = 12_000;
 
 export class Keeper {
   readonly #scope: URL;
@@ -95,10 +97,10 @@ export class Keeper {
   async answer(request: Request, file: string): Promise<Response> {
     const kept = this.#kept(file), soon = await Promise.race([kept, new Promise<undefined>((late) => { setTimeout(late, HANGS_MS); })]);
     if (soon !== undefined) return soon;
-    const net = this.#fetch(request), after = kept.then((found) => found ?? net);
+    const net = this.#fetch(request), after = kept.then((found) => found ?? net), dead = new Promise<never>((_, fail) => { setTimeout(() => { fail(new Error('The storage hangs')); }, DEAD_MS); });
     // An error, or a wifi's sign-in page in place of a picture, is no reason to give up on the kept file.
-    const good = net.then((answer) => { if (!answer.ok || (file !== PAGE && isPage(answer))) throw new Error(`${file}: not from the net`); return answer; });
-    return Promise.any([good, after]).catch(() => net);
+    const good = net.then(async (answer) => { if (!answer.ok || !(file === PAGE ? await isGame(answer) : !isHtml(answer))) throw new Error(`${file}: not from the net`); return answer; });
+    return Promise.any([good, Promise.race([after, dead])]).catch(() => net);
   }
 
   /** Drops what earlier releases left. Not to be asked while another release waits: after going back to an old one, that may be the earlier. */

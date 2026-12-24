@@ -14,17 +14,17 @@ export interface Search {
 
 export const newSearch = (random: () => number = Math.random): Search => ({ off: 0, to: 0, rest: random() * LONGER });
 
-/** A bit of time for a turret: `idle` when it is awake and the sky is empty, `alarm` when somebody is there. Otherwise it stays as it is. */
-export function search(turret: Search, doing: 'idle' | 'alarm' | 'still', dt: number, random: () => number = Math.random): void {
+/** A bit of time for a turret: `idle` when it is awake and the sky is empty, `alarm` when somebody is there. Otherwise it stays as it is. At twice the pace it turns twice as fast and rests half as long. */
+export function search(turret: Search, doing: 'idle' | 'alarm' | 'still', dt: number, pace = 1, random: () => number = Math.random): void {
   if (doing === 'still') return;
   if (doing === 'alarm') turret.to = 0;
-  const left = turret.to - turret.off, most = (doing === 'alarm' ? FAST : SLOW) * dt;
+  const left = turret.to - turret.off, most = (doing === 'alarm' ? FAST : SLOW * pace) * dt;
   if (Math.abs(left) > most) { turret.off += Math.sign(left) * most; return; }
   turret.off = turret.to;
   if (doing === 'alarm') { turret.rest = REST; return; }
   turret.rest -= dt;
   if (turret.rest > 0) return;
-  turret.rest = REST + random() * LONGER;
+  turret.rest = (REST + random() * LONGER) / pace;
   // Far enough to be seen, and now and then on past the middle to the other side.
   const step = (LEAST + random() * (WIDE - LEAST)) * (random() < 0.5 ? -1 : 1), next = turret.off + step;
   turret.to = Math.abs(next) > WIDE ? turret.off - step : next;

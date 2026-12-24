@@ -4,15 +4,16 @@ import { CRATERS, ground, type Point } from '@game/board';
 import { inPicture } from '@game/raid';
 import { beltRock } from '@game/belt';
 import type { Building, Colony, GameState } from '@game/state';
-import { frameFor, isLate, place, seamArt, TURNING, type Art } from './art';
+import { isLate, place, seamArt, type Art } from './art';
 import { Bells, firesOf } from './Bells';
+import { gunOf, headOf, pointHead, type Gun } from './guns';
 import { Shards } from './Shards';
 
 /** The picture of the ground of a rock. The courthouse stands on its own, whoever holds it. */
 export const landOf = (state: GameState, { rock, owner }: Colony): string => (owner === 'us' ? 'home' : isTribunal(state, rock) ? 'tribunal' : `rival-${owner}`);
 export const isTribunal = (state: GameState, rock: number): boolean => beltRock(state, rock)?.look === 'map-tribunal';
 
-interface Stood { readonly view: Container; readonly body: Sprite; readonly head: Sprite | null; readonly at: Point }
+interface Stood { readonly view: Container; readonly body: Sprite; readonly gun: Gun | undefined; readonly head: Sprite | null; readonly at: Point }
 
 export class RockPicture {
   readonly view = new Container();
@@ -70,23 +71,16 @@ export class RockPicture {
     this.#art.later(name).then((texture) => { if (!sprite.destroyed) { sprite.texture = texture; place(sprite, size); } }, () => undefined);
   }
   #raise(b: Building): Stood {
-    const view = new Container(), at = inPicture(ground(b.cell)), name = b.kind === 'turret' ? 'turret_base' : b.kind;
+    const view = new Container(), at = inPicture(ground(b.cell)), gun = gunOf(b.kind), name = gun?.base ?? b.kind;
     const body = new Sprite();
     if (isLate(name)) this.#later(body, name); else { body.texture = this.#art.still(name); place(body, name); }
-    let head: Sprite | null = null;
-    if (b.kind === 'turret') {
-      const size = TURNING.turret;
-      head = new Sprite(this.#art.turning('turret')[0] ?? Texture.EMPTY);
-      head.anchor.set(size.x / size.width, size.y / size.height);
-      head.width = size.width;
-      head.height = size.height;
-    }
+    const head = gun === undefined ? null : headOf(gun);
     view.position.set(at.x, at.y);
     view.zIndex = at.y * 10 + 1;
     view.addChild(body);
     if (head !== null) view.addChild(head);
     this.#things.addChild(view);
-    return { view, body, head, at };
+    return { view, body, gun, head, at };
   }
 
   /** `push` is how hard the engines burn: 0 is off, 1 the usual, and more is too much. Returns where it smokes. */
@@ -122,8 +116,8 @@ export class RockPicture {
       this.#stood.set(b.id, stood);
       const p = put(stood.view, stood.at);
       stood.body.tint = b.hurt ? 0x8d7468 : b.on ? 0xffffff : 0x8f94a6;
-      if (stood.head !== null) {
-        stood.head.texture = this.#art.turning('turret')[frameFor(b.aim)] ?? stood.head.texture;
+      if (stood.head !== null && stood.gun !== undefined) {
+        pointHead(stood.head, this.#art, stood.gun, b.aim);
         stood.head.tint = stood.body.tint;
       }
       if (b.hurt) smoking.push({ x: p.x, y: p.y - 18 });

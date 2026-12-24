@@ -43,6 +43,17 @@ it('gets finer again when the trouble has passed', () => {
   expect(draw(pace, 5, filling(26))).toEqual([1, 0.8]);
   expect(draw(pace, 60, () => 1000 / 60, 0.8)).toEqual([0.8, 1]);
 });
+it('still gets finer after coarser has twice been no help, once the trouble has passed', () => {
+  const pace = new Pace();
+  // The first step helps, and the next one does not.
+  expect(draw(pace, 600, (fine) => (fine === 1 ? 50 : 30))).toEqual([1, 0.8, 0.65, 0.8, 0.65, 0.8]);
+  expect(draw(pace, 60, () => 1000 / 60, 0.8)).toEqual([0.8, 1]);
+});
+it('tries again when a battle makes it much slower than when coarser was no help', () => {
+  const pace = new Pace();
+  expect(draw(pace, 60, () => 1000 / 30)).toEqual([1, 0.8, 1, 0.8, 1]);
+  expect(draw(pace, 60, filling(60))).toContain(0.8);
+});
 it('does not go to and fro for long', () => {
   expect(draw(new Pace(), 1800, filling(26))).toEqual([1, 0.8, 1, 0.8]);
 });
