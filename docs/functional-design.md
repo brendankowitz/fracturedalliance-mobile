@@ -233,9 +233,9 @@ There are nine contracts. You play seven, because twice you choose between two. 
 
 *Marlow: "About that writing. Burn it, please."*
 
-- **Goal:** reach the courthouse by day 100, then choose an ending and survive it. The rock itself has to go there, on engines of its own.
+- **Goal:** reach the courthouse by day 120, then choose an ending and survive it. The rock itself has to go there, on engines of its own.
 - **New:** nothing. This one asks for everything you have learned.
-- **On the way:** patrols set out for you from day 18, every 18 days.
+- **On the way:** patrols set out for you from day 24, every 20 days.
 - **At the courthouse:** the clock stops, and the guard rises in two halves. Friends who trust you 3 or more bring ships of their own. So do the enemies, and whoever you refused in Crossfire is one of them.
 - **At the door:** nobody attacks, so there is time to build before you choose. A choice can be taken back until it is confirmed.
 - **Ram it:** the ending comes however well the last run is flown, because nobody else is on board to be lost. Veering off leads back to the door.

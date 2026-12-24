@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ready } from '../../tests/balance/court';
 import { courtRock, endingDone, whoComes, type Phase } from './court';
+import { distance } from './board';
 import { DAY } from './content';
 import { deadlineOf, isEnemy, type GameState } from './state';
 import { flightPlan, lieBeside } from './move';
@@ -25,7 +26,7 @@ describe('the way to the courthouse', () => {
   });
   it('ends beside it, where the guard rises, the clock stops, and whoever was after us is part of the guard', () => {
     const state = there();
-    expect(deadlineOf(state)).toBe(100);
+    expect(deadlineOf(state)).toBe(120);
     step(state);
     expect(state.court.phase).toBe('guard');
     expect(deadlineOf(state)).toBe(Infinity);
@@ -59,7 +60,7 @@ describe('the end', () => {
     apply(state, { type: 'finish', how: 'ram' });
     expect(state.burn.run).not.toBeNull();
     apply(state, { type: 'steer', across });
-    until(state, () => false, 10);
+    until(state, () => false, 30);
     expect(state.result).toBe('won');
   });
   it('can be put off by veering away, and is still there', () => {
@@ -90,4 +91,13 @@ describe('the end', () => {
     apply(state, { type: 'finish', how: 'tell' });
     expect(state.court.phase).toBe('way');
   });
+});
+
+it('lies near enough to fly there in good time, on every belt', () => {
+  for (let seed = 1; seed <= 60; seed += 1) {
+    const state = newGame('7', seed), [anvil] = state.belt.map, court = courtRock(state);
+    const far = anvil === undefined || court === undefined ? NaN : distance(anvil, court);
+    expect(far, `seed ${seed}, ${state.belt.shape}`).toBeGreaterThan(50);
+    expect(far, `seed ${seed}, ${state.belt.shape}`).toBeLessThan(95);
+  }
 });

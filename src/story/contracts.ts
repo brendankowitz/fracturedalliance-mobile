@@ -274,9 +274,9 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
 
   '7': {
     id: '7', name: 'Tribunal',
-    brief: ['Reach the courthouse by day 100. Then choose how this ends, and live through it.', 'Friends will come to help. Anyone you have crossed will come to stop you.'],
+    brief: ['Reach the courthouse by day 120. Then choose how this ends, and live through it.', 'Friends will come to help. Anyone you have crossed will come to stop you.'],
     opening: [
-      { id: '7-hello', who: 'marlow', when: 'At the start', lines: ['That is Tribunal ahead, captain. The biggest piece there is.', 'You have until day 100 to reach the courthouse. About that writing. Burn it, please.'], replies: [{ text: 'You always say that' }] },
+      { id: '7-hello', who: 'marlow', when: 'At the start', lines: ['That is Tribunal ahead, captain. The biggest piece there is.', 'You have until day 120 to reach the courthouse. About that writing. Burn it, please.'], replies: [{ text: 'You always say that' }] },
       { id: '7-vex', who: 'vex', when: 'As soon as the first call is answered', lines: ['You are approaching a court of law with an asteroid.', 'I have to ask you to turn round. I have to. I do not have to sound as if I mean it.'], replies: [{ text: 'We are coming in, Vex' }] },
     ],
     mid: [
@@ -288,12 +288,12 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
       { id: '7-enemy-vex', who: 'vex', when: 'The first battle, only if Vex\'s trust is 0', lines: ['I have brought every ship I have, and your folder. The folder needed its own ship.'], replies: [{ text: 'I hope it can shoot' }] },
       { id: '7-crew', who: 'crew', when: 'Day 30 or later', lines: ['You can see the old street plan from up here. That was the station. That was a park.', 'Half of us are from down there, you know. We never said. You never asked, and that was kind.'], replies: [{ text: 'Which street was yours?' }] },
       { id: '7-helion', who: 'helion', when: 'Day 45 or later', lines: ['Helion reminds you that anything found on company time belongs to the company.', 'This includes rocks, ore, writing, and any feelings about the writing.'], replies: [{ text: 'My feelings are my own' }] },
-      { id: '7-late', who: 'marlow', when: 'Day 75 or later, before the courthouse is reached', lines: ['Day 100 is not far off, captain. I could tell head office that you got lost.', 'I would be quite happy to. I would be rather relieved. No? No. On you go, then.'], replies: [{ text: 'On I go' }] },
+      { id: '7-late', who: 'marlow', when: 'Day 90 or later, before the courthouse is reached', lines: ['Day 120 is not far off, captain. I could tell head office that you got lost.', 'I would be quite happy to. I would be rather relieved. No? No. On you go, then.'], replies: [{ text: 'On I go' }] },
       { id: '7-steps', who: 'crew', when: 'The courthouse is reached', lines: ['We are at the steps, captain. The door is open. There is a light on downstairs.', 'Vex has put out a chair for you. It has been here a while. It is dusty.'], replies: [{ text: 'I will go down alone' }] },
     ],
     won: { who: 'crew', lines: ['That is that, then. All of it. We thought it would feel bigger.', 'Nobody wants to go to bed. The cook is making pancakes.'] },
     lost: {
-      deadline: { who: 'vex', lines: ['It is day 100. The court is closed, and I have locked the door.', 'I left the chair out. You may try again. I would... not object.'] },
+      deadline: { who: 'vex', lines: ['It is day 120. The court is closed, and I have locked the door.', 'I left the chair out. You may try again. I would... not object.'] },
       command: { who: 'marlow', lines: ['Captain? Captain. Oh, thank goodness. Never mind the building.', 'It is one licence. I had already started writing something nice about you.'] },
     },
   },

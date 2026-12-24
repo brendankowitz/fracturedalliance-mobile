@@ -22,7 +22,7 @@ export const contract7: ContractCalls = {
     '7-enemy-elder': against('grund'), '7-enemy-odo': against('hollum'), '7-enemy-vex': against('kryll'),
     '7-crew': onTheWay(30),
     '7-helion': onTheWay(45),
-    '7-late': onTheWay(75),
+    '7-late': onTheWay(90),
     '7-steps': ({ court }) => court.phase === 'door',
   },
 };

@@ -24,7 +24,7 @@ export function CourtCard({ session, rock, close }: { readonly session: Session;
   if (spot === undefined) return null;
   const flies = canMove(state);
   return (
-    <Card tall={phase === 'way'} look={mapArt(spot)} title={spot.name} actions={
+    <Card look={mapArt(spot)} title={spot.name} actions={
       <>
         <button type="button" className="go dim" onClick={close}>Close</button>
         {phase === 'way' && !flies && <button type="button" className="go" onClick={() => { session.open('comms'); }}>Comms</button>}

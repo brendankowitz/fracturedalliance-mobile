@@ -5,7 +5,7 @@ import { Game } from './Game';
 /** What happens to a game when the phone has other things to do. */
 const stage = vi.hoisted((): { haste: string; frame: (seconds: number) => void } => ({ haste: '', frame: () => undefined }));
 vi.mock('@render/Stage', () => ({ Stage: { create: () => Promise.resolve({
-  scene: { draw: vi.fn(), events: vi.fn(), destroy: vi.fn() }, flight: null, shown: 'board', show: vi.fn(), leave: vi.fn(), onGraphics: vi.fn(), warm: vi.fn(),
+  scene: { draw: vi.fn(), events: vi.fn(), destroy: vi.fn() }, flight: null, finale: null, shown: 'board', show: vi.fn(), leave: vi.fn(), onGraphics: vi.fn(), warm: vi.fn(),
   onFrame: (frame: (seconds: number) => void) => { stage.frame = frame; }, hurry: (haste: string) => { stage.haste = haste; },
 }) } }));
 const sideways = Object.assign(new EventTarget(), { matches: false }), devices = new EventTarget();

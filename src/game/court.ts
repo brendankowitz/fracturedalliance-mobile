@@ -54,7 +54,7 @@ export type CourtEvent =
   | { readonly type: 'lastAct'; readonly how: EndingId };
 
 /** The day of the first patrol, how long until the next, and how many ships are in each. */
-const PATROLS = { first: 18, every: 18, ships: [2, 3, 3, 4, 4] } as const;
+const PATROLS = { first: 24, every: 20, ships: [1, 2, 2, 3] } as const;
 /** So near on the map is at the courthouse. Beside a rock is 18. */
 export const NEAR = 22;
 /** Ships in each half of the guard. Everybody else who comes brings this many, once. */
