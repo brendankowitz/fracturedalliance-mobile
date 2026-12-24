@@ -5,7 +5,7 @@ import { nextContracts, type ContractId } from '@game/contracts';
 import { goalOf, type Progress } from '@game/goal';
 import { dayOf, type GameState } from '@game/state';
 import { step } from '@game/step';
-import { choicesOf, choose, deal, newCharter, newProfile, openProfile, settle, type Profile, type ProfileStore } from '@progress/profile';
+import { choicesOf, choose, deal, isNewer, newCharter, newProfile, openProfile, settle, type Profile, type ProfileStore } from '@progress/profile';
 import type { SceneName, Scenes, Stage } from '@render/Stage';
 import { cuesFor, type CueName } from './audio/cues';
 import { SoundEngine } from './audio/SoundEngine';
@@ -111,6 +111,8 @@ export class Game {
   #save(): void {
     const { session } = this;
     if (session !== null && session.state.result === null) this.profile = { ...this.profile, run: session.state, heard: session.heard };
+    // Another tab may have a later version of the game open.
+    this.kept &&= !isNewer(this.#store.read());
     if (this.kept) this.#store.write(JSON.stringify(this.profile));
   }
   /** Pauses and saves. The player starts the clock again. */
@@ -125,7 +127,7 @@ export class Game {
     this.kept = true;
     this.session = null;
     this.profile = newProfile(freshSeed());
-    this.#save();
+    this.#store.write(JSON.stringify(this.profile));
   }
 
   play(): void {

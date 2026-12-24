@@ -3,6 +3,7 @@ import { CELLS, COMMAND_CELL, distance, goodCorners } from './board';
 import { addColony, beltRock, daysTo, siteOf } from './belt';
 import { BUILD_TICKS, DAY, ORES, type Kind } from './content';
 import { CONTRACTS, type ContractId } from './contracts';
+import { newShip } from './hulls';
 import { inSight, sendOff, whereIs } from './journeys';
 import { newGame } from './newGame';
 import { launch, nextRaid, planRaid, strike } from './raid';
@@ -176,6 +177,22 @@ describe('raids by anyone', () => {
 });
 
 describe('over a rock', () => {
+  it('there is one flagship, however many raids overlap, and it turns back for the next', () => {
+    const state = newGame('2', 8), [anvil] = state.rocks, flagships = (): number => anvil.ships.filter((ship) => ship.flagship).length;
+    launch(state, anvil, { who: 'kryll', ships: 1, volleys: 1 }, []);
+    // One of ours with the same hull is not the flagship.
+    anvil.ships.push(newShip(state, 'us', 'scout', { x: 0, y: 0, heading: 0 }));
+    launch(state, anvil, { who: 'grund', ships: 2, volleys: 1 }, []);
+    expect(flagships()).toBe(1);
+    const late = anvil.ships.find((ship) => ship.flagship);
+    if (late === undefined) throw new Error('No flagship');
+    late.mode = 'leave';
+    launch(state, anvil, { who: 'kryll', ships: 1, volleys: 1 }, []);
+    expect([flagships(), late.mode]).toEqual([1, 'attack']);
+    anvil.ships = anvil.ships.filter((ship) => ship !== late);
+    launch(state, anvil, { who: 'kryll', ships: 1, volleys: 1 }, []);
+    expect(flagships()).toBe(1);
+  });
   it('turrets shoot missiles down as they do ships', () => {
     const state = newGame('2', 8), [anvil] = state.rocks;
     anvil.people = 9;

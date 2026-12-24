@@ -20,8 +20,8 @@ export interface Recording {
 
 /** What was "ours" is now "us", and everything said nothing of which rock it was on. */
 const releasedSide = (thing: object): object => ('side' in thing && thing.side === 'us' ? { ...thing, side: 'ours' } : thing);
-/** Ships had no hull, and a shot said nothing of what it was for or how hard it hit. */
-const releasedFlyer = (thing: object): object => ({ ...releasedSide(thing), hull: undefined, sky: undefined, damage: undefined });
+/** Ships had no hull and no mark for the flagship, and a shot said nothing of what it was for or how hard it hit. */
+const releasedFlyer = (thing: object): object => ({ ...releasedSide(thing), hull: undefined, flagship: undefined, sky: undefined, damage: undefined });
 /** The state as the released version kept it: one rock, and everything in one place. */
 function released(state: GameState): unknown {
   const { seed, rng, tick, nextId, credits, shipped, prices, loan, result } = state, [{ site, people, stores, buildings, short, tanks, alert, focus, ships, shots }] = state.rocks;

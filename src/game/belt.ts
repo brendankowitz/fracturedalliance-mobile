@@ -108,7 +108,8 @@ const rock = shape<BeltRock>({
 });
 
 export const belt: System = {
-  slice: { name: 'belt', whole: shape<BeltState>({ map: list(rock), journeys: list(journey), reached: list(text) }), entries: { map: { seen: false, rich: [], ice: false }, journeys: {} } },
+  // `journey` is looked up only when a save is read, because its file imports this one.
+  slice: { name: 'belt', whole: shape<BeltState>({ map: list(rock), journeys: (value) => list(journey)(value), reached: list(text) }), entries: { map: { seen: false, rich: [], ice: false }, journeys: {} } },
   start(state) {
     const plan = contractOf(state).belt;
     state.belt = { map: plan === undefined ? [] : dealMap(state.seed, plan), journeys: [], reached: [] };
