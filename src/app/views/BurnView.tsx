@@ -1,5 +1,5 @@
 /** Flying the rock into another: steer, overburn, veer off, and brace. One thumb does all of it. */
-import { useRef, type CSSProperties, type ReactElement } from 'react';
+import { useEffect, useRef, type CSSProperties, type KeyboardEvent as ReactKeys, type ReactElement } from 'react';
 import { canVeer, CRASH_TICKS, likelyNow, secondsLeft, WAY, type Run } from '@game/ram';
 import { urlOf } from '@render/pictures';
 import type { Session } from '../Session';
@@ -13,6 +13,32 @@ const THUMB = 120;
 function steer(session: Session, from: number, by: number): void {
   const across = Math.max(-1, Math.min(1, from + by / THUMB)), { run } = session.state.burn;
   if (run !== null && Math.abs(run.aim / WAY.side - across) > 0.004) session.send({ type: 'steer', across });
+}
+
+const burnHard = (session: Session, on: boolean): void => { if ((session.state.burn.run?.overburn ?? on) !== on) session.send({ type: 'overburn', on }); };
+/** Flies with keys: left and right steer for as long as they are down, and up burns too hard. */
+function useKeys(session: Session): void {
+  const stopped = session.speed === 0;
+  useEffect(() => {
+    // Nothing is held any more once the game has been left, whatever was held then.
+    if (stopped) { burnHard(session, false); return undefined; }
+    const down = new Set<string>();
+    const fly = (event: KeyboardEvent): void => {
+      const { run } = session.state.burn, { key } = event, held = event.type === 'keydown';
+      if (run === null || !['ArrowLeft', 'ArrowRight', 'ArrowUp'].includes(key)) return;
+      event.preventDefault();
+      if (held === down.has(key)) return;
+      if (held) down.add(key); else down.delete(key);
+      if (key === 'ArrowUp') { burnHard(session, held); return; }
+      const way = Number(down.has('ArrowRight')) - Number(down.has('ArrowLeft'));
+      session.send({ type: 'steer', across: way === 0 ? run.x / WAY.side : way });
+    };
+    const letGo = (): void => { down.clear(); burnHard(session, false); };
+    window.addEventListener('keydown', fly);
+    window.addEventListener('keyup', fly);
+    window.addEventListener('blur', letGo);
+    return () => { window.removeEventListener('keydown', fly); window.removeEventListener('keyup', fly); window.removeEventListener('blur', letGo); };
+  }, [session, stopped]);
 }
 
 /** Each engine with its heat rising in it. */
@@ -44,11 +70,12 @@ function After({ session, run }: { readonly session: Session; readonly run: Run 
 
 function BurnPanel({ session }: { readonly session: Session }): ReactElement | null {
   const { state } = session, { run } = state.burn, start = useRef({ x: 0, aim: 0 });
+  useKeys(session);
   if (run === null) return null;
   if (run.phase === 'crash' && run.since >= CRASH_TICKS) return <After session={session} run={run} />;
   const { ours, breaks, deadly } = run.kept === null ? likelyNow(state, run) : { ...run.kept, deadly: false };
   const flying = run.phase === 'flying', name = nameOf(state, run.target), engines = state.rocks[0].buildings.some((b) => b.kind === 'engine' && b.on);
-  const hold = (on: boolean): void => { if (run.overburn !== on) session.send({ type: 'overburn', on }); };
+  const hold = (on: boolean): void => { burnHard(session, on); }, key = (event: ReactKeys, on: boolean): void => { if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); hold(on); } };
   return (
     <div className="ram">
       <div className="led">
@@ -61,6 +88,7 @@ function BurnPanel({ session }: { readonly session: Session }): ReactElement | n
           <button type="button" className={`go hot ${run.overburn ? 'held' : ''}`} disabled={!flying || !engines} data-testid="overburn"
             onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); start.current = { x: event.clientX, aim: run.aim / WAY.side }; hold(true); }}
             onPointerMove={(event) => { if (run.overburn) steer(session, start.current.aim, event.clientX - start.current.x); }}
+            onKeyDown={(event) => { key(event, true); }} onKeyUp={(event) => { key(event, false); }} onBlur={() => { hold(false); }}
             onPointerUp={() => { hold(false); }} onPointerCancel={() => { hold(false); }}>Hold to overburn</button>
           <button type="button" className="go dim" disabled={!canVeer(run)} data-testid="veer" onClick={() => { session.send({ type: 'veer' }); }}>{flying && !canVeer(run) ? 'Too late' : 'Veer off'}</button>
         </div>
