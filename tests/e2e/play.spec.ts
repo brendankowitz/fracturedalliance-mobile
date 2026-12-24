@@ -118,6 +118,23 @@ test('winning brings up the plate, and then the next contract', async ({ page })
   await expect(page.getByRole('dialog', { name: /Vex/ })).toBeVisible();
 });
 
+test('a contract that goes badly can be restarted, without losing a licence', async ({ page }) => {
+  await open(page, { ...later(10 * DAY), licences: 1 });
+  await page.getByTestId('start').tap();
+  await expect(page.getByTestId('day')).toHaveText('11');
+  await page.getByRole('button', { name: 'Menu' }).tap();
+  await page.getByRole('button', { name: 'Restart this contract' }).tap();
+  // Sooner than this it would be a double tap, which only asks.
+  await page.waitForTimeout(350);
+  await page.getByRole('button', { name: 'Go back to day 1?' }).tap();
+  await expect(page.getByRole('dialog', { name: 'Menu' })).toHaveCount(0);
+  await expect(page.getByTestId('day')).toHaveText('1');
+  await expect(page.getByRole('dialog', { name: /Marlow/ })).toBeVisible();
+  await page.getByRole('dialog', { name: /Marlow/ }).getByRole('button').first().tap();
+  await page.getByRole('button', { name: 'Menu' }).tap();
+  await expect(page.getByRole('img', { name: '1 of 3 licences left' })).toBeVisible();
+});
+
 test('giving up costs a licence, and the last one ends the charter', async ({ page }) => {
   await open(page, { ...later(10), licences: 1 });
   await page.getByTestId('start').tap();

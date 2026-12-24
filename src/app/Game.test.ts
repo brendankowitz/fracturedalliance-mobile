@@ -62,6 +62,56 @@ describe('the end of a contract', () => {
   });
 });
 
+describe('restarting', () => {
+  it('goes back to the first day of the same rock, and costs no licence', () => {
+    const before = nearlyWon(), { game, store } = playing(before);
+    if (game.session !== null) game.session.heard = [...before.heard, 'captain-vex'];
+    game.session?.setMenu(true);
+    game.restart();
+    expect(game.screen).toBe('play');
+    expect(game.session?.menu).toBe(false);
+    expect(game.session?.state).toEqual(deal(before));
+    // It is kept at once. What was said when they first met is not said again.
+    expect(store.saved).toEqual({ ...JSON.parse(JSON.stringify(before)) as Profile, run: store.saved.run, heard: ['captain-vex'] });
+    expect(store.saved.run?.tick).toBe(0);
+  });
+  it('lets everybody call again, because some calls ask for an answer that counts', () => {
+    const { game } = playing(nearlyWon());
+    game.restart();
+    const first = game.session?.call?.id;
+    expect(first).toBeDefined();
+    game.session?.answer();
+    game.restart();
+    expect(game.session?.call?.id).toBe(first);
+  });
+  it('can be done on the last licence, and again and again', () => {
+    const { game, store } = playing({ ...nearlyWon(), licences: 1 });
+    for (let n = 0; n < 3; n += 1) game.restart();
+    expect(store.saved).toMatchObject({ licences: 1, attempts: 0, contract: '1' });
+  });
+  it('does nothing once the contract is over', () => {
+    const { game, store } = playing(nearlyWon());
+    game.session?.send({ type: 'load', rock: 0, ore: 'ember', crates: 5 });
+    game.restart();
+    expect(store.saved).toMatchObject({ run: null, contract: '2', plates: [1] });
+  });
+  it('deals the same open belt, and forgets the score', () => {
+    const { game, store } = playing(nearlyWon());
+    game.offerBelt(game.today);
+    game.startBelt();
+    const state = game.session?.state;
+    if (state === undefined) throw new Error('no belt');
+    const first = structuredClone(state);
+    for (let n = 0; n < 40; n += 1) step(state);
+    state.quick.filled = 6;
+    game.restart();
+    expect(game.session?.state).toEqual(first);
+    expect(store.saved.quickBest).toEqual({});
+    // The contract that waits behind it is untouched.
+    expect(store.saved.run?.shipped).toBe(236);
+  });
+});
+
 it('clearing the save forgets everything, even on the way out', () => {
   const { game, store } = playing({ ...nearlyWon(), plates: [1], licences: 1 });
   game.clear();
