@@ -1,9 +1,13 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { hauler, stored, storeSize } from '@game/colony';
-import { DAY, HAULER, LOAN, ORE, ORES, TANK, type Ore } from '@game/content';
-import { canBorrow, priceOf } from '@game/step';
+/** Selling to the hauler, and what can be bought from it. */
+import { useEffect, useRef, type ReactElement } from 'react';
+import { stored, storeSize } from '@game/colony';
+import { DAY, LOAN, ORE, ORES, TANK, type Ore } from '@game/content';
+import { canBorrow, canLoad, hauler, priceOf } from '@game/trade';
 import { seamArt, urlOf } from '@render/pictures';
+import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
+import { tapRock } from './RockView';
+import type { View } from './view';
 
 const EVERY_MS = 85;
 
@@ -12,7 +16,7 @@ function Load({ session, ore, able }: { readonly session: Session; readonly ore:
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const stop = (): void => { if (timer.current !== null) clearInterval(timer.current); timer.current = null; };
   useEffect(() => stop, []);
-  const load = (crates: number): void => { if (!session.send({ type: 'load', ore, crates })) stop(); };
+  const load = (crates: number): void => { if (!session.send({ type: 'load', rock: session.rock, ore, crates })) stop(); };
   const hold = (): void => {
     stop();
     const start = performance.now();
@@ -44,41 +48,38 @@ function Trend({ history }: { readonly history: readonly number[] }): ReactEleme
 
 type Deal = 'air' | 'water' | 'loan';
 
-export function TradePanel({ session }: { readonly session: Session }): ReactElement {
-  const { state } = session, clock = hauler(state), here = clock.docked, owed = state.loan.owed;
+function TradePanel({ session }: { readonly session: Session }): ReactElement {
+  const { state, colony, rock } = session, clock = hauler(state), here = canLoad(state, colony), owed = state.loan.owed;
   // Money is never spent, nor crates promised, on the first tap. An offer that ends takes its question with it.
-  const [sure, setSure] = useState<Deal | null>(null), tanks = here && state.credits >= TANK.cost, lends = canBorrow(state);
-  if (sure !== null && !(sure === 'loan' ? lends : tanks)) setSure(null);
-  const ask = (deal: Deal): void => {
-    if (sure === deal) session.send(deal === 'loan' ? { type: 'loan' } : { type: 'tank', of: deal });
-    setSure(sure === deal ? null : deal);
-  };
+  const { asked: sure, ask, forget } = useSure<Deal>(), tanks = here && state.credits >= TANK.cost, lends = canBorrow(state);
+  if (sure !== null && !(sure === 'loan' ? lends : tanks)) forget();
+  const offer = (deal: Deal): void => { ask(deal, () => { session.send(deal === 'loan' ? { type: 'loan' } : { type: 'tank', rock, of: deal }); }); };
   const tank = (of: 'air' | 'water', name: string): ReactElement => (
-    <button type="button" className={`go ${sure === of ? 'hot' : 'dim'}`} disabled={!tanks} onClick={() => { ask(of); }}>
+    <button type="button" className={`go ${sure === of ? 'hot' : 'dim'}`} disabled={!tanks} onClick={() => { offer(of); }}>
       {sure === of ? <>Pay {TANK.cost} cr?<small>{name} for {TANK.people} people, {TANK.days} days</small></> : <>{name} tank<small>{TANK.cost} cr, {TANK.days} days</small></>}
     </button>
   );
-  const wait = Math.ceil((here ? HAULER.stays * DAY - clock.ticks : clock.ticks) / DAY);
+  const wait = Math.ceil((here ? state.rules.haulerStays * DAY - clock.ticks : clock.ticks) / DAY);
   return (
     <section className="trade" aria-label="Trade">
-      <div className="led row"><b className={here ? 'green' : 'amber'}>{here ? 'Hauler docked' : 'No hauler'}</b><span>{here ? 'leaves' : 'arrives'} in {wait} {wait === 1 ? 'day' : 'days'}</span><span className="blue">Store {stored(state)}/{storeSize(state)}</span></div>
+      <div className="led row"><b className={here ? 'green' : 'amber'}>{here ? 'Hauler docked' : 'No hauler'}</b><span>{here ? 'leaves' : 'arrives'} in {wait} {wait === 1 ? 'day' : 'days'}</span><span className="blue">Store {stored(colony)}/{storeSize(colony)}</span></div>
       {ORES.map((ore) => (
         <div className="ore" key={ore}>
           <img src={urlOf(`icon-${seamArt(ore)}`)} alt="" />
           <div className="words"><b>{ORE[ore].name}</b><span className={state.prices[ore].level >= 1 ? 'green' : 'red'}>{priceOf(state, ore).toFixed(1)} each</span></div>
           <Trend history={state.prices[ore].history} />
-          <b className="count" data-testid={`stock-${ore}`}>{state.stores[ore]}</b>
-          <Load session={session} ore={ore} able={here && state.stores[ore] > 0} />
+          <b className="count" data-testid={`stock-${ore}`}>{colony.stores[ore]}</b>
+          <Load session={session} ore={ore} able={here && colony.stores[ore] > 0} />
         </div>
       ))}
       {owed > 0 && <p className="amber">The next {owed} crates repay Marlow. They still count.</p>}
       <div className="actions">
         {tank('air', 'Air')}
         {tank('water', 'Water')}
-        <button type="button" className="go" data-testid="load-all" disabled={!here || stored(state) === 0} onClick={() => { for (const ore of ORES) session.send({ type: 'load', ore, crates: state.stores[ore] }); }}>Load all<small>{stored(state)} crates</small></button>
+        <button type="button" className="go" data-testid="load-all" disabled={!here || stored(colony) === 0} onClick={() => { for (const ore of ORES) session.send({ type: 'load', rock, ore, crates: colony.stores[ore] }); }}>Load all<small>{stored(colony)} crates</small></button>
       </div>
       {lends && (
-        <button type="button" className={`go whole ${sure === 'loan' ? 'hot' : 'dim'}`} onClick={() => { ask('loan'); }}>
+        <button type="button" className={`go whole ${sure === 'loan' ? 'hot' : 'dim'}`} onClick={() => { offer('loan'); }}>
           {sure === 'loan' ? `Really borrow ${LOAN.credits}?` : `Borrow ${LOAN.credits} from Marlow`}
           <small>{sure === 'loan' ? `Your next ${LOAN.crates} crates will earn nothing` : `Once only. Costs your next ${LOAN.crates} crates`}</small>
         </button>
@@ -86,3 +87,5 @@ export function TradePanel({ session }: { readonly session: Session }): ReactEle
     </section>
   );
 }
+
+export const tradeView: View<'board'> = { id: 'trade', button: { name: 'Trade', icon: 'trade' }, scene: 'board', tall: true, Panel: TradePanel, tap: tapRock };

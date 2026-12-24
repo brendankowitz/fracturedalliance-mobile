@@ -1,25 +1,28 @@
-import { useState, type ReactElement } from 'react';
-import { CONTRACTS } from '@game/content';
+import type { ReactElement } from 'react';
+import { CONTRACTS, nextContracts } from '@game/contracts';
+import { goalLine } from '@game/goal';
+import { contractOf, deadlineOf } from '@game/state';
 import { LICENCES } from '@progress/profile';
 import type { Game } from '../Game';
 import type { Session } from '../Session';
-import { PLATES } from '../story';
+import { plateOf } from '../story';
 import { Icon } from './icons';
+import { useSure } from './useSure';
 
 function Licences({ left }: { readonly left: number }): ReactElement {
   return <div className="licences" role="img" aria-label={`${left} of ${LICENCES} licences left`}>{Array.from({ length: LICENCES }, (_, n) => <span key={n} className={n < left ? 'amber' : 'gone'}><Icon name="licence" /></span>)}</div>;
 }
 
 export function MenuSheet({ game, session }: { readonly game: Game; readonly session: Session }): ReactElement {
-  const [sure, setSure] = useState(false), contract = CONTRACTS[session.state.contract];
+  const { asked: sure, ask } = useSure<'give up'>(), { state } = session, contract = contractOf(state);
   return (
     <div className="over" role="dialog" aria-modal="true" aria-label="Menu">
       <div className="metal sheet">
-        <div className="led center"><h2>{contract.name}</h2><p>Ship {contract.goal} crates by day {contract.deadline}.</p><Licences left={game.profile.licences} /></div>
+        <div className="led center"><h2>{contract.name}</h2><p>{goalLine(contract.goal)} by day {deadlineOf(state)}.</p><Licences left={game.profile.licences} /></div>
         <button type="button" className="go whole" autoFocus onClick={() => { session.setMenu(false); }}>Back to the rock</button>
-        <button type="button" className="go dim whole" onClick={() => { game.setSound(!game.profile.sound); }}>Sound: {game.profile.sound ? 'on' : 'off'}</button>
+        <button type="button" className="go dim whole" onClick={() => { game.setSound(!game.profile.settings.sound); }}>Sound: {game.profile.settings.sound ? 'on' : 'off'}</button>
         <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Save and leave</button>
-        <button type="button" className={`go whole ${sure ? 'hot' : 'dim'}`} onClick={() => { if (sure) game.giveUp(); else setSure(true); }}>{sure ? 'Lose a licence and give up?' : 'Give up this contract'}</button>
+        <button type="button" className={`go whole ${sure !== null ? 'hot' : 'dim'}`} onClick={() => { ask('give up', () => { game.giveUp(); }); }}>{sure !== null ? 'Lose a licence and give up?' : 'Give up this contract'}</button>
       </div>
     </div>
   );
@@ -32,9 +35,10 @@ export function Title({ game }: { readonly game: Game }): ReactElement {
       <h1><span>Fractured</span>Alliance</h1>
       <div className="spacer" />
       <div className="metal sheet foot">
-        <div className="led center"><p className="amber">Contract {contract.id}: {contract.name}</p><p>Ship {contract.goal} crates by day {contract.deadline}.</p><Licences left={profile.licences} /></div>
+        <div className="led center"><p className="amber">Contract {Number.parseInt(profile.contract)}: {contract.name}</p><p>{goalLine(contract.goal)} by day {contract.deadline}.</p><Licences left={profile.licences} /></div>
         <button type="button" className="go whole" data-testid="start" onClick={() => { game.play(); }}>{profile.run !== null ? 'Carry on' : 'Start'}</button>
-        <button type="button" className="go dim whole" onClick={() => { game.setSound(!profile.sound); }}>Sound: {profile.sound ? 'on' : 'off'}</button>
+        {!game.kept && <p className="aside">Your save is from a newer version of the game. It is safe, but nothing you do here will be kept. Reload to get the new version.</p>}
+        <button type="button" className="go dim whole" onClick={() => { game.setSound(!profile.settings.sound); }}>Sound: {profile.settings.sound ? 'on' : 'off'}</button>
       </div>
     </div>
   );
@@ -57,17 +61,17 @@ export function FlightOver({ game }: { readonly game: Game }): ReactElement {
 export function PlateScreen({ game }: { readonly game: Game }): ReactElement | null {
   const { outcome } = game;
   if (outcome === null) return null;
-  const plate = PLATES[outcome.contract];
+  const plate = plateOf(outcome.contract, game.profile.truth), shipped = CONTRACTS[outcome.contract].goal.kind === 'ship';
   return (
     <div className="over solid">
       <div className="metal sheet">
-        <div className="led center"><p className="green">Contract complete</p><h2>{outcome.shipped} crates, day {outcome.day}</h2><p>Best: day {game.profile.best[outcome.contract] ?? outcome.day}</p></div>
+        <div className="led center"><p className="green">Contract complete</p><h2>{shipped ? `${outcome.goal.done} crates` : outcome.goal.text}, day {outcome.day}</h2><p>Best: day {game.profile.best[outcome.contract] ?? outcome.day}</p></div>
         <article className="plate">
           <h2>{plate.title}</h2><p className="faint">Your miners found this.</p>
           {plate.lines.map((line) => <p key={line}>{line}</p>)}
         </article>
         <p className="aside">{plate.after}</p>
-        <button type="button" className="go whole" data-testid="onward" autoFocus onClick={() => { game.afterPlate(); }}>{outcome.contract === 1 ? 'Next contract' : 'Keep the plate'}</button>
+        <button type="button" className="go whole" data-testid="onward" autoFocus onClick={() => { game.afterPlate(); }}>{nextContracts(outcome.contract).length > 0 ? 'Next contract' : 'Keep the plate'}</button>
       </div>
     </div>
   );
@@ -80,7 +84,7 @@ export function LostScreen({ game }: { readonly game: Game }): ReactElement {
       <div className="metal sheet">
         <div className="led center">
           <h2 className="red">{over ? 'Your charter is over' : 'Contract lost'}</h2>
-          {outcome !== null && <p>{outcome.reason === 'command' ? 'The command centre is gone.' : `${outcome.shipped} of ${CONTRACTS[outcome.contract].goal} crates shipped.`}</p>}
+          {outcome !== null && <p>{outcome.reason === 'command' ? 'The command centre is gone.' : CONTRACTS[outcome.contract].goal.kind === 'ship' ? `${outcome.goal.done} of ${outcome.goal.of} crates shipped.` : `${outcome.goal.text}.`}</p>}
           <Licences left={profile.licences} />
           <p>{over ? 'No licences left. You keep every plate you have found.' : 'The next rock has its ore in different places.'}</p>
         </div>
@@ -91,12 +95,14 @@ export function LostScreen({ game }: { readonly game: Game }): ReactElement {
   );
 }
 
+const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'] as const, LAST_CONTRACT = 7;
 export function EndScreen({ game }: { readonly game: Game }): ReactElement {
+  const { contract } = game.profile, left = LAST_CONTRACT - Number.parseInt(contract);
   return (
     <div className="over solid">
       <div className="metal sheet">
-        <div className="led center"><h2>That is as far as the charts go</h2><p>Five more contracts, the open belt and the other companies are still to come. Your plates are safe.</p></div>
-        <button type="button" className="go whole" autoFocus onClick={() => { game.play(); }}>Play Company on a new rock</button>
+        <div className="led center"><h2>That is as far as the charts go</h2><p>{COUNT[left]} more {left === 1 ? 'contract' : 'contracts'}, the open belt and the other companies are still to come. Your plates are safe.</p></div>
+        <button type="button" className="go whole" autoFocus onClick={() => { game.play(); }}>Play {CONTRACTS[contract].name} on a new rock</button>
         <button type="button" className="go dim whole" onClick={() => { game.startAgain(); }}>Start a new charter</button>
         <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Title</button>
       </div>

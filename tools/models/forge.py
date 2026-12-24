@@ -131,11 +131,12 @@ def torus(r, t, loc, mat, rot=(0, 0, 0), n=48):
         for j in range(m): bm.faces.new((g[i][j], g[(i + 1) % n][j], g[(i + 1) % n][(j + 1) % m], g[i][(j + 1) % m]))
     return _obj(bm, mat, loc, rot, 0, 80)
 
-def tube(points, r, mat, smooth=False):
+def tube(points, r, mat, smooth=False, tip=1.0):
+    """tip is how thick the far end is, against the near one."""
     cu = bpy.data.curves.new('c', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = r; cu.bevel_resolution = 4; cu.use_fill_caps = True; cu.resolution_u = 10
     s = cu.splines.new('NURBS' if smooth else 'POLY'); s.points.add(len(points) - 1)
     if smooth: s.use_endpoint_u = True; s.order_u = 3
-    for p, q in zip(s.points, points): p.co = (*q, 1)
+    for i, (p, q) in enumerate(zip(s.points, points)): p.co = (*q, 1); p.radius = 1 + (tip - 1) * i / (len(points) - 1)
     o = bpy.data.objects.new('t', cu); bpy.context.collection.objects.link(o); cu.materials.append(mat); return o
 
 def prism(pts, h, loc, mat, rot=(0, 0, 0), bevel=.014, top=1.0, sharp=32):

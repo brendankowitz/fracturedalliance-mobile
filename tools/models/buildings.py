@@ -1,6 +1,7 @@
 """The colony's buildings, each on one cell with its origin at the middle of the ground."""
 from forge import *
 from forge import _hex
+from rock import boulder
 
 def pad(mat=None):
     p = .47; k = .10
@@ -78,7 +79,7 @@ def mine():
     cyl(.035, .5, (0, 0, .38), STEEL(), n=20)
     for i in range(7): lathe([(.1 - i * .011, 0), (.1 - i * .011, .02), (.045, .045)], (0, 0, .38 - i * .045), STEEL(), 24)
     box((.2, .15, .1), (.34, -.34, .05), VERD(), (0, 0, .4), taper=1.2); rnd = random.Random(2)
-    for _ in range(8): ball(.035, (.34 + rnd.uniform(-.07, .07), -.34 + rnd.uniform(-.05, .05), .17), plain('#c0662c', .2, .5), n=8)
+    for k in range(9): boulder((.34 + rnd.uniform(-.07, .07), -.34 + rnd.uniform(-.05, .05), .165 + .02 * (k > 5)), .042, plain(('#a3978a', '#7d7268')[k % 2], 0, .85), k * 3.7, 2, .5)  # plain rock: the cart must not say which ore this is
 
 def refinery():
     pad(); 
@@ -94,7 +95,11 @@ def refinery():
 def vault():
     pad(); box((.72, .72, .36), (0, 0, .05), SLATE(), taper=.92, bevel=.03); box((.6, .6, .07), (0, 0, .41), BRONZE(), taper=.9); box((.44, .44, .02), (0, 0, .48), DARK()); rnd = random.Random(5)
     for _ in range(26): 
-        c = rnd.choice(['#d8732c', '#2fc4b0', '#c9d2e2']); s = .05 + rnd.random() * .05; lathe([(s * .7, 0), (s, s * .8), (0, s * 2.4)], (rnd.uniform(-.17, .17), rnd.uniform(-.17, .17), .47), plain(c, .1, .15, Emission_Color=_hex(c), Emission_Strength=.4), 6, (rnd.uniform(-.7, .7), rnd.uniform(-.7, .7), 0), sharp=10)
+        c = rnd.choice(['#d8732c', '#2fc4b0', '#c9d2e2']); s = .05 + rnd.random() * .05; m = plain(c, .1, .15, Emission_Color=_hex(c), Emission_Strength=.4); x, y = rnd.uniform(-.17, .17), rnd.uniform(-.17, .17); lean = (rnd.uniform(-.7, .7), rnd.uniform(-.7, .7), rnd.random() * 3); z = .5 + .1 * (1 - max(abs(x), abs(y)) / .17)
+        # each in the shape its seam has
+        if c == '#d8732c': ball(s * .95, (x, y, z + s * .4), m, n=18)
+        elif c == '#2fc4b0': box((s * 1.1, s * .35, s * 2.1), (x, y, z - .02), m, tuple(v * .6 for v in lean), .005)
+        else: box((s * 1.9, s * 1.6, s * .8), (x, y, z), m, tuple(v * .5 for v in lean), .006)
     for x in (-1, 1):
         for y in (-1, 1): cyl(.05, .42, (x * .34, y * .34, .05), BRONZE(), n=20)
     cyl(.14, .05, (.06, -.345, .22), STEEL(), rot=(math.pi / 2, 0, 0)); torus(.095, .014, (.06, -.41, .22), BRONZE(), (math.pi / 2, 0, 0)); box((.17, .012, .016), (.06, -.412, .212), BRONZE(), bevel=.003); box((.016, .012, .17), (.06, -.412, .135), BRONZE(), bevel=.003)

@@ -9,6 +9,16 @@ const BROWSER_GLOBALS = [
   'requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'setInterval',
 ];
 
+const IMPURE = [
+  { object: 'Math', property: 'random', message: 'Use createRng from @game/rng. Determinism is a requirement.' },
+  { object: 'Math', property: 'hypot', message: 'Math.hypot is implementation-approximated. Use distance() from @game/board.' },
+  { object: 'Date', property: 'now', message: 'The simulation never reads wall-clock time. dt is passed in.' },
+  { object: 'globalThis', property: 'window', message: 'src/game must not touch browser globals.' },
+];
+const INEXACT = ['sin', 'cos', 'tan', 'atan', 'atan2', 'exp', 'log', 'pow'].map((property) => ({
+  object: 'Math', property, message: 'Browsers may differ in its last digit, and then so would two phones with one belt code. Use @game/angle.',
+}));
+
 export default defineConfig([
   // The boundary fixtures are deliberate violations. They are excluded from the repo-wide
   // lint and reached only by tests/lint/boundaries.test.ts, which lints them with
@@ -59,13 +69,14 @@ export default defineConfig([
         name,
         message: 'src/game must not touch browser globals. Pass what you need in as an argument.',
       }))],
-      'no-restricted-properties': ['error',
-        { object: 'Math', property: 'random', message: 'Use createRng from @game/rng. Determinism is a requirement.' },
-        { object: 'Math', property: 'hypot', message: 'Math.hypot is implementation-approximated. Use distance() from @game/board.' },
-        { object: 'Date', property: 'now', message: 'The simulation never reads wall-clock time. dt is passed in.' },
-        { object: 'globalThis', property: 'window', message: 'src/game must not touch browser globals.' },
-      ],
+      'no-restricted-properties': ['error', ...IMPURE, ...INEXACT],
     },
+  },
+
+  // A test may measure an angle the usual way.
+  {
+    files: ['src/game/**/*.test.ts'],
+    rules: { 'no-restricted-properties': ['error', ...IMPURE] },
   },
 
   {

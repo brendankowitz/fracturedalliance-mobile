@@ -3,9 +3,9 @@
  * nothing ever slides sideways or backs out.
  */
 import { FLAT, type Point } from '@game/board';
-import { hauler } from '@game/colony';
 import { contractOf, type GameState } from '@game/state';
 import { DAY } from '@game/content';
+import { hauler } from '@game/trade';
 
 export interface Pose extends Point { readonly heading: number; readonly thrust: number }
 

@@ -1,20 +1,36 @@
-/** What the colony has, needs and may build. Everything here only reads the state. */
-import { touches } from './board';
-import {
-  BUILDINGS, COMFORT, COMMAND, DAY, HAULER, HOUSING, NOISY_HOUSING, ORES, REFINERY_REACH, RENT, SOLAR_POWER,
-  SUPPLY, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore,
-} from './content';
-import { at, contractOf, finished, type Building, type GameState } from './state';
+/** One rock: what it has, needs and may build, and the days going by on it. */
+import type { Effect } from '../story/types';
+import { COMMAND_CELL, CRATERS, dealSite, touches } from './board';
+import { BUILDINGS, COMFORT, COMMAND, DAY, HOUSING, ORES, REFINERY_REACH, RENT, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
+import { createRng } from './rng';
+import { at, colonyAt, contractOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
+import type { Command, GameEvent, System } from './systems';
 
 const NOISY: ReadonlySet<Kind> = new Set<Kind>(['mine', 'refinery']);
 
-export const stored = (state: GameState): number => ORES.reduce((sum, ore) => sum + state.stores[ore], 0);
-export const storeSize = (state: GameState): number =>
-  COMMAND.store + VAULT_STORE * state.buildings.filter((b) => b.kind === 'vault' && finished(b)).length;
+export type ColonyCommand =
+  | { readonly type: 'build'; readonly rock: number; readonly kind: Kind; readonly cell: number }
+  | { readonly type: 'repair' | 'scrap'; readonly rock: number; readonly cell: number }
+  | { readonly type: 'alert'; readonly rock: number };
 
-export function isNoisy(state: GameState, cell: number): boolean {
-  return state.buildings.some((b) => NOISY.has(b.kind) && touches(b.cell, cell));
+export type ColonyEvent =
+  | { readonly type: 'placed' | 'built' | 'repaired' | 'scrapped'; readonly rock: number; readonly cell: number }
+  | { readonly type: 'dug'; readonly rock: number; readonly cell: number; readonly ore: Ore }
+  | { readonly type: 'full' | 'powerCut' | 'alert'; readonly rock: number };
+
+export const stored = (colony: Colony): number => ORES.reduce((sum, ore) => sum + colony.stores[ore], 0);
+export const storeSize = (colony: Colony): number =>
+  COMMAND.store + VAULT_STORE * colony.buildings.filter((b) => b.kind === 'vault' && finished(b)).length;
+
+export function isNoisy(colony: Colony, cell: number): boolean {
+  return colony.buildings.some((b) => NOISY.has(b.kind) && touches(b.cell, cell));
 }
+
+export const costOf = (state: GameState, kind: Kind): number => BUILDINGS[kind].cost * state.rules.buildCost;
+export const powerOf = (state: GameState, kind: Kind): number =>
+  kind === 'habitat' ? state.rules.habitatPower : kind === 'turret' ? state.rules.turretPower : BUILDINGS[kind].power;
+/** What one building houses here. */
+export const housesHere = (state: GameState, colony: Colony, cell: number): number => (isNoisy(colony, cell) ? state.rules.noisyHousing : HOUSING);
 
 export interface Supply {
   readonly housing: number;
@@ -26,17 +42,16 @@ export interface Supply {
 }
 
 /** What is working now, or with `planned`, what will be once everything is finished and mended. */
-export function supply(state: GameState, planned = false): Supply {
-  const live = state.buildings.filter((b) => planned || b.on);
+export function supply(state: GameState, colony: Colony, planned = false): Supply {
+  const { rules } = state, live = colony.buildings.filter((b) => planned || b.on);
   const count = (kind: Kind): number => live.filter((b) => b.kind === kind).length;
   const tank = (until: number): number => (until > state.tick ? TANK.people : 0);
   return {
-    housing: COMMAND.housing + live.filter((b) => b.kind === 'habitat')
-      .reduce((sum, b) => sum + (isNoisy(state, b.cell) ? NOISY_HOUSING : HOUSING), 0),
-    air: COMMAND.air + SUPPLY * count('life') + tank(state.tanks.air),
-    water: COMMAND.water + SUPPLY * count('water') + tank(state.tanks.water),
-    power: COMMAND.power + SOLAR_POWER * count('solar'),
-    powerUsed: live.reduce((sum, b) => sum + BUILDINGS[b.kind].power, 0),
+    housing: COMMAND.housing + live.filter((b) => b.kind === 'habitat').reduce((sum, b) => sum + housesHere(state, colony, b.cell), 0),
+    air: COMMAND.air + rules.airSupply * count('life') + tank(colony.tanks.air),
+    water: COMMAND.water + rules.waterSupply * count('water') + tank(colony.tanks.water),
+    power: COMMAND.power + rules.solarPower * count('solar'),
+    powerUsed: live.reduce((sum, b) => sum + powerOf(state, b.kind), 0),
     workersUsed: live.reduce((sum, b) => sum + BUILDINGS[b.kind].workers, 0),
   };
 }
@@ -48,89 +63,225 @@ export function tightest(s: Supply): Need {
   const room = roomIn(s);
   return s.housing === room ? 'housing' : s.air === room ? 'air' : 'water';
 }
-export const isComfortable = (state: GameState, s = supply(state)): boolean => roomIn(s) - state.people >= COMFORT;
-export const rent = (state: GameState): number => state.people * RENT * (isComfortable(state) ? 2 : 1);
+export const isComfortable = (state: GameState, colony: Colony): boolean => roomIn(supply(state, colony)) - colony.people >= COMFORT;
+export const rent = (state: GameState, colony: Colony): number => colony.people * RENT * (isComfortable(state, colony) ? 2 : 1);
 /** What is damaged costs nothing to run, so a bad raid cannot bleed a colony dry. */
-export const upkeep = (state: GameState): number => state.buildings.filter((b) => b.kind !== 'command' && !b.hurt).length * UPKEEP;
+export const upkeep = (colony: Colony): number => colony.buildings.filter((b) => b.kind !== 'command' && !b.hurt).length * UPKEEP;
 
 /** The mines that refineries double: each refinery takes the oldest it touches that no other has. */
-export function doubledMines(state: GameState): ReadonlySet<number> {
+export function doubledMines(colony: Colony): ReadonlySet<number> {
   const doubled = new Set<number>();
-  for (const refinery of state.buildings) {
+  for (const refinery of colony.buildings) {
     if (refinery.kind !== 'refinery' || !refinery.on) continue;
-    state.buildings
+    colony.buildings
       .filter((b) => b.kind === 'mine' && !doubled.has(b.id) && touches(b.cell, refinery.cell))
       .slice(0, REFINERY_REACH).forEach((b) => doubled.add(b.id));
   }
   return doubled;
 }
 
-export function oreUnder(state: GameState, cell: number): Ore | null {
-  const seam = state.site.seams[cell];
+export function oreUnder(colony: Colony, cell: number): Ore | null {
+  const seam = colony.site.seams[cell];
   return seam === undefined || seam === null || seam === 'ice' ? null : seam;
 }
 
 /** Crates a day from every mine now working. */
-export function digging(state: GameState): number {
-  if (state.alert) return 0;
-  const doubled = doubledMines(state);
-  return state.buildings.reduce((sum, b) => sum + (b.kind === 'mine' && b.on ? (doubled.has(b.id) ? 2 : 1) : 0), 0);
+export function digging(colony: Colony): number {
+  if (colony.alert) return 0;
+  const doubled = doubledMines(colony);
+  return colony.buildings.reduce((sum, b) => sum + (b.kind === 'mine' && b.on ? (doubled.has(b.id) ? 2 : 1) : 0), 0);
 }
 
 /** Whether the ground suits a building, whatever it costs. */
-export function fits(state: GameState, kind: Kind, cell: number): boolean {
-  if (at(state, cell) !== undefined || state.site.craters.includes(cell)) return false;
-  if (kind === 'mine') return oreUnder(state, cell) !== null;
-  if (kind === 'water') return state.site.seams[cell] === 'ice';
-  return state.site.seams[cell] === null;
+export function fits(state: GameState, colony: Colony, kind: Kind, cell: number): boolean {
+  const seam = colony.site.seams[cell];
+  if (at(colony, cell) !== undefined || colony.site.craters.includes(cell)) return false;
+  if (kind === 'mine') return oreUnder(colony, cell) !== null;
+  if (kind === 'water') return seam === 'ice' || (state.rules.waterAnywhere && seam === null);
+  return seam === null;
 }
 
 /** Why this cannot be afforded or run, in words for the player. Null when it can. */
-export function lacking(state: GameState, kind: Kind): string | null {
-  const def = BUILDINGS[kind], plan = supply(state, true);
-  const power = def.power - (plan.power - plan.powerUsed), workers = def.workers - (state.people - plan.workersUsed);
-  if (def.power > 0 && power > 0) return `Needs ${power} more power`;
-  if (def.workers > 0 && workers > 0) return `Needs ${workers} more ${workers === 1 ? 'worker' : 'workers'}`;
-  if (def.cost > state.credits) return `Short ${Math.ceil(def.cost - state.credits)} cr`;
+export function lacking(state: GameState, colony: Colony, kind: Kind): string | null {
+  const needs = powerOf(state, kind), hands = BUILDINGS[kind].workers, cost = costOf(state, kind), plan = supply(state, colony, true);
+  const power = needs - (plan.power - plan.powerUsed), workers = hands - (colony.people - plan.workersUsed);
+  if (needs > 0 && power > 0) return `Needs ${power} more power`;
+  if (hands > 0 && workers > 0) return `Needs ${workers} more ${workers === 1 ? 'worker' : 'workers'}`;
+  if (cost > state.credits) return `Short ${Math.ceil(cost - state.credits)} cr`;
   return null;
 }
 
-export const canBuild = (state: GameState, kind: Kind, cell: number): boolean =>
-  state.result === null && contractOf(state).buildings.includes(kind) && fits(state, kind, cell) && lacking(state, kind) === null;
+export const canBuild = (state: GameState, colony: Colony, kind: Kind, cell: number): boolean =>
+  state.result === null && colony.owner === 'us' && contractOf(state).buildings.includes(kind) && fits(state, colony, kind, cell) && lacking(state, colony, kind) === null;
 
 /** What standing here would mean, for the ghost. */
-export function effectHere(state: GameState, kind: Kind, cell: number): string {
-  const beside = (of: Kind): Building[] => state.buildings.filter((b) => b.kind === of && touches(b.cell, cell));
-  if (kind === 'habitat') return isNoisy(state, cell) ? `Noisy: houses only ${NOISY_HOUSING}` : `Quiet: houses ${HOUSING}`;
+export function effectHere(state: GameState, colony: Colony, kind: Kind, cell: number): string {
+  const beside = (of: Kind): Building[] => colony.buildings.filter((b) => b.kind === of && touches(b.cell, cell));
+  if (kind === 'habitat') {
+    const houses = housesHere(state, colony, cell);
+    return houses < HOUSING ? `Noisy: houses only ${houses}` : `Quiet: houses ${houses}`;
+  }
   if (kind === 'refinery') {
-    const doubled = doubledMines(state);
+    const doubled = doubledMines(colony);
     const mines = Math.min(REFINERY_REACH, beside('mine').filter((b) => !doubled.has(b.id)).length);
     return `${mines === 0 ? 'Touches no mine' : `Doubles ${mines} ${mines === 1 ? 'mine' : 'mines'}`}${beside('habitat').length > 0 ? ', disturbs housing' : ''}`;
   }
   if (kind === 'mine') return beside('habitat').length > 0 ? 'Disturbs the housing beside it' : BUILDINGS.mine.rule;
   if (kind === 'shield') {
-    const covered = state.buildings.filter((b) => touches(b.cell, cell)).length;
+    const covered = colony.buildings.filter((b) => touches(b.cell, cell)).length;
     return `Covers ${covered} ${covered === 1 ? 'building' : 'buildings'}`;
   }
   return BUILDINGS[kind].rule;
 }
 
-export interface HaulerClock {
-  readonly docked: boolean;
-  /** Ticks since it docked, or until it does. */
-  readonly ticks: number;
-  /** Ticks since the last one left. Only means something once one has. */
-  readonly sinceLeft: number;
-}
-export function hauler(state: GameState): HaulerClock {
-  const every = HAULER.every * DAY, stays = HAULER.stays * DAY, t = state.tick - (HAULER.first - 1) * DAY;
-  if (t < 0) return { docked: false, ticks: -t, sinceLeft: Infinity };
-  const k = t % every;
-  return k < stays ? { docked: true, ticks: k, sinceLeft: Infinity } : { docked: false, ticks: every - k, sinceLeft: k - stays };
+/** Shares out power and workers, oldest building first. Returns whether something has just gone off for lack of them. */
+export function share(state: GameState, colony: Colony): boolean {
+  // Rivals always have what they need.
+  if (colony.owner !== 'us') { for (const b of colony.buildings) b.on = finished(b) && !b.hurt; return false; }
+  let power = COMMAND.power + state.rules.solarPower * colony.buildings.filter((b) => b.kind === 'solar' && finished(b) && !b.hurt).length;
+  let workers = colony.people, cut = false;
+  for (const b of colony.buildings) {
+    const needs = powerOf(state, b.kind), hands = BUILDINGS[b.kind].workers, able = finished(b) && !b.hurt;
+    const run = able && needs <= power && hands <= workers;
+    if (run) { power -= needs; workers -= hands; }
+    if (able && b.on && !run) cut = true;
+    b.on = run;
+  }
+  return cut;
 }
 
-/** Ticks until the next raid, or null when there are none to come. */
-export function nextRaid(state: GameState): number | null {
-  const raid = contractOf(state).raids[state.raids];
-  return raid === undefined ? null : (raid.day - 1) * DAY - state.tick;
+/** Whether a cost can be paid. Something that is not a cost always can. */
+export function affords(state: GameState, colony: Colony, effect: Effect): boolean {
+  if ('credits' in effect) return state.credits + effect.credits >= 0;
+  if ('crates' in effect) return colony.stores[effect.crates.ore] + effect.crates.n >= 0;
+  if ('people' in effect) return colony.people + effect.people >= 0;
+  return true;
 }
+
+/** The effects that are a rock's business. The rest belong to other systems. */
+const isMine = (effect: Effect): boolean => ['credits', 'crates', 'people', 'tank', 'hurt'].some((name) => name in effect);
+function take(state: GameState, colony: Colony, effect: Effect): void {
+  if ('credits' in effect) state.credits += effect.credits;
+  else if ('crates' in effect) {
+    const { ore, n } = effect.crates;
+    colony.stores[ore] += Math.min(n, Math.max(0, storeSize(colony) - stored(colony)));
+  } else if ('people' in effect) colony.people = Math.max(0, colony.people + effect.people);
+  else if ('tank' in effect) fillTank(state, colony, effect.tank);
+  else if ('hurt' in effect) {
+    const rng = createRng(state.rng);
+    for (let n = 0; n < effect.hurt; n += 1) {
+      const whole = colony.buildings.filter((b) => b.kind !== 'command' && finished(b) && !b.hurt), b = whole[Math.floor(rng.next() * whole.length)];
+      if (b !== undefined) b.hurt = true;
+    }
+    state.rng = rng.state;
+  }
+}
+export function fillTank(state: GameState, colony: Colony, of: 'air' | 'water'): void {
+  colony.tanks[of] = Math.max(state.tick, colony.tanks[of]) + TANK.days * DAY;
+}
+
+function apply(state: GameState, command: Command, events: GameEvent[]): boolean {
+  switch (command.type) {
+    case 'build': case 'repair': case 'scrap': case 'alert': case 'effect': break;
+    default: return false;
+  }
+  if (command.type === 'effect' && !isMine(command.effect)) return false;
+  const { rock } = command, colony = colonyAt(state, rock);
+  if (colony?.owner !== 'us') return true;
+  switch (command.type) {
+    case 'build':
+      if (!canBuild(state, colony, command.kind, command.cell)) break;
+      state.credits -= costOf(state, command.kind);
+      colony.buildings.push(newBuilding(state.nextId, command.kind, command.cell));
+      state.nextId += 1;
+      events.push({ type: 'placed', rock, cell: command.cell });
+      break;
+    case 'repair': {
+      const b = at(colony, command.cell);
+      if (b === undefined || !b.hurt || state.credits < state.rules.repairCost) break;
+      state.credits -= state.rules.repairCost;
+      b.hurt = false;
+      events.push({ type: 'repaired', rock, cell: command.cell });
+      break;
+    }
+    case 'scrap': {
+      const b = at(colony, command.cell);
+      if (b === undefined || b.kind === 'command') break;
+      state.credits += costOf(state, b.kind) / 2;
+      colony.buildings = colony.buildings.filter((other) => other !== b);
+      events.push({ type: 'scrapped', rock, cell: command.cell });
+      break;
+    }
+    case 'alert':
+      colony.alert = !colony.alert;
+      events.push({ type: 'alert', rock });
+      break;
+    case 'effect':
+      if (!affords(state, colony, command.effect)) break;
+      take(state, colony, command.effect);
+      events.push(command);
+      break;
+  }
+  return true;
+}
+
+function dig(colony: Colony, events: GameEvent[]): void {
+  if (colony.alert) return;
+  const doubled = doubledMines(colony), { rock } = colony;
+  let room = storeSize(colony) - stored(colony);
+  for (const b of colony.buildings) {
+    const ore = oreUnder(colony, b.cell);
+    if (b.kind !== 'mine' || !b.on || ore === null || room <= 0) continue;
+    b.dug += doubled.has(b.id) ? 2 : 1;
+    if (b.dug < DAY) continue;
+    b.dug -= DAY;
+    colony.stores[ore] += 1;
+    room -= 1;
+    events.push({ type: 'dug', rock, cell: b.cell, ore });
+    if (room <= 0) events.push({ type: 'full', rock });
+  }
+}
+
+function step(state: GameState, events: GameEvent[]): void {
+  const ours = state.rocks.filter((colony) => colony.owner === 'us');
+  for (const colony of state.rocks) {
+    for (const b of colony.buildings) {
+      if (finished(b)) continue;
+      b.built += 1;
+      if (finished(b)) events.push({ type: 'built', rock: colony.rock, cell: b.cell });
+    }
+    if (share(state, colony)) events.push({ type: 'powerCut', rock: colony.rock });
+  }
+  for (const colony of ours) {
+    const s = supply(state, colony);
+    colony.short = colony.people > Math.min(s.air, s.water) ? colony.short + 1 : Math.max(0, colony.short - 3);
+    dig(colony, events);
+  }
+  if (state.tick % DAY !== 0) return;
+  // Upkeep stops at nothing, so nobody slides into debt.
+  let credits = state.credits;
+  for (const colony of ours) credits = credits + rent(state, colony) - upkeep(colony);
+  state.credits = Math.max(Math.min(state.credits, 0), credits);
+  events.push({ type: 'day' });
+}
+
+/** More would leave too little ground to build on. */
+const MOST_CRATERS = 6;
+/** Makes a crater where something came down too hard. Nothing can stand there again, in this contract or the next. */
+export function addCrater(colony: Colony, cell: number): void {
+  const { seams, craters } = colony.site;
+  if (cell === COMMAND_CELL || craters.includes(cell)) return;
+  colony.buildings = colony.buildings.filter((b) => b.cell !== cell);
+  colony.site = { seams: seams.map((seam, n) => (n === cell ? null : seam)), craters: [...craters, cell] };
+}
+
+export const colony: System = {
+  start: () => undefined,
+  carryIn(state, { craters }) {
+    const made = craters.filter((cell) => cell !== COMMAND_CELL && !CRATERS.includes(cell)).slice(-MOST_CRATERS);
+    if (made.length > 0) state.rocks[0].site = dealSite(state.seed, { moreIce: state.rules.moreIce, craters: [...CRATERS, ...made] });
+  },
+  carryOut: ({ rocks: [anvil] }) => ({ craters: anvil.site.craters.filter((cell) => !CRATERS.includes(cell)) }),
+  apply,
+  step,
+};

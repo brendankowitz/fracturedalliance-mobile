@@ -85,6 +85,9 @@ html, body, #root { margin: 0; height: 100%; background: #05060d; overflow: hidd
 .slot { height: 124px; }
 .footprint { position: absolute; bottom: 0; left: 0; width: 1px; height: calc(262px + env(safe-area-inset-bottom)); visibility: hidden; }
 .nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 13px; padding: 3px 6px 0; } .nav.five { grid-template-columns: repeat(5, 1fr); gap: 12px; }
+/* Contracts with more than two views: the clock above, and the views below. */
+.nav.clock { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; } .fa .clock .key { flex-direction: row; gap: 7px; height: 44px; }
+.crowded .nav { gap: 11px; } .crowded .footprint { height: calc(321px + env(safe-area-inset-bottom)); }
 .tray { display: flex; gap: 9px; height: 124px; overflow-x: auto; margin: 0 -10px; padding: 4px 13px; scrollbar-width: none; touch-action: pan-x; }
 .tray::-webkit-scrollbar { display: none; }
 .fa .card {

@@ -42,7 +42,8 @@ export function neighbours(cell: number): number[] {
 }
 
 export function distance(a: Point, b: Point): number {
-  return Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
+  const x = a.x - b.x, y = a.y - b.y;
+  return Math.sqrt(x * x + y * y);
 }
 
 /** The short way round from one heading to another, from -PI to PI. */
@@ -54,7 +55,7 @@ export function turnBetween(from: number, to: number): number {
 export interface Site {
   /** What lies in each cell. */
   readonly seams: readonly (Seam | null)[];
-  /** Craters, where nothing can stand. They match the ones modelled into the rock. */
+  /** Craters, where nothing can stand: the ones modelled into the rock, and any made since. */
   readonly craters: readonly number[];
 }
 
@@ -63,26 +64,26 @@ export const CRATERS: readonly number[] = [cellOf(0, 0), cellOf(5, 0), cellOf(1,
 const DEPOSITS: readonly Seam[] = ['greyline', 'greyline', 'ember', 'ember', 'verdite', 'verdite', 'nightglass', 'ice', 'ice'];
 
 /** Free ground that a refinery could use to reach two mines. */
-export function goodCorners(seams: readonly (Seam | null)[]): number[] {
+export function goodCorners(seams: readonly (Seam | null)[], craters = CRATERS): number[] {
   const list: number[] = [];
   for (let cell = 0; cell < CELLS; cell += 1) {
-    if (seams[cell] !== null || CRATERS.includes(cell) || cell === COMMAND_CELL) continue;
+    if (seams[cell] !== null || craters.includes(cell) || cell === COMMAND_CELL) continue;
     if (neighbours(cell).filter((n) => seams[n] !== null && seams[n] !== 'ice').length >= 2) list.push(cell);
   }
   return list;
 }
 
-/** Deals a rock. Every one has ice, two seams of most ores, and at least three good refinery corners. */
-export function dealSite(seed: number): Site {
-  const rng = createRng(seed);
+/** Deals a rock, with at least three good refinery corners. The usual one has ice and two seams of most ores. */
+export function dealSite(seed: number, { craters = CRATERS, deposits = DEPOSITS, moreIce = 0 }: { readonly craters?: readonly number[]; readonly deposits?: readonly Seam[]; readonly moreIce?: number } = {}): Site {
+  const rng = createRng(seed), buried = [...deposits, ...new Array<Seam>(moreIce).fill('ice')];
   for (;;) {
     const free = Array.from({ length: CELLS }, (_, cell) => cell)
-      .filter((cell) => !CRATERS.includes(cell) && cell !== COMMAND_CELL);
+      .filter((cell) => !craters.includes(cell) && cell !== COMMAND_CELL);
     const seams = new Array<Seam | null>(CELLS).fill(null);
-    for (const seam of DEPOSITS) {
+    for (const seam of buried) {
       const [cell] = free.splice(Math.floor(rng.next() * free.length), 1);
       if (cell !== undefined) seams[cell] = seam;
     }
-    if (goodCorners(seams).length >= 3) return { seams, craters: CRATERS };
+    if (goodCorners(seams, craters).length >= 3) return { seams, craters };
   }
 }

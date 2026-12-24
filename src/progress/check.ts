@@ -1,27 +1,21 @@
 /** Whether a contract read from a save is whole. Every field is looked at, because one bad one can stop the game for good. */
+import { WARHEADS } from '@game/barrage';
 import { CELLS } from '@game/board';
-import { BUILD_TICKS, CONTRACTS, KINDS, LOAN, ORES, SHIELD, type ContractId, type Ore } from '@game/content';
-import type { Building, GameState, Price, Ship, Shot } from '@game/state';
+import { count, flag, isRecord, isWhole, list, number, one, orNull, shape, upTo, type Check, type Checks } from '@game/check';
+import { BUILD_TICKS, KINDS, LOAN, ORES, SHIELD, type Ore } from '@game/content';
+import { CONTRACTS, type ContractId } from '@game/contracts';
+import { HULL_NAMES } from '@game/hulls';
+import { newGame } from '@game/newGame';
+import { STANDARD } from '@game/rules';
+import { newBuilding, newColony, type Building, type Colony, type GameState, type Missile, type Price, type Ship, type Shot, type Slices } from '@game/state';
+import { SYSTEMS } from '@game/systems';
 
-type Check = (value: unknown) => boolean;
-/** One check for every field, so that a new field cannot be forgotten here. */
-type Checks<T> = Readonly<Record<keyof T, Check>>;
-
-export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-export const isWhole = (value: unknown, from = 0, to = Number.MAX_SAFE_INTEGER): value is number => Number.isSafeInteger(value) && Number(value) >= from && Number(value) <= to;
 export const isSeed = (value: unknown): value is number => isWhole(value, 0, 0xffffffff);
-export const isContract = (value: unknown): value is ContractId => typeof value === 'number' && Object.hasOwn(CONTRACTS, value);
+/** A contract that can be played in this version of the game. */
+export const isContract = (value: unknown): value is ContractId => typeof value === 'string' && Object.hasOwn(CONTRACTS, value) && CONTRACTS[value as ContractId].ready;
 
-const number: Check = (value) => Number.isFinite(value);
-const flag: Check = (value) => typeof value === 'boolean';
-const count: Check = (value) => isWhole(value);
-const upTo = (most: number): Check => (value) => isWhole(value, 0, most);
-const cell = upTo(CELLS - 1);
-const one = (...of: readonly unknown[]): Check => (value) => of.includes(value);
-const or = (nothing: null, check: Check): Check => (value) => value === nothing || check(value);
-const list = (check: Check): Check => (value) => Array.isArray(value) && value.every(check);
-const shape = <T>(checks: Checks<T>): Check => (value) => isRecord(value) && Object.entries<Check>(checks).every(([key, check]) => check(value[key]));
 const perOre = (check: Check): Check => shape<Record<Ore, unknown>>({ greyline: check, ember: check, verdite: check, nightglass: check });
+const owner = one('us', 'kryll', 'hollum', 'grund'), side = one('us', 'kryll', 'hollum', 'grund', 'helion'), cell = upTo(CELLS - 1);
 
 const point = { x: number, y: number };
 const level: Check = (value) => number(value) && Number(value) > 0;
@@ -30,26 +24,64 @@ const building = shape<Building>({
   id: count, kind: one(...KINDS), cell, built: upTo(BUILD_TICKS), hurt: flag, on: flag, aim: number, cool: count, dug: count, hits: upTo(SHIELD.hits), restUntil: count,
 });
 const ship = shape<Ship>({
-  ...point, id: count, side: one('kryll', 'ours'), heading: number, speed: number, hp: number, cool: number, volleys: number,
-  mode: one('attack', 'away', 'leave'), target: or(null, count), coast: number,
+  ...point, id: count, side, hull: one(...HULL_NAMES), flagship: flag, heading: number, speed: number, hp: number, cool: number, volleys: number,
+  mode: one('attack', 'away', 'leave'), target: orNull(count), coast: number,
 });
-const shot = shape<Shot>({ side: one('kryll', 'ours'), from: shape(point), to: shape(point), target: count, life: number, age: number });
-const run = shape<GameState>({
-  version: one(1), contract: isContract, seed: isSeed, rng: isSeed,
-  site: shape<GameState['site']>({ seams: (value) => list(one(null, 'ice', ...ORES))(value) && (value as unknown[]).length === CELLS, craters: list(cell) }),
-  tick: count, nextId: count, credits: number, people: count, shipped: count, short: count,
-  stores: perOre(count), prices: perOre(price), buildings: list(building),
-  tanks: shape<GameState['tanks']>({ air: count, water: count }), loan: shape<GameState['loan']>({ taken: flag, owed: upTo(LOAN.crates) }),
-  alert: flag, focus: or(null, count), raids: count, ships: list(ship), shots: list(shot), result: one(null, 'won', 'lost'),
+const missile = shape<Missile>({ ...point, id: count, side, warhead: one(...WARHEADS), target: cell, heading: number, high: number, hp: number });
+const shot = shape<Shot>({ side, sky: flag, damage: number, from: shape(point), to: shape(point), target: count, life: number, age: number });
+const colony = shape<Colony>({
+  rock: count, owner, people: count, stores: perOre(count), buildings: list(building), short: count,
+  site: shape<Colony['site']>({ seams: (value) => list(one(null, 'ice', ...ORES))(value) && (value as unknown[]).length === CELLS, craters: list(cell) }),
+  tanks: shape<Colony['tanks']>({ air: count, water: count }), alert: flag, focus: orNull(count), ships: list(ship), shots: list(shot), missiles: list(missile),
+});
+const run = shape<Omit<GameState, keyof Slices>>({
+  version: one(2), mode: one('contract', 'quick'), contract: isContract, seed: isSeed, rng: isSeed, tick: count, nextId: count, credits: number,
+  rules: shape({ ...Object.fromEntries(Object.entries(STANDARD).map(([key, usual]) => [key, typeof usual === 'boolean' ? flag : number])), haulerEvery: level, seats: count } as Checks<typeof STANDARD>),
+  shipped: count, shippedOf: perOre(count), prices: perOre(price), loan: shape<GameState['loan']>({ taken: flag, owed: upTo(LOAN.crates) }),
+  rocks: (value) => list(colony)(value) && (value as unknown[]).length > 0, result: one(null, 'won', 'lost'),
 });
 
 const differ = (values: readonly number[]): boolean => new Set(values).size === values.length;
 
-export function isRun(value: unknown): value is GameState {
-  if (!run(value)) return false;
-  const state = value as GameState, ids = [...state.buildings, ...state.ships].map((thing) => thing.id);
-  return differ(ids) && ids.every((id) => id < state.nextId) && differ(state.buildings.map((b) => b.cell))
-    && state.raids <= CONTRACTS[state.contract].raids.length
+function isRun(value: unknown): value is GameState {
+  if (!run(value) || !isRecord(value) || !SYSTEMS.every(({ slice }) => slice === undefined || slice.whole(value[slice.name]))) return false;
+  const state = value as unknown as GameState, ids = [...state.rocks.flatMap((c) => [...c.buildings, ...c.ships, ...c.missiles]), ...state.belt.journeys].map((thing) => thing.id), [anvil] = state.rocks;
+  return differ(ids) && ids.every((id) => id < state.nextId) && differ(state.rocks.map((c) => c.rock)) && state.rocks.every((c) => differ(c.buildings.map((b) => b.cell)))
+    && state.raid.sent <= CONTRACTS[state.contract].raids.length && anvil.rock === 0 && anvil.owner === 'us'
     // Only a lost colony has no command centre.
-    && (state.result === 'lost' || state.buildings.some((b) => b.kind === 'command'));
+    && (state.result === 'lost' || anvil.buildings.some((b) => b.kind === 'command'));
+}
+
+/** Fields that a save has not got are those the game did not have yet when it was written. They get their usual value, however deep they lie. */
+function fill(saved: unknown, usual: unknown): unknown {
+  if (saved === undefined) return structuredClone(usual);
+  if (!isRecord(saved) || !isRecord(usual)) return saved;
+  return { ...saved, ...Object.fromEntries(Object.keys(usual).map((key) => [key, fill(saved[key], usual[key])])) };
+}
+const fillEach = (saved: unknown, usual: object): unknown => (Array.isArray(saved) ? saved.map((entry) => fill(entry, usual)) : saved);
+
+// What a field of these is when a save has not got it. What makes each one itself, such as its id, is not here: without that it is no use.
+const without = (thing: object, ...keys: readonly string[]): object => Object.fromEntries(Object.entries(thing).filter(([key]) => !keys.includes(key)));
+const BUILDING = without(newBuilding(0, 'mine', 0), 'id', 'kind', 'cell');
+const SHIP: Partial<Ship> = { hull: 'raider', flagship: false, heading: 0, speed: 84, hp: 1, cool: 0, volleys: 0, mode: 'leave', target: null, coast: 0 };
+const SHOT: Partial<Shot> = { sky: false, damage: 1, life: 1, age: 0 };
+const MISSILE: Partial<Missile> = { warhead: 'blast', heading: 0, high: 0, hp: 1 };
+
+function fillColony(saved: unknown, fresh: Colony): unknown {
+  const whole = fill(saved, without(newColony(0, 'us', fresh.site, 0, 1), 'rock', 'owner', 'buildings'));
+  if (!isRecord(whole)) return whole;
+  const { buildings, ships, shots, missiles } = whole;
+  return { ...whole, buildings: fillEach(buildings, BUILDING), ships: fillEach(ships, SHIP), shots: fillEach(shots, SHOT), missiles: fillEach(missiles, MISSILE) };
+}
+
+/** Reads a contract half played, or null when anything in it is wrong. */
+export function readRun(saved: unknown): GameState | null {
+  if (!isRecord(saved) || !isContract(saved['contract']) || !isSeed(saved['seed'])) return null;
+  const { rocks: [anvil], ...fresh } = newGame(saved['contract'], saved['seed']), whole = fill(saved, fresh) as Record<string, unknown>;
+  whole['rocks'] = Array.isArray(saved['rocks']) ? saved['rocks'].map((colony) => fillColony(colony, anvil)) : null;
+  for (const { slice } of SYSTEMS) {
+    const kept = slice === undefined ? null : whole[slice.name];
+    if (isRecord(kept)) for (const [name, usual] of Object.entries(slice?.entries ?? {})) kept[name] = fillEach(kept[name], usual);
+  }
+  return isRun(whole) ? whole : null;
 }

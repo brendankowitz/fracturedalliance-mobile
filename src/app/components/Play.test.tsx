@@ -1,0 +1,65 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { ContractId } from '@game/contracts';
+import { newGame } from '@game/newGame';
+import { newProfile } from '@progress/profile';
+import { Game } from '../Game';
+import { Session } from '../Session';
+import type { Call } from '../story';
+import { Play } from './Play';
+
+vi.stubGlobal('matchMedia', () => new EventTarget());
+vi.stubGlobal('ResizeObserver', class { observe = vi.fn(); disconnect = vi.fn(); });
+let now = 0;
+beforeEach(() => { vi.spyOn(performance, 'now').mockImplementation(() => now); });
+afterEach(() => { vi.restoreAllMocks(); });
+const press = (name: RegExp, after = 1000): void => { now += after; fireEvent.click(screen.getByRole('button', { name })); };
+
+function playing(contract: ContractId, call: Call | null = null): Session {
+  const game = new Game({ read: () => JSON.stringify(newProfile(3)), write: () => undefined });
+  const session = new Session(newGame(contract, 4), ['hello', 'notice'], false);
+  session.call = call;
+  render(<Play game={game} session={session} />);
+  return session;
+}
+const buttons = (): (string | null)[] => within(screen.getByRole('navigation')).getAllByRole('button').map((button) => button.textContent);
+
+it('shows the views that a contract opens, and no others', () => {
+  playing('1');
+  expect(buttons()).toEqual(['Rock', 'Trade', 'Pause', 'Fast']);
+});
+it('has the alert in reach where there are raids', () => {
+  playing('2');
+  expect(buttons()).toEqual(['Rock', 'Trade', 'Pause', 'Fast', 'Alert']);
+});
+it('gives the clock its own row when there are more views than two', () => {
+  playing('5a');
+  expect(buttons()).toEqual(['Scan', 'Rock', 'Fleet', 'Trade', 'Comms']);
+  screen.getByRole('button', { name: 'Pause' });
+});
+
+const demand: Call = {
+  id: 'demand', who: 'odo', lines: ['Friend!'],
+  replies: [
+    { text: 'Pay up', likely: 'Costs 200 credits.', cost: [{ credits: -200 }], then: [{ type: 'alert', rock: 0 }] },
+    { text: 'Pay more', cost: [{ credits: -5000 }], then: [] },
+    { text: 'No', then: [] },
+  ],
+};
+it('spends money on the second tap of a reply, and never on a fast one', () => {
+  const session = playing('2', demand), { state } = session, before = state.credits;
+  expect(screen.getByRole('button', { name: /Pay more/ }).hasAttribute('disabled')).toBe(true);
+  press(/^Pay up/);
+  expect([state.credits, session.call]).toEqual([before, demand]);
+  press(/^Really\? Pay up/, 120);
+  expect(state.credits).toBe(before);
+  press(/^Really\? Pay up/);
+  expect(state.credits).toBe(before - 200);
+  expect(state.rocks[0].alert).toBe(true);
+  expect(session.call).not.toBe(demand);
+});
+it('takes a reply that costs nothing at once', () => {
+  const session = playing('2', demand);
+  act(() => { press(/^No$/); });
+  expect(session.heard).toContain('demand');
+});
