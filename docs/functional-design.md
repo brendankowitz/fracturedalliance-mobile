@@ -114,7 +114,7 @@ Play at normal or double speed, or pause and give orders while paused. The game 
 ### What carries over
 
 - **One blueprint** from three offered after each win. It changes a rule for the rest of the charter.
-- **Anvil itself.** The same rock carries you through the whole charter, and its craters stay. Between contracts you fly it to the next site.
+- **Anvil itself.** The same rock carries you through the whole charter, and its craters stay. You fly it to the start of every new contract, with a button to skip. Carrying on a saved game, or trying a lost contract again, goes straight to the rock.
 - **Your flagship.** *Late Fee* is with you from the start and joins every fight. After a win you can refit it onto a bigger hull. It keeps its name, scars and medals. Lose it and Helion sends a plain replacement.
 - **What rivals think of you.** Trust and grudges follow you.
 - **The plates** you have found.
@@ -262,7 +262,7 @@ Most buildings care where they stand. That is the puzzle. You begin with 1,000 c
 | Shield | 450 | 3 power | Takes hits for others | Covers the 8 cells around it |
 | Reactor | 520 | 2 workers | 12 power | If destroyed, damages all it touches |
 | Silo | 420 | 2 power, 1 worker | Holds 6 warheads | Anywhere |
-| Engine | 600 | 2 power, 1 worker | Moves the rock, burning 1 ember a day | Front rim only |
+| Engine | 600 | 2 power, 1 worker | Moves Anvil, burning 1 ember a day | Above one of the three engine bells on the front rim. At most three, and only on Anvil |
 
 ### Trade: sell
 

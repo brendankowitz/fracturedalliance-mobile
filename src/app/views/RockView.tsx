@@ -1,15 +1,17 @@
 /** The rock: picking a building and the ground for it, and looking after what stands there. */
-import type { ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import type { Point } from '@game/board';
-import { canBuild, costOf, digging, doubledMines, effectHere, fits, housesHere, isNoisy, lacking, oreUnder } from '@game/colony';
+import { beltRock, homes } from '@game/belt';
+import { canBuild, costOf, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, oreUnder, supply } from '@game/colony';
 import { BUILDINGS, ORE, type Kind } from '@game/content';
-import { at, contractOf, finished, type Building, type Colony, type GameState } from '@game/state';
+import { at, contractOf, finished, underAttack, type Building, type Colony, type GameState } from '@game/state';
 import type { Board } from '@render/Board';
 import { urlOf } from '@render/pictures';
 import type { CueName } from '../audio/cues';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
-import type { View } from './view';
+import { nameOf } from '../tells/belt';
+import type { Drag, View } from './view';
 
 const NOTHING = { kind: null, cell: null } as const;
 function putDown(session: Session): void { session.looks.board = NOTHING; session.changed(); }
@@ -43,6 +45,7 @@ function pick(session: Session, cell: number): boolean {
 
 /** What a tap does wherever the rock is in sight. Tapping the ground always leads back to the rock's own panel. */
 export function tapRock(session: Session, board: Board, { x, y }: Point): CueName | null {
+  if (session.colony.owner !== 'us') return null;
   const what = board.tap(x, y, session.colony), { rock, looks } = session;
   if (what.type === 'ship') { session.send({ type: 'focus', rock, ship: what.ship }); return 'tap'; }
   if (what.type === 'cell') { session.view = 'rock'; return pick(session, what.cell) ? 'tap' : 'refuse'; }
@@ -65,7 +68,7 @@ function describe(state: GameState, colony: Colony, b: Building): string {
   if (b.hurt) return 'Damaged. Another hit will destroy it.';
   if (!b.on) return 'Stopped: not enough power or workers.';
   const ore = oreUnder(colony, b.cell);
-  if (b.kind === 'mine' && ore !== null) return digging(colony) === 0 ? 'Stopped by the red alert.' : `Digs ${doubledMines(colony).has(b.id) ? 2 : 1} ${ORE[ore].name.toLowerCase()} a day.`;
+  if (b.kind === 'mine' && ore !== null) return digging(state, colony) === 0 ? 'Stopped by the red alert.' : `Digs ${digs(state, colony, b)} ${ORE[ore].name.toLowerCase()} a day.`;
   if (b.kind === 'habitat') return `Houses ${housesHere(state, colony, b.cell)}.${isNoisy(colony, b.cell) ? ' The machines next door are loud.' : ''}`;
   if (b.kind === 'shield') return b.restUntil > state.tick ? 'Resting after three hits.' : `Ready for ${3 - b.hits} more ${b.hits === 2 ? 'hit' : 'hits'}.`;
   return BUILDINGS[b.kind].rule;
@@ -108,8 +111,61 @@ function Confirm({ session, kind, cell }: { readonly session: Session; readonly 
   );
 }
 
+/** A rock of somebody else's: only to be looked at. */
+function Visit({ session }: { readonly session: Session }): ReactElement {
+  const spot = beltRock(session.state, session.rock);
+  return (
+    <section className="detail" aria-label="Somebody else's rock">
+      <img src={urlOf(spot?.look ?? 'map-rock-1')} alt="" />
+      <div className="words"><h2>{spot?.name ?? 'Not ours'}</h2><p>Not our rock. We may look, and they know that we are looking.</p></div>
+      <div className="actions"><button type="button" className="go dim" onClick={() => { session.visit(0); }}>Home to Anvil</button><button type="button" className="go" onClick={() => { session.open('scan'); }}>Back to the map</button></div>
+    </section>
+  );
+}
+
+const inTrouble = (state: GameState, colony: Colony): boolean => { const s = supply(state, colony); return underAttack(colony) || colony.people > Math.min(s.air, s.water) || colony.buildings.some((b) => b.hurt); };
+/** The rock of ours before or after the one on the screen, or null with only one. */
+function neighbour({ state, rock }: Session, step: 1 | -1): Colony | null {
+  const ours = homes(state), n = ours.findIndex((home) => home.rock === rock);
+  return ours.length < 2 || n < 0 ? null : ours[(n + step + ours.length) % ours.length] ?? null;
+}
+const SWIPE = 70;
+/** The rock that a pull so far sideways turns to. */
+const turned = (session: Session, x: number): Colony | null => (Math.abs(x) > SWIPE ? neighbour(session, x < 0 ? 1 : -1) : null);
+/** Buttons to our other rocks, with a mark on any that needs somebody. They are in the upper corners, where a rock never reaches. */
+function Hop({ session }: { readonly session: Session }): ReactElement | null {
+  const before = neighbour(session, -1), after = neighbour(session, 1), start = useRef<{ readonly id: number; readonly x: number } | null>(null), swiped = useRef(false), covered = session.call !== null || session.menu;
+  // A call or the menu ends a swipe, as it ends any other drag.
+  useEffect(() => { if (covered) start.current = null; }, [covered]);
+  if (before === null || after === null) return null;
+  const to = (colony: Colony, back: boolean): ReactElement => {
+    const trouble = inTrouble(session.state, colony), name = nameOf(session.state, colony.rock);
+    return <button type="button" className={trouble ? 'trouble' : ''} aria-label={`Go to ${name}${trouble ? ', which needs help' : ''}`} onClick={() => { session.visit(colony.rock); }}>{back && '‹ '}{trouble && '! '}{name}{!back && ' ›'}</button>;
+  };
+  // With two rocks both ways lead to the same one, so one button will do.
+  return (
+    // A swipe that begins on a button is still a swipe, and not a press.
+    <div className="hop" onPointerDown={(event) => { if (start.current !== null) return; start.current = { id: event.pointerId, x: event.clientX }; swiped.current = false; (event.target as Element).closest('button')?.setPointerCapture(event.pointerId); }}
+      onPointerUp={(event) => { const from = start.current; if (from?.id !== event.pointerId) return; start.current = null; const next = turned(session, event.clientX - from.x); swiped.current = next !== null; if (next !== null) session.visit(next.rock); }}
+      onPointerCancel={(event) => { if (start.current?.id === event.pointerId) start.current = null; }}
+      onClickCapture={(event) => { if (event.detail > 0 && swiped.current) event.stopPropagation(); }}>
+      {before !== after && to(before, true)}<h2>{nameOf(session.state, session.rock)}</h2>{to(after, false)}
+    </div>
+  );
+}
+
+/** A quick pull sideways turns to the next rock. Anything shorter was meant as a tap. */
+function swipe(session: Session, board: Board, { from, to, phase }: Drag): CueName | null {
+  const x = to.x - from.x, next = Math.abs(x) > Math.abs(to.y - from.y) * 1.5 ? turned(session, x) : null;
+  if (phase !== 'drop') return null;
+  if (next === null) return tapRock(session, board, to);
+  session.visit(next.rock);
+  return 'tap';
+}
+
 function RockPanel({ session }: { readonly session: Session }): ReactElement {
   const { state, colony } = session, look = session.looks.board, standing = look.cell === null ? undefined : at(colony, look.cell);
+  if (colony.owner !== 'us') return <Visit session={session} />;
   if (standing !== undefined) return <Standing key={standing.id} session={session} building={standing} />;
   if (look.kind !== null && look.cell !== null) return <Confirm session={session} kind={look.kind} cell={look.cell} />;
   return (
@@ -131,4 +187,4 @@ function RockPanel({ session }: { readonly session: Session }): ReactElement {
 /** Every state of this panel is as tall as the others, so that the rock never jumps. */
 const RockSlot = ({ session }: { readonly session: Session }): ReactElement => <div className="slot"><RockPanel session={session} /></div>;
 
-export const rockView: View<'board'> = { id: 'rock', button: { name: 'Rock', icon: 'rock' }, scene: 'board', Panel: RockSlot, tap: tapRock };
+export const rockView: View<'board'> = { id: 'rock', button: { name: 'Rock', icon: 'rock' }, scene: 'board', Panel: RockSlot, Over: Hop, tap: tapRock, drag: swipe };

@@ -2,6 +2,7 @@
 import type { Effect } from '../story/types';
 import { COMMAND_CELL, CRATERS, dealSite, touches } from './board';
 import { BUILDINGS, COMFORT, COMMAND, DAY, HOUSING, ORES, REFINERY_REACH, RENT, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
+import { isRich } from './finds';
 import { createRng } from './rng';
 import { at, colonyAt, contractOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
 import type { Command, GameEvent, System } from './systems';
@@ -85,11 +86,13 @@ export function oreUnder(colony: Colony, cell: number): Ore | null {
   return seam === undefined || seam === null || seam === 'ice' ? null : seam;
 }
 
+/** Crates a day from one mine: twice as many beside a refinery, and twice that again while the rock is rich. */
+export const digs = (state: GameState, colony: Colony, mine: Building, doubled = doubledMines(colony)): number => (doubled.has(mine.id) ? 2 : 1) * (isRich(state, colony.rock) ? 2 : 1);
 /** Crates a day from every mine now working. */
-export function digging(colony: Colony): number {
+export function digging(state: GameState, colony: Colony): number {
   if (colony.alert) return 0;
   const doubled = doubledMines(colony);
-  return colony.buildings.reduce((sum, b) => sum + (b.kind === 'mine' && b.on ? (doubled.has(b.id) ? 2 : 1) : 0), 0);
+  return colony.buildings.reduce((sum, b) => sum + (b.kind === 'mine' && b.on ? digs(state, colony, b, doubled) : 0), 0);
 }
 
 /** Whether the ground suits a building, whatever it costs. */
@@ -225,14 +228,14 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
   return true;
 }
 
-function dig(colony: Colony, events: GameEvent[]): void {
+function dig(state: GameState, colony: Colony, events: GameEvent[]): void {
   if (colony.alert) return;
   const doubled = doubledMines(colony), { rock } = colony;
   let room = storeSize(colony) - stored(colony);
   for (const b of colony.buildings) {
     const ore = oreUnder(colony, b.cell);
     if (b.kind !== 'mine' || !b.on || ore === null || room <= 0) continue;
-    b.dug += doubled.has(b.id) ? 2 : 1;
+    b.dug += digs(state, colony, b, doubled);
     if (b.dug < DAY) continue;
     b.dug -= DAY;
     colony.stores[ore] += 1;
@@ -255,7 +258,7 @@ function step(state: GameState, events: GameEvent[]): void {
   for (const colony of ours) {
     const s = supply(state, colony);
     colony.short = colony.people > Math.min(s.air, s.water) ? colony.short + 1 : Math.max(0, colony.short - 3);
-    dig(colony, events);
+    dig(state, colony, events);
   }
   if (state.tick % DAY !== 0) return;
   // Upkeep stops at nothing, so nobody slides into debt.
