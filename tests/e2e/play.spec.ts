@@ -97,6 +97,9 @@ test('winning brings up the plate, and then the next contract', async ({ page })
   await page.getByTestId('load-all').tap();
   await expect(page.getByText('Plate one')).toBeVisible();
   await page.getByTestId('onward').tap();
+  // Anvil is flown to each new place.
+  await expect(page.getByTestId('flight')).toBeVisible();
+  await page.getByTestId('skip').tap();
   await expect(page.getByRole('dialog', { name: /Vex/ })).toBeVisible();
 });
 
@@ -110,6 +113,7 @@ test('giving up costs a licence, and the last one ends the charter', async ({ pa
   await page.getByRole('button', { name: 'Lose a licence' }).tap();
   await expect(page.getByText('Your charter is over')).toBeVisible();
   await page.getByTestId('again').tap();
+  await page.getByTestId('skip').tap();
   await expect(page.getByTestId('credits')).toHaveText('1,000');
 });
 

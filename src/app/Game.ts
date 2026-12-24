@@ -134,7 +134,7 @@ export class Game {
   play(): void {
     if (this.profile.licences <= 0) { this.#go('over'); return; }
     if (choicesOf(this.profile).length > 0) { this.#go('choice'); return; }
-    if (this.profile.run === null && this.profile.contract === '1' && !this.profile.flown) this.#fly(); else this.#begin();
+    if (this.profile.run === null && !this.profile.flown) this.#fly(); else this.#begin();
   }
   /** Answers the choice between two contracts, and starts the one chosen. */
   choose(contract: ContractId): void { this.profile = choose(this.profile, contract); this.#save(); this.play(); }

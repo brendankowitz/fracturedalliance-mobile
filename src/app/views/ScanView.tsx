@@ -59,7 +59,8 @@ function pull(session: Session, map: BeltMap, { held: from, to: finger, phase }:
   const { state } = session, ours = from !== null && colonyAt(state, from)?.owner === 'us';
   if (!ours || phase === 'cancel') {
     if (phase === 'drop') session.say('Lines start at a rock of ours.');
-    hold(session, null);
+    const { map: look } = session.looks;
+    if (look.rock !== null || look.pull !== null) hold(session, null);
     return null;
   }
   // Whatever the line last said is what goes, even if the map has moved since.
@@ -67,8 +68,10 @@ function pull(session: Session, map: BeltMap, { held: from, to: finger, phase }:
   if (phase === 'move') {
     const more = offer === null ? (to === null ? 'Pull it to a rock' : LIVES[beltRock(state, to)?.owner ?? 'us']) : offer.trip.trouble ?? `${away(offer.trip.days)}, ${price(offer.trip.credits)}${offer.trip.risk === null ? '' : state.belt.shape === 'orbit' ? ', maybe mines' : ', mines'}`;
     // While it is pulled, no card covers the map.
-    session.looks.map = { rock: null, from: null, pull: { from, to, finger, says: offer?.says ?? (to === null ? nameOf(state, from) : nameOf(state, to)), more: to !== null && offer === null && beltRock(state, to)?.owner === null ? 'Nothing left to do there' : more, able: offer !== null && offer.trip.trouble === null } };
-    session.changed();
+    const before = session.looks.map.pull, now = { from, to, finger, says: offer?.says ?? (to === null ? nameOf(state, from) : nameOf(state, to)), more: to !== null && offer === null && beltRock(state, to)?.owner === null ? 'Nothing left to do there' : more, able: offer !== null && offer.trip.trouble === null };
+    session.looks.map = { rock: null, from: null, pull: now };
+    // The picture follows the finger by itself. The rest is only told when the line says something else.
+    if (before === null || before.from !== now.from || before.to !== now.to || before.says !== now.says || before.more !== now.more || before.able !== now.able) session.changed();
     return null;
   }
   hold(session, null);
@@ -261,8 +264,16 @@ function Theirs({ session, rock, owner }: { readonly session: Session; readonly 
 
 function ScanPanel({ session }: { readonly session: Session }): ReactElement | null {
   const { rock } = session.looks.map, owner = rock === null ? null : beltRock(session.state, rock)?.owner ?? null;
-  if (rock === null) return null;
-  return <div className="slot" key={rock}>{owner === 'us' ? <Ours session={session} rock={rock} /> : owner === null ? <Free session={session} rock={rock} /> : <Theirs session={session} rock={rock} owner={owner} />}</div>;
+  // The map is a picture. Whoever plays with keys or a screen reader picks a rock from this list, which shows itself when it is reached.
+  const list = (
+    <nav className="rocks" aria-label="Rocks">
+      {session.state.belt.map.map(({ id, seen, owner: who, name }) => (
+        <button type="button" key={id} aria-pressed={rock === id} onClick={() => { hold(session, id, who === 'us' ? null : bestFrom(session.state, id)); }}>{seen || who !== null ? name : `Dark rock ${id}`}</button>
+      ))}
+    </nav>
+  );
+  if (rock === null) return list;
+  return <>{list}<div className="slot" key={rock}>{owner === 'us' ? <Ours session={session} rock={rock} /> : owner === null ? <Free session={session} rock={rock} /> : <Theirs session={session} rock={rock} owner={owner} />}</div></>;
 }
 
 /** The next thing to do on the map, while there is one. */

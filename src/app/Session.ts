@@ -1,14 +1,13 @@
 /** One contract being played: the clock, what the player is holding, and what has just happened. */
-import { allSeen } from '@game/belt';
 import { affords } from '@game/colony';
 import { TICKS_PER_SECOND } from '@game/content';
-import { hasBerth } from '@game/fleet';
 import { colonyAt, type Colony, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import type { Command, GameEvent } from '@game/systems';
 import type { Looks } from '@render/Stage';
 import type { TruthId } from '../story/types';
 import { nextCall, type Call, type Reply } from './story';
+import { useless } from './story/call';
 import { TELLS } from './tells';
 import type { ViewId } from './views/view';
 
@@ -86,10 +85,9 @@ export class Session {
     this.call = nextCall(this.state, this.heard, this.#truth);
     if (this.call !== null) this.changed();
   }
-  /** Whether it can be paid for, and brings what it says: rocks cannot light up when none are dark, and a ship needs a berth. */
+  /** Whether it can be paid for, and brings what it says. */
   canGive(reply: Reply): boolean {
-    if (reply.then.some((command) => command.type === 'effect' && (('scan' in command.effect && allSeen(this.state)) || ('ship' in command.effect && !hasBerth(this.state))))) return false;
-    return (reply.cost ?? []).every((effect) => affords(this.state, colonyAt(this.state, this.call?.rock ?? 0) ?? this.state.rocks[0], effect));
+    return useless(this.state, reply) === null && (reply.cost ?? []).every((effect) => affords(this.state, colonyAt(this.state, this.call?.rock ?? 0) ?? this.state.rocks[0], effect));
   }
   answer(reply = this.call?.replies[0]): void {
     if (this.call === null || reply === undefined || !this.canGive(reply)) return;

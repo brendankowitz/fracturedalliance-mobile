@@ -1,4 +1,6 @@
 /** A call as the game rings it: the words from src/story, with when it comes and what each reply does. */
+import { allSeen } from '@game/belt';
+import { hasBerth } from '@game/fleet';
 import type { GameState } from '@game/state';
 import type { Command } from '@game/systems';
 import type { Call as Written, Deed, Effect, Speaker } from '../../story/types';
@@ -43,4 +45,11 @@ export function toCall({ id, who, lines, replies }: Omit<Written, 'when'> & Part
       };
     }),
   };
+}
+
+/** Why an answer could not bring what it says, in words for the player: rocks cannot light up when none are dark, and a ship needs a berth. Null when it can. */
+export function useless(state: GameState, reply: Reply): string | null {
+  const effects = reply.then.flatMap((command) => (command.type === 'effect' ? [command.effect] : []));
+  if (effects.some((effect) => 'scan' in effect) && allSeen(state)) return 'Every rock is lit already.';
+  return effects.some((effect) => 'ship' in effect) && !hasBerth(state) ? 'Every berth is taken.' : null;
 }
