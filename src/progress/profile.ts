@@ -112,8 +112,9 @@ function siteOf(profile: Profile): { readonly seed: number; readonly condition: 
   return { seed, condition: first || profile.captain === null || (sky === 'festival' && NO_FESTIVAL.includes(profile.contract)) ? null : sky };
 }
 export const conditionOf = (profile: Profile): ConditionId | null => siteOf(profile).condition;
-export function deal(profile: Profile): GameState {
-  const { seed, condition } = siteOf(profile), { captain, blueprints, friend } = profile;
+/** Deals the contract that is next. `again`: on the rock and under the sky of a run that is played already, which an earlier version may have dealt in another way. */
+export function deal(profile: Profile, again: Pick<GameState, 'seed' | 'condition'> = siteOf(profile)): GameState {
+  const { seed, condition } = again, { captain, blueprints, friend } = profile;
   const state = newGame(profile.contract, seed, { captain, blueprints, friend, condition, terms: [], shape: null, carry: carryOf(profile) });
   // Contract 3a is where a second rock and freighters come in.
   if (!profile.path.includes('3a')) promise(state);
@@ -152,7 +153,7 @@ export const pick = (profile: Profile, id: BlueprintId, friend: Friend | null): 
 
 /** What was said between a captain and the others when they first met is not said again in the same charter. */
 export const LASTING = 'captain-';
-const lasting = (heard: readonly string[]): readonly string[] => heard.filter((id) => id.startsWith(LASTING));
+export const lasting = (heard: readonly string[]): readonly string[] => heard.filter((id) => id.startsWith(LASTING));
 
 export function afterWin(profile: Profile, contract: ContractId, day: number): Profile {
   const { plate } = CONTRACTS[contract];

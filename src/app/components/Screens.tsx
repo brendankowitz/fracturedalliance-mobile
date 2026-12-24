@@ -24,7 +24,7 @@ function Licences({ left }: { readonly left: number }): ReactElement {
 }
 
 export function MenuSheet({ game, session }: { readonly game: Game; readonly session: Session }): ReactElement {
-  const { asked: sure, ask } = useSure<'give up'>(), { state } = session, contract = contractOf(state), quick = state.mode === 'quick', sky = state.condition === null ? QUIET : CONDITIONS[state.condition];
+  const { asked: sure, ask } = useSure<'again' | 'give up'>(), { state } = session, contract = contractOf(state), quick = state.mode === 'quick', sky = state.condition === null ? QUIET : CONDITIONS[state.condition];
   const { quickBest } = game.profile, best = quickBest[state.quick.shape], [side, setSide] = useState<'here' | 'settings'>('here');
   const { captain } = state, held = quick ? state.quick.blueprints : game.profile.blueprints;
   return (
@@ -43,7 +43,10 @@ export function MenuSheet({ game, session }: { readonly game: Game; readonly ses
           </div>
         )}
         <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Save and leave</button>
-        <button type="button" className={`go whole ${sure !== null ? 'hot' : 'dim'}`} onClick={() => { ask('give up', () => { game.giveUp(); }); }}>{quick ? (sure !== null ? 'End it here? Your score counts' : 'End this belt') : sure !== null ? 'Lose a licence and give up?' : 'Give up this contract'}</button>
+        <button type="button" className={`go whole ${sure === 'again' ? 'hot' : 'dim'}`} onClick={() => { ask('again', () => { game.restart(); }); }}>
+          {sure === 'again' ? 'Go back to day 1?' : quick ? 'Restart this belt' : 'Restart this contract'}<small>{quick ? 'The same belt. This score will not count' : 'The same rock, and no licence lost'}</small>
+        </button>
+        <button type="button" className={`go whole ${sure === 'give up' ? 'hot' : 'dim'}`} onClick={() => { ask('give up', () => { game.giveUp(); }); }}>{quick ? (sure === 'give up' ? 'End it here? Your score counts' : 'End this belt') : sure === 'give up' ? 'Lose a licence and give up?' : 'Give up this contract'}</button>
       </div>
     </div>
   );

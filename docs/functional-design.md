@@ -366,7 +366,8 @@ These words mean the same thing everywhere in the game.
 - Money is never spent on the first tap.
 - Every ore has its own shape as well as its colour, every sound has something to see, and the buttons can swap sides for left hands.
 - Any building can be taken down for half its price.
-- If you cannot win any more, the game says so and offers to restart at the cost of the licence.
+- A contract or a belt can be restarted from the menu at any time: the same rock from day 1, and no licence lost.
+- If you cannot win any more, the game says so and offers that restart.
 
 ## Everything points where it acts
 
