@@ -1,3 +1,5 @@
+import { commandHurt } from '@game/colony';
+import { contractOf } from '@game/state';
 import type { Tells } from './tells';
 
 const WHOSE = { hollum: 'Odo’s', grund: 'The Elder’s' } as const;
@@ -10,5 +12,6 @@ export const sidesTells: Tells = {
     walls: ({ who, left }) => (left === 0 ? `${WHOSE[who]} last wall is down. Now hit the command itself.` : `${WHOSE[who]} walls hold. ${left} more ${left === 1 ? 'hit' : 'hits'}.`),
   },
   cues: { sided: { name: 'dock', pitch: -4 }, loanHere: { name: 'built', pitch: 3 } },
+  urgent: (state) => (contractOf(state).sides !== undefined && commandHurt(state) ? 'Our command is damaged. One more hit and we lose. Tap it to repair it.' : null),
   calm: ({ sides, quick }) => (sides.crated && quick.free.includes('silo') ? 'The silo we were lent costs nothing. Put it up on the rock.' : null),
 };

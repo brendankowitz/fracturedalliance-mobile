@@ -6,7 +6,9 @@ import { outOfReach } from '@game/goal';
 import { PLAIN } from '@game/rules';
 import { newBuilding, type GameState } from '@game/state';
 import { Session } from './Session';
-import { lastWord } from './story';
+import { advice } from './advice';
+import { lastWord, NO_CHARTER } from './story';
+import { contract6 } from './story/contract-6';
 
 const HELLO = ['captain-marlow', 'captain-odo', 'captain-elder', 'captain-vex'];
 const war = (): GameState => newGame('6', 3, PLAIN);
@@ -42,6 +44,28 @@ describe('the choice', () => {
     const session = chosen(state, reply);
     on(session, 4);
     expect(session.call?.id).toBe(id);
+  });
+});
+
+describe('the warnings before our own command falls', () => {
+  it('ring when ships are coming and nothing here can shoot, but not beside a turret that works', () => {
+    const rings = (armed: boolean): boolean | undefined => {
+      const { state } = chosen(war(), 1), [anvil] = state.rocks;
+      if (armed) anvil.buildings.push(newBuilding(900, 'turret', 3, DAY));
+      state.raid.coming.push({ who: 'grund', rock: 0, ships: 1, volleys: 1, due: state.tick + 6 * DAY });
+      return contract6.when['6-bare']?.(state, NO_CHARTER);
+    };
+    expect([rings(false), rings(true)]).toEqual([true, false]);
+  });
+  it('ring when the command is damaged, and stay under the rock until it is repaired', () => {
+    const { state } = chosen(war(), 1), [anvil] = state.rocks, command = anvil.buildings.find(({ kind }) => kind === 'command');
+    if (command === undefined) throw new Error('No command');
+    expect(contract6.when['6-hurt']?.(state, NO_CHARTER)).toBe(false);
+    command.hurt = true;
+    expect(contract6.when['6-hurt']?.(state, NO_CHARTER)).toBe(true);
+    expect(advice(state, anvil)).toContain('One more hit and we lose');
+    command.hurt = false;
+    expect(advice(state, anvil)).not.toContain('One more hit');
   });
 });
 

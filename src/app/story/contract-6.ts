@@ -1,4 +1,7 @@
 import { LENT, refusedBy, type Loan, type Party } from '@game/sides';
+import { DAY } from '@game/content';
+import { commandHurt } from '@game/colony';
+import { raidsBy } from '@game/relations';
 import { contractOf, dayOf, type GameState } from '@game/state';
 import type { ContractCalls, When } from './call';
 
@@ -10,6 +13,10 @@ const costs = (state: GameState, who: Party): string => { const now = state.rela
 const firstRaid = (state: GameState): number => contractOf(state).sides?.first ?? 0;
 
 const lent = (loan: Loan, ally: Party | 'nobody'): When => ({ sides }) => sides.lent && sides.loan === loan && sides.ally === ally;
+
+/** How many days before the ships are here the crew say that nothing can shoot: time enough to put up a turret. */
+const WARNED = 6;
+const PARTIES: readonly Party[] = ['hollum', 'grund'];
 
 /** Crossfire. Both call at once, and then there is a choice that cannot be taken back. */
 export const contract6: ContractCalls = {
@@ -24,6 +31,8 @@ export const contract6: ContractCalls = {
     '6-missiles-odo': lent('missiles', 'hollum'),
     '6-missiles-crew': lent('missiles', 'nobody'),
     '6-engines': (s) => dayOf(s) >= (contractOf(s).later?.engine ?? 0),
+    '6-bare': (s) => PARTIES.some((who) => raidsBy(s, who).some((due) => due - s.tick <= WARNED * DAY)) && !s.rocks[0].buildings.some(({ kind, on, hurt }) => kind === 'turret' && on && !hurt),
+    '6-hurt': commandHurt,
     '6-supper': (s) => s.sides.ally === 'nobody' && dayOf(s) >= 50,
     '6-half': (s) => dayOf(s) >= 75,
     '6-near': (s) => refusedBy(s) === null && s.relations.trust.hollum >= 4 && s.relations.trust.grund >= 3,

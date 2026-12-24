@@ -250,6 +250,8 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
           { text: 'Not while they are armed', likely: 'Costs nothing. The crew eat all the dumplings.', effects: [] },
         ],
       },
+      { id: '6-bare', who: 'crew', when: 'Ships are coming for us, and no turret works', lines: ['Ships are coming, captain, and nothing up here can shoot. We counted twice. It did not take long.', 'If the command centre falls, the whole contract goes with it. A turret beside it would help us sleep.'], replies: [{ text: 'A turret, then' }] },
+      { id: '6-hurt', who: 'crew', when: 'The first time our command centre is damaged', lines: ['That was the command centre, captain! It is still standing. One more hit and it is not, and then we have lost.', 'Tap it and repair it before anything else. The kettle can wait. We cannot believe we said that.'], replies: [{ text: 'Repair it now' }] },
       { id: '6-half', who: 'vex', when: 'Day 75 or later', lines: ['They have both asked this court to rule on Concord. I have told them that it is out of session.', 'It is not out of session. I am sitting in it. It is very quiet in here, captain.'], replies: [{ text: 'What are you not saying?' }] },
       { id: '6-near', who: 'odo', when: 'Trust is 4 with Odo and 3 with the Elder', lines: ['The stone sent me a pebble today. In a box. What does it mean? Is it a threat?', 'It is quite a nice pebble. I have put it by the bed.'], replies: [{ text: 'It means hello, Odo' }] },
     ],
