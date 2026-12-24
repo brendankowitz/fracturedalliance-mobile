@@ -33,7 +33,7 @@ function released(state: GameState): unknown {
     raids: state.raid.sent, ships: ships.map(releasedFlyer), shots: shots.map(releasedFlyer), result,
   };
 }
-const releasedEvent = (event: GameEvent): unknown => ({ ...releasedSide(event), rock: undefined, ship: undefined, ...(event.type === 'movedIn' ? { type: 'arrived' } : {}) });
+const releasedEvent = (event: GameEvent): unknown => ({ ...releasedSide(event), rock: undefined, ship: undefined, ...(event.type === 'movedIn' ? { type: 'arrived' } : {}), ...(event.type === 'raid' ? { who: undefined } : {}) });
 /** A command of the released version, as it is given now. */
 export const commandNow = (command: object): Command => ({ ...command, rock: 0 }) as Command;
 
@@ -51,8 +51,7 @@ export function hashOf(state: GameState, events: readonly GameEvent[]): string {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-/** Plays the commands from wherever the state is, and gives a hash for each day from there on. */
-/** `onEvents` sees what happens in each tick. */
+/** Plays the commands from wherever the state is, and gives a hash for each day from there on. `onEvents` sees what happens in each tick. */
 export function replay(state: GameState, commands: Recording['commands'], day: number, last = Infinity, onEvents: (events: readonly GameEvent[]) => void = () => undefined): string[] {
   const days: string[] = [];
   let next = commands.findIndex(([tick]) => tick >= state.tick), events: GameEvent[] = [];
