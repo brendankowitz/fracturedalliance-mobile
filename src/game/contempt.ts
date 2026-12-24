@@ -38,10 +38,13 @@ const NEAREST = WAR.contempt.reach + 36;
 const STAYS = 40 * TICKS_PER_SECOND;
 /**
  * What gets through its armour while the vents are shut, and while they stand open, by act, for guns and for missiles.
- * For the last act it has welded plates over them. Missiles burst on those, so it takes guns as well as racks.
+ * For the last act it has welded plates over them. Missiles burst on those, and so do the shots of a ship that was
+ * built without a gun part. Twin guns go straight through.
  */
 const SHUT = 0.25, OPEN = { gun: [3.4, 3.4, 3.4], rocket: [1.7, 1.7, 0.4] } as const;
 export const armourOf = (state: GameState, ship: Ship, by: keyof typeof OPEN): number => (ship.vent > 0 ? OPEN[by][state.fleet.contempt?.act ?? 0] ?? 1 : SHUT);
+/** What is left of a shot from a ship without a gun part. */
+export const scratch = (state: GameState, foe: Ship): number => (foe.hull === 'contempt' && state.fleet.contempt?.act === 2 ? 0.1 : 1);
 /** Ships that come with it, by act. */
 const BAILIFFS = [0, 2, 3] as const;
 /** Hull it mends in a day, but never beyond the act it is in. */

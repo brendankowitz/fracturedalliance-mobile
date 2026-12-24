@@ -125,6 +125,23 @@ describe('a raid that goes on', () => {
   });
 });
 
+it('takes a twin gun to get through the plates of the last act', () => {
+  const shot = (act: number, parts: readonly ('gun' | 'rack')[]): number => {
+    const state = dry(), [anvil] = state.rocks;
+    if (state.fleet.contempt === null) throw new Error('No gunship');
+    state.fleet.contempt.act = act;
+    bringContempt(state, anvil);
+    const boss = first(anvil), ship = newWarship(state, 'us', 'scout', { x: boss.x, y: boss.y + 200, heading: -Math.PI / 2 }, { parts });
+    boss.y = -200;
+    Object.assign(ship, { y: -20, foe: boss.id, coast: 99 });
+    anvil.ships = [boss, ship];
+    until(state, () => anvil.shots.some(({ side }) => side === 'us'), 60);
+    return anvil.shots.find(({ side }) => side === 'us')?.damage ?? 0;
+  };
+  expect([shot(1, ['rack']), shot(1, ['gun'])]).toEqual([1, 1]);
+  expect([shot(2, ['rack']), shot(2, ['gun'])]).toEqual([0.1, 1]);
+});
+
 describe('two rocks of ours', () => {
   /** A second home, with ships that have gone there. */
   const second = (): { readonly state: GameState; readonly there: Colony } => {

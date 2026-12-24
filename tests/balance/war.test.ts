@@ -21,9 +21,14 @@ describe('5a, Dry dock', () => {
     const { state, day } = play(newGame('5a', seed), list, 0.5, true, Infinity, admiral(orders, { after, minds: orders.length > 0 }));
     return state.result === 'won' ? day : Infinity;
   });
+  const MINES = ['mine', 'mine', 'solar'] as const, five = (order: Order): Order[] => Array.from({ length: 5 }, () => order);
   it('is won by a colony that earns well and flies a whole fleet', () => {
-    expect(wins(played(COLONY, [RACKED, RACKED, RACKED, RACKED, RACKED], 9))).toBeGreaterThanOrEqual(9);
+    const days = played(COLONY, five(RACKED), 9).sort((a, b) => a - b);
+    expect(wins(days)).toBeGreaterThanOrEqual(9);
   }, 90_000);
+  it.each([['two mines', MINES, 3], ['a colony', COLONY, 9]] as const)('is not won with racks alone, from %s', (_, list, after) => {
+    for (const order of [['scout', ['rack']]] as const) expect(wins(played(list, five(order), after))).toBeLessThanOrEqual(2);
+  }, 120_000);
   it('is lost by two ships, and by whoever leaves it to Late Fee and the turrets', () => {
     expect(wins(played(['mine', 'mine', 'solar'], [RACKED, RACKED], 3))).toBeLessThanOrEqual(1);
     expect(wins(played(COLONY, [], 6))).toBeLessThanOrEqual(1);

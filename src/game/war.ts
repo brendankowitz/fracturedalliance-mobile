@@ -5,7 +5,7 @@
  */
 import { cos, headingOf, sin } from './angle';
 import { distance, ground, turnBetween, type Point } from './board';
-import { armourOf, stepContempt } from './contempt';
+import { armourOf, scratch, stepContempt } from './contempt';
 import { TICKS_PER_SECOND } from './content';
 import { cruise, fitted, GUN_ADDS, hullOf, lookOf, OVERDRIVE, RACK, RAM, SHIELD_PART, WAR } from './hulls';
 import { ALTITUDE, inPicture, pickTarget } from './raid';
@@ -153,7 +153,7 @@ function shoot(state: GameState, colony: Colony, ship: Ship, foe: Ship, events: 
   chance(state, (rng) => {
     const hits = rng.next() < WAR[lookOf(foe)].hit, wide = (rng.next() - 0.5) * (hits ? 14 : 60), on = hits ? 1 : 1.5;
     colony.shots.push({
-      side: ship.side, kind: 'ship', sky: true, damage: stats.damage, from, target: hits ? foe.id : NOBODY, life: Math.round(life * on), age: 0,
+      side: ship.side, kind: 'ship', sky: true, damage: stats.damage * (guns > 0 ? 1 : scratch(state, foe)), from, target: hits ? foe.id : NOBODY, life: Math.round(life * on), age: 0,
       to: { x: from.x + (to.x - from.x) * on + wide, y: from.y + (to.y - from.y) * on + wide * 0.4 },
     });
   });
