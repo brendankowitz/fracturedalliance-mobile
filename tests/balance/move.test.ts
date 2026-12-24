@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { distance, ENGINE_CELLS, type Point } from '@game/board';
 import { beltRock, daysTo, drifted, TOLL, tollFor } from '@game/belt';
 import { BUILD_TICKS, DAY, HAULER, type Kind } from '@game/content';
-import { flightPlan, missesUs, MISSES } from '@game/move';
+import { flightPlan, missesUs, MISSES, lieBeside } from '@game/move';
 import { newGame } from '@game/newGame';
 import { planRaid } from '@game/raid';
 import { newBuilding, underAttack, type GameState } from '@game/state';
@@ -213,6 +213,18 @@ describe('what the card promises', () => {
       }
     }
   });
+});
+
+it('comes to rest on the near side of a rock it ran into', () => {
+  const state = engined(1), rock = beltRock(state, farRock(state));
+  if (rock === undefined) throw new Error('No rock');
+  state.belt.map = state.belt.map.filter(({ id }) => id === 0 || id === rock.id);
+  for (const { x, y } of [{ x: 0, y: 1 }, { x: 0, y: -1 }, { x: -1, y: 0 }]) {
+    Object.assign(rock, { x: 50, y: 70 });
+    Object.assign(anvilOf(state), { x: 50 + x * 20, y: 70 + y * 20 });
+    lieBeside(state, rock.id);
+    expect(distance(anvilOf(state), { x: 50 + x * 18, y: 70 + y * 18 })).toBeLessThan(0.1);
+  }
 });
 
 describe('running from every raid in contract 6', () => {

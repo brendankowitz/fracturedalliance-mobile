@@ -69,7 +69,7 @@ function courseTo(state: GameState, to: Point, beside: number | null, pace: numb
   const free = ({ ticks, ...at }: Course): boolean => distance(inside(state, at), at) < NEAR && others.every((other) => distance(drifted(state, other, ticks - late), at) >= ROOM);
   const place = inside(state, to), off = rock === undefined ? [] : ROUND.map(({ x, y }) => (ticks: number): Point => { const there = drifted(state, rock, ticks - late); return { x: there.x + x * BESIDE, y: there.y + y * BESIDE }; });
   return (rock === undefined ? [(): Point => place] : off).map((spot) => { const at = spot(ticksTo(anvil, spot, pace)); return { ...at, ticks: ticksTo(anvil, () => at, pace) }; })
-    .sort((a, b) => a.ticks - b.ticks).find(free) ?? null;
+    .sort((a, b) => a.ticks - b.ticks || distance(anvil, a) - distance(anvil, b)).find(free) ?? null;
 }
 
 export interface FlightPlan {
