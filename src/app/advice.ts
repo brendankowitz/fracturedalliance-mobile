@@ -26,12 +26,12 @@ function nextThreat(state: GameState): { readonly what: string; readonly left: n
 export function raidWatch(state: GameState): RaidWatch | null {
   const { raids } = contractOf(state), { sent } = state.raid, here = state.rocks.filter((colony) => colony.owner === 'us' && underAttack(colony));
   if (here.length > 0) return { text: here.some(({ ships }) => ships.some(({ hull }) => hull === 'contempt')) ? 'Gunship here' : 'Raiders here', near: true };
-  const threat = nextThreat(state);
-  if (threat !== null) return { text: `${threat.what} ${threat.left <= 0 ? 'here' : `in ${days(threat.left)}`}`, near: threat.near };
-  const raid = nextRaid(state), planned = raids[sent];
-  if (raid === null) return raids.length === 0 ? null : { text: 'No more raids', near: false };
+  const threat = nextThreat(state), raid = nextRaid(state), planned = raids[sent];
   // Dust and loud neighbours hide a raid until it is close. Otherwise the whole wait is shown.
-  if (state.rules.raidWarningDays < STANDARD.raidWarningDays && raid > warning(state)) return raids.length === 0 ? null : { text: 'No raid in sight', near: false };
+  const hidden = raid !== null && state.rules.raidWarningDays < STANDARD.raidWarningDays && raid > warning(state);
+  if (threat !== null && (raid === null || hidden || threat.left <= raid)) return { text: `${threat.what} ${threat.left <= 0 ? 'here' : `in ${days(threat.left)}`}`, near: threat.near };
+  if (raid === null) return raids.length === 0 ? null : { text: 'No more raids', near: false };
+  if (hidden) return raids.length === 0 ? null : { text: 'No raid in sight', near: false };
   // Only the raids that the contract planned are numbered.
   return { text: `Raid ${planned !== undefined && raid === (planned.day - 1) * DAY - state.tick ? `${sent + 1} ` : ''}in ${days(raid)}`, near: raid <= warning(state) };
 }

@@ -82,6 +82,19 @@ describe('the threats of the war', () => {
     launch(state, state.rocks[0], { who: 'hollum', ships: 1, volleys: 2 }, []);
     expect(raidWatch(state)).toEqual({ text: 'Raiders here', near: true });
   });
+  it('names a raid that comes before them, but not one that dust hides', () => {
+    for (const [contract, what] of [['5a', 'Gunship'], ['5b', 'Missiles']] as const) for (const condition of [null, 'dust'] as const) {
+      const state = newGame(contract, 4, { ...PLAIN, condition });
+      expect(raidWatch(state)?.text).toMatch(what);
+      state.raid.coming = [{ who: 'hollum', rock: 0, ships: 2, volleys: 2, due: state.tick + 10 * DAY }];
+      expect(raidWatch(state)).toMatchObject({ text: condition === null ? 'Raid in 10 days' : expect.stringContaining(what) as string, near: false });
+      state.tick += 10 * DAY - warning(state);
+      expect(raidWatch(state)).toMatchObject({ text: expect.stringMatching(/^Raid in/) as string, near: true });
+      // One that comes later waits its turn.
+      state.raid.coming = [{ who: 'hollum', rock: 0, ships: 2, volleys: 2, due: 100 * DAY }];
+      expect(raidWatch(state)?.text).toMatch(what);
+    }
+  });
   it('gives the full warning of missiles, and says that the rings show where they land', () => {
     const state = newGame('5b', 4);
     expect(raidWatch(state)).toMatchObject({ near: false });
