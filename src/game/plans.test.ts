@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { CELLS, COMMAND_CELL } from './board';
-import { lacking, powerOf } from './colony';
+import { lacking, openTo, powerOf } from './colony';
 import { BUILD_TICKS, BUILDINGS, DAY, type Kind } from './content';
 import { carryFrom, type Carry } from './carry';
 import { CONTRACTS, type ContractId } from './contracts';
 import { newGame } from './newGame';
-import { canUpgrade, forSale, landsIn, upgradeCost } from './plans';
+import { canUpgrade, copyCost, forSale, landsIn, sellsCopy, upgradeCost } from './plans';
 import { newShip } from './hulls';
 import { flightLeft } from './move';
 import { at, dayOf, newBuilding, type Building, type GameState } from './state';
@@ -13,7 +13,7 @@ import { apply, step } from './step';
 import { hauler } from './trade';
 import { hasPlans, isTurret, plansCost, TURRETS } from './turrets';
 
-const NOTHING: Carry = { trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: newGame('1', 1).fleet.flagship, craters: [], unlocks: [], hints: 0, plans: [] };
+const NOTHING: Carry = { trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: newGame('1', 1).fleet.flagship, craters: [], unlocks: [], hints: 0, plans: [], copied: false };
 const FREE = [0, 1, 2, 3].map((n) => n + 6);
 /** A flat rock with money and people for anything, and power for as much as `solar` panels give. */
 function rich(contract: ContractId = '2', solar = 4): GameState {
@@ -92,11 +92,39 @@ describe('An order', () => {
   });
 });
 
+describe('A copy from Odo', () => {
+  it('costs more, can be used at once, and changes nobody’s trust', () => {
+    const state = rich('4'), before = { credits: state.credits, trust: { ...state.relations.trust } };
+    expect(copyCost('turret')).toBeGreaterThan(plansCost('turret'));
+    expect(apply(state, { type: 'copyPlans', kind: 'turret' })).toEqual([{ type: 'plansCopied', kind: 'turret' }]);
+    expect(state.credits).toBe(before.credits - copyCost('turret'));
+    expect(state.relations.trust).toEqual(before.trust);
+    expect(build(state, 'turret', 6)).toBe(true);
+    expect([apply(state, { type: 'copyPlans', kind: 'turret' }), apply(state, { type: 'buyPlans', kind: 'turret' })]).toEqual([[], []]);
+  });
+  it('is only for sale where he can be called, trusts us, and has a command, and not while an order is on its way', () => {
+    const sells = (contract: ContractId, change: (state: GameState) => void = () => undefined): boolean => { const state = rich(contract); change(state); return sellsCopy(state, 'turret'); };
+    expect((['1', '2', '3a', '3b', '4', '5a', '5b', '6'] as const).filter((id) => sells(id))).toEqual(['3b', '4', '5a', '5b']);
+    expect(sells('4', (s) => { s.relations.trust.hollum = 0; })).toBe(false);
+    expect(sells('4', (s) => { s.relations.broken = ['hollum']; })).toBe(false);
+    expect(sells('4', (s) => { order(s, 'turret'); })).toBe(false);
+    const refused = rich('2');
+    expect([apply(refused, { type: 'copyPlans', kind: 'turret' }), refused.plans.owned]).toEqual([[], []]);
+  });
+});
+
 describe('Plans', () => {
   it('are needed for a twin turret and a missile catcher, and not for a pop gun', () => {
     const state = rich('5b');
     expect(lacking(state, state.rocks[0], 'turret')).toBe('Needs the plans');
     expect((['popgun', 'turret', 'catcher'] as const).map((kind, n) => build(state, kind, FREE[n] ?? 0))).toEqual([true, false, false]);
+  });
+  it('come before the ground, so no square is open to a kind without them', () => {
+    const state = newGame('2', 4), [anvil] = state.rocks;
+    expect(openTo(state, anvil, 'popgun').length).toBeGreaterThan(0);
+    expect(openTo(state, anvil, 'turret')).toEqual([]);
+    state.plans.owned = ['turret'];
+    expect(openTo(state, anvil, 'turret')).toEqual(openTo(state, anvil, 'popgun'));
   });
   it('are paid for once, and open every one after that', () => {
     const state = rich('5b'), before = state.credits;
@@ -114,7 +142,7 @@ describe('Plans', () => {
     poor.credits = plansCost('turret') - 1;
     for (const [state, kind] of [[poor, 'turret'], [rich(), 'popgun'], [rich(), 'mine'], [rich('5a'), 'catcher'], [rich('1'), 'turret']] as const) {
       expect(apply(state, { type: 'buyPlans', kind })).toEqual([]);
-      expect(state.plans).toEqual({ owned: [], coming: [] });
+      expect(state.plans).toEqual({ owned: [], coming: [], copied: null });
     }
   });
   it('for the catcher are for sale only where missiles come', () => {
@@ -135,7 +163,7 @@ describe('Plans', () => {
     expect(plans).toEqual(['turret', 'catcher']);
     const next = newGame('3a', 2, { captain: null, blueprints: [], friend: null, condition: null, terms: [], shape: null, carry: { ...NOTHING, plans } });
     expect(hasPlans(next, 'turret')).toBe(true);
-    expect(next.plans).toEqual({ owned: ['turret', 'catcher'], coming: [] });
+    expect(next.plans).toEqual({ owned: ['turret', 'catcher'], coming: [], copied: null });
   });
 });
 

@@ -3,7 +3,7 @@ import { Application, Container, Graphics, Sprite } from 'pixi.js';
 import { CELLS, COMMAND_CELL, CRATERS, FLAT, cellAt, ground, type Point } from '@game/board';
 import { greatShield, type Warhead } from '@game/barrage';
 import { beltRock } from '@game/belt';
-import { effectHere, fits } from '@game/colony';
+import { effectHere, openTo } from '@game/colony';
 import { BUILD_TICKS, type Kind } from '@game/content';
 import { inPicture, isWar, targetsOver } from '@game/raid';
 import { colonyAt, finished, type Building, type Colony, type GameState, type Shot, type Side } from '@game/state';
@@ -11,6 +11,7 @@ import { hauler } from '@game/trade';
 import type { GameEvent } from '@game/systems';
 import { isLate, place, seamArt, sizeOf, type Art, type Turning } from './art';
 import { Bells, firesOf } from './Bells';
+import { isCanteen, Kitchen } from './canteen';
 import { Effects } from './Effects';
 import { gunOf, headOf, muzzlesOf, pointHead, type Gun } from './guns';
 import { Lights } from './Lights';
@@ -21,7 +22,7 @@ import { motion } from './motion';
 import { newSearch, search, type Search } from './searching';
 import { Comings } from './Comings';
 import { DOCK, flybyPose, haulerPose, MOORING, odoPose, type Berth, type Pose } from './paths';
-import { lookOf, skyOf } from './pictures';
+import { skyOf } from './pictures';
 import type { Scene } from './scene';
 import { Ships } from './Ships';
 import { Turned } from './Turned';
@@ -57,7 +58,7 @@ const DUSK = { ground: [0x74, 0x72, 0xa8], sky: [0x8a, 0x6c, 0x9c] } as const;
 const WINDOWS: Partial<Readonly<Record<Kind, number>>> = { command: 22, habitat: 26, life: 16, refinery: 18, vault: 12, water: 16 };
 const dim = (by: readonly [number, number, number], dusk: number): number => by.reduce((tint, full) => tint * 256 + Math.round(255 + (full - 255) * dusk), 0);
 interface Ash { readonly x: number; readonly y: number; readonly size: number; readonly mark: Sprite; age: number; smoke: number; burst: number }
-interface Stood { readonly view: Container; readonly body: Sprite; readonly gun: Gun | undefined; readonly head: Sprite | null; readonly scaffold: Sprite; readonly mask: Graphics; readonly mark: Graphics; readonly deep: Sprite; recoil: number; smoke: number; readonly search: Search }
+interface Stood { readonly view: Container; readonly body: Sprite; readonly gun: Gun | undefined; readonly head: Sprite | null; readonly scaffold: Sprite; readonly mask: Graphics; readonly mark: Graphics; readonly deep: Sprite; readonly kitchen: Kitchen | null; recoil: number; smoke: number; readonly search: Search }
 
 /** One rock from above, and the sky over it. */
 export class Board implements Scene<Look> {
@@ -404,24 +405,20 @@ export class Board implements Scene<Look> {
   }
 
   #layTiles(state: GameState, colony: Colony, look: Look): void {
-    const key = `${look.kind ?? ''}|${look.cell ?? ''}|${colony.buildings.length}|${this.#laid}`;
+    const key = `${look.kind ?? ''}|${look.cell ?? ''}|${state.plans.owned.length}|${colony.buildings.length}|${this.#laid}`;
     const p = look.cell === null ? null : this.#spot(look.cell);
     this.#ghost.visible = look.kind !== null && p !== null;
     if (p !== null) this.#ghost.y = p.y - 5 - 2 * Math.sin(this.#time * 4);
     if (key === this.#look) return;
     this.#look = key;
     this.#tiles.clear();
-    if (look.kind !== null) {
-      for (let cell = 0; cell < CELLS; cell += 1) {
-        if (fits(state, colony, look.kind, cell)) this.#dish(cell, 0.45).fill({ color: 0xffc460, alpha: 0.2 }).stroke({ color: 0xffd68c, width: 1.8, alpha: 0.95 });
-      }
-    }
+    for (const cell of look.kind === null ? [] : openTo(state, colony, look.kind)) this.#dish(cell, 0.45).fill({ color: 0xffc460, alpha: 0.2 }).stroke({ color: 0xffd68c, width: 1.8, alpha: 0.95 });
     if (look.cell === null || p === null) return;
     const kind = look.kind ?? colony.buildings.find((b) => b.cell === look.cell)?.kind;
     if (kind === 'refinery' || kind === 'shield' || kind === 'habitat' || kind === 'canteen') this.#dish(look.cell, 1.48).fill({ color: 0x78f0dc, alpha: 0.07 }).stroke({ color: 0x96fae6, width: 1.6, alpha: 0.6 });
     this.#dish(look.cell, 0.49).fill({ color: 0x82f5e1, alpha: 0.28 }).stroke({ color: 0xb9fff0, width: 2.4 });
     if (look.kind !== null) {
-      this.#face(this.#ghost, gunOf(look.kind)?.base ?? lookOf(look.kind));
+      this.#face(this.#ghost, gunOf(look.kind)?.base ?? look.kind);
       this.#ghost.x = p.x;
       this.#ghost.zIndex = p.y * 10 + 2;
       this.#ghost.alpha = effectHere(state, colony, look.kind, look.cell).startsWith('Touches no') ? 0.6 : 0.88;
@@ -437,7 +434,7 @@ export class Board implements Scene<Look> {
   }
 
   #raise(b: Building): Stood {
-    const view = new Container(), p = this.#spot(b.cell), gun = gunOf(b.kind), name = gun?.base ?? lookOf(b.kind);
+    const view = new Container(), p = this.#spot(b.cell), gun = gunOf(b.kind), name = gun?.base ?? b.kind;
     const body = this.#face(new Sprite(), name), scaffold = place(new Sprite(this.#art.still('scaffold')), 'scaffold');
     const mask = new Graphics(), mark = new Graphics();
     const head = gun === undefined ? null : headOf(gun);
@@ -450,13 +447,15 @@ export class Board implements Scene<Look> {
     deep.visible = false;
     view.addChild(scaffold, body, deep);
     if (head !== null) view.addChild(head);
+    const kitchen = isCanteen(b.kind) ? new Kitchen(this.#face(new Sprite(), 'canteen_dark'), this.#art.still('smoke')) : null;
+    if (kitchen !== null) view.addChild(kitchen.view);
     view.addChild(mask, mark);
     this.#things.addChild(view);
     // Power is off, but nothing is broken.
     mark.circle(0, 0, 9).fill({ color: 0x10131c, alpha: 0.92 }).stroke({ color: 0xffb347, width: 1.6 })
       .poly([1.5, -6, -4, 1, -0.5, 1, -1.5, 6, 4, -1, 0.5, -1]).fill(0xffb347);
     mark.position.set(0, -52);
-    return { view, body, gun, head, scaffold, mask, mark, deep, recoil: 0, smoke: Math.random(), search: newSearch() };
+    return { view, body, gun, head, scaffold, mask, mark, deep, kitchen, recoil: 0, smoke: Math.random(), search: newSearch() };
   }
 
   #stand(state: GameState, colony: Colony, dt: number): void {
@@ -505,6 +504,7 @@ export class Board implements Scene<Look> {
         pointHead(stood.head, this.#art, stood.gun, b.aim + stood.search.off, stood.recoil);
         stood.head.tint = stood.body.tint;
       }
+      if (stood.kitchen !== null) { stood.kitchen.view.visible = ready; stood.kitchen.pose(this.#time, b.on && !b.hurt, motion.calm); }
       // An engine that burns glows from inside, and steams. One that waits only has its lamp.
       if (b.kind === 'engine' && b.on && !b.hurt && state.burn.flight !== null) {
         const p = this.#top(b.cell);

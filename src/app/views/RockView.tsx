@@ -3,15 +3,15 @@ import { useEffect, useRef, type ReactElement } from 'react';
 import { loadedNow, silos, siloRoom } from '@game/barrage';
 import type { Point } from '@game/board';
 import { beltRock, homes } from '@game/belt';
-import { canBuild, costToBuild, daysLeft, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, oreUnder, refundOf, ruleOf, supply } from '@game/colony';
+import { canBuild, costOf, costToBuild, daysLeft, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, openTo, oreUnder, refundOf, ruleOf, supply } from '@game/colony';
 import { BUILDINGS, DAY, DRILL, ORE, type Kind } from '@game/content';
-import { canUpgrade, isComing, landsIn, upgradeCost, upgradeLacks } from '@game/plans';
+import { canUpgrade, copyCost, isComing, landsIn, sellsCopy, upgradeCost, upgradeLacks } from '@game/plans';
 import { canDeepen, drillCost } from '@game/quick';
 import { hasAgents } from '@game/relations';
 import { at, contractOf, finished, underAttack, type Building, type Colony, type GameState } from '@game/state';
 import { hasPlans, isTurret, plansCost } from '@game/turrets';
 import type { Board } from '@render/Board';
-import { lookOf, urlOf } from '@render/pictures';
+import { urlOf } from '@render/pictures';
 import type { CueName } from '../audio/cues';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
@@ -23,7 +23,7 @@ const NOTHING = { kind: null, cell: null } as const;
 function putDown(session: Session): void { session.looks.board = NOTHING; session.changed(); }
 
 function choose(session: Session, kind: Kind): void {
-  const { state, colony, looks } = session, { cell } = looks.board, keep = cell !== null && fits(state, colony, kind, cell);
+  const { state, colony, looks } = session, { cell } = looks.board, keep = cell !== null && openTo(state, colony, kind).includes(cell);
   looks.board = looks.board.kind === kind ? NOTHING : { kind, cell: keep ? cell : null };
   session.hush();
   session.changed();
@@ -31,7 +31,8 @@ function choose(session: Session, kind: Kind): void {
 
 /** A tap on the ground. Either half of "what" and "where" may come first. Returns false when it was refused. */
 function pick(session: Session, cell: number): boolean {
-  const { state, colony, looks } = session, { kind } = looks.board, standing = at(colony, cell);
+  // Ground is no use to what has no plans yet, so a tap there lets go of it.
+  const { state, colony, looks } = session, held = looks.board.kind, kind = held !== null && hasPlans(state, held) ? held : null, standing = at(colony, cell);
   let fine = true;
   if (standing !== undefined) looks.board = kind === null && looks.board.cell === cell ? NOTHING : { kind: null, cell };
   else if (kind !== null && fits(state, colony, kind, cell)) looks.board = { kind, cell };
@@ -77,7 +78,7 @@ function build(session: Session): void {
   session.send({ type: 'build', rock, kind, cell });
 }
 
-const picture = (kind: Kind): string => urlOf(kind === 'command' ? 'command' : `icon-${lookOf(kind)}`);
+const picture = (kind: Kind): string => urlOf(kind === 'command' ? 'command' : `icon-${kind}`);
 
 const drying = (state: GameState, colony: Colony, cell: number): string => { const left = daysLeft(state, colony, cell); return left === null ? '' : `, for ${days(left * DAY)} more`; };
 
@@ -142,18 +143,35 @@ function Confirm({ session, kind, cell }: { readonly session: Session; readonly 
   );
 }
 
-/** The plans for a better turret, until they are here. */
+/** What is so good about them, in one line: the price of the turret itself has to stand below it. */
+const BETTER: Readonly<Partial<Record<Kind, string>>> = { turret: 'Twice as fast as a pop gun.', catcher: 'Very fast, but only at missiles.' };
+/**
+ * The plans for a better turret, until they are here. This panel opens under the finger that tapped the card. So the
+ * answer that pays is where Cancel was, and never where the question was asked: drumming on one place buys nothing.
+ */
 function Plans({ session, kind }: { readonly session: Session; readonly kind: Kind }): ReactElement {
-  const { state } = session, cost = plansCost(kind), short = cost - state.credits, lands = `Lands in ${days(landsIn(state, kind))}`;
+  const { asked, ask, forget } = useSure<'buyPlans' | 'copyPlans'>(), { state } = session, coming = isComing(state, kind), lands = `Lands in ${days(landsIn(state, kind))}`, copy = sellsCopy(state, kind);
+  const costs = { buyPlans: plansCost(kind), copyPlans: copyCost(kind) }, pay = (type: 'buyPlans' | 'copyPlans'): void => { ask(type, () => { session.send({ type, kind }); }); };
+  const way = (id: string, name: string, type: 'buyPlans' | 'copyPlans', then: string): ReactElement => {
+    const short = Math.ceil(costs[type] - state.credits);
+    return <button type="button" className="go" data-testid={id} disabled={short > 0} onClick={() => { pay(type); }}>{name}, {costs[type]}<small>{short > 0 ? `Short ${short} cr` : then}</small></button>;
+  };
   return (
     <section className="detail" aria-label={`Plans for the ${BUILDINGS[kind].name.toLowerCase()}`}>
       <img src={picture(kind)} alt="" />
-      <div className="words"><h2>{BUILDINGS[kind].name}</h2><p>{ruleOf(state, kind)}</p></div>
-      <div className="actions">
-        <button type="button" className="go dim" onClick={() => { putDown(session); }}>{isComing(state, kind) ? 'Close' : 'Cancel'}</button>
-        {isComing(state, kind) ? <button type="button" className="go" data-testid="plans" disabled>Plans ordered<small>{lands}</small></button>
-          : <button type="button" className="go" data-testid="plans" disabled={short > 0} onClick={() => { session.send({ type: 'buyPlans', kind }); }}>Order the plans, {cost}<small>{short > 0 ? `Short ${Math.ceil(short)} cr` : lands}</small></button>}
-      </div>
+      <div className="words"><h2>{BUILDINGS[kind].name}</h2><p>{BETTER[kind]}</p><p className="amber">{`Then ${costOf(state, kind)} each${kind === 'turret' ? `, or ${upgradeCost(state)} on a pop gun` : ''}`}</p></div>
+      {asked !== null ? (
+        <div className={`actions plans ${copy ? 'two' : ''}`}>
+          <button type="button" className="go hot" data-testid="pay" onClick={() => { pay(asked); }}>Pay {costs[asked]}?</button>
+          <button type="button" className="go dim rest" onClick={forget}>Not yet</button>
+        </div>
+      ) : (
+        <div className={`actions plans ${copy ? 'two' : ''}`}>
+          <button type="button" className="go dim" onClick={() => { putDown(session); }}>{coming ? 'Close' : 'Cancel'}</button>
+          {coming ? <button type="button" className="go" data-testid="plans" disabled>Plans ordered<small>{lands}</small></button> : way('plans', copy ? 'Order' : 'Order the plans', 'buyPlans', lands)}
+          {copy && way('copy', 'Odo’s copy', 'copyPlans', 'Now')}
+        </div>
+      )}
     </section>
   );
 }

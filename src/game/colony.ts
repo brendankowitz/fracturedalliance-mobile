@@ -157,6 +157,8 @@ export function fits(state: GameState, colony: Colony, kind: Kind, cell: number)
   if (kind === 'water') return seam === 'ice' || (state.rules.waterAnywhere && seam === null);
   return seam === null;
 }
+/** The squares that wait for a kind: none until the plans for it are here. */
+export const openTo = (state: GameState, colony: Colony, kind: Kind): readonly number[] => (hasPlans(state, kind) ? colony.site.seams.flatMap((_, cell) => (fits(state, colony, kind, cell) ? [cell] : [])) : []);
 
 /** Why this cannot be afforded or run, in words for the player. Null when it can. */
 export function lacking(state: GameState, colony: Colony, kind: Kind): string | null {

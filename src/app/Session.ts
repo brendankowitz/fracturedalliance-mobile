@@ -120,7 +120,7 @@ export class Session {
   #tell(events: readonly GameEvent[]): void {
     if (events.some(({ type }) => type === 'ramBegan')) { this.open('burn'); this.rock = 0; }
     if (events.some(({ type }) => type === 'ramOver')) this.visit(0);
-    for (const event of events) if (event.type === 'plansLanded') this.fresh = event.kinds;
+    for (const event of events) if (event.type === 'plansLanded') this.fresh = event.kinds; else if (event.type === 'plansCopied') this.fresh = [event.kind];
     for (const event of events) for (const { notes } of TELLS) {
       const note = (notes?.[event.type] as ((event: GameEvent, state: GameState) => string | null) | undefined)?.(event, this.state);
       if (typeof note === 'string') this.say(note);

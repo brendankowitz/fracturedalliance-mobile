@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as accusation from './accusation';
 import * as captains from './captains';
 import * as contracts from './contracts';
+import * as copies from './copies';
 import * as crises from './crises';
 import * as endings from './endings';
 import * as finds from './finds';
@@ -11,7 +12,7 @@ import * as truths from './truths';
 import type { Effect, TruthId } from './types';
 
 const { FINDS } = finds, { PEOPLE } = people, { EVIDENCE, WHOLE_NIGHT } = plates, { TRUTHS } = truths;
-const EVERYTHING = { accusation, captains, contracts, crises, endings, finds, people, plates, truths };
+const EVERYTHING = { accusation, captains, contracts, copies, crises, endings, finds, people, plates, truths };
 const SPEAKERS = ['marlow', 'vex', 'odo', 'elder', 'crew', 'helion'];
 const ART = ['find-ferry', 'find-playground', 'find-hum', 'find-garden', 'find-vault', 'find-signal', 'find-wreck', 'find-cache', 'find-stranger', 'find-ruin'];
 const SUSPECTS: readonly TruthId[] = ['engineer', 'clerk', 'seller', 'vote', 'prospectus', 'family'];
@@ -138,7 +139,7 @@ describe('the mystery', () => {
   });
 
   it('keeps every habit out of what is said in all charters, except "lovely"', () => {
-    const always = said({ finds, people, contracts, captains, crises });
+    const always = said({ finds, people, contracts, copies, captains, crises });
     for (const truth of TRUTHS) for (const phrase of [truth.tell.phrase, truth.falseTrail.phrase]) if (phrase !== 'lovely') expect(always).not.toContain(phrase.toLowerCase());
   });
 

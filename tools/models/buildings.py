@@ -105,6 +105,42 @@ def vault():
         for y in (-1, 1): cyl(.05, .42, (x * .34, y * .34, .05), BRONZE(), n=20)
     cyl(.14, .05, (.06, -.345, .22), STEEL(), rot=(math.pi / 2, 0, 0)); torus(.095, .014, (.06, -.41, .22), BRONZE(), (math.pi / 2, 0, 0)); box((.17, .012, .016), (.06, -.412, .212), BRONZE(), bevel=.003); box((.016, .012, .17), (.06, -.412, .135), BRONZE(), bevel=.003)
 
+def canteen():
+    """A kitchen in an old ore wagon, with its side cut open and the stew on the roof. The steam in src/render/canteen.ts must match the pot here."""
+    pad(paint('#7a6a58', .3, .65)); wall = VERD(); warm = lamp('#ffa62c', 1.9); top = .56
+    # The wagon: walls round a lit room. The side that is cut open looks at the stools.
+    box((.78, .03, top - .08), (0, .4, .08), wall); box((.03, .42, top - .08), (-.375, .2, .08), wall); box((.03, .42, top - .08), (.375, .2, .08), wall)
+    box((.78, .03, .13), (0, .0, .08), wall); box((.78, .03, .05), (0, .0, top - .05), wall)
+    for x in (-.35, .35): box((.08, .03, top - .08), (x, .0, .08), wall)
+    box((.7, .01, .4), (0, .13, .1), warm, bevel=0); box((.72, .38, .02), (0, .2, .08), DARK())
+    for x, y in ((-.28, .02), (.28, .02), (.36, .3)): cyl(.05, .03, (x, y, .05), DARK(), n=20)
+    box((.84, .5, .04), (0, .2, top), CREAM(), bevel=.018)
+    for x, h, c in ((-.24, .1, '#2fc4b0'), (-.17, .14, '#b4543a'), (.1, .1, '#d8cba9'), (.2, .13, '#4a5a78')): cyl(.026, h, (x, .1, .2), plain(c, .1, .3), n=16)
+    # Somebody small is behind the counter, or at least a hat is.
+    lathe([(.045, 0), (.05, .05), (.07, .08), (.065, .115), (0, .125)], (-.02, .05, .23), plain('#efe3c4', 0, .8), sharp=60)
+    box((.84, .15, .028), (0, -.055, .19), BRONZE(), bevel=.01)
+    for x in (-.26, .0, .24): cyl(.03, .02, (x, -.085, .218), CREAM(), .046, 20)
+    # A lit porthole in the end wall.
+    face = (0, math.pi / 2, 0); cyl(.095, .012, (.385, .2, .34), warm, n=28, rot=face, bev=.001); torus(.1, .016, (.392, .2, .34), BRONZE(), face)
+    # The awning is what tells it from afar.
+    n = 8; cloth = paint('#e6d8b4', 0, .7, .3)
+    for i in range(n): box((.84 / n, .16, .014), (-.42 + .84 / n * (i + .5), -.1, top + .004), COPPER() if i % 2 == 0 else cloth, (.2, 0, 0), .004)
+    for x in (-.405, .405): tube([(x, -.17, top - .01), (x, -.01, .36)], .008, STEEL())
+    for x, y, c in ((-.31, -.33, '#b4543a'), (-.06, -.35, '#c08a35'), (.19, -.33, '#b4543a')): cyl(.05, .012, (x, y, .05), DARK(), n=20); cyl(.014, .1, (x, y, .05), STEEL(), n=10); cyl(.056, .035, (x, y, .145), paint(c, 0, .6), n=24)
+    # The stew.
+    z = top + .04; cyl(.12, .03, (-.2, .2, z), DARK()); lathe([(.12, 0), (.15, .04), (.155, .15), (.165, .16), (.165, .18), (.14, .18), (.135, .13), (0, .13)], (-.2, .2, z + .03), COPPER(), sharp=40)
+    cyl(.134, .012, (-.2, .2, z + .165), plain('#c8742c', 0, .35, Emission_Color=_hex('#ff8a30'), Emission_Strength=.35), bev=.002); tube([(-.2, .2, z + .17), (-.1, .13, z + .33)], .012, STEEL())
+    for a in (.8, .8 + math.pi): torus(.035, .01, (-.2 + .175 * math.cos(a), .2 + .175 * math.sin(a), z + .125), BRONZE(), (math.pi / 2, 0, a), 20)
+    canteen_sign()
+def canteen_sign(lit=True):
+    """A bowl, and what rises from it, so that nobody has to read. By itself and dark it is laid over the building when the lamp fails."""
+    at = lambda u, z: (.22 + u * .7071, .22 + u * .7071, z); turn = math.pi / 4; z = .6; glow = lambda c, power, dark: lamp(c, power) if lit else plain(dark, .1, .35)
+    bowl = glow('#ff5a08', 1.3, '#6a3524'); rim = glow('#ff9a28', 1.4, '#7d5a3c'); curl = glow('#1fd0b4', 1.6, '#3a5f5c')
+    tube([at(0, z), at(0, z + .1)], .016, STEEL()); box((.11, .04, .02), at(0, z + .09), bowl, (0, 0, turn), .004)
+    prism([(math.cos(a) * .135, math.sin(a) * .135) for a in (math.pi * 1.02 + math.pi * .96 * i / 16 for i in range(17))], .035, at(0, z + .235), bowl, (math.pi / 2, 0, turn), .006); box((.31, .045, .02), at(0, z + .225), rim, (0, 0, turn), .004)
+    for u in (-.07, .04): tube([at(u + d, z + .265 + h) for d, h in ((0, 0), (.03, .035), (-.01, .075), (.02, .12))], .013, curl, True)
+def canteen_dark(): canteen_sign(False)
+
 def turret_base():
     pad(); lathe([(.36, .05), (.37, .1), (.27, .2), (.22, .21)], (0, 0, 0), BRONZE(), sharp=40); ring(8, .33, lambda x, y, a: box((.06, .05, .1), (x, y, .06), STEEL(), (0, 0, a))); cyl(.2, .08, (0, 0, .2), DARK())
 def turret_head(aim=0):
@@ -195,4 +231,4 @@ def scaffold():
     for k in range(4): tube([(*q[k], .06), (*q[(k + 1) % 4], .76)], .008, STEEL())
     box((.74, .3, .02), (0, .2, .28), CREAM()); box((.3, .74, .02), (.2, 0, .52), CREAM()); box((.4, .4, .12), (0, 0, .05), STEEL()); tube([(-.1, -.1, .1), (-.1, -.1, 1.0), (.35, .1, 1.0), (.35, .1, .86)], .016, COPPER()); ball(.02, (-.1, -.1, 1.02), lamp('#ff5a3c', 14), n=10)
 
-ALL = {f.__name__: f for f in (command, habitat, life, water, solar, reactor, mine, refinery, vault, turret, turret_base, popgun, popgun_base, catcher, catcher_base, shield, silo, engine, scaffold)}
+ALL = {f.__name__: f for f in (command, habitat, life, water, solar, reactor, mine, refinery, vault, canteen, canteen_dark, turret, turret_base, popgun, popgun_base, catcher, catcher_base, shield, silo, engine, scaffold)}
