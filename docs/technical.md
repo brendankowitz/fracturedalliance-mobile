@@ -140,6 +140,8 @@ The open belt is played by people with different habits, on 36 belts each. Round
 | Buys all that Odo has | 7.1 | 10.6 |
 | Never repairs or looks after anyone | 5.3 | 8.2 |
 
+"Flattens up to" on the barrage card is counted with nothing shot down, so a barrage nearly always does that or less. In 2,500 test barrages one did one building more: a scatter hits whatever still stands beside it, and a missile lost before it had left more standing.
+
 ### Without a net
 
 `src/offline/worker.ts` is the service worker. The build writes it to `sw.js` and puts in the list of every file of the release, each with its hash. There is none in `vite dev`, nor in an app wrapped with Capacitor.
