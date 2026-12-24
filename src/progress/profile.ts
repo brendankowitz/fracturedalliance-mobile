@@ -167,7 +167,8 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
     endings: Array.isArray(data['endings']) ? data['endings'].flatMap((e: unknown) => (isRecord(e) && isTruth(e['truth']) && isEnding(e['ending']) ? [{ truth: e['truth'], ending: e['ending'] }] : [])) : [],
     unlocks: those(data['unlocks'], isText),
     hints: amount(data, 'hints', 0, 4),
-    best: numbers(data['best'], isContract, 1),
+    // Also of contracts that only a later version can play, so that going back to this one loses nothing.
+    best: numbers(data['best'], (id) => Object.hasOwn(CONTRACTS, id), 1),
     quickBest: numbers(data['quickBest'], () => true, 0),
     settings: { sound: flag(settings, 'sound', true), leftHanded: flag(settings, 'leftHanded', false), reducedMotion: flag(settings, 'reducedMotion', false) },
   };
@@ -185,10 +186,15 @@ export interface ProfileStore {
   readOld?(): string | null;
 }
 
-/** Whether a save was written by a later game than this one. It is not ours to change. */
-function isNewer(text: string | null): boolean {
+/** Whether a save was written by a later game than this one: in a later version, or on a contract that cannot be played here yet. It is not ours to change. */
+export function isNewer(text: string | null): boolean {
   if (text === null) return false;
-  try { const data: unknown = JSON.parse(text); return isRecord(data) && Number(data['version']) > 2; } catch { return false; }
+  try {
+    const data: unknown = JSON.parse(text);
+    if (!isRecord(data)) return false;
+    const { version, contract } = data;
+    return Number(version) > 2 || (version === 2 && typeof contract === 'string' && Object.hasOwn(CONTRACTS, contract) && !isContract(contract));
+  } catch { return false; }
 }
 export interface Opened {
   readonly profile: Profile;

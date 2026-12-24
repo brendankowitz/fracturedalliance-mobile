@@ -3,8 +3,9 @@
 # SPP=8 bakes the whole set quickly and roughly, to see that it still builds. JOBS is how many bakes run at once.
 # Then pack.py <out dir> <art dir>. Fails if any bake failed.
 cd "$(dirname "$0")" || exit 1
-export PY=$1 OUT=$2 SPP
-[ -x "$PY" ] && [ -n "$OUT" ] || { echo "usage: bake-all.sh <python with bpy> <out dir>" >&2; exit 2; }
+PY=$(command -v "$1") OUT=$2
+export PY OUT SPP
+[ -n "$PY" ] && [ -n "$OUT" ] || { echo "usage: bake-all.sh <python with bpy> <out dir>" >&2; exit 2; }
 
 # Each line: samples, script, names.
 xargs -P "${JOBS:-2}" -L 1 sh -c 'export SPP=${SPP:-$1}; script=$2; shift 2; "$PY" "$script" "$OUT" "$@" || { echo "FAILED $script $*" >&2; exit 1; }' _ <<'BAKES'
