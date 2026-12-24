@@ -19,7 +19,7 @@ export function sizeOf(name: string): Placed {
   return sizes[name] ?? BUILDING;
 }
 /** The buildings that did not come with the game. Their pictures are fetched when the first of them is seen. */
-const LATE: readonly string[] = ['silo', 'engine', 'popgun', 'popgun_base', 'catcher', 'catcher_base'];
+const LATE: readonly string[] = ['silo', 'engine', 'popgun', 'popgun_base', 'catcher', 'catcher_base', 'canteen', 'canteen_dark'];
 export const isLate = (name: string): boolean => LATE.includes(name);
 /** Gives a sprite its size, and puts its origin where the picture has it. */
 export function place(sprite: Sprite, name: string): Sprite {

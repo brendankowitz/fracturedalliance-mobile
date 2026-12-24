@@ -11,6 +11,7 @@ import { hauler } from '@game/trade';
 import type { GameEvent } from '@game/systems';
 import { isLate, place, seamArt, sizeOf, type Art } from './art';
 import { Bells, firesOf } from './Bells';
+import { isCanteen, Kitchen } from './canteen';
 import { Effects } from './Effects';
 import { gunOf, headOf, muzzlesOf, pointHead, type Gun } from './guns';
 import { Lights } from './Lights';
@@ -45,7 +46,7 @@ const BURNS = 6, SCORCHED = 12;
 const BATTLE = 322, ZOOM = 1.6;
 
 interface Ash { readonly x: number; readonly y: number; readonly size: number; readonly mark: Sprite; age: number; smoke: number; burst: number }
-interface Stood { readonly view: Container; readonly body: Sprite; readonly gun: Gun | undefined; readonly head: Sprite | null; readonly scaffold: Sprite; readonly mask: Graphics; readonly mark: Graphics; readonly deep: Sprite; recoil: number; smoke: number; readonly search: Search }
+interface Stood { readonly view: Container; readonly body: Sprite; readonly gun: Gun | undefined; readonly head: Sprite | null; readonly scaffold: Sprite; readonly mask: Graphics; readonly mark: Graphics; readonly deep: Sprite; readonly kitchen: Kitchen | null; recoil: number; smoke: number; readonly search: Search }
 
 /** One rock from above, and the sky over it. */
 export class Board implements Scene<Look> {
@@ -402,13 +403,15 @@ export class Board implements Scene<Look> {
     deep.visible = false;
     view.addChild(scaffold, body, deep);
     if (head !== null) view.addChild(head);
+    const kitchen = isCanteen(b.kind) ? new Kitchen(this.#face(new Sprite(), 'canteen_dark'), this.#art.still('smoke')) : null;
+    if (kitchen !== null) view.addChild(kitchen.view);
     view.addChild(mask, mark);
     this.#things.addChild(view);
     // Power is off, but nothing is broken.
     mark.circle(0, 0, 9).fill({ color: 0x10131c, alpha: 0.92 }).stroke({ color: 0xffb347, width: 1.6 })
       .poly([1.5, -6, -4, 1, -0.5, 1, -1.5, 6, 4, -1, 0.5, -1]).fill(0xffb347);
     mark.position.set(0, -52);
-    return { view, body, gun, head, scaffold, mask, mark, deep, recoil: 0, smoke: Math.random(), search: newSearch() };
+    return { view, body, gun, head, scaffold, mask, mark, deep, kitchen, recoil: 0, smoke: Math.random(), search: newSearch() };
   }
 
   #stand(state: GameState, colony: Colony, dt: number): void {
@@ -457,6 +460,7 @@ export class Board implements Scene<Look> {
         pointHead(stood.head, this.#art, stood.gun, b.aim + stood.search.off, stood.recoil);
         stood.head.tint = stood.body.tint;
       }
+      if (stood.kitchen !== null) { stood.kitchen.view.visible = ready; stood.kitchen.pose(this.#time, b.on && !b.hurt, motion.calm); }
       // An engine that burns glows from inside, and steams. One that waits only has its lamp.
       if (b.kind === 'engine' && b.on && !b.hurt && state.burn.flight !== null) {
         const p = this.#top(b.cell);
