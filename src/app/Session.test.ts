@@ -53,7 +53,7 @@ it('sells no ship that nobody can fly yet, and still leaves something to choose'
     const state = newGame('3a', 3), able = choices.filter(({ effects }) => !effects.some((effect) => 'ship' in effect));
     state.credits = 5000;
     state.finds.open = { id, rock: 3 };
-    expect(new Session(state, HEARD, true).call?.replies.map(({ text }) => text), id).toEqual(able.map(({ text }) => text));
+    expect(new Session(state, HEARD, true).call?.replies.filter(({ text }) => text !== 'Not today').map(({ text }) => text), id).toEqual(able.map(({ text }) => text));
     expect(able.length, id).toBeGreaterThan(0);
   }
 });

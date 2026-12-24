@@ -13,6 +13,7 @@ import { seamArt, type Art, type Turning } from './art';
 import { RAIDERS, Turned } from './Board';
 import { Effects } from './Effects';
 import { boxFor, boxOver, layWords, lurkAt, gapTo, offMap, onMap, scaleOf, sizeOf, SOLID, wordRoom, type Area, type Box, type Wish } from './mapLayout';
+import { motion } from './motion';
 import type { Scene } from './scene';
 
 /** What the player holds over it: a rock that was tapped, and a line that is being pulled from one of ours. */
@@ -89,7 +90,6 @@ interface Flown { readonly turned: Turned; readonly tail: Point[]; since: number
 export class BeltMap implements Scene<MapLook> {
   readonly #app: Application;
   readonly #art: Art;
-  readonly #still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   readonly #view = new Container();
   readonly #sky = new Sprite();
   readonly #concord = new Sprite();
@@ -185,7 +185,7 @@ export class BeltMap implements Scene<MapLook> {
   #burst(at: Point, color: number, wide: number, bits: readonly number[]): void {
     this.#rings.push({ at, color, wide, age: 0 });
     // Pieces are for whoever likes things that move.
-    if (!this.#still) bits.forEach((piece, n) => { this.#bits.push({ at, turn: (n / bits.length) * TAU + Math.random() * 0.5, far: wide * (0.6 + Math.random() * 0.8), color: piece, size: 3 + Math.random() * 3, age: 0 }); });
+    if (!motion.calm) bits.forEach((piece, n) => { this.#bits.push({ at, turn: (n / bits.length) * TAU + Math.random() * 0.5, far: wide * (0.6 + Math.random() * 0.8), color: piece, size: 3 + Math.random() * 3, age: 0 }); });
   }
   events(state: GameState, _rock: number, events: readonly GameEvent[]): void {
     const spot = (id: number): Point | null => { const rock = state.belt.map.find((other) => other.id === id); return rock === undefined ? null : this.#at(rock); };
@@ -230,7 +230,7 @@ export class BeltMap implements Scene<MapLook> {
     }
   }
   #drawBursts(dt: number): void {
-    for (const ring of this.#rings) { ring.age += dt; const p = Math.min(1, ring.age / 0.9); this.#marks.circle(ring.at.x, ring.at.y, ring.wide * (this.#still ? 0.7 : 1 - (1 - p) ** 3)).stroke({ color: ring.color, width: 4 * (1 - p) + 0.5, alpha: 1 - p }); }
+    for (const ring of this.#rings) { ring.age += dt; const p = Math.min(1, ring.age / 0.9); this.#marks.circle(ring.at.x, ring.at.y, ring.wide * (motion.calm ? 0.7 : 1 - (1 - p) ** 3)).stroke({ color: ring.color, width: 4 * (1 - p) + 0.5, alpha: 1 - p }); }
     this.#rings = this.#rings.filter(({ age }) => age < 0.9);
     for (const bit of this.#bits) {
       bit.age += dt;
@@ -263,10 +263,10 @@ export class BeltMap implements Scene<MapLook> {
   #move(state: GameState, { rock, from, pull }: MapLook, dt: number): void {
     // Under a finger that is pulling the map keeps still, or what it aims at would slide away. Near the top edge it comes down, to show the rest.
     this.#reaching = pull !== null && (this.#reaching || pull.finger.y < this.#edges.top + 34);
-    const goal = pull !== null && !this.#reaching ? this.#box : boxOver(this.#full, rock === null ? [] : state.belt.map.filter(({ id }) => id === rock || id === from)), ease = this.#still ? 1 : 1 - Math.exp(-dt * 9), { top, height: high } = this.#box;
+    const goal = pull !== null && !this.#reaching ? this.#box : boxOver(this.#full, rock === null ? [] : state.belt.map.filter(({ id }) => id === rock || id === from)), ease = motion.calm ? 1 : 1 - Math.exp(-dt * 9), { top, height: high } = this.#box;
     this.#box = Math.abs(goal.top - top) + Math.abs(goal.height - high) < 0.3 ? goal : { ...goal, top: mix(top, goal.top, ease), height: mix(high, goal.height, ease) };
     if (this.#box !== goal) this.#laneWait = 0;
-    const lifted = this.#box.top - this.#full.top, drift = this.#still ? 0 : this.#time, { width, height } = this.#app.screen;
+    const lifted = this.#box.top - this.#full.top, drift = motion.calm ? 0 : this.#time, { width, height } = this.#app.screen;
     this.#sky.position.set(-width * 0.05 + Math.sin(drift * 0.03) * width * 0.045, -height * 0.05 + lifted * 0.12 + Math.cos(drift * 0.023) * height * 0.03);
     // What is left of Concord, far behind everything and half out of sight.
     this.#concord.width = width * 1.15;
@@ -289,11 +289,11 @@ export class BeltMap implements Scene<MapLook> {
 
   /** Old mines: dark balls with spikes, and a small red light on each that comes and goes slowly. */
   #layMines({ belt: { mines } }: GameState, time: number): void {
-    const pen = this.#mines.clear(), sway = this.#still ? 0 : time;
+    const pen = this.#mines.clear(), sway = motion.calm ? 0 : time;
     for (const mine of mines) {
       const p = this.#at(mine);
       for (const [n, [dx, dy, r]] of FIELD.entries()) {
-        const x = p.x + dx, y = p.y + dy + Math.sin(sway * 0.8 + n * 2 + mine.x) * 1.5, lean = n * 0.4 + mine.y, blink = this.#still ? 0.8 : Math.max(0, Math.sin(time * 1.6 + n * 1.9 + mine.x)) ** 3;
+        const x = p.x + dx, y = p.y + dy + Math.sin(sway * 0.8 + n * 2 + mine.x) * 1.5, lean = n * 0.4 + mine.y, blink = motion.calm ? 0.8 : Math.max(0, Math.sin(time * 1.6 + n * 1.9 + mine.x)) ** 3;
         for (let k = 0; k < 8; k += 1) {
           const turn = (k / 8) * TAU + lean, c = Math.cos(turn), t = Math.sin(turn), wide = r * 0.24;
           pen.poly([x + c * r * 0.8 - t * wide, y + t * r * 0.8 + c * wide, x + c * r * 1.6, y + t * r * 1.6, x + c * r * 0.8 + t * wide, y + t * r * 0.8 - c * wide]);
@@ -330,8 +330,8 @@ export class BeltMap implements Scene<MapLook> {
   }
 
   #drawRock(state: GameState, rock: BeltRock, look: MapLook, dt: number): void {
-    const drawn = this.#drawn.get(rock.id) ?? this.#make(rock), p = this.#at(rock), { owner } = rock, scale = this.#scale, held = look.rock === rock.id || look.from === rock.id || look.pull?.from === rock.id, faint = look.rock !== null && !held, step = this.#still ? 1 : dt * 4;
-    drawn.lit = this.#still ? Number(rock.seen) : Math.max(0, Math.min(1, drawn.lit + (rock.seen ? dt * 1.4 : -dt)));
+    const drawn = this.#drawn.get(rock.id) ?? this.#make(rock), p = this.#at(rock), { owner } = rock, scale = this.#scale, held = look.rock === rock.id || look.from === rock.id || look.pull?.from === rock.id, faint = look.rock !== null && !held, step = motion.calm ? 1 : dt * 4;
+    drawn.lit = motion.calm ? Number(rock.seen) : Math.max(0, Math.min(1, drawn.lit + (rock.seen ? dt * 1.4 : -dt)));
     const { lit, view, body, light, name, query, seams, home } = drawn, shade = (dark: number, full: number): number => Math.round(mix(dark, full, lit));
     view.position.set(p.x, p.y);
     view.scale.set(scale);
@@ -365,14 +365,14 @@ export class BeltMap implements Scene<MapLook> {
       });
     }
 
-    const colony = colonyAt(state, rock.id), pulse = this.#still ? 0.5 : 0.5 + 0.5 * Math.sin(this.#time * 6), r = drawn.size * scale * 0.52;
+    const colony = colonyAt(state, rock.id), pulse = motion.calm ? 0.5 : 0.5 + 0.5 * Math.sin(this.#time * 6), r = drawn.size * scale * 0.52;
     if (owner === 'us' && colony !== undefined && underAttack(colony)) this.#marks.circle(p.x, p.y, r + 4 + pulse * 6).stroke({ color: DANGER, width: 3, alpha: 1 - pulse * 0.5 });
     if (look.rock === rock.id || look.pull?.from === rock.id) this.#marks.circle(p.x, p.y, r + 3).stroke({ color: 0xffffff, width: 2, alpha: 0.9 });
   }
 
   /** Something strange waits there: a gold lamp with a star in it, which nobody can take for a rock that nobody has seen. */
   #findMark(x: number, y: number): void {
-    const r = 9 + (this.#still ? 0 : Math.sin(this.#time * 2.5) * 0.8);
+    const r = 9 + (motion.calm ? 0 : Math.sin(this.#time * 2.5) * 0.8);
     this.#marks.circle(x, y, r + 4).fill({ color: SIDES.us, alpha: 0.25 }).circle(x, y, r).fill(SIDES.us).stroke({ color: 0x05060d, width: 2 }).star(x, y, 4, r * 0.72, r * 0.26).fill(0x3a2008);
   }
 
@@ -385,7 +385,7 @@ export class BeltMap implements Scene<MapLook> {
   }
   /** Every word in this picture gets its place at once: what the finger does first, then warnings, then names. */
   #layWords({ belt: { map, mines } }: GameState, { rock: held }: MapLook, dt: number): void {
-    this.#ease = this.#still ? 1 : 1 - Math.exp(-dt * 12);
+    this.#ease = motion.calm ? 1 : 1 - Math.exp(-dt * 12);
     const rocks = map.map((rock): Area => { const wide = sizeOf(rock.look) * this.#scale * SOLID; return { ...this.#at(rock), width: wide, height: wide }; });
     // Names keep off the mines too: a red light under a word is easily missed.
     for (const mine of mines) rocks.push({ ...this.#at(mine), width: 46, height: 42 });
@@ -395,7 +395,7 @@ export class BeltMap implements Scene<MapLook> {
 
   /** Dots along a curve from one part of it to another. They run forward, when anything may move. */
   #dots(way: Way, from: number, to: number, color: number, alpha: number, size = 1.6): void {
-    const long = Math.hypot(way.b.x - way.a.x, way.b.y - way.a.y), step = 9 / Math.max(20, long), run = this.#still ? 0 : (this.#time * 0.9) % 1;
+    const long = Math.hypot(way.b.x - way.a.x, way.b.y - way.a.y), step = 9 / Math.max(20, long), run = motion.calm ? 0 : (this.#time * 0.9) % 1;
     for (let q = from + run * step; q < to; q += step) { const p = on(way, q); this.#ways.circle(p.x, p.y, size); }
     this.#ways.fill({ color, alpha });
   }
@@ -420,7 +420,7 @@ export class BeltMap implements Scene<MapLook> {
 
   /** An attack on a rock of ours: a thick red line with arrowheads running down it, sights on the rock, and the days left. */
   #threat({ tick }: GameState, { id, due }: Journey, way: Way, gone: number): void {
-    const run = this.#still ? 0.5 : (this.#time * 0.5) % 1, beat = this.#still ? 0.6 : 0.5 + 0.5 * Math.sin(this.#time * 7), { b } = way;
+    const run = motion.calm ? 0.5 : (this.#time * 0.5) % 1, beat = motion.calm ? 0.6 : 0.5 + 0.5 * Math.sin(this.#time * 7), { b } = way;
     this.#curve(way, gone, 1); this.#ways.stroke({ color: DANGER, width: 9, alpha: 0.16 + beat * 0.16 });
     for (let n = 0; n < 3; n += 1) {
       const q = gone + (1 - gone) * ((n + run) / 3), p = on(way, q), f = forward(way, q), long = Math.hypot(f.x, f.y) || 1, x = f.x / long, y = f.y / long;
@@ -469,11 +469,11 @@ export class BeltMap implements Scene<MapLook> {
     const { ambush, routes } = state.belt, route = routes.find(({ id }) => id === ambush?.route), a = state.belt.map.find(({ id }) => id === route?.from), b = state.belt.map.find(({ id }) => id === route?.to);
     if (ambush === null || a === undefined || b === undefined) return;
     const now = state.tick + part, spot = this.#lurk(this.#at(a), this.#at(b)), left = Math.max(1, Math.ceil((ambush.due - state.tick) / DAY)), here = now >= ambush.due, edge = spot.x > this.#app.screen.width / 2 ? this.#app.screen.width + 30 : -30;
-    const way = wayOf({ x: edge, y: spot.y - 90 }, spot), gone = Math.min(1, (now - ambush.seen) / Math.max(1, ambush.due - ambush.seen)), beat = this.#still ? 0.6 : 0.5 + 0.5 * Math.sin(this.#time * 6);
+    const way = wayOf({ x: edge, y: spot.y - 90 }, spot), gone = Math.min(1, (now - ambush.seen) / Math.max(1, ambush.due - ambush.seen)), beat = motion.calm ? 0.6 : 0.5 + 0.5 * Math.sin(this.#time * 6);
     this.#marks.circle(spot.x, spot.y, 25 + beat * 3).stroke({ color: DANGER, width: 2.5, alpha: here ? 1 : 0.6 });
     if (!here) this.#dots(way, gone, 1, DANGER, 0.9, 2.2);
     for (let n = 0; n < 2; n += 1) {
-      const turn = (this.#still ? 0 : now * 0.03) + n * Math.PI, along = Math.max(0, gone - n * 0.07);
+      const turn = (motion.calm ? 0 : now * 0.03) + n * Math.PI, along = Math.max(0, gone - n * 0.07);
       const p = here ? { x: spot.x + Math.cos(turn) * 17, y: spot.y + Math.sin(turn) * 13 } : on(way, along);
       this.#fly(-1 - n, 'raider', p, here ? { x: -Math.sin(turn), y: Math.cos(turn) * 0.76 } : forward(way, along), 1, 1, DANGER, 0, 0.42);
     }

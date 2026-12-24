@@ -63,6 +63,9 @@ export const COMMAND_CELL = cellOf(2, 2);
 export const CRATERS: readonly number[] = [cellOf(0, 0), cellOf(5, 0), cellOf(1, 4)];
 const DEPOSITS: readonly Seam[] = ['greyline', 'greyline', 'ember', 'ember', 'verdite', 'verdite', 'nightglass', 'ice', 'ice'];
 
+/** What a richer rock has more of. */
+const DEARER: readonly Seam[] = ['nightglass', 'verdite', 'verdite'];
+
 /** Free ground that a refinery could use to reach two mines. */
 export function goodCorners(seams: readonly (Seam | null)[], craters = CRATERS): number[] {
   const list: number[] = [];
@@ -74,8 +77,8 @@ export function goodCorners(seams: readonly (Seam | null)[], craters = CRATERS):
 }
 
 /** Deals a rock, with at least three good refinery corners. The usual one has ice and two seams of most ores. */
-export function dealSite(seed: number, { craters = CRATERS, deposits = DEPOSITS, moreIce = 0 }: { readonly craters?: readonly number[]; readonly deposits?: readonly Seam[]; readonly moreIce?: number } = {}): Site {
-  const rng = createRng(seed), buried = [...deposits, ...new Array<Seam>(moreIce).fill('ice')];
+export function dealSite(seed: number, { craters = CRATERS, deposits = DEPOSITS, moreIce = 0, moreOre = 0 }: { readonly craters?: readonly number[]; readonly deposits?: readonly Seam[]; readonly moreIce?: number; readonly moreOre?: number } = {}): Site {
+  const rng = createRng(seed), buried = [...deposits, ...new Array<Seam>(moreIce).fill('ice'), ...DEARER.slice(0, moreOre)];
   for (;;) {
     const free = Array.from({ length: CELLS }, (_, cell) => cell)
       .filter((cell) => !craters.includes(cell) && cell !== COMMAND_CELL);

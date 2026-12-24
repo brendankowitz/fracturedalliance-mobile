@@ -3,6 +3,8 @@ const FILES = import.meta.glob<string>(['../../design/art/*.webp', '../../design
 
 /** The first bakes were named before the ores were. */
 export const ORE_FILE: Readonly<Record<string, string>> = { greyline: 'selenium', ember: 'asteros', verdite: 'crystalite', nightglass: 'quazinc', ice: 'ice' };
+/** The skies that a local condition brings. The others keep the usual one. */
+export const skyOf = (condition: string | null): string => (condition === 'dust' || condition === 'frost' ? `sky-${condition}` : 'sky-home');
 export const seamArt = (seam: string): string => `seam-${ORE_FILE[seam] ?? seam}`;
 
 export function urlOf(name: string): string {

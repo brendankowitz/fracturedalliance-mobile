@@ -1,8 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ground, FLAT } from '../../src/game/board';
-import { DAY, HAULER } from '../../src/game/content';
+import { BUILDINGS, DAY, HAULER } from '../../src/game/content';
+import { newGame } from '../../src/game/newGame';
+import { setupOf } from '../../src/game/quick';
 import { deal, newProfile, type Profile } from '../../src/progress/profile';
 import { step } from '../../src/game/step';
+import { touching } from './touching';
 
 const KEY = 'fractured-alliance.profile.2';
 const HEARD = ['hello', 'hauler', 'grow', 'picture', 'notice', 'guard', 'first', 'second'];
@@ -40,8 +43,13 @@ function later(ticks: number, change: (profile: Profile) => void = () => undefin
 test('the opening: fly, answer the call, build a mine, and find it again after a reload', async ({ page }) => {
   const errors = await open(page);
   await page.getByTestId('start').tap();
+  await page.getByTestId('sign').tap();
   await expect(page.getByTestId('flight')).toBeVisible();
   await page.getByTestId('skip').tap();
+  // First about the captain, then about the work.
+  await expect(page.getByRole('dialog')).not.toContainText('240 crates');
+  await page.getByTestId('answer').tap();
+  await expect(page.getByRole('dialog')).toContainText('240 crates');
   await page.getByTestId('answer').tap();
   await expect(page.getByTestId('note')).toContainText('Mine');
 
@@ -49,12 +57,14 @@ test('the opening: fly, answer the call, build a mine, and find it again after a
   await expect(page.getByTestId('note')).toHaveText('Tap a lit spot.');
   const seam = deal(newProfile(1)).rocks[0].site.seams.findIndex((s) => s !== null && s !== 'ice');
   await tapCell(page, seam);
+  // How much there is at first depends on the captain, who is dealt at random.
+  const credits = page.getByTestId('credits'), before = Number((await credits.textContent())?.replace(',', '')), left = (before - BUILDINGS.mine.cost).toLocaleString('en');
   await page.getByTestId('build').tap();
-  await expect(page.getByTestId('credits')).toHaveText('740');
+  await expect(credits).toHaveText(left);
 
   await page.reload();
   await page.getByRole('button', { name: 'Carry on' }).tap();
-  await expect(page.getByTestId('credits')).toHaveText('740');
+  await expect(credits).toHaveText(left);
   await expect(page.getByTestId('note')).toContainText('Paused');
   expect(errors).toEqual([]);
 });
@@ -71,23 +81,20 @@ test('trade: holding Load ships crate after crate', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('sliding the finger off Load stops the loading', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'Only Chromium can be given a finger that moves');
+test('sliding the finger off Load stops the loading', async ({ page }) => {
   await open(page, later((HAULER.first - 1) * DAY + 30, (p) => { if (p.run !== null) p.run.rocks[0].stores.ember = 90; }));
   await page.getByTestId('start').tap();
   await page.getByRole('button', { name: 'Trade' }).tap();
   const box = await page.getByRole('button', { name: 'Load Ember' }).boundingBox(), stock = page.getByTestId('stock-ember');
   if (box === null) throw new Error('There is no Load button');
-  const finger = await page.context().newCDPSession(page), y = box.y + box.height / 2;
-  await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y }] });
+  const touch = await touching(page), y = box.y + box.height / 2;
+  await touch('touchStart', [{ id: 1, x: box.x + box.width / 2, y }]);
   await expect(stock).not.toHaveText(/^(90|89)$/);
-  await finger.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: box.x - 90, y }] });
-  await page.waitForTimeout(200);
-  const left = await stock.textContent() ?? '';
+  await touch('touchMove', [{ id: 1, x: box.x - 90, y }]);
+  let left = '';
+  await expect.poll(async () => { const before = left; left = await stock.textContent() ?? ''; return left === before; }, { intervals: [500] }).toBe(true);
   expect(Number(left)).toBeGreaterThan(0);
-  await page.waitForTimeout(500);
-  await expect(stock).toHaveText(left);
-  await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await touch('touchEnd', []);
 });
 
 test('winning brings up the plate, and then the next contract', async ({ page }) => {
@@ -97,8 +104,16 @@ test('winning brings up the plate, and then the next contract', async ({ page })
   await page.getByTestId('load-all').tap();
   await expect(page.getByText('Plate one')).toBeVisible();
   await page.getByTestId('onward').tap();
-  // Anvil is flown to each new place.
-  await expect(page.getByTestId('flight')).toBeVisible();
+  await page.locator('.option').first().tap();
+  await page.getByTestId('keep').tap();
+  // Anvil is flown to each new place, and steered with a finger.
+  await expect(page.getByTestId('flight')).toContainText('Company');
+  const hint = page.getByText('Drag to steer'), touch = await touching(page), size = page.viewportSize() ?? { width: 390, height: 664 };
+  await expect(hint).toBeVisible();
+  await touch('touchStart', [{ id: 1, x: size.width / 2, y: size.height / 2 }]);
+  await touch('touchMove', [{ id: 1, x: size.width * 0.7, y: size.height / 2 }]);
+  await expect(hint).toHaveCount(0);
+  await touch('touchEnd', []);
   await page.getByTestId('skip').tap();
   await expect(page.getByRole('dialog', { name: /Vex/ })).toBeVisible();
 });
@@ -113,8 +128,11 @@ test('giving up costs a licence, and the last one ends the charter', async ({ pa
   await page.getByRole('button', { name: 'Lose a licence' }).tap();
   await expect(page.getByText('Your charter is over')).toBeVisible();
   await page.getByTestId('again').tap();
+  // The captains are dealt afresh, and two of them start with more or less than the others.
+  const who = await page.getByTestId('sign').innerText(), credits = who.includes('debtor') ? '1,600' : who.includes('cartographer') ? '800' : '1,000';
+  await page.getByTestId('sign').tap();
   await page.getByTestId('skip').tap();
-  await expect(page.getByTestId('credits')).toHaveText('1,000');
+  await expect(page.getByTestId('credits')).toHaveText(credits);
 });
 
 test('nothing is cut off or too small to tap', async ({ page }) => {
@@ -194,4 +212,79 @@ test('the whole trade sheet fits a small phone, even with a question open', asyn
   await expect(page.getByTestId('credits')).toHaveText('80');
   const nav = await page.locator('.nav').boundingBox();
   expect((nav?.y ?? 0) + (nav?.height ?? 999)).toBeLessThanOrEqual(640);
+});
+
+/** What is too small to tap, or lies off the screen. The row of buildings is meant to be slid. */
+async function faults(page: Page): Promise<string[]> {
+  return page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.fa button:not(.tray *), .fa input')].flatMap((it) => {
+    const box = it.getBoundingClientRect(), name = `${it.textContent} ${Math.round(box.width)} x ${Math.round(box.height)}`;
+    if (box.height < 44 || box.width < 44) return [`${name} is too small`];
+    return box.top < 0 || box.left < 0 || box.right > innerWidth || box.bottom > innerHeight ? [`${name} is off the screen`] : [];
+  }));
+}
+/** The open belt is open, and a blueprint has been chosen. */
+const veteran = (): Profile => ({ ...newProfile(3), flown: true, heard: HEARD, contract: '2', path: ['1'], plates: [1, 2], unlocks: ['find:garden'] });
+
+test('everything around a contract fits a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const errors = await open(page, veteran());
+  expect(await faults(page)).toEqual([]);
+  for (const [door, back] of [['Charter', 'Back'], ['Archive', 'Back'], ['Open belt', 'Back'], ['Settings', 'Done']] as const) {
+    await page.getByRole('button', { name: door }).tap();
+    await expect(page.getByRole('button', { name: back, exact: true })).toBeVisible();
+    expect(await faults(page), door).toEqual([]);
+    if (door === 'Archive') for (const shelf of ['Endings', 'Finds']) { await page.getByRole('button', { name: shelf }).tap(); expect(await faults(page), shelf).toEqual([]); }
+    await page.getByRole('button', { name: back, exact: true }).tap();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('a belt code gives a friend the same belt, and its end makes a picture', async ({ page }) => {
+  const errors = await open(page, veteran());
+  await page.getByRole('button', { name: 'Open belt' }).tap();
+  await page.getByRole('button', { name: 'Type a code' }).tap();
+  await page.locator('input').fill('kettle moss 42');
+  await page.getByRole('button', { name: 'Use it' }).tap();
+  await expect(page.getByRole('heading', { name: 'Kettle Moss 42' })).toBeVisible();
+  await page.getByTestId('belt-start').tap();
+  await expect(page.getByTestId('ask')).toContainText('Wants 8');
+  await page.getByRole('button', { name: 'Menu' }).tap();
+  await page.getByRole('button', { name: 'End this belt' }).tap();
+  await page.waitForTimeout(350);
+  await page.getByRole('button', { name: /End it here/ }).tap();
+  await expect(page.locator('.postcard')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('share')).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test('a find that only takes money can be left alone by somebody who has none, and the round goes on', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const quickRun = newGame('2', 77, setupOf(77), 'quick');
+  quickRun.credits = 0;
+  quickRun.finds.open = { id: 'claim-landlord', rock: 0 };
+  const errors = await open(page, { ...veteran(), quickRun });
+  await page.getByRole('button', { name: 'Open belt' }).tap();
+  await page.getByTestId('belt-on').tap();
+  await expect(page.getByTestId('answer').first()).toBeDisabled();
+  expect(await faults(page)).toEqual([]);
+  await page.getByRole('button', { name: /Not today/ }).tap();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Go' }).tap();
+  await expect(page.getByTestId('play')).not.toHaveAttribute('data-tick', '0');
+  await page.getByRole('button', { name: 'Menu' }).tap();
+  expect(await faults(page), 'This belt').toEqual([]);
+  const tabs = page.locator('.tabs'), before = await tabs.boundingBox();
+  await page.getByRole('button', { name: 'Settings' }).tap();
+  expect(await faults(page), 'Settings').toEqual([]);
+  expect(await tabs.boundingBox()).toEqual(before);
+  expect(errors).toEqual([]);
+});
+
+test('left-handed buttons swap sides, and stay so', async ({ page }) => {
+  await open(page, veteran());
+  await page.getByRole('button', { name: 'Settings' }).tap();
+  await page.getByRole('switch', { name: /Left-handed/ }).tap();
+  await page.reload();
+  const first = await page.getByRole('button', { name: 'Open belt' }).boundingBox(), last = await page.getByRole('button', { name: 'Settings' }).boundingBox();
+  expect(first?.x ?? 0).toBeGreaterThan(last?.x ?? 0);
 });

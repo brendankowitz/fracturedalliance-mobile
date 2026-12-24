@@ -1,5 +1,4 @@
 /** One contract being played: the clock, what the player is holding, and what has just happened. */
-import { allSeen } from '@game/belt';
 import { affords } from '@game/colony';
 import { TICKS_PER_SECOND } from '@game/content';
 import { colonyAt, type Colony, type GameState } from '@game/state';
@@ -7,7 +6,7 @@ import { apply, step } from '@game/step';
 import type { Command, GameEvent } from '@game/systems';
 import type { Looks } from '@render/Stage';
 import type { TruthId } from '../story/types';
-import { nextCall, type Call, type Reply } from './story';
+import { isUseless, nextCall, type Call, type Reply } from './story';
 import { TELLS } from './tells';
 import type { ViewId } from './views/view';
 
@@ -56,7 +55,9 @@ export class Session {
 
   /** How far it is to the next tick, for drawing things between where they were and will be. */
   get part(): number { return this.stopped ? 0 : this.#owed; }
-  get stopped(): boolean { return this.speed === 0 || this.call !== null || this.menu || this.state.result !== null; }
+  /** Two gifts wait to be chosen between. */
+  get choosing(): boolean { return this.state.quick.gifts.length > 0; }
+  get stopped(): boolean { return this.speed === 0 || this.call !== null || this.menu || this.choosing || this.state.result !== null; }
 
   send(command: Command): boolean {
     const events = apply(this.state, command);
@@ -88,7 +89,7 @@ export class Session {
   }
   /** Whether it can be paid for, and brings what it says: rocks cannot light up when none are dark. */
   canGive(reply: Reply): boolean {
-    if (reply.then.some((command) => command.type === 'effect' && 'scan' in command.effect) && allSeen(this.state)) return false;
+    if (isUseless(this.state, reply)) return false;
     return (reply.cost ?? []).every((effect) => affords(this.state, colonyAt(this.state, this.call?.rock ?? 0) ?? this.state.rocks[0], effect));
   }
   answer(reply = this.call?.replies[0]): void {

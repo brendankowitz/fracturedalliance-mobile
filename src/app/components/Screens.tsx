@@ -1,58 +1,108 @@
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
+import { codeOf } from '@game/code';
 import { CONTRACTS, nextContracts } from '@game/contracts';
-import { goalLine } from '@game/goal';
-import { contractOf, deadlineOf } from '@game/state';
-import { LICENCES } from '@progress/profile';
-import type { Game } from '../Game';
+import { goalLine, goalOf } from '@game/goal';
+import { contractOf, dayOf, deadlineOf } from '@game/state';
+import { blueprintsFor, canSkipAhead, choicesOf, LICENCES, type Profile } from '@progress/profile';
+import { CAPTAINS } from '../../story/captains';
+import { CONTRACT_STORY } from '../../story/contracts';
+import type { Talk } from '../../story/types';
+import type { Game, Outcome } from '../Game';
+import { BLUEPRINTS, CONDITIONS, QUIET } from '../names';
 import type { Session } from '../Session';
-import { plateOf } from '../story';
+import { plateOf, SPEAKERS } from '../story';
+import { Flaw, Tabs } from './Deck';
 import { Icon } from './icons';
+import { Switches } from './Settings';
 import { useSure } from './useSure';
+
+/** The plate of the contract that opens the open belt. */
+const OPENS_BELT = 2;
 
 function Licences({ left }: { readonly left: number }): ReactElement {
   return <div className="licences" role="img" aria-label={`${left} of ${LICENCES} licences left`}>{Array.from({ length: LICENCES }, (_, n) => <span key={n} className={n < left ? 'amber' : 'gone'}><Icon name="licence" /></span>)}</div>;
 }
 
+/** What somebody had to say about it. */
+function Said({ talk }: { readonly talk: Talk }): ReactElement {
+  return <div className="led said"><p className="blue">{SPEAKERS[talk.who].name}</p>{talk.lines.map((line) => <p key={line}>{line}</p>)}</div>;
+}
+
 export function MenuSheet({ game, session }: { readonly game: Game; readonly session: Session }): ReactElement {
-  const { asked: sure, ask } = useSure<'give up'>(), { state } = session, contract = contractOf(state);
+  const { asked: sure, ask } = useSure<'give up'>(), { state } = session, contract = contractOf(state), quick = state.mode === 'quick', sky = state.condition === null ? QUIET : CONDITIONS[state.condition];
+  const { quickBest } = game.profile, best = quickBest[state.quick.shape], [side, setSide] = useState<'here' | 'settings'>('here');
+  const { captain } = state, held = quick ? state.quick.blueprints : game.profile.blueprints;
   return (
     <div className="over" role="dialog" aria-modal="true" aria-label="Menu">
       <div className="metal sheet">
-        <div className="led center"><h2>{contract.name}</h2><p>{goalLine(contract.goal)} by day {deadlineOf(state)}.</p><Licences left={game.profile.licences} /></div>
+        <div className="led center"><h2>{contract.name}</h2>{quick ? <p>{codeOf(state.seed)}. {best === undefined ? 'Your first in this shape of belt.' : `Your best: ${best}.`}</p> : <p>{goalLine(contract.goal)} by day {deadlineOf(state)}.</p>}
+          {!quick && <Licences left={game.profile.licences} />}</div>
         <button type="button" className="go whole" autoFocus onClick={() => { session.setMenu(false); }}>Back to the rock</button>
-        <button type="button" className="go dim whole" onClick={() => { game.setSound(!game.profile.settings.sound); }}>Sound: {game.profile.settings.sound ? 'on' : 'off'}</button>
+        <Tabs names={{ here: quick ? 'This belt' : 'This charter', settings: 'Settings' }} open={side} choose={setSide} />
+        {side === 'settings' ? <div className="side"><Switches game={game} /></div> : (
+          <div className="led side about">
+            {captain !== null && <><h3>{CAPTAINS[captain].name}</h3><p><span className="green">{CAPTAINS[captain].gift}</span> <Flaw captain={captain} quick={quick} contract={state.contract} /></p></>}
+            <h3>{sky.name}</h3><p>{sky.line}</p>
+            <h3>{held.length === 0 ? 'No blueprints yet' : held.length === 1 ? 'One blueprint' : `${held.length} blueprints`}</h3>
+            {held.map((id) => <p key={id}><b>{BLUEPRINTS[id].name}.</b> {BLUEPRINTS[id].gain} {BLUEPRINTS[id].price !== undefined && <span className="red">{BLUEPRINTS[id].price}</span>}</p>)}
+          </div>
+        )}
         <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Save and leave</button>
-        <button type="button" className={`go whole ${sure !== null ? 'hot' : 'dim'}`} onClick={() => { ask('give up', () => { game.giveUp(); }); }}>{sure !== null ? 'Lose a licence and give up?' : 'Give up this contract'}</button>
+        <button type="button" className={`go whole ${sure !== null ? 'hot' : 'dim'}`} onClick={() => { ask('give up', () => { game.giveUp(); }); }}>{quick ? (sure !== null ? 'End it here? Your score counts' : 'End this belt') : sure !== null ? 'Lose a licence and give up?' : 'Give up this contract'}</button>
       </div>
     </div>
   );
 }
 
+/** One line on what the big button leads to. */
+function waiting(profile: Profile): { readonly line: string; readonly button: string } {
+  const { contract, run, licences } = profile;
+  if (licences <= 0) return { line: 'Your charter is over. There is always another.', button: 'See how it ended' };
+  if (run !== null) return { line: `${goalOf(run).text}, day ${dayOf(run)}.`, button: 'Carry on' };
+  if (blueprintsFor(profile).length > 0) return { line: 'A blueprint is waiting to be chosen.', button: 'Choose it' };
+  if (choicesOf(profile).length > 0) return { line: 'Two contracts are waiting. You can take one.', button: 'Choose' };
+  return { line: `${goalLine(CONTRACTS[contract].goal)} by day ${CONTRACTS[contract].deadline}.`, button: 'Start' };
+}
+
 export function Title({ game }: { readonly game: Game }): ReactElement {
-  const { profile } = game, contract = CONTRACTS[profile.contract];
+  const { profile } = game, { line, button } = waiting(profile), fork = choicesOf(profile).length > 0, open = profile.plates.includes(OPENS_BELT);
   return (
     <div className="title">
       <h1><span>Fractured</span>Alliance</h1>
       <div className="spacer" />
       <div className="metal sheet foot">
-        <div className="led center"><p className="amber">Contract {Number.parseInt(profile.contract)}: {contract.name}</p><p>{goalLine(contract.goal)} by day {contract.deadline}.</p><Licences left={profile.licences} /></div>
-        <button type="button" className="go whole" data-testid="start" onClick={() => { game.play(); }}>{profile.run !== null ? 'Carry on' : 'Start'}</button>
+        <div className="led center"><p className="amber">{fork ? `Contract ${Number.parseInt(profile.contract) + 1}` : `Contract ${Number.parseInt(profile.contract)}: ${CONTRACTS[profile.contract].name}`}</p><p>{line}</p><Licences left={profile.licences} /></div>
+        <button type="button" className="go whole" data-testid="start" onClick={() => { game.play(); }}>{button}</button>
         {!game.kept && <p className="aside">Your save is from a newer version of the game. It is safe, but nothing you do here will be kept. Reload to get the new version.</p>}
-        <button type="button" className="go dim whole" onClick={() => { game.setSound(!profile.settings.sound); }}>Sound: {profile.settings.sound ? 'on' : 'off'}</button>
+        <nav className="nav">
+          <button type="button" className="key" disabled={!open} onClick={() => { game.offerBelt(); }}><Icon name={open ? 'scan' : 'locked'} />Open belt</button>
+          <button type="button" className="key" onClick={() => { game.offerCharter(); }}><Icon name="licence" />Charter</button>
+          <button type="button" className="key" onClick={() => { game.archive(); }}><Icon name="archive" />Archive</button>
+          <button type="button" className="key" onClick={() => { game.settings(); }}><Icon name="settings" />Settings</button>
+        </nav>
+        {!open && <p className="hint">Win contract 2 to open the belt.</p>}
       </div>
     </div>
   );
 }
 
-export function FlightOver({ game }: { readonly game: Game }): ReactElement {
+export function FlightOver({ game }: { readonly game: Game }): ReactElement | null {
+  const { voyage } = game;
+  if (voyage === null) return null;
+  const { contract, place, said, beacons, steered } = voyage, lit = beacons.filter(Boolean).length;
   const across = (event: { clientX: number; currentTarget: HTMLElement }): void => {
     const box = event.currentTarget.getBoundingClientRect();
     game.steer(((event.clientX - box.left) / box.width) * 2 - 1);
   };
   return (
     <div className="flight" data-testid="flight" onPointerDown={across} onPointerMove={(e) => { if (e.buttons > 0 || e.pointerType === 'touch') across(e); }}>
-      <div className="led center"><p className="amber" role="status">{game.flightNote}</p><p>Beacons lit: {game.lit} of 3</p></div>
+      <div className="led bound">
+        <div><p className="amber">Contract {contract}</p><h2>{place}</h2></div>
+        <div className="beacons" role="img" aria-label={`Beacons lit: ${lit} of 3`}>{[0, 1, 2].map((n) => <i key={n} className={beacons[n] === undefined ? '' : beacons[n] ? 'lit' : 'missed'} />)}</div>
+        <p role="status">{said}</p>
+      </div>
       <div className="spacer" />
+      {!steered && <p className="aside">Drag to steer through the beacons</p>}
       <button type="button" className="go dim" data-testid="skip" onClick={() => { game.landed(); }}>Skip</button>
     </div>
   );
@@ -71,24 +121,33 @@ export function PlateScreen({ game }: { readonly game: Game }): ReactElement | n
           {plate.lines.map((line) => <p key={line}>{line}</p>)}
         </article>
         <p className="aside">{plate.after}</p>
+        <Said talk={CONTRACT_STORY[outcome.contract].won} />
         <button type="button" className="go whole" data-testid="onward" autoFocus onClick={() => { game.afterPlate(); }}>{nextContracts(outcome.contract).length > 0 ? 'Next contract' : 'Keep the plate'}</button>
       </div>
     </div>
   );
 }
 
+/** How far it got, as a reason to have another go. */
+function howClose({ goal, reason, contract, day }: Outcome): string {
+  const left = goal.of - goal.done;
+  if (reason === 'command') return `Day ${day}, and ${goal.text.charAt(0).toLowerCase()}${goal.text.slice(1)}.`;
+  return CONTRACTS[contract].goal.kind === 'ship' && left <= goal.of / 4 ? `Only ${left} ${left === 1 ? 'crate' : 'crates'} short. So close.` : `${goal.text}.`;
+}
+
 export function LostScreen({ game }: { readonly game: Game }): ReactElement {
-  const { outcome, profile } = game, over = profile.licences <= 0;
+  const { outcome, profile } = game, over = profile.licences <= 0, talk = outcome === null ? null : CONTRACT_STORY[outcome.contract].lost[outcome.reason === 'late' ? 'deadline' : 'command'];
+  const known = profile.plates.length;
   return (
     <div className="over solid">
       <div className="metal sheet">
-        <div className="led center">
-          <h2 className="red">{over ? 'Your charter is over' : 'Contract lost'}</h2>
-          {outcome !== null && <p>{outcome.reason === 'command' ? 'The command centre is gone.' : CONTRACTS[outcome.contract].goal.kind === 'ship' ? `${outcome.goal.done} of ${outcome.goal.of} crates shipped.` : `${outcome.goal.text}.`}</p>}
-          <Licences left={profile.licences} />
-          <p>{over ? 'No licences left. You keep every plate you have found.' : 'The next rock has its ore in different places.'}</p>
-        </div>
-        <button type="button" className="go whole" data-testid="again" autoFocus onClick={() => { if (over) game.startAgain(); else game.play(); }}>{over ? 'Start a new charter' : 'Try again'}</button>
+        <div className="led center"><h2 className="red">{over ? 'Your charter is over' : 'Contract lost'}</h2>{outcome !== null && <p>{howClose(outcome)}</p>}<Licences left={profile.licences} /></div>
+        {talk !== null && <Said talk={talk} />}
+        <p className="aside">
+          {!over ? 'The next rock has its ore in different places. Your blueprints come with you.'
+            : `You keep ${known === 0 ? 'all you have learned' : known === 1 ? 'your plate' : `your ${known} plates`}. The next charter has other captains, other rocks and another truth.${canSkipAhead(profile) ? ' It may even start at contract 4, with two blueprints.' : ''}`}
+        </p>
+        <button type="button" className="go whole" data-testid="again" autoFocus onClick={() => { if (over) game.offerCharter(); else game.play(); }}>{over ? 'Choose a new captain' : 'Try again'}</button>
         <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Title</button>
       </div>
     </div>
@@ -101,9 +160,10 @@ export function EndScreen({ game }: { readonly game: Game }): ReactElement {
   return (
     <div className="over solid">
       <div className="metal sheet">
-        <div className="led center"><h2>That is as far as the charts go</h2><p>{COUNT[left]} more {left === 1 ? 'contract' : 'contracts'}, the open belt and the other companies are still to come. Your plates are safe.</p></div>
+        <div className="led center"><h2>That is as far as the charts go</h2><p>{COUNT[left]} more {left === 1 ? 'contract is' : 'contracts are'} still to come. Until then the open belt is open, and a new charter has another captain, another sky and other blueprints.</p></div>
         <button type="button" className="go whole" autoFocus onClick={() => { game.play(); }}>Play {CONTRACTS[contract].name} on a new rock</button>
-        <button type="button" className="go dim whole" onClick={() => { game.startAgain(); }}>Start a new charter</button>
+        <button type="button" className="go dim whole" onClick={() => { game.offerBelt(); }}>Play the open belt</button>
+        <button type="button" className="go dim whole" onClick={() => { game.offerCharter(); }}>Start a new charter</button>
         <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Title</button>
       </div>
     </div>
