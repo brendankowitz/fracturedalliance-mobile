@@ -62,6 +62,8 @@ export interface ContractDef {
 }
 
 const COLONY: readonly Kind[] = ['mine', 'solar', 'habitat', 'life', 'water', 'refinery', 'vault'];
+const GUARDED: readonly Kind[] = [...COLONY, 'turret', 'shield'];
+/** The canteen waits for the third contract. In the second, whoever builds one early has no turret in time. */
 const ARMED: readonly Kind[] = [...COLONY, 'canteen', 'turret', 'shield'];
 
 export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
@@ -72,7 +74,7 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
 
   '2': {
     name: 'Company', goal: { kind: 'ship', crates: 240 }, deadline: 120, plate: 2, next: ['3a', '3b'], ready: true,
-    views: ['rock', 'trade'], buildings: ARMED,
+    views: ['rock', 'trade'], buildings: GUARDED,
     raids: [{ day: 22, ships: 2, volleys: 2 }, { day: 45, ships: 4, volleys: 3 }, { day: 68, ships: 5, volleys: 4 }],
   },
 

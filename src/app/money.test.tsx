@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { CELLS, COMMAND_CELL, touches } from '@game/board';
 import { daily } from '@game/colony';
 import { DAY, ORE, TAB } from '@game/content';
-import { CONTRACTS } from '@game/contracts';
+import { CONTRACTS, OPEN_BELT } from '@game/contracts';
 import { newGame } from '@game/newGame';
 import { PLAIN, type Setup } from '@game/rules';
 import { newBuilding, type GameState } from '@game/state';
@@ -160,8 +160,8 @@ describe('the canteen', () => {
     anvil.buildings.push({ ...newBuilding(99, 'mine', canteen?.cell ?? 0, DAY), on: true });
     expect(daily(state, anvil).canteen).toBe(0);
   });
-  it('can be built from the second contract on, and has a line in the sheet', () => {
-    expect([CONTRACTS['1'], CONTRACTS['2'], CONTRACTS['5b']].map(({ buildings }) => buildings.includes('canteen'))).toEqual([false, true, true]);
+  it('can be built from the third contract on, and has a line in the sheet', () => {
+    expect([CONTRACTS['1'], CONTRACTS['2'], CONTRACTS['3a'], CONTRACTS['3b'], CONTRACTS['5b'], OPEN_BELT].map(({ buildings }) => buildings.includes('canteen'))).toEqual([false, false, true, true, true, true]);
     const session = new Session(served(12), ['hello', 'hauler', 'grow'], false);
     render(<MoneySheet session={session} />);
     screen.getByText('2 quiet habitats, 3 each');
