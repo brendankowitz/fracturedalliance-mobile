@@ -49,7 +49,7 @@ export function garrison(state: GameState, colony: Colony): Ship[] {
   const { owner } = colony, turrets = colony.buildings.filter((b) => b.kind === 'turret' && b.on).length;
   if (owner === 'us' || !hasCommand(colony)) return [];
   // Whoever is at war already has more ships ready.
-  const ready = owner === 'kryll' ? 0 : contractOf(state).sides?.guards[owner] ?? 0;
+  const ready = contractOf(state).sides?.guards ?? 0;
   return Array.from({ length: 1 + ready + Math.floor(turrets / 2) }, (_, n) => newWarship(state, owner, 'raider', { x: (n - 0.5) * 80, y: -470 - n * 40, heading: Math.PI / 2 }));
 }
 const hasCommand = (colony: Colony): boolean => colony.buildings.some((b) => b.kind === 'command');
