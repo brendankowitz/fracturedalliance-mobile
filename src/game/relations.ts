@@ -10,7 +10,7 @@ import { DAY, ORES, TANK, type Ore } from './content';
 import { sendOff } from './journeys';
 import { clearDay, isWar, planRaid, warning, type Coming } from './raid';
 import { createRng } from './rng';
-import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState, type Rival } from './state';
+import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState, type Owner, type Rival } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { newShip, newWarship } from './hulls';
 import { hauler, priceOf, shipOne } from './trade';
@@ -162,6 +162,9 @@ export const isBlamed = ({ relations: { blame }, tick }: GameState, who: Rival):
 
 /** Whether an attack on them would be held against somebody else. */
 export const isFramed = ({ relations: { blame }, tick }: GameState, who: Rival): boolean => blame !== null && blame.who === who && (blame.until === null || tick <= blame.until);
+
+/** Whether they and we leave each other alone on their rock. An attack that somebody else is blamed for is one all the same. */
+export const isSpared = (state: GameState, who: Owner): boolean => who !== 'us' && atPeace(state, who) && !isFramed(state, who);
 
 /** Called by whoever attacks a rival. Breaking a truce costs all of their trust, and some of everybody else's. */
 export function provoke(state: GameState, who: Rival, events: GameEvent[]): void {

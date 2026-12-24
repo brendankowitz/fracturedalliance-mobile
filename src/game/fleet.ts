@@ -6,7 +6,7 @@ import { daysTo, inPieces } from './belt';
 import { CRAFT_HULLS, CRAFTS, cruise, fitted, HULL_NAMES, HULLS, hullOf, newShip, newWarship, PART_NAMES, PARTS, racksOf, type CraftHull, type Hull, type Part } from './hulls';
 import { sendOff } from './journeys';
 import { isWar } from './raid';
-import { atPeace, isFramed, provoke } from './relations';
+import { isSpared, provoke } from './relations';
 import { garrison } from './rival';
 import { colonyAt, contractOf, underAttack, type Colony, type GameState, type Ship } from './state';
 import type { Command, GameEvent, System } from './systems';
@@ -157,13 +157,13 @@ export const isHome = ({ fleet: { contempt } }: GameState, rock: number): boolea
 /** Whether sending the fleet to a rock breaks a truce. Fighting the gunship never does, so while it is at home a truce leaves the fleet alone with it. */
 export function breaksTruce(state: GameState, rock: number): boolean {
   const owner = colonyAt(state, rock)?.owner;
-  return owner !== undefined && owner !== 'us' && atPeace(state, owner) && !isFramed(state, owner) && !isHome(state, rock);
+  return owner !== undefined && isSpared(state, owner) && !isHome(state, rock);
 }
 
 /** Our fleet arrives over a rock that is not ours. Whoever lives there comes up to meet it. */
 function assault(state: GameState, colony: Colony, crafts: readonly Craft[], events: GameEvent[]): void {
-  // Under a truce their ships stay down, and we leave their buildings alone.
-  const truce = colony.owner !== 'us' && atPeace(state, colony.owner) && !isFramed(state, colony.owner);
+  // Under a truce their ships stay down and their turrets quiet, and we leave their buildings alone.
+  const truce = isSpared(state, colony.owner);
   if (colony.owner !== 'us' && !truce) provoke(state, colony.owner, events);
   if (!truce) for (const ship of garrison(state, colony)) colony.ships.push(ship);
   if (isHome(state, colony.rock)) bringContempt(state, colony);
