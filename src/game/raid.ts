@@ -140,14 +140,25 @@ export function nextRaid(state: GameState): number | null {
 /** Ticks between seeing an attack on its way and feeling it. Nothing that attacks us may be `due` sooner, missiles included. */
 export const warning = (state: GameState): number => Math.ceil(state.rules.raidWarningDays * DAY);
 
-/** Plans a raid by anyone on any rock, and returns when it comes. Whatever hides it from us never brings it sooner. */
-export function planRaid(state: GameState, { due = 0, volleys = 2, ...raid }: Omit<Coming, 'due' | 'volleys'> & Partial<Coming>, events: GameEvent[]): number {
-  let day = Math.max(due, state.tick + Math.ceil(Math.max(STANDARD.raidWarningDays, state.rules.raidWarningDays) * DAY));
-  if (isWar(state)) {
-    // Two rivals never fall on one rock on the same day.
-    const others = [...state.raid.coming.map(({ who, rock, due: at }) => ({ who, rock, at })), ...state.belt.journeys.flatMap(({ kind, side, to, due: at }) => (kind === 'raid' ? [{ who: side, rock: to, at }] : []))];
-    for (const { who, rock, at } of others.sort((a, b) => a.at - b.at)) if (rock === raid.rock && who !== raid.who && Math.abs(at - day) < DAY) day = at + DAY;
+/**
+ * The day for whoever wants to come to a rock at this tick, or later: in a war no two of them come within a day of each other. The gunship is one of
+ * them, as nobody (null). With `mapped`, only those that are on the map already count, because they cannot be put off any more.
+ */
+export function clearDay(state: GameState, who: Raider | null, rock: number, day: number, mapped = false): number {
+  if (!isWar(state)) return day;
+  const { raid, belt, fleet: { contempt } } = state;
+  const others: { who: Side | null; rock: number; at: number }[] = belt.journeys.flatMap(({ kind, side, to, due, load }) => (kind === 'raid' ? [{ who: load.contempt === true ? null : side, rock: to, at: due }] : []));
+  if (!mapped) {
+    others.push(...raid.coming.map(({ who: side, rock: to, due }) => ({ who: side, rock: to, at: due })));
+    if (contempt !== null && contempt.hp > 0 && contempt.next !== null) others.push({ who: null, rock: 0, at: contempt.next });
   }
+  for (const other of others.sort((a, b) => a.at - b.at)) if (other.rock === rock && other.who !== who && Math.abs(other.at - day) < DAY) day = other.at + DAY;
+  return day;
+}
+
+/** Plans a raid by anyone on any rock, and returns when it comes. Whatever hides it from us never brings it sooner. One that goes `first` leaves it to the others to make way. */
+export function planRaid(state: GameState, { due = 0, volleys = 2, ...raid }: Omit<Coming, 'due' | 'volleys'> & Partial<Coming>, events: GameEvent[], first = false): number {
+  const day = clearDay(state, raid.who, raid.rock, Math.max(due, state.tick + Math.ceil(Math.max(STANDARD.raidWarningDays, state.rules.raidWarningDays) * DAY)), first);
   state.raid.coming.push({ ...raid, volleys, due: day });
   setOff(state, events);
   return day;
@@ -357,7 +368,7 @@ export const raid: System = {
     }
     if (command.type !== 'effect' || !('raid' in command.effect)) return false;
     const { who } = command.effect.raid, own = state.raid.coming.filter((coming) => coming.who === who);
-    const due = planRaid(state, { rock: command.rock, ...command.effect.raid }, events);
+    const due = planRaid(state, { rock: command.rock, ...command.effect.raid }, events, true);
     makeWay(state, who, due, own);
     events.push(command);
     return true;

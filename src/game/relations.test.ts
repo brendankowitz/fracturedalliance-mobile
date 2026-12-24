@@ -192,6 +192,33 @@ describe('no trust at all', () => {
     expect(state.tick).toBeGreaterThan(find);
     expect(state.relations.raids.kryll.last).toBeGreaterThanOrEqual(last);
   });
+  /** A war on day 20: what is planned, by days ahead, and then the find that brings Odo's hired ships. */
+  function found(coming: readonly (readonly [Rival, number])[], hunt: number): { readonly state: GameState; readonly find: number } {
+    const state = calm(3);
+    state.tick = 20 * DAY;
+    const { tick, fleet: { contempt } } = state, find = tick + Math.ceil(STANDARD.raidWarningDays * DAY);
+    if (contempt === null) throw new Error('5a has a gunship');
+    contempt.next = tick + hunt * DAY;
+    state.raid.coming = coming.map(([who, ahead]) => ({ who, rock: 0, ships: 1, volleys: 1, due: tick + ahead * DAY }));
+    apply(state, { type: 'effect', rock: 0, effect: { raid: { who: 'hollum', ships: 2 } } });
+    return { state, find };
+  }
+  const apart = (dues: readonly number[]): number => Math.min(...dues.slice().sort((a, b) => a - b).map((due, n, all) => due - (all[n - 1] ?? -Infinity)));
+  it('puts nobody off to a day on which somebody else comes', () => {
+    const { state, find } = found([['hollum', 6], ['kryll', STANDARD.raidWarningDays + 8]], 40);
+    expect(raidsBy(state, 'hollum')).toContain(find);
+    expect(raidsBy(state, 'hollum')).toHaveLength(2);
+    expect(apart([...raidsBy(state, 'hollum'), ...raidsBy(state, 'kryll')])).toBeGreaterThanOrEqual(DAY);
+  });
+  it('lets another rival and the gunship make way for a find, too', () => {
+    for (const [vex, hunt] of [[STANDARD.raidWarningDays + 0.1, 40], [20, STANDARD.raidWarningDays], [20, STANDARD.raidWarningDays + 0.9], [STANDARD.raidWarningDays + 8, STANDARD.raidWarningDays + 8.5]] as const) {
+      const { state, find } = found([['hollum', 6], ['kryll', vex], ['kryll', vex + 8]], hunt), next = state.fleet.contempt?.next ?? null;
+      expect(next).not.toBeNull();
+      expect(raidsBy(state, 'hollum')).toContain(find);
+      expect(apart([...raidsBy(state, 'hollum'), ...raidsBy(state, 'kryll'), next ?? 0])).toBeGreaterThanOrEqual(DAY - 1);
+      expect(apart(raidsBy(state, 'kryll'))).toBeGreaterThanOrEqual(8 * DAY - 1);
+    }
+  });
   it('also puts off a raid that breaks a truce', () => {
     const state = calm(3), now = state.tick;
     state.relations.truce.kryll = now + 60 * DAY;

@@ -8,7 +8,7 @@ import { distance, FLAT, ground, touches, turnBetween, type Point } from './boar
 import { DAY, HAULER, TICKS_PER_SECOND } from './content';
 import { HULLS, newWarship, WAR } from './hulls';
 import { sendOff } from './journeys';
-import { ALTITUDE, inPicture, pickTarget, warning } from './raid';
+import { clearDay, ALTITUDE, inPicture, pickTarget, warning } from './raid';
 import { contractOf, NOBODY, type Colony, type GameState, type Ship } from './state';
 import type { GameEvent } from './systems';
 import { bank, chance, fan, flyOn, foesOf, gunOf } from './war';
@@ -208,5 +208,5 @@ function retreat(state: GameState, ship: Ship): void {
   ship.mode = 'leave';
   ship.charge = 0;
   const it = state.fleet.contempt;
-  if (it !== null) it.next = nextHunt(state, state.tick + REST);
+  if (it !== null) it.next = clearDay(state, null, 0, nextHunt(state, state.tick + REST));
 }

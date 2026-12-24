@@ -8,7 +8,7 @@ import { count, flag, list, number, one, orNull, shape, upTo, type Check } from 
 import { supply } from './colony';
 import { DAY, ORES, TANK, type Ore } from './content';
 import { sendOff } from './journeys';
-import { isWar, planRaid, warning, type Coming } from './raid';
+import { clearDay, isWar, planRaid, warning, type Coming } from './raid';
 import { createRng } from './rng';
 import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState, type Rival } from './state';
 import type { Command, GameEvent, System } from './systems';
@@ -229,21 +229,28 @@ function landed({ relations: { raids }, tick }: GameState, who: Rival): void {
 }
 /**
  * A choice of ours has brought them on for the tick `due`, and that is when they come. Whatever they had planned (`own`)
- * near that day waits, unless it is on the map already.
+ * near that day waits, unless it is on the map already, and so does anybody else who meant to come on that day.
  */
 export function makeWay(state: GameState, who: Rival, due: number, own: readonly Coming[]): void {
-  const { raids, breaking } = state.relations, apart = APART_DAYS * DAY, warned = breaking[who];
-  let free = due + apart;
-  const later = (planned: number): number => {
-    if (planned <= due - apart) return planned;
-    const day = Math.max(planned, free);
-    free = day + apart;
-    if (raids[who].last !== null) raids[who] = { ...raids[who], last: Math.max(raids[who].last, day) };
-    return day;
-  };
-  const moved = new Map([...own].sort((a, b) => a.due - b.due).map((coming) => [coming, later(coming.due)]));
-  state.raid.coming = state.raid.coming.map((coming) => ({ ...coming, due: moved.get(coming) ?? coming.due }));
-  if (warned !== null) breaking[who] = { ...warned, due: later(warned.due) };
+  const { fleet: { contempt }, relations: { raids, breaking } } = state, apart = APART_DAYS * DAY;
+  if (contempt !== null && contempt.next !== null && Math.abs(contempt.next - due) < DAY) contempt.next = clearDay(state, null, 0, due + DAY);
+  for (const each of [who, ...RIVALS.filter((other) => other !== who)]) {
+    const mine = each === who, warned = breaking[each], near = mine ? apart : DAY;
+    let free = mine ? due + apart : 0;
+    const later = (planned: number, rock: number): number => {
+      if (planned <= due - near) return planned;
+      const day = clearDay(state, each, rock, Math.max(planned, free));
+      if (day === planned) return planned;
+      free = day + apart;
+      raids[each] = { ...raids[each], last: Math.max(raids[each].last ?? 0, day) };
+      return day;
+    };
+    for (const coming of (mine ? [...own] : state.raid.coming.filter((other) => other.who === each)).sort((a, b) => a.due - b.due)) {
+      const day = later(coming.due, coming.rock);
+      state.raid.coming = state.raid.coming.map((other) => (other === coming ? { ...other, due: day } : other));
+    }
+    if (warned !== null) breaking[each] = { ...warned, due: later(warned.due, 0) };
+  }
 }
 
 /** At no trust at all they come, again and again. */
