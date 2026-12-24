@@ -2,7 +2,8 @@
 import { useState, type ReactElement } from 'react';
 import { enginesOn } from '@game/move';
 import { BROADCAST_DAYS } from '@game/court';
-import type { GameState } from '@game/state';
+import type { Building, GameState } from '@game/state';
+import { shootsShips, TURRETS, turretStats } from '@game/turrets';
 import { AT_THE_DOOR, ENDINGS, type EndingId } from '../../story/endings';
 import { WHOLE_NIGHT } from '../../story/plates';
 import { TRUTHS } from '../../story/truths';
@@ -10,17 +11,21 @@ import { called } from '../rockName';
 import type { Session } from '../Session';
 import { SPEAKERS } from '../story';
 import { voice } from '../story/contract-7';
+import { guns } from '../tells/words';
 import { Pages, talks } from './Pages';
 import './ending.css';
 
 const ALL = Object.keys(ENDINGS) as EndingId[];
+/** What our guns do to ships, counted in twin turrets. It takes three to hold out. */
+const strength = (guards: readonly Building[]): number => guards.reduce((sum, { kind }) => { const { damage = 0, every = 1 } = turretStats(kind) ?? {}; return sum + TURRETS.turret.every * damage / every; }, 0);
+const ENOUGH = 3;
 /** How it looks from here, before anything is chosen. */
 function looks(state: GameState, how: EndingId): { readonly line: string; readonly good: boolean } {
-  const engines = enginesOn(state), turrets = state.rocks[0].buildings.filter(({ kind, on }) => kind === 'turret' && on).length, guns = `We have ${turrets === 0 ? 'no turrets' : turrets === 1 ? '1 turret' : `${turrets} turrets`}.`;
+  const engines = enginesOn(state), guards = state.rocks[0].buildings.filter((b) => b.on && shootsShips(b)), armed = strength(guards) >= ENOUGH, have = `We have ${guns({ buildings: guards })}.`;
   switch (how) {
     case 'ram': return { line: engines === 0 ? 'One flight. No engine runs, but from here we fall in by ourselves.' : 'One flight. An engine gets us there sooner, but from here we would fall in without one.', good: true };
-    case 'tell': return { line: `4 raids in ${BROADCAST_DAYS} days, the last of 4 ships. ${guns}`, good: turrets >= 3 };
-    case 'sell': return { line: engines === 0 ? 'We have to fly there, and no engine runs.' : `A flight across the map, with 2 ships after us every 5 days, and no turning back. ${guns}`, good: engines > 0 && turrets >= 3 };
+    case 'tell': return { line: `4 raids in ${BROADCAST_DAYS} days, the last of 4 ships. ${have}`, good: armed };
+    case 'sell': return { line: engines === 0 ? 'We have to fly there, and no engine runs.' : `A flight across the map, with 2 ships after us every 5 days, and no turning back. ${have}`, good: engines > 0 && armed };
   }
 }
 

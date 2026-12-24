@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { newGame } from '@game/newGame';
+import { isTurret } from '@game/turrets';
 import { newProfile } from '@progress/profile';
 import type { EndingId } from '../../story/endings';
 import { Game } from '../Game';
@@ -61,14 +62,15 @@ it('leaves the name alone after an ending that the rock came through', () => {
   expect(screen.queryByRole('textbox')).toBeNull();
 });
 
-it.each([[2, 'amber'], [3, 'green']])('says that selling it cannot be taken back, and with %i turrets that it looks %s', (turrets, colour) => {
+it.each([[0, 2, 'amber', '2 twin turrets'], [0, 3, 'green', '3 twin turrets'], [3, 1, 'amber', '3 pop guns and 1 twin turret'], [4, 1, 'green', '4 pop guns and 1 twin turret'], [6, 0, 'green', '6 pop guns'], [0, 0, 'amber', 'no turrets']])('says that selling it cannot be taken back, and with %i pop guns and %i twins that it looks %s', (pops, twins, colour, said) => {
   const state = newGame('7', 3), session = new Session(state, [], false), [anvil] = state.rocks, [first] = anvil.buildings;
   if (first === undefined) throw new Error('Nothing stands there');
-  anvil.buildings = [...anvil.buildings.filter(({ kind }) => kind !== 'turret'), { ...first, kind: 'engine', on: true }, ...Array.from({ length: turrets }, () => ({ ...first, kind: 'turret' as const, on: true }))];
+  anvil.buildings = [...anvil.buildings.filter((b) => !isTurret(b)), { ...first, kind: 'engine', on: true }, ...Array.from({ length: pops + twins }, (_, n) => ({ ...first, kind: n < pops ? 'popgun' as const : 'turret' as const, on: true }))];
   state.court.phase = 'door';
   session.read();
   render(<DoorSheet session={session} />);
   const line = screen.getByText(/A flight across the map/);
   expect(line.textContent).toContain('no turning back');
+  expect(line.textContent).toContain(`We have ${said}.`);
   expect(line.className).toBe(colour);
 });
