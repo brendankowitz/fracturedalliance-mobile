@@ -105,8 +105,8 @@ leave short end it. A belt code of three words gives a friend the same belt, and
 | **5. Dry dock** | Playable. Build a fleet and destroy the *Contempt of Court* |
 | **5. Answering fire** | Playable, in place of the other one. Flatten six buildings in one barrage, while they fire on you |
 | **6. Crossfire** | Playable. The Elder and Odo are at war, and both call you. Take a side or make peace, and fly your rock into somebody |
+| **7. Tribunal** | Playable. Who broke the world, and what you do about it |
 | **Open belt** | Playable, once you have won contract 2. A quick game with a belt of the day |
-| **Contract 7** | In the works. Who broke the world, and what you do about it |
 
 After one visit it also plays without a connection. Add it to the home screen, and it fills the whole screen.
 
