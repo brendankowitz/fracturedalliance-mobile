@@ -14,6 +14,7 @@ import { PLAIN } from './rules';
 import { LENT, enemyOf, refusedBy, stands, type Loan, type Party } from './sides';
 import { contractOf, dayOf, newBuilding, type Colony, type GameState } from './state';
 import { apply, step } from './step';
+import { shootsShips } from './turrets';
 
 const cells = Array.from({ length: CELLS }, (_, cell) => cell);
 const war = (ally: Party | 'nobody' | null, loan: Loan = 'ships', seed = 3): GameState => {
@@ -173,7 +174,7 @@ describe('What the war adds to the raids', () => {
     const state = war('grund'), odo = homeOf(state, 'hollum'), other = newGame('5a', 3, PLAIN);
     const usual = other.rocks.find(({ owner }) => owner === 'hollum' || owner === 'grund' || owner === 'kryll');
     if (odo === undefined || usual === undefined) throw new Error('No rival');
-    const turrets = (colony: Colony): number => colony.buildings.filter(({ kind, on }) => kind === 'turret' && on).length;
+    const turrets = (colony: Colony): number => colony.buildings.filter((b) => shootsShips(b) && b.on).length;
     expect(garrison(state, odo)).toHaveLength(2 + Math.floor(turrets(odo) / 2));
     expect(garrison(other, usual)).toHaveLength(1 + Math.floor(turrets(usual) / 2));
   });

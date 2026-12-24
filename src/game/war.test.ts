@@ -547,6 +547,26 @@ describe('a barrage', () => {
     }
     expect(Math.min(hits, saved)).toBeGreaterThan(20);
   }, 60_000);
+  it('does no more than was promised when the Annex shoots, with a missile catcher too', () => {
+    let down = 0;
+    // One in thousands can do one more: with fewer missiles before it, a scatter finds more still standing beside it.
+    for (let seed = 1; seed <= 25; seed += 1) {
+      const state = newGame('5b', seed), rng = createRng(seed), pick = (most: number): number => Math.floor(rng.next() * most), annex = theirs(state), [anvil] = state.rocks;
+      expect(annex.buildings.filter(({ kind }) => kind === 'catcher')).toHaveLength(1);
+      state.barrage.sent = pick(5) + 1;
+      put(state, anvil, 'silo', 0);
+      put(state, anvil, 'solar', 1);
+      step(state);
+      state.barrage.stock = { blast: pick(9), scatter: pick(9), burner: pick(4), breaker: pick(3), decoy: pick(8) };
+      const from = ground(pick(CELLS)), to = ground(pick(CELLS)), words = foresee(state, annex.rock, fallOf(state.barrage.stock, WARHEADS, from, to));
+      apply(state, { type: 'barrage', rock: annex.rock, from, to, use: WARHEADS });
+      const { id } = state.barrage.salvos.at(-1) ?? { id: 0 };
+      const real = until(state, (events) => { state.result = null; return events.some((event) => event.type === 'salvoOver' && event.salvo.id === id); }).flatMap((event) => (event.type === 'salvoOver' && event.salvo.id === id ? [event.salvo] : []))[0];
+      expect(real?.flat.length).toBeLessThanOrEqual(words.flat.length);
+      down += real?.down ?? 0;
+    }
+    expect(down).toBeGreaterThan(20);
+  }, 60_000);
   it('counts only what it did itself, and only its own missiles, when two are over one rock', () => {
     const state = armed(), { rock, buildings } = theirs(state), [far] = buildings;
     if (far !== undefined) far.hurt = true;

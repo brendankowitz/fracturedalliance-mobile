@@ -39,7 +39,7 @@ export const CONDITIONS: Readonly<Record<ConditionId, Told>> = {
   frost: { name: 'Deep frost', line: 'Ice is everywhere. Habitats use double power.' },
   rush: { name: 'Ore rush', line: 'Prices are high for 60 days, and then they fall.' },
   minefield: { name: 'Old minefield', line: 'Old mines on some routes take people or cargo until you clear them.' },
-  festival: { name: 'Festival', line: 'Twice as many people arrive. They pay rent only when comfortable.' },
+  festival: { name: 'Festival', line: 'Twice as many people arrive. Each pays 3 a day when comfortable, and ½ when crowded.' },
 };
 export const QUIET: Told = { name: 'Quiet sky', line: 'Nothing unusual. Enjoy it.' };
 
@@ -76,7 +76,7 @@ export function giftCard(state: GameState, gift: Gift): Card {
 
 /** What a contract can bring that was not there before. */
 export const NEW_THINGS: Readonly<Partial<Record<NavView | Kind, { readonly name: string; readonly art: string }>>> = {
-  scan: { name: 'The map', art: 'icon-scan' }, fleet: { name: 'A fleet', art: 'icon-fleet' }, comms: { name: 'Deals', art: 'icon-comms' }, silo: { name: 'Silos', art: 'icon-silo' }, engine: { name: 'Engines', art: 'icon-engine' },
+  scan: { name: 'The map', art: 'icon-scan' }, fleet: { name: 'A fleet', art: 'icon-fleet' }, comms: { name: 'Deals', art: 'icon-comms' }, silo: { name: 'Silos', art: 'icon-silo' }, catcher: { name: 'Catchers', art: 'icon-catcher' }, engine: { name: 'Engines', art: 'icon-engine' },
 };
 
 /** Flaws that change nothing in the first contracts: nobody hears from Vex before contract 3, and there are no missiles before contract 5. */

@@ -9,6 +9,7 @@ import { lastWord } from '../story';
 import { LostScreen, PlateScreen, Title } from './Screens';
 
 vi.stubGlobal('matchMedia', () => new EventTarget());
+vi.stubGlobal('ResizeObserver', class { observe = vi.fn(); disconnect = vi.fn(); });
 const gameWith = (text: string): Game => new Game({ read: () => text, write: () => undefined });
 
 it('lets neither fingers nor keys begin a game while a new version takes over', () => {

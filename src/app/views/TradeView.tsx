@@ -58,14 +58,14 @@ function TradePanel({ session }: { readonly session: Session }): ReactElement {
           {buying ? <Buy session={session} ore={ore} /> : <Load session={session} label={`Load ${ORE[ore].name}`} missing={to === null ? 'No hauler' : 'None'} able={to !== null && colony.stores[ore] > 0} load={(crates) => session.send({ type: 'load', rock, ore, crates })} />}
         </div>
       ))}
-      {owed > 0 && <p className="amber">The next {owed} crates repay Marlow. They still count.</p>}
+      {owed > 0 && <p className="amber">{owed === 1 ? 'The next crate repays Marlow. It still counts.' : `The next ${owed} crates repay Marlow. They still count.`}</p>}
       <div className="actions">
         {tank('air', 'Air')}
         {tank('water', 'Water')}
         {asks ? (
           <button type="button" className="go" data-testid="give" disabled={wanted === null} onClick={() => { for (const { ore, crates } of wanted ?? []) session.send({ type: 'load', rock, ore, crates }); }}>Fill it<small>{wanted === null ? 'Not enough yet' : `${wanted.reduce((sum, load) => sum + load.crates, 0)} crates`}</small></button>
         ) : (
-          <button type="button" className="go" data-testid="load-all" disabled={to === null || stored(colony) === 0} onClick={() => { for (const ore of ORES) session.send({ type: 'load', rock, ore, crates: colony.stores[ore] }); }}>{to === 'odo' ? 'Sell all' : 'Load all'}<small>{stored(colony)} crates</small></button>
+          <button type="button" className="go" data-testid="load-all" disabled={to === null || stored(colony) === 0} onClick={() => { for (const ore of ORES) session.send({ type: 'load', rock, ore, crates: colony.stores[ore] }); }}>{to === 'odo' ? 'Sell all' : 'Load all'}<small>{state.tab > 0 ? 'Half to the tab' : `${stored(colony)} crates`}</small></button>
         )}
       </div>
       {lends && (

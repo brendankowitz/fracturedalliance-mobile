@@ -59,7 +59,7 @@ describe('a new charter', () => {
 
 describe('the sky over a contract', () => {
   it('is quiet over the first of all, and over about half of the rest', () => {
-    const later = seeds.map((seed) => conditionOf({ ...newCharter(newProfile(seed), seed, 'union'), contract: '2' }));
+    const later = seeds.map((seed) => conditionOf({ ...newCharter(newProfile(seed), seed, 'union'), contract: '3b' }));
     for (const seed of seeds.slice(0, 20)) expect(conditionOf(newCharter(newProfile(seed), seed, 'union'))).toBeNull();
     const quiet = later.filter((sky) => sky === null).length / later.length;
     expect(quiet).toBeGreaterThan(0.4);
@@ -72,10 +72,10 @@ describe('the sky over a contract', () => {
   it('stays the same when the contract is tried again', () => { const profile = { ...newCharter(newProfile(77), 77, 'union'), contract: '2' as const }; expect(conditionOf(afterLoss(profile))).toBe(conditionOf(profile)); });
 });
 
-it('holds no festival while Vex sends demands', () => {
-  const skies = seeds.map((seed) => conditionOf({ ...newCharter(newProfile(seed), seed, 'union'), contract: '4' }));
-  expect(skies).not.toContain('festival');
-  expect(new Set(skies).size).toBe(5);
+it('holds no festival in the first two contracts, nor while Vex sends demands', () => {
+  const skies = (contract: contracts.ContractId): (string | null)[] => seeds.map((seed) => conditionOf({ ...newCharter(newProfile(seed), seed, 'union'), charter: 2, contract }));
+  for (const contract of ['1', '2', '4'] as const) expect(skies(contract)).not.toContain('festival');
+  expect(new Set(skies('4')).size).toBe(5);
 });
 it('leaves the sky quiet over a charter from before there were captains', () => {
   for (const seed of seeds.slice(0, 40)) expect(conditionOf({ ...newProfile(seed), contract: '2' })).toBeNull();

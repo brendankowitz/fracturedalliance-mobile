@@ -1,3 +1,4 @@
+import { forSale } from '@game/plans';
 import { atPeace } from '@game/relations';
 import { dayOf } from '@game/state';
 import type { ContractCalls } from './call';
@@ -7,6 +8,8 @@ export const contract5b: ContractCalls = {
     '5b-hello': () => true,
     '5b-silo': () => true,
     '5b-truce': (s) => dayOf(s) >= 3 && atPeace(s, 'kryll'),
+    // Their first missiles land on day 32, so its plans have to be on the hauler of day 20.
+    '5b-catcher': (s) => dayOf(s) >= 9 && forSale(s, 'catcher'),
     '5b-first': (s) => s.barrage.felt,
     '5b-decoy': (s) => s.barrage.spoiled,
     '5b-elder': (s) => dayOf(s) >= 60,

@@ -1,17 +1,21 @@
 import { useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from 'react';
 import { stored } from '@game/colony';
+import { isComing, landsIn } from '@game/plans';
 import { contractOf, underAttack } from '@game/state';
 import { canLoad } from '@game/trade';
+import { hasPlans } from '@game/turrets';
 import { advice } from '../advice';
 import type { Game } from '../Game';
 import { called } from '../rockName';
 import type { Session } from '../Session';
+import { days } from '../tells/words';
 import { VIEWS } from '../views';
 import { GiftSheet } from './Blueprints';
 import { Calling } from './Calling';
 import { DoorButton, DoorSheet, Voices } from './Door';
 import { Header } from './Header';
 import { Icon } from './icons';
+import { MoneySheet } from './Money';
 import { HopelessSheet, MenuSheet } from './Screens';
 
 export function useSession(session: Session): void { useSyncExternalStore(session.watch, () => session.version); }
@@ -27,10 +31,10 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
     fit();
     return () => { watcher.disconnect(); };
   }, [game]);
-  const { views, buildings } = contractOf(state), armed = buildings.includes('turret'), danger = underAttack(colony), holding = session.looks.board;
+  const { views, buildings } = contractOf(state), armed = buildings.includes('popgun'), danger = underAttack(colony), holding = session.looks.board, { covered } = session;
   const loading = session.view === 'trade' && state.mode === 'contract' && canLoad(state, colony) && stored(colony) > 0 && !danger;
   // What a view asks for is worth more than being told of the pause, which the lit button shows as well.
-  const tell = called(session.note !== '' ? session.note : holding.kind !== null && holding.cell === null ? 'Tap a lit spot.' : view.hint?.(session) ?? (session.speed === 0 ? 'Paused. You can still build and trade.' : loading ? 'Hold Load to keep the crates coming.' : advice(state, colony)));
+  const tell = called(session.note !== '' ? session.note : holding.kind !== null && holding.cell === null ? (hasPlans(session.state, holding.kind) ? 'Tap a lit spot.' : isComing(session.state, holding.kind) ? `The hauler brings the plans in ${days(landsIn(session.state, holding.kind))}.` : 'First the plans, and then the ground.') : view.hint?.(session) ?? (session.speed === 0 ? 'Paused. You can still build and trade.' : loading ? 'Hold Load to keep the crates coming.' : advice(state, colony)));
   // With only the rock and the trade sheet, everything fits one row. After that the clock gets a row of its own.
   const crowded = views.length > 2;
   const buttons = views.map((id) => {
@@ -47,9 +51,9 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
   return (
     <div className={`play on-${session.view} ${crowded ? 'crowded' : ''}`} data-tick={state.tick} data-target={session.looks.map.pull?.to ?? undefined} data-testid="play">
       {colony.alert && <div className="alarm-glow" aria-hidden="true" />}
-      <div ref={top}>{view.Top === undefined ? <Header session={session} /> : <view.Top session={session} />}</div>
-      <div className="spacer"><Voices state={state} />{state.court.phase === 'door' && !session.deciding && session.call === null && <DoorButton session={session} />}{view.Over !== undefined && <view.Over session={session} />}</div>
-      <div className={`metal bottom ${view.tall === true ? 'tall' : ''}`}>
+      <div ref={top} inert={covered}>{view.Top === undefined ? <Header session={session} /> : <view.Top session={session} />}</div>
+      <div className="spacer" inert={covered}><Voices state={state} />{state.court.phase === 'door' && !session.deciding && session.call === null && <DoorButton session={session} />}{view.Over !== undefined && <view.Over session={session} />}</div>
+      <div className={`metal bottom ${view.tall === true ? 'tall' : ''}`} inert={covered}>
         {view.Top === undefined && <p className={`led note ${danger ? 'red' : 'amber'}`} role="status" data-testid="note">{called(tell)}</p>}
         <view.Panel session={session} />
         {crowded && view.Top === undefined && <div className="nav clock">{clock}</div>}
@@ -65,6 +69,7 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
       {session.deciding && !session.menu && <DoorSheet session={session} />}
       {session.hopeless !== null && session.call === null && !session.menu && <HopelessSheet game={game} session={session} why={session.hopeless} />}
       {session.menu && <MenuSheet game={game} session={session} />}
+      {session.money && <MoneySheet session={session} />}
     </div>
   );
 }

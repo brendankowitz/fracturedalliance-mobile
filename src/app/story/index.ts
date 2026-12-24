@@ -1,4 +1,5 @@
 /** Who calls, and when, and what the plates say. Every word comes from src/story. */
+import { DAY } from '@game/content';
 import { CONTRACTS, type ContractId } from '@game/contracts';
 import { isBroken } from '@game/relations';
 import { losers, refusedBy } from '@game/sides';
@@ -8,7 +9,10 @@ import { CAPTAINS } from '../../story/captains';
 import { CONTRACT_STORY } from '../../story/contracts';
 import { ENDINGS } from '../../story/endings';
 import { EVIDENCE, PLATES, WHOLE_NIGHT, type Plate } from '../../story/plates';
+import { COPY_CALLS } from '../../story/copies';
+import { TAB_CALL } from '../../story/tab';
 import type { Speaker, Talk, TruthId } from '../../story/types';
+import { CONDITIONS } from '../names';
 import { toCall, type Call, type Charter, type ContractCalls } from './call';
 import { clueCall } from './clues';
 import { contract1 } from './contract-1';
@@ -56,18 +60,35 @@ function remembered(state: GameState, heard: readonly string[], { before, path }
   const n = ENDINGS[before].next.calls.findIndex((_, each) => !heard.includes(REMEMBERED + String(each)) && dayOf(state) >= 1 + each * 5), talk = ENDINGS[before].next.calls[n];
   return talk === undefined ? null : toCall(state, { id: REMEMBERED + String(n), ...talk, replies: [{ text: 'It is good to be back' }] });
 }
+/** Once in a charter somebody says something about plans from Odo: he does, and later Marlow. */
+function copyCall(state: GameState, heard: readonly string[]): Call | null {
+  const { copied } = state.plans;
+  if (copied === null) return null;
+  const { sold, noticed } = COPY_CALLS, due = [sold, ...(state.tick >= copied + 10 * DAY ? [noticed] : [])].map((call) => ({ ...call, id: LASTING + call.id })).find(({ id, who }) => !heard.includes(id) && !isSilent(state, who));
+  return due === undefined ? null : toCall(state, due);
+}
 /** What the story rings by itself. The contract's own calls come first, then what gives the truth away. */
 function storyCall(state: GameState, heard: readonly string[], charter: Charter): Call | null {
   const { opening, mid } = CONTRACT_STORY[state.contract], { when, deeds, sure, likely } = CONTRACT_CALLS[state.contract];
-  const due = [...opening, ...mid].find(({ id, who }) => !heard.includes(id) && !isSilent(state, who) && when[id]?.(state, charter) === true), call = remembered(state, heard, charter) ?? (due === undefined ? helpCall(state, heard) ?? clueCall(state, heard, charter) : toCall(state, due, { deeds, sure, likely }));
-  return call === null ? null : helloFrom(call.who, state, heard) ?? call;
+  const due = [...opening, ...mid].find(({ id, who }) => !heard.includes(id) && !isSilent(state, who) && when[id]?.(state, charter) === true);
+  const call = remembered(state, heard, charter) ?? (due === undefined ? helpCall(state, heard) ?? copyCall(state, heard) ?? clueCall(state, heard, charter) : toCall(state, due, { deeds, sure, likely }));
+  if (call === null) return null;
+  const sky = call.id === opening[0]?.id && state.condition !== null ? CONDITIONS[state.condition] : null;
+  return helloFrom(call.who, state, heard) ?? (sky === null ? call : { ...call, sky: `${sky.name}: ${sky.line}` });
 }
 /**
  * What rings by itself. Finds come last, and so must leave the state as they are answered. In a contract, calls from
  * rivals do not ring: they wait under Comms.
  */
 export const nextCall = (state: GameState, heard: readonly string[], charter: Charter): Call | null =>
-  (state.mode === 'quick' ? quickCall(state) : storyCall(state, heard, charter)) ?? findCall(state, charter.truth ?? 'clerk');
+  (state.mode === 'quick' ? quickCall(state) : storyCall(state, heard, charter)) ?? findCall(state, charter.truth ?? 'clerk') ?? tabCall(state, heard);
+
+/** Marlow, the first time the crew goes unpaid in a charter, and in each belt. */
+function tabCall(state: GameState, heard: readonly string[]): Call | null {
+  const quick = state.mode === 'quick';
+  if (!state.crewUnpaid || (quick ? state.quick.tabHeard : heard.includes(TAB_CALL.id))) return null;
+  return toCall(state, TAB_CALL, quick ? { close: () => [{ type: 'tabHeard' }] } : {});
+}
 
 /** What somebody has to say about how a contract ended. After a war it is whoever lost it, or whoever won it over us: the one we refused, or whose ships are there when we took no side. */
 export function lastWord(state: GameState, how: 'won' | 'late' | 'command'): Talk {

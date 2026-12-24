@@ -1,5 +1,5 @@
 /**
- * The nine contracts. Calls 1 and 2 are the ones already in the game, word for word.
+ * The nine contracts. Calls 1 and 2 are the ones the game began with. The rest of 2 is about its turrets.
  *
  * `opening` calls come one after another on the first days, `mid` calls when their `when` note comes true.
  * The clue and false-trail calls of the current truth, in truths.ts, are heard as well.
@@ -49,9 +49,10 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
     brief: ['Ship 240 crates by day 120.', 'Magistrate Vex has complained about your existence, and will visit three times.'],
     opening: [
       { id: 'notice', who: 'vex', when: 'At the start', lines: ['This is Magistrate Vex. Your existence has come to the attention of this court.', 'It was not applied for. There will be three hearings. You may bring a roof.'], replies: REPLY.noted },
-      { id: 'guard', who: 'marlow', when: 'Day 2 or later', lines: ['Ignore the crab. But do build a turret or two before day 22. They reach the whole sky, so put them anywhere.', 'Head office still wants 240 crates by day 120. Your scout, Late Fee, will help when it can.'], replies: REPLY.onIt },
+      { id: 'guard', who: 'marlow', when: 'Day 2 or later', lines: ['Ignore the crab. But do build two or three pop guns before day 22. They reach the whole sky, so put them anywhere.', 'Head office still wants 240 crates by day 120. Your scout, Late Fee, will help when it can.'], replies: REPLY.onIt },
     ],
     mid: [
+      { id: 'plans', who: 'marlow', when: 'Day 14 or later, when a pop gun stands and there are no plans for the twin turret', lines: ['Head office will sell you the plans for a twin turret, captain. It has two barrels, so it is twice as loud.', 'You pay once, and they come with the next hauler, in a tube. So order before you need them. Or dig another mine. Mines are also loud.'], replies: [{ text: 'Let me count' }] },
       { id: 'first', who: 'vex', when: 'The first raid is over', lines: ['The first hearing is closed. The court found your buildings flammable.', 'Two more to come. Bring witnesses.'], replies: [{ text: 'See you there' }] },
       { id: 'second', who: 'vex', when: 'The second raid is over', lines: ['You are still there. That is contempt.', 'The last hearing will be attended by everyone I have.'], replies: [{ text: 'We will be here' }] },
     ],
@@ -202,6 +203,7 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
       { id: '5b-truce', who: 'vex', when: 'Day 3 or later, only if there is a truce with Vex', lines: ['The Annex will be firing on you. It runs on a timetable, and the timetable is older than the truce.', 'I have asked it to stop. It has given me a number. I am ninth.'], replies: [{ text: 'So I may fire back?', likely: 'Yes. Firing on the Annex does not break the truce.', effects: [] }] },
     ],
     mid: [
+      { id: '5b-catcher', who: 'crew', when: 'Day 9 or later, when there are no plans for the catcher', lines: ['The Annex will send us something, captain, and it will not be a hauler. It will be too pointy.', 'A missile catcher would help. Its plans come with a hauler, so now is good. It takes no interest in ships. We know people like that.'], replies: REPLY.noted },
       { id: '5b-first', who: 'crew', when: 'Their first missiles land', lines: ['That was them. They were aiming for the canteen. It was fish day, so opinion is divided.', 'A shield takes three hits before it needs a rest. We would like one over the bunks.'], replies: REPLY.onIt },
       { id: '5b-decoy', who: 'crew', when: 'Our first barrage is mostly shot down', lines: ['Their turrets got nearly all of it. Send decoys in the next one. Turrets shoot at those instead.', 'They do no damage at all. We have named them after our brothers-in-law.'], replies: [{ text: 'Send them all' }] },
       {

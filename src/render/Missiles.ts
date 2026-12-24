@@ -40,7 +40,8 @@ export class Missiles {
 
   #drop({ turned, plume }: Shown): void { turned.shadow.destroy(); plume.destroy(); turned.view.destroy({ children: true }); }
 
-  draw(state: GameState, colony: Colony, part: number, dt: number, lights: Lights): void {
+  /** `low`: whatever we launch leaves by the sides, because something is written across the sky. */
+  draw(state: GameState, colony: Colony, part: number, dt: number, low: boolean, lights: Lights): void {
     this.#time += dt;
     for (const shown of this.#shown.values()) shown.seen = false;
     for (const missile of colony.missiles) {
@@ -49,7 +50,7 @@ export class Missiles {
       const path = (p: number): Point => { const at = fallAt(missile, p); return inPicture(at, at.high); }, p = Math.min(1, age / missile.life);
       this.#fly(`m${missile.id}`, missile.warhead, path(p), path(p + 0.01), 0.92, 1, dt, lights);
     }
-    this.#launch(state, colony, part, dt, lights);
+    this.#launch(state, colony, part, dt, low, lights);
     for (const rocket of colony.rockets) {
       if (rocket.age <= 0) continue;
       const step = (rocket.speed / 30) * part, x = rocket.x + Math.cos(rocket.heading) * step, y = (rocket.y + Math.sin(rocket.heading) * step) * FLAT - ALTITUDE;
@@ -64,7 +65,7 @@ export class Missiles {
   }
 
   /** Straight up out of the silo, slowly, and then over and away. Worked out from the time since the launch, so nothing has to remember it. */
-  #launch(state: GameState, colony: Colony, part: number, dt: number, lights: Lights): void {
+  #launch(state: GameState, colony: Colony, part: number, dt: number, low: boolean, lights: Lights): void {
     const silos = colony.buildings.filter((b) => b.kind === 'silo');
     for (const journey of state.belt.journeys) {
       if (journey.kind !== 'missiles' || journey.from !== colony.rock || silos.length === 0) continue;
@@ -72,7 +73,7 @@ export class Missiles {
         const age = state.tick + part - journey.left - n * LAUNCH.apart, silo = silos[n % silos.length];
         if (age < 0 || age > LAUNCH.climb || silo === undefined) return;
         const base = inPicture(ground(silo.cell), 30), lean = n % 2 === 0 ? 1 : -1;
-        const path = (p: number): Point => ({ x: base.x + lean * 330 * p ** 2.7, y: base.y - 30 * p - 480 * p ** 2.1 }), p = age / LAUNCH.climb;
+        const path = (p: number): Point => ({ x: base.x + lean * (low ? 380 : 330) * p ** (low ? 2 : 2.7), y: base.y - 30 * p - (low ? 300 * p ** 1.5 : 480 * p ** 2.1) }), p = age / LAUNCH.climb;
         if (p < 0.28) { this.#effects.puff(base.x + (Math.random() - 0.5) * 16, base.y + 16, 26, 1.1, 8); lights.spot(base.x, base.y + 10, 90 * (1 - p * 3), 0xffa040, 0.8); }
         this.#fly(`l${journey.id}-${n}`, warhead, path(p), path(p + 0.01), 0.8, 0.9, dt, lights);
       });

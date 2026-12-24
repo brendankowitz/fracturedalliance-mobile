@@ -87,6 +87,11 @@ describe('restarting', () => {
     game.restart();
     expect(game.session?.call?.id).toBe(first);
   });
+  it('stays on the rock it was, also when an earlier version had dealt another', () => {
+    const before = nearlyWon(), { game } = playing({ ...before, run: { ...deal(before, { seed: 77, condition: null }), tick: 900 } });
+    game.restart();
+    expect(game.session?.state).toEqual(deal(before, { seed: 77, condition: null }));
+  });
   it('can be done on the last licence, and again and again', () => {
     const { game, store } = playing({ ...nearlyWon(), licences: 1 });
     for (let n = 0; n < 3; n += 1) game.restart();
@@ -100,7 +105,7 @@ describe('restarting', () => {
     const { game, store } = playing({ ...before, run, heard: ['7-hello', '7-vex', '7-read', 'clerk-tell-1'] });
     expect(game.session?.state.court.phase).toBe(phase);
     game.restart();
-    expect(game.session?.state).toEqual(deal(before));
+    expect(game.session?.state).toEqual(deal(before, run));
     expect(game.session?.state.court.phase).toBe('way');
     expect([game.session?.view, game.session?.hasRead, game.session?.call?.id]).toEqual(['rock', false, 'captain-marlow']);
     expect(store.saved).toMatchObject({ contract: '7', named: 'nobody', ending: null, endings: [], truthsSeen: [], licences: 3, heard: ['clerk-tell-1'] });
@@ -239,6 +244,28 @@ describe('the open belt', () => {
     game.carryOnBelt();
     expect(game.session?.state.mode).toBe('quick');
   });
+  it('rings about a full tab once in a belt, also after a reload, and whoever heard it in a contract hears it here too', () => {
+    const profile = nearlyWon(), { game, store } = playing({ ...profile, heard: [...profile.heard, 'tab-full'] });
+    game.offerBelt(77);
+    game.startBelt();
+    const { session } = game;
+    if (session === null) throw new Error('The belt did not start');
+    Object.assign(session.state, { tab: 60, crewUnpaid: true });
+    session.advance(0.1);
+    expect(session.call?.id).toBe('tab-full');
+    // Put away before it is answered, it is not lost.
+    game.hold();
+    const again = (): Game => { const next = new Game(keep(store.saved)); next.carryOnBelt(); next.session?.advance(0.1); return next; };
+    expect(again().session?.call?.id).toBe('tab-full');
+    session.answer();
+    game.hold();
+    const later = again();
+    expect(later.session?.state.crewUnpaid).toBe(true);
+    expect(later.session?.call).toBeNull();
+    // A belt from before this was kept is whole all the same.
+    const { quickRun } = store.saved;
+    expect(parseProfile(JSON.stringify({ ...store.saved, quickRun: { ...quickRun, quick: { ...quickRun?.quick, tabHeard: undefined } } }))?.quickRun?.quick.tabHeard).toBe(false);
+  });
   it('keeps the best for its shape and for today, and costs no licence', () => {
     const { game, store } = playing({ ...nearlyWon(), licences: 1 });
     game.offerBelt(beltOfDay(game.today));
@@ -338,6 +365,17 @@ describe('an older tab with the same save', () => {
     old.clear();
     tab.title();
     expect(tab.profile.seed).toBe(old.profile.seed);
+  });
+  it('keeps the plans that the charter further on has paid for, and no others', () => {
+    const store = keep({ ...before(), plans: ['turret'], copied: true }), old = new Game(store);
+    // Elsewhere the contract was lost, with the catcher's plans on their way.
+    store.text = JSON.stringify({ ...before(), run: null, attempts: 7, plans: ['turret', 'catcher'], copied: true });
+    old.set({ sound: false });
+    expect(store.saved).toMatchObject({ plans: ['turret', 'catcher'], copied: true });
+    // And then a new charter began, in which nobody has paid for anything.
+    store.text = JSON.stringify({ ...store.saved, charter: 2, attempts: 0, contract: '1', path: [], plans: [], copied: false });
+    old.set({ sound: true });
+    expect(store.saved).toMatchObject({ charter: 2, plans: [], copied: false });
   });
   it('keeps the better record of the two', () => {
     const store = keep({ ...before(), quickBest: { ring: 4 }, best: { 1: 50 } }), old = new Game(store);

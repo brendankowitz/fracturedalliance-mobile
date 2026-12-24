@@ -34,7 +34,7 @@ const FIRES = BROADSIDE.shots * BROADSIDE.apart;
 /** How far off its nose may be when the guns go, and how long it holds its fire to bring that round. */
 const AIMED = 0.14, HOLDS = 100;
 /** Whatever is nearer than this is inside the muzzles, or soon will be. */
-const NEAREST = WAR.contempt.reach + 36;
+export const NEAREST = WAR.contempt.reach + 36;
 /** How long it stays when nobody stops it. */
 const STAYS = 40 * TICKS_PER_SECOND;
 /**

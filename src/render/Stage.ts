@@ -1,7 +1,7 @@
 /** The one canvas of the game, and whichever scene is on it. */
 import 'pixi.js/unsafe-eval';
 import { Application, loadTextures, Texture, WebGLRenderer, type TextureSource } from 'pixi.js';
-import { loadArt, type Art } from './art';
+import { loadArt, type Art, type Turning } from './art';
 import type { GameState } from '@game/state';
 import { Barrage, type BarrageLook } from './Barrage';
 import { Board, type Look } from './Board';
@@ -10,7 +10,7 @@ import type { EndingId } from '../story/endings';
 import { Finale } from './Finale';
 import { Flight, type Way } from './Flight';
 import { BeltMap, type MapLook } from './Map';
-import { neededFor } from './needed';
+import { neededFor, type Needed } from './needed';
 import { Pace } from './pace';
 import type { Scene } from './scene';
 
@@ -30,6 +30,9 @@ export type SceneName = keyof typeof SCENES;
 export type Scenes = { readonly [Name in SceneName]: InstanceType<(typeof SCENES)[Name]> };
 /** What the player holds over each scene. */
 export interface Looks { board: Look; map: MapLook; barrage: BarrageLook; burn: BurnLook }
+
+/** The name of a turning sheet, or of a row of pictures. The silo is a row of one. */
+export type Sheet = Turning | 'trail' | 'fire' | 'silo';
 
 export class Stage {
   readonly #app: Application;
@@ -95,7 +98,15 @@ export class Stage {
   }
   /** Fetches whatever this game may need for a fight, long before there is one, and gives what is soon to be seen to the graphics chip, one sheet a frame, so that no battle starts with a hitch or without its ships. */
   warm(state: GameState): void {
-    const needed = neededFor(state, this.#art), wanted = new Set(needed.map(({ frames }) => frames[0]?.source));
+    this.#keep(neededFor(state, this.#art));
+  }
+  /** The same for the show behind the title: these sheets and no others, until it asks for the next ones. Returns whether all of them are here and ready. */
+  hold(sheets: readonly Sheet[]): boolean {
+    return this.#keep(sheets.map((sheet) => ({ frames: sheet === 'trail' || sheet === 'fire' || sheet === 'silo' ? this.#art.strip(sheet, sheet === 'silo' ? 1 : 8) : this.#art.turning(sheet), soon: true })));
+  }
+  /** Gives one sheet to the chip, and lets go of all that are not wanted any more. Returns whether there was nothing left to wait for. */
+  #keep(needed: readonly Needed[]): boolean {
+    const wanted = new Set(needed.map(({ frames }) => frames[0]?.source));
     // A hull that was lost, or the silos of the last contract. Pixi throws them out when nobody has drawn them for a while.
     for (const [source, soon] of this.#warmed) if (soon && !wanted.has(source)) { this.#warmed.delete(source); source.autoGarbageCollect = true; }
     for (const { frames, soon } of needed) {
@@ -107,8 +118,9 @@ export class Stage {
       // If it is on the screen after all, the next frame brings it back.
       if (!soon) { source.unload(); continue; }
       this.#app.renderer.texture.initSource(source);
-      return;
+      return false;
     }
+    return !wanted.has(undefined);
   }
   /** Always starts the scene afresh. */
   show(name: SceneName): void {

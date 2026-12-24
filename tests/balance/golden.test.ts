@@ -26,6 +26,8 @@ function same(state: GameState, { commands, days, end }: Pick<Recording, 'comman
 describe('contract 1 plays as it did when it was released, and contract 2 until its turrets fire or its second raid comes', () => {
   it.each(read('golden') as readonly (readonly [string, Recording])[])('%s', (_, recording) => {
     const state = newGame(String(recording.contract) as ContractId, recording.seed);
+    // The released game knew no plans, and let anybody build the twin turret.
+    state.plans.owned = ['turret'];
     same(state, recording);
   });
 

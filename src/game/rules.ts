@@ -28,7 +28,6 @@ export const STANDARD = {
   noisyHousing: NOISY_HOUSING as number,
   solarPower: SOLAR_POWER as number,
   habitatPower: BUILDINGS.habitat.power,
-  turretPower: BUILDINGS.turret.power,
   haulerEvery: HAULER.every as number,
   haulerStays: HAULER.stays as number,
   /** Ice seams on a rock beyond the usual two. */
@@ -36,7 +35,7 @@ export const STANDARD = {
 
   /** For how many days a red alert halves the rent. */
   alertRentDays: 0,
-  /** Nobody pays rent unless they are comfortable. */
+  /** A festival crowd, which pays more when it is comfortable, and less when it is not. */
   fussy: false,
   /** For how many days a mine digs double before its seam runs dry. 0 for the usual mine. */
   richDays: 0,
@@ -53,6 +52,7 @@ export const STANDARD = {
 
   // Raids
   raidWarningDays: RAID_WARNING_DAYS,
+  /** Then they need no power. */
   turretsNeedAlert: false,
   /** Any hit on one of our buildings destroys it. */
   fragile: false,
@@ -113,7 +113,7 @@ export const CAPTAIN_IDS = Object.keys(CAPTAINS) as readonly CaptainId[];
 export type BlueprintId = 'split' | 'hungry' | 'cold' | 'veins' | 'paper' | 'loud' | 'hold' | 'wells' | 'friends' | 'salvage' | 'glass' | 'buried' | 'insured';
 const BLUEPRINTS: Readonly<Record<BlueprintId, Change>> = {
   split: (r) => { r.scatterSplits = true; r.siloHolds = 4; },
-  hungry: (r) => { r.turretPower = 0; r.turretsNeedAlert = true; },
+  hungry: (r) => { r.turretsNeedAlert = true; },
   cold: (r) => { r.freeEngine = true; },
   veins: (r) => { r.richDays = 40; },
   paper: (r) => { r.buildCost /= 2; r.fragile = true; },

@@ -14,6 +14,7 @@ import type { FindsState } from './finds';
 import type { FleetState } from './fleet';
 import type { Hull, Part } from './hulls';
 import type { OrdersState } from './orders';
+import type { PlansState } from './plans';
 import type { QuickState } from './quick';
 import type { RaidState } from './raid';
 import type { RelationsState } from './relations';
@@ -171,6 +172,7 @@ export interface Colony {
 
 /** What each system keeps for itself. */
 export interface Slices {
+  plans: PlansState;
   raid: RaidState;
   belt: BeltState;
   orders: OrdersState;
@@ -203,6 +205,10 @@ export interface GameState extends Slices {
   shippedOf: Record<Ore, number>;
   prices: Record<Ore, Price>;
   loan: { taken: boolean; owed: number };
+  /** Upkeep that we owe Helion. */
+  tab: number;
+  /** The tab has been full and is not down to half yet, and unpaid people are cross. */
+  crewUnpaid: boolean;
   /** Every inhabited rock, ours and theirs. The first is always Anvil. */
   rocks: [Colony, ...Colony[]];
   result: 'won' | 'lost' | null;

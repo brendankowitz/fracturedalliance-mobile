@@ -116,6 +116,7 @@ Play at normal or double speed, or pause and give orders while paused. The game 
 - **One blueprint** from three offered after each win. It changes a rule for the rest of the charter.
 - **Anvil itself.** The same rock carries you through the whole charter, and its craters stay. You fly it to the start of every new contract, with a button to skip. Carrying on a saved game, or trying a lost contract again, goes straight to the rock.
 - **Your flagship.** *Late Fee* is with you from the start and joins every fight. After a win you can refit it onto a bigger hull. It keeps its name, scars and medals. Lose it and Helion sends a plain replacement.
+- **Plans you have ordered**, landed or not, also after a lost contract. A new charter starts without any.
 - **What rivals think of you.** Trust and grudges follow you.
 - **The plates** you have found.
 
@@ -189,7 +190,7 @@ There are nine contracts. You play seven, because twice you choose between two. 
 *Vex has filed a complaint about your existence.*
 
 - **Goal:** ship 240 crates by day 120, with three raids on the way.
-- **New:** turrets, shields, red alert, repairs.
+- **New:** pop guns, plans for a twin turret, shields, red alert, repairs.
 - **The catch:** red alert doubles your guns and stops your mines. You cannot hide behind it. A hit on the waterworks hurts more than a hit on a mine.
 - **Plate:** the count reaches zero, and engines start under the ground.
 
@@ -266,11 +267,17 @@ Most buildings care where they stand. That is the puzzle. You begin with 1,000 c
 | Waterworks | 240 | 1 power, 1 worker | Water for 12 | On an ice seam |
 | Refinery | 420 | 3 power, 2 workers | Doubles up to 2 mines | Only mines it touches |
 | Vault | 180 | – | Room for 20 more crates | Raiders go for it first |
-| Turret | 300 | 2 power, 1 worker | Shoots ships and missiles | Anywhere. It reaches the whole sky |
+| Pop gun | 150 | 1 power, 1 worker | Shoots ships and missiles, slowly | Anywhere. Every turret reaches the whole sky |
+| Twin turret | 300, and plans for 300 | 2 power, 1 worker | The same, twice as fast, and each round hurts the gunship twice as much | Anywhere, or on top of a pop gun for the difference |
+| Missile catcher | 260, and plans for 250 | 2 power, 1 worker | Shoots down missiles, very fast. No use against ships | Anywhere. Only where missiles come: "Missiles" |
 | Shield | 450 | 3 power | Takes hits for others | Covers the 8 cells around it |
 | Reactor | 520 | 2 workers | 12 power | If destroyed, damages all it touches |
 | Silo | 420 | 2 power, 1 worker | Holds 6 warheads | Anywhere |
 | Engine | 600 | 2 power, 1 worker | Moves Anvil, burning 1 ember a day | Above one of the three engine bells on the front rim. At most three, and only on Anvil |
+
+**Plans** are ordered once, in the middle of a contract, and they last for the whole charter. They are paid for at once, and they land with the next hauler. If one is tied up here when they are ordered, it is the one after. A hauler that a raid keeps out, or that finds the rock under way, brings them later. The card shows what they cost, in how many days they land, and what each turret costs after that. A second tap, on another place, pays, so that drumming on the card buys nothing. No ground lights up until the plans are here. An order cannot be cancelled. Wherever Odo can be called and trusts us at all, he sells a copy for half as much again, and that can be used at once. He offers none while an order is on its way. Both kinds can be on their way at once. If the contract ends first, the plans are there when the next one begins, except in the open belt, where everything ends with the round. With the plans, a pop gun can be made into a twin turret where it stands. It does not shoot for the day that this takes.
+
+No turret is the best one everywhere. Two pop guns shoot as much as one twin turret for the same money and power, and need no plans, but take twice the ground and people. A missile catcher gets as many missiles as two twin turrets and never looks at a ship. Turrets alone never beat the gunship.
 
 ### Trade: sell
 
@@ -324,7 +331,7 @@ Draw a line across their rock. A short line hits hard, a long line hits wide. La
 
 A call waits until you answer. Every reply shows what it costs and what will follow. You are never tricked by the interface, only by the people.
 
-You can also hire **one agent** at a time and send them to a rival to *look* (see every building), *meddle* (their turrets sleep for 10 days) or *frame* (another rival gets the blame for your next attack). A caught agent costs you 2 trust. Agents are for hire from contract 4 on. The Annex can be seen from afar and nobody minds what happens to it, so there they can only meddle.
+You can also hire **one agent** at a time and send them to a rival to *look* (see every building), *meddle* (their turrets sleep for 10 days) or *frame* (another rival gets the blame for your next attack). A caught agent costs you 2 trust. Agents are for hire from contract 4 on. The Annex can be seen from afar, with the missile catcher that waits for yours, and nobody minds what happens to it, so there they can only meddle.
 
 ### Burn: fly the rock
 

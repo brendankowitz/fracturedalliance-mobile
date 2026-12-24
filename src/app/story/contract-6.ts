@@ -4,6 +4,7 @@ import { commandHurt } from '@game/colony';
 import { craftAt, isFlagship, isReady } from '@game/fleet';
 import { raidsBy, wouldTrust } from '@game/relations';
 import { contractOf, dayOf, type GameState } from '@game/state';
+import { shootsShips } from '@game/turrets';
 import type { ContractCalls, When } from './call';
 
 const SHIPS: Readonly<Record<Party | 'nobody', string>> = { hollum: 'Odo lends three quick ships', grund: 'The Elder lends three slow, tough ships', nobody: 'The crew find two old ships' };
@@ -37,7 +38,7 @@ export const contract6: ContractCalls = {
     '6-missiles-odo': lent('missiles', 'hollum'),
     '6-missiles-crew': lent('missiles', 'nobody'),
     '6-engines': (s) => dayOf(s) >= (contractOf(s).later?.engine ?? 0),
-    '6-bare': (s) => PARTIES.some((who) => raidsBy(s, who).some((due) => due - s.tick <= WARNED * DAY)) && !s.rocks[0].buildings.some(({ kind, on, hurt }) => kind === 'turret' && on && !hurt) && !craftAt(s, 0).some((craft) => isReady(s, craft) && !isFlagship(craft)),
+    '6-bare': (s) => PARTIES.some((who) => raidsBy(s, who).some((due) => due - s.tick <= WARNED * DAY)) && !s.rocks[0].buildings.some((b) => shootsShips(b) && b.on && !b.hurt) && !craftAt(s, 0).some((craft) => isReady(s, craft) && !isFlagship(craft)),
     '6-hurt': commandHurt,
     '6-supper': (s) => s.sides.ally === 'nobody' && dayOf(s) >= 50,
     '6-half': (s) => dayOf(s) >= 75,

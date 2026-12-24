@@ -12,13 +12,14 @@ import { enginesOn, flightPlan } from '@game/move';
 import { RUN_UP, runLacks } from '@game/ram';
 import { onOurSide, refusedBy, wallsOf } from '@game/sides';
 import { colonyAt, contractOf, underAttack, type GameState, type Owner, type Rival } from '@game/state';
+import { shootsShips } from '@game/turrets';
 import type { BeltMap } from '@render/Map';
 import { mapArt, seamArt, urlOf } from '@render/pictures';
 import type { CueName } from '../audio/cues';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
 import { hasWhat, nameOf } from '../tells/belt';
-import { days as inDays } from '../tells/words';
+import { days as inDays, guns } from '../tells/words';
 import { Card } from './Card';
 import { BuyerCard, CourtCard } from './court';
 import { MoveButton, MoveCard, RamButton, RamWords, UnderWay, canMove, planMove } from './moving';
@@ -40,11 +41,10 @@ function fleetTrip(state: GameState, from: number, to: number): Trip {
 }
 /** What is known to wait there for whoever comes to fight. Nobody can count turrets on a rock that no one has seen. The card has room for one line of it on a small phone. */
 function waits(state: GameState, to: number, owner: Owner, known: boolean): string {
-  const walls = wallsOf(state, owner);
-  const { contempt } = state.fleet, count = colonyAt(state, to)?.buildings.filter(({ kind }) => kind === 'turret').length ?? 0, turrets = count === 0 ? 'no turrets' : count === 1 ? '1 turret' : `${count} turrets`;
+  const { contempt } = state.fleet, colony = colonyAt(state, to), turrets = colony === undefined ? 'no turrets' : guns(colony), walls = wallsOf(state, owner);
   if (contempt === null || contempt.lair !== to || contempt.hp <= 0) return known ? `${lives(state, owner)} It has ${turrets}${walls === 0 ? '' : `, and ${walls} walls round the command`}.` : lives(state, owner);
   if (!isHome(state, to)) return known ? `The gunship is out. It left ${turrets}.` : 'The gunship is out hunting.';
-  if (known && count > 0 && isSpared(state, owner)) return 'The gunship is here. Their turrets hold fire.';
+  if (known && colony?.buildings.some(shootsShips) === true && isSpared(state, owner)) return 'The gunship is here. Their turrets hold fire.';
   return known ? `The gunship is here, behind ${turrets}.` : 'The gunship sleeps here.';
 }
 

@@ -25,6 +25,9 @@ it('says how many haulers a flight misses', () => {
   expect(card(state, 122)).toContain('The hauler finds us');
   expect(card(state, 90)).toContain('We miss the next hauler.');
   expect(card(state, 20)).toContain('We miss the next 2 haulers.');
+  state.plans.coming = [{ kind: 'turret', after: null }];
+  expect(card(state, 122)).toContain('The hauler finds us');
+  expect(card(state, 90)).toContain('We miss the next hauler, and the plans. The one after brings them.');
 });
 
 it('says before the second tap what ramming somebody does to all their trust', () => {
