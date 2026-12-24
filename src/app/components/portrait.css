@@ -23,4 +23,4 @@
 .odd .lid { animation: none; } .odd .gaze { animation: none; }
 .odd.of-hollum .gaze { transform: translateX(13px); } .odd.of-hollum .lean { transform-origin: 300px 820px; }
 @keyframes closer { from { transform: scale(1.1); } to { transform: scale(1.17); } }
-@media (prefers-reduced-motion: reduce) { .portrait .lean, .portrait .lid, .portrait .gaze { animation: none; } }
+.calm .portrait .lean, .calm .portrait .lid, .calm .portrait .gaze { animation: none; }

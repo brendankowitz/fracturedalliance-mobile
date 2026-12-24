@@ -11,9 +11,9 @@ import { sendOff } from './journeys';
 import { planRaid, warning } from './raid';
 import { createRng } from './rng';
 import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState, type Rival } from './state';
-import type { GameEvent, System } from './systems';
+import type { Command, GameEvent, System } from './systems';
 import { newShip } from './hulls';
-import { hauler, priceOf } from './trade';
+import { hauler, priceOf, shipOne } from './trade';
 
 export const RIVALS: readonly Rival[] = ['kryll', 'hollum', 'grund'];
 export const MOST_TRUST = 5;
@@ -253,11 +253,13 @@ function demand(state: GameState, events: GameEvent[]): void {
   ring(state, plan.who, 'demand', events);
 }
 
+/** It is looked at once a day, and may have been signed at any moment of one. */
+const fullTurns = (age: number): number => Math.floor(Math.max(0, age) / (TRUCE.earns * DAY));
 function keepTruce(state: GameState, who: Rival, events: GameEvent[]): void {
   const { relations } = state, signed = relations.truce[who];
   if (signed !== null && relations.breaking[who] === null) {
     const age = state.tick - signed;
-    if (age > 0 && age % (TRUCE.earns * DAY) === 0) { speak(state, who, 'trustUp'); changeTrust(state, who, 1, events); }
+    if (fullTurns(age) > fullTurns(age - DAY)) { speak(state, who, 'trustUp'); changeTrust(state, who, 1, events); }
     if (age >= TRUCE.days * DAY) { relations.truce[who] = null; events.push({ type: 'truceOver', who }); }
   }
   // Whoever makes demands has a truce of their own to offer, in the story.
@@ -338,24 +340,33 @@ function endHaul(state: GameState, deal: StandingDeal, events: GameEvent[]): voi
   if (deal.missed >= DEAL.ends) state.relations.deals = state.relations.deals.filter((other) => other !== deal);
   events.push({ type: deal.missed >= DEAL.ends ? 'dealEnded' : 'dealMissed', who });
 }
+/** One promised crate. The hauler carries it, so whoever has a claim on what goes that way takes theirs first. */
+function sendPromised(state: GameState, deal: StandingDeal, events: GameEvent[]): boolean {
+  const terms = DEALS[deal.who], [{ stores, rock }] = state.rocks;
+  if (!('crates' in terms) || deal.sent >= terms.crates || stores[terms.ore] < 1) return false;
+  const price = priceOf(state, terms.ore) * terms.price, credits = shipOne(state, terms.ore, true) ? price : 0;
+  stores[terms.ore] -= 1;
+  deal.sent += 1;
+  state.credits += credits;
+  events.push({ type: 'sold', rock, ore: terms.ore, credits });
+  return true;
+}
+/** Before we load any of an ore ourselves, what we promised of it goes aboard. Otherwise a quick thumb would break the promise. */
+export function promisedFirst(state: GameState, command: Command, events: GameEvent[]): void {
+  if (command.type !== 'load' || command.rock !== state.rocks[0].rock || !hauler(state).docked) return;
+  for (const deal of state.relations.deals) {
+    const terms = DEALS[deal.who];
+    if ('crates' in terms && terms.ore === command.ore) while (sendPromised(state, deal, events));
+  }
+}
 /** What was promised goes aboard first, crate by crate, without being asked for. */
 function runDeals(state: GameState, events: GameEvent[]): void {
   const { deals } = state.relations;
   if (deals.length === 0) return;
-  const clock = hauler(state), [{ stores, rock }] = state.rocks;
+  const clock = hauler(state);
   if (!clock.docked) { if (clock.sinceLeft === 0) for (const deal of deals) endHaul(state, deal, events); return; }
   if (state.tick % DEAL.everyTicks !== 0) return;
-  for (const deal of deals) {
-    const terms = DEALS[deal.who];
-    if (!('crates' in terms) || deal.sent >= terms.crates || stores[terms.ore] < 1) continue;
-    const credits = priceOf(state, terms.ore) * terms.price;
-    stores[terms.ore] -= 1;
-    deal.sent += 1;
-    state.credits += credits;
-    state.shipped += 1;
-    state.shippedOf[terms.ore] += 1;
-    events.push({ type: 'sold', rock, ore: terms.ore, credits });
-  }
+  for (const deal of deals) sendPromised(state, deal, events);
 }
 
 /** Their rock on the map, if they have one. Without it there is nowhere to send an agent. */
@@ -483,7 +494,7 @@ function step(state: GameState, events: GameEvent[]): void {
       if (owner !== undefined && owner !== 'us') suffer(state, owner, event.type === 'destroyed', events);
     } else if (event.type === 'raid') {
       const colony = colonyAt(state, event.rock);
-      if (colony?.owner === 'us' && colony.ships.some((ship) => isEnemy(colony, ship))) sendHelp(state, colony, events);
+      if (colony?.owner === 'us' && colony.ships.some((ship) => isEnemy(colony, ship)) && contractOf(state).views.includes('comms')) sendHelp(state, colony, events);
     } else if (event.type === 'arrived' && event.journey.kind === 'agent' && event.journey.side === 'us') agentArrives(state, event.journey.to, event.journey.load.task, events);
   }
   runDeals(state, events);

@@ -37,6 +37,17 @@ describe('a truce', () => {
     expect(about(state, 'hollum')).toEqual([]);
     expect(truceLeft(state, 'hollum')).toBe(TRUCE.days * DAY);
   });
+  it('earns the same when it is signed in the middle of a day', () => {
+    const state = calm();
+    for (let n = 0; n < 77; n += 1) step(state);
+    apply(state, { type: 'truce', who: 'grund' });
+    days(state, 19);
+    expect(state.relations.trust.grund).toBe(3);
+    days(state, 2);
+    expect(state.relations.trust.grund).toBe(4);
+    expect(days(state, 21).filter((event) => event.type === 'truceOver')).toHaveLength(1);
+    expect(state.relations.trust.grund).toBe(5);
+  });
   it('earns 1 trust for every 20 days kept, and runs out after 40', () => {
     const state = calm();
     apply(state, { type: 'truce', who: 'grund' });
@@ -101,6 +112,16 @@ describe('a truce', () => {
     expect(atPeace(state, 'grund')).toBe(true);
     expect(state.relations.raids.grund.sent).toBe(0);
   });
+});
+
+it('nobody sends help in a contract without Comms, however well they think of us', () => {
+  const help = (contract: '3a' | '4'): boolean => {
+    const state = newGame(contract, 8);
+    for (const who of RIVALS) state.relations.trust[who] = 5;
+    planRaid(state, { who: 'kryll', rock: 0, ships: 2, due: state.tick + 2 * DAY }, []);
+    return days(state, 8).some((event) => event.type === 'help');
+  };
+  expect([help('3a'), help('4')]).toEqual([false, true]);
 });
 
 describe('no trust at all', () => {
@@ -236,6 +257,26 @@ describe('gifts and deals', () => {
     expect(later).toContainEqual({ type: 'dealMissed', who: 'hollum' });
     expect(later).toContainEqual({ type: 'dealEnded', who: 'hollum' });
     expect(dealWith(state, 'hollum')).toBeUndefined();
+  });
+  it('puts what was promised aboard before anything we load ourselves', () => {
+    const state = calm(3, '4'), [{ stores }] = state.rocks;
+    apply(state, { type: 'truce', who: 'hollum' });
+    apply(state, { type: 'deal', who: 'hollum' });
+    while (!hauler(state).docked) { step(state); mend(state); }
+    stores.ember = 5;
+    apply(state, { type: 'load', rock: 0, ore: 'ember', crates: 5 });
+    expect([dealWith(state, 'hollum')?.sent, stores.ember, state.shippedOf.ember]).toEqual([4, 0, 5]);
+  });
+  it('pay nothing for a crate that Marlow has a claim on', () => {
+    const state = calm(3, '4'), [{ stores }] = state.rocks;
+    apply(state, { type: 'truce', who: 'hollum' });
+    apply(state, { type: 'deal', who: 'hollum' });
+    while (!hauler(state).docked) { step(state); mend(state); }
+    state.loan = { taken: true, owed: 3 };
+    stores.ember = 4;
+    const paid = apply(state, { type: 'load', rock: 0, ore: 'ember', crates: 1 }).flatMap((event) => (event.type === 'sold' ? [event.credits > 0] : []));
+    expect(paid).toEqual([false, false, false, true]);
+    expect(state.loan.owed).toBe(0);
   });
   it('thanks for the wrong ore, but brings no trust, and the right one can still be sent', () => {
     const state = calm(1), [{ stores }] = state.rocks;

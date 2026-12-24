@@ -41,4 +41,4 @@
   /* No room for a row of its own, so the way back stands in the corner. */
   .talk { position: relative; } .talk .actions .everyone { position: absolute; top: 5px; right: 5px; width: 76px; padding: 2px; font-size: 13px; } .about-all .banner h2 { margin-right: 80px; } .talk .banner h2 { white-space: normal; line-height: 1.05; }
 }
-@media (prefers-reduced-motion: reduce) { .answer, .order-bar .going { animation: none; } .order-bar .going { display: none; } }
+.calm .answer { animation: none; } .calm .order-bar .going { display: none; }

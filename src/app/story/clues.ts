@@ -1,11 +1,11 @@
 /** The calls that give the truth of this charter away, and the false trail beside them. Their words are in src/story/truths.ts. */
-import { dayOf, type GameState } from '@game/state';
+import { contractOf, dayOf, type GameState } from '@game/state';
 import { TRUTHS } from '../../story/truths';
 import { toCall, type Call, type Charter, type When } from './call';
 
 const from = (contract: number, day: number): When => (state) => Number.parseInt(state.contract) === contract && dayOf(state) >= day;
-/** Before the first rock is scanned: as soon as a scout is on its way, and on day 10 where nobody scans. */
-const beforeScan: When = (state) => Number.parseInt(state.contract) === 3 && (dayOf(state) >= 10 || state.belt.journeys.some(({ kind, side }) => kind === 'scout' && side === 'us'));
+/** Before the first rock is scanned: as soon as a scout is on its way, and on day 10 if nobody has. Without a map there is nothing to scan. */
+const beforeScan: When = (state) => Number.parseInt(state.contract) === 3 && contractOf(state).belt !== undefined && (dayOf(state) >= 10 || state.belt.journeys.some(({ kind, side }) => kind === 'scout' && side === 'us'));
 
 /** By call id. Those of contracts 5 and 6 have yet to be added. */
 export const CLUES: Readonly<Record<string, When>> = {
