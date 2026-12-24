@@ -3,7 +3,7 @@ import type { Kind } from '@game/content';
 import type { ContractId } from '@game/contracts';
 import { newGame } from '@game/newGame';
 import { BLUEPRINT_IDS, CAPTAIN_IDS, CONDITION_IDS, PLAIN, type Setup } from '@game/rules';
-import { BALANCED, GUARDED, play } from './player';
+import { BALANCED, GUARDED, play, sellAll } from './player';
 
 const SETUPS: readonly (readonly [string, Partial<Setup>])[] = [
   ...CAPTAIN_IDS.map((captain) => [captain, { captain }] as const), ...BLUEPRINT_IDS.map((id) => [id, { blueprints: [id] }] as const), ...CONDITION_IDS.map((condition) => [condition, { condition }] as const),
@@ -11,7 +11,7 @@ const SETUPS: readonly (readonly [string, Partial<Setup>])[] = [
 const SEEDS = [1, 2, 3, 4];
 /** How many of the four are won by somebody who only follows a list. */
 const wins = (contract: ContractId, list: readonly Kind[], setup: Partial<Setup>): number =>
-  SEEDS.filter((seed) => play(newGame(contract, seed, { ...PLAIN, ...setup }), list, 0.5, true, Infinity, true).state.result === 'won').length;
+  SEEDS.filter((seed) => play(newGame(contract, seed, { ...PLAIN, ...setup }), list, 0.5, true, Infinity, { manage: sellAll, adapts: true }).state.result === 'won').length;
 
 /** What goes badly together. Each is played by somebody who defends, repairs and answers alarms. */
 const PAIRS: readonly (readonly [string, Partial<Setup>])[] = [
@@ -21,7 +21,7 @@ const PAIRS: readonly (readonly [string, Partial<Setup>])[] = [
 ];
 it('being well insured is no trap beside any captain or sky, and a great help to somebody without turrets', () => {
   const eight = [1, 2, 3, 4, 5, 6, 7, 8], won = (setup: Partial<Setup>, list = GUARDED): number =>
-    eight.filter((seed) => play(newGame('2', seed, { ...PLAIN, ...setup }), list, 0.5, true, Infinity, true).state.result === 'won').length;
+    eight.filter((seed) => play(newGame('2', seed, { ...PLAIN, ...setup }), list, 0.5, true, Infinity, { manage: sellAll, adapts: true }).state.result === 'won').length;
   let without = 0, insured = 0;
   for (const [name, setup] of PAIRS) {
     const plain = won(setup), covered = won({ ...setup, blueprints: ['insured'] });

@@ -5,12 +5,11 @@ import { goalLine, goalOf } from '@game/goal';
 import { contractOf, dayOf, deadlineOf } from '@game/state';
 import { blueprintsFor, canSkipAhead, choicesOf, LICENCES, type Profile } from '@progress/profile';
 import { CAPTAINS } from '../../story/captains';
-import { CONTRACT_STORY } from '../../story/contracts';
-import type { Talk } from '../../story/types';
 import type { Game, Outcome } from '../Game';
 import { BLUEPRINTS, CONDITIONS, QUIET } from '../names';
 import type { Session } from '../Session';
-import { plateOf, SPEAKERS } from '../story';
+import { lastWord, plateOf } from '../story';
+import { Said } from './Calling';
 import { Flaw, Tabs } from './Deck';
 import { Icon } from './icons';
 import { NewVersion } from './Phone';
@@ -22,11 +21,6 @@ const OPENS_BELT = 2;
 
 function Licences({ left }: { readonly left: number }): ReactElement {
   return <div className="licences" role="img" aria-label={`${left} of ${LICENCES} licences left`}>{Array.from({ length: LICENCES }, (_, n) => <span key={n} className={n < left ? 'amber' : 'gone'}><Icon name="licence" /></span>)}</div>;
-}
-
-/** What somebody had to say about it. */
-function Said({ talk }: { readonly talk: Talk }): ReactElement {
-  return <div className="led said"><p className="blue">{SPEAKERS[talk.who].name}</p>{talk.lines.map((line) => <p key={line}>{line}</p>)}</div>;
 }
 
 export function MenuSheet({ game, session }: { readonly game: Game; readonly session: Session }): ReactElement {
@@ -123,7 +117,7 @@ export function PlateScreen({ game }: { readonly game: Game }): ReactElement | n
           {plate.lines.map((line) => <p key={line}>{line}</p>)}
         </article>
         <p className="aside">{plate.after}</p>
-        <Said talk={CONTRACT_STORY[outcome.contract].won} />
+        <Said talk={lastWord(outcome.contract, 'won')} />
         <button type="button" className="go whole" data-testid="onward" autoFocus onClick={() => { game.afterPlate(); }}>{nextContracts(outcome.contract).length > 0 ? 'Next contract' : 'Keep the plate'}</button>
       </div>
     </div>
@@ -138,7 +132,7 @@ function howClose({ goal, reason, contract, day }: Outcome): string {
 }
 
 export function LostScreen({ game }: { readonly game: Game }): ReactElement {
-  const { outcome, profile } = game, over = profile.licences <= 0, talk = outcome === null ? null : CONTRACT_STORY[outcome.contract].lost[outcome.reason === 'late' ? 'deadline' : 'command'];
+  const { outcome, profile } = game, over = profile.licences <= 0, talk = outcome === null || outcome.reason === 'gaveUp' ? null : lastWord(outcome.contract, outcome.reason);
   const known = profile.plates.length;
   return (
     <div className="over solid">

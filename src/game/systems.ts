@@ -83,4 +83,5 @@ export interface System {
   step(state: GameState, events: GameEvent[]): void;
 }
 
-export const SYSTEMS: readonly System[] = [colony, trade, belt, raid, orders, relations, fleet, barrage, burn, finds, quick, crisis];
+/** Relations come last, so that they see everything the others did to a rival in the same tick. */
+export const SYSTEMS: readonly System[] = [colony, trade, belt, raid, orders, fleet, barrage, burn, finds, quick, crisis, relations];

@@ -51,7 +51,6 @@
 .ask.late > div { background: linear-gradient(180deg, #e8a44a, #9a5a16); } .ask.full > div { background: linear-gradient(180deg, #7ff0b4, #2b9a66); }
 .goal.ask > span { display: flex; justify-content: center; align-items: center; gap: 9px; } .ask em { display: inline-flex; align-items: center; gap: 2px; font-style: normal; } .ask img { width: 19px; height: 19px; }
 
-.said { display: flex; flex-direction: column; gap: 5px; font-size: 14px; line-height: 1.35; }
 
 /* The menu: both sides are as tall, and long lists of blueprints scroll */
 .side { display: flex; flex-direction: column; gap: 5px; height: 196px; overflow-y: auto; } .side:has(.switch) { gap: 11px; justify-content: space-between; } .side p b { color: #ffc877; }
