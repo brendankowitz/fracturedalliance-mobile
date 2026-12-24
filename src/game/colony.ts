@@ -214,7 +214,7 @@ export function effectHere(state: GameState, colony: Colony, kind: Kind, cell: n
     const fed = fedHabitats(state, colony), { brings, days, left } = canteenHere(state, colony, cell);
     if (!near('habitat').some((b) => !fed.has(b.id) && isQuiet(state, colony, b.cell))) return 'Touches no quiet habitat that needs one. It would earn nothing here.';
     if (brings <= 0) return 'Earns nothing until more people fill the habitats here.';
-    return `Brings ${brings} a day after upkeep. Pays for itself in ${days} days${days > left ? `, but only ${left} ${left === 1 ? 'is' : 'are'} left` : ''}.`;
+    return `Brings ${brings} a day for ${BUILDINGS.canteen.workers} worker. Pays for itself in ${days} days${days > left ? `, but only ${left} ${left === 1 ? 'is' : 'are'} left` : ''}.`;
   }
   if (kind === 'mine') return near('habitat').length > 0 ? 'Disturbs the housing beside it' : ruleOf(state, 'mine');
   if (kind === 'shield') {

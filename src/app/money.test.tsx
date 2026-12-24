@@ -166,8 +166,8 @@ describe('the canteen', () => {
       change(state, cell);
       return effectHere(state, anvil, 'canteen', cell);
     };
-    expect(card(12, 30)).toBe('Brings 5 a day after upkeep. Pays for itself in 41 days.');
-    expect(card(8, 70)).toBe('Brings 2 a day after upkeep. Pays for itself in 101 days, but only 29 are left.');
+    expect(card(12, 30)).toBe('Brings 5 a day for 1 worker. Pays for itself in 41 days.');
+    expect(card(8, 70)).toBe('Brings 2 a day for 1 worker. Pays for itself in 101 days, but only 29 are left.');
     expect(card(4, 30)).toBe('Earns nothing until more people fill the habitats here.');
     expect(card(12, 30, ({ rocks: [anvil] }, cell) => { anvil.buildings.push({ ...newBuilding(99, 'mine', cell, DAY), on: true }); })).toMatch(/^Touches no quiet habitat/);
     // It is lost once the day after the last has begun: day 100 is still paid for.
