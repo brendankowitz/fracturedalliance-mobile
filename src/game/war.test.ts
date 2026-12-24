@@ -295,6 +295,19 @@ describe('a battle', () => {
     expect(anvil.rockets).toHaveLength(RACK.missiles);
     expect(until(state, () => anvil.rockets.length === 0).filter(({ type }) => type === 'rocketHit')).toHaveLength(RACK.missiles);
   });
+  it('looses them all at the ship that was marked, or else at the gunship, however many others are nearer', () => {
+    for (const marked of [true, false]) {
+      const state = dry(), [anvil] = state.rocks, raiders = [30, 60, 90, 120].map((x) => newWarship(state, 'kryll', 'raider', { x, y: -150, heading: 2 })), far = raiders[3];
+      anvil.ships.push(newWarship(state, 'us', 'fighter', HERE, { parts: ['rack'] }), ...raiders);
+      bringContempt(state, anvil);
+      const gunship = anvil.ships.find(({ hull }) => hull === 'contempt');
+      if (gunship === undefined || far === undefined) throw new Error('Nobody came');
+      gunship.y = -300;
+      if (marked) anvil.focus = far.id;
+      apply(state, { type: 'fireRacks', rock: 0 });
+      expect(anvil.rockets.map(({ foe }) => foe)).toEqual(new Array(RACK.missiles).fill(marked ? far.id : gunship.id));
+    }
+  });
   it('looses them twice, from ships that break sooner, for whoever flies a glass cannon', () => {
     const state = newGame('5a', 4, { ...PLAIN, blueprints: ['glass'] }), [anvil] = state.rocks, ship = newWarship(state, 'us', 'fighter', HERE, { parts: ['rack'] });
     expect(ship.most).toBe(newWarship(dry(), 'us', 'fighter', HERE, {}).most / 2);
