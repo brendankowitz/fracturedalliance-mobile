@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import { newProfile } from '@progress/profile';
+import { deal, newProfile, type Profile } from '@progress/profile';
 import { App } from './App';
 import { Game } from './Game';
 
@@ -12,7 +12,7 @@ vi.stubGlobal('matchMedia', () => new EventTarget());
 vi.stubGlobal('ResizeObserver', class { observe = vi.fn(); disconnect = vi.fn(); });
 
 it('taps the rock only with a finger that went down on it', async () => {
-  const game = new Game({ read: () => JSON.stringify({ ...newProfile(3), flown: true, heard: [] }), write: () => undefined });
+  const profile: Profile = { ...newProfile(3), flown: true, heard: [] }, game = new Game({ read: () => JSON.stringify({ ...profile, run: deal(profile) }), write: () => undefined });
   render(<App game={game} />);
   fireEvent.click(await screen.findByTestId('start'));
   fireEvent.click(screen.getByTestId('answer'));

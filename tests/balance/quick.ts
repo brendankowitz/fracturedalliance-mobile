@@ -1,6 +1,6 @@
 /** Players of the open belt with habits of their own. Each looks at the rock a few times a day and does the next thing it believes in. */
 import { CELLS } from '@game/board';
-import { askOf, aboard, findHere, setupOf, type Gift } from '@game/quick';
+import { askOf, aboard, canDeepen, drillCost, findHere, setupOf, type Gift } from '@game/quick';
 import { affords, canBuild, costToBuild, digging, fits, lacking, roomIn, stored, storeSize, supply, tightest } from '@game/colony';
 import { DAY, ORES, type Kind, type Ore } from '@game/content';
 import { newGame } from '@game/newGame';
@@ -18,8 +18,10 @@ export interface Habit {
   readonly wants: (n: number) => Partial<Record<Kind, number>>;
   /** Places it keeps free, so that people stay comfortable. */
   readonly spare: number;
-  /** How many crates it will buy from Odo for each hauler, at most. */
+  /** How short of an ask it may be and still go to Odo for the rest. */
   readonly buys: number;
+  /** The most it pays for a deep drill, unless it is rich. */
+  readonly drills: number;
   /** Whether it refuses Vex, to be raided. */
   readonly dares: boolean;
   readonly likes: (gift: Gift) => number;
@@ -34,26 +36,32 @@ const capped = (n: number, most: number): number => Math.max(0, Math.min(most, M
 
 export const HABITS: readonly Habit[] = [
   {
-    name: 'digger', spare: 0, buys: 12, dares: false, careful: true,
+    name: 'digger', spare: 0, buys: 12, drills: 1500, dares: false, careful: true,
     wants: (n) => ({ mine: capped(3 + n * 0.6, 9), refinery: capped(n / 2.5, 4), vault: capped(n / 3, 5), turret: capped((n - 1) / 3, 2), shield: capped(n / 7, 1) }),
-    likes: likes('refinery', 'people', 'veins', 'habitat', 'life', 'buried', 'insured', 'wells', 'turret', 'loud', 'shield', 'hull', 'salvage'),
+    likes: likes('drills', 'refinery', 'people', 'veins', 'habitat', 'life', 'buried', 'insured', 'wells', 'turret', 'loud', 'shield', 'hull', 'salvage'),
   },
   {
-    name: 'landlord', spare: 3, buys: 60, dares: false, careful: true,
-    wants: (n) => ({ mine: capped(2 + n * 0.3, 5), habitat: capped(1 + n * 0.55, 8), refinery: capped(n / 5, 2), vault: capped(n / 4, 3), turret: capped((n - 1) / 3, 2), shield: capped(n / 7, 1) }),
-    likes: likes('loud', 'habitat', 'life', 'wells', 'people', 'refinery', 'insured', 'shield', 'turret', 'hull', 'salvage', 'buried'),
+    name: 'landlord', spare: 3, buys: 60, drills: 1000, dares: false, careful: true,
+    wants: (n) => ({ mine: capped(3 + n * 0.35, 6), habitat: capped(1 + n * 0.55, 8), refinery: capped(n / 5, 2), vault: capped(n / 4, 3), turret: capped((n - 1) / 3, 2), shield: capped(n / 7, 1) }),
+    likes: likes('loud', 'people', 'drills', 'habitat', 'life', 'wells', 'refinery', 'insured', 'shield', 'turret', 'hull', 'salvage', 'buried'),
   },
   {
-    name: 'fighter', spare: 0, buys: 25, dares: true, careful: true,
+    name: 'fighter', spare: 0, buys: 25, drills: 700, dares: true, careful: true,
     wants: (n) => ({ mine: capped(3 + n * 0.45, 7), refinery: capped(n / 3.5, 3), vault: capped(n / 3, 4), turret: capped(n * 0.5, 6), shield: capped(n / 5, 2) }),
-    likes: likes('salvage', 'hull', 'turret', 'shield', 'refinery', 'people', 'habitat', 'life', 'insured', 'buried', 'wells'),
+    likes: likes('salvage', 'hull', 'drills', 'turret', 'shield', 'refinery', 'people', 'habitat', 'life', 'insured', 'buried', 'wells'),
   },
   {
-    name: 'bit of each', spare: 1, buys: 25, dares: false, careful: true,
+    name: 'bit of each', spare: 1, buys: 25, drills: 1000, dares: false, careful: true,
     wants: (n) => ({ mine: capped(3 + n * 0.45, 7), refinery: capped(n / 3, 3), vault: capped(n / 3, 4), turret: capped(n / 3, 4), shield: capped(n / 6, 1) }),
-    likes: likes('refinery', 'people', 'turret', 'habitat', 'life', 'hull', 'shield', 'salvage', 'insured', 'wells', 'loud', 'buried'),
+    likes: likes('refinery', 'drills', 'people', 'turret', 'habitat', 'life', 'hull', 'shield', 'salvage', 'insured', 'wells', 'loud', 'buried'),
   },
-  { name: 'careless', spare: 0, buys: 0, dares: true, careful: false, wants: (n) => ({ mine: capped(3 + n, 9) }), likes: () => 0 },
+  {
+    // Buys everything Odo will sell, whether or not it is needed.
+    name: 'buyer', spare: 1, buys: Infinity, drills: 700, dares: false, careful: true,
+    wants: (n) => ({ mine: capped(3 + n * 0.45, 7), refinery: capped(n / 3, 3), vault: capped(n / 3, 5), turret: capped(n / 3, 4), shield: capped(n / 6, 1) }),
+    likes: likes('refinery', 'people', 'drills', 'turret', 'habitat', 'life', 'hull', 'shield', 'salvage', 'insured', 'wells', 'loud', 'buried'),
+  },
+  { name: 'careless', spare: 0, buys: 0, drills: 0, dares: true, careful: false, wants: (n) => ({ mine: capped(3 + n, 9) }), likes: () => 0 },
 ];
 
 const EVERY = Array.from({ length: CELLS }, (_, cell) => cell);
@@ -67,7 +75,7 @@ function next(state: GameState, habit: Habit): Kind | null {
   };
   if (habit.careful && Math.min(plan.air, plan.water) < anvil.people + habit.spare) { const kind: Kind = plan.air <= plan.water ? 'life' : 'water'; if (room(kind)) return powered(kind); }
   for (const kind of ['mine', 'turret', 'refinery', 'vault', 'shield', 'habitat'] as const) {
-    if (have(kind) >= Math.max(wants[kind] ?? 0, state.quick.free.includes(kind) ? have(kind) + 1 : 0) || !room(kind)) continue;
+    if (have(kind) >= Math.max((wants[kind] ?? 0) + (kind === 'mine' && habit.careful ? Math.floor(state.credits / 800) : 0), state.quick.free.includes(kind) ? have(kind) + 1 : 0) || !room(kind)) continue;
     const why = lacking(state, anvil, kind);
     if (why?.includes('worker') === true) { if (roomIn(plan) > anvil.people + habit.spare) continue; const more = grow(); if (more !== null) return powered(more); continue; }
     return powered(kind);
@@ -76,17 +84,19 @@ function next(state: GameState, habit: Habit): Kind | null {
   function powered(kind: Kind): Kind { return lacking(state, anvil, kind)?.includes('power') === true && room('solar') ? 'solar' : kind; }
 }
 
-function answer(state: GameState, habit: Habit): void {
+/** Returns whether there was a choice: two answers or more that it could pay for. */
+function answer(state: GameState, habit: Habit): boolean {
   const { call } = state.quick;
-  if (call === null) return;
+  if (call === null) return false;
   const demand = PEOPLE.kryll.demands.find(({ id }) => id === call), find = findHere(call);
   const replies = demand !== undefined ? (habit.dares ? [demand.refuse, demand.meet] : [demand.meet, demand.refuse]) : find?.choices ?? [];
   const { replies: ready } = toCall({ id: call, who: 'crew', when: '', lines: [], replies });
-  const reply = ready.find(({ cost = [] }) => cost.every((effect) => affords(state, state.rocks[0], effect) && !('credits' in effect && effect.credits < -200)));
+  const open = ready.filter(({ cost = [] }) => cost.every((effect) => affords(state, state.rocks[0], effect))), reply = open.find(({ cost = [] }) => !cost.some((effect) => 'credits' in effect && effect.credits < -200));
   for (const effect of reply?.cost ?? []) apply(state, { type: 'effect', rock: 0, effect });
   for (const command of reply?.then ?? []) apply(state, command);
   const after = find?.choices.find(({ text }) => text === reply?.text)?.next;
   apply(state, { type: 'answered', ...(after === undefined ? {} : { next: after }) });
+  return open.length > 1;
 }
 
 /** Loads what the hauler asked for, and sells the rest only when the store is getting full. */
@@ -106,15 +116,20 @@ function trade(state: GameState, habit: Habit): void {
   const hold = aboard(state), left = (clock.docked ? state.rules.haulerStays * DAY - clock.ticks : clock.ticks + state.rules.haulerStays * DAY) / DAY;
   if (state.quick.full && clock.docked) return;
   const short = ask.crates - hold.all - stored(anvil) - digging(state, anvil) * left, some = ask.some === null ? 0 : ask.some.crates - hold.some - anvil.stores[ask.some.ore];
+  // The one that buys all it can afford stops only at the last of its money, once it has mines to live on.
+  if (habit.buys === Infinity && state.quick.hauler > 2) { for (const ore of ORES) while (state.credits > askedFor(state, ore, 5) + 100 && !state.quick.full && apply(state, { type: 'buy', rock: 0, ore, crates: 5 }).length > 0); return; }
   if (left > 9 || (short <= 0 && some <= 0) || short > habit.buys) return;
   const ore = ask.some !== null && some > 0 ? ask.some.ore : [...ORES].sort((a, b) => askedFor(state, a, 1) - askedFor(state, b, 1))[0] ?? 'greyline';
   if (canBuy(state, anvil, ore, 5)) apply(state, { type: 'buy', rock: 0, ore, crates: 5 });
 }
 
-export interface Round { readonly state: GameState; readonly filled: number; readonly day: number; readonly hits: number; readonly downed: number; readonly bought: number; readonly over: 'short' | 'command' | 'endless' }
+export interface Round { readonly state: GameState; readonly filled: number; readonly day: number; readonly hits: number; readonly downed: number; readonly bought: number; readonly most: number;
+  /** The hauler that was awaited at each choice of answers, gift and drill, and at each thing built. */
+  readonly decided: readonly number[]; readonly built: readonly number[]; readonly over: 'short' | 'command' | 'endless' }
 export function playBelt(seed: number, habit: Habit, change: Partial<Setup> = {}, look?: (state: GameState) => void): Round {
   const state = newGame('2', seed, { ...setupOf(seed), ...change }, 'quick'), [anvil] = state.rocks;
-  let hits = 0, downed = 0, bought = 0;
+  const decided: number[] = [], built: number[] = [];
+  let hits = 0, downed = 0, bought = 0, most = 0;
   while (state.result === null && dayOf(state) < 400) {
     for (const event of step(state)) { if (event.type === 'hit' || event.type === 'destroyed') hits += 1; if (event.type === 'salvaged') downed += event.crates; }
     look?.(state);
@@ -122,18 +137,22 @@ export function playBelt(seed: number, habit: Habit, change: Partial<Setup> = {}
     const stock = stored(anvil), sold = state.shipped;
     trade(state, habit);
     bought += Math.max(0, stored(anvil) - stock + state.shipped - sold);
-    answer(state, habit);
+    if (state.quick.gifts.length > 0) decided.push(state.quick.hauler);
+    if (answer(state, habit)) decided.push(state.quick.hauler);
+    most = Math.max(most, state.credits);
     if (state.quick.gifts.length > 0) apply(state, { type: 'gift', choice: habit.likes(state.quick.gifts[0] as Gift) >= habit.likes(state.quick.gifts[1] as Gift) ? 0 : 1 });
     if (!habit.careful && state.tick % (DAY * 3) !== 0) continue;
     if (habit.careful && anvil.buildings.some((b) => b.hurt) && state.credits < state.rules.repairCost) apply(state, { type: 'loan' });
     for (const b of anvil.buildings) if (b.hurt) apply(state, { type: 'repair', rock: 0, cell: b.cell });
     if (habit.careful && underAttack(anvil) !== anvil.alert && anvil.buildings.some((b) => b.kind === 'turret' && finished(b))) apply(state, { type: 'alert', rock: 0 });
     for (const b of anvil.buildings) if (b.kind === 'mine' && finished(b) && anvil.site.seams[b.cell] === null) apply(state, { type: 'scrap', rock: 0, cell: b.cell });
+    const cost = drillCost(state), shallow = anvil.buildings.find((b) => canDeepen(state, b) && b.on);
+    if (shallow !== undefined && cost <= Math.max(habit.drills, state.credits / 2) && state.credits >= cost + (cost > 0 ? 150 : 0) && (cost === 0 || state.quick.hauler > 3) && apply(state, { type: 'drill', rock: 0, cell: shallow.cell }).length > 0) { decided.push(state.quick.hauler); continue; }
     const kind = next(state, habit);
     if (kind === null || lacking(state, anvil, kind) !== null || (costToBuild(state, kind) > 0 && state.credits - costToBuild(state, kind) < 60)) continue;
     const cell = EVERY.filter((c) => canBuild(state, anvil, kind, c)).sort((a, b) => worth(anvil, kind, b) - worth(anvil, kind, a))[0];
-    if (cell !== undefined) apply(state, { type: 'build', rock: 0, kind, cell });
+    if (cell !== undefined && apply(state, { type: 'build', rock: 0, kind, cell }).length > 0) built.push(state.quick.hauler);
   }
   const over = state.result === null ? 'endless' : anvil.buildings.some((b) => b.kind === 'command') ? 'short' : 'command';
-  return { state, filled: state.quick.filled, day: dayOf(state), hits, downed, bought, over };
+  return { state, filled: state.quick.filled, day: dayOf(state), hits, downed, bought, most, decided, built, over };
 }

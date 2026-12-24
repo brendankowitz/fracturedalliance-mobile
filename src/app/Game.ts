@@ -8,7 +8,6 @@ import { newGame } from '@game/newGame';
 import { setupOf } from '@game/quick';
 import type { BlueprintId } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
-import { step } from '@game/step';
 import {
   blueprintsFor, choicesOf, choose, conditionOf, deal, isNewer, isUntouched, newCharter, newProfile, openProfile, pick, settle, unseenFrom,
   type Friend, type Profile, type ProfileStore, type Settings,
@@ -19,7 +18,7 @@ import type { CaptainId } from '../story/captains';
 import { cuesFor, type CueName } from './audio/cues';
 import { SoundEngine } from './audio/SoundEngine';
 import { Session } from './Session';
-import { showcase, SHOWCASE_DAYS } from './showcase';
+import { showcase, SHOWCASE_DAYS, stepShowcase } from './showcase';
 import { VIEWS } from './views';
 import type { Drag } from './views/view';
 
@@ -29,7 +28,9 @@ export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate
 export interface Outcome { readonly contract: ContractId; readonly day: number; readonly goal: Progress; readonly reason: 'late' | 'command' }
 
 /** What a round of the open belt came to. */
-export interface BeltOutcome { readonly state: GameState; readonly best: number; readonly today: boolean }
+export interface BeltOutcome { readonly state: GameState; readonly best: number;
+  /** The day it was the belt of, if it was one. */
+  readonly day: number | null }
 
 /** Always one that has a belt code. */
 export const freshSeed = (): number => (crypto.getRandomValues(new Uint32Array(1))[0] ?? 1) % CODES;
@@ -71,8 +72,8 @@ export class Game {
   /** Part of a tick owed to the colony behind the title. */
   #owed = 0;
   #ending = 0;
-  /** Whether Anvil has yet to fly to its next site. */
-  #away = false;
+  /** Whether Anvil has yet to fly to its next site. After a reload it flies again, because the flight is where the sky is told of. */
+  #away = true;
   readonly #lessMotion = window.matchMedia(LESS_MOTION);
   /** The finger that went down on the picture, and where. Only the same one, lifted there, is a tap. */
   #finger: { readonly id: number; readonly from: Point; dragging: boolean } | null = null;
@@ -252,7 +253,7 @@ export class Game {
       stage.scene?.draw(session.state, session.rock, session.looks[scene], session.part, dt);
       if (this.#ending > 0) { this.#ending -= seconds; if (this.#ending <= 0) this.#finish(session.state); }
     } else if (this.#demo !== null) {
-      for (this.#owed += dt * DEMO_TICKS; this.#owed >= 1; this.#owed -= 1) stage.scene?.events(this.#demo, 0, step(this.#demo));
+      for (this.#owed += dt * DEMO_TICKS; this.#owed >= 1; this.#owed -= 1) stage.scene?.events(this.#demo, 0, stepShowcase(this.#demo));
       stage.scene?.draw(this.#demo, 0, { kind: null, cell: null }, this.#owed, dt);
       if (dayOf(this.#demo) > SHOWCASE_DAYS || this.#demo.result !== null) this.#demo = showcase();
     }
@@ -260,8 +261,8 @@ export class Game {
 
   #settle(state: GameState): void {
     if (state.mode === 'quick') {
-      const { shape } = state.quick;
-      this.belt = { state, best: this.profile.quickBest[shape] ?? 0, today: state.seed === beltOfDay(this.profile.quickDay?.day ?? -1) };
+      const { quickBest, quickDay } = this.profile;
+      this.belt = { state, best: quickBest[state.quick.shape] ?? 0, day: quickDay !== null && state.seed === beltOfDay(quickDay.day) ? quickDay.day : null };
       this.profile = settle(this.profile, state);
       this.#save();
       return;

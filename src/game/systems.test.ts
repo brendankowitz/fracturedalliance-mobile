@@ -67,7 +67,7 @@ describe('rules', () => {
     const paper = game({ blueprints: ['paper', 'hungry'] });
     expect(costOf(paper, 'solar')).toBe(costOf(game(), 'solar') / 2);
     expect(powerOf(paper, 'turret')).toBe(0);
-    expect(game({ captain: 'racer', blueprints: ['insured'] }).rules.repairCost).toBe(REPAIR * 3);
+    expect(game({ captain: 'racer', blueprints: ['insured'] }).rules.repairCost).toBe(Math.round(REPAIR * 1.5 * 1.1));
 
     const dust = game({ condition: 'dust' }), [anvil] = dust.rocks;
     put(dust, anvil, 'solar', 0);

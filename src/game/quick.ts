@@ -10,11 +10,11 @@ import { FINDS, type Choice } from '../story/finds';
 import { PEOPLE } from '../story/people';
 import type { Effect } from '../story/types';
 import { count, flag, list, one, orNull, shape, text, type Check } from './check';
-import { DAY, KINDS, ORES, type Kind, type Ore } from './content';
+import { DAY, DRILL, KINDS, ODO, ORES, type Kind, type Ore } from './content';
 import { planRaid, type Raider } from './raid';
 import { createRng, mixSeed } from './rng';
 import { BLUEPRINT_IDS, PLAIN, rulesFor, SHAPE_IDS, type BlueprintId, type ConditionId, type Setup, type ShapeId } from './rules';
-import { each, type Colony, type GameState } from './state';
+import { at, colonyAt, each, finished, type Building, type Colony, type GameState } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { hauler } from './trade';
 
@@ -23,6 +23,8 @@ export type Gift =
   /** The next one of this kind costs nothing. */
   | { readonly type: 'building'; readonly kind: Kind }
   | { readonly type: 'people'; readonly n: number }
+  /** Deep drills that cost nothing. */
+  | { readonly type: 'drills'; readonly n: number }
   /** A better hull for Late Fee. */
   | { readonly type: 'hull'; readonly hull: 'fighter' | 'bastion' };
 
@@ -41,6 +43,11 @@ export interface QuickState {
   gifts: Gift[];
   /** Buildings given and not yet put up. */
   free: Kind[];
+  /** The ids of the mines with a deep drill, and how many more drills have been given and not yet put in. */
+  deep: number[];
+  freeDrills: number;
+  /** Crates Odo still has to sell before the next hauler. */
+  stock: number;
   /** The id of the demand or the find that waits for an answer. */
   call: string | null;
   /** How many demands Vex has made. */
@@ -50,11 +57,14 @@ export interface QuickState {
 }
 export type QuickCommand =
   | { readonly type: 'gift'; readonly choice: number }
+  /** Puts a deep drill in a mine. */
+  | { readonly type: 'drill'; readonly rock: number; readonly cell: number }
   /** The demand or find has been answered. What the answer costs and brings comes as effects of its own. */
   | { readonly type: 'answered'; readonly next?: { readonly find: string; readonly days: number } };
 export type QuickEvent =
   | { readonly type: 'haulerFull' | 'haulerShort'; readonly hauler: number }
   | { readonly type: 'giftsOffered' | 'giftTaken' }
+  | { readonly type: 'drilled'; readonly rock: number; readonly cell: number }
   /** The tenth hauler has gone. Whatever threatens everyone may come now: see crisis.ts. */
   | { readonly type: 'crisisDue' };
 
@@ -62,7 +72,9 @@ export const MISSES = 3;
 /** Helion's thanks for a full hold, on top of what the crates bring. */
 export const FULL_PAY = 180;
 const CRISIS_AFTER = 10;
-const GIFT_PEOPLE = 5;
+const GIFT_PEOPLE = 5, GIFT_DRILLS = 2;
+/** After this many haulers the asks climb faster, and the gifts are bigger. The long drift gets there sooner, because its haulers are slower. */
+const lateAfter = (lies: ShapeId): number => (lies === 'drift' ? 5 : 7);
 const GIFT_KINDS: readonly Kind[] = ['refinery', 'habitat', 'life', 'turret', 'shield'];
 /** Those that change something on one rock in the middle of a game. */
 const GIFT_BLUEPRINTS: readonly BlueprintId[] = ['hungry', 'veins', 'paper', 'loud', 'wells', 'salvage', 'buried', 'insured'];
@@ -80,15 +92,15 @@ export interface Ask {
 }
 /** What a hauler asks for. The number is the same for everyone, so that scores can be compared. */
 export function askOf({ seed, quick: { shape: lies } }: GameState, n: number): Ask {
-  const crates = Math.round((5 + 2 * n + 0.5 * n * n) * (lies === 'drift' ? 1.3 : 1));
+  const late = Math.max(0, n - lateAfter(lies)), crates = Math.round((5 + 2 * n + 0.5 * n * n) * (lies === 'drift' ? 1.2 : 1) + 6 * late * late);
   const roll = throwsFor(seed, n, 1), ore = ORES[roll(ORES.length)] ?? 'greyline', picky = n >= 3 && roll(5) < 2;
   return { crates, some: picky ? { ore, crates: Math.max(1, Math.round(crates * (ore === 'nightglass' ? 0.1 : 0.25))) } : null };
 }
 export interface Hold { readonly all: number; readonly some: number }
 /** What is aboard the hauler that is here. Nothing, when none is. */
-export function aboard(state: GameState): Hold {
+export const aboard = (state: GameState): Hold => (hauler(state).docked ? loadedNow(state) : { all: 0, some: 0 });
+function loadedNow(state: GameState): Hold {
   const { before, hauler: n } = state.quick, { some } = askOf(state, n), loaded = (ore: Ore): number => state.shippedOf[ore] - before[ore];
-  if (!hauler(state).docked) return { all: 0, some: 0 };
   return { all: ORES.reduce((sum, ore) => sum + loaded(ore), 0), some: some === null ? 0 : loaded(some.ore) };
 }
 export function enough(ask: Ask, hold: Hold): boolean { return hold.all >= ask.crates && hold.some >= (ask.some?.crates ?? 0); }
@@ -113,7 +125,7 @@ export function raidAfter({ seed, rules, quick: { shape: lies } }: GameState, n:
     case 'ring': return third ? { who, ships: size } : n % 3 === 2 && n > 3 ? { who: 'hollum', ships: Math.ceil(size / 2) } : null;
     case 'clusters': return n >= 6 && n % 3 !== 1 ? { who, ships: size + 1 } : null;
     case 'core': return third ? { who, ships: size + 1 } : null;
-    case 'wreck': return n % 3 !== 1 ? { who, ships: Math.ceil(size * 0.6) } : null;
+    case 'wreck': return n % 3 !== 1 ? { who, ships: Math.ceil(size * 0.5) } : null;
     case 'drift': case 'orbit': return third ? { who, ships: size } : null;
   }
 }
@@ -128,12 +140,19 @@ const FOUND = FINDS.filter(({ quick }) => quick).map((find) => ({
 export const findHere = (id: string): (typeof FOUND)[number] | undefined => FOUND.find((find) => find.id === id);
 const STARTS = FOUND.filter(({ startable, choices }) => startable && choices.length > 1);
 
+/** What a deep drill costs now. Each one makes the next dearer. */
+export const drillCost = ({ quick, rocks }: GameState): number =>
+  (quick.freeDrills > 0 ? 0 : DRILL.cost + DRILL.more * rocks.reduce((sum, colony) => sum + colony.buildings.filter(({ id }) => quick.deep.includes(id)).length, 0));
+/** Only in the open belt, and once for each mine. */
+export const canDeepen = ({ mode, quick }: GameState, mine: Building): boolean => mode === 'quick' && mine.kind === 'mine' && finished(mine) && !mine.hurt && !quick.deep.includes(mine.id);
+
 /** Two gifts, and never two of a sort. */
 function giftsAfter({ seed, quick, fleet: { flagship } }: GameState, n: number): Gift[] {
   const roll = throwsFor(seed, n, 3), left = GIFT_BLUEPRINTS.filter((id) => !quick.blueprints.includes(id)), id = left[roll(left.length)];
   const hull = flagship.hull === 'scout' ? 'fighter' : flagship.hull === 'fighter' && n > 6 ? 'bastion' : null;
+  const late = n > lateAfter(quick.shape), building: Gift = { type: 'building', kind: GIFT_KINDS[roll(GIFT_KINDS.length)] ?? 'refinery' };
   const things: Gift[] = [
-    { type: 'building', kind: GIFT_KINDS[roll(GIFT_KINDS.length)] ?? 'refinery' }, { type: 'people', n: GIFT_PEOPLE },
+    late ? { type: 'drills', n: GIFT_DRILLS } : building, { type: 'people', n: GIFT_PEOPLE * (late ? 2 : 1) },
     ...(hull === null ? [] : [{ type: 'hull', hull } as const]),
   ];
   const [thing] = things.splice(roll(things.length), 1), other: Gift | undefined = id === undefined ? things[0] : { type: 'blueprint', id };
@@ -162,6 +181,7 @@ function take(state: GameState, gift: Gift): void {
       break;
     case 'building': quick.free.push(gift.kind); break;
     case 'people': anvil.people += gift.n; break;
+    case 'drills': quick.freeDrills += gift.n; break;
     case 'hull': fleet.flagship = { ...fleet.flagship, hull: gift.hull }; break;
   }
 }
@@ -174,6 +194,15 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
     quick.gifts = [];
     take(state, gift);
     events.push({ type: 'giftTaken' });
+    return true;
+  }
+  if (command.type === 'drill') {
+    const colony = colonyAt(state, command.rock), mine = colony === undefined ? undefined : at(colony, command.cell), cost = drillCost(state);
+    if (mine === undefined || !canDeepen(state, mine) || state.credits < cost) return true;
+    state.credits -= cost;
+    quick.freeDrills = Math.max(0, quick.freeDrills - 1);
+    quick.deep.push(mine.id);
+    events.push({ type: 'drilled', rock: command.rock, cell: command.cell });
     return true;
   }
   if (command.type !== 'answered') return false;
@@ -190,14 +219,14 @@ function openFind(state: GameState, id: string): void {
   if (!state.finds.seen.includes(id)) state.finds.seen.push(id);
 }
 
-/** The visit after a hauler has gone, unless it is a raid. */
+/** The visit after a hauler has gone. Every third brings a raid instead, but there is always something to decide: a gift, or a find. */
 function visit(state: GameState, gone: number): void {
   const { quick, finds } = state;
   if (gone % 3 === 1) {
     const { demands } = PEOPLE.kryll;
     quick.call = demands[Math.min(quick.demands, demands.length - 1)]?.id ?? null;
     quick.demands += 1;
-  } else if (gone % 3 === 2) {
+  } else if (gone % 3 === 2 || gone % 2 === 1) {
     const fresh = STARTS.filter(({ id }) => !finds.seen.includes(id)), find = fresh[throwsFor(state.seed, gone, 5)(fresh.length)];
     if (find !== undefined) openFind(state, find.id);
   }
@@ -207,14 +236,17 @@ function step(state: GameState, events: GameEvent[]): void {
   if (state.mode !== 'quick') return;
   const { quick } = state, clock = hauler(state);
   if (events.some(({ type }) => type === 'docked')) { quick.before = { ...state.shippedOf }; quick.full = false; }
-  if (clock.docked && !quick.full && enough(askOf(state, quick.hauler), aboard(state))) {
+  // What was loaded in the last moment before it leaves is aboard too.
+  const leaves = events.some(({ type }) => type === 'undocked');
+  if ((clock.docked || leaves) && !quick.full && enough(askOf(state, quick.hauler), loadedNow(state))) {
     quick.full = true;
     quick.filled += 1;
     state.credits += FULL_PAY;
     events.push({ type: 'haulerFull', hauler: quick.hauler });
   }
-  if (events.some(({ type }) => type === 'undocked')) {
+  if (leaves) {
     const gone = quick.hauler;
+    quick.stock = ODO.stock;
     quick.hauler += 1;
     const short = !quick.full;
     quick.full = false;
@@ -234,7 +266,7 @@ function step(state: GameState, events: GameEvent[]): void {
 
 const gift: Check = (value) => [
   shape<Gift & { type: 'blueprint' }>({ type: one('blueprint'), id: one(...BLUEPRINT_IDS) }), shape<Gift & { type: 'building' }>({ type: one('building'), kind: one(...KINDS) }),
-  shape<Gift & { type: 'people' }>({ type: one('people'), n: count }), shape<Gift & { type: 'hull' }>({ type: one('hull'), hull: one('fighter', 'bastion') }),
+  shape<Gift & { type: 'people' }>({ type: one('people'), n: count }), shape<Gift & { type: 'drills' }>({ type: one('drills'), n: count }), shape<Gift & { type: 'hull' }>({ type: one('hull'), hull: one('fighter', 'bastion') }),
 ].some((check) => check(value));
 
 export const quick: System = {
@@ -243,11 +275,12 @@ export const quick: System = {
     whole: shape<QuickState>({
       shape: one(...SHAPE_IDS), blueprints: list(one(...BLUEPRINT_IDS)), hauler: count, full: flag, filled: count, missed: count,
       before: shape<Record<Ore, number>>({ greyline: count, ember: count, verdite: count, nightglass: count }), gifts: list(gift), free: list(one(...KINDS)),
+      deep: list(count), freeDrills: count, stock: count,
       call: orNull(text), demands: count, later: orNull(shape<NonNullable<QuickState['later']>>({ find: text, due: count })),
     }),
   },
   start(state) {
-    state.quick = { shape: 'ring', blueprints: [], hauler: 1, full: false, filled: 0, missed: 0, before: each(() => 0), gifts: [], free: [], call: null, demands: 0, later: null };
+    state.quick = { shape: 'ring', blueprints: [], hauler: 1, full: false, filled: 0, missed: 0, before: each(() => 0), gifts: [], free: [], deep: [], freeDrills: 0, stock: ODO.stock, call: null, demands: 0, later: null };
   },
   apply,
   step,

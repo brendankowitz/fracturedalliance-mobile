@@ -7,6 +7,7 @@ import { DAY, ORES, SHIELD, TICKS_PER_SECOND } from './content';
 import { HULLS, newShip, type Hull } from './hulls';
 import { sendOff } from './journeys';
 import { createRng } from './rng';
+import { STANDARD } from './rules';
 import { at, colonyAt, contractOf, finished, isEnemy, underAttack, type Building, type Colony, type GameState, type Owner, type Ship, type Side } from './state';
 import type { Command, GameEvent, System } from './systems';
 
@@ -94,7 +95,7 @@ export function strike(state: GameState, colony: Colony, cell: number, from: Poi
     if (colony === state.rocks[0]) { state.result = 'lost'; events.push({ type: 'lost' }); return; }
     events.push({ type: 'fallen', rock, owner: colony.owner });
   }
-  if (ours && state.rules.insured) state.credits += costOf(state, building.kind);
+  if (ours) state.credits += costOf(state, building.kind) * state.rules.payback;
   for (const ore of ORES) {
     const over = stored(colony) - storeSize(colony);
     if (over > 0) colony.stores[ore] = Math.max(0, colony.stores[ore] - over);
@@ -112,9 +113,9 @@ export function nextRaid(state: GameState): number | null {
 /** Ticks between seeing an attack on its way and feeling it. Nothing that attacks us may be `due` sooner, missiles included. */
 export const warning = (state: GameState): number => Math.ceil(state.rules.raidWarningDays * DAY);
 
-/** Plans a raid by anyone on any rock. It never comes sooner than it can be seen coming. */
+/** Plans a raid by anyone on any rock. Whatever hides it from us never brings it sooner. */
 export function planRaid(state: GameState, { due = 0, volleys = 2, ...raid }: Omit<Coming, 'due' | 'volleys'> & Partial<Coming>, events: GameEvent[]): void {
-  state.raid.coming.push({ ...raid, volleys, due: Math.max(due, state.tick + warning(state)) });
+  state.raid.coming.push({ ...raid, volleys, due: Math.max(due, state.tick + Math.ceil(Math.max(STANDARD.raidWarningDays, state.rules.raidWarningDays) * DAY)) });
   setOff(state, events);
 }
 

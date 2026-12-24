@@ -2,7 +2,8 @@
 import type { ReactElement } from 'react';
 import type { Point } from '@game/board';
 import { canBuild, costOf, costToBuild, daysLeft, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, oreUnder, ruleOf } from '@game/colony';
-import { BUILDINGS, ORE, type Kind } from '@game/content';
+import { BUILDINGS, DRILL, ORE, type Kind } from '@game/content';
+import { canDeepen, drillCost } from '@game/quick';
 import { at, contractOf, finished, type Building, type Colony, type GameState } from '@game/state';
 import type { Board } from '@render/Board';
 import { urlOf } from '@render/pictures';
@@ -76,7 +77,7 @@ function describe(state: GameState, colony: Colony, b: Building): string {
 }
 
 function Standing({ session, building: b }: { readonly session: Session; readonly building: Building }): ReactElement {
-  const { asked: sure, ask } = useSure<'scrap'>(), { state, colony, rock } = session, half = costOf(state, b.kind) / 2, { repairCost } = state.rules;
+  const { asked: sure, ask } = useSure<'scrap' | 'drill'>(), { state, colony, rock } = session, half = costOf(state, b.kind) / 2, { repairCost } = state.rules, drill = drillCost(state);
   return (
     <section className="detail" aria-label={BUILDINGS[b.kind].name}>
       <img src={picture(b.kind)} alt="" />
@@ -84,8 +85,13 @@ function Standing({ session, building: b }: { readonly session: Session; readonl
       <div className="actions">
         <button type="button" className="go dim" onClick={() => { putDown(session); }}>Close</button>
         {b.kind !== 'command' && (
-          <button type="button" className={`go ${sure !== null ? 'hot' : 'dim'}`} onClick={() => { ask('scrap', () => { session.send({ type: 'scrap', rock, cell: b.cell }); putDown(session); }); }}>
-            {sure !== null ? 'Really scrap it?' : `Scrap for ${half}`}
+          <button type="button" className={`go ${sure === 'scrap' ? 'hot' : 'dim'}`} onClick={() => { ask('scrap', () => { session.send({ type: 'scrap', rock, cell: b.cell }); putDown(session); }); }}>
+            {sure === 'scrap' ? 'Really scrap it?' : `Scrap for ${half}`}
+          </button>
+        )}
+        {canDeepen(state, b) && (
+          <button type="button" className={`go ${sure === 'drill' ? 'hot' : ''}`} data-testid="drill" disabled={state.credits < drill} onClick={() => { ask('drill', () => { session.send({ type: 'drill', rock, cell: b.cell }); }); }}>
+            {sure === 'drill' ? `Pay ${drill}?` : 'Deep drill'}<small>{sure === 'drill' ? 'For good, in this mine' : drill === 0 ? `Free, ${DRILL.crates} more a day` : `${drill} cr, ${DRILL.crates} more a day`}</small>
           </button>
         )}
         {b.hurt && <button type="button" className="go" disabled={state.credits < repairCost} onClick={() => { session.send({ type: 'repair', rock, cell: b.cell }); }}>Repair, {repairCost}</button>}

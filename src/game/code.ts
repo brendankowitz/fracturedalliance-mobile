@@ -33,5 +33,7 @@ export function seedOf(code: string): number | null {
 const DAY_MS = 86_400_000;
 /** The number of a day, the same all over the world. */
 export const dayNumber = (now: number): number => Math.floor(now / DAY_MS);
+/** Such as "July 9". A round begun before midnight still belongs to the day it was begun. */
+export const dateOf = (day: number): string => new Date(day * DAY_MS).toLocaleDateString('en', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 /** The belt that everybody gets on that day. */
 export const beltOfDay = (day: number): number => Math.floor(createRng(mixSeed(day, 0xda11)).next() * CODES);

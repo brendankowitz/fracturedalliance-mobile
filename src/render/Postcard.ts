@@ -1,6 +1,6 @@
 /** The picture of a finished round: the colony as it stood, drawn on the phone itself and sent nowhere. */
 import { ground, type Point } from '@game/board';
-import { codeOf } from '@game/code';
+import { codeOf, dateOf } from '@game/code';
 import { inPicture } from '@game/raid';
 import { finished, type GameState } from '@game/state';
 import { seamArt, sizeOf, urlOf } from './art';
@@ -8,7 +8,9 @@ import { skyOf } from './pictures';
 
 const WIDTH = 1080, HEIGHT = 1350, MIDDLE: Point = { x: WIDTH / 2, y: 720 }, SCALE = 2.15;
 
-export interface Caption { readonly captain: string; readonly shape: string; readonly today: boolean }
+export interface Caption { readonly captain: string; readonly shape: string;
+  /** The day it was the belt of, if it was one. */
+  readonly day: number | null }
 
 function load(url: string): Promise<HTMLImageElement> {
   const image = new Image();
@@ -16,7 +18,7 @@ function load(url: string): Promise<HTMLImageElement> {
   return image.decode().then(() => image);
 }
 
-export async function postcard(state: GameState, { captain, shape, today }: Caption): Promise<File> {
+export async function postcard(state: GameState, { captain, shape, day }: Caption): Promise<File> {
   const [anvil] = state.rocks, standing = [...anvil.buildings].filter(finished), canvas = document.createElement('canvas'), pen = canvas.getContext('2d');
   if (pen === null) throw new Error('This browser cannot draw');
   const seams = anvil.site.seams.flatMap((seam, cell) => (seam === null ? [] : [{ cell, name: seamArt(seam), worked: standing.some((b) => b.cell === cell) }]));
@@ -64,7 +66,7 @@ export async function postcard(state: GameState, { captain, shape, today }: Capt
   write('filled', after, HEIGHT - 204, 56, '#f4ead2');
   write(shape, 64, HEIGHT - 120, 38, '#9db4ff');
   if (code !== null) write(code, 64, HEIGHT - 58, 56, '#7ff0b4');
-  if (today) write(`Belt of the day, ${new Date().toLocaleDateString('en', { day: 'numeric', month: 'long', timeZone: 'UTC' })}`, 64, HEIGHT - 20, 26, '#dcd8cc');
+  if (day !== null) write(`Belt of the day, ${dateOf(day)}`, 64, HEIGHT - 20, 26, '#dcd8cc');
 
   const blob = await new Promise<Blob | null>((done) => { canvas.toBlob(done, 'image/jpeg', 0.9); });
   if (blob === null) throw new Error('The picture could not be saved');

@@ -1,15 +1,17 @@
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { codeOf } from '@game/code';
 import { CONTRACTS, nextContracts } from '@game/contracts';
 import { goalLine, goalOf } from '@game/goal';
 import { contractOf, dayOf, deadlineOf } from '@game/state';
 import { blueprintsFor, canSkipAhead, choicesOf, LICENCES, type Profile } from '@progress/profile';
+import { CAPTAINS } from '../../story/captains';
 import { CONTRACT_STORY } from '../../story/contracts';
 import type { Talk } from '../../story/types';
 import type { Game, Outcome } from '../Game';
-import { CONDITIONS, QUIET } from '../names';
+import { BLUEPRINTS, CONDITIONS, QUIET } from '../names';
 import type { Session } from '../Session';
 import { plateOf, SPEAKERS } from '../story';
+import { Flaw, Tabs } from './Deck';
 import { Icon } from './icons';
 import { Switches } from './Settings';
 import { useSure } from './useSure';
@@ -28,14 +30,23 @@ function Said({ talk }: { readonly talk: Talk }): ReactElement {
 
 export function MenuSheet({ game, session }: { readonly game: Game; readonly session: Session }): ReactElement {
   const { asked: sure, ask } = useSure<'give up'>(), { state } = session, contract = contractOf(state), quick = state.mode === 'quick', sky = state.condition === null ? QUIET : CONDITIONS[state.condition];
-  const { quickBest } = game.profile, best = quickBest[state.quick.shape];
+  const { quickBest } = game.profile, best = quickBest[state.quick.shape], [side, setSide] = useState<'here' | 'settings'>('here');
+  const { captain } = state, held = quick ? state.quick.blueprints : game.profile.blueprints;
   return (
     <div className="over" role="dialog" aria-modal="true" aria-label="Menu">
       <div className="metal sheet">
         <div className="led center"><h2>{contract.name}</h2>{quick ? <p>{codeOf(state.seed)}. {best === undefined ? 'Your first in this shape of belt.' : `Your best: ${best}.`}</p> : <p>{goalLine(contract.goal)} by day {deadlineOf(state)}.</p>}
-          <p className="blue">{sky.name}. {sky.line}</p>{!quick && <Licences left={game.profile.licences} />}</div>
+          {!quick && <Licences left={game.profile.licences} />}</div>
         <button type="button" className="go whole" autoFocus onClick={() => { session.setMenu(false); }}>Back to the rock</button>
-        <Switches game={game} />
+        <Tabs names={{ here: quick ? 'This belt' : 'This charter', settings: 'Settings' }} open={side} choose={setSide} />
+        {side === 'settings' ? <div className="side"><Switches game={game} /></div> : (
+          <div className="led side about">
+            {captain !== null && <><h3>{CAPTAINS[captain].name}</h3><p><span className="green">{CAPTAINS[captain].gift}</span> <Flaw captain={captain} quick={quick} contract={state.contract} /></p></>}
+            <h3>{sky.name}</h3><p>{sky.line}</p>
+            <h3>{held.length === 0 ? 'No blueprints yet' : held.length === 1 ? 'One blueprint' : `${held.length} blueprints`}</h3>
+            {held.map((id) => <p key={id}><b>{BLUEPRINTS[id].name}.</b> {BLUEPRINTS[id].gain} {BLUEPRINTS[id].price !== undefined && <span className="red">{BLUEPRINTS[id].price}</span>}</p>)}
+          </div>
+        )}
         <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Save and leave</button>
         <button type="button" className={`go whole ${sure !== null ? 'hot' : 'dim'}`} onClick={() => { ask('give up', () => { game.giveUp(); }); }}>{quick ? (sure !== null ? 'End it here? Your score counts' : 'End this belt') : sure !== null ? 'Lose a licence and give up?' : 'Give up this contract'}</button>
       </div>

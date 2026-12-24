@@ -1,14 +1,16 @@
 /** Before and after a round of the open belt. */
 import { useEffect, useState, type ReactElement } from 'react';
 import { beltOfDay, codeOf, seedOf } from '@game/code';
-import { setupOf } from '@game/quick';
+import { MISSES, setupOf } from '@game/quick';
 import type { ShapeId } from '@game/rules';
+import type { GameState } from '@game/state';
 import { urlOf } from '@render/pictures';
 import { CAPTAINS } from '../../story/captains';
 import { freshSeed, type Game } from '../Game';
-import { CONDITIONS, FLAWS_HERE, LAYOUTS, QUIET, SHAPES } from '../names';
+import { CONDITIONS, LAYOUTS, QUIET, SHAPES } from '../names';
 import { CodeEntry } from './CodeEntry';
-import { Deck } from './Deck';
+import { Deck, Flaw } from './Deck';
+import { useSure } from './useSure';
 
 /** The belt from far above. Ours is the green one. */
 function Chart({ shape }: { readonly shape: ShapeId }): ReactElement {
@@ -23,9 +25,10 @@ function Chart({ shape }: { readonly shape: ShapeId }): ReactElement {
 }
 
 export function BeltLobby({ game }: { readonly game: Game }): ReactElement {
-  const { offer, profile, today } = game, { captain, shape, condition } = setupOf(offer), { quickRun, quickBest, quickDay } = profile, [typing, setTyping] = useState(false);
+  const { offer, profile, today } = game, { captain, shape, condition } = setupOf(offer), { quickRun, quickBest, quickDay } = profile, [typing, setTyping] = useState(false), { asked, ask } = useSure<number>();
   const who = CAPTAINS[captain], sky = condition === null ? QUIET : CONDITIONS[condition], best = quickBest[shape], daily = beltOfDay(today), isDaily = offer === daily;
-  const done = quickDay?.day === today ? quickDay.best : null, left = quickRun?.seed === offer ? quickRun.quick.filled : null, start = (): void => { game.startBelt(); };
+  const done = quickDay?.day === today ? quickDay.best : null, left = quickRun?.seed === offer ? quickRun.quick.filled : null, sure = asked === offer;
+  const start = (): void => { if (quickRun === null) game.startBelt(); else ask(offer, () => { game.startBelt(); }); };
   return (
     <Deck game={game} label="Open belt" hero={
       <>
@@ -38,12 +41,12 @@ export function BeltLobby({ game }: { readonly game: Game }): ReactElement {
         <>
           <div className="led about">
             <h2>{SHAPES[shape].name}{best !== undefined && <span className="amber">Best {best}</span>}</h2><p>{SHAPES[shape].line}</p>
-            <h3>{who.name}</h3><p><span className="green">{who.gift}</span> <span className="red">{FLAWS_HERE[captain] ?? who.flaw}</span></p>
+            <h3>{who.name}</h3><p><span className="green">{who.gift}</span> <Flaw captain={captain} quick /></p>
             <h3>{sky.name}</h3><p>{sky.line}</p>
           </div>
           {Object.keys(quickBest).length === 0 && <p className="aside">Fill every hauler. Each one wants more, and three that leave short end it.</p>}
           {left === null
-            ? <button type="button" className="go whole" data-testid="belt-start" onClick={start}>Start{quickRun !== null && <small>The belt you left half played will be gone</small>}</button>
+            ? <button type="button" className={`go whole ${sure ? 'hot' : ''}`} data-testid="belt-start" onClick={start}>{sure ? 'Throw the other belt away?' : 'Start'}{quickRun !== null && <small>{sure ? `${codeOf(quickRun.seed) ?? 'It'} ends here, ${quickRun.quick.filled} filled` : 'You have another belt half played'}</small>}</button>
             : <button type="button" className="go whole" data-testid="belt-on" onClick={() => { game.carryOnBelt(); }}>Carry on<small>{left} filled so far</small></button>}
           <div className="actions">
             {isDaily ? null : <button type="button" className="go dim" onClick={() => { game.offerBelt(daily); }}>Today&apos;s<small>{done === null ? 'Same for all' : `You: ${done}`}</small></button>}
@@ -57,6 +60,12 @@ export function BeltLobby({ game }: { readonly game: Game }): ReactElement {
   );
 }
 
+/** Why it is over. */
+function whyOver({ quick, rocks: [anvil] }: GameState): string {
+  if (quick.missed >= MISSES) return `Hauler ${quick.hauler - 1} left short, and that made three.`;
+  return anvil.buildings.some(({ kind }) => kind === 'command') ? 'You closed this belt yourself.' : 'Raiders destroyed the command building.';
+}
+
 type Shared = 'making' | 'ready' | 'failed';
 export function BeltOver({ game }: { readonly game: Game }): ReactElement | null {
   const { belt } = game, [picture, setPicture] = useState<{ readonly file: File; readonly url: string } | null>(null), [status, setStatus] = useState<Shared>('making');
@@ -64,7 +73,7 @@ export function BeltOver({ game }: { readonly game: Game }): ReactElement | null
     if (belt === null) return undefined;
     let url: string | null = null, gone = false;
     // The drawing comes with the renderer, which is here by now.
-    import('@render/Postcard').then(({ postcard }) => postcard(belt.state, { captain: urlOf(CAPTAINS[belt.state.captain ?? 'union'].art), shape: SHAPES[belt.state.quick.shape].name, today: belt.today })).then((file) => {
+    import('@render/Postcard').then(({ postcard }) => postcard(belt.state, { captain: urlOf(CAPTAINS[belt.state.captain ?? 'union'].art), shape: SHAPES[belt.state.quick.shape].name, day: belt.day })).then((file) => {
       if (gone) return;
       url = URL.createObjectURL(file);
       setPicture({ file, url });
@@ -92,6 +101,7 @@ export function BeltOver({ game }: { readonly game: Game }): ReactElement | null
     <Deck game={game} label="The belt is closed" hero={picture === null ? <p className="waiting">{status === 'failed' ? 'The picture would not come out.' : 'Taking a picture...'}</p> : <img className="postcard" src={picture.url} alt={`${quick.filled} haulers filled in ${code ?? 'this belt'}`} />}>
       <div className="led center">
         <h2 className={record ? 'green' : ''}>{record ? `A new best: ${quick.filled}` : `${quick.filled} ${quick.filled === 1 ? 'hauler' : 'haulers'} filled`}</h2>
+        <p className="blue">{whyOver(belt.state)}</p>
         <p>{record ? 'Head office has rung the small bell.' : quick.filled === 0 ? 'The first one is the hard one. Mines, then people, then more mines.' : gap === 0 ? `That equals your best in ${SHAPES[quick.shape].name.replace('The', 'the')}.` : `${gap} short of your best in ${SHAPES[quick.shape].name.replace('The', 'the')}.${gap <= 2 ? ' So close.' : ''}`}</p>
       </div>
       <button type="button" className="go whole" data-testid="share" disabled={picture === null} onClick={() => { void share(); }}>Share the picture</button>

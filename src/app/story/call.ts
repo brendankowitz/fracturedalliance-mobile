@@ -29,16 +29,17 @@ export interface ContractCalls {
 
 const isCost = (effect: Effect): boolean => ('credits' in effect && effect.credits < 0) || ('crates' in effect && effect.crates.n < 0) || ('people' in effect && effect.people < 0);
 
+/** Ends a call in which every other answer has a price, so that nobody is ever stuck in one. */
+const NOT_TODAY: Reply = { text: 'Not today', likely: 'Costs nothing, and brings nothing.', then: [] };
+
 /** Everything a reply brings lands on Anvil. */
 export function toCall({ id, who, lines, replies }: Written, deeds: ContractCalls['deeds'] = {}): Call {
-  return {
-    id, who, lines,
-    replies: replies.map(({ text, likely, effects = [], deed }) => {
-      const cost = effects.filter(isCost);
-      return {
-        text, ...(likely === undefined ? {} : { likely }), ...(cost.length === 0 ? {} : { cost }),
-        then: [...effects.filter((effect) => !isCost(effect)).map((effect) => ({ type: 'effect', rock: 0, effect }) as const), ...(deed === undefined ? [] : deeds[deed] ?? [])],
-      };
-    }),
-  };
+  const ready = replies.map(({ text, likely, effects = [], deed }): Reply => {
+    const cost = effects.filter(isCost);
+    return {
+      text, ...(likely === undefined ? {} : { likely }), ...(cost.length === 0 ? {} : { cost }),
+      then: [...effects.filter((effect) => !isCost(effect)).map((effect) => ({ type: 'effect', rock: 0, effect }) as const), ...(deed === undefined ? [] : deeds[deed] ?? [])],
+    };
+  });
+  return { id, who, lines, replies: ready.every(({ cost }) => cost !== undefined) ? [...ready, NOT_TODAY] : ready };
 }

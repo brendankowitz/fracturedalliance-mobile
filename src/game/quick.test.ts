@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { DAY, type Ore } from './content';
+import { digging } from './colony';
+import { BUILD_TICKS, DAY, DRILL, ODO, type Ore } from './content';
 import { goalOf } from './goal';
 import { newGame } from './newGame';
-import { aboard, askOf, enough, findHere, FULL_PAY, MISSES, raidAfter, setupOf, type Gift } from './quick';
+import { aboard, askOf, drillCost, enough, findHere, FULL_PAY, MISSES, raidAfter, setupOf, type Gift } from './quick';
 import { nextRaid } from './raid';
 import { CONDITION_IDS, SHAPE_IDS, type Setup } from './rules';
-import type { GameState } from './state';
+import { newBuilding, type GameState } from './state';
 import { apply, step } from './step';
 import type { GameEvent } from './systems';
-import { askedFor } from './trade';
+import { askedFor, hauler } from './trade';
 
 const belt = (seed = 9, change: Partial<Setup> = {}): GameState => newGame('2', seed, { ...setupOf(seed), ...change }, 'quick');
 const load = (state: GameState, ore: Ore, crates: number): GameEvent[] => apply(state, { type: 'load', rock: 0, ore, crates });
@@ -60,6 +61,17 @@ describe('the haulers of the open belt', () => {
     }
     expect(state.result).toBe('lost');
     expect(goalOf(state).done).toBe(0);
+  });
+  it('count when the last crate is loaded in the very last moment', () => {
+    const state = belt();
+    until(state, 'docked');
+    state.rocks[0].stores.greyline = 99;
+    while (hauler(state).ticks < state.rules.haulerStays * DAY - 1) step(state);
+    load(state, 'greyline', askOf(state, 1).crates);
+    const last = step(state);
+    expect(last.map((e) => e.type)).toEqual(expect.arrayContaining(['undocked', 'haulerFull']));
+    expect(last.some((e) => e.type === 'haulerShort')).toBe(false);
+    expect(state.quick).toMatchObject({ filled: 1, missed: 0, hauler: 2, full: false });
   });
   it('are never the end of it by being filled', () => {
     const state = belt();
@@ -114,8 +126,13 @@ describe('between haulers', () => {
     expect(raids).toBe(4);
     expect(crisis).toBe(11);
     expect(calls.filter((id) => id.startsWith('vex-'))).toEqual(['vex-1', 'vex-2', 'vex-3', 'vex-4']);
-    expect(calls.filter((id) => findHere(id) !== undefined)).toHaveLength(4);
-    expect(state.finds.seen).toHaveLength(4);
+    // After every third hauler but two, and after those that bring a raid and no gift.
+    expect(calls.filter((id) => findHere(id) !== undefined)).toHaveLength(6);
+    expect(state.finds.seen).toHaveLength(6);
+  });
+  it('robbers bring one more ship to a smuggler, every time', () => {
+    const plain = belt(5, { shape: 'orbit', captain: 'union' }), wanted = belt(5, { shape: 'orbit', captain: 'smuggler' });
+    for (const n of [3, 6, 9, 12]) expect(raidAfter(wanted, n)?.ships).toBe((raidAfter(plain, n)?.ships ?? 0) + 1);
   });
   it('every shape has raids of its own', () => {
     const calendar = SHAPE_IDS.map((shape) => { const state = belt(5, { shape }); return JSON.stringify(Array.from({ length: 12 }, (_, n) => raidAfter(state, n + 1)?.ships ?? 0)); });
@@ -153,4 +170,66 @@ it('Odo sells crates in the open belt, dearer than they are bought and dearer ea
   const charter = newGame('2', 4);
   charter.credits = 1000;
   expect(apply(charter, { type: 'buy', rock: 0, ore: 'greyline', crates: 5 })).toEqual([]);
+});
+
+it('Odo has only so much to sell to each hauler, however rich we are', () => {
+  const state = belt(), buy = (): number => apply(state, { type: 'buy', rock: 0, ore: 'greyline', crates: 5 }).length;
+  let lots = 0;
+  state.credits = 1e6;
+  while (buy() > 0) { lots += 1; state.rocks[0].stores.greyline = 0; }
+  expect(lots * 5).toBe(ODO.stock);
+  until(state, 'docked');
+  expect(buy()).toBe(0);
+  until(state, 'undocked');
+  expect(buy()).toBe(1);
+});
+
+describe('a deep drill', () => {
+  /** A belt with two working mines, and money. */
+  function mining(): { state: GameState; cells: readonly number[] } {
+    const state = belt(), [anvil] = state.rocks, cells = anvil.site.seams.flatMap((seam, cell) => (seam !== null && seam !== 'ice' ? [cell] : [])).slice(0, 2);
+    cells.forEach((cell, n) => { anvil.buildings.push({ ...newBuilding(100 + n, 'mine', cell, BUILD_TICKS), on: true }); });
+    state.credits = 5000;
+    return { state, cells };
+  }
+  it('digs one more crate a day, once for each mine, and costs more each time', () => {
+    const { state, cells: [first = 0, second = 0] } = mining(), before = digging(state, state.rocks[0]), cost = drillCost(state);
+    expect(apply(state, { type: 'drill', rock: 0, cell: first })).toEqual([{ type: 'drilled', rock: 0, cell: first }]);
+    expect(state.credits).toBe(5000 - cost);
+    expect(digging(state, state.rocks[0])).toBe(before + DRILL.crates);
+    expect(apply(state, { type: 'drill', rock: 0, cell: first })).toEqual([]);
+    expect(drillCost(state)).toBe(cost + DRILL.more);
+    state.credits = drillCost(state) - 1;
+    expect(apply(state, { type: 'drill', rock: 0, cell: second })).toEqual([]);
+  });
+  it('is free when Helion gave it, and unknown in a contract', () => {
+    const { state, cells: [first = 0] } = mining();
+    state.quick.gifts = [{ type: 'drills', n: 1 }];
+    apply(state, { type: 'gift', choice: 0 });
+    expect(drillCost(state)).toBe(0);
+    apply(state, { type: 'drill', rock: 0, cell: first });
+    expect(state).toMatchObject({ credits: 5000, quick: { freeDrills: 0 } });
+    expect(drillCost(state)).toBeGreaterThan(0);
+    const charter = newGame('2', 4);
+    charter.rocks[0].buildings.push(newBuilding(100, 'mine', 3, BUILD_TICKS));
+    charter.credits = 5000;
+    expect(apply(charter, { type: 'drill', rock: 0, cell: 3 })).toEqual([]);
+    expect(charter.credits).toBe(5000);
+  });
+});
+
+it('late gifts are bigger', () => {
+  const people: number[] = [];
+  for (const seed of [5, 6, 7, 8, 9, 10]) {
+    const state = belt(seed, { shape: 'orbit' });
+    for (let n = 1; n <= 10; n += 1) {
+      fill(state);
+      until(state, 'undocked');
+      state.raid.coming = [];
+      if (n >= 8) people.push(...state.quick.gifts.flatMap((gift) => (gift.type === 'people' ? [gift.n] : [])));
+      state.quick.gifts = [];
+    }
+  }
+  expect(people.length).toBeGreaterThan(0);
+  expect(people.every((n) => n === 10)).toBe(true);
 });

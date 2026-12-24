@@ -1,6 +1,6 @@
 /** What blueprints, local conditions, belt shapes and gifts are called, and what each of them changes. The rules themselves are in src/game/rules.ts. */
 import { ruleOf } from '@game/colony';
-import { BUILDINGS } from '@game/content';
+import { BUILDINGS, DRILL } from '@game/content';
 import type { NavView } from '@game/contracts';
 import type { Gift } from '@game/quick';
 import type { BlueprintId, ConditionId, ShapeId } from '@game/rules';
@@ -28,12 +28,12 @@ export const BLUEPRINTS: Readonly<Record<BlueprintId, Card>> = {
   salvage: { name: 'Salvage rights', art: 'icon-raider', gain: 'Every ship shot down leaves 3 crates.' },
   glass: { name: 'Glass cannon', art: 'icon-fighter', gain: 'Racks fire twice a battle.', price: 'Your ships have half the hull.' },
   buried: { name: 'Buried vaults', art: 'icon-vault', gain: 'Raiders cannot find vaults.', price: 'They look for habitats.' },
-  insured: { name: 'Well insured', art: 'icon-shield', gain: 'What is destroyed pays back its full price.', price: 'Repairs cost double.' },
+  insured: { name: 'Well insured', art: 'icon-shield', gain: 'What is destroyed pays back its price, and half again.', price: 'Repairs cost a tenth more.' },
 };
 
 export interface Told { readonly name: string; readonly line: string }
 export const CONDITIONS: Readonly<Record<ConditionId, Told>> = {
-  dust: { name: 'Dust', line: 'Solar gives 3 power, not 4. Raids are seen later.' },
+  dust: { name: 'Dust', line: 'Solar gives 3 power, not 4. You see raids half as far ahead.' },
   frost: { name: 'Deep frost', line: 'Ice is everywhere. Habitats use double power.' },
   rush: { name: 'Ore rush', line: 'Prices are high for 60 days, and then they fall.' },
   minefield: { name: 'Old minefield', line: 'Some routes damage ships until you clear them.' },
@@ -44,7 +44,7 @@ export const QUIET: Told = { name: 'Quiet sky', line: 'Nothing unusual. Enjoy it
 export const SHAPES: Readonly<Record<ShapeId, Told>> = {
   ring: { name: 'The ring', line: 'Neighbours on both sides. Raids are small, and come often.' },
   clusters: { name: 'Two clusters', line: 'Quiet, until somebody crosses the gap after hauler 6.' },
-  drift: { name: 'The long drift', line: 'Haulers come every 14 days, and want more each time.' },
+  drift: { name: 'The long drift', line: 'Haulers come every 12 days, and want more each time.' },
   core: { name: 'The core', line: 'Three more rich seams. Everybody wants them, in bigger raids.' },
   wreck: { name: 'The wreck field', line: 'Raiders everywhere, and 2 more crates in each of them.' },
   orbit: { name: 'The slow orbit', line: 'Prices swing up and down, and back again every 48 days.' },
@@ -59,11 +59,14 @@ export const LAYOUTS: Readonly<Record<ShapeId, readonly (readonly [x: number, y:
   orbit: [[50, 80, 9], [18, 62, 6], [26, 26, 6], [62, 16, 7], [88, 42, 6], [78, 72, 5]],
 };
 
+/** Blueprints that come on top of what the belt already gives. */
+const HERE: Readonly<Partial<Record<BlueprintId, Partial<Card>>>> = { salvage: { gain: 'Every ship shot down leaves 3 more crates.' } };
 const HULLS = { fighter: { name: 'A fighter', art: 'icon-fighter' }, bastion: { name: 'A bastion', art: 'icon-bastion' } } as const;
 export function giftCard(state: GameState, gift: Gift): Card {
   switch (gift.type) {
-    case 'blueprint': return BLUEPRINTS[gift.id];
+    case 'blueprint': return { ...BLUEPRINTS[gift.id], ...HERE[gift.id] };
     case 'building': return { name: `A free ${BUILDINGS[gift.kind].name.toLowerCase()}`, art: `icon-${gift.kind}`, gain: ruleOf(state, gift.kind), price: 'It still needs its power and workers.' };
+    case 'drills': return { name: gift.n === 1 ? 'A deep drill' : `${gift.n} deep drills`, art: 'icon-mine', gain: `Each makes a mine dig ${DRILL.crates} more crate a day. Tap a mine to put one in.` };
     case 'people': return { name: `${gift.n} more people`, art: 'habitat', gain: 'They move in now, whether or not there is room.', price: 'Mind the air and water.' };
     case 'hull': return { ...HULLS[gift.hull], gain: `Late Fee gets a ${gift.hull}'s hull and guns, and joins every fight in it.` };
   }
@@ -74,7 +77,10 @@ export const NEW_VIEWS: Readonly<Partial<Record<NavView, { readonly name: string
   scan: { name: 'The map', art: 'icon-scan' }, fleet: { name: 'A fleet', art: 'icon-fleet' }, comms: { name: 'Deals', art: 'icon-comms' },
 };
 
+/** Flaws that change nothing in the first contracts: Vex is not on any map before contract 4, and there are no missiles before contract 5. */
+export const MATTERS_FROM: Readonly<Partial<Record<CaptainId, number>>> = { smuggler: 4, botanist: 5 };
+export const HARMLESS = 'Their flaw does not matter here.';
 /** Flaws that mean something else in the open belt, where there is no trust to lose and no missile to fire. */
 export const FLAWS_HERE: Readonly<Partial<Record<CaptainId, string>>> = {
-  smuggler: 'Known to everyone, so robbers bring more ships.', botanist: 'Their flaw does not matter here.',
+  smuggler: 'Known to everyone, so robbers bring more ships.', botanist: HARMLESS,
 };

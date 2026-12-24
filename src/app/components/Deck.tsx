@@ -1,8 +1,10 @@
 /** What the screens around a contract are made of: a picture above, a panel below, and things to choose between. */
 import { useLayoutEffect, useRef, type ReactElement, type ReactNode } from 'react';
+import type { ContractId } from '@game/contracts';
 import { urlOf } from '@render/pictures';
+import { CAPTAINS, type CaptainId } from '../../story/captains';
 import type { Game } from '../Game';
-import type { Card } from '../names';
+import { FLAWS_HERE, HARMLESS, MATTERS_FROM, type Card } from '../names';
 import './deck.css';
 
 /** A picture that takes whatever room the panel under it leaves. Without one the rock itself is seen. */
@@ -30,6 +32,12 @@ export function Option({ card, on, choose, children }: { readonly card: Card; re
       <span><b>{card.name}</b>{card.gain}{card.price !== undefined && <i>{card.price}</i>}{children}</span>
     </button>
   );
+}
+
+/** What is wrong with a captain, in red only where it matters. In the open belt some flaws mean something else. */
+export function Flaw({ captain, quick = false, contract = '1' }: { readonly captain: CaptainId; readonly quick?: boolean; readonly contract?: ContractId }): ReactElement {
+  const { flaw } = CAPTAINS[captain], from = MATTERS_FROM[captain] ?? 1, now = quick ? FLAWS_HERE[captain] !== HARMLESS : Number.parseInt(contract) >= from;
+  return <span className={now ? 'red' : 'faint'}>{quick ? FLAWS_HERE[captain] ?? flaw : now ? flaw : `From contract ${from}: ${flaw}`}</span>;
 }
 
 /** A row of buttons of which one is down. */

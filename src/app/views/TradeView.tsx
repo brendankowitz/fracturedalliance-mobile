@@ -78,7 +78,7 @@ function TradePanel({ session }: { readonly session: Session }): ReactElement {
   const wait = Math.ceil((here ? state.rules.haulerStays * DAY - clock.ticks : clock.ticks) / DAY);
   return (
     <section className="trade" aria-label="Trade">
-      {quick && <Tabs names={{ load: to === 'odo' ? 'Sell to Odo' : 'Load the hauler', buy: 'Buy from Odo' }} open={side} choose={setSide} />}
+      {quick && <Tabs names={{ load: to === 'odo' ? 'Sell to Odo' : 'Load the hauler', buy: `Odo has ${state.quick.stock}` }} open={side} choose={setSide} />}
       {!quick && <div className="led row"><b className={to === null ? 'amber' : 'green'}>{here ? 'Hauler docked' : to === 'odo' ? 'Odo is buying' : 'No hauler'}</b><span>{here ? 'leaves' : 'arrives'} in {wait} {wait === 1 ? 'day' : 'days'}</span><span className="blue">Store {stored(colony)}/{storeSize(colony)}</span></div>}
       {ORES.map((ore) => (
         <div className="ore" key={ore}>

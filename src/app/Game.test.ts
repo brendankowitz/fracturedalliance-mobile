@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DAY, HAULER } from '@game/content';
-import { beltOfDay } from '@game/code';
+import { beltOfDay, dateOf } from '@game/code';
 import { step } from '@game/step';
 import { blueprintsFor, browserStore, deal, newProfile, parseProfile, type Profile, type ProfileStore } from '@progress/profile';
 import { Game } from './Game';
@@ -139,6 +139,11 @@ describe('a charter', () => {
     expect(game.screen).toBe('transit');
     expect(store.saved.blueprints).toEqual([first]);
   });
+  it('flies in again after a reload, because only the flight tells of the sky', () => {
+    const { store } = playing({ ...nearlyWon(), run: null });
+    expect(store.saved.run).toBeNull();
+    expect(playing(store.saved).game.screen).toBe('transit');
+  });
   it('is not given up until another captain has signed', () => {
     const { game, store } = playing(nearlyWon()), { captain } = game.profile;
     game.title();
@@ -172,8 +177,19 @@ describe('the open belt', () => {
     state.quick.filled = 6;
     game.giveUp();
     expect(game.screen).toBe('beltOver');
-    expect(game.belt).toMatchObject({ best: 0, today: true });
+    expect(game.belt).toMatchObject({ best: 0, day: game.today });
     expect(store.saved).toMatchObject({ licences: 1, quickRun: null, quickBest: { [state.quick.shape]: 6 }, quickDay: { day: game.today, best: 6 } });
+  });
+  it('still belongs to the day it was begun on when it ends after midnight', () => {
+    vi.useFakeTimers({ now: Date.UTC(2031, 6, 9, 23, 50), toFake: ['Date'] });
+    const { game } = playing(nearlyWon()), day = game.today;
+    game.offerBelt(beltOfDay(day));
+    game.startBelt();
+    vi.setSystemTime(Date.UTC(2031, 6, 10, 0, 5));
+    game.giveUp();
+    vi.useRealTimers();
+    expect(game.belt?.day).toBe(day);
+    expect(dateOf(game.belt?.day ?? 0)).toBe('July 9');
   });
 });
 

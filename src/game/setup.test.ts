@@ -1,9 +1,11 @@
 /** What captains, blueprints, local conditions and belt shapes do. Those of the fleet, missiles, engines and map are tested with those. */
 import { describe, expect, it } from 'vitest';
-import { canBuild, daysLeft, digging, effectHere, fits, isComfortable, lacking, rent, salvage, supply } from './colony';
-import { BUILD_TICKS, DAY, HAULER, ODO, ORES, RUSH, type Kind } from './content';
+import { touches } from './board';
+import { canBuild, costOf, daysLeft, digging, effectHere, fits, housesHere, isComfortable, lacking, rent, salvage, supply } from './colony';
+import { BUILD_TICKS, BUILDINGS, DAY, HAULER, HOUSING, ODO, ORES, RUSH, type Kind } from './content';
 import { PLAIN_FLAGSHIP } from './fleet';
 import { newGame } from './newGame';
+import { launch, nextRaid, pickTarget, planRaid, strike, warning } from './raid';
 import { PLAIN, type Setup } from './rules';
 import { newBuilding, type GameState } from './state';
 import { apply, step } from './step';
@@ -87,6 +89,65 @@ describe('blueprints', () => {
     const dry = anvil.site.seams.findIndex((seam, c) => seam === null && fits(state, anvil, 'water', c));
     expect(canBuild(state, anvil, 'water', dry)).toBe(true);
     expect(effectHere(state, anvil, 'water', dry)).toContain('8');
+  });
+  it('hungry guns: no power, and not a shot before the red alert', () => {
+    const shots = (blueprints: Setup['blueprints'], alert: boolean): number => {
+      const state = game({ blueprints }), [anvil] = state.rocks;
+      if (!blueprints.includes('hungry')) put(state, 'solar');
+      put(state, 'turret');
+      if (alert) apply(state, { type: 'alert', rock: 0 });
+      launch(state, anvil, { who: 'kryll', ships: 2, volleys: 1 }, []);
+      return run(state, 4 * DAY).filter((e) => e.type === 'fired' && e.side === 'us' && e.building !== null).length;
+    };
+    expect(shots(['hungry'], false)).toBe(0);
+    expect(shots(['hungry'], true)).toBeGreaterThan(0);
+    expect(shots([], false)).toBeGreaterThan(0);
+  });
+  it('buried vaults: raiders look for habitats, and pass the vaults by', () => {
+    const aims = (blueprints: Setup['blueprints']): (Kind | undefined)[] => {
+      const state = game({ blueprints }), [anvil] = state.rocks;
+      for (const kind of ['solar', 'vault', 'habitat', 'vault', 'life'] as const) put(state, kind);
+      return Array.from({ length: 12 }, () => { const cell = pickTarget(state, anvil, new Set()); return anvil.buildings.find((b) => b.cell === cell)?.kind; });
+    };
+    expect(new Set(aims([]))).toEqual(new Set(['vault']));
+    expect(new Set(aims(['buried']))).toEqual(new Set(['habitat']));
+  });
+  it('well insured: the price and half again for what is destroyed, and repairs that cost a little more', () => {
+    const paid = (blueprints: Setup['blueprints']): number => {
+      const state = game({ blueprints }), [anvil] = state.rocks, cell = put(state, 'refinery');
+      strike(state, anvil, cell, { x: 0, y: 0 }, []);
+      expect(state.credits).toBe(5000);
+      strike(state, anvil, cell, { x: 0, y: 0 }, []);
+      return state.credits - 5000;
+    };
+    expect(paid([])).toBe(0);
+    expect(paid(['insured'])).toBe(1.5 * BUILDINGS.refinery.cost);
+    expect(game({ blueprints: ['insured'] }).rules.repairCost / game().rules.repairCost).toBeCloseTo(1.1);
+  });
+  it('paper walls: half the price, and one hit is enough', () => {
+    const after = (blueprints: Setup['blueprints']): string[] => {
+      const state = game({ blueprints }), events: GameEvent[] = [];
+      strike(state, state.rocks[0], put(state, 'vault'), { x: 0, y: 0 }, events);
+      return events.map((e) => e.type);
+    };
+    expect(after([])).toEqual(['hit']);
+    expect(after(['paper'])).toEqual(['destroyed']);
+    expect(costOf(game({ blueprints: ['paper'] }), 'vault')).toBe(BUILDINGS.vault.cost / 2);
+  });
+  it('loud neighbours: a habitat beside a mine houses as many as anywhere', () => {
+    const houses = (blueprints: Setup['blueprints']): number => {
+      const state = game({ blueprints }), [anvil] = state.rocks, mine = put(state, 'mine');
+      const beside = Array.from({ length: 36 }, (_, c) => c).find((c) => touches(c, mine) && fits(state, anvil, 'habitat', c)) ?? -1;
+      expect(beside).toBeGreaterThanOrEqual(0);
+      return housesHere(state, anvil, beside);
+    };
+    expect(houses([])).toBeLessThan(HOUSING);
+    expect(houses(['loud'])).toBe(HOUSING);
+  });
+  it.each([['loud neighbours', { blueprints: ['loud'] }], ['dust', { condition: 'dust' }]] as const)('%s: half the warning, but no raid comes sooner for it', (_, setup) => {
+    const due = (state: GameState): number => { planRaid(state, { who: 'kryll', rock: 0, ships: 2 }, []); return (nextRaid(state) ?? 0); };
+    expect(warning(game(setup))).toBe(Math.ceil(warning(game()) / 2));
+    expect(due(game(setup))).toBe(due(game()));
   });
   it('old friends: the one that was chosen', () => {
     expect(game({ blueprints: ['friends'], friend: 'grund', carry: CARRY }).relations.trust).toMatchObject({ hollum: 2, grund: 3 });

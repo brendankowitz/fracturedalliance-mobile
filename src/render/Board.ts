@@ -75,7 +75,7 @@ class Turned {
   }
 }
 
-interface Stood { readonly view: Container; readonly body: Sprite; readonly head: Sprite | null; readonly scaffold: Sprite; readonly mask: Graphics; readonly mark: Graphics; recoil: number; smoke: number }
+interface Stood { readonly view: Container; readonly body: Sprite; readonly head: Sprite | null; readonly scaffold: Sprite; readonly mask: Graphics; readonly mark: Graphics; readonly deep: Sprite; recoil: number; smoke: number }
 
 /** One rock from above, and the sky over it. */
 export class Board implements Scene<Look> {
@@ -156,6 +156,7 @@ export class Board implements Scene<Look> {
       switch (event.type) {
         case 'placed': case 'scrapped': { const p = this.#top(event.cell); this.#effects.puff(p.x, p.y + 10, 46, 0.9); break; }
         case 'built': case 'repaired': { const p = this.#top(event.cell); this.#effects.sparks(p.x, p.y, 10, 34, 0x8fe8ff); this.#effects.flash(p.x, p.y, 90, 0x8fe8ff, 0.3); break; }
+        case 'drilled': { const p = this.#top(event.cell); this.#effects.boom(p.x, p.y + 12, 26); this.#effects.puff(p.x, p.y + 14, 60, 1.5); this.#shake = 0.4; break; }
         case 'dug': { const p = this.#top(event.cell); this.#effects.sparks(p.x, p.y + 12, 4, 20, 0xffd98a); break; }
         case 'sold': {
           const vaults = colony.buildings.filter((b) => b.kind === 'vault' || b.kind === 'command'), store = vaults[state.shipped % vaults.length];
@@ -289,7 +290,12 @@ export class Board implements Scene<Look> {
     }
     view.position.set(p.x, p.y);
     view.zIndex = p.y * 10 + 1;
-    view.addChild(scaffold, body);
+    // A second, smaller tower in front of the first shows a deep drill.
+    const deep = place(new Sprite(this.#art.still('mine')), 'mine');
+    deep.scale.set(deep.scale.x * 0.56, deep.scale.y * 0.56);
+    deep.position.set(-19, 7);
+    deep.visible = false;
+    view.addChild(scaffold, body, deep);
     if (head !== null) view.addChild(head);
     view.addChild(mask, mark);
     this.#things.addChild(view);
@@ -297,7 +303,7 @@ export class Board implements Scene<Look> {
     mark.circle(0, 0, 9).fill({ color: 0x10131c, alpha: 0.92 }).stroke({ color: 0xffb347, width: 1.6 })
       .poly([1.5, -6, -4, 1, -0.5, 1, -1.5, 6, 4, -1, 0.5, -1]).fill(0xffb347);
     mark.position.set(0, -52);
-    return { view, body, head, scaffold, mask, mark, recoil: 0, smoke: Math.random() };
+    return { view, body, head, scaffold, mask, mark, deep, recoil: 0, smoke: Math.random() };
   }
 
   #stand(state: GameState, colony: Colony, dt: number): void {
@@ -328,6 +334,8 @@ export class Board implements Scene<Look> {
       }
       // What has stopped goes dull. What is damaged is scorched, and smokes.
       stood.body.tint = b.hurt ? 0x8d7468 : b.on || !ready ? 0xffffff : 0x8f94a6;
+      stood.deep.visible = state.quick.deep.includes(b.id);
+      stood.deep.tint = stood.body.tint;
       stood.mark.visible = ready && !b.hurt && !b.on;
       if (b.hurt) {
         stood.smoke += dt * 2.6;

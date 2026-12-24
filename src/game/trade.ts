@@ -47,9 +47,9 @@ export function askedFor(state: GameState, ore: Ore, crates: number): number {
   for (let n = 0; n < crates; n += 1) { total += price; price /= SALE_DROP; }
   return Math.ceil(total);
 }
-/** Only in the open belt does Odo sell ore. */
+/** Only in the open belt does Odo sell ore, and never much of it. */
 export const canBuy = (state: GameState, colony: Colony, ore: Ore, crates: number): boolean =>
-  state.mode === 'quick' && colony === state.rocks[0] && storeSize(colony) - stored(colony) >= crates && state.credits >= askedFor(state, ore, crates);
+  state.mode === 'quick' && state.quick.stock >= crates && colony === state.rocks[0] && storeSize(colony) - stored(colony) >= crates && state.credits >= askedFor(state, ore, crates);
 
 export const canBorrow = (state: GameState): boolean => !state.loan.taken && state.credits < LOAN.below;
 
@@ -85,6 +85,7 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
     state.credits -= askedFor(state, ore, crates);
     for (let n = 0; n < crates; n += 1) state.prices[ore].level /= SALE_DROP;
     colony.stores[ore] += crates;
+    state.quick.stock -= crates;
     events.push({ type: 'boughtOre', rock: colony.rock, ore, crates });
   } else if (command.type === 'load') {
     if (buyer(state, colony) !== null) sell(state, colony, command.ore, command.crates, events);

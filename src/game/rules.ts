@@ -13,8 +13,8 @@ export const STANDARD = {
   /** What buildings cost, as a share of their price. */
   buildCost: 1,
   repairCost: REPAIR as number,
-  /** A destroyed building pays back its price. */
-  insured: false,
+  /** The share of its price that a destroyed building pays back. */
+  payback: 0,
   /** Every so many crates, one goes to Helion unpaid. 0 for never. */
   unpaidEvery: 0,
 
@@ -116,7 +116,7 @@ const BLUEPRINTS: Readonly<Record<BlueprintId, Change>> = {
   salvage: (r) => { r.salvage += 3; },
   glass: (r) => { r.rackVolleys = 2; r.shipHull /= 2; },
   buried: (r) => { r.vaultsHidden = true; },
-  insured: (r) => { r.insured = true; r.repairCost *= 2; },
+  insured: (r) => { r.payback = 1.5; r.repairCost = Math.round(r.repairCost * 1.1); },
 };
 
 export const BLUEPRINT_IDS = Object.keys(BLUEPRINTS) as readonly BlueprintId[];
@@ -137,7 +137,7 @@ export type ShapeId = 'ring' | 'clusters' | 'drift' | 'core' | 'wreck' | 'orbit'
 const SHAPES: Readonly<Record<ShapeId, Change>> = {
   ring: () => undefined,
   clusters: () => undefined,
-  drift: (r) => { r.haulerEvery = 14; r.haulerStays = 6; },
+  drift: (r) => { r.haulerEvery = 12; r.haulerStays = 5; },
   core: (r) => { r.moreOre = 3; },
   wreck: (r) => { r.salvage += 2; },
   orbit: (r) => { r.tideDays = 48; },
