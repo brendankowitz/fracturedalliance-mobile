@@ -6,7 +6,7 @@ import { newBuilding, type Building, type Colony, type GameState } from '@game/s
 import { arrivals, buyer, canBorrow, hauler } from '@game/trade';
 import { days } from './tells/words';
 
-export const signed = (n: number): string => `${n < 0 ? '−' : n > 0 ? '+' : ''}${Math.abs(n).toLocaleString('en')}`;
+export const signed = (n: number): string => { const tenths = Math.round(n * 10) / 10; return `${tenths < 0 ? '−' : tenths > 0 ? '+' : ''}${Math.abs(tenths).toLocaleString('en')}`; };
 /** What each person pays, as it is read. */
 export const rate = (each: number): string => (each === 0.5 ? '½' : `${each}`);
 export const ours = (state: GameState): readonly Colony[] => state.rocks.filter(({ owner }) => owner === 'us');

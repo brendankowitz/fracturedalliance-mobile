@@ -131,6 +131,8 @@ export class Show {
   #victims: number[] = [];
   /** Ticks since the hauler came into sight. The game would have it flee from every battle and come back in the next, so here it only comes when nobody fights. */
   #hauler = Infinity;
+  /** Whether the pictures of the acts have been let go, because nobody wants to see any. */
+  #still = false;
   /** Ours stay in formation until their guests have come. */
   #waiting = false;
   /** What happened in the last tick, and what the show itself did in this one. */
@@ -150,6 +152,7 @@ export class Show {
     this.#t += 1;
     this.#dusk += 1;
     this.#hauler += 1;
+    if (!this.calm) this.#still = false;
     if (this.calm) this.#quiet(hold);
     else if (this.#playing === null) this.#rest(hold);
     else this.#direct(this.#playing, before);
@@ -226,8 +229,8 @@ export class Show {
       state.belt.journeys = []; state.barrage.salvos = [];
       this.#dusk = Infinity;
       this.#end();
-      hold([]);
     }
+    if (!this.#still) { this.#still = true; hold([]); }
     if (this.#hauler > CALLS) this.trade();
     this.#mend();
   }
