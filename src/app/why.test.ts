@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { fits, oreUnder } from '@game/colony';
-import { DAY, type Kind } from '@game/content';
+import { DAY, type Kind, type Ore } from '@game/content';
 import type { ContractId } from '@game/contracts';
 import { newWarship } from '@game/hulls';
 import { newGame } from '@game/newGame';
-import { newBuilding, type GameState } from '@game/state';
+import { deadlineOf, newBuilding, type GameState } from '@game/state';
 import { whyLost } from './why';
 
 function add(state: GameState, kind: Kind, on = true): void {
@@ -25,6 +25,32 @@ describe('the deadline', () => {
     expect(late('1', 231, 3, 9)).toBe('The last 9 crates were in the store, waiting for a hauler.');
     expect(late('1', 239, 3, 9)).toBe('The last crate was in the store, waiting for a hauler.');
   });
+  /** The same at the last tick of the contract itself, which is when anybody reads it. */
+  function atTheEnd(contract: ContractId, shipped: number, mines: number, stores: Partial<Record<Ore, number>>, change: (state: GameState) => void = () => undefined): string | null {
+    const state = newGame(contract, 4);
+    for (let n = 0; n < mines; n += 1) add(state, 'mine');
+    state.shipped = shipped;
+    Object.assign(state.rocks[0].stores, stores);
+    state.tick = deadlineOf(state) * DAY;
+    change(state);
+    return whyLost(state, 'late');
+  }
+  it('does not blame the hauler that was at the dock, or had only just left', () => {
+    // It casts off with the last tick of contract 2, and is at the dock at the end of 3a and 4.
+    expect(atTheEnd('2', 231, 3, { ember: 9 })).toBe('The last 9 crates were in the store, and the last hauler left without them.');
+    expect(atTheEnd('2', 239, 3, { ember: 9 })).toBe('The last crate was in the store, and the last hauler left without it.');
+    expect(atTheEnd('3a', 0, 0, { nightglass: 20 })).toBe('The last 20 crates were in the store with the hauler at the dock, but nobody loaded them.');
+    expect(atTheEnd('4', 311, 3, { ember: 9 })).toBe('The last 9 crates were in the store with the hauler at the dock, but nobody loaded them.');
+  });
+  it('blames nobody for crates that may have come after the last hauler', () => {
+    // Four days before the end of contract 1, and three mines dig 12 crates in that time.
+    expect(atTheEnd('1', 228, 3, { ember: 12 })).toBe('The last 12 crates were in the store, waiting for a hauler.');
+    expect(atTheEnd('1', 239, 3, { ember: 12 })).toBe('The last crate was in the store, waiting for a hauler.');
+    expect(atTheEnd('1', 239, 3, { ember: 9, verdite: 4 })).toBe('The last crate was in the store, and the last hauler left without it.');
+    // A raider shot down since then may have left them.
+    expect(atTheEnd('2', 231, 0, { ember: 9 }, (state) => { state.relations.raids.kryll.last = state.tick; })).toBe('The last 9 crates were in the store, waiting for a hauler.');
+  });
+  it('says nothing of mines that stood still where there are none', () => { expect(late('1', 128, 0, 12)).toBeNull(); });
   it('says when the store was full', () => { expect(late('1', 128, 2, 12)).toBe('The store was full, so the mines stood still. A vault holds 20 more.'); });
   it('says when the mines were too few, and nothing when they were not', () => {
     expect(late('1', 128, 2, 3)).toBe('At the end the mines dug 2 crates a day. It takes 2.4, from the first day on.');
