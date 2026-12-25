@@ -7,7 +7,7 @@ import { apply } from '../../src/game/step';
 import { newProfile, type Profile } from '../../src/progress/profile';
 import { ENDINGS, type EndingId } from '../../src/story/endings';
 import { ready } from '../balance/courthouse';
-import { again, expectWhole, start } from './between';
+import { again, expectWhole, KEY, start } from './between';
 
 const MET = ['captain-marlow', 'captain-vex', 'captain-odo', 'captain-elder', '7-hello', '7-vex', '7-crew', '7-helion', '7-late', '7-steps'];
 async function open(page: Page, run: GameState | null, more: Partial<Profile> = {}): Promise<string[]> {
@@ -126,5 +126,22 @@ test('another tab hears at once how it ended, and a round of the open belt there
   await page.bringToFront();
   await again(page);
   await hearOut(page);
+  expect(errors).toEqual([]);
+});
+
+test('a tab that only shows its title loses nothing that is played in another one', async ({ page, context }) => {
+  const errors = await open(page, null), other = await context.newPage(), day = async (): Promise<number | undefined> => (JSON.parse(await page.evaluate((key) => localStorage.getItem(key) ?? '{}', KEY)) as Profile).run?.tick;
+  await expect(page.getByTestId('day')).toBeVisible();
+  await other.goto('/');
+  await expect(other.getByTestId('start')).toHaveText('Carry on');
+  await page.bringToFront();
+  await page.getByRole('button', { name: /^Fast$/ }).tap();
+  await expect.poll(day, { timeout: 60_000 }).toBeGreaterThanOrEqual(DAY);
+  await page.getByRole('button', { name: 'Menu' }).tap();
+  const kept = await day();
+  await other.bringToFront();
+  await other.reload();
+  await expect(other.getByTestId('start')).toHaveText('Carry on');
+  expect(await day()).toBeGreaterThanOrEqual(kept ?? Infinity);
   expect(errors).toEqual([]);
 });
