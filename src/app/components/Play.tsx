@@ -33,8 +33,12 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
   }, [game]);
   const { views, buildings } = contractOf(state), armed = buildings.includes('popgun'), danger = underAttack(colony), holding = session.looks.board, { covered } = session;
   const loading = session.view === 'trade' && state.mode === 'contract' && canLoad(state, colony) && stored(colony) > 0 && !danger;
-  // What a view asks for is worth more than being told of the pause, which the lit button shows as well.
-  const tell = called(session.note !== '' ? session.note : holding.kind !== null && holding.cell === null ? (hasPlans(session.state, holding.kind) ? 'Tap a lit spot.' : isComing(session.state, holding.kind) ? `The hauler brings the plans in ${days(landsIn(session.state, holding.kind))}.` : 'First the plans, and then the ground.') : view.hint?.(session) ?? (session.speed === 0 ? 'Paused. You can still build and trade.' : loading ? 'Hold Load to keep the crates coming.' : advice(state, colony)));
+  // Whoever has just picked something is told where it goes. What only stayed in hand after building must not hide what matters now, nor may anything hide a raid.
+  const inHand = holding.kind === null || holding.cell !== null || holding.again === true || danger ? null
+    : hasPlans(state, holding.kind) ? 'Tap a lit spot.' : isComing(state, holding.kind) ? `The hauler brings the plans in ${days(landsIn(state, holding.kind))}.` : 'First the plans, and then the ground.';
+  // A pause is when people think, so it says what to think about as well.
+  const next = loading ? 'Hold Load to keep the crates coming.' : advice(state, colony), idle = session.speed !== 0 ? next : `Paused. ${next === '' ? 'You can still build and trade.' : next}`;
+  const tell = called(session.note !== '' ? session.note : inHand ?? view.hint?.(session) ?? idle);
   // With only the rock and the trade sheet, everything fits one row. After that the clock gets a row of its own.
   const crowded = views.length > 2;
   const buttons = views.map((id) => {

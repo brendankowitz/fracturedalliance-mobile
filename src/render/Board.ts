@@ -33,6 +33,8 @@ export interface Look {
   readonly cell: number | null;
   /** Only behind the title. */
   readonly title?: TitleLook;
+  /** It was built a moment ago and only stayed in hand. */
+  readonly again?: true;
 }
 /** Somebody who passes behind the rock, always at the same size. It is only a picture, and not in the game. */
 export interface Passer extends Pose { readonly look: Turning; readonly size: number }

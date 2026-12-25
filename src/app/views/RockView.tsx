@@ -26,7 +26,8 @@ function putDown(session: Session): void { session.looks.board = NOTHING; sessio
 
 function choose(session: Session, kind: Kind): void {
   const { state, colony, looks } = session, { cell } = looks.board, keep = cell !== null && openTo(state, colony, kind).includes(cell);
-  looks.board = looks.board.kind === kind ? NOTHING : { kind, cell: keep ? cell : null };
+  // One that has stayed in hand is picked again, as the advice may just have asked for it.
+  looks.board = looks.board.kind === kind && looks.board.again !== true ? NOTHING : { kind, cell: keep ? cell : null };
   session.hush();
   session.changed();
 }
@@ -75,9 +76,11 @@ export function tapRock(session: Session, board: Board, { x, y }: Point): CueNam
 function build(session: Session): void {
   const { state, colony, rock, looks } = session, { kind, cell } = looks.board;
   if (kind === null || cell === null || !canBuild(state, colony, kind, cell)) return;
-  // The building stays in hand, so that several can go up in a row.
-  looks.board = { kind, cell: null };
   session.send({ type: 'build', rock, kind, cell });
+  // It stays in hand while there is ground and money for another, so that several can go up in a row.
+  const more = openTo(state, colony, kind).some((spot) => canBuild(state, colony, kind, spot));
+  looks.board = more ? { kind, cell: null, again: true } : NOTHING;
+  session.changed();
 }
 
 const picture = (kind: Kind): string => urlOf(kind === 'command' ? 'command' : `icon-${kind}`);
