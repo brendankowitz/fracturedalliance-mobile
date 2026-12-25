@@ -14,7 +14,7 @@ import { Turned } from './Turned';
 /** How far apart the points of a trail are, and how many there are. */
 const TRAIL = { every: 7, points: 9 } as const;
 /** How much bigger the closing ship of the recall is than its escorts. */
-const CLOSER = 1.9;
+export const CLOSER = 1.9;
 /** Seconds a wreck falls. */
 const FALLS = 1.5;
 

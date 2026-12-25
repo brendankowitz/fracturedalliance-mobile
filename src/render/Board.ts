@@ -24,7 +24,7 @@ import { Comings } from './Comings';
 import { DOCK, flybyPose, haulerPose, MOORING, odoPose, type Berth, type Pose } from './paths';
 import { skyOf } from './pictures';
 import type { Scene } from './scene';
-import { Ships } from './Ships';
+import { CLOSER, Ships } from './Ships';
 import { Turned } from './Turned';
 
 export interface Look {
@@ -179,10 +179,11 @@ export class Board implements Scene<Look> {
   /** From pixels of the canvas to the picture of the rock, wherever that is just now: it rises for a flight, and shakes. */
   place({ x, y }: Point): Point { return { x: (x - this.#world.x) / this.#world.scale.x, y: (y - this.#world.y) / this.#world.scale.y }; }
 
-  tap(x: number, y: number, colony: Colony): Tapped {
+  /** The closing ship of a recall is as easy to hit as it is big. */
+  tap(x: number, y: number, colony: Colony, closer: number | null = null): Tapped {
     const p = this.place({ x, y });
     const ship = targetsOver(colony, 'us').map((s) => ({ s, at: inPicture(s, s.high) }))
-      .find(({ at }) => (at.x - p.x) ** 2 + (at.y - p.y) ** 2 < 32 ** 2);
+      .find(({ s, at }) => (at.x - p.x) ** 2 + (at.y - p.y) ** 2 < (s.id === closer ? 32 * CLOSER : 32) ** 2);
     if (ship !== undefined) return { type: 'ship', ship: ship.s.id };
     // A little below the finger's point, because buildings stand up from their cell.
     const low = { x: p.x, y: p.y + 5 }, off = (n: number): number => { const at = this.#spot(n); return Math.max(Math.abs(at.x - low.x), Math.abs(at.y - low.y) / FLAT); };
@@ -288,7 +289,7 @@ export class Board implements Scene<Look> {
     this.#blaze(state, colony);
     this.#smoulder(dt);
     this.#cover(state, colony, dt);
-    this.#target(colony);
+    this.#target(colony, state.crisis.closer);
     this.#evening(colony, look.title);
     this.#ships.draw(state, colony, part, dt, look.title === undefined, this.#below, this.#above);
     this.#missiles.draw(state, colony, part, dt, look.title !== undefined, this.#above);
@@ -560,12 +561,12 @@ export class Board implements Scene<Look> {
   }
 
   /** A ring round whatever the player has marked, in the air or on the ground. */
-  #target(colony: Colony): void {
+  #target(colony: Colony, closer: number | null): void {
     if (colony.focus === null) return;
     const ship = targetsOver(colony, 'us').find(({ id }) => id === colony.focus), building = colony.buildings.find(({ id }) => id === colony.focus);
     const at = ship !== undefined ? inPicture(ship, ship.high) : building !== undefined ? this.#top(building.cell) : null;
     if (at === null) return;
-    const turn = motion.calm ? 0 : this.#time * 1.5, size = colony.ships.find(({ id }) => id === colony.focus)?.hull === 'contempt' ? 74 : 36;
+    const turn = motion.calm ? 0 : this.#time * 1.5, size = colony.ships.find(({ id }) => id === colony.focus)?.hull === 'contempt' ? 74 : colony.focus === closer ? 36 * CLOSER : 36;
     for (let n = 0; n < 4; n += 1) {
       const a = turn + n * (Math.PI / 2);
       this.#above.beam({ x: at.x + Math.cos(a) * size, y: at.y + Math.sin(a) * size }, { x: at.x + Math.cos(a + 0.8) * size, y: at.y + Math.sin(a + 0.8) * size }, 7, 0xffc060, 1);
