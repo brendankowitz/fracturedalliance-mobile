@@ -35,7 +35,7 @@ export type Friend = 'hollum' | 'grund';
 
 /** With what one contract leaves for the next. */
 export interface Profile extends Carry {
-  readonly version: 2;
+  readonly version: 3;
   readonly seed: number;
 
   // This charter
@@ -102,7 +102,7 @@ const freshCharter = (seed: number): Charter => ({
   trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, refused: null, flagship: PLAIN_FLAGSHIP, craters: [], plans: [], copied: false, hints: 0,
 });
 export const newProfile = (seed: number): Profile => ({
-  version: 2, seed, charter: 1, ...freshCharter(seed), cleared: 0, plates: [], truthsSeen: [], endings: [], unlocks: [], best: {}, quickBest: {}, quickRun: null, quickDay: null,
+  version: 3, seed, charter: 1, ...freshCharter(seed), cleared: 0, plates: [], truthsSeen: [], endings: [], unlocks: [], best: {}, quickBest: {}, quickRun: null, quickDay: null,
   settings: { sound: true, leftHanded: false, calm: null },
 });
 
@@ -283,6 +283,11 @@ const oneOf = <T extends string>(...all: readonly T[]) => (value: unknown): valu
 const isTruth = oneOf(...TRUTHS), isEnding = oneOf<EndingId>('ram', 'tell', 'sell');
 const isPlan = oneOf<Kind>(...PLANNED), isCaptain = oneOf(...CAPTAIN_IDS), isBlueprint = oneOf(...BLUEPRINT_IDS);
 const isText = (value: unknown): value is string => typeof value === 'string';
+/**
+ * Version 3 has the same fields as version 2. Only its number is new: a window with an older game leaves whatever is
+ * above 2 alone, and would write its own old run over a 2.
+ */
+const isVersion = (value: unknown): boolean => value === 2 || value === 3;
 const isPlate = (value: unknown): value is number => isWhole(value, 1, 7);
 const isCell = (value: unknown): value is number => isWhole(value, 0, 35);
 
@@ -296,7 +301,7 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
   try { data = JSON.parse(text); } catch { return null; }
   if (!isRecord(data)) return null;
   if (data['version'] === 1) data = fromVersion1(data);
-  if (!isRecord(data) || data['version'] !== 2) return null;
+  if (!isRecord(data) || !isVersion(data['version'])) return null;
   const { seed, charter, licences, contract, attempts, flown, truth, captain, picks, friend, trust, grudge, refused, flagship, quickDay, settings, named, ending, before, rock } = data;
   const whole = readRun(data['run']), belt = readRun(data['quickRun']), fresh = newProfile(isSeed(seed) ? seed : spare), truthsSeen = those(data['truthsSeen'], isTruth);
   const plates = those(data['plates'], isPlate), path = those(data['path'], isContract);
@@ -358,6 +363,13 @@ export function parseOther(text: string | null, mine: Profile): Profile | null {
   const theirs = parseProfile(JSON.stringify({ ...kept, ...data }));
   if (theirs === null) return null;
   const damaged = (key: 'run' | 'quickRun'): boolean => (data[key] ?? null) !== null && readRun(data[key]) === null;
+  // An older window leaves a version 3 alone, so a 2 that comes after one was on its way before. Then whichever run has had fewer days is the older one.
+  if (data['version'] === 2 && !isAhead(theirs, mine)) {
+    const { settings, plates, truthsSeen, endings, unlocks, best, quickBest, quickDay } = theirs, belt = theirs.quickRun, ours = mine.quickRun;
+    const quickRun = damaged('quickRun') || (ours !== null && belt?.seed === ours.seed && belt.tick < ours.tick) ? ours : belt;
+    if (mine.run !== null && (theirs.run?.tick ?? -1) < mine.run.tick) return { ...mine, settings, plates, truthsSeen, endings, unlocks, best, quickBest, quickDay, quickRun };
+    return { ...theirs, quickRun };
+  }
   return {
     ...theirs, ...(same && data['attempts'] === mine.attempts && damaged('run') ? { run: mine.run, heard: mine.heard } : {}),
     quickRun: damaged('quickRun') ? mine.quickRun : theirs.quickRun,
@@ -379,7 +391,7 @@ export function isNewer(text: string | null): boolean {
     const data: unknown = JSON.parse(text);
     if (!isRecord(data)) return false;
     const { version, contract } = data;
-    return Number(version) > 2 || (version === 2 && typeof contract === 'string' && Object.hasOwn(CONTRACTS, contract) && !isContract(contract));
+    return Number(version) > 3 || (isVersion(version) && typeof contract === 'string' && Object.hasOwn(CONTRACTS, contract) && !isContract(contract));
   } catch { return false; }
 }
 export interface Opened {

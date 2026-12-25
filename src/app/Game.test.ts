@@ -4,6 +4,7 @@ import { beltOfDay, dateOf } from '@game/code';
 import { courtRock } from '@game/court';
 import { lieBeside } from '@game/move';
 import { homeOf } from '@game/relations';
+import type { GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { blueprintsFor, browserStore, deal, newProfile, parseProfile, type Profile, type ProfileStore } from '@progress/profile';
 import { ready } from '../../tests/balance/courthouse';
@@ -176,7 +177,7 @@ it('turning the phone on its side pauses and saves, and turning it back leaves i
 });
 
 it('never writes over a save from a later version, unless it is asked to clear it', () => {
-  const store = keep(newProfile(3)), later = '{"version":3,"seed":1}';
+  const store = keep(newProfile(3)), later = '{"version":4,"seed":1}';
   store.text = later;
   const game = new Game(store);
   game.title();
@@ -185,11 +186,11 @@ it('never writes over a save from a later version, unless it is asked to clear i
   expect(store.text).toBe(later);
   expect(game.kept).toBe(false);
   game.clear();
-  expect(store.saved.version).toBe(2);
+  expect(store.saved.version).toBe(3);
 });
 
 it('never writes over a later save that appears while it is open', () => {
-  const { game, store } = playing(nearlyWon()), later = '{"version":3,"seed":1}';
+  const { game, store } = playing(nearlyWon()), later = '{"version":4,"seed":1}';
   expect(game.kept).toBe(true);
   store.text = later;
   window.dispatchEvent(new Event('pagehide'));
@@ -197,7 +198,7 @@ it('never writes over a later save that appears while it is open', () => {
   expect(store.text).toBe(later);
   expect(game.kept).toBe(false);
   game.clear();
-  expect(store.saved.version).toBe(2);
+  expect(store.saved.version).toBe(3);
 });
 
 it('leaves the save of the released game where it is', () => {
@@ -208,7 +209,7 @@ it('leaves the save of the released game where it is', () => {
   game.title();
   expect(game.profile.licences).toBe(2);
   expect(localStorage.getItem('fractured-alliance.profile')).toBe(old);
-  expect(JSON.parse(localStorage.getItem('fractured-alliance.profile.2') ?? '{}')).toMatchObject({ version: 2, seed: 77 });
+  expect(JSON.parse(localStorage.getItem('fractured-alliance.profile.2') ?? '{}')).toMatchObject({ version: 3, seed: 77 });
 });
 
 describe('a charter', () => {
@@ -324,6 +325,16 @@ it('follows the phone on movement until the player says otherwise', () => {
 
 describe('an older tab with the same save', () => {
   const before = (): Profile => ({ ...newProfile(3), captain: 'smuggler', contract: '7', path: ['1', '2', '3a', '4', '5a', '6'], plates: [1, 2, 3, 4, 5, 6], attempts: 6, flown: true, named: 'nobody', run: ready(3), heard: ['7-hello', '7-vex'] });
+  /** A round of the open belt, two days in. */
+  function beltRun(): GameState {
+    const { game } = playing(before());
+    game.offerBelt(77);
+    game.startBelt();
+    const state = game.session?.state;
+    if (state === undefined) throw new Error('The round did not start');
+    while (state.tick < 2 * DAY) step(state);
+    return state;
+  }
   /** Two tabs opened on the same save, and how the story ends in the first one. */
   function twice(): { store: Kept; tab: Game; old: Game } {
     const store = keep(before()), tab = new Game(store), old = new Game(store);
@@ -484,6 +495,35 @@ describe('an older tab with the same save', () => {
     store.text = JSON.stringify({ ...mine, licences: 2, attempts: 7, run: null }, (key, value: unknown) => (unknown.includes(key) ? undefined : value));
     old.title();
     expect(store.saved).toMatchObject({ rock: 'Teapot', before: 'ram', cleared: 2, plans: ['turret'], named: 'nobody', licences: 2, attempts: 7, run: null });
+  });
+  it('takes a save of version 2 from an older window for what it is, and never goes back to its older run', () => {
+    const now = before(), { run } = now;
+    if (run === null) throw new Error('Nothing is played');
+    const then = (change: Partial<Profile>): string => JSON.stringify({ ...now, ...change, version: 2 });
+    for (const open of [false, true]) {
+      const store = keep(now), game = new Game(store);
+      if (open) game.play(); else game.title();
+      // It has the same contract, but from a day before, and its own settings.
+      store.text = then({ run: { ...run, tick: run.tick - DAY }, settings: { ...now.settings, sound: false } });
+      game.title();
+      expect(store.saved).toMatchObject({ version: 3, run: { tick: run.tick }, settings: { sound: false } });
+      // And here it is the one that is further on.
+      store.text = then({ run: { ...run, tick: run.tick + DAY } });
+      game.title();
+      expect(store.saved).toMatchObject({ version: 3, run: { tick: run.tick + DAY } });
+      // Nor to one from before the contract had begun, or with everything cleared there.
+      for (const none of [then({ run: null }), JSON.stringify({ ...newProfile(8), version: 2 })]) {
+        store.text = none;
+        game.title();
+        expect(store.saved).toMatchObject({ version: 3, seed: 3, contract: '7', run: { tick: run.tick + DAY } });
+      }
+    }
+  });
+  it('keeps the longer of two rounds of the same belt when an older window saves one', () => {
+    const quickRun = beltRun(), store = keep({ ...before(), quickRun }), game = new Game(store);
+    store.text = JSON.stringify({ ...before(), version: 2, quickRun: { ...quickRun, tick: quickRun.tick - 30 } });
+    game.title();
+    expect(store.saved.quickRun?.tick).toBe(quickRun.tick);
   });
   it('keeps the plans that the charter further on has paid for, and no others', () => {
     const store = keep({ ...before(), plans: ['turret'], copied: true }), old = new Game(store);

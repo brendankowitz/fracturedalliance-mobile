@@ -115,7 +115,7 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/progress/profile.ts` | Licences, plates and saves. An app can pass in its own store |
 | `src/progress/check.ts` | Checks every field of a save, fills in what is new and drops a run it cannot trust |
 
-A day is 180 ticks of a thirtieth of a second. The game saves every day, and when it is put away. Saves are at version 2, under the key `fractured-alliance.profile.2`. A version 1 save is read once and left as it was, and a save from a newer game is never written over.
+A day is 180 ticks of a thirtieth of a second. The game saves every day, and when it is put away. Saves are at version 3, under the key `fractured-alliance.profile.2`, which has kept its name from version 2. Version 3 has the same fields as version 2, which is still read: the new number is there so that a window with an older game leaves the save alone. A version 1 save is read once and left as it was, and a save from a newer game is never written over.
 
 Two tabs share one save. Before a tab changes or writes anything, it takes in what the other one has saved. The charter that is further on goes on, with everything in it, plans too. If neither is, the save wins over the tab, except for a contract or a belt that is open there. So a tab that only shows its title never undoes anything, and if both play the same contract, the last to save wins. What is kept for ever, such as plates, endings and best days, is joined.
 

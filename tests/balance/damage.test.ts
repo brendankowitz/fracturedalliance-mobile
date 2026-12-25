@@ -30,7 +30,7 @@ function playable(profile: Profile): void {
 describe('a save of the released game', () => {
   it('keeps everything it had', () => {
     expect(parseProfile(JSON.stringify(saved('between')))).toMatchObject({
-      version: 2, seed: 77, charter: 2, licences: 2, contract: '1', attempts: 1, plates: [1, 2], best: { 1: 83, 2: 101 }, flown: true, settings: { sound: false }, path: [], run: null,
+      version: 3, seed: 77, charter: 2, licences: 2, contract: '1', attempts: 1, plates: [1, 2], best: { 1: 83, 2: 101 }, flown: true, settings: { sound: false }, path: [], run: null,
     });
     expect(parseProfile(JSON.stringify(saved('raid')))).toMatchObject({ contract: '2', path: ['1'], plates: [1], best: { 1: 83 }, run: { version: 2, contract: '2' } });
   });
@@ -43,7 +43,7 @@ describe('a save of the released game', () => {
   });
 });
 
-it.each(['version 1', 'version 2'])('a save of %s with anything at all broken in it still opens a game that runs', (version) => {
+it.each(['version 1', 'version 3'])('a save of %s with anything at all broken in it still opens a game that runs', (version) => {
   const old = saved('raid'), save = version === 'version 1' ? old : JSON.parse(JSON.stringify(parseProfile(JSON.stringify(old)))) as Json;
   const all = places(save);
   expect(all.length).toBeGreaterThan(100);
