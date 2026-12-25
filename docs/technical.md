@@ -93,8 +93,9 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/game/shapes.ts` | The six shapes a belt can have, and how each is dealt |
 | `src/game/freight.ts`, `seeker.ts` | Freighters and those who rob them, and Uncle Odo looking for a rock of his own |
 | `src/game/quick.ts` | The open belt: what each hauler asks for, and the gifts, visitors and raids between them |
-| `src/game/crisis.ts` | What threatens everyone late in the open belt. The seed picks the recall or the great tide. Here are the warning, the truce, the three waves of the recall, and what is left when it is over |
+| `src/game/crisis.ts` | What threatens everyone late in the open belt. The seed picks the recall, the great tide or the caretakers, and a round from before the caretakers keeps what its seed gave it then. Here are the warning, the truce, the three waves of the recall, and what is left when it is over |
 | `src/game/tide.ts` | The great tide: how far it pulls, what engines and ember do against it, and the forecast that the advice goes by |
+| `src/game/care.ts`, `glue.ts` | The caretakers: the flags they put up, what they glue, and who talks them out of it. `glue.ts` is what others have to know of it |
 | `src/game/code.ts` | Belt codes, and the belt of the day |
 | `src/game/finds.ts` | What Late Fee comes across, and what follows from a choice |
 | `src/game/carry.ts` | What goes with you from one contract to the next |
@@ -141,30 +142,36 @@ The open belt is played by people with different habits, on 36 belts each. Round
 
 | Player | Haulers filled | Minutes |
 |---|---|---|
-| Digs, and buys deep drills | 10.3 | 13.1 |
-| A bit of each | 9.0 | 12.5 |
-| Fights, and lives off wrecks | 8.8 | 12.2 |
+| Digs, and buys deep drills | 10.3 | 13.3 |
+| A bit of each | 8.8 | 12.2 |
+| Fights, and lives off wrecks | 8.5 | 12.0 |
 | Lets rooms, and buys from Odo | 8.4 | 11.9 |
-| Buys all that Odo has | 8.0 | 11.4 |
-| Never repairs or looks after anyone | 5.4 | 8.1 |
+| Buys all that Odo has | 7.7 | 11.3 |
+| Never repairs or looks after anyone | 5.4 | 8.2 |
 
-After hauler 7 (5 on the long drift) a crisis is announced, and it arrives before hauler 9 (7) leaves. Half of the belts get the recall, and the other half the great tide. Losing either costs one miss, and never the last one. Holding forgives a miss, or counts as a full hauler when there is none, and the next two haulers ask for a third less.
+After hauler 7 (5 on the long drift) a crisis is announced, and it arrives before hauler 9 (7) leaves. A third of the belts get the recall, a third the great tide, and a third the caretakers. Losing costs one miss, and never the last one. Holding forgives a miss, or counts as a full hauler when there is none, and the next two haulers ask for a third less.
 
-In the same belt with the same player, holding is worth 1.0 to 1.8 haulers more than losing. The table shows how many more somebody fills who gets ready for it than the same player who does nothing, on 72 belts each, give or take 0.15:
+In the same belt with the same player, holding the recall or the tide is worth 1.0 to 1.8 haulers more than losing. Against the caretakers it is 0.6 to 1.3. The table shows how many more somebody fills who gets ready for it than the same player who does nothing, on 72 belts each (60 for the caretakers), give or take 0.15:
 
-| Player | Recall | Great tide |
-|---|---|---|
-| Digs, and buys deep drills | 1.0 | 1.1 |
-| Lets rooms, and buys from Odo | 0.4 | 0.6 |
-| A bit of each | -0.1 | 0.7 |
-| Fights, and lives off wrecks | 0.0 | 0.6 |
-| Buys all that Odo has | 0.2 | 0.4 |
+| Player | Recall | Great tide | Caretakers |
+|---|---|---|---|
+| Digs, and buys deep drills | 1.0 | 1.1 | 1.1 |
+| Lets rooms, and buys from Odo | 0.4 | 0.6 | 0.8 |
+| A bit of each | -0.1 | 0.7 | 0.8 |
+| Fights, and lives off wrecks | 0.0 | 0.6 | 0.3 |
+| Buys all that Odo has | 0.2 | 0.4 | 0.3 |
 
 Those who fight, or do a bit of each, have turrets anyway, and hold the recall in more than half of their belts without any warning. So getting ready adds little for them.
 
 **The recall.** Of those who add turrets and a shield once they are warned and go for the closing ship, about 8 in 10 shoot it down, and about 7 in 10 of those who had few turrets before. Of those with few turrets who change nothing, hardly anybody does. The red alert decides it: with three twin turrets nobody held it without one on 25 belts, and 16 did with one. With six pop guns it was none and 12. Marking the closing ship makes no difference that can be measured.
 
 **The great tide.** It pulls for ten days, and twice as hard on three of them. An engine costs 150 here instead of 600, and burns half an ember a day, or one with Burn on. Of those who build one and follow the advice, about 8 in 10 hold, and most of the others never had the money, the power or the worker for it. Nobody holds without an engine, or with one engine and without Burn. Two engines hold without Burn. When an engine comes so late that even Burn is not enough, the advice asks for one more: that came up in 12 of 360 belts, and 3 of them were held by building it, and none without.
+
+**The caretakers.** They stay for ten days, put up a flag a day, and four a day on three of them. A day after the flag comes the glue, and we are lost once six buildings are glued. They never pick the command centre, nor anything without which somebody would go short of air, water or a bed. Whoever has no job talks to them, with six people that a friend lends us: a flag takes one person eight and a half days, and glue twelve. All out sends everybody and stops the mines. Of those who follow the advice about 8 in 10 hold, and of those who never go all out 1 in 20. Three pieces of advice were weighed on 60 belts for each player:
+
+- "Tap All out" decides it. Without it nearly everybody loses.
+- "Tap All out again", once no flag is left, gives whoever digs half a hauler more, and the others nothing they could notice.
+- "Make room for more people" is not given. It holds a few more belts, but the money is missed elsewhere, so nobody fills more haulers for it. Housing at half the price and twice as many people on each hauler did not change that.
 
 "Flattens up to" on the barrage card is counted with nothing shot down, so a barrage nearly always does that or less. In 2,500 test barrages one did one building more: a scatter hits whatever still stands beside it, and a missile lost before it had left more standing.
 
