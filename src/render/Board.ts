@@ -24,6 +24,7 @@ import { newSearch, search, type Search } from './searching';
 import { Comings } from './Comings';
 import { DOCK, flybyPose, haulerPose, MOORING, odoPose, type Berth, type Pose } from './paths';
 import { skyOf } from './pictures';
+import { Tide } from './Tide';
 import type { Scene } from './scene';
 import { CLOSER, Ships } from './Ships';
 import { Turned } from './Turned';
@@ -46,8 +47,6 @@ const WIDE = 390;
 const OVERHEAD = 246, BELOW = 118;
 /** How far the rock moves up while it flies, when no hauler comes: then the fire under it can be seen. */
 const LIFT = 80;
-/** How far the rock leans when we have slipped all the way, as an angle. */
-const LEANS = 0.09;
 /** The same while a strike is being aimed: the rock and nothing else, as large as it goes. */
 const AIMING = 122;
 /** Seconds a place goes on burning after a warhead, and how long its scorch can be seen. */
@@ -68,6 +67,7 @@ export class Board implements Scene<Look> {
   readonly #app: Application;
   readonly #art: Art;
   readonly #sky: Sprite;
+  readonly #tide: Tide;
   readonly #world = new Container();
   readonly #tiles = new Graphics();
   readonly #things = new Container({ sortableChildren: true });
@@ -134,6 +134,7 @@ export class Board implements Scene<Look> {
     this.#app = app;
     this.#art = art;
     this.#sky = new Sprite(art.still('sky-home'));
+    this.#tide = new Tide(art);
     this.#effects = new Effects(art);
     this.#bells = new Bells(art);
     this.#ships = new Ships(art, this.#effects);
@@ -160,7 +161,7 @@ export class Board implements Scene<Look> {
       this.#ships.view, this.#missiles.view, this.#guests, this.#effects.view, this.#above.view,
     );
     this.#guests.addChild(this.#visitor.view);
-    app.stage.addChild(this.#sky, this.#dust, this.#world);
+    app.stage.addChild(this.#sky, this.#tide.view, this.#dust, this.#world);
     this.resize(0, 0);
   }
 
@@ -173,10 +174,6 @@ export class Board implements Scene<Look> {
     this.#world.x = width / 2;
     this.#middle = top + Math.min(Math.max(free / 2, overhead * scale), free - BELOW * scale * (1 - 0.3 * ease));
     this.#world.y = this.#middle;
-    const cover = Math.max(width / WIDE, height / 844);
-    this.#sky.width = WIDE * cover;
-    this.#sky.height = 844 * cover;
-    this.#sky.x = (width - this.#sky.width) / 2;
   }
 
   /** From pixels of the canvas to the picture of the rock, wherever that is just now: it rises for a flight, shakes, and leans in the great tide. */
@@ -307,7 +304,8 @@ export class Board implements Scene<Look> {
     this.#effects.update(dt);
     this.#shake = Math.max(0, this.#shake - dt * 3);
     this.#drift(rock === 0 && state.burn.flight !== null, dt);
-    this.#lean(rock === 0 && isTide(state) ? state.crisis.slip : 0, dt);
+    this.#tide.update(rock === 0 ? state : null, this.#sky, this.#app, { top: this.#room.top, free: this.#app.screen.height - this.#room.top - this.#room.bottom }, dt, this.#fresh);
+    this.#world.rotation = this.#tide.lean;
     this.#fresh = false;
     this.#world.y = this.#middle - LIFT * this.#away * this.#world.scale.y + Math.sin(this.#time * 60) * (motion.calm ? 0 : this.#shake * 4);
   }
@@ -320,11 +318,6 @@ export class Board implements Scene<Look> {
       this.#below.spot(p.x, p.y + 12, hard ? 130 : 84, hard ? 0x5ab4ff : 0xff8a3a, 0.75);
       this.#above.spot(p.x, p.y - 8, hard ? 46 : 28, hard ? 0xc8ecff : 0xffdca0, 0.9);
     }
-  }
-  /** The further we slip in the great tide, the more the ground leans, as slowly and evenly as a clock. With less movement it does not. */
-  #lean(slip: number, dt: number): void {
-    const goal = motion.calm ? 0 : slip * LEANS, off = goal - this.#world.rotation, most = this.#fresh || motion.calm ? Infinity : dt * LEANS * 0.12;
-    this.#world.rotation += Math.max(-most, Math.min(most, off));
   }
   #drift(flying: boolean, dt: number): void {
     this.#away = motion.calm ? Number(flying) : this.#away + (Number(flying) - this.#away) * (1 - Math.exp(-dt * 1.6));
@@ -668,6 +661,6 @@ export class Board implements Scene<Look> {
 
   destroy(): void {
     this.#shards?.destroy();
-    for (const view of [this.#sky, this.#dust, this.#world]) { this.#app.stage.removeChild(view); view.destroy({ children: true }); }
+    for (const view of [this.#sky, this.#tide.view, this.#dust, this.#world]) { this.#app.stage.removeChild(view); view.destroy({ children: true }); }
   }
 }
