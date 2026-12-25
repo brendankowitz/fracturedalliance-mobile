@@ -17,5 +17,6 @@ export PY OUT SPP
 64 bake.py lands:rival-kryll lands:rival-hollum lands:rival-grund lands:tribunal
 128 bake.py icons:icon-scan icons:icon-fleet icons:icon-comms icons:icon-freighter icons:icon-plans icons:icon-seam-selenium icons:icon-seam-asteros icons:icon-seam-crystalite icons:icon-seam-quazinc icons:icon-seam-ice
 140 bake.py finds:find-ferry finds:find-playground finds:find-hum finds:find-garden finds:find-vault finds:find-signal finds:find-wreck finds:find-cache finds:find-stranger finds:find-ruin
+96 bake.py caretakers:flag caretakers:glue
 BAKES
 "$PY" figures.py; } | xargs -P "${JOBS:-2}" -L 1 sh -c 'export SPP=${SPP:-$1}; script=$2; shift 2; "$PY" "$script" "$OUT" "$@" || { echo "FAILED $script $*" >&2; exit 1; }' _

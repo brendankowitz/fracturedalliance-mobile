@@ -71,6 +71,8 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await expectReach(page);
       await page.getByRole('button', { name: /Send a gift/ }).tap();
       await expect(page.getByRole('img', { name: 'Trust 2 of 5' })).toBeVisible();
+      // As above, a second tap straight after the first is taken for a slip.
+      await page.waitForTimeout(400);
       await page.getByRole('button', { name: /Send 10 greyline/ }).tap();
       await expect(page.getByRole('img', { name: 'Trust 3 of 5' })).toBeVisible();
     });

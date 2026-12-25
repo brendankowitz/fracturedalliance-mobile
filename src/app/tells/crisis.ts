@@ -1,5 +1,7 @@
+import { areBehind, CARE, gluedNow } from '@game/care';
 import { RECALL } from '@game/crisis';
 import { BUILDINGS, DAY } from '@game/content';
+import { areTidying } from '@game/glue';
 import { at, finished, isEnemy, type Building, type Colony, type GameState } from '@game/state';
 import { emberADay, enginesHere, FALL, forecast, isFalling, openBells } from '@game/tide';
 import { shootsShips } from '@game/turrets';
@@ -13,6 +15,7 @@ export function crisisWatch(state: GameState): { readonly text: string; readonly
   const { crisis: { now, over, due, waves, closer, slip }, tick } = state;
   if (now === null || over !== null) return null;
   if (now === 'tide') return isFalling(state) ? { text: `Slipped ${Math.floor(slip * 100)}%`, near: slip >= NEAR, part: slip } : { text: `Tide in ${days(due - tick)}`, near: false };
+  if (now === 'caretakers') { const glued = gluedNow(state); return areTidying(state) ? { text: `Tidied ${glued} of ${CARE.most}`, near: glued >= CARE.most * NEAR, part: glued / CARE.most } : { text: `Caretakers in ${days(due - tick)}`, near: false }; }
   if (closer !== null) return { text: 'Closing ship', near: true };
   return waves > 0 ? { text: `Wave ${waves} of ${RECALL.escorts.length}`, near: true } : { text: `Recall in ${days(due - tick)}`, near: false };
 }
@@ -42,17 +45,28 @@ function preparing(state: GameState, colony: Colony): string {
   return `${wait} You have ${several(engines, 'engine')} and ${colony.stores.ember} ember. With Burn on, ${Math.ceil(engines * FALL.days * FALL.ember * 2)} last to the end.`;
 }
 
+/** Whether everybody has to help against the caretakers, or can go back to work. */
+function talking(state: GameState): string | null {
+  const { hard, marks } = state.crisis;
+  if (!areTidying(state)) return null;
+  if (!hard) return areBehind(state) ? 'They glue faster than we can talk. Tap All out!' : null;
+  return marks.length === 0 ? 'No flag is left. Tap All out again, and the mines go on.' : null;
+}
+
 export const crisisTells: Tells = {
   notes: {
     waveCame: ({ wave }) => `Wave ${wave} of ${RECALL.escorts.length}.`,
-    crisisHeld: (_, { crisis: { now } }) => (now === 'tide' ? 'The tide has turned. We are still here!' : 'The closing ship is down. The belt stays open!'),
-    crisisLost: (_, { crisis: { now } }) => (now === 'tide' ? 'We have slipped all the way.' : 'They have closed the belt, and gone home.'),
+    glued: ({ id }, { rocks: [{ buildings }] }) => { const b = buildings.find((one) => one.id === id); return b === undefined ? null : `They have glued the ${BUILDINGS[b.kind].name.toLowerCase()}. Tap it to send our people there.`; },
+    freed: ({ id }, { rocks: [{ buildings }] }) => { const b = buildings.find((one) => one.id === id); return b === undefined ? null : `The ${BUILDINGS[b.kind].name.toLowerCase()} is out of the glue.`; },
+    crisisHeld: (_, { crisis: { now } }) => (now === 'tide' ? 'The tide has turned. We are still here!' : now === 'caretakers' ? 'The caretakers have gone home. We are still untidy!' : 'The closing ship is down. The belt stays open!'),
+    crisisLost: (_, { crisis: { now } }) => (now === 'tide' ? 'We have slipped all the way.' : now === 'caretakers' ? 'We have been tidied up.' : 'They have closed the belt, and gone home.'),
     enginesOut: () => 'The engines have gone out!',
   },
-  cues: { crisisWarned: { name: 'call' }, tideCame: { name: 'roar', strength: 1.3 }, highTide: { name: 'roar', pitch: -4, strength: 1.5 }, enginesOut: { name: 'cough' }, crisisHeld: { name: 'won' }, crisisLost: { name: 'powerCut' } },
+  cues: { crisisWarned: { name: 'call' }, tideCame: { name: 'roar', strength: 1.3 }, highTide: { name: 'roar', pitch: -4, strength: 1.5 }, enginesOut: { name: 'cough' }, caretakersCame: { name: 'call' }, caretakersHurry: { name: 'call', pitch: 3 }, glued: { name: 'place', pitch: -7 }, freed: { name: 'built', pitch: 3 }, crisisHeld: { name: 'won' }, crisisLost: { name: 'powerCut' } },
   urgent(state, colony) {
     const { now, over } = state.crisis;
     if (now === 'tide') return pressing(state, colony);
+    if (now === 'caretakers') return talking(state);
     if (now === null || over !== null || !colony.ships.some((ship) => isEnemy(colony, ship))) return null;
     const turrets = colony.buildings.filter(shootsShips);
     if (turrets.length === 0) return 'We have no turret. Build one!';

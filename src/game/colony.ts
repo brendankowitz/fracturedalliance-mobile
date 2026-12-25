@@ -3,6 +3,7 @@ import type { Effect } from '../story/types';
 import { CELLS, COMMAND_CELL, CRATERS, ENGINE_CELLS, dealSite, touches, type Point } from './board';
 import { SMALL_ENGINE, BUILD_TICKS, BUILDINGS, CANTEEN, COMFORT, COMMAND, DAY, DRILL, HOUSING, ORES, REFINERY_REACH, RENT, TAB, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
 import { isRich } from './finds';
+import { isAllOut, markOn } from './glue';
 import { createRng } from './rng';
 import { at, colonyAt, contractOf, dayOf, deadlineOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
 import type { Command, GameEvent, System } from './systems';
@@ -142,9 +143,11 @@ export function digs(state: GameState, colony: Colony, mine: Building, doubled =
   const { quick: { deep } } = state, twice = (yes: boolean): number => (yes ? 2 : 1);
   return twice(doubled.has(mine.id)) * twice(isFresh(state, colony, mine.cell)) * twice(isRich(state, colony.rock)) + (deep.includes(mine.id) ? DRILL.crates : 0);
 }
+/** Nobody digs over a red alert, or when everybody is talking to the caretakers. */
+export const isIdle = (state: GameState, colony: Colony): boolean => colony.alert || isAllOut(state);
 /** Crates a day from every mine now working. */
 export function digging(state: GameState, colony: Colony): number {
-  if (colony.alert) return 0;
+  if (isIdle(state, colony)) return 0;
   const doubled = doubledMines(colony);
   return colony.buildings.reduce((sum, b) => sum + (b.kind === 'mine' && b.on ? digs(state, colony, b, doubled) : 0), 0);
 }
@@ -251,10 +254,10 @@ export function share(state: GameState, colony: Colony): boolean {
     for (const b of colony.buildings) b.on = run && finished(b) && !b.hurt;
     return false;
   }
-  let power = COMMAND.power + state.rules.solarPower * colony.buildings.filter((b) => b.kind === 'solar' && finished(b) && !b.hurt).length;
+  let power = COMMAND.power + state.rules.solarPower * colony.buildings.filter((b) => b.kind === 'solar' && finished(b) && !b.hurt && markOn(state, b) !== 'glue').length;
   let workers = colony.people, cut = false;
   for (const b of colony.buildings) {
-    const needs = powerOf(state, b.kind), hands = BUILDINGS[b.kind].workers, able = finished(b) && !b.hurt;
+    const needs = powerOf(state, b.kind), hands = BUILDINGS[b.kind].workers, able = finished(b) && !b.hurt && markOn(state, b) !== 'glue';
     const run = able && needs <= power && hands <= workers;
     if (run) { power -= needs; workers -= hands; }
     if (able && b.on && !run) cut = true;
@@ -357,7 +360,7 @@ const placesFor = ({ site: { seams, craters }, buildings }: Colony, ore: Ore): n
   seams.filter((seam, cell) => seam === ore && !craters.includes(cell) && !buildings.some((b) => b.cell === cell && b.kind !== 'mine')).length;
 
 function dig(state: GameState, colony: Colony, events: GameEvent[]): void {
-  if (colony.alert) return;
+  if (isIdle(state, colony)) return;
   const doubled = doubledMines(colony), { rock } = colony, { richDays } = state.rules;
   let room = storeSize(colony) - stored(colony);
   for (const b of colony.buildings) {

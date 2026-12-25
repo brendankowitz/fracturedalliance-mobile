@@ -61,7 +61,7 @@ describe('the great tide', () => {
     expect(ruleOf(state, 'engine')).toBe('Holds us in the great tide. Burns 0.5 ember a day while it lasts, and 1 with Burn on.');
     state.crisis.news = ['middle'];
     expect(nextCall(state, [], NO_CHARTER)?.plain).toContain('Tap Burn, and');
-    apply(state, { type: 'burnHard' });
+    apply(state, { type: 'giveAll' });
     expect(nextCall(state, [], NO_CHARTER)?.plain).toContain('Keep Burn on');
   });
   it('ends a red alert, lets engines be built on the three squares only, and has Odo sell ember at cost', () => {
@@ -90,7 +90,7 @@ describe('the great tide', () => {
   ] as const)('with %i engines, %i ember, and burning hard %s, it is %s, as was forecast', (engines, ember, hard, over) => {
     const state = falling();
     burn(state, engines, ember);
-    if (hard) apply(state, { type: 'burnHard' });
+    if (hard) apply(state, { type: 'giveAll' });
     expect(forecast(state, engines, hard) < 1 ? 'held' : 'lost').toBe(over);
     // Fire and ember are read back as they are at any moment of it.
     for (let t = 0; t < 7; t += 1) { step(state); expect(readRun(JSON.parse(JSON.stringify(state)))).toEqual(state); }
@@ -110,7 +110,7 @@ describe('the great tide', () => {
     for (const slip of [0.05, 0.09, 0.1, 0.11, 0.15]) {
       const state = falling();
       burn(state, 2, 10);
-      apply(state, { type: 'burnHard' });
+      apply(state, { type: 'giveAll' });
       state.crisis.slip = slip;
       const worst = forecast(state, 2, true);
       let most = 0;
@@ -121,7 +121,7 @@ describe('the great tide', () => {
   });
   it('cannot be burned against before it is here', () => {
     const state = warned();
-    apply(state, { type: 'burnHard' });
+    apply(state, { type: 'giveAll' });
     expect(state.crisis.hard).toBe(false);
   });
   it.each([[0, 1], [1, 2], [2, 2]])('lost after %i misses, leaves %i, breaks three buildings, and never ends the round', (missed, left) => {
@@ -147,7 +147,7 @@ describe('the great tide', () => {
     expect(urgent()).toContain('No engine runs');
     burn(state, 1, 99);
     expect(urgent()).toContain('Tap Burn');
-    apply(state, { type: 'burnHard' });
+    apply(state, { type: 'giveAll' });
     expect(urgent()).toBeNull();
     anvil.stores.ember = 3;
     expect(urgent()).toMatch(/^The ember lasts .* Odo has more after/);
