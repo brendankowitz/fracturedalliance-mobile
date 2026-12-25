@@ -1,5 +1,5 @@
 /** The caretakers: for some days Concord's repair machines put everything back where it was at midnight, and glue it there. People who have nothing else to do can talk them out of it. */
-import { roomIn, share, supply } from './colony';
+import { share, supply } from './colony';
 import { BUILDINGS, DAY } from './content';
 import { areTidying } from './glue';
 import { mixSeed } from './rng';
@@ -31,11 +31,12 @@ export function talkers({ crisis, rocks: [anvil] }: GameState, out = crisis.hard
   return CARE.lent + (out ? anvil.people : Math.max(0, anvil.people - anvil.buildings.reduce((sum, { on, kind }) => sum + (on ? BUILDINGS[kind].workers : 0), 0)));
 }
 
-/** Whether everyone would still have air, water and a bed with these stopped, as far as they have now. */
+/** Whether everyone would still have air, water and a bed with these stopped, as far as they have now. Each counts on its own: too few beds are no reason to take the air. */
 function canSpare(state: GameState, ids: readonly number[]): boolean {
   const [anvil] = state.rocks, without = { ...anvil, buildings: anvil.buildings.map((b) => ({ ...b, hurt: b.hurt || ids.includes(b.id) })) };
   share(state, without);
-  return roomIn(supply(state, without)) >= Math.min(anvil.people, roomIn(supply(state, anvil)));
+  const now = supply(state, anvil), then = supply(state, without);
+  return (['housing', 'air', 'water'] as const).every((need) => then[need] >= Math.min(anvil.people, now[need]));
 }
 
 /** They put a flag on something that we can do without, and never on the command centre. */

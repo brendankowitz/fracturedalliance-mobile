@@ -93,8 +93,9 @@ describe('the caretakers', () => {
     expect(stuck?.on).toBe(true);
   });
   it('never touch the command centre, nor leave anyone without the air, the water or the bed they had', () => {
-    for (const people of [4, 12, 20, 28]) {
-      const state = tidying(people), [anvil] = state.rocks;
+    // Too few beds must not be a reason to take the water, and the other way round.
+    for (const [people, kinds] of [[4], [12], [20], [28], [28, [...Array<Kind>(9).fill('solar'), ...Array<Kind>(4).fill('life'), ...Array<Kind>(4).fill('water'), 'habitat']], [28, [...Array<Kind>(9).fill('solar'), ...Array<Kind>(4).fill('life'), 'water', ...Array<Kind>(4).fill('habitat')]]] as const) {
+      const state = tidying(people, kinds), [anvil] = state.rocks;
       step(state);
       const had = supply(state, anvil);
       during(state, () => {
@@ -102,7 +103,7 @@ describe('the caretakers', () => {
         // Nobody talks them out of anything.
         for (const one of state.crisis.marks) one.left = 99 * DAY;
         const now = supply(state, anvil);
-        for (const need of ['air', 'water', 'housing'] as const) expect(now[need], need).toBeGreaterThanOrEqual(Math.min(people, had.air, had.water, had.housing));
+        for (const need of ['air', 'water', 'housing'] as const) expect(now[need], need).toBeGreaterThanOrEqual(Math.min(people, had[need]));
         expect(anvil.buildings.filter((b) => b.kind === 'command').map((b) => markOn(state, b))).toEqual([null]);
         return state.crisis.over === null;
       });
