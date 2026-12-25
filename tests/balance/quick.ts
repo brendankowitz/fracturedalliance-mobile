@@ -100,7 +100,10 @@ function answer(state: GameState, habit: Habit): boolean {
   const ready = call.who === 'vex' && habit.dares ? [...call.replies].reverse() : call.replies;
   const open = ready.filter(({ cost = [] }) => cost.every((effect) => affords(state, state.rocks[0], effect))), reply = open.find(({ cost = [] }) => !cost.some((effect) => 'credits' in effect && effect.credits < -200));
   for (const effect of reply?.cost ?? []) apply(state, { type: 'effect', rock: 0, effect });
-  for (const command of reply?.then ?? []) apply(state, command);
+  // Some have more to say, and what the answer does comes with the last of it.
+  let last = reply;
+  while (last?.after?.replies[0] !== undefined) last = last.after.replies[0];
+  for (const command of last?.then ?? []) apply(state, command);
   return open.length > 1;
 }
 
