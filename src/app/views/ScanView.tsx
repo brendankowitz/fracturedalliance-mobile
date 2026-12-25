@@ -1,6 +1,6 @@
 /** The belt map: pull a line from a rock of ours to send something down it, or tap a rock to see what it is. */
 import { useState, type ReactElement } from 'react';
-import { firesOn, silos } from '@game/barrage';
+import { firesOn } from '@game/barrage';
 import { courtRock, guardsRecord, isLast } from '@game/court';
 import { beltRock, daysTo, homes, isWreck, lateFee, minesBetween, moveTrip, scoutTrip, settleTrip, type BeltCommand, type Trip } from '@game/belt';
 import { supply } from '@game/colony';
@@ -11,7 +11,7 @@ import { FREIGHTER, flightOf, freightTrip, resale, waitsFor, type Cargo, type Ro
 import { enginesOn, flightPlan } from '@game/move';
 import { RUN_UP, runLacks } from '@game/ram';
 import { onOurSide, refusedBy, wallsOf } from '@game/sides';
-import { colonyAt, contractOf, dayOf, underAttack, type GameState, type Owner, type Rival } from '@game/state';
+import { colonyAt, contractOf, dayOf, finished, underAttack, type GameState, type Owner, type Rival } from '@game/state';
 import { shootsShips } from '@game/turrets';
 import type { BeltMap } from '@render/Map';
 import { mapArt, seamArt, urlOf } from '@render/pictures';
@@ -349,8 +349,10 @@ function hint({ state, looks }: Session): string | null {
   if (home !== undefined && hasDock(state) && sailors(state, 0).length > 0) return `Pull a line from Anvil to ${nameOf(state, home.rock)} to attack ${foe === 'hollum' ? 'Odo' : 'the Elder'}.`;
   const { goal } = contractOf(state), { map, journeys, ambush } = state.belt, wanted = goal.kind === 'shipOre' ? map.filter(({ rich }) => rich.includes(goal.ore)) : [];
   // For the gunship and for the Annex, the first thing to do is not on the map at all.
-  if (goal.kind === 'destroyShip' && state.fleet.ships.every(isFlagship)) return 'Build fighters under Fleet, for the gunship. Late Fee can scout meanwhile.';
-  if (goal.kind === 'barrage' && !homes(state).some((home) => silos(home) > 0)) return `Build a silo under Rock first. Only missiles reach ${state.barrage.annex === null ? 'them' : nameOf(state, state.barrage.annex)}.`;
+  if (goal.kind === 'destroyShip' && state.fleet.ships.every(isFlagship)) return `Build fighters under Fleet, for the gunship.${map.some(({ id, seen }) => !seen && scoutTrip(state, 0, id).trouble === null) ? ' Late Fee can scout meanwhile.' : ''}`;
+  const ourSilos = homes(state).flatMap(({ buildings }) => buildings.filter(({ kind }) => kind === 'silo'));
+  if (goal.kind === 'barrage' && ourSilos.some(finished) && !ourSilos.some(({ on }) => on)) return 'Our silo is not running yet. Look under Rock what it needs.';
+  if (goal.kind === 'barrage' && ourSilos.length === 0) return `Build a silo under Rock first. Only missiles reach ${state.barrage.annex === null ? 'them' : nameOf(state, state.barrage.annex)}.`;
   if (hasDock(state) && sailors(state, 0).length > 0) return 'Pull a line from Anvil to a rival to attack, or into the dark to scout.';
   if (ambush !== null || homes(state).length > 1) return null;
   const free = wanted.find(({ seen, owner }) => seen && owner === null), dark = map.some(({ seen }) => !seen);

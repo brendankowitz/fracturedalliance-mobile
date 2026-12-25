@@ -56,6 +56,21 @@ it('hints at what the contract is about before it speaks of scouting', () => {
   expect(said(annex)).toBe('Build a silo under Rock first. Only missiles reach The Annex.');
   annex.rocks[0].buildings.push({ ...newBuilding(annex.nextId, 'silo', 0, DAY), on: true });
   expect(said(annex)).toMatch(scouting);
+  // One that is going up or stands in the dark is a silo already.
+  const [silo] = annex.rocks[0].buildings.slice(-1);
+  if (silo === undefined) throw new Error('No silo');
+  Object.assign(silo, { on: false, built: 0 });
+  expect(said(annex)).not.toContain('Build a silo');
+  silo.built = DAY;
+  expect(said(annex)).toBe('Our silo is not running yet. Look under Rock what it needs.');
+  // Late Fee is only offered while it can go, and has somewhere to go to.
+  const fighters = newGame('5a', 6);
+  expect(said(fighters)).toBe('Build fighters under Fleet, for the gunship. Late Fee can scout meanwhile.');
+  for (const rock of fighters.belt.map) Object.assign(rock, { seen: true });
+  expect(said(fighters)).toBe('Build fighters under Fleet, for the gunship.');
+  const lost = newGame('5a', 6);
+  lost.fleet.ships = lost.fleet.ships.map((ship) => ({ ...ship, ready: lost.tick + 9 * DAY }));
+  expect(said(lost)).toBe('Build fighters under Fleet, for the gunship.');
   // With crates to ship the mines come first.
   const crates = newGame('4', 6);
   expect(said(crates)).toBeNull();
