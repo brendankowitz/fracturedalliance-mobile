@@ -565,8 +565,9 @@ describe('Late Fee in a contract without a dock', () => {
     const { state, to } = settled();
     raid(state); raid(state, to);
     expect([defends(state), defends(state, to)]).toEqual([true, false]);
-    // Once it is free, it goes to the other, where they are still about.
-    state.rocks[0].ships = [];
+    // Once it is free, it goes to the other, where they are still about, and not after those who are only leaving.
+    state.rocks[0].ships = state.rocks[0].ships.filter(({ flagship }) => !flagship);
+    for (const ship of state.rocks[0].ships) ship.mode = 'leave';
     step(state);
     expect([defends(state), defends(state, to)]).toEqual([false, true]);
   });

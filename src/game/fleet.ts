@@ -336,7 +336,7 @@ export const fleet: System = {
     // Whoever is ready while a raid is overhead takes off at once.
     if (raided) scramble(state, anvil, state.fleet.ships.filter(({ ready, at }) => ready === state.tick && at === 0));
     // Without a dock, Late Fee goes to a raid that is still on as soon as it is home again.
-    if (!isWar(state)) { const raidedNow = state.rocks.find((colony) => colony.owner === 'us' && underAttack(colony)); if (raidedNow !== undefined && aloft(state) === undefined) scramble(state, raidedNow); }
+    if (!isWar(state)) { const raidedNow = state.rocks.find((colony) => colony.owner === 'us' && colony.ships.some(({ side, mode }) => side !== 'us' && mode !== 'leave')); if (raidedNow !== undefined && aloft(state) === undefined) scramble(state, raidedNow); }
     const late = lateFeeOf(state);
     for (const event of [...events]) {
       if (event.type !== 'arrived' || event.journey.side !== 'us') continue;
