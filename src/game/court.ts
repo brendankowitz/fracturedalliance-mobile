@@ -64,7 +64,7 @@ const GUARD = { kryll: 3, angry: 1, others: 2, waits: 7 } as const;
 /** How long it takes to read out the whole night, and when somebody comes to stop it. */
 export const BROADCAST_DAYS = 20;
 const SILENCERS = [{ day: 3, ships: 2 }, { day: 8, ships: 3 }, { day: 13, ships: 3 }, { day: 17, ships: 4 }] as const;
-/** Days between two of those who come after the record on its way to be sold. */
+/** Days between two of those who come after the record on its way to be sold, and how many of them are planned ahead. They never stop coming. */
 const CHASE = { first: 5, every: 5, ships: 2, many: 12 } as const;
 
 export const isLast = (state: GameState): boolean => contractOf(state).goal.kind === 'reach';
@@ -163,6 +163,11 @@ function berth(state: GameState): Point {
   const far = (spot: Point): number => (anvil === undefined ? 0 : distance(spot, anvil));
   return spots.sort((a, b) => far(b) - far(a))[0] ?? { x: 50, y: 14 };
 }
+/** Plans one of those who come after the record. */
+function chase(state: GameState, n: number, events: GameEvent[]): void {
+  const who = chaser(state, n);
+  if (who !== undefined) planRaid(state, { who, rock: 0, ships: CHASE.ships, volleys: 3, due: state.court.since + (CHASE.first + n * CHASE.every) * DAY }, events);
+}
 function begin(state: GameState, how: EndingId, events: GameEvent[]): void {
   const { court } = state, tribunal = courtRock(state);
   enter(state, how, events);
@@ -172,7 +177,7 @@ function begin(state: GameState, how: EndingId, events: GameEvent[]): void {
   if (how !== 'sell') return;
   court.buyer = Math.max(...state.belt.map.map(({ id }) => id)) + 1;
   state.belt.map.push({ ...berth(state), id: court.buyer, name: 'Helion’s ship', look: 'map-helion', owner: null, seen: true, rich: [], ice: false, find: false, salvage: 0, broken: false });
-  for (let n = 0; n < CHASE.many; n += 1) { const who = chaser(state, n); if (who !== undefined) planRaid(state, { who, rock: 0, ships: CHASE.ships, volleys: 3, due: state.tick + (CHASE.first + n * CHASE.every) * DAY }, events); }
+  for (let n = 0; n < CHASE.many; n += 1) chase(state, n, events);
 }
 /** Why the rock has to lie where it is, in words for the player. Null when it can fly. */
 export function mustStay({ court: { phase } }: GameState): string | null {
@@ -234,6 +239,9 @@ export const court: System = {
       events.push({ type: 'guardRose' });
     }
     if (court.phase === 'guard') guard(state, events);
+    // Another for each that is over, or whoever waits long enough would fly to Helion with nobody behind them.
+    const long = state.tick - court.since, every = CHASE.every * DAY;
+    if (court.phase === 'sell' && long > 0 && long % every === 0) chase(state, CHASE.many - 1 + long / every, events);
     // We turned away. The door is still there.
     if (court.phase === 'ram' && state.burn.run === null && endingDone(state) === 0) enter(state, 'door', events);
   },

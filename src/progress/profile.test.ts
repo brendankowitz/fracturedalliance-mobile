@@ -205,6 +205,15 @@ describe('where a profile is kept', () => {
   it('starts afresh when there is nothing', () => { expect(openProfile(store(null, null), 9)).toEqual({ writable: true, profile: newProfile(9) }); });
 });
 
+it('keeps what we were lent and have no room for yet, and reads a war from before anything could wait', () => {
+  const state = newGame('6', 3);
+  state.sides.waits = { ships: ['fighter', 'bastion'], missiles: ['scatter', 'blast'] };
+  expect(readRun(JSON.parse(JSON.stringify(state)))).toEqual(state);
+  const before: Partial<GameState['sides']> = { ...state.sides };
+  delete before.waits;
+  expect(readRun(JSON.parse(JSON.stringify({ ...state, sides: before })))?.sides).toEqual({ ...before, waits: { ships: [], missiles: [] } });
+  expect(readRun(JSON.parse(JSON.stringify({ ...state, sides: { ...before, waits: { ships: ['teapot'], missiles: [] } } })))).toBeNull();
+});
 describe('a save of version 2', () => {
   // What the first game with that version could play, and what it kept.
   const PATHS = { 1: [], 2: ['1'], '3a': ['1', '2'], '3b': ['1', '2'], 4: ['1', '2', '3a'], '5a': ['1', '2', '3a', '4'], '5b': ['1', '2', '3b', '4'] } as const;

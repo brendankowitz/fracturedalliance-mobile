@@ -169,6 +169,15 @@ describe('the end', () => {
     step(state);
     expect(state.result).toBe('won');
   });
+  it('is never left alone on the way to Helion, however long we wait', () => {
+    const state = at('door'), begun = state.tick;
+    apply(state, { type: 'finish', how: 'sell' });
+    let last = 0;
+    until(state, () => false, 120, () => { safe(state)(); if (state.belt.journeys.some(({ kind, side, to }) => kind === 'raid' && side !== 'us' && to === 0)) last = state.tick; });
+    expect(state.result).toBeNull();
+    expect((last - begun) / DAY).toBeGreaterThan(110);
+    expect(state.raid.coming.length + state.belt.journeys.length).toBeLessThan(16);
+  });
   it('cannot be chosen before the door is reached', () => {
     const state = ready(3);
     apply(state, { type: 'finish', how: 'tell' });
