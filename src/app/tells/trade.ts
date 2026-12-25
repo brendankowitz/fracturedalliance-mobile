@@ -1,6 +1,5 @@
 import { digging, stored, storeSize } from '@game/colony';
-import { DAY } from '@game/content';
-import { buyer, canLoad, hauler } from '@game/trade';
+import { buyer, canLoad, hauler, staysFor } from '@game/trade';
 import type { Tells } from './tells';
 import { days } from './words';
 
@@ -15,7 +14,7 @@ export const tradeTells: Tells = {
       if (stored(colony) < storeSize(colony) || digging(state, colony) === 0) return null;
       return state.belt.routes.some((route) => route.from === colony.rock && route.cargo === 'ore' && !route.sold) ? 'The store is full. The freighter will take some.' : 'The store is full. Send a freighter to Anvil from Scan.';
     }
-    if (canLoad(state, colony) && stored(colony) > 0) return `Hauler here for ${days(state.rules.haulerStays * DAY - clock.ticks)}. Open Trade to load it.`;
+    if (canLoad(state, colony) && stored(colony) > 0) return `Hauler here for ${days(staysFor(state))}. Open Trade to load it.`;
     if (buyer(state, colony) === 'odo' && stored(colony) >= storeSize(colony)) return 'The store is full. Odo will take some off your hands: open Trade.';
     return stored(colony) >= storeSize(colony) && digging(state, colony) > 0 ? `The store is full. Next hauler in ${days(clock.ticks)}.` : null;
   },

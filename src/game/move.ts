@@ -8,7 +8,7 @@ import type { Journey } from './journeys';
 import type { Raider } from './raid';
 import { isEnemy, underAttack, type Colony, type GameState } from './state';
 import type { GameEvent } from './systems';
-import { hauler, haulerVisit, visitsUntil } from './trade';
+import { hauler, haulerVisit, staysFor, visitsUntil } from './trade';
 
 /** Where a flight goes: straight to a place on the map. Beside a rock that is moving, it is the place that will be beside it by then. */
 export interface Flight extends Point {
@@ -117,7 +117,7 @@ export function flightPlan(state: GameState, to: Point, beside: number | null): 
     at: { x: at.x, y: at.y }, days: all, ember: all * a, lasts, flown, ends: anvilIn(state, at, pace, flown, flown), missed: visitsUntil(state, state.tick + flown),
     attack: raid === undefined ? null : { what: whatIs(raid), finds: distance(aim, anvilIn(state, at, pace, flown, looksIn(state, raid))) <= MISSES + NEAR },
     trouble: engines === 0 ? 'Needs a working engine' : state.burn.flight !== null ? 'We are under way' : skyOver(state.rocks[0]) !== null ? skyOver(state.rocks[0])
-      : clock.docked ? `The hauler is tied up here for ${say(days(state.rules.haulerStays * DAY - clock.ticks))} more`
+      : clock.docked ? `The hauler is tied up here for ${say(days(staysFor(state)))} more`
       : course === null ? 'No room for us there' : distance(here, at) < 2 ? 'We are there already' : lasts === 0 ? `Needs ${a} ember for the first day` : null,
   };
 }

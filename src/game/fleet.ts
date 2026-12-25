@@ -107,7 +107,7 @@ export const lateFeeOf = (state: GameState): Craft | undefined => state.fleet.sh
 export function lateFeeStays(state: GameState, from: number): string | null {
   const own = lateFeeOf(state);
   if (own === undefined) return null;
-  return !isReady(state, own) ? 'Late Fee is not ready yet' : own.at === null || flying(state, own.id) ? 'Late Fee is with the fleet' : own.at !== from ? 'Late Fee is on another rock' : null;
+  return !isReady(state, own) ? 'Late Fee is not ready yet' : own.at === null || flying(state, own.id) ? 'Late Fee is with the fleet' : own.at !== from ? 'Late Fee is on another rock' : own.flown ? 'Late Fee stays until the raid is over' : null;
 }
 
 /** Who goes when the fleet is sent from a rock. Whoever has fought in a raid stays until it is over, or a round trip would fill its racks again. */
