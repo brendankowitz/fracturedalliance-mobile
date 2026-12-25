@@ -350,6 +350,11 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
   return next === playing ? banked : { ...banked, contract: next, flown: false };
 }
 
+/** Whether a round of the belt goes on although an older window has saved less of it, or none. One that was finished there has left its score, and is over. */
+function outlasts(ours: GameState | null, { quickRun: belt, quickBest }: Profile): boolean {
+  if (ours === null) return false;
+  return belt === null ? (quickBest[ours.quick.shape] ?? -1) < ours.quick.filled : belt.seed === ours.seed && belt.tick < ours.tick;
+}
 /**
  * Reads what another tab has saved, which may be an older version of the game. What that one knows nothing of stays as
  * it is here, and so does a run that arrived damaged. Null when nothing in it can be read.
@@ -363,16 +368,16 @@ export function parseOther(text: string | null, mine: Profile): Profile | null {
   const theirs = parseProfile(JSON.stringify({ ...kept, ...data }));
   if (theirs === null) return null;
   const damaged = (key: 'run' | 'quickRun'): boolean => (data[key] ?? null) !== null && readRun(data[key]) === null;
-  // An older window leaves a version 3 alone, so a 2 that comes after one was on its way before. Then whichever run has had fewer days is the older one.
-  if (data['version'] === 2 && !isAhead(theirs, mine)) {
-    const { settings, plates, truthsSeen, endings, unlocks, best, quickBest, quickDay } = theirs, belt = theirs.quickRun, ours = mine.quickRun;
-    const quickRun = damaged('quickRun') || (ours !== null && belt?.seed === ours.seed && belt.tick < ours.tick) ? ours : belt;
+  // An older window leaves a version 3 alone, so a 2 that comes after one was on its way before, or everything was forgotten there. Then whichever run has had fewer days is the older one.
+  const older = data['version'] === 2, quickRun = damaged('quickRun') || (older && outlasts(mine.quickRun, theirs)) ? mine.quickRun : theirs.quickRun;
+  if (older && !isAhead(theirs, mine)) {
+    const { settings, plates, truthsSeen, endings, unlocks, best, quickBest, quickDay } = theirs;
     if (mine.run !== null && (theirs.run?.tick ?? -1) < mine.run.tick) return { ...mine, settings, plates, truthsSeen, endings, unlocks, best, quickBest, quickDay, quickRun };
     return { ...theirs, quickRun };
   }
   return {
     ...theirs, ...(same && data['attempts'] === mine.attempts && damaged('run') ? { run: mine.run, heard: mine.heard } : {}),
-    quickRun: damaged('quickRun') ? mine.quickRun : theirs.quickRun,
+    quickRun,
   };
 }
 

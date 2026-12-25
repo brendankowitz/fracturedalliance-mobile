@@ -8,11 +8,10 @@ const WHOSE = { hollum: 'Odo’s', grund: 'The Elder’s' } as const;
 export const sidesTells: Tells = {
   notes: {
     sided: ({ ally }) => ({ hollum: 'The Elder hangs up. It takes a while, and it is very quiet.', grund: 'Odo hangs up. Then he calls back, and hangs up again.', nobody: 'Both lines go dead at once. At least they agree on something.' })[ally],
-    loanHere: ({ what }) => (what === 'ships' ? 'Ships have come for us. They wait under Fleet.' : 'A silo has come for us. Put it up on the rock, and it is loaded.'),
+    loanHere: ({ what }, { sides: { waits } }) => (waits.ships.length > 0 ? 'Ships have come for us, but every berth is taken. Some wait for one.' : what === 'ships' ? 'Ships have come for us. They wait under Fleet.' : 'A silo has come for us. Put it up on the rock, and it is loaded.'),
     walls: ({ who, left }) => (left === 0 ? `${WHOSE[who]} last wall is down. Now hit the command itself.` : `${WHOSE[who]} walls hold. ${left} more ${left === 1 ? 'hit' : 'hits'}.`),
   },
   cues: { sided: { name: 'dock', pitch: -4 }, loanHere: { name: 'built', pitch: 3 } },
   urgent: (state) => (contractOf(state).sides !== undefined && commandHurt(state) ? 'Our command is damaged. One more hit and we lose. Tap it to repair it.' : null),
-  calm: ({ sides: { crated, waits }, quick }) => (crated && quick.free.includes('silo') ? 'The silo we were lent costs nothing. Put it up on the rock.'
-    : waits.ships.length > 0 ? 'Every berth is taken. A ship we were lent waits for one.' : null),
+  calm: ({ sides, quick }) => (sides.crated && quick.free.includes('silo') ? 'The silo we were lent costs nothing. Put it up on the rock.' : null),
 };

@@ -1,7 +1,7 @@
 /** What a contract asks for, in words, and how far along it is. */
 import type { Goal } from './contracts';
 import { greatShield, loadedNow, OUR_DAYS, siloRoom } from './barrage';
-import { daysTo, homes, SCOUT } from './belt';
+import { daysTo, homes, SCOUT, ticksTo } from './belt';
 import { atCourt, BROADCAST_DAYS, broadcastDay, courtRock, endingDone, NEAR } from './court';
 import { BUILD_TICKS, DAY, ORE, type Kind } from './content';
 import { fleetDays } from './fleet';
@@ -73,7 +73,7 @@ function trustToCome(state: GameState, who: 'hollum' | 'grund', days: number): n
 /** How many finds could still be settled before the end: the open one, those on their way, and whatever a scout can reach by then. */
 function findsToCome(state: GameState, days: number): number {
   const { finds: { open, coming }, belt: { map, journeys }, tick } = state, end = tick + days * DAY;
-  const inTime = (rock: number): boolean => journeys.some(({ kind, side, to, due }) => kind === 'scout' && side === 'us' && to === rock && due <= end) || homes(state).some((home) => daysTo(state, home.rock, rock, SCOUT.speed) <= days);
+  const inTime = (rock: number): boolean => journeys.some(({ kind, side, to, due }) => kind === 'scout' && side === 'us' && to === rock && due <= end) || homes(state).some((home) => ticksTo(state, home.rock, rock, SCOUT.speed) <= days * DAY);
   return (open === null ? 0 : 1) + coming.filter(({ due }) => due <= end).length + map.filter(({ id, find }) => find && inTime(id)).length;
 }
 /** Whether anything of ours could still be over their command in time. It asks only about time: whatever is in the way today, such as the hauler, or money, may not be tomorrow. */

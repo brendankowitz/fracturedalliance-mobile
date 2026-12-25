@@ -6,7 +6,7 @@ import { lieBeside } from '@game/move';
 import { homeOf } from '@game/relations';
 import type { GameState } from '@game/state';
 import { apply, step } from '@game/step';
-import { blueprintsFor, browserStore, deal, newProfile, parseProfile, type Profile, type ProfileStore } from '@progress/profile';
+import { blueprintsFor, browserStore, deal, newProfile, parseProfile, settle, type Profile, type ProfileStore } from '@progress/profile';
 import { ready } from '../../tests/balance/courthouse';
 import { furnish } from '../../tests/balance/rammer';
 import { Game } from './Game';
@@ -533,6 +533,18 @@ describe('an older tab with the same save', () => {
     store.text = JSON.stringify({ ...before(), version: 2, quickRun: { ...quickRun, tick: quickRun.tick - 30 } });
     game.title();
     expect(store.saved.quickRun?.tick).toBe(quickRun.tick);
+  });
+  it.each([['also when that one has nothing else', 0], ['also when that one has played on since', 9]] as const)('keeps a belt half played when everything was forgotten in an older window, %s', (_, attempts) => {
+    const quickRun = beltRun(), store = keep({ ...before(), quickRun }), game = new Game(store);
+    store.text = JSON.stringify({ ...newProfile(8), attempts, version: 2 });
+    game.title();
+    expect(store.saved.quickRun?.tick).toBe(quickRun.tick);
+  });
+  it.each([2, 3])('does not bring back a belt that was finished in another one, which writes version %s', (version) => {
+    const quickRun = beltRun(), profile = { ...before(), quickRun }, store = keep(profile), game = new Game(store);
+    store.text = JSON.stringify({ ...settle(profile, { ...quickRun, result: 'lost' }), version });
+    game.title();
+    expect(store.saved).toMatchObject({ quickRun: null, quickBest: { [quickRun.quick.shape]: quickRun.quick.filled } });
   });
   it('keeps the plans that the charter further on has paid for, and no others', () => {
     const store = keep({ ...before(), plans: ['turret'], copied: true }), old = new Game(store);
