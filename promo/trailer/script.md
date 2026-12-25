@@ -81,4 +81,4 @@ Title, invitation, last joke.
 
 ## Before it is published
 
-The design notes ask for a trademark check on *Fractured Alliance* and *Kryll*. A trailer makes both names public, so that comes first.
+*Asteroid Alliance* and *Chelk* still need a proper trademark check. A trailer makes the name public, so that comes first.
