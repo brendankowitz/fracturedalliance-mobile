@@ -27,6 +27,8 @@ function nearly(how: EndingId): GameState {
   state.raid.coming = [];
   return state;
 }
+/** A second page opens while the first one draws, which is slow without a graphics chip. */
+const OPENING = { timeout: 60_000 };
 /** Taps through everything that is said, for as long as anything is. */
 async function hearOut(page: Page): Promise<void> {
   const next = page.getByTestId('next'), end = page.getByTestId('the-end');
@@ -114,7 +116,7 @@ test('another tab hears at once how it ended, and a round of the open belt there
   test.slow();
   const errors = await open(page, nearly('tell')), other = await context.newPage();
   await other.goto('/');
-  await expect(other.getByTestId('start')).toHaveText('Carry on');
+  await expect(other.getByTestId('start')).toHaveText('Carry on', OPENING);
   await page.bringToFront();
   await page.getByRole('button', { name: /^(Go|Carry on)$/ }).first().tap();
   await hearOut(page);
@@ -130,10 +132,11 @@ test('another tab hears at once how it ended, and a round of the open belt there
 });
 
 test('a tab that only shows its title loses nothing that is played in another one', async ({ page, context }) => {
+  test.slow();
   const errors = await open(page, null), other = await context.newPage(), day = async (): Promise<number | undefined> => (JSON.parse(await page.evaluate((key) => localStorage.getItem(key) ?? '{}', KEY)) as Profile).run?.tick;
   await expect(page.getByTestId('day')).toBeVisible();
   await other.goto('/');
-  await expect(other.getByTestId('start')).toHaveText('Carry on');
+  await expect(other.getByTestId('start')).toHaveText('Carry on', OPENING);
   await page.bringToFront();
   await page.getByRole('button', { name: /^Fast$/ }).tap();
   await expect.poll(day, { timeout: 60_000 }).toBeGreaterThanOrEqual(DAY);
@@ -141,7 +144,7 @@ test('a tab that only shows its title loses nothing that is played in another on
   const kept = await day();
   await other.bringToFront();
   await other.reload();
-  await expect(other.getByTestId('start')).toHaveText('Carry on');
+  await expect(other.getByTestId('start')).toHaveText('Carry on', OPENING);
   expect(await day()).toBeGreaterThanOrEqual(kept ?? Infinity);
   expect(errors).toEqual([]);
 });
