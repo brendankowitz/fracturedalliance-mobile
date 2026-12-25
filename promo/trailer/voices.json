@@ -1,5 +1,62 @@
 [
   {
+    "shot": 2,
+    "who": "Recorder",
+    "line": "Is everybody holding on to something? Five. Four.",
+    "direction": "[excited] [warmly] Is everybody holding on to something? [short pause] Five. Four.",
+    "voice": "JM - Kind, Calm & Thoughtful",
+    "voice_id": "lQCX6BcW74AY131OKoMR",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "C4aufi8DQBaAsAkTwTjI",
+        "seconds": 4.2
+      },
+      {
+        "id": "fyuPN0DoSQd5i32UPRRl",
+        "seconds": 4.3
+      }
+    ]
+  },
+  {
+    "shot": 3,
+    "who": "Recorder",
+    "line": "Two. One. Oh, that is lovely. Look at that. The whole sky is moving.",
+    "direction": "[excited] Two. One. [awestruck] Oh, that is lovely. Look at that. The whole sky is moving.",
+    "voice": "JM - Kind, Calm & Thoughtful",
+    "voice_id": "lQCX6BcW74AY131OKoMR",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "1xLDsJx8YCkrd7RPlzZ8",
+        "seconds": 7.1
+      },
+      {
+        "id": "f4ehn6r5JtdnKEQV7Oqi",
+        "seconds": 6.8
+      }
+    ]
+  },
+  {
+    "shot": 4,
+    "who": "Recorder",
+    "line": "This is the engine desk. Engine four is pulling wide. I would like to stop, please. Hello?",
+    "direction": "[politely] [nervous] This is the engine desk. Engine four is pulling wide. I would like to stop, please. [frightened] Hello?",
+    "voice": "Nicholas - Friendly and Adaptive",
+    "voice_id": "BAxDIAGLjSmdJvHnzq3h",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "VvdkDnlysEIssqWfoElQ",
+        "seconds": 6.3
+      },
+      {
+        "id": "IsghhSc4GGgrdFhKGJ9E",
+        "seconds": 6.2
+      }
+    ]
+  },
+  {
     "shot": 6,
     "who": "Marlow",
     "line": "Lovely flying, captain!",
@@ -95,6 +152,65 @@
     ]
   },
   {
+    "shot": 12,
+    "who": "Odo",
+    "line": "Raiders? Over you? Now? What a dreadful coincidence.",
+    "direction": "[surprised] Raiders? Over you? Now? [short pause] [warmly] [insincere] What a dreadful coincidence.",
+    "voice": "Mick - Warm Geordie Narrator",
+    "voice_id": "QMTUFSCSJ3j0mUEqU3BQ",
+    "model": "eleven_v4",
+    "flow": "eTz8PbStYWKQ7Hs7d90o",
+    "takes": [
+      {
+        "id": "XJ4OCJGtYcyneNlQogd4",
+        "seconds": 5.1
+      },
+      {
+        "id": "j1U9onA1GBzohFFclQG6",
+        "seconds": 5.4
+      }
+    ]
+  },
+  {
+    "shot": 13,
+    "who": "Elder",
+    "line": "We have lost a world before. This is smaller.",
+    "direction": "[deep voice] [slowly] We have lost a world before. [long pause] This is smaller.",
+    "voice": "Romulus - Deep, Mysterious",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "model": "eleven_v4",
+    "flow": "eTz8PbStYWKQ7Hs7d90o",
+    "takes": [
+      {
+        "id": "hURiJ0jumZZXKVInzddM",
+        "seconds": 6.2
+      },
+      {
+        "id": "29BZTLpa5DinZmeuXKkj",
+        "seconds": 5.8
+      }
+    ]
+  },
+  {
+    "shot": 14,
+    "who": "Crew",
+    "line": "Half of us are from down there, you know. We never said.",
+    "direction": "[softly] [matter of fact] Half of us are from down there, you know. We never said.",
+    "voice": "Stefanie - Friendly and Empathetic",
+    "voice_id": "D6tGpoePstC7ykbpPX5q",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "DxalgzbQsUo0P22WEVpw",
+        "seconds": 3.5
+      },
+      {
+        "id": "lOdQ3LEYhU4OwwxnKrds",
+        "seconds": 3.6
+      }
+    ]
+  },
+  {
     "shot": 15,
     "who": "Marlow",
     "line": "If you dig up anything with writing on it, just pop it in the furnace.",
@@ -114,6 +230,25 @@
     ]
   },
   {
+    "shot": 16,
+    "who": "Crew",
+    "line": "It came out of the dark side, very slowly, with all its lamps on.",
+    "direction": "[hushed] [uneasy] It came out of the dark side, very slowly, with all its lamps on.",
+    "voice": "Aron - Conversational",
+    "voice_id": "x2qVKTWYYGz7LmmuBuDw",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "N6NyAfSveWW055Y1GKo1",
+        "seconds": 4.5
+      },
+      {
+        "id": "9EPg37l3SZ6RAx5k9hHx",
+        "seconds": 4.7
+      }
+    ]
+  },
+  {
     "shot": 19,
     "who": "Marlow",
     "line": "Short hits hard, long hits wide.",
@@ -129,6 +264,44 @@
       {
         "id": "Xvi50CWuxrvUXRI2OUkZ",
         "seconds": 2.9
+      }
+    ]
+  },
+  {
+    "shot": 20,
+    "who": "Elder",
+    "line": "Stand with us.",
+    "direction": "[deep voice] [gravely] Stand with us.",
+    "voice": "Romulus - Deep, Mysterious",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "WrI808dTWioccY1qoWde",
+        "seconds": 1.4
+      },
+      {
+        "id": "lOKywvLvHFaUONF1pGg3",
+        "seconds": 1.5
+      }
+    ]
+  },
+  {
+    "shot": 20,
+    "who": "Odo",
+    "line": "Stand with me, my friend.",
+    "direction": "[warmly] [pleading] Stand with me, my friend.",
+    "voice": "Mick - Warm Geordie Narrator",
+    "voice_id": "QMTUFSCSJ3j0mUEqU3BQ",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "c8MjvZxkurwo9SIJ09Lm",
+        "seconds": 1.9
+      },
+      {
+        "id": "kgOjRQYSpbOj6Wkke2pR",
+        "seconds": 2.0
       }
     ]
   },
@@ -186,6 +359,44 @@
       {
         "id": "khNlRNVTorbPETxmOSIh",
         "seconds": 5.5
+      }
+    ]
+  },
+  {
+    "shot": 26,
+    "who": "Crew",
+    "line": "The door is open. There is a light on downstairs.",
+    "direction": "[softly] [cautiously] The door is open. [short pause] There is a light on downstairs.",
+    "voice": "Eleanor - Southern British",
+    "voice_id": "2Qs8SPGeJVJD15rt8040",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "eC7IC8WqGBFUm7Oz7dKq",
+        "seconds": 3.8
+      },
+      {
+        "id": "08GVlpAwCLmdYLISLfwm",
+        "seconds": 3.7
+      }
+    ]
+  },
+  {
+    "shot": 29,
+    "who": "You",
+    "line": "Hello?",
+    "direction": "[inhales] [quietly] [cautiously] Hello?",
+    "voice": "Susan - Conversational and Outgoing",
+    "voice_id": "lbTRyHxEsc1cLSDZGLHW",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "e9ZRr9Bw7EmTCpSwYoyc",
+        "seconds": 1.7
+      },
+      {
+        "id": "WnKCuYheEon4OeEvmpFP",
+        "seconds": 1.6
       }
     ]
   }

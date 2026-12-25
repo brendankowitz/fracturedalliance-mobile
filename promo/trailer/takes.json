@@ -1,0 +1,110 @@
+{
+  "music": [
+    {
+      "file": "music/part1.wav",
+      "service": "Suno",
+      "id": "1e6affd0-98f9-4af7-97f9-d0050287854d",
+      "coverOf": "099add68-7103-49ed-8c17-0a6d694765a8",
+      "seconds": 55,
+      "style": "Cinematic orchestral score, instrumental, D minor, 94 BPM. Sly and small opening: plucked double bass, muted trumpet, wheezy accordion, light clanking metal percussion. Then the same theme opens into warm brass, strings and wordless choir. Dry, playful, then wistful and grand. No drum kit, no big drums. Ends on a held, unresolved low string note.",
+      "avoid": "drum kit, taiko, synth, electronic beat, piano lead, vocals with words",
+      "notUsed": "10a33ae4-dbdf-49c5-b51c-d3b14ed54be4"
+    },
+    {
+      "file": "music/part2.wav",
+      "service": "Suno",
+      "id": "3805e0e3-b6fa-44bb-b582-2ec70f87003d",
+      "coverOf": "099add68-7103-49ed-8c17-0a6d694765a8",
+      "seconds": 46,
+      "style": "Epic orchestral trailer climax, instrumental, D minor, 94 BPM. Taiko and snare from the very first beat, driving low strings, blazing brass playing the theme, rising engine-like chords, full wordless choir. Builds without letting up to the biggest moment near the end, then an abrupt hard stop.",
+      "avoid": "synth, electronic beat, piano lead, soft intro, fade out, vocals with words",
+      "notUsed": "0da23afc-e80f-479c-89f9-802e29893da7"
+    }
+  ],
+  "sfx": [
+    {
+      "file": "sfx/phone.mp3",
+      "service": "ElevenLabs",
+      "model": "eleven_text_to_sound_v3",
+      "flow": "rTlqQGqG6zFU7qNVhm7S",
+      "id": "MyGuSYN6Cb9YrCx4j1wZ",
+      "seconds": 6,
+      "prompt": "One old rotary telephone with a mechanical bell ringing in a small quiet room, two rings with a pause between, no music"
+    },
+    {
+      "file": "sfx/kettle.mp3",
+      "service": "ElevenLabs",
+      "model": "eleven_text_to_sound_v3",
+      "flow": "rTlqQGqG6zFU7qNVhm7S",
+      "id": "co6sThmVjsfx9mddQZiw",
+      "seconds": 20,
+      "prompt": "Small copper kettle heating on a stove, low hum slowly rising towards a whistle, close, no music"
+    },
+    {
+      "file": "sfx/engines.mp3",
+      "service": "ElevenLabs",
+      "model": "eleven_text_to_sound_v3",
+      "flow": "rTlqQGqG6zFU7qNVhm7S",
+      "id": "2127LjwjOT3qrVpt2pAj",
+      "seconds": 14,
+      "prompt": "Colossal underground rocket engines igniting one after another, deep sub-bass rumble that keeps growing, cinematic, no music"
+    },
+    {
+      "file": "sfx/battle.mp3",
+      "service": "ElevenLabs",
+      "model": "eleven_text_to_sound_v3",
+      "flow": "rTlqQGqG6zFU7qNVhm7S",
+      "id": "7TJMXgzZ2Nno7q5nb5T4",
+      "seconds": 18,
+      "prompt": "Space battle: siren wail, then heavy cannon fire, rocket launches and explosions, cinematic, no music, no voices"
+    },
+    {
+      "file": "sfx/gavel.mp3",
+      "service": "ElevenLabs",
+      "model": "eleven_text_to_sound_v3",
+      "flow": "rTlqQGqG6zFU7qNVhm7S",
+      "id": "01PZJOJFAbgnPpm43AEU",
+      "seconds": 2,
+      "prompt": "Single heavy wooden gavel strike in a large echoing courtroom"
+    },
+    {
+      "file": "sfx/shutter.mp3",
+      "service": "ElevenLabs",
+      "model": "eleven_text_to_sound_v3",
+      "flow": "rTlqQGqG6zFU7qNVhm7S",
+      "id": "Z1LByo2QHYHuTvXKnIET",
+      "seconds": 1.5,
+      "prompt": "Single old flash camera: mechanical shutter click and flashbulb pop"
+    },
+    {
+      "file": "sfx/stamp.mp3",
+      "service": "ElevenLabs",
+      "model": "eleven_text_to_sound_v3",
+      "flow": "rTlqQGqG6zFU7qNVhm7S",
+      "id": "L6rgAS8DQCGAtnCBIzFd",
+      "seconds": 1,
+      "prompt": "Single heavy metal stamp slamming down on a metal plate, short and dry"
+    },
+    {
+      "file": "sfx/pickup.mp3",
+      "service": "ElevenLabs",
+      "model": "eleven_text_to_sound_v3",
+      "flow": "rTlqQGqG6zFU7qNVhm7S",
+      "id": "X3DL5DCUFe1W4NfrVJ1z",
+      "seconds": 4,
+      "prompt": "Old telephone receiver lifted off its cradle with a click, then quiet line hiss and one soft breath"
+    }
+  ],
+  "clips": [
+    {
+      "file": "clips/kettle.mp4",
+      "service": "ElevenLabs",
+      "model": "runway-gen4-5",
+      "flow": "U7OGVfjSA9DkJ8Y9t8oM",
+      "id": "QvEAudfoOGaXQaojv1JV",
+      "seconds": 5,
+      "startsFrom": "boards/01.jpg",
+      "prompt": "Locked-off camera. Thin steam curls slowly up from the kettle's spout and drifts through the dark. The small indicator lamps behind it blink on and off gently, one at a time. The kettle stays perfectly still."
+    }
+  ]
+}

@@ -15,6 +15,7 @@ for s in shots:
         out += ['', '## ' + s['act'], '', s['note'], '', '| Shot | Time | Made from | Picture | Words | Sound |', '|---|---|---|---|---|---|']; continue
     made = {'blender': f"`cine.py {STILL.get(s['img'], s['img'])}`", 'game': '*play*', 'titles': 'titles'}[s['src']]
     words = ' '.join(f'**{who}:** "{line}"' for who, line in s['say'])
+    if 'title' in s: words = f"On screen: {s['title']}. {words}".strip()
     if 'card' in s: words = f"On screen: {s['card'].rstrip('.')}. {words}".strip()
     out.append(f"| {s['n']} | {clock(at)} | {made} | {s['pic']} | {words} | {s['snd']} |"); at += s['d']
 out += ['', '## Before it is published', '', 'The design notes ask for a trademark check on *Fractured Alliance* and *Kryll*. A trailer makes both names public, so that comes first.']

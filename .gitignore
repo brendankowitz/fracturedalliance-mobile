@@ -439,3 +439,11 @@ FodyWeavers.xsd
 
 # Trailer renders, made again by promo/trailer/build.sh
 /promo/media/stills/
+# Its sound, its pictures and its cuts. See promo/README.md for which of these cannot be made again
+/promo/media/film
+/promo/media/clips
+/promo/media/voices
+/promo/media/music
+/promo/media/sfx
+/promo/media/cut
+*.trailer.mp4

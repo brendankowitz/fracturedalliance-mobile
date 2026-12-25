@@ -20,8 +20,8 @@ const shot=x=>{const i=x.img;
  if(i=='split')return `<div class=half>${sky('frost')}<img src="${f('elder')}" style="object-position:52% 50%"></div><div class=half style="left:50%;border-left:6px solid #0b0a10">${sky('dust')}<img src="${f('odo')}" style="object-position:52% 50%"></div>`;
  if(i=='six')return `<i class=bg style="background-image:url(${f('gone')});opacity:.5"></i><div class=six>${['The engineer','The clerk','The ticket seller','The false vote','The prospectus','The family name'].map((t,k)=>`<b class="${[0,1,3].includes(k)?'x':''}" style="transform:rotate(${[-2,1.4,-.8,1.6,-1.5,2][k]}deg)">${t}</b>`).join('')}</div><p class=under>Somebody kept them burning.</p>`;
  if(i=='black')return '';
- if(i=='title')return `${sky('tribunal','50% 0')}<img class=full src="${f('gone')}" style="opacity:.55;transform:scale(1.25)"><div class=title>FRACTURED<br><em>ALLIANCE</em><small>Everyone was there. Everyone kept quiet.</small></div>`;
- if(i=='cta')return `${sky('home')}${phone('title','left:21%;transform:translate(-50%,-46%) rotate(-5deg) scale(.86)')}${phone('ram','left:79%;transform:translate(-50%,-46%) rotate(5deg) scale(.86)')}${phone('call','')}<p class=url>Play it free in your browser</p>`;
+ if(i=='title')return `${sky('tribunal','50% 0')}<img class=full src="${f('gone')}" style="opacity:.55;transform:scale(1.25)"><div class=title>${x.title.toUpperCase().replace(' ','<br><em>')}</em><small>Everyone was there. Everyone kept quiet.</small></div>`;
+ if(i=='cta')return `${sky('home')}${phone('build','left:21%;transform:translate(-50%,-46%) rotate(-5deg) scale(.86)')}${phone('ram','left:79%;transform:translate(-50%,-46%) rotate(5deg) scale(.86)')}${phone('call','')}<p class=url>Play it free in your browser</p>`;
  const s=x.sky||SK[i];
  return (s=='curtain'?'<i class=curtain></i>':s?sky(s):'')+pic(i)};
 const css=`@font-face{font-family:C;font-weight:700;src:url(file://${R}/node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-700-normal.woff2)}@font-face{font-family:C;font-weight:500;src:url(file://${R}/node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-500-normal.woff2)}
