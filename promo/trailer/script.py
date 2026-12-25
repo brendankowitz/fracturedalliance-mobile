@@ -1,0 +1,21 @@
+"""Writes promo/trailer/script.md from shots.json, so that the script is only ever changed in one place. Usage: script.py"""
+import json, os
+HERE = os.path.dirname(os.path.abspath(__file__))
+STILL = {'trip': 'ferry playground ruin', 'split': 'elder odo', 'kettlephone': 'phone'}
+clock = lambda s: f'{s // 60}:{s % 60:02d}'
+shots = json.load(open(f'{HERE}/shots.json', encoding='utf-8'))
+total = sum(s.get('d', 0) for s in shots)
+out = ['# The announcement trailer', '', '<!-- Written by promo/trailer/script.py from shots.json. Change that, not this. -->', '',
+       f"Script and shot list, {clock(total)} long, for a wide screen. Spoken lines are the game's own, some of them shortened, except the last.", '',
+       '`promo/trailer/build.sh` makes every board again. Shots marked *play* are filmed from the game.', '',
+       '**Do not give away:** who did it, whose voice is on the recorder, whose kettle it is, the red handle on the engine desk, or which ending is chosen.']
+at = 0
+for s in shots:
+    if 'act' in s:
+        out += ['', '## ' + s['act'], '', s['note'], '', '| Shot | Time | Made from | Picture | Words | Sound |', '|---|---|---|---|---|---|']; continue
+    made = {'blender': f"`cine.py {STILL.get(s['img'], s['img'])}`", 'game': '*play*', 'titles': 'titles'}[s['src']]
+    words = ' '.join(f'**{who}:** "{line}"' for who, line in s['say'])
+    if 'card' in s: words = f"On screen: {s['card'].rstrip('.')}. {words}".strip()
+    out.append(f"| {s['n']} | {clock(at)} | {made} | {s['pic']} | {words} | {s['snd']} |"); at += s['d']
+out += ['', '## Before it is published', '', 'The design notes ask for a trademark check on *Fractured Alliance* and *Kryll*. A trailer makes both names public, so that comes first.']
+open(f'{HERE}/script.md', 'w', encoding='utf-8').write('\n'.join(out) + '\n')

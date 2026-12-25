@@ -3,7 +3,7 @@
 Usage: cine.py <out dir> <shot> ...   Shots are the *_s functions below, without the _s. They have no sky: it is laid behind them afterwards.
 SPP is samples and W the width in px. SPP=10 W=480 takes a few seconds a shot, and shows whether the framing works."""
 import sys, os, math, time
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'models')); sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'models')); sys.dont_write_bytecode = True
 import bpy, forge
 from mathutils import Vector
 from forge import *

@@ -1,8 +1,10 @@
 # The announcement trailer
 
-Script and shot list, 2 minutes 30, for a wide screen. Spoken lines are the game's own, some of them shortened, except the last.
+<!-- Written by promo/trailer/script.py from shots.json. Change that, not this. -->
 
-`tools/trailer/cine.py` renders the Blender stills. Shots marked *play* are filmed from the game.
+Script and shot list, 2:30 long, for a wide screen. Spoken lines are the game's own, some of them shortened, except the last.
+
+`promo/trailer/build.sh` makes every board again. Shots marked *play* are filmed from the game.
 
 **Do not give away:** who did it, whose voice is on the recorder, whose kettle it is, the red handle on the engine desk, or which ending is chosen.
 
