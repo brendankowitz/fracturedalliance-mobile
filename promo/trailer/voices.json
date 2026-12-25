@@ -231,6 +231,26 @@
   },
   {
     "shot": 16,
+    "who": "Elder",
+    "line": "Thirty-one years ago, a world was lost. Everyone was there. No one will say why.",
+    "direction": "[deep voice] [grave] [slowly] Thirty-one years ago, a world was lost. [pause] Everyone was there. [pause] No one will say why.",
+    "voice": "Romulus - Deep, Mysterious",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "model": "eleven_v4",
+    "flow": "eTz8PbStYWKQ7Hs7d90o",
+    "takes": [
+      {
+        "id": "ougxQwuxrurtD2fse31V",
+        "seconds": 8.2
+      },
+      {
+        "id": "uBBoOZTrjFkjKGFZWTrw",
+        "seconds": 7.8
+      }
+    ]
+  },
+  {
+    "shot": 16,
     "who": "Crew",
     "line": "It came out of the dark side, very slowly, with all its lamps on.",
     "direction": "[hushed] [uneasy] It came out of the dark side, very slowly, with all its lamps on.",

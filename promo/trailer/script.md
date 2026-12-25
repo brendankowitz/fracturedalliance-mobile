@@ -2,7 +2,7 @@
 
 <!-- Written by promo/trailer/script.py from shots.json. Change that, not this. -->
 
-Script and shot list, 2:30 long, for a wide screen. Spoken lines are the game's own, some of them shortened, except the last.
+Script and shot list, 2:30 long, for a wide screen. Spoken lines are the game's own, some of them shortened, except the Elder's in shot 16 and the last.
 
 `promo/trailer/build.sh` makes every board again. Shots marked *play* are filmed from the game.
 
@@ -26,11 +26,11 @@ The joke arrives. So does the music.
 
 | Shot | Time | Made from | Picture | Words | Sound |
 |---|---|---|---|---|---|
-| 6 | 0:29 | `cine.py fee` | Late Fee, a battered little scout, potters through the wreckage. | On screen: Thirty-one years later. **Marlow:** "Lovely flying, captain!" | A crackle of radio. A plucked double bass, a bit cheeky. |
+| 6 | 0:29 | `cine.py fee` | Late Fee, a battered little scout, potters through the wreckage. | On screen: Thirty-one years later. | A crackle of radio. A plucked double bass, a bit cheeky. |
 | 7 | 0:33 | `cine.py anvil` | Anvil swings into frame: a colony on a rock, with three engines burning underneath it. | **Marlow:** "That rock is yours now. Well, ours." | Engines roar, then cut on the word ours. |
 | 8 | 0:37 | *play* | Real play. The ground lights up gold, and a habitat, a mine and a canteen drop in on the beat. | **Marlow:** "Dig a bit, sell a bit. Nobody ever got hurt selling a bit." | The game's own build and coin sounds, in time with the music. |
 | 9 | 0:43 | `cine.py surface` | Down at street level. Turrets search the sky, the canteen steams, a hauler's shadow slides over everything. |  | The theme opens up: brass, choir, clanking metal percussion. |
-| 10 | 0:47 | `cine.py raider` | A red ship stops above the colony. A flash. It has taken a photograph. It leaves. | **Marlow:** "Did somebody just take your picture? How lovely." | Shutter click. The music trips over itself. |
+| 10 | 0:47 | `cine.py raider` | A red ship stops above the colony. A flash. It has taken a photograph. It leaves. |  | Shutter click. Nobody says a word about it. |
 
 ## The neighbours
 
@@ -50,10 +50,10 @@ Cuts get shorter. The drums double.
 
 | Shot | Time | Made from | Picture | Words | Sound |
 |---|---|---|---|---|---|
-| 16 | 1:22 | `cine.py contempt` | The gunship slides out of the dark, straight over the lens. | On screen: Contempt of Court. **Crew:** "It came out of the dark side, very slowly, with all its lamps on." | The game's siren. Drums enter on its last wail. |
+| 16 | 1:22 | `cine.py contempt` | The gunship slides out of the dark, straight over the lens. | **Elder:** "Thirty-one years ago, a world was lost. Everyone was there. No one will say why." | A hit, and then drums. The Elder speaks over them, and over the next shot. |
 | 17 | 1:28 | `cine.py bastion` | Your answer: a bastion and two fighters break formation toward camera. |  | Full orchestra. Three hits, three cuts. |
 | 18 | 1:31 | *play* | Real play. A rocket volley bursts on the gunship while the turrets fire up. |  | Game guns and rockets, mixed loud. |
-| 19 | 1:35 | *play* | Real play. A thumb draws a line across an enemy rock. Launch. The missiles arc over and land along it. | **Marlow:** "Short hits hard, long hits wide." | Silence for the line. Then all of it at once. |
+| 19 | 1:35 | *play* | Real play. A thumb draws a line across an enemy rock. Launch. The missiles arc over and land along it. |  | Drums, brass and rockets, with nobody talking over them. |
 | 20 | 1:39 | `cine.py elder odo` | Split screen. Both of them call you at the same moment. | **Elder:** "Stand with us." **Odo:** "Stand with me, my friend." | Two phones ring, a half-tone apart. |
 | 21 | 1:43 | titles | Six names on scorched plates. Lines cross them out, then un-cross them. It never settles on one. |  | A stamp for each name. The count from the opening, run backwards. |
 
@@ -63,9 +63,9 @@ The best idea you ever had.
 
 | Shot | Time | Made from | Picture | Words | Sound |
 |---|---|---|---|---|---|
-| 22 | 1:48 | `cine.py bell` | Under Anvil. Three engine bells catch, one, two, three, and fill the frame. | **Marlow:** "With those you can fly the rock. You can also fly it into somebody. I did not say that." | Each engine is a rising chord. Choir at full height. |
+| 22 | 1:48 | `cine.py bell` | Under Anvil. Three engine bells catch, one, two, three, and fill the frame. | **Marlow:** "With those you can fly the rock. You can also fly it into somebody." | Each engine is a rising chord. Choir at full height. |
 | 23 | 1:55 | `cine.py ram` | The poster shot. Anvil, burning, tips toward Tribunal and the courthouse on top of it. | **Vex:** "You are approaching a court of law with an asteroid." | The theme at its biggest. |
-| 24 | 2:01 | *play* | Real play. Impact in six seconds, thumb on the red overburn button. | **Vex:** "You are parking illegally, captain. At a very great speed." | Everything climbs in pitch. |
+| 24 | 2:01 | *play* | Real play. Impact in six seconds. Then shorter and shorter looks at everybody in it, and back to the rocks. |  | No words. Everything climbs in pitch. |
 | 25 | 2:07 | titles | Cut to black one frame before contact. Do not show the hit. That is what the game is for. |  | Nothing. Then a kettle, starting to hum. |
 | 26 | 2:09 | `cine.py doors` | The courthouse, up close, crooked and still lit. We drift toward the door. | **Crew:** "The door is open. There is a light on downstairs." | Solo voice. Wind. The telephone is louder here. |
 
