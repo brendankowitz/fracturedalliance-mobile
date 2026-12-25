@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ENGINE_CELLS } from '@game/board';
 import { DAY } from '@game/content';
 import { newGame } from '@game/newGame';
-import { outOfReach } from '@game/goal';
+import { FIND, outOfReach } from '@game/goal';
 import { PLAIN } from '@game/rules';
 import { hauler } from '@game/trade';
 import { newWarship } from '@game/hulls';
@@ -15,6 +15,7 @@ import { advice } from './advice';
 import { lastWord, nextCall, NO_CHARTER } from './story';
 import { contract6 } from './story/contract-6';
 import { CONTRACT_STORY } from '../story/contracts';
+import { FINDS } from '../story/finds';
 
 const HELLO = ['captain-marlow', 'captain-odo', 'captain-elder', 'captain-vex'];
 const war = (): GameState => newGame('6', 3, PLAIN);
@@ -130,6 +131,38 @@ describe('a contract that cannot be won any more', () => {
     expect([session.hopeless, session.stopped]).toEqual([null, false]);
     on(session, 1.5);
     expect(session.hopeless).toBeNull();
+  });
+  it('shows the sheet in the moment it stops, because nothing is drawn after that', () => {
+    const session = late(149);
+    let shown = false;
+    session.watch(() => { shown = session.hopeless !== null; });
+    for (let n = 0; n < DAY && session.hopeless === null; n += 1) { session.advance(1 / 30); while (session.call !== null) session.answer(); }
+    expect([session.hopeless !== null, shown]).toEqual([true, true]);
+  });
+  it('is not given up on while finds could still win both over', () => {
+    const { state } = late(149), far = state.belt.map.filter(({ id, owner }) => id !== 0 && owner === null);
+    state.belt.map.forEach((rock) => { rock.find = false; });
+    expect(outOfReach(state)).not.toBeNull();
+    // Four glasses at one table, and one more find on its way.
+    Object.assign(state.relations.trust, { hollum: 3, grund: 3 });
+    state.finds.open = { id: 'vault-open', rock: 3 };
+    expect(outOfReach(state)).toBeNull();
+    Object.assign(state.relations.trust, { hollum: 3, grund: 1 });
+    expect(outOfReach(state)).not.toBeNull();
+    state.finds.coming = [{ id: 'pool', rock: 3, due: state.tick + DAY }];
+    expect(outOfReach(state)).toBeNull();
+    // One that only turns up after the end is of no use. One that a scout can reach by then is.
+    state.finds.coming = [{ id: 'pool', rock: 3, due: state.tick + 3 * DAY }];
+    expect(outOfReach(state)).not.toBeNull();
+    const [near] = far;
+    if (near === undefined) throw new Error('Nowhere to look');
+    lieBeside(state, near.id);
+    near.find = true;
+    expect(outOfReach(state)).toBeNull();
+  });
+  it('knows the most that one find can do for the two of them', () => {
+    const gains = FINDS.flatMap(({ choices }) => choices.map(({ effects }) => effects.reduce((sum, effect) => sum + ('trust' in effect && effect.trust.who !== 'kryll' ? effect.trust.n : 0), 0)));
+    expect(Math.max(...gains)).toBe(FIND);
   });
   it('is asked about once in a contract, also when the game was put away in between', () => {
     const session = late(149);

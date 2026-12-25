@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ready } from '../../tests/balance/courthouse';
 import { courtRock, endingDone, whoComes, type Phase } from './court';
-import { distance, type Point } from './board';
+import { distance, ENGINE_CELLS, type Point } from './board';
 import { DAY } from './content';
-import { dayOf, deadlineOf, isEnemy, type GameState } from './state';
+import { dayOf, deadlineOf, isEnemy, newBuilding, type GameState } from './state';
 import { goalOf, outOfReach } from './goal';
 import { canDodge, flightPlan, lieBeside } from './move';
 import { newGame } from './newGame';
@@ -183,6 +183,23 @@ it('is given up on only when three engines would come too late, and never on slo
   expect(left(3)).toContain('three engines');
   state.belt.shape = 'orbit';
   expect(left(3)).toBeNull();
+});
+it('is not given up on for a whole day of building when an engine is nearly done, or only broken', () => {
+  const state = newGame('7', 3), [anvil] = state.rocks;
+  state.belt.shape = 'ring';
+  const says = (days: number): string | null => { state.tick = Math.round((deadlineOf(state) - days) * DAY); return outOfReach(state); };
+  // The shortest time that is enough without any engine, a day of which goes into building one.
+  let days = 1;
+  while (says(days) !== null) days += 0.05;
+  const engine = newBuilding(900, 'engine', ENGINE_CELLS[0] ?? 0);
+  expect(says(days - 0.5)).not.toBeNull();
+  anvil.buildings.push(engine);
+  expect(says(days - 0.5)).not.toBeNull();
+  engine.built = 0.6 * DAY;
+  expect(says(days - 0.5)).toBeNull();
+  Object.assign(engine, { built: DAY, hurt: true, on: false });
+  expect(says(days - 0.9)).toBeNull();
+  expect(says(days - 1.2)).not.toBeNull();
 });
 it('lies near enough to fly there in good time, on every belt', () => {
   for (let seed = 1; seed <= 60; seed += 1) {

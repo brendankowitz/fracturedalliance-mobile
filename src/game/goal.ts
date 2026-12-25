@@ -1,11 +1,11 @@
 /** What a contract asks for, in words, and how far along it is. */
 import type { Goal } from './contracts';
 import { greatShield, loadedNow, OUR_DAYS, siloRoom } from './barrage';
-import { daysTo, homes } from './belt';
+import { daysTo, homes, SCOUT } from './belt';
 import { atCourt, BROADCAST_DAYS, broadcastDay, courtRock, endingDone, NEAR } from './court';
 import { BUILD_TICKS, DAY, ORE, type Kind } from './content';
 import { fleetDays } from './fleet';
-import { enginesOn, fastest } from './move';
+import { fastest } from './move';
 import { RUN_UP } from './ram';
 import { homeOf, MOST_TRUST, TRUCE, truceLeft } from './relations';
 import { losers, refusedBy } from './sides';
@@ -70,6 +70,12 @@ function trustToCome(state: GameState, who: 'hollum' | 'grund', days: number): n
   const left = truceLeft(state, who), held = left === null ? 0 : TRUCE.days - left / DAY;
   return Math.floor((held + days) / TRUCE.earns) - Math.floor(held / TRUCE.earns);
 }
+/** How many finds could still be settled before the end: the open one, those on their way, and whatever a scout can reach by then. */
+function findsToCome(state: GameState, days: number): number {
+  const { finds: { open, coming }, belt: { map, journeys }, tick } = state, end = tick + days * DAY;
+  const inTime = (rock: number): boolean => journeys.some(({ kind, side, to, due }) => kind === 'scout' && side === 'us' && to === rock && due <= end) || homes(state).some((home) => daysTo(state, home.rock, rock, SCOUT.speed) <= days);
+  return (open === null ? 0 : 1) + coming.filter(({ due }) => due <= end).length + map.filter(({ id, find }) => find && inTime(id)).length;
+}
 /** Whether anything of ours could still be over their command in time. It asks only about time: whatever is in the way today, such as the hauler, or money, may not be tomorrow. */
 function canStrike(state: GameState, rock: number, days: number): boolean {
   const here = colonyAt(state, rock), ours = ({ side }: { readonly side: Side }): boolean => side === 'us', stands = (kind: Kind): boolean => homes(state).some(({ buildings }) => buildings.some((b) => b.kind === kind));
@@ -87,11 +93,13 @@ function tooLateToFire(state: GameState, days: number): string | null {
   const building = homes(state).some(({ buildings }) => buildings.some((b) => b.kind === 'silo' && !finished(b)));
   return building || siloRoom(state) > greatShield(state, annex) ? null : `A silo, and missiles from it, cannot be there in the ${Math.ceil(days)} days left.`;
 }
-/** Whether the courthouse is further than three engines could take us, with the day it takes to build one when none runs. On slow orbits it may be coming nearer by itself, so nothing is said there. */
+/** Days until an engine could run: none when one stands, whatever ails it, and no more than it takes to build one. */
+const engineIn = ({ rocks: [anvil] }: GameState): number => Math.min(BUILD_TICKS, ...anvil.buildings.flatMap(({ kind, built }) => (kind === 'engine' ? [Math.max(0, BUILD_TICKS - built)] : []))) / DAY;
+/** Whether the courthouse is further than three engines could take us, once the first of them can run. On slow orbits it may be coming nearer by itself, so nothing is said there. */
 function tooFar(state: GameState, days: number): string | null {
   const court = courtRock(state);
   if (state.court.phase !== 'way' || court === undefined || state.belt.shape === 'orbit') return null;
-  const need = (daysTo(state, 0, court.id, 1) - NEAR) / fastest(state) + (enginesOn(state) === 0 ? BUILD_TICKS / DAY : 0);
+  const need = (daysTo(state, 0, court.id, 1) - NEAR) / fastest(state) + engineIn(state);
   return need <= days ? null : `Tribunal is ${Math.ceil(need)} days away with three engines, and there ${days <= 1 ? 'is 1 day' : `are ${Math.ceil(days)}`} left.`;
 }
 /** Why the contract cannot be won any more, in words for the player. Null while it can, or while nobody can tell. A kind of goal that can run out of road has its own case here. */
@@ -104,10 +112,10 @@ export function outOfReach(state: GameState): string | null {
   const both = ['hollum', 'grund'] as const, { trust } = state.relations;
   if (losers(state).flatMap((who) => homeOf(state, who) ?? []).some(({ rock }) => canStrike(state, rock, days))) return null;
   // What one is given costs as much with the other, unless there was nothing left to lose. So together they gain only by truces, a supper, or a find.
-  const now = Math.max(MOST_TRUST, trust.hollum + trust.grund), more = both.reduce((sum, who) => sum + trustToCome(state, who, days), FIND + (refusedBy(state) === null ? SUPPER : 0));
+  const now = Math.max(MOST_TRUST, trust.hollum + trust.grund), more = both.reduce((sum, who) => sum + trustToCome(state, who, days), FIND * findsToCome(state, days) + (refusedBy(state) === null ? SUPPER : 0));
   return now + more >= 2 * goal.trust ? null : `Nothing of ours can break a command in the ${Math.ceil(days)} ${days <= 1 ? 'day' : 'days'} left, and they will not both trust us by then.`;
 }
 /** Trust that asking them both to supper can still bring. */
 const SUPPER = 2;
-/** What somebody who turns up can still bring. */
-const FIND = 1;
+/** The most trust that one find can bring with the two of them together. */
+export const FIND = 2;
