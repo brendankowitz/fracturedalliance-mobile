@@ -1,17 +1,17 @@
 /** The belt map: pull a line from a rock of ours to send something down it, or tap a rock to see what it is. */
 import { useState, type ReactElement } from 'react';
-import { firesOn } from '@game/barrage';
+import { firesOn, silos } from '@game/barrage';
 import { courtRock, guardsRecord, isLast } from '@game/court';
 import { beltRock, daysTo, homes, isWreck, lateFee, minesBetween, moveTrip, scoutTrip, settleTrip, type BeltCommand, type Trip } from '@game/belt';
 import { supply } from '@game/colony';
 import { canVisit, homeOf, isSpared, MOST_TRUST, raidsBy, truceLeft } from '@game/relations';
 import { DAY, ORE, ORES } from '@game/content';
-import { breaksTruce, fleetDays, hasDock, isHome, sailors, stuck, type FleetCommand } from '@game/fleet';
+import { breaksTruce, fleetDays, hasDock, isFlagship, isHome, sailors, stuck, type FleetCommand } from '@game/fleet';
 import { FREIGHTER, flightOf, freightTrip, resale, waitsFor, type Cargo, type Route } from '@game/freight';
 import { enginesOn, flightPlan } from '@game/move';
 import { RUN_UP, runLacks } from '@game/ram';
 import { onOurSide, refusedBy, wallsOf } from '@game/sides';
-import { colonyAt, contractOf, underAttack, type GameState, type Owner, type Rival } from '@game/state';
+import { colonyAt, contractOf, dayOf, underAttack, type GameState, type Owner, type Rival } from '@game/state';
 import { shootsShips } from '@game/turrets';
 import type { BeltMap } from '@render/Map';
 import { mapArt, seamArt, urlOf } from '@render/pictures';
@@ -331,6 +331,8 @@ function ScanPanel({ session }: { readonly session: Session }): ReactElement | n
   return <>{list}<div className="slot" key={rock}>{isCourt ? <CourtCard session={session} rock={rock} close={close} /> : look === 'map-helion' ? <BuyerCard session={session} rock={rock} close={close} /> : owner === 'us' ? <Ours session={session} rock={rock} /> : owner === null ? <Free session={session} rock={rock} /> : <Theirs session={session} rock={rock} owner={owner} />}</div></>;
 }
 
+/** The day after which there is time for scouting in a contract that is about crates. */
+const SCOUTS_FROM = 10;
 /** The next thing to do on the map, while there is one. */
 function hint({ state, looks }: Session): string | null {
   const hit = homes(state).find(underAttack);
@@ -345,14 +347,20 @@ function hint({ state, looks }: Session): string | null {
     if (daysTo(state, 0, home.rock, 1) > RUN_UP) return `Pull a line from Anvil to ${name}, and the whole rock flies there.`;
   }
   if (home !== undefined && hasDock(state) && sailors(state, 0).length > 0) return `Pull a line from Anvil to ${nameOf(state, home.rock)} to attack ${foe === 'hollum' ? 'Odo' : 'the Elder'}.`;
+  const { goal } = contractOf(state), { map, journeys, ambush } = state.belt, wanted = goal.kind === 'shipOre' ? map.filter(({ rich }) => rich.includes(goal.ore)) : [];
+  // For the gunship and for the Annex, the first thing to do is not on the map at all.
+  if (goal.kind === 'destroyShip' && state.fleet.ships.every(isFlagship)) return 'Build fighters under Fleet, for the gunship. Late Fee can scout meanwhile.';
+  if (goal.kind === 'barrage' && !homes(state).some((home) => silos(home) > 0)) return `Build a silo under Rock first. Only missiles reach ${state.barrage.annex === null ? 'them' : nameOf(state, state.barrage.annex)}.`;
   if (hasDock(state) && sailors(state, 0).length > 0) return 'Pull a line from Anvil to a rival to attack, or into the dark to scout.';
-  const { goal } = contractOf(state), { map, journeys } = state.belt, wanted = goal.kind === 'shipOre' ? map.filter(({ rich }) => rich.includes(goal.ore)) : [];
-  if (state.belt.ambush !== null || homes(state).length > 1) return null;
+  if (ambush !== null || homes(state).length > 1) return null;
   const free = wanted.find(({ seen, owner }) => seen && owner === null), dark = map.some(({ seen }) => !seen);
   if (journeys.some(({ kind, side }) => kind === 'settlers' && side === 'us')) return 'Settlers are on their way. They are arguing about the name already.';
   if (free !== undefined) return settleTrip(state, 0, free.id).trouble === null ? `Pull a line from Anvil to ${free.name} to settle it.` : `${free.name} could be ours. ${settleTrip(state, 0, free.id).trouble ?? ''}.`;
   if (lateFee(state) !== undefined) return 'Late Fee is out looking.';
-  return dark ? 'Pull a line from Anvil into the dark. Late Fee will go and look.' : null;
+  if (!dark) return null;
+  if (goal.kind === 'shipOre') return `We need a rock with ${ORE[goal.ore].name.toLowerCase()}. Pull a line from Anvil into the dark, and Late Fee will look.`;
+  // Whoever has crates to ship has mines to dig first.
+  return goal.kind === 'ship' && dayOf(state) <= SCOUTS_FROM ? null : 'Pull a line from Anvil into the dark. Late Fee will go and look.';
 }
 
 export const scanView: View<'map'> = { id: 'scan', button: { name: 'Scan', icon: 'scan' }, scene: 'map', Panel: ScanPanel, tap, grab: (map, at) => map.rockAt(at), drag: pull, hint };
