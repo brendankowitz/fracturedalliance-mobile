@@ -3,6 +3,7 @@ import { CONTRACTS, type ContractId } from '@game/contracts';
 import { BUILD_TICKS, DAY } from '@game/content';
 import { newGame } from '@game/newGame';
 import { isOpen } from '@game/finds';
+import { launch } from '@game/raid';
 import { PLAIN } from '@game/rules';
 import { newBuilding } from '@game/state';
 import { apply, step } from '@game/step';
@@ -101,4 +102,28 @@ describe('nobody is ever stuck in a call', () => {
     const texts = Object.values(PEOPLE).flatMap(({ demands }) => demands.flatMap(({ id, meet, refuse }) => toCall(STATE, { id, who: 'vex', lines: [], replies: [meet, refuse] }).replies));
     expect(texts.some(({ text }) => text === 'Not today')).toBe(false);
   });
+});
+
+it('has the crew speak of the alarm in contract 4 while the first ships are still on their way, and once', () => {
+  const state = newGame('4', 3), rings = (): boolean => CONTRACT_CALLS['4'].when['4-alarm']?.(state, NO_CHARTER) === true;
+  expect(rings()).toBe(false);
+  // Nobody answers Vex.
+  for (let n = 0; n < 60 * DAY && !rings(); n += 1) step(state);
+  expect(rings()).toBe(true);
+  expect(state.rocks[0].ships).toEqual([]);
+  const seen = state.tick;
+  for (let n = 0; n < 9 * DAY && state.rocks[0].ships.length === 0; n += 1) step(state);
+  // Time enough to put up a gun, which takes a day.
+  expect(state.tick - seen).toBeGreaterThan(2 * DAY);
+  // Nor may it ring over somebody else's raid.
+  const other = newGame('4', 3);
+  other.raid.coming.push({ who: 'kryll', rock: 0, ships: 2, volleys: 2, due: 9 * DAY });
+  const alarm = (): boolean => CONTRACT_CALLS['4'].when['4-alarm']?.(other, NO_CHARTER) === true;
+  expect(alarm()).toBe(true);
+  launch(other, other.rocks[0], { who: 'hollum', ships: 1, volleys: 1 }, []);
+  expect(alarm()).toBe(false);
+  // The next ones are no news.
+  state.relations.raids.kryll.sent = 2;
+  state.raid.coming.push({ who: 'kryll', rock: 0, ships: 2, volleys: 2, due: state.tick + 6 * DAY });
+  expect(rings()).toBe(false);
 });

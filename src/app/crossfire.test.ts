@@ -55,6 +55,22 @@ describe('the choice', () => {
   });
 });
 
+it('speaks of the lent silo for some days, but not to whoever wants peace', () => {
+  const heard = (reply: number, day: number): string => {
+    const state = war();
+    state.sides.loan = 'missiles';
+    const session = chosen(state, reply);
+    on(session, 4);
+    expect(state.sides.crated).toBe(true);
+    state.tick = (day - 1) * DAY;
+    return advice(state, state.rocks[0]);
+  };
+  expect(heard(0, 4)).toContain('The silo we were lent');
+  expect(heard(1, 8)).toContain('The silo we were lent');
+  expect(heard(0, 9)).not.toContain('silo');
+  expect(heard(2, 4)).not.toContain('silo');
+});
+
 describe('the warnings before our own command falls', () => {
   it('ring when ships are coming and no turret works, also with Late Fee at home, but not beside a turret that works', () => {
     const rings = (armed: boolean): boolean | undefined => {

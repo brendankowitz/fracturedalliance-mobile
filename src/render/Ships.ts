@@ -13,6 +13,8 @@ import { Turned } from './Turned';
 
 /** How far apart the points of a trail are, and how many there are. */
 const TRAIL = { every: 7, points: 9 } as const;
+/** How much bigger the closing ship of the recall is than its escorts. */
+export const CLOSER = 1.9;
 /** Seconds a wreck falls. */
 const FALLS = 1.5;
 
@@ -32,8 +34,8 @@ export class Ships {
 
   constructor(art: Art, effects: Effects) { this.#art = art; this.#effects = effects; this.view.addChild(this.#solid, this.#bubbles); }
 
-  #raise(ship: Ship, helper: Rival | null): Shown {
-    const look = lookOf(ship, helper), turned = new Turned(this.#art, look, WAR[look].scale), size = WAR[look].size;
+  #raise(ship: Ship, helper: Rival | null, closer: boolean): Shown {
+    const look = lookOf(ship, helper), turned = new Turned(this.#art, look, WAR[look].scale * (closer ? CLOSER : 1)), size = WAR[look].size;
     const bubble = new Sprite(this.#art.bubble), back = new Sprite(Texture.WHITE), bar = new Sprite(Texture.WHITE);
     bubble.anchor.set(0.5);
     bubble.blendMode = 'add';
@@ -78,14 +80,14 @@ export class Ships {
     }
     for (const ship of colony.ships) {
       let shown = this.#shown.get(ship.id);
-      if (shown === undefined) { shown = this.#raise(ship, state.relations.helper); this.#shown.set(ship.id, shown); }
+      if (shown === undefined) { shown = this.#raise(ship, state.relations.helper, ship.id === state.crisis.closer); this.#shown.set(ship.id, shown); }
       this.#pose(state, colony, ship, shown, part, dt, bars, below, above);
     }
     this.#fall(dt, above);
   }
 
   #pose(state: GameState, colony: Colony, ship: Ship, shown: Shown, part: number, dt: number, bars: boolean, below: Lights, above: Lights): void {
-    const { turned, trail } = shown, step = (ship.speed / 30) * part, heading = ship.heading + ship.spin * part, look = lookOf(ship, state.relations.helper), { size } = WAR[look];
+    const { turned, trail } = shown, closer = ship.id === state.crisis.closer, step = (ship.speed / 30) * part, heading = ship.heading + ship.spin * part, look = lookOf(ship, state.relations.helper), size = WAR[look].size * (closer ? CLOSER : 1);
     const x = ship.x + Math.cos(heading) * step, ground = (ship.y + Math.sin(heading) * step) * FLAT, y = ground - ALTITUDE, enemy = ship.side !== 'us';
     turned.pose(x, y, heading);
     shown.vx = Math.cos(heading) * ship.speed;
@@ -104,7 +106,7 @@ export class Ships {
     shown.bubble.position.set(x, y);
     shown.bubble.alpha = 0.2 + shown.ripple * 0.8;
 
-    const whole = Math.max(0, ship.hp / ship.most), told = bars && (enemy || whole < 1), wide = look === 'contempt' ? 96 : 30, top = y - size - 14;
+    const whole = Math.max(0, ship.hp / ship.most), told = bars && (enemy || whole < 1), wide = look === 'contempt' || closer ? 96 : 30, top = y - size - 14;
     shown.back.visible = shown.bar.visible = told && ship.mode !== 'dying';
     shown.back.position.set(x - wide / 2 - 1, top - 1);
     shown.back.width = wide + 2;

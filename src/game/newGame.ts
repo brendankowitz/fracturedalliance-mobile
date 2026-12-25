@@ -1,6 +1,7 @@
 import { dealSite } from './board';
 import { START } from './content';
 import { CONTRACTS, type ContractId } from './contracts';
+import { crisis } from './crisis';
 import { PLAIN, rulesFor, type Setup } from './rules';
 import { each, newColony, type GameState } from './state';
 import { SYSTEMS } from './systems';
@@ -13,6 +14,8 @@ export function newGame(contract: ContractId, seed: number, setup: Setup = PLAIN
     shipped: 0, shippedOf: each(() => 0), prices: each(() => ({ level: 1, history: [1] })), loan: { taken: false, owed: 0 }, tab: 0, crewUnpaid: false,
     rocks: [newColony(0, 'us', dealSite(seed, rules), START.people, 1)], result: null,
   } as unknown as GameState;
+  // The others ask what can be built here, and that depends on the crisis.
+  crisis.start(state);
   for (const system of SYSTEMS) system.start(state);
   if (setup.shape !== null) state.quick.shape = setup.shape;
   if (setup.carry !== null) for (const system of SYSTEMS) system.carryIn?.(state, setup.carry);

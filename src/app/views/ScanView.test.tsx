@@ -4,7 +4,8 @@ import { addColony, beltRock, homes, siteOf, type BeltRock } from '@game/belt';
 import { DAY } from '@game/content';
 import { newGame } from '@game/newGame';
 import { homeOf } from '@game/relations';
-import { newColony, type GameState } from '@game/state';
+import { newBuilding, newColony, type GameState } from '@game/state';
+import { apply } from '@game/step';
 import type { BeltMap } from '@render/Map';
 import { CONTRACT_STORY } from '../../story/contracts';
 import { Session } from '../Session';
@@ -40,6 +41,41 @@ it('does what its hint says: a line to a rock that we could settle asks about se
     expect(screen.queryAllByTestId('send-other')).toHaveLength(find ? 1 : 0);
     unmount();
   }
+});
+
+it('hints at what the contract is about before it speaks of scouting', () => {
+  const said = (state: GameState): string | null | undefined => scanView.hint?.(new Session(state, HEARD, true));
+  expect(said(newGame('3a', 6))).toBe('We need a rock with nightglass. Pull a line from Anvil into the dark, and Late Fee will look.');
+  // The gunship first wants fighters, and the Annex a silo.
+  const dock = newGame('5a', 6), annex = newGame('5b', 6), scouting = /into the dark/;
+  expect(said(dock)).toMatch(/^Build fighters under Fleet/);
+  dock.credits = 5000;
+  apply(dock, { type: 'buildShip', rock: 0, hull: 'fighter', parts: [] });
+  expect(dock.fleet.ships).toHaveLength(2);
+  expect(said(dock)).toMatch(scouting);
+  expect(said(annex)).toBe('Build a silo under Rock first. Only missiles reach The Annex.');
+  annex.rocks[0].buildings.push({ ...newBuilding(annex.nextId, 'silo', 0, DAY), on: true });
+  expect(said(annex)).toMatch(scouting);
+  // One that is going up or stands in the dark is a silo already.
+  const [silo] = annex.rocks[0].buildings.slice(-1);
+  if (silo === undefined) throw new Error('No silo');
+  Object.assign(silo, { on: false, built: 0 });
+  expect(said(annex)).not.toContain('Build a silo');
+  silo.built = DAY;
+  expect(said(annex)).toBe('Our silo is not running yet. Look under Rock what it needs.');
+  // Late Fee is only offered while it can go, and has somewhere to go to.
+  const fighters = newGame('5a', 6);
+  expect(said(fighters)).toBe('Build fighters under Fleet, for the gunship. Late Fee can scout meanwhile.');
+  for (const rock of fighters.belt.map) Object.assign(rock, { seen: true });
+  expect(said(fighters)).toBe('Build fighters under Fleet, for the gunship.');
+  const lost = newGame('5a', 6);
+  lost.fleet.ships = lost.fleet.ships.map((ship) => ({ ...ship, ready: lost.tick + 9 * DAY }));
+  expect(said(lost)).toBe('Build fighters under Fleet, for the gunship.');
+  // With crates to ship the mines come first.
+  const crates = newGame('4', 6);
+  expect(said(crates)).toBeNull();
+  crates.tick = 10 * DAY;
+  expect(said(crates)).toMatch(scouting);
 });
 
 it('offers to clear old mines on the way to a rock we know, and between two of ours', () => {

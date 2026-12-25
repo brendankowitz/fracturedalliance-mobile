@@ -94,7 +94,8 @@ export class Session {
   /** Moves on by real seconds. */
   advance(seconds: number): void {
     if (!this.stopped) this.#play(seconds);
-    if (this.#noteFor > 0) { this.#noteFor -= seconds; if (this.#noteFor <= 0) { this.note = ''; this.changed(); } }
+    // A note waits behind whatever lies over the game, or nobody would have read it.
+    if (this.#noteFor > 0 && !this.covered) { this.#noteFor -= seconds; if (this.#noteFor <= 0) { this.note = ''; this.changed(); } }
     this.#sinceDraw += seconds;
     if (this.#sinceDraw > REDRAW_SECONDS && !this.stopped) { this.#sinceDraw = 0; this.changed(); }
   }

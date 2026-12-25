@@ -3,12 +3,12 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { CELLS, COMMAND_CELL, touches } from '@game/board';
-import { canBuild, canteenHere, daily, effectHere, supply } from '@game/colony';
+import { canBuild, canteenHere, daily, effectHere, fits, supply } from '@game/colony';
 import { BUILDINGS, DAY, ORE, TAB, type Kind } from '@game/content';
 import { CONTRACTS, OPEN_BELT, type ContractId } from '@game/contracts';
 import { newGame } from '@game/newGame';
 import { PLAIN, type Setup } from '@game/rules';
-import { newBuilding, type GameState, type Rival } from '@game/state';
+import { newBuilding, type Building, type GameState, type Rival } from '@game/state';
 import { apply, step } from '@game/step';
 import { hauler } from '@game/trade';
 import { FULL_PAY, askOf } from '@game/quick';
@@ -22,8 +22,9 @@ import { MoneySheet } from './components/Money';
 import { useSession } from './components/Play';
 import { MenuSheet } from './components/Screens';
 import type { Game } from './Game';
-import { balanceOf, banked, dueOf, howToRaise, moneyAdvice } from './money';
+import { balanceOf, banked, dueOf, howToRaise, moneyAdvice, runsOut } from './money';
 import { Session } from './Session';
+import { refineryPays } from './tells/build';
 
 /** Anvil on day 30 with habitats, a mine and the power for them, everything running. The next hauler is a day away. */
 function grown(people: number, setup: Partial<Setup> = {}, more: readonly ('habitat' | 'life' | 'water' | 'solar' | 'vault')[] = []): GameState {
@@ -241,8 +242,8 @@ describe('the advice', () => {
   it('says what a festival crowd pays, and names what to add when that lasts', () => {
     expect(says(lacksWater({ condition: 'festival' }))).toMatch(/^Losing \d a day\. Each pays ½, or 3 with room to spare\. Add a waterworks\.$/);
   });
-  it('names no building when the next hauler fills the room it makes', () => {
-    expect(says(grown(8, { condition: 'festival' }, ['life', 'habitat']))).toBe('Losing 2 a day, and rent cannot cover it. Selling ore has to.');
+  it('names no building when the next hauler fills the room it makes, and gives way to other advice', () => {
+    expect(says(grown(8, { condition: 'festival' }, ['life', 'habitat']))).not.toMatch(/Losing|Add a/);
   });
   it('puts solar first when what it names has no power', () => {
     const state = lacksWater({ condition: 'festival' }), [anvil] = state.rocks, spare = (): number => { const s = supply(state, anvil, true); return s.power - s.powerUsed; };
@@ -293,8 +294,81 @@ describe('the advice', () => {
     anvil.tanks = { air: state.tick + 9 * DAY, water: state.tick + 9 * DAY };
     expect(howToRaise(state, anvil)).toMatch(/rent falls from 16 to 10 a day once the red alert is forgotten\./);
   });
-  it('says so when more goes out than comes in', () => {
-    expect(says(grown(2, {}, ['life', 'life']))).toContain('Losing');
+  it('says when the credits run out, if no hauler comes before that, and what happens then', () => {
+    const poor = (credits: number): GameState => { const state = grown(2, {}, ['life', 'life']); state.tick = 13 * DAY + 40; state.credits = credits; return state; };
+    const loses = -balanceOf(poor(1)), state = poor(2 * loses), told = /^Losing \d+ a day\. In (\d) days upkeep goes on Helion’s tab\.$/.exec(says(state));
+    expect(loses).toBeGreaterThan(0);
+    // On that day, and not a day sooner.
+    let days = 0;
+    for (let opened = false; !opened && days < 9;) { const events = step(state); if (events.some(({ type }) => type === 'day')) days += 1; opened = events.some(({ type }) => type === 'tabOpened'); }
+    expect(Number(told?.[1])).toBe(days);
+    // The hauler comes in seven days.
+    expect(says(poor(9 * loses))).not.toContain('Losing');
+    const friend = poor(2 * loses);
+    friend.rules = { ...friend.rules, sellToOdo: true };
+    friend.rocks[0].stores.ember = 2;
+    expect(says(friend)).toMatch(/upkeep goes on Helion’s tab\. Odo buys ore: open Trade\.$/);
+  });
+  it('does not take the halved rent of a red alert to last', () => {
+    // Four people in a quiet habitat pay for the buildings, but not at half the rent.
+    const alarmed = (until: number, credits: number): GameState => { const state = grown(8, {}, ['life']); state.tick = 13 * DAY + 40; state.credits = credits; state.rocks[0].crossUntil = until; return state; };
+    expect(balanceOf(alarmed(0, 9))).toBeGreaterThanOrEqual(0);
+    const loses = -balanceOf(alarmed(16 * DAY, 9));
+    expect(loses).toBeGreaterThan(0);
+    // It ends on day 17, and the credits would last for five days.
+    expect(runsOut(alarmed(16 * DAY, 5 * loses))).toBeNull();
+    // The tab opens at the end of day 15, while it lasts.
+    expect(runsOut(alarmed(16 * DAY, loses))).toBe(`Losing ${loses} a day. In 2 days upkeep goes on Helion’s tab.`);
+    // At the end of the very day it is forgotten, everybody pays in full.
+    expect(runsOut(alarmed(15 * DAY, loses))).toBeNull();
+  });
+  /** A rock with a cell that touches two seams, and what puts a building on it that runs. */
+  function twoSeams(): { readonly state: GameState; readonly beside: number; readonly pair: readonly number[]; readonly put: (kind: Kind, cell: number) => Building } {
+    const state = newGame('1', 4), [anvil] = state.rocks, cells = Array.from({ length: CELLS }, (_, cell) => cell);
+    const seams = (cell: number): number[] => cells.filter((other) => touches(other, cell) && fits(state, anvil, 'mine', other)), beside = cells.find((cell) => fits(state, anvil, 'refinery', cell) && seams(cell).length >= 2);
+    if (beside === undefined) throw new Error('No place for a refinery');
+    const put = (kind: Kind, cell: number): Building => { const b = { ...newBuilding(state.nextId, kind, cell, DAY), on: true }; anvil.buildings.push(b); state.nextId += 1; return b; };
+    anvil.people = 6;
+    return { state, beside, pair: seams(beside).slice(0, 2), put };
+  }
+  it('asks for a refinery where it touches two mines, before a third mine', () => {
+    const { state, pair: [first = 0, second = 0], put } = twoSeams(), [anvil] = state.rocks, dig = (cell: number): void => { put('mine', cell); };
+    dig(first);
+    expect(says(state)).toBe('You could run another mine.');
+    dig(second);
+    expect(says(state)).toBe('Add solar, then a refinery. It doubles the 2 mines it touches.');
+    // Nobody to run it.
+    anvil.people = 4;
+    expect(says(state)).not.toContain('refinery');
+  });
+  it('asks for no second refinery for the same two mines, whatever holds up the first', () => {
+    const { state, beside, pair, put } = twoSeams(), [anvil] = state.rocks;
+    for (const cell of pair) put('mine', cell);
+    anvil.people = 12;
+    expect(refineryPays(state, anvil)).toBe(true);
+    const first = put('refinery', beside);
+    for (const held of [{ on: false, built: 0 }, { on: false, built: DAY, hurt: true }, { on: false, built: DAY, hurt: false }, { on: true }]) {
+      Object.assign(first, held);
+      expect(refineryPays(state, anvil), JSON.stringify(held)).toBe(false);
+    }
+  });
+  it('asks for no refinery beside a mine that has run dry', () => {
+    const { state, pair: [first = 0, second = 0], put } = twoSeams(), [anvil] = state.rocks;
+    put('mine', first); put('mine', second);
+    expect(refineryPays(state, anvil)).toBe(true);
+    const dry = { ...anvil, site: { ...anvil.site, seams: anvil.site.seams.map((seam, cell) => (cell === second ? null : seam)) } };
+    expect(refineryPays(state, dry)).toBe(false);
+  });
+  it('speaks of the unpaid crew first, and then saves for a refinery although a third mine could be paid', () => {
+    const { state, pair, put } = twoSeams(), [anvil] = state.rocks, ground = anvil.site.seams.flatMap((_, cell) => (fits(state, anvil, 'solar', cell) ? [cell] : [])).slice(-2);
+    for (const cell of pair) put('mine', cell);
+    for (const cell of ground) put('solar', cell);
+    state.credits = BUILDINGS.refinery.cost;
+    expect(says(state)).toBe('Add a refinery. It doubles the 2 mines it touches.');
+    state.credits = BUILDINGS.mine.cost;
+    expect(says(state)).toBe('Save 160 more credits for a refinery. It doubles the 2 mines it touches.');
+    Object.assign(state, { crewUnpaid: true, tab: 50 });
+    for (const credits of [100, BUILDINGS.refinery.cost]) { state.credits = credits; expect(says(state)).toContain('The crew is unpaid'); }
   });
   it('says at nothing what there is to sell, and when', () => {
     const state = grown(8);
@@ -349,13 +423,13 @@ describe('a sheet over the game', () => {
 });
 it('the first call of a contract names the sky over it, and no other call does', () => {
   const session = new Session(newGame('2', 4, { ...PLAIN, condition: 'frost' }), [], false);
-  expect(session.call).toMatchObject({ id: 'notice', sky: 'Deep frost: Ice is everywhere. Habitats use double power.' });
+  expect(session.call).toMatchObject({ id: 'notice', plain: 'Deep frost: Ice is everywhere. Habitats use double power.' });
   session.answer();
   session.state.tick = 2 * DAY;
   session.advance(0.1);
   expect(session.call?.id).toBe('guard');
-  expect(session.call?.sky).toBeUndefined();
-  expect(new Session(newGame('2', 4), [], false).call?.sky).toBeUndefined();
+  expect(session.call?.plain).toBeUndefined();
+  expect(new Session(newGame('2', 4), [], false).call?.plain).toBeUndefined();
 });
 
 describe('the canteen', () => {

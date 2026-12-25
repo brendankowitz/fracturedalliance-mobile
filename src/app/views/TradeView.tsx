@@ -3,6 +3,7 @@ import { useState, type ReactElement } from 'react';
 import { stored, storeSize } from '@game/colony';
 import { DAY, LOAN, ORE, ORES, TANK, type Ore } from '@game/content';
 import { rest } from '@game/quick';
+import { isTide } from '@game/tide';
 import { askedFor, buyer, canBorrow, canBuy, canLoad, hauler, paidHere, staysFor } from '@game/trade';
 import { seamArt, urlOf } from '@render/pictures';
 import { Tabs } from '../components/Deck';
@@ -34,6 +35,8 @@ type Deal = 'air' | 'water' | 'loan';
 function TradePanel({ session }: { readonly session: Session }): ReactElement {
   const { state, colony, rock } = session, clock = hauler(state), here = canLoad(state, colony), to = buyer(state, colony), owed = state.loan.owed, quick = state.mode === 'quick';
   const [side, setSide] = useState<'load' | 'buy'>('load'), wanted = quick && here && !state.quick.full ? rest(state, colony) : null;
+  // The engines want the ember of the great tide. Whoever means to sell it can, with the button next to it.
+  const kept = isTide(state), all = ORES.filter((ore) => !(kept && ore === 'ember')), count = all.reduce((sum, ore) => sum + colony.stores[ore], 0);
   const buying = quick && side === 'buy', asks = quick && here && !state.quick.full;
   // Money is never spent, nor crates promised, on the first tap. An offer that ends takes its question with it.
   const { asked: sure, ask, forget } = useSure<Deal>(), tanks = here && state.credits >= TANK.cost, lends = canBorrow(state);
@@ -65,7 +68,7 @@ function TradePanel({ session }: { readonly session: Session }): ReactElement {
         {asks ? (
           <button type="button" className="go" data-testid="give" disabled={wanted === null} onClick={() => { for (const { ore, crates } of wanted ?? []) session.send({ type: 'load', rock, ore, crates }); }}>Fill it<small>{wanted === null ? 'Not enough yet' : `${wanted.reduce((sum, load) => sum + load.crates, 0)} crates`}</small></button>
         ) : (
-          <button type="button" className="go" data-testid="load-all" disabled={to === null || stored(colony) === 0} onClick={() => { for (const ore of ORES) session.send({ type: 'load', rock, ore, crates: colony.stores[ore] }); }}>{to === 'odo' ? 'Sell all' : 'Load all'}<small>{state.tab > 0 ? 'Half to the tab' : `${stored(colony)} crates`}</small></button>
+          <button type="button" className="go" data-testid="load-all" disabled={to === null || count === 0} onClick={() => { for (const ore of all) session.send({ type: 'load', rock, ore, crates: colony.stores[ore] }); }}>{to === 'odo' ? 'Sell all' : 'Load all'}<small>{kept ? 'Ember stays' : state.tab > 0 ? 'Half to the tab' : `${count} crates`}</small></button>
         )}
       </div>
       {lends && (

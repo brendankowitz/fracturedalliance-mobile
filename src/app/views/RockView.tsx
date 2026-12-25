@@ -26,7 +26,8 @@ function putDown(session: Session): void { session.looks.board = NOTHING; sessio
 
 function choose(session: Session, kind: Kind): void {
   const { state, colony, looks } = session, { cell } = looks.board, keep = cell !== null && openTo(state, colony, kind).includes(cell);
-  looks.board = looks.board.kind === kind ? NOTHING : { kind, cell: keep ? cell : null };
+  // One that has stayed in hand is picked again, as the advice may just have asked for it.
+  looks.board = looks.board.kind === kind && looks.board.again !== true ? NOTHING : { kind, cell: keep ? cell : null };
   session.hush();
   session.changed();
 }
@@ -54,7 +55,7 @@ function pick(session: Session, cell: number): boolean {
 
 /** A tap on the sky, for a view with a panel of its own: one ship for everybody to go for, or over another rock one building. */
 export function tapSky(session: Session, board: Board, { x, y }: Point): CueName | null {
-  const { colony, rock } = session, what = board.tap(x, y, colony);
+  const { colony, rock } = session, what = board.tap(x, y, colony, session.state.crisis.closer);
   if (what.type === 'ship') { session.send({ type: 'focus', rock, ship: what.ship }); return 'tap'; }
   const building = what.type === 'cell' && colony.owner !== 'us' ? at(colony, what.cell) : undefined;
   if (building === undefined) return null;
@@ -65,7 +66,7 @@ export function tapSky(session: Session, board: Board, { x, y }: Point): CueName
 /** What a tap does wherever the rock is in sight. Tapping the ground always leads back to the rock's own panel. */
 export function tapRock(session: Session, board: Board, { x, y }: Point): CueName | null {
   if (session.colony.owner !== 'us') return null;
-  const what = board.tap(x, y, session.colony), { rock, looks } = session;
+  const what = board.tap(x, y, session.colony, session.state.crisis.closer), { rock, looks } = session;
   if (what.type === 'ship') { session.send({ type: 'focus', rock, ship: what.ship }); return 'tap'; }
   if (what.type === 'cell') { session.view = 'rock'; return pick(session, what.cell) ? 'tap' : 'refuse'; }
   if (looks.board.cell !== null || looks.board.kind !== null) putDown(session);
@@ -75,9 +76,11 @@ export function tapRock(session: Session, board: Board, { x, y }: Point): CueNam
 function build(session: Session): void {
   const { state, colony, rock, looks } = session, { kind, cell } = looks.board;
   if (kind === null || cell === null || !canBuild(state, colony, kind, cell)) return;
-  // The building stays in hand, so that several can go up in a row.
-  looks.board = { kind, cell: null };
   session.send({ type: 'build', rock, kind, cell });
+  // It stays in hand while there is ground and money for another, so that several can go up in a row.
+  const more = openTo(state, colony, kind).some((spot) => canBuild(state, colony, kind, spot));
+  looks.board = more ? { kind, cell: null, again: true } : NOTHING;
+  session.changed();
 }
 
 const picture = (kind: Kind): string => urlOf(kind === 'command' ? 'command' : `icon-${kind}`);

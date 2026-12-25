@@ -115,7 +115,7 @@ Play at normal or double speed, or pause and give orders while paused. The game 
 
 - **One blueprint** from three offered after each win. It changes a rule for the rest of the charter.
 - **Anvil itself.** The same rock carries you through the whole charter, and its craters stay. You fly it to the start of every new contract, with a button to skip. Carrying on a saved game, or trying a lost contract again, goes straight to the rock.
-- **Your flagship.** *Late Fee* is with you from the start and joins every fight. After a win you can refit it onto a bigger hull. It keeps its name, scars and medals. Lose it and Helion sends a plain replacement.
+- **Your flagship.** *Late Fee* is with you from the start and joins every fight, but it is in one place at a time: while it is out scouting, home has only its turrets. After a win you can refit it onto a bigger hull. It keeps its name, scars and medals. Lose it and Helion sends a plain replacement.
 - **Plans you have ordered**, landed or not, also after a lost contract. A new charter starts without any.
 - **What rivals think of you.** Trust and grudges follow you.
 - **The plates** you have found.
@@ -225,7 +225,7 @@ There are nine contracts. You play seven, because twice you choose between two. 
 
 - **Goal:** by day 150, break the losing side's command, or make peace by reaching trust 4 with both.
 - **New:** asteroid engines of your own from day 8, and ramming. Your ally lends you ships or missiles, whichever you have not used yet. If you take no side, the crew find you some.
-- **The war:** refusing a side costs 1 trust with them, and their ships come from day 24, about every 22 days. If you take no side, whoever trusts you less comes, until they sign a truce. Nobody attacks within 8 days of anybody else. Trust starts at 3 at most, so peace is never won on the first day.
+- **The war:** refusing a side costs 1 trust with them, and their ships come from day 24, about every 22 days. If you take no side, whoever trusts you less comes, until they sign a truce. Nobody attacks within 8 days of anybody else. Trust starts at 2 at most with Odo and the Elder, so peace is never won on the first day.
 - **Walls:** 16 walls stand round Odo's command and 8 round the Elder's, whose ships are the tougher ones. For the same reason the Elder sends fewer of them, one at first, and pays back what we did to them with two ships at most, in one visit for everything up to then. Each of them has one ship more than usual to meet an attack. Every hit from a ship or a missile takes one down, and they are not put up again, so a second attack goes on where the first one stopped. The Elder's rock is the hard one to take with ships: whoever plans well does it, and whoever does not has missiles, the rock itself and peace left. The choice of sides says so. A rock flown into them does not notice walls.
 - **The catch:** whoever you refuse will be waiting at Tribunal. What you give to one costs as much trust with the other, so peace is the hardest path. It brings both as friends.
 - **Plate:** the second evidence. It clears two more. Now you can make an accusation.

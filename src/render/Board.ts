@@ -4,9 +4,10 @@ import { CELLS, COMMAND_CELL, CRATERS, FLAT, cellAt, ground, type Point } from '
 import { greatShield, type Warhead } from '@game/barrage';
 import { beltRock } from '@game/belt';
 import { effectHere, openTo } from '@game/colony';
-import { BUILD_TICKS, type Kind } from '@game/content';
+import { BUILD_TICKS, TICKS_PER_SECOND, type Kind } from '@game/content';
 import { inPicture, isWar, targetsOver } from '@game/raid';
 import { colonyAt, finished, type Building, type Colony, type GameState, type Shot, type Side } from '@game/state';
+import { areBurning, enginesHere, isTide, openBells } from '@game/tide';
 import { hauler } from '@game/trade';
 import type { GameEvent } from '@game/systems';
 import { isLate, place, seamArt, sizeOf, type Art, type Turning } from './art';
@@ -23,8 +24,9 @@ import { newSearch, search, type Search } from './searching';
 import { Comings } from './Comings';
 import { DOCK, flybyPose, haulerPose, MOORING, odoPose, type Berth, type Pose } from './paths';
 import { skyOf } from './pictures';
+import { Tide } from './Tide';
 import type { Scene } from './scene';
-import { Ships } from './Ships';
+import { CLOSER, Ships } from './Ships';
 import { Turned } from './Turned';
 
 export interface Look {
@@ -33,6 +35,8 @@ export interface Look {
   readonly cell: number | null;
   /** Only behind the title. */
   readonly title?: TitleLook;
+  /** It was built a moment ago and only stayed in hand. */
+  readonly again?: true;
 }
 /** Somebody who passes behind the rock, always at the same size. It is only a picture, and not in the game. */
 export interface Passer extends Pose { readonly look: Turning; readonly size: number }
@@ -65,6 +69,7 @@ export class Board implements Scene<Look> {
   readonly #app: Application;
   readonly #art: Art;
   readonly #sky: Sprite;
+  readonly #tide: Tide;
   readonly #world = new Container();
   readonly #tiles = new Graphics();
   readonly #things = new Container({ sortableChildren: true });
@@ -131,6 +136,7 @@ export class Board implements Scene<Look> {
     this.#app = app;
     this.#art = art;
     this.#sky = new Sprite(art.still('sky-home'));
+    this.#tide = new Tide(art);
     this.#effects = new Effects(art);
     this.#bells = new Bells(art);
     this.#ships = new Ships(art, this.#effects);
@@ -157,7 +163,7 @@ export class Board implements Scene<Look> {
       this.#ships.view, this.#missiles.view, this.#guests, this.#effects.view, this.#above.view,
     );
     this.#guests.addChild(this.#visitor.view);
-    app.stage.addChild(this.#sky, this.#dust, this.#world);
+    app.stage.addChild(this.#sky, this.#tide.view, this.#dust, this.#world);
     this.resize(0, 0);
   }
 
@@ -170,19 +176,19 @@ export class Board implements Scene<Look> {
     this.#world.x = width / 2;
     this.#middle = top + Math.min(Math.max(free / 2, overhead * scale), free - BELOW * scale * (1 - 0.3 * ease));
     this.#world.y = this.#middle;
-    const cover = Math.max(width / WIDE, height / 844);
-    this.#sky.width = WIDE * cover;
-    this.#sky.height = 844 * cover;
-    this.#sky.x = (width - this.#sky.width) / 2;
   }
 
-  /** From pixels of the canvas to the picture of the rock, wherever that is just now: it rises for a flight, and shakes. */
-  place({ x, y }: Point): Point { return { x: (x - this.#world.x) / this.#world.scale.x, y: (y - this.#world.y) / this.#world.scale.y }; }
+  /** From pixels of the canvas to the picture of the rock, wherever that is just now: it rises for a flight, shakes, and leans in the great tide. */
+  place({ x, y }: Point): Point {
+    const { scale, rotation } = this.#world, dx = (x - this.#world.x) / scale.x, dy = (y - this.#world.y) / scale.y, c = Math.cos(rotation), s = Math.sin(rotation);
+    return { x: dx * c + dy * s, y: dy * c - dx * s };
+  }
 
-  tap(x: number, y: number, colony: Colony): Tapped {
+  /** The closing ship of a recall is as easy to hit as it is big. */
+  tap(x: number, y: number, colony: Colony, closer: number | null = null): Tapped {
     const p = this.place({ x, y });
     const ship = targetsOver(colony, 'us').map((s) => ({ s, at: inPicture(s, s.high) }))
-      .find(({ at }) => (at.x - p.x) ** 2 + (at.y - p.y) ** 2 < 32 ** 2);
+      .find(({ s, at }) => (at.x - p.x) ** 2 + (at.y - p.y) ** 2 < (s.id === closer ? 32 * CLOSER : 32) ** 2);
     if (ship !== undefined) return { type: 'ship', ship: ship.s.id };
     // A little below the finger's point, because buildings stand up from their cell.
     const low = { x: p.x, y: p.y + 5 }, off = (n: number): number => { const at = this.#spot(n); return Math.max(Math.abs(at.x - low.x), Math.abs(at.y - low.y) / FLAT); };
@@ -287,8 +293,9 @@ export class Board implements Scene<Look> {
     this.#above.begin();
     this.#blaze(state, colony);
     this.#smoulder(dt);
+    if (areBurning(state) && colony.rock === 0) this.#stoke(state);
     this.#cover(state, colony, dt);
-    this.#target(colony);
+    this.#target(colony, state.crisis.closer);
     this.#evening(colony, look.title);
     this.#ships.draw(state, colony, part, dt, look.title === undefined, this.#below, this.#above);
     this.#missiles.draw(state, colony, part, dt, look.title !== undefined, this.#above);
@@ -297,12 +304,23 @@ export class Board implements Scene<Look> {
     this.#below.end();
     this.#above.end();
     this.#effects.update(dt);
-    this.#fresh = false;
     this.#shake = Math.max(0, this.#shake - dt * 3);
     this.#drift(rock === 0 && state.burn.flight !== null, dt);
+    this.#tide.update(rock === 0 ? state : null, this.#sky, this.#app, { top: this.#room.top, free: this.#app.screen.height - this.#room.top - this.#room.bottom }, dt, this.#fresh, (state.tick + part) / TICKS_PER_SECOND);
+    this.#world.rotation = this.#tide.lean;
+    this.#fresh = false;
     this.#world.y = this.#middle - LIFT * this.#away * this.#world.scale.y + Math.sin(this.#time * 60) * (motion.calm ? 0 : this.#shake * 4);
   }
 
+  /** The fire in the engines of the great tide, seen from above, because the bells under the rock are often out of sight. It is steady: only burning hard makes it larger. */
+  #stoke(state: GameState): void {
+    const { hard } = state.crisis;
+    for (const { cell } of enginesHere(state)) {
+      const p = this.#top(cell);
+      this.#below.spot(p.x, p.y + 12, hard ? 130 : 84, hard ? 0x5ab4ff : 0xff8a3a, 0.75);
+      this.#above.spot(p.x, p.y - 8, hard ? 46 : 28, hard ? 0xc8ecff : 0xffdca0, 0.9);
+    }
+  }
   #drift(flying: boolean, dt: number): void {
     this.#away = motion.calm ? Number(flying) : this.#away + (Number(flying) - this.#away) * (1 - Math.exp(-dt * 1.6));
     this.#dust.clear();
@@ -407,13 +425,15 @@ export class Board implements Scene<Look> {
   }
 
   #layTiles(state: GameState, colony: Colony, look: Look): void {
-    const key = `${look.kind ?? ''}|${look.cell ?? ''}|${state.plans.owned.length}|${state.quick.free.length}|${colony.buildings.length}|${this.#laid}`;
+    const key = `${look.kind ?? ''}|${look.cell ?? ''}|${state.plans.owned.length}|${state.quick.free.length}|${colony.buildings.length}|${this.#laid}|${isTide(state)}`;
     const p = look.cell === null ? null : this.#spot(look.cell);
     this.#ghost.visible = look.kind !== null && p !== null;
     if (p !== null) this.#ghost.y = p.y - 5 - 2 * Math.sin(this.#time * 4);
     if (key === this.#look) return;
     this.#look = key;
     this.#tiles.clear();
+    // Where engines go is lit for as long as the great tide wants them, whatever stands there now.
+    for (const cell of isTide(state) && colony.rock === 0 ? openBells(state) : []) this.#dish(cell, 0.5).fill({ color: 0x5ab4ff, alpha: 0.16 }).stroke({ color: 0x8fd0ff, width: 2.2, alpha: 0.95 });
     for (const cell of look.kind === null ? [] : openTo(state, colony, look.kind)) this.#dish(cell, 0.45).fill({ color: 0xffc460, alpha: 0.2 }).stroke({ color: 0xffd68c, width: 1.8, alpha: 0.95 });
     if (look.cell === null || p === null) return;
     const kind = look.kind ?? colony.buildings.find((b) => b.cell === look.cell)?.kind;
@@ -475,7 +495,7 @@ export class Board implements Scene<Look> {
     }
     const busy = targetsOver(colony).length > 0 || colony.ships.some(({ mode }) => mode === 'dying');
     this.#bells.view.visible = colony.rock === 0;
-    for (const p of this.#bells.burn(firesOf(colony, state.burn.flight === null ? 0 : 1), dt)) if (Math.random() < dt * 3) this.#effects.puff(p.x, p.y - 10, 34, 1.6);
+    for (const p of this.#bells.burn(firesOf(colony, areBurning(state) ? (state.crisis.hard ? 1.6 : 1) : state.burn.flight === null ? 0 : 1), dt)) if (Math.random() < dt * 3) this.#effects.puff(p.x, p.y - 10, 34, 1.6);
     for (const b of colony.buildings) {
       let stood = this.#stood.get(b.id);
       if (stood === undefined) { stood = this.#raise(b); this.#stood.set(b.id, stood); }
@@ -562,12 +582,12 @@ export class Board implements Scene<Look> {
   }
 
   /** A ring round whatever the player has marked, in the air or on the ground. */
-  #target(colony: Colony): void {
+  #target(colony: Colony, closer: number | null): void {
     if (colony.focus === null) return;
     const ship = targetsOver(colony, 'us').find(({ id }) => id === colony.focus), building = colony.buildings.find(({ id }) => id === colony.focus);
     const at = ship !== undefined ? inPicture(ship, ship.high) : building !== undefined ? this.#top(building.cell) : null;
     if (at === null) return;
-    const turn = motion.calm ? 0 : this.#time * 1.5, size = colony.ships.find(({ id }) => id === colony.focus)?.hull === 'contempt' ? 74 : 36;
+    const turn = motion.calm ? 0 : this.#time * 1.5, size = colony.ships.find(({ id }) => id === colony.focus)?.hull === 'contempt' ? 74 : colony.focus === closer ? 36 * CLOSER : 36;
     for (let n = 0; n < 4; n += 1) {
       const a = turn + n * (Math.PI / 2);
       this.#above.beam({ x: at.x + Math.cos(a) * size, y: at.y + Math.sin(a) * size }, { x: at.x + Math.cos(a + 0.8) * size, y: at.y + Math.sin(a + 0.8) * size }, 7, 0xffc060, 1);
@@ -645,6 +665,6 @@ export class Board implements Scene<Look> {
 
   destroy(): void {
     this.#shards?.destroy();
-    for (const view of [this.#sky, this.#dust, this.#world]) { this.#app.stage.removeChild(view); view.destroy({ children: true }); }
+    for (const view of [this.#sky, this.#tide.view, this.#dust, this.#world]) { this.#app.stage.removeChild(view); view.destroy({ children: true }); }
   }
 }

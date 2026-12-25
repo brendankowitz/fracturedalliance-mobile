@@ -14,7 +14,9 @@ const PATIENCE = 15_000;
 
 export interface Caption { readonly captain: FigureId; readonly shape: string;
   /** The day it was the belt of, if it was one. */
-  readonly day: number | null }
+  readonly day: number | null;
+  /** What it held out against, if anything came and it did. */
+  readonly held: string | null }
 
 function load(url: string): Promise<HTMLImageElement> {
   const image = new Image();
@@ -22,7 +24,7 @@ function load(url: string): Promise<HTMLImageElement> {
   return image.decode().then(() => image);
 }
 
-export async function postcard(state: GameState, { captain, shape, day }: Caption): Promise<File> {
+export async function postcard(state: GameState, { captain, shape, day, held }: Caption): Promise<File> {
   const [anvil] = state.rocks, standing = [...anvil.buildings].filter(finished), canvas = document.createElement('canvas'), pen = canvas.getContext('2d');
   if (pen === null) throw new Error('This browser cannot draw');
   const seams = anvil.site.seams.flatMap((seam, cell) => (seam === null ? [] : [{ cell, name: seamArt(seam), worked: standing.some((b) => b.cell === cell) }]));
@@ -64,6 +66,7 @@ export async function postcard(state: GameState, { captain, shape, day }: Captio
   };
   write('FRACTURED', WIDTH / 2, 96, 68, '#f4ead2', 'center');
   write('ALLIANCE', WIDTH / 2, 180, 92, '#ffd992', 'center');
+  if (held !== null) write(held, WIDTH / 2, 244, 44, '#7ff0b4', 'center');
   const { filled } = state.quick, code = codeOf(state.seed);
   // The captain at rest, from the pieces.
   const { frame: [wide], parts } = FIGURES[captain], big = 425 / wide;

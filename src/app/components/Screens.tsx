@@ -174,7 +174,7 @@ export function LostScreen({ game }: { readonly game: Game }): ReactElement {
   return (
     <div className="over solid" ref={fromTop}>
       <div className="metal sheet">
-        <div className="led center"><h2 className="red">{over ? 'Your charter is over' : 'Contract lost'}</h2>{outcome !== null && <p>{howClose(outcome)}</p>}<Licences left={profile.licences} /></div>
+        <div className="led center"><h2 className="red">{over ? 'Your charter is over' : 'Contract lost'}</h2>{outcome !== null && <p>{howClose(outcome)}</p>}{typeof outcome?.why === 'string' && <p data-testid="why">{outcome.why}</p>}<Licences left={profile.licences} /></div>
         {talk !== null && <Said talk={talk} />}
         <p className="aside">
           {!over ? 'The next rock has its ore in different places. Your blueprints come with you.'

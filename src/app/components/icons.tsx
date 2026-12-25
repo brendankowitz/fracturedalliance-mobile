@@ -15,6 +15,7 @@ const SHAPES = {
   play: 'M7 4l12 8-12 8z',
   fast: 'M4 5l8 7-8 7zM12 5l8 7-8 7z',
   alert: 'M12 3 2.5 20h19zM12 10v4M12 17v.5',
+  burn: 'M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 3-5 0 2 1 3 2 3 1-3 0-6 1-9z',
   menu: 'M4 7h16M4 12h16M4 17h16',
   upright: 'M8 3h8v18H8zM11 18h2',
   archive: 'M4 4h16v5H4zM6 9v11h12V9M10 13h4',

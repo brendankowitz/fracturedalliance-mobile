@@ -29,8 +29,8 @@ export interface Call {
   readonly waits?: boolean;
   /** By when it must be answered, in words. */
   readonly until?: string;
-  /** What the sky over this contract does, with the first call of it. */
-  readonly sky?: string;
+  /** What it means for the player, in plain words under theirs: the local condition of a contract, or what a crisis asks and costs. */
+  readonly plain?: string;
   /** Something about whoever is calling is slightly wrong. */
   readonly odd?: boolean;
   /** The rock that pays and is paid. Anvil when it is not given. */

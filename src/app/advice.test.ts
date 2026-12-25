@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import { addColony, siteOf } from '@game/belt';
 import { bringContempt } from '@game/contempt';
-import { DAY } from '@game/content';
+import { fits, supply } from '@game/colony';
+import { BUILDINGS, DAY, type Kind } from '@game/content';
 import { CONTRACTS } from '@game/contracts';
 import { newGame } from '@game/newGame';
 import { launch, planRaid, warning } from '@game/raid';
 import { PLAIN } from '@game/rules';
-import { newBuilding, type GameState } from '@game/state';
+import { newBuilding, newColony, type GameState } from '@game/state';
 import { step } from '@game/step';
 import { advice, raidWatch } from './advice';
+import { toAdd } from './tells/build';
+import { raidTells } from './tells/raid';
 
 /** A Company colony on the morning of a day, with something damaged and no money to mend it. */
 function battered(day: number, raids: number): GameState {
@@ -101,5 +105,137 @@ describe('the threats of the war', () => {
     while (state.barrage.sent === 0) step(state);
     expect(raidWatch(state)).toEqual({ text: `Missiles in ${Math.ceil(state.rules.raidWarningDays)} days`, near: true });
     expect(advice(state, state.rocks[0])).toContain('where the rings are');
+  });
+});
+
+describe('the store and the hauler', () => {
+  /** Mines that run, and so many crates in the store. */
+  function mining(crates: number, credits: number, day: number): GameState {
+    const state = newGame('1', 4), [anvil] = state.rocks;
+    for (let n = 0; n < 2; n += 1) anvil.buildings.push({ ...newBuilding(state.nextId + n, 'mine', anvil.site.seams.findIndex((_, cell) => fits(state, anvil, 'mine', cell)), DAY), on: true });
+    return Object.assign(state, { nextId: state.nextId + 2, credits, tick: (day - 1) * DAY, rocks: [{ ...anvil, stores: { ...anvil.stores, ember: crates } }] });
+  }
+  const said = (state: GameState): string => advice(state, state.rocks[0]);
+  it('names the way out of a full store while it can be paid for and is still in time', () => {
+    const { cost } = BUILDINGS.vault;
+    expect(said(mining(12, cost, 3))).toBe('The store is full. A vault holds 20 more. Next hauler in 5 days.');
+    expect(said(mining(12, cost - 1, 3))).toBe('The store is full. Next hauler in 5 days.');
+    expect(said(mining(12, cost, 7))).toBe('The store is full. Next hauler in 1 day.');
+  });
+  it('asks for a visit to Trade only while it is worth one, or it is the last chance', () => {
+    expect(said(mining(3, 50, 9))).toBe('Hauler here for 4 days. Open Trade to load it.');
+    expect(said(mining(2, 50, 9))).not.toContain('Open Trade');
+    expect(said(mining(2, 50, 12))).toBe('Hauler here for 1 day. Open Trade to load it.');
+    // Two crates that complete the contract are worth one at any time.
+    expect(said(Object.assign(mining(2, 50, 9), { shipped: 238 }))).toBe('Hauler here for 4 days. Open Trade to load it.');
+    expect(said(Object.assign(mining(2, 50, 9), { shipped: 237 }))).not.toContain('Open Trade');
+  });
+  it('says what is missing for the building it asks for', () => {
+    const state = mining(0, 5000, 2), [anvil] = state.rocks, crowded = (credits: number): string | null => toAdd({ ...state, credits }, anvil, 'habitat');
+    const { cost } = BUILDINGS.habitat;
+    // The two mines take all the power there is.
+    expect(crowded(cost)).toBe('Add solar, then a habitat.');
+    anvil.buildings.push({ ...newBuilding(state.nextId, 'solar', anvil.site.seams.findIndex((_, cell) => fits(state, anvil, 'solar', cell)), DAY), on: true });
+    expect(crowded(cost)).toBe('Add a habitat.');
+    expect(crowded(cost - 1)).toBe('Save 1 more credit for a habitat.');
+    expect(crowded(cost - 40)).toBe('Save 40 more credits for a habitat.');
+  });
+});
+
+describe('before and during a raid', () => {
+  /** Contract 2 on a day, with so many pop guns that work. */
+  function guarded(day: number, guns: number, credits = 5000): GameState {
+    const state = newGame('2', 4), [anvil] = state.rocks;
+    for (let n = 0; n < guns; n += 1) { anvil.buildings.push({ ...newBuilding(state.nextId, 'popgun', anvil.site.seams.findIndex((_, cell) => fits(state, anvil, 'popgun', cell)), DAY), on: true }); state.nextId += 1; }
+    return Object.assign(state, { credits, tick: (day - 1) * DAY });
+  }
+  const said = (state: GameState): string => advice(state, state.rocks[0]);
+  it('asks for as many guns as there will be ships, from eight days before', () => {
+    expect(said(guarded(13, 0))).not.toContain('Raid');
+    expect(said(guarded(14, 0))).toBe('Raid in 8 days. Add a pop gun.');
+    expect(said(guarded(21, 1))).toBe('Raid in 1 day. Add a pop gun.');
+    expect(said(guarded(21, 2))).not.toContain('Raid');
+  });
+  it('asks nothing about a raid that dust still hides', () => {
+    const state = guarded(17, 0), dusty: GameState = { ...state, rules: { ...state.rules, raidWarningDays: 2 } };
+    expect([said(state), said(dusty)].map((line) => line.startsWith('Raid in 5 days'))).toEqual([true, false]);
+    expect(said({ ...dusty, tick: 19 * DAY })).toBe('Raid in 2 days. Add a pop gun.');
+  });
+  it('asks before a raid that Vex has announced, too', () => {
+    const state = newGame('4', 4);
+    Object.assign(state, { credits: 5000, tick: 20 * DAY });
+    expect(said(state)).not.toContain('Raid');
+    state.raid.coming.push({ who: 'kryll', rock: 0, ships: 2, volleys: 2, due: 23 * DAY });
+    expect(said(state)).toBe('Raid in 3 days. Add a pop gun.');
+  });
+  it('asks for guns on the rock that is raided, whichever other one comes first', () => {
+    const state = newGame('4', 4), rock = state.belt.map.find(({ owner, id }) => owner === null && id !== 0);
+    if (rock === undefined) throw new Error('No free rock');
+    const free = rock.id;
+    addColony(state, newColony(free, 'us', siteOf(state, rock), 4, state.nextId));
+    Object.assign(state, { credits: 5000, tick: 20 * DAY });
+    state.raid.coming.push({ who: 'kryll', rock: free, ships: 2, volleys: 2, due: 22 * DAY }, { who: 'kryll', rock: 0, ships: 2, volleys: 2, due: 23 * DAY });
+    expect(said(state)).toBe('Raid in 3 days. Add a pop gun.');
+  });
+  it('says what is short for a gun, but sends the crates off first', () => {
+    const state = guarded(20, 0, 100);
+    expect(said(state)).toMatch(/^Raid in 2 days\. Save \d+ more credits for a pop gun\.$/);
+    state.rocks[0].stores.ember = 9;
+    expect(said(state)).toContain('Open Trade to load it.');
+  });
+  it('names the Alert button while raiders are here, but only to whoever has a gun for it', () => {
+    for (const guns of [0, 1]) {
+      const state = guarded(30, guns), [anvil] = state.rocks;
+      launch(state, anvil, { who: 'kryll', ships: 2, volleys: 1 }, []);
+      expect(said(state)).toBe(guns === 0 ? 'Kryll raiders! Tap one and every gun goes for it.' : 'Kryll raiders! Tap Alert: turrets fire twice as fast.');
+      anvil.alert = true;
+      expect(said(state)).toBe('Red alert: turrets fire twice as fast, mines stop.');
+    }
+  });
+  it('does not name it in the great tide, when Burn has its place', () => {
+    const state = guarded(30, 1);
+    launch(state, state.rocks[0], { who: 'kryll', ships: 2, volleys: 1 }, []);
+    expect(raidTells.urgent?.(state, state.rocks[0])).toContain('Tap Alert');
+    Object.assign(state.crisis, { now: 'tide', over: null });
+    expect(raidTells.urgent?.(state, state.rocks[0])).toBe('Kryll raiders! Tap one and every gun goes for it.');
+  });
+  it('asks for guns only after everything that cannot wait', () => {
+    const smoking = guarded(20, 0), thirsty = guarded(20, 0), docked = guarded(20, 0), command = smoking.rocks[0].buildings.find(({ kind }) => kind === 'command');
+    if (command === undefined) throw new Error('No command');
+    command.hurt = true;
+    expect(said(smoking)).toBe('Tap whatever is smoking to repair it.');
+    thirsty.rocks[0].people = 40;
+    expect(said(thirsty)).toMatch(/^Not enough (air|water)\./);
+    docked.rocks[0].stores.ember = 9;
+    expect(said(docked)).toContain('Open Trade to load it.');
+    const sides = newGame('6', 4), hurt = sides.rocks[0].buildings.find(({ kind }) => kind === 'command');
+    if (hurt === undefined) throw new Error('No command');
+    hurt.hurt = true;
+    Object.assign(sides, { credits: 5000, tick: 20 * DAY });
+    sides.raid.coming.push({ who: 'hollum', rock: 0, ships: 2, volleys: 2, due: 23 * DAY });
+    expect(said(sides)).toMatch(/^Our command is damaged\./);
+  });
+  it('asks for no gun that nobody could run, or that has no ground', () => {
+    const state = guarded(19, 0), [anvil] = state.rocks, workless = (people: number): string => { anvil.people = people; return said(state); };
+    anvil.people = 4;
+    for (const kind of ['mine', 'mine'] as const) { anvil.buildings.push({ ...newBuilding(state.nextId, kind, anvil.site.seams.findIndex((_, cell) => fits(state, anvil, kind, cell)), DAY), on: true }); state.nextId += 1; }
+    expect(supply(state, anvil, true).workersUsed).toBe(4);
+    expect(workless(4)).not.toContain('Raid');
+    const full = guarded(19, 0), [ours] = full.rocks;
+    full.rocks[0] = { ...ours, site: { ...ours.site, seams: ours.site.seams.map((seam) => seam ?? 'ember') } };
+    expect(said(full)).not.toContain('Raid');
+  });
+  it('asks first for the people to run a gun, while the hauler can still bring them before the raid', () => {
+    // It lands on day 20, and the raid is on day 22.
+    const state = guarded(14, 0), [anvil] = state.rocks, add = (kind: Kind): void => { anvil.buildings.push({ ...newBuilding(state.nextId, kind, anvil.site.seams.findIndex((_, cell) => fits(state, anvil, kind, cell)), DAY), on: true }); state.nextId += 1; };
+    add('mine'); add('mine');
+    expect(said(state)).toBe('Raid in 8 days. A pop gun needs a worker. Add solar, then a habitat.');
+    add('solar');
+    expect(said(state)).toBe('Raid in 8 days. A pop gun needs a worker. Add a habitat.');
+    add('habitat');
+    expect(said(state)).toBe('Raid in 8 days. The hauler brings a crew for a pop gun in 6 days.');
+    // Too late for anybody to put up the gun.
+    state.tick = 22 * DAY - 2 * DAY;
+    expect(said(state)).not.toContain('Raid');
   });
 });

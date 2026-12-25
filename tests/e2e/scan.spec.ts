@@ -48,6 +48,7 @@ test('pulls a line into the dark to send Late Fee, and taps a rock to settle it'
   await page.mouse.move(there.x, there.y, { steps: 8 });
   await page.mouse.up();
   await expect(page.getByTestId('note')).toContainText('Late Fee into the dark');
+  await expect(page.getByTestId('note')).toContainText('It cannot fight meanwhile.');
 
   await page.touchscreen.tap(rock.x, rock.y);
   await expect(page.getByTestId('card')).toContainText('nightglass');

@@ -47,7 +47,7 @@ smells of coffee.
 <img src="docs/screenshots/story.jpg" width="100%" alt="The opening: steering the asteroid through beacons with three engines burning underneath. A call from Magistrate Vex, a red crab in a collar, who says your existence was not applied for. Contract complete, and a scorched plate from an old flight recorder with a few words on it." />
 
 **Then the map opens.** From the third contract you send *Late Fee* into the dark, settle a second rock and
-set up a freighter between the two. Every belt is laid out differently: rings, clusters, wreck fields, rocks that
+set up a freighter between the two. While it is away it cannot defend you. Every belt is laid out differently: rings, clusters, wreck fields, rocks that
 slowly orbit. Out there are mines, raiders lying in wait, Uncle Odo racing you to the best rock, and
 the odd thing that somebody left behind.
 
@@ -83,6 +83,10 @@ blueprint that bends a rule. The sky, the rocks and the truth about the last nig
 
 **The open belt** is a round of about twelve minutes. Every hauler asks for more than the one before, and three that
 leave short end it. A belt code of three words gives a friend the same belt, and everyone gets the same belt of the day.
+
+Halfway through a round, something large goes wrong, and you are told in good time. Either Helion calls everything
+back and comes to fetch it, or a great tide pulls your rock towards the planet and only your engines hold it. Hold out,
+and the next haulers ask for less.
 
 <img src="docs/screenshots/again.jpg" width="100%" alt="Choosing a captain: a portrait, a gift and a flaw. Late in a round: a crowded rock, and a hauler that wants a great many crates. The end of a round: a picture of the colony with the score and the belt code, to share." />
 

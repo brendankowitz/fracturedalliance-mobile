@@ -7,7 +7,7 @@ import type { GameState } from '@game/state';
 import { urlOf } from '@render/pictures';
 import { CAPTAINS } from '../../story/captains';
 import { freshSeed, type Game } from '../Game';
-import { CONDITIONS, LAYOUTS, QUIET, SHAPES } from '../names';
+import { CONDITIONS, LAYOUTS, QUIET, SHAPES, stoodUpTo } from '../names';
 import { CodeEntry } from './CodeEntry';
 import { Figure } from './Figure';
 import { Deck, Flaw } from './Deck';
@@ -72,9 +72,10 @@ export function BeltOver({ game }: { readonly game: Game }): ReactElement | null
   const { belt } = game, [picture, setPicture] = useState<{ readonly file: File; readonly url: string } | null>(null), [status, setStatus] = useState<Shared>('making'), [tries, setTries] = useState(0);
   useEffect(() => {
     if (belt === null) return undefined;
+    const { now, over } = belt.state.crisis;
     let url: string | null = null, gone = false;
     // The drawing comes with the renderer, which is here by now.
-    import('@render/Postcard').then(({ postcard }) => postcard(belt.state, { captain: belt.state.captain ?? 'union', shape: SHAPES[belt.state.quick.shape].name, day: belt.day })).then((file) => {
+    import('@render/Postcard').then(({ postcard }) => postcard(belt.state, { captain: belt.state.captain ?? 'union', shape: SHAPES[belt.state.quick.shape].name, day: belt.day, held: now !== null && over === 'held' ? stoodUpTo(now) : null })).then((file) => {
       if (gone) return;
       url = URL.createObjectURL(file);
       setPicture({ file, url });
@@ -83,7 +84,7 @@ export function BeltOver({ game }: { readonly game: Game }): ReactElement | null
     return () => { gone = true; if (url !== null) URL.revokeObjectURL(url); };
   }, [belt, tries]);
   if (belt === null) return null;
-  const { quick, seed } = belt.state, record = quick.filled > belt.best, code = codeOf(seed), gap = belt.best - quick.filled;
+  const { quick, seed, crisis } = belt.state, record = quick.filled > belt.best, code = codeOf(seed), gap = belt.best - quick.filled;
   const share = async (): Promise<void> => {
     if (picture === null) return;
     const data = { files: [picture.file], text: `I filled ${quick.filled} haulers in ${code ?? 'the belt'}. Your turn.` };
@@ -103,6 +104,7 @@ export function BeltOver({ game }: { readonly game: Game }): ReactElement | null
       <div className="led center">
         <h2 className={record ? 'green' : ''}>{record ? `A new best: ${quick.filled}` : `${quick.filled} ${quick.filled === 1 ? 'hauler' : 'haulers'} filled`}</h2>
         <p className="blue">{whyOver(belt.state)}</p>
+        {crisis.now !== null && crisis.over === 'held' && <p className="green">{stoodUpTo(crisis.now)}</p>}
         <p>{record ? 'Head office has rung the small bell.' : quick.filled === 0 ? 'The first one is the hard one. Mines, then people, then more mines.' : gap === 0 ? `That equals your best in ${SHAPES[quick.shape].name.replace('The', 'the')}.` : `${gap} short of your best in ${SHAPES[quick.shape].name.replace('The', 'the')}.${gap <= 2 ? ' So close.' : ''}`}</p>
       </div>
       {status === 'failed'
