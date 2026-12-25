@@ -2,6 +2,7 @@
 import { count, list, one, orNull, shape } from './check';
 import { costOf, powerOf, supply } from './colony';
 import type { Kind } from './content';
+import { stuck } from './glue';
 import { isBroken } from './relations';
 import { at, colonyAt, contractOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
 import type { System } from './systems';
@@ -50,9 +51,9 @@ const FROM = 'popgun', TO = 'turret';
 export const canUpgrade = (state: GameState, b: Building): boolean => b.kind === FROM && finished(b) && !b.hurt && contractOf(state).buildings.includes(TO) && state.plans.owned.includes(TO);
 export const upgradeCost = (state: GameState): number => costOf(state, TO) - costOf(state, FROM);
 /** Why it cannot be done now, in words for the player. Null when it can. */
-export function upgradeLacks(state: GameState, colony: Colony): string | null {
+export function upgradeLacks(state: GameState, colony: Colony, b: Building): string | null {
   const plan = supply(state, colony, true), power = powerOf(state, TO) - powerOf(state, FROM) - (plan.power - plan.powerUsed), short = Math.ceil(upgradeCost(state) - state.credits);
-  return power > 0 && powerOf(state, TO) > 0 ? `Needs ${power} more power` : short > 0 ? `Short ${short} cr` : null;
+  return stuck(state, b) ?? (power > 0 && powerOf(state, TO) > 0 ? `Needs ${power} more power` : short > 0 ? `Short ${short} cr` : null);
 }
 
 export const plans: System = {
@@ -81,7 +82,7 @@ export const plans: System = {
     }
     if (command.type !== 'upgrade') return false;
     const { rock, cell } = command, colony = colonyAt(state, rock), old = colony === undefined ? undefined : at(colony, cell);
-    if (state.result !== null || colony?.owner !== 'us' || old === undefined || !canUpgrade(state, old) || upgradeLacks(state, colony) !== null) return true;
+    if (state.result !== null || colony?.owner !== 'us' || old === undefined || !canUpgrade(state, old) || upgradeLacks(state, colony, old) !== null) return true;
     state.credits -= upgradeCost(state);
     // It keeps its place in the queue for power and workers.
     colony.buildings = colony.buildings.map((b) => (b === old ? { ...newBuilding(state.nextId, TO, cell), aim: old.aim, ...(old.gift === true && { gift: true }) } : b));

@@ -138,11 +138,24 @@ describe('the caretakers', () => {
     if (over === 'lost') expect(state.rocks[0].buildings.filter(({ hurt }) => hurt)).toHaveLength(3);
     expect(state.result).toBeNull();
   });
-  it('leave nothing glued when what was glued is scrapped', () => {
-    const state = tidying(0), id = mark(state, 'vault', true), b = state.rocks[0].buildings.find((one) => one.id === id);
-    apply(state, { type: 'scrap', rock: 0, cell: b?.cell ?? 0 });
-    step(state);
-    expect(state.crisis.marks.some((one) => one.id === id)).toBe(false);
+  it('let nobody scrap or upgrade what they have glued, or what has a flag, until it is talked free', () => {
+    const state = tidying(20, ['solar', 'solar', 'vault', 'popgun']), [anvil] = state.rocks, kinds = (): Kind[] => anvil.buildings.map(({ kind }) => kind);
+    state.plans.owned = ['turret'];
+    state.credits = 2000;
+    const cellOf = (kind: Kind): number => anvil.buildings.find((b) => b.kind === kind)?.cell ?? -1, had = kinds();
+    for (const glued of [true, false]) {
+      state.crisis.marks = [];
+      mark(state, 'vault', glued);
+      mark(state, 'popgun', glued);
+      apply(state, { type: 'scrap', rock: 0, cell: cellOf('vault') });
+      apply(state, { type: 'upgrade', rock: 0, cell: cellOf('popgun') });
+      expect(kinds()).toEqual(had);
+      expect(state.credits).toBe(2000);
+    }
+    state.crisis.marks = [];
+    apply(state, { type: 'scrap', rock: 0, cell: cellOf('vault') });
+    apply(state, { type: 'upgrade', rock: 0, cell: cellOf('popgun') });
+    expect(kinds()).toEqual(['command', 'solar', 'solar', 'turret']);
   });
   it('are counted in the header, and the advice says when to go all out and when to stop', () => {
     const state = tidying(4), [anvil] = state.rocks, urgent = (): string | null | undefined => crisisTells.urgent?.(state, anvil);

@@ -3,7 +3,7 @@ import type { Effect } from '../story/types';
 import { CELLS, COMMAND_CELL, CRATERS, ENGINE_CELLS, dealSite, touches, type Point } from './board';
 import { SMALL_ENGINE, BUILD_TICKS, BUILDINGS, CANTEEN, COMFORT, COMMAND, DAY, DRILL, HOUSING, ORES, REFINERY_REACH, RENT, TAB, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
 import { isRich } from './finds';
-import { isAllOut, markOn } from './glue';
+import { isAllOut, markOn, stuck } from './glue';
 import { createRng } from './rng';
 import { at, colonyAt, contractOf, dayOf, deadlineOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
 import type { Command, GameEvent, System } from './systems';
@@ -325,7 +325,7 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
     }
     case 'scrap': {
       const b = at(colony, command.cell);
-      if (b === undefined || b.kind === 'command') break;
+      if (b === undefined || b.kind === 'command' || stuck(state, b) !== null) break;
       state.credits += refundOf(state, b);
       colony.buildings = colony.buildings.filter((other) => other !== b);
       events.push({ type: 'scrapped', rock, cell: command.cell });
