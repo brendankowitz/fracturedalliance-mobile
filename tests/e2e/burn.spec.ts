@@ -143,16 +143,19 @@ test('rams a rock after two taps, steers and overburns with one thumb, and comes
   const thumb = { id: 1, x: button.x + button.width / 2, y: button.y + button.height / 2 };
   await touch('touchStart', [thumb]);
   await touch('touchMove', [{ ...thumb, x: thumb.x + 60 }]);
-  await expect(page.getByTestId('overburn')).toHaveClass(/held/);
+  await expect(page.getByTestId('overburn')).toHaveClass(/pressed/);
+  // It stays under the thumb, but for the little that it is pressed in.
+  const now = await page.getByTestId('overburn').boundingBox();
+  expect([Math.abs((now?.x ?? 0) - button.x), Math.abs((now?.y ?? 0) - button.y), Math.abs((now?.width ?? 0) - button.width)].map((off) => off < 3)).toEqual([true, true, true]);
   const left = async (): Promise<number> => Number.parseInt((await page.locator('.ram-top').textContent())?.split('Impact ')[1] ?? '', 10), from = await left();
   await expect.poll(left, { timeout: 30_000 }).toBeLessThan(from - 3);
   // Another finger on the picture meanwhile changes nothing.
   const aside = { id: 2, x: 180, y: 250 };
   await touch('touchStart', [{ ...thumb, x: thumb.x + 60 }, aside]);
   for (const x of [140, 90, 40]) await touch('touchMove', [{ ...thumb, x: thumb.x + 60 }, { ...aside, x }]);
-  await expect(page.getByTestId('overburn')).toHaveClass(/held/);
+  await expect(page.getByTestId('overburn')).toHaveClass(/pressed/);
   await touch('touchEnd', []);
-  await expect(page.getByTestId('overburn')).not.toHaveClass(/held/);
+  await expect(page.getByTestId('overburn')).not.toHaveClass(/pressed/);
   // The menu stops the run, and lets it go on.
   await page.getByRole('button', { name: 'Menu' }).tap();
   const stopped = await left();

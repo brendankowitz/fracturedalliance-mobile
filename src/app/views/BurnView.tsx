@@ -123,7 +123,7 @@ function BurnPanel({ session }: { readonly session: Session }): ReactElement | n
       </div>
       {session.speed === 0 ? <button type="button" className="go whole" data-testid="go-on" onClick={() => { session.setSpeed(1); }}>Carry on</button> : (
         <div className="row">
-          <button type="button" className={`go hot ${run.overburn ? 'held' : ''}`} disabled={!flying || !engines} data-testid="overburn"
+          <button type="button" className={`go hot ${run.overburn ? 'pressed' : ''}`} disabled={!flying || !engines} data-testid="overburn"
             onPointerDown={(event) => { if (thumb.current !== null && run.overburn) return; event.currentTarget.setPointerCapture(event.pointerId); thumb.current = { id: event.pointerId, x: event.clientX }; hold(true); }}
             onPointerMove={(event) => { if (thumb.current?.id === event.pointerId && run.overburn && (steers(run, 'button') || Math.abs(event.clientX - thumb.current.x) > WOBBLE)) steer(session, 'button', thumb.current.x, event.clientX); }}
             onKeyDown={(event) => { key(event, true); }} onKeyUp={(event) => { key(event, false); }} onBlur={() => { hold(false); }}
