@@ -4,7 +4,7 @@ import { CELLS, COMMAND_CELL, CRATERS, FLAT, cellAt, ground, type Point } from '
 import { greatShield, type Warhead } from '@game/barrage';
 import { beltRock } from '@game/belt';
 import { effectHere, openTo } from '@game/colony';
-import { BUILD_TICKS, type Kind } from '@game/content';
+import { BUILD_TICKS, TICKS_PER_SECOND, type Kind } from '@game/content';
 import { inPicture, isWar, targetsOver } from '@game/raid';
 import { colonyAt, finished, type Building, type Colony, type GameState, type Shot, type Side } from '@game/state';
 import { areBurning, enginesHere, isTide, openBells } from '@game/tide';
@@ -304,7 +304,7 @@ export class Board implements Scene<Look> {
     this.#effects.update(dt);
     this.#shake = Math.max(0, this.#shake - dt * 3);
     this.#drift(rock === 0 && state.burn.flight !== null, dt);
-    this.#tide.update(rock === 0 ? state : null, this.#sky, this.#app, { top: this.#room.top, free: this.#app.screen.height - this.#room.top - this.#room.bottom }, dt, this.#fresh);
+    this.#tide.update(rock === 0 ? state : null, this.#sky, this.#app, { top: this.#room.top, free: this.#app.screen.height - this.#room.top - this.#room.bottom }, dt, this.#fresh, (state.tick + part) / TICKS_PER_SECOND);
     this.#world.rotation = this.#tide.lean;
     this.#fresh = false;
     this.#world.y = this.#middle - LIFT * this.#away * this.#world.scale.y + Math.sin(this.#time * 60) * (motion.calm ? 0 : this.#shake * 4);

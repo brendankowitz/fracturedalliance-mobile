@@ -141,11 +141,11 @@ The open belt is played by people with different habits, on 36 belts each. Round
 
 | Player | Haulers filled | Minutes |
 |---|---|---|
-| Digs, and buys deep drills | 10.1 | 12.9 |
-| A bit of each | 9.0 | 12.3 |
-| Fights, and lives off wrecks | 8.9 | 12.2 |
-| Lets rooms, and buys from Odo | 8.3 | 11.8 |
-| Buys all that Odo has | 8.1 | 11.4 |
+| Digs, and buys deep drills | 10.3 | 13.1 |
+| A bit of each | 9.0 | 12.5 |
+| Fights, and lives off wrecks | 8.8 | 12.2 |
+| Lets rooms, and buys from Odo | 8.4 | 11.9 |
+| Buys all that Odo has | 8.0 | 11.4 |
 | Never repairs or looks after anyone | 5.4 | 8.1 |
 
 After hauler 7 (5 on the long drift) a crisis is announced, and it arrives before hauler 9 (7) leaves. Half of the belts get the recall, and the other half the great tide. Losing either costs one miss, and never the last one. Holding forgives a miss, or counts as a full hauler when there is none, and the next two haulers ask for a third less.
@@ -154,15 +154,15 @@ In the same belt with the same player, holding is worth 1.0 to 1.8 haulers more 
 
 | Player | Recall | Great tide |
 |---|---|---|
-| Digs, and buys deep drills | 0.7 | 1.2 |
-| Lets rooms, and buys from Odo | 0.5 | 0.7 |
-| A bit of each | 0.0 | 0.7 |
+| Digs, and buys deep drills | 1.0 | 1.1 |
+| Lets rooms, and buys from Odo | 0.4 | 0.6 |
+| A bit of each | -0.1 | 0.7 |
 | Fights, and lives off wrecks | 0.0 | 0.6 |
 | Buys all that Odo has | 0.2 | 0.4 |
 
 Those who fight, or do a bit of each, have turrets anyway, and hold the recall in more than half of their belts without any warning. So getting ready adds little for them.
 
-**The recall.** Of those who add turrets and a shield once they are warned and go for the closing ship, about 8 in 10 shoot it down. Of those with few turrets who change nothing, about 1 in 10 do. The red alert decides it: with three twin turrets nobody held it without one on 25 belts, and 16 did with one. With six pop guns it was none and 12. Marking the closing ship makes no difference that can be measured.
+**The recall.** Of those who add turrets and a shield once they are warned and go for the closing ship, about 8 in 10 shoot it down, and about 7 in 10 of those who had few turrets before. Of those with few turrets who change nothing, hardly anybody does. The red alert decides it: with three twin turrets nobody held it without one on 25 belts, and 16 did with one. With six pop guns it was none and 12. Marking the closing ship makes no difference that can be measured.
 
 **The great tide.** It pulls for ten days, and twice as hard on three of them. An engine costs 150 here instead of 600, and burns half an ember a day, or one with Burn on. Of those who build one and follow the advice, about 8 in 10 hold, and most of the others never had the money, the power or the worker for it. Nobody holds without an engine, or with one engine and without Burn. Two engines hold without Burn. When an engine comes so late that even Burn is not enough, the advice asks for one more: that came up in 12 of 360 belts, and 3 of them were held by building it, and none without.
 

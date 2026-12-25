@@ -23,11 +23,15 @@ const several = (n: number, one: string): string => (n === 0 ? `no ${one}` : `${
 function pressing(state: GameState, colony: Colony): string | null {
   if (!isFalling(state)) return null;
   const { hard } = state.crisis, { ember } = colony.stores, engines = enginesHere(state).length;
-  if (engines === 0) return colony.buildings.some(({ kind }) => kind === 'engine') ? 'No engine runs. Give one power, a worker or a repair.' : 'Nothing holds us. Build an engine.';
-  if (ember === 0 && state.crisis.fuel < emberADay(state)) return 'The engines have no ember. Odo sells it at cost.';
+  if (engines === 0) {
+    const built = colony.buildings.filter(({ kind }) => kind === 'engine');
+    return built.length === 0 ? 'Nothing holds us. Build an engine.' : built.some(finished) ? 'No engine runs. Give one power, a worker or a repair.' : 'The engine is still being built.';
+  }
+  const odo = state.quick.stock > 0 ? 'Odo sells it at cost.' : 'Odo has more after the next hauler.';
+  if (ember === 0 && state.crisis.fuel < emberADay(state)) return `The engines have no ember. ${odo}`;
   // From here on it asks only for what turns a loss into a win, so that the hauler has its say while we hold.
   if (forecast(state, engines, hard) < 1) return null;
-  if (forecast(state, engines, hard, true) < 1) return `The ember lasts ${days((ember * DAY + state.crisis.fuel) / emberADay(state))} more. Odo sells it at cost.`;
+  if (forecast(state, engines, hard, true) < 1) return `The ember lasts ${days((ember * DAY + state.crisis.fuel) / emberADay(state))} more. ${odo}`;
   if (!hard) return 'We are slipping. Tap Burn!';
   return openBells(state).length > 0 ? 'We are still slipping. Build one more engine.' : 'We are slipping, and burn all we can.';
 }
