@@ -92,6 +92,8 @@ export function untilHauler(state: GameState, not: number | null): number {
   while (next <= flightLeft(state)) next += every;
   return next;
 }
+/** Ticks until the hauler that is here casts off. A battle that it has kept out of takes from its visit. */
+export const staysFor = (state: GameState): number => state.rules.haulerStays * DAY - sinceDue(state);
 /** Whether crates can be loaded from this rock now. */
 export const canLoad = (state: GameState, colony: Colony): boolean => colony === state.rocks[0] && hauler(state).docked;
 /** Whether Odo buys at any time. A captain can have him for a friend, until his command is broken. */
@@ -200,13 +202,19 @@ function step(state: GameState, events: GameEvent[]): void {
   // Whoever has had enough goes with it, but not before we know that it does not come back.
   if (sinceDue(state) === state.rules.haulerStays * DAY && tiedUp(state)) {
     events.push({ type: 'visitOver' });
-    const people = anvil.people - Math.min(s.air, s.water);
-    if (people > 0 && anvil.short >= RESERVE_DAYS * DAY) {
+    const people = leaving(state);
+    if (people > 0) {
       anvil.people -= people;
       anvil.short = 0;
       events.push({ type: 'left', rock, people });
     }
   }
+}
+
+/** How many have had enough of thin air or little water, and go with the hauler if it casts off after so many ticks, as things are. */
+export function leaving(state: GameState, wait = 0): number {
+  const [anvil] = state.rocks, { air, water } = supply(state, anvil);
+  return anvil.short + wait >= RESERVE_DAYS * DAY ? Math.max(0, anvil.people - Math.min(air, water)) : 0;
 }
 
 export const trade: System = {

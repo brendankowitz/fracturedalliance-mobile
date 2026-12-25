@@ -5,7 +5,7 @@ import { newGame } from './newGame';
 import type { GameState, Rival } from './state';
 import { step } from './step';
 import type { GameEvent } from './systems';
-import { hauler, lastTied } from './trade';
+import { hauler, lastTied, staysFor } from './trade';
 
 /** The first visit begins at START, and lasts STAYS. */
 const START = (HAULER.first - 1) * DAY, STAYS = HAULER.stays * DAY, EVERY = HAULER.every * DAY;
@@ -92,6 +92,13 @@ describe('Two raids in one visit', () => {
     expect(caught([[200, 300], [400, 500]])).toEqual([]);
     expect(caught([[540, 640], [700, 800]])).toEqual([]);
     expect(caught([[540, 640], [700, 1100]])).toEqual([]);
+  });
+  it('says how long it still stays, also when it is back from a battle', () => {
+    const state = quiet();
+    run(state, 500, [[200, 300]]);
+    expect(hauler(state).docked).toBe(true);
+    const left = staysFor(state);
+    expect(times(run(state, STAYS + 10, []), 'visitOver')).toEqual([500 + left]);
   });
   it('let it cast off once for every time it has tied up', () => {
     for (const raids of [[[200, 300], [400, 500]], [[540, 640], [700, 800]], [[100, 120], [400, 420]], [[-20, 30], [100, 200]], [[-200, -100], [-50, 10], [100, 600]]] satisfies Raids[]) {

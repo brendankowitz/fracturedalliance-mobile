@@ -1,6 +1,6 @@
 import { DAY, DRILL, ORE } from '@game/content';
 import { askOf, aboard, canDeepen, drillCost, FULL_PAY, MISSES } from '@game/quick';
-import { hauler } from '@game/trade';
+import { hauler, staysFor } from '@game/trade';
 import type { Tells } from './tells';
 import { days } from './words';
 
@@ -16,7 +16,7 @@ export const quickTells: Tells = {
   cues: { drilled: { name: 'built', pitch: -5 }, haulerFull: { name: 'gate' }, haulerShort: { name: 'powerCut' }, giftsOffered: { name: 'call' }, giftTaken: { name: 'built' } },
   urgent(state) {
     if (state.mode !== 'quick' || state.quick.full) return null;
-    const clock = hauler(state), ask = askOf(state, state.quick.hauler), hold = aboard(state), left = state.rules.haulerStays * DAY - clock.ticks;
+    const clock = hauler(state), ask = askOf(state, state.quick.hauler), hold = aboard(state), left = staysFor(state);
     if (!clock.docked || left > 2 * DAY) return null;
     const short = ask.crates - hold.all;
     return `It leaves in ${days(left)}, ${short > 0 ? `${short} short` : `without its ${ask.some === null ? 'ore' : ORE[ask.some.ore].name.toLowerCase()}`}. Odo sells crates in Trade.`;

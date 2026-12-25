@@ -455,7 +455,7 @@ function agentArrives(state: GameState, to: number, task: Task, events: GameEven
 export function silence(state: GameState, who: Rival, events: GameEvent[]): void {
   const { relations, orders } = state, open = (thing: { readonly who: Rival }): boolean => thing.who === who;
   if (relations.calls.some(open) || relations.deals.some(open) || orders.open.some(open)) events.push({ type: 'letGo', who });
-  for (const { sent, unpaid, ore } of orders.open.filter(open)) state.credits += (sent - unpaid) * priceOf(state, ore);
+  for (const { sent, unpaid, ore } of orders.open.filter(open)) bank(state, (sent - unpaid) * priceOf(state, ore), events);
   orders.open = orders.open.filter((order) => !open(order));
   relations.calls = relations.calls.filter((call) => !open(call));
   relations.deals = relations.deals.filter((deal) => !open(deal));

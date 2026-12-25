@@ -353,10 +353,12 @@ export class Board implements Scene<Look> {
     if (this.#laid === laid) return;
     const sky = colony.owner === 'us' ? skyOf(state.condition) : 'sky-war';
     this.#art.later(sky).then((texture) => { if (this.#laid === laid && !this.#sky.destroyed) this.#sky.texture = texture; }, () => undefined);
+    // A new crater is no reason for a hauler that is here to fade in again.
+    const here = `${state.seed}|${colony.rock}|`;
+    if (!this.#laid.startsWith(here)) this.#comings.clear();
     this.#laid = laid;
     this.#ships.clear();
     this.#missiles.clear();
-    this.#comings.clear();
     this.#up = this.#in = 0;
     for (const { mark } of this.#ashes) mark.destroy();
     this.#ashes = [];
