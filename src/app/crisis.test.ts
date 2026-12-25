@@ -93,7 +93,7 @@ describe('the recall', () => {
   it.each([[0, 1], [1, 2], [2, 2]])('lost after %i misses, leaves %i, and never ends the round', (missed, left) => {
     const state = closing(missed);
     state.rocks[0].buildings = state.rocks[0].buildings.filter(({ kind }) => kind === 'command' || kind === 'mine');
-    for (let t = 0; state.crisis.over === null && t < 60 * DAY; t += 1) { step(state); state.quick.missed = missed; }
+    for (let t = 0; state.crisis.over === null && t < 60 * DAY; t += 1) { state.quick.full = true; step(state); state.quick.missed = missed; }
     expect(state.crisis.over).toBe('lost');
     step(state);
     expect(state.result).toBeNull();
@@ -101,6 +101,18 @@ describe('the recall', () => {
     expect(state.rocks[0].buildings.some(({ kind, hurt }) => kind === 'command' && !hurt)).toBe(true);
     // The count is put back above on the tick that ends it, so look at what it says it did.
     expect(state.crisis.lamp).toBe(left > missed);
+  });
+  it('has the closing ship fly over for two days, also when only the command centre is left', () => {
+    const state = closing(), { tick } = state;
+    let nearest = -Infinity;
+    for (let t = 0; state.crisis.over === null && t < 60 * DAY; t += 1) {
+      state.rocks[0].buildings = state.rocks[0].buildings.filter(({ kind }) => kind === 'command');
+      step(state);
+      nearest = Math.max(nearest, closer(state)?.y ?? -Infinity);
+    }
+    expect(state.crisis.over).toBe('lost');
+    expect((state.tick - tick) / DAY).toBeGreaterThan(2);
+    expect(nearest).toBeGreaterThan(-60);
   });
   it('rings with what it means, each call once, and is read back whole from a save', () => {
     const state = belt(), rang: string[] = [];
@@ -121,13 +133,15 @@ describe('the recall', () => {
     expect(rang.slice(0, 4)).toEqual(['recall-warning', 'recall-truce', 'recall-arrival', 'recall-middle']);
     expect(rang).toHaveLength(5);
   });
-  it('asks for a tap on the closing ship from when it can be seen until it is tapped', () => {
+  it('asks for a red alert while they are in sight and there is a turret, and for nothing once it is on', () => {
     const state = closing(), ship = closer(state), [anvil] = state.rocks;
     if (ship === undefined) throw new Error('No closing ship');
     expect(crisisTells.urgent?.(state, anvil)).toBeNull();
     ship.y = -200;
-    expect(crisisTells.urgent?.(state, anvil)).toContain('Tap it!');
-    apply(state, { type: 'focus', rock: 0, ship: ship.id });
+    expect(crisisTells.urgent?.(state, anvil)).toBeNull();
+    stand(state, 'turret', RING.slice(0, 1));
+    expect(crisisTells.urgent?.(state, anvil)).toContain('Tap Alert!');
+    apply(state, { type: 'alert', rock: 0 });
     expect(crisisTells.urgent?.(state, anvil)).toBeNull();
   });
   it('is not in a save from before it, and that save loads', () => {

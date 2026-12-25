@@ -1,5 +1,5 @@
 import { RECALL } from '@game/crisis';
-import { finished, type Building, type GameState } from '@game/state';
+import { isEnemy, finished, type Building, type GameState } from '@game/state';
 import { shootsShips } from '@game/turrets';
 import type { Tells } from './tells';
 import { days } from './words';
@@ -23,7 +23,10 @@ export const crisisTells: Tells = {
     crisisLost: () => 'They have closed the belt, and gone home.',
   },
   cues: { crisisWarned: { name: 'call' }, crisisHeld: { name: 'won' }, crisisLost: { name: 'powerCut' } },
-  urgent: ({ crisis: { closer } }, colony) => (colony.focus !== closer && colony.ships.some(({ id, y }) => id === closer && y > IN_SIGHT) ? 'That big one is the closing ship. Tap it!' : null),
+  urgent({ crisis: { now, over } }, colony) {
+    if (now === null || over !== null || colony.alert || !colony.buildings.some((b) => b.on && shootsShips(b)) || !colony.ships.some((ship) => isEnemy(colony, ship) && ship.y > IN_SIGHT)) return null;
+    return 'Tap Alert! Every turret fires twice as fast.';
+  },
   calm(state, colony) {
     const { now, over, waves, due } = state.crisis, standing = (what: (b: Building) => boolean): number => colony.buildings.filter((b) => what(b) && finished(b)).length;
     return now === null || over !== null || waves > 0 ? null : `The recall comes in ${days(due - state.tick)}. You have ${several(standing(shootsShips), 'turret')} and ${several(standing(({ kind }) => kind === 'shield'), 'shield')}.`;
