@@ -339,7 +339,7 @@ def shoot(name, only=None):
     if not todo: return
     SEEN.clear(); clay.SIZE = size; forge.reset(); t = time.time(); pose = make(shot); s = bpy.context.scene; print(name, 'set up in', round(time.time() - t, 1), flush=True)
     for n in todo:
-        t = time.time(); pose(n); c = s.cycles; s.render.use_persistent_data = True; c.max_bounces = 3; c.diffuse_bounces = 2; c.adaptive_threshold = .05; c.denoising_quality = 'FAST'; s.render.threads_mode = 'FIXED'; s.render.threads = int(os.environ.get('THREADS', 2)); tmp = f'{out}/.{n:04d}.png'; forge.render(tmp)
+        t = time.time(); pose(n); clay.touch(n // 3); c = s.cycles; s.render.use_persistent_data = True; c.max_bounces = 3; c.diffuse_bounces = 2; c.adaptive_threshold = .05; c.denoising_quality = 'FAST'; s.render.threads_mode = 'FIXED'; s.render.threads = int(os.environ.get('THREADS', 2)); tmp = f'{out}/.{n:04d}.png'; forge.render(tmp)
         p = Image.open(tmp).convert('RGBA'); g = Image.new('RGB', p.size); g.paste(p, mask=p.getchannel('A')); g = g.resize((320, 180)); g = Image.fromarray(np.clip((np.asarray(g).astype(float) - 158) * 2.0, 0, 255).astype('uint8')).filter(ImageFilter.GaussianBlur(5)); g.save(f'{out}/{n:04d}-glow.jpg', quality=85); p.save(f'{out}/.{n:04d}.webp', quality=92, method=4); os.replace(f'{out}/.{n:04d}.webp', f'{out}/{n:04d}.webp'); os.remove(tmp); print(name, n, round(time.time() - t, 1), flush=True)
 if __name__ == '__main__':
     at = next((a[5:] for a in sys.argv if a.startswith('--at=')), None)
