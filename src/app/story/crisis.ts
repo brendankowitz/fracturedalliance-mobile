@@ -46,7 +46,7 @@ function tidying(state: GameState, news: News): string {
     case 'warning': return `The caretakers come in ${days(due - state.tick)}, and stay for ${days(CARE.days * DAY)}. They put a flag on a building, and glue it shut a day later. Whoever has no job can talk them out of it. We are lost once ${CARE.most} are glued.`;
     case 'truce': return `Nobody raids us until it is over, and they lend us ${CARE.lent} people to talk to the caretakers.`;
     case 'arrival': return 'The bar shows how many are glued. Tap a flag or a glued building, and our people go there first.';
-    case 'middle': return `They are in a hurry: for ${days(CARE.high.days * DAY)} they put up ${CARE.high.flags} flags a day. ${hard ? 'Keep All out on' : 'Tap All out'}: the mines stop, and everybody talks to them.`;
+    case 'middle': return `They are in a hurry: for ${days(CARE.high.days * DAY)} they put up ${CARE.high.flags} flags a day. ${hard ? 'Keep All out on for now' : 'When All out glows, tap it'}: the mines stop, and everybody talks to them.`;
     case 'held': return won(lamp);
     case 'lost': return LOST(lamp);
   }

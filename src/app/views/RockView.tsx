@@ -91,9 +91,8 @@ const drying = (state: GameState, colony: Colony, cell: number): string => { con
 function tidying(state: GameState, b: Building): string | null {
   const { marks } = state.crisis, mark = marks.find(({ id }) => id === b.id);
   if (mark === undefined) return null;
-  const us = `${talkers(state)} of us`, first = talkedTo(state) === mark, wait = days(mark.left / talkers(state));
-  if (mark.glued) return `The caretakers have glued it. ${first ? `${us} talk to them, and it is free in ${wait}.` : 'Our people come here next.'}`;
-  return `Flagged: the caretakers glue it in ${days(mark.due - state.tick)}. ${first ? `${us} can talk them out of it in ${wait}.` : 'Our people come here next.'}`;
+  const wait = days(mark.left / talkers(state)), talk = (then: string): string => (talkedTo(state) === mark ? `${talkers(state)} talk to them: ${then} in ${wait}.` : 'Our people come here next.');
+  return mark.glued ? `Glued by the caretakers. ${talk('free')}` : `Flagged: glued in ${days(mark.due - state.tick)}. ${talk('safe')}`;
 }
 
 function describe(state: GameState, colony: Colony, b: Building): string {

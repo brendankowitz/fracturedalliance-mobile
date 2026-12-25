@@ -23,7 +23,7 @@ export interface Mark {
 export const CARE = { days: 10, flags: 1, notice: 1, high: { from: 4, days: 3, flags: 4 }, most: 6, talk: { flag: 8.5, glue: 12 }, lent: 6 } as const;
 
 const dayOfCare = ({ tick, crisis }: GameState): number => Math.floor((tick - crisis.due) / DAY);
-export const isHurry = (state: GameState): boolean => areTidying(state) && dayOfCare(state) >= CARE.high.from && dayOfCare(state) < CARE.high.from + CARE.high.days;
+const isHurry = (state: GameState): boolean => areTidying(state) && dayOfCare(state) >= CARE.high.from && dayOfCare(state) < CARE.high.from + CARE.high.days;
 export const gluedNow = ({ crisis: { marks } }: Pick<GameState, 'crisis'>): number => marks.filter(({ glued }) => glued).length;
 
 /** Whoever has no job, and those a friend has lent us. When we go all out it is everybody: nobody raids us, so what else runs can do without them for a while. */

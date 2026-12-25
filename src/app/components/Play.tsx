@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from 'react';
 import { stored } from '@game/colony';
-import { isHurry } from '@game/care';
+import { areBehind } from '@game/care';
 import { areTidying, isCare } from '@game/glue';
 import { isComing, landsIn } from '@game/plans';
 import { contractOf, underAttack } from '@game/state';
@@ -49,7 +49,7 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
       <button type="button" className={`key ${session.speed === 0 ? 'on' : ''}`} aria-pressed={session.speed === 0} onClick={() => { session.setSpeed(session.speed === 0 ? 1 : 0); }}><Icon name={session.speed === 0 ? 'play' : 'pause'} />{session.speed === 0 ? 'Go' : 'Pause'}</button>
       <button type="button" className={`key ${session.speed === 2 ? 'on' : ''}`} aria-pressed={session.speed === 2} onClick={() => { session.setSpeed(session.speed === 2 ? 1 : 2); }}><Icon name="fast" />Fast</button>
       {tide && <button type="button" className={`key burn ${state.crisis.hard ? 'on' : ''} ${isHigh(state) && !state.crisis.hard ? 'call-me' : ''}`} disabled={!isFalling(state)} aria-pressed={state.crisis.hard} onClick={() => { session.send({ type: 'giveAll' }); }}><Icon name="burn" />Burn</button>}
-      {care && <button type="button" className={`key talk ${state.crisis.hard ? 'on' : ''} ${isHurry(state) && !state.crisis.hard ? 'call-me' : ''}`} disabled={!areTidying(state)} aria-pressed={state.crisis.hard} onClick={() => { session.send({ type: 'giveAll' }); }}><Icon name="everyone" />All out</button>}
+      {care && <button type="button" className={`key talk ${state.crisis.hard ? 'on' : ''} ${!state.crisis.hard && areBehind(state) ? 'call-me' : ''}`} disabled={!areTidying(state)} aria-pressed={state.crisis.hard} onClick={() => { session.send({ type: 'giveAll' }); }}><Icon name="everyone" />All out</button>}
       {armed && !tide && !care && <button type="button" className={`key alarm ${colony.alert ? 'on' : ''} ${danger && !colony.alert ? 'call-me' : ''}`} aria-pressed={colony.alert} onClick={() => { session.send({ type: 'alert', rock: colony.rock }); }}><Icon name="alert" />Alert</button>}
     </>
   );
