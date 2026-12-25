@@ -335,11 +335,13 @@ export const fleet: System = {
     if (!raided && away?.back === null) state.fleet.away = { ...away, back: Math.max(state.tick, away.from) + RETURNS };
     // Whoever is ready while a raid is overhead takes off at once.
     if (raided) scramble(state, anvil, state.fleet.ships.filter(({ ready, at }) => ready === state.tick && at === 0));
+    // Without a dock, Late Fee goes to a raid that is still on as soon as it is home again.
+    if (!isWar(state)) { const raidedNow = state.rocks.find((colony) => colony.owner === 'us' && underAttack(colony)); if (raidedNow !== undefined && aloft(state) === undefined) scramble(state, raidedNow); }
     const late = lateFeeOf(state);
     for (const event of [...events]) {
       if (event.type !== 'arrived' || event.journey.side !== 'us') continue;
       // Late Fee is back from scouting, and may land in the middle of a raid.
-      if (event.journey.kind === 'scout' && colonyAt(state, event.journey.to)?.owner === 'us') land(state, event.journey.to, late === undefined ? [] : [late]);
+      if (event.journey.kind === 'scout' && late !== undefined && colonyAt(state, event.journey.to)?.owner === 'us') land(state, event.journey.to, [late]);
       if (event.journey.kind !== 'fleet') continue;
       const { to, load } = event.journey, colony = colonyAt(state, to), here = state.fleet.ships.filter(({ id }) => load.ships.includes(id));
       if (here.length === 0) continue;

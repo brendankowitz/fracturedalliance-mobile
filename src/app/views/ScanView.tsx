@@ -170,7 +170,7 @@ function Between({ session, from, to, back }: { readonly session: Session; reado
         <button type="button" className="go dim" data-testid="anyway" onClick={() => { setAnyway(true); }}>Go anyway</button>
       </>
     }>
-      {sweep.trouble === null ? <p>Old mines lie on the way. A ship that meets them loses something.</p> : <p className="red">{sweep.trouble}. Old mines lie on the way.</p>}
+      {sweep.trouble === null ? <p>Old mines lie on the way. A ship that meets them loses something. Late Fee cannot fight while it is away.</p> : <p className="red">{sweep.trouble}. Old mines lie on the way.</p>}
     </Card>
   );
   const trip = asked === 'fleet' ? fleet : asked === 'people' ? movers : freightTrip(state, from, to, asked === null || asked === 'clear' ? 'ore' : asked);
