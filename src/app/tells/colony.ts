@@ -1,5 +1,5 @@
 import { beltRock } from '@game/belt';
-import { costToBuild, isComfortable, lacking, rentsOf, roomIn, supply, tightest } from '@game/colony';
+import { isComfortable, lacking, rentsOf, roomIn, supply, tightest } from '@game/colony';
 import { BUILDINGS, DAY, ORE } from '@game/content';
 import { landsIn } from '@game/plans';
 import { at, colonyAt } from '@game/state';
@@ -40,11 +40,10 @@ export const colonyTells: Tells = {
     if (!colony.buildings.some((b) => b.kind === 'mine')) return 'Pick Mine, then tap a glowing seam.';
     if (dry !== null) return dry;
     if (state.crewUnpaid) return money;
-    const ask = refineryPays(state, colony) ? toAdd(state, colony, 'refinery') : null, refinery = ask === null ? null : `${ask} It doubles the 2 mines it touches.`;
-    if (refinery !== null && state.credits >= costToBuild(state, 'refinery')) return refinery;
-    // Better a mine today than a refinery that has to be saved for.
+    // Even one that has to be saved for goes first: a third mine would take the two workers, and bring half as much.
+    const refinery = refineryPays(state, colony) ? toAdd(state, colony, 'refinery') : null;
+    if (refinery !== null) return `${refinery} It doubles the 2 mines it touches.`;
     if (canAdd(state, colony, 'mine')) return 'You could run another mine.';
-    if (refinery !== null) return refinery;
     if (lacking(state, colony, 'mine')?.includes('power') === true && canAdd(state, colony, 'solar')) return 'More power would run another mine. Add solar.';
     if (money !== null) return money;
     if (lacking(state, colony, 'mine')?.includes('worker') === true) {

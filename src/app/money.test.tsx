@@ -359,16 +359,14 @@ describe('the advice', () => {
     const dry = { ...anvil, site: { ...anvil.site, seams: anvil.site.seams.map((seam, cell) => (cell === second ? null : seam)) } };
     expect(refineryPays(state, dry)).toBe(false);
   });
-  it('speaks of the unpaid crew, and of a mine that can be paid, before it saves for a refinery', () => {
+  it('speaks of the unpaid crew first, and then saves for a refinery although a third mine could be paid', () => {
     const { state, pair, put } = twoSeams(), [anvil] = state.rocks, ground = anvil.site.seams.flatMap((_, cell) => (fits(state, anvil, 'solar', cell) ? [cell] : [])).slice(-2);
     for (const cell of pair) put('mine', cell);
     for (const cell of ground) put('solar', cell);
     state.credits = BUILDINGS.refinery.cost;
     expect(says(state)).toBe('Add a refinery. It doubles the 2 mines it touches.');
     state.credits = BUILDINGS.mine.cost;
-    expect(says(state)).toBe('You could run another mine.');
-    state.credits -= 1;
-    expect(says(state)).toBe('Save 161 more credits for a refinery. It doubles the 2 mines it touches.');
+    expect(says(state)).toBe('Save 160 more credits for a refinery. It doubles the 2 mines it touches.');
     Object.assign(state, { crewUnpaid: true, tab: 50 });
     for (const credits of [100, BUILDINGS.refinery.cost]) { state.credits = credits; expect(says(state)).toContain('The crew is unpaid'); }
   });
