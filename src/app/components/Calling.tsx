@@ -67,7 +67,7 @@ function Replies({ session, call, answer }: { readonly session: Session; readonl
 
 export function Calling({ session, call, answer }: { readonly session: Session; readonly call: Call; readonly answer: (reply: Reply) => void }): ReactElement {
   const who = SPEAKERS[call.who], rival = RIVAL[call.who], { relations } = session.state, { scene } = call;
-  const speech = <div className="led speech">{call.lines.map((line) => <p key={line}>{called(line)}</p>)}{call.sky !== undefined && <p className="amber until">{call.sky}</p>}{call.until !== undefined && <p className="amber until">{call.until}</p>}</div>;
+  const speech = <div className="led speech">{call.lines.map((line) => <p key={line}>{called(line)}</p>)}{call.plain !== undefined && <p className="amber until">{call.plain}</p>}{call.until !== undefined && <p className="amber until">{call.until}</p>}</div>;
   const replies = (
     <>
       <Replies key={call.id} session={session} call={call} answer={answer} />

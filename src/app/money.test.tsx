@@ -349,13 +349,13 @@ describe('a sheet over the game', () => {
 });
 it('the first call of a contract names the sky over it, and no other call does', () => {
   const session = new Session(newGame('2', 4, { ...PLAIN, condition: 'frost' }), [], false);
-  expect(session.call).toMatchObject({ id: 'notice', sky: 'Deep frost: Ice is everywhere. Habitats use double power.' });
+  expect(session.call).toMatchObject({ id: 'notice', plain: 'Deep frost: Ice is everywhere. Habitats use double power.' });
   session.answer();
   session.state.tick = 2 * DAY;
   session.advance(0.1);
   expect(session.call?.id).toBe('guard');
-  expect(session.call?.sky).toBeUndefined();
-  expect(new Session(newGame('2', 4), [], false).call?.sky).toBeUndefined();
+  expect(session.call?.plain).toBeUndefined();
+  expect(new Session(newGame('2', 4), [], false).call?.plain).toBeUndefined();
 });
 
 describe('the canteen', () => {

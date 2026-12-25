@@ -54,7 +54,7 @@ function pick(session: Session, cell: number): boolean {
 
 /** A tap on the sky, for a view with a panel of its own: one ship for everybody to go for, or over another rock one building. */
 export function tapSky(session: Session, board: Board, { x, y }: Point): CueName | null {
-  const { colony, rock } = session, what = board.tap(x, y, colony);
+  const { colony, rock } = session, what = board.tap(x, y, colony, session.state.crisis.closer);
   if (what.type === 'ship') { session.send({ type: 'focus', rock, ship: what.ship }); return 'tap'; }
   const building = what.type === 'cell' && colony.owner !== 'us' ? at(colony, what.cell) : undefined;
   if (building === undefined) return null;
@@ -65,7 +65,7 @@ export function tapSky(session: Session, board: Board, { x, y }: Point): CueName
 /** What a tap does wherever the rock is in sight. Tapping the ground always leads back to the rock's own panel. */
 export function tapRock(session: Session, board: Board, { x, y }: Point): CueName | null {
   if (session.colony.owner !== 'us') return null;
-  const what = board.tap(x, y, session.colony), { rock, looks } = session;
+  const what = board.tap(x, y, session.colony, session.state.crisis.closer), { rock, looks } = session;
   if (what.type === 'ship') { session.send({ type: 'focus', rock, ship: what.ship }); return 'tap'; }
   if (what.type === 'cell') { session.view = 'rock'; return pick(session, what.cell) ? 'tap' : 'refuse'; }
   if (looks.board.cell !== null || looks.board.kind !== null) putDown(session);

@@ -6,6 +6,7 @@ import { HULLS, newShip } from './hulls';
 import { newGame } from './newGame';
 import { aboard, askOf, drillCost, enough, FULL_PAY, MISSES, raidAfter, setupOf, type Gift } from './quick';
 import { nextRaid } from './raid';
+import { isTruce } from './crisis';
 import { CONDITION_IDS, type Setup } from './rules';
 import { SHAPES } from './shapes';
 import { newBuilding, type GameState } from './state';
@@ -128,7 +129,7 @@ describe('between haulers', () => {
     expect(anvil.ships).toHaveLength(1);
     expect(anvil.ships[0]).toMatchObject({ hull: 'bastion', hp: HULLS.bastion.hp, flagship: true, mode: 'leave', x: 40, y: 60, heading: 1 });
   });
-  it('Vex, a find or a raid comes, and the crisis has its day', () => {
+  it('Vex, a find or a raid comes, until the crisis has its day, and from then on only finds', () => {
     const state = belt(5, { shape: 'orbit' }), calls: string[] = [], finds: string[] = [];
     let raids = 0, crisis = 0;
     for (let n = 0; n < 12; n += 1) {
@@ -139,12 +140,15 @@ describe('between haulers', () => {
       if (state.quick.call !== null) { calls.push(state.quick.call); apply(state, { type: 'answered' }); }
       if (state.finds.open !== null) { finds.push(state.finds.open.id); apply(state, { type: 'found', choice: -1 }); }
       if (state.quick.gifts.length > 0) apply(state, { type: 'gift', choice: 0 });
+      expect(isTruce(state)).toBe(crisis > 0);
+      // Whoever comes for the crisis is not what this is about.
+      Object.assign(state.crisis, { due: Infinity, news: [] });
     }
-    expect(raids).toBe(4);
-    expect(crisis).toBe(11);
-    expect(calls).toEqual(['vex-1', 'vex-2', 'vex-3', 'vex-4']);
-    // After every one that brings no gift, but the first, and now and then as well as one.
-    expect(new Set(finds).size).toBe(7);
+    expect(raids).toBe(2);
+    expect(crisis).toBe(8);
+    expect(calls).toEqual(['vex-1', 'vex-2']);
+    // After every one that brings no gift, but the first, and now and then as well as one. One comes in the place of Vex.
+    expect(new Set(finds).size).toBe(8);
   });
   it('robbers bring one more ship to a smuggler, every time', () => {
     const plain = belt(5, { shape: 'orbit', captain: 'union' }), wanted = belt(5, { shape: 'orbit', captain: 'smuggler' });

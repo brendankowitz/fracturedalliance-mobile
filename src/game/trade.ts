@@ -5,6 +5,7 @@ import { flightLeft } from './move';
 import { createRng } from './rng';
 import { colonyAt, type Colony, type GameState } from './state';
 import type { Command, GameEvent, System } from './systems';
+import { isTide } from './tide';
 
 export type TradeCommand =
   | { readonly type: 'load'; readonly rock: number; readonly ore: Ore; readonly crates: number }
@@ -105,9 +106,9 @@ export const buyer = (state: GameState, colony: Colony): 'hauler' | 'odo' | null
 export const priceOf = (state: GameState, ore: Ore): number => ORE[ore].price * state.prices[ore].level;
 /** What a crate brings here now. Odo pays less than the hauler. */
 export const paidHere = (state: GameState, colony: Colony, ore: Ore): number => priceOf(state, ore) * (buyer(state, colony) === 'odo' ? ODO.pays : 1);
-/** What Odo asks for so many crates, in whole credits. Each one makes the next dearer, as each one sold makes it cheaper. */
+/** What Odo asks for so many crates, in whole credits. In the great tide he sells ember at cost. Each one makes the next dearer, as each one sold makes it cheaper. */
 export function askedFor(state: GameState, ore: Ore, crates: number): number {
-  let total = 0, price = priceOf(state, ore) * ODO.asks;
+  let total = 0, price = priceOf(state, ore) * (ore === 'ember' && isTide(state) ? 1 : ODO.asks);
   for (let n = 0; n < crates; n += 1) { total += price; price /= SALE_DROP; }
   return Math.ceil(total);
 }

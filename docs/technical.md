@@ -93,6 +93,8 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/game/shapes.ts` | The six shapes a belt can have, and how each is dealt |
 | `src/game/freight.ts`, `seeker.ts` | Freighters and those who rob them, and Uncle Odo looking for a rock of his own |
 | `src/game/quick.ts` | The open belt: what each hauler asks for, and the gifts, visitors and raids between them |
+| `src/game/crisis.ts` | What threatens everyone late in the open belt. The seed picks the recall or the great tide. Here are the warning, the truce, the three waves of the recall, and what is left when it is over |
+| `src/game/tide.ts` | The great tide: how far it pulls, what engines and ember do against it, and the forecast that the advice goes by |
 | `src/game/code.ts` | Belt codes, and the belt of the day |
 | `src/game/finds.ts` | What Late Fee comes across, and what follows from a choice |
 | `src/game/carry.ts` | What goes with you from one contract to the next |
@@ -139,12 +141,30 @@ The open belt is played by people with different habits, on 36 belts each. Round
 
 | Player | Haulers filled | Minutes |
 |---|---|---|
-| Digs, and buys deep drills | 9.1 | 12.7 |
-| A bit of each | 8.3 | 11.8 |
-| Fights, and lives off wrecks | 7.9 | 11.4 |
-| Lets rooms, and buys from Odo | 7.6 | 11.1 |
-| Buys all that Odo has | 7.1 | 10.6 |
-| Never repairs or looks after anyone | 5.3 | 8.2 |
+| Digs, and buys deep drills | 10.1 | 12.9 |
+| A bit of each | 9.0 | 12.3 |
+| Fights, and lives off wrecks | 8.9 | 12.2 |
+| Lets rooms, and buys from Odo | 8.3 | 11.8 |
+| Buys all that Odo has | 8.1 | 11.4 |
+| Never repairs or looks after anyone | 5.4 | 8.1 |
+
+After hauler 7 (5 on the long drift) a crisis is announced, and it arrives before hauler 9 (7) leaves. Half of the belts get the recall, and the other half the great tide. Losing either costs one miss, and never the last one. Holding forgives a miss, or counts as a full hauler when there is none, and the next two haulers ask for a third less.
+
+In the same belt with the same player, holding is worth 1.0 to 1.8 haulers more than losing. The table shows how many more somebody fills who gets ready for it than the same player who does nothing, on 72 belts each, give or take 0.15:
+
+| Player | Recall | Great tide |
+|---|---|---|
+| Digs, and buys deep drills | 0.7 | 1.2 |
+| Lets rooms, and buys from Odo | 0.5 | 0.7 |
+| A bit of each | 0.0 | 0.7 |
+| Fights, and lives off wrecks | 0.0 | 0.6 |
+| Buys all that Odo has | 0.2 | 0.4 |
+
+Those who fight, or do a bit of each, have turrets anyway, and hold the recall in more than half of their belts without any warning. So getting ready adds little for them.
+
+**The recall.** Of those who add turrets and a shield once they are warned and go for the closing ship, about 8 in 10 shoot it down. Of those with few turrets who change nothing, about 1 in 10 do. The red alert decides it: with three twin turrets nobody held it without one on 25 belts, and 16 did with one. With six pop guns it was none and 12. Marking the closing ship makes no difference that can be measured.
+
+**The great tide.** It pulls for ten days, and twice as hard on three of them. An engine costs 150 here instead of 600, and burns half an ember a day, or one with Burn on. Of those who build one and follow the advice, about 8 in 10 hold, and most of the others never had the money, the power or the worker for it. Nobody holds without an engine, or with one engine and without Burn. Two engines hold without Burn. When an engine comes so late that even Burn is not enough, the advice asks for one more: that came up in 12 of 360 belts, and 3 of them were held by building it, and none without.
 
 "Flattens up to" on the barrage card is counted with nothing shot down, so a barrage nearly always does that or less. In 2,500 test barrages one did one building more: a scatter hits whatever still stands beside it, and a missile lost before it had left more standing.
 

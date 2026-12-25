@@ -160,5 +160,8 @@ export const OPEN_BELT: ContractDef = {
   views: ['rock', 'trade'], buildings: ARMED, raids: [],
 };
 
+/** The same with the great tide on its way, or here. What holds the rock comes first. */
+export const FALLING_BELT: ContractDef = { ...OPEN_BELT, buildings: ['engine', ...OPEN_BELT.buildings] };
+
 /** What can really be played after a contract. */
 export const nextContracts = (id: ContractId): readonly ContractId[] => CONTRACTS[id].next.filter((next) => CONTRACTS[next].ready);

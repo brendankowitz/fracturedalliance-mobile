@@ -25,8 +25,11 @@ it('marks whoever we fight, over our own rock and over somebody else\'s, and nev
     const draw = (): void => { board.draw(state, colony.rock, { kind: null, cell: null }, 0, 0.016); };
     draw();
     const here = board.place({ x: 0, y: 0 }), next = board.place({ x: 1, y: 0 }), scale = next.x - here.x;
-    const tap = (ship: typeof foe, over: Colony): unknown => { const p = inPicture(ship, ALTITUDE); return board.tap((p.x - here.x) / scale, (p.y - here.y) / scale, over); };
+    const tap = (ship: typeof foe, over: Colony, aside = 0, closer: number | null = null): unknown => { const p = inPicture(ship, ALTITUDE); return board.tap((p.x + aside - here.x) / scale, (p.y - here.y) / scale, over, closer); };
     expect(tap(foe, colony)).toEqual({ type: 'ship', ship: foe.id });
+    // Fifty beside it is past a raider, and still a wing of the closing ship.
+    expect(tap(foe, colony, 50)).not.toMatchObject({ type: 'ship' });
+    expect(tap(foe, colony, 50, foe.id)).toEqual({ type: 'ship', ship: foe.id });
     expect(tap(ours, colony)).not.toMatchObject({ type: 'ship' });
     expect(rings(stage)).toBe(0);
     colony.focus = foe.id;

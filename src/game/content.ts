@@ -33,6 +33,9 @@ export const BUILDINGS: Readonly<Record<Kind, BuildingDef>> = {
   silo: { name: 'Silo', cost: 420, power: 2, workers: 1, rule: 'Holds 6 warheads.' },
 };
 
+/** What an engine costs in the open belt, where it only has to hold us for as long as the great tide lasts. */
+export const SMALL_ENGINE = 150;
+
 export const TICKS_PER_SECOND = 30;
 export const SECONDS_PER_DAY = 6;
 export const DAY = TICKS_PER_SECOND * SECONDS_PER_DAY;

@@ -24,6 +24,7 @@ import { contract5a } from './contract-5a';
 import { contract5b } from './contract-5b';
 import { contract6 } from './contract-6';
 import { contract7, helpCall } from './contract-7';
+import { crisisCall } from './crisis';
 import { findCall } from './finds';
 import { isSilent } from './people';
 import { quickCall } from './quick';
@@ -74,14 +75,14 @@ function storyCall(state: GameState, heard: readonly string[], charter: Charter)
   const call = remembered(state, heard, charter) ?? (due === undefined ? helpCall(state, heard) ?? copyCall(state, heard) ?? clueCall(state, heard, charter) : toCall(state, due, { deeds, sure, likely }));
   if (call === null) return null;
   const sky = call.id === opening[0]?.id && state.condition !== null ? CONDITIONS[state.condition] : null;
-  return helloFrom(call.who, state, heard) ?? (sky === null ? call : { ...call, sky: `${sky.name}: ${sky.line}` });
+  return helloFrom(call.who, state, heard) ?? (sky === null ? call : { ...call, plain: `${sky.name}: ${sky.line}` });
 }
 /**
  * What rings by itself. Finds come last, and so must leave the state as they are answered. In a contract, calls from
  * rivals do not ring: they wait under Comms.
  */
 export const nextCall = (state: GameState, heard: readonly string[], charter: Charter): Call | null =>
-  (state.mode === 'quick' ? quickCall(state) : storyCall(state, heard, charter)) ?? findCall(state, charter.truth ?? 'clerk') ?? tabCall(state, heard);
+  (state.mode === 'quick' ? crisisCall(state) ?? quickCall(state) : storyCall(state, heard, charter)) ?? findCall(state, charter.truth ?? 'clerk') ?? tabCall(state, heard);
 
 /** Marlow, the first time the crew goes unpaid in a charter, and in each belt. */
 function tabCall(state: GameState, heard: readonly string[]): Call | null {

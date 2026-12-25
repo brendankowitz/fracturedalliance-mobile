@@ -16,5 +16,5 @@ import { tradeTells } from './trade';
 import type { Tells } from './tells';
 
 export const TELLS: readonly Tells[] = [
-  raidTells, crisisTells, burnTells, sidesTells, barrageTells, fleetTells, relationsTells, ordersTells, courtTells, beltTells, findsTells, quickTells, colonyTells, tradeTells,
+  crisisTells, raidTells, burnTells, sidesTells, barrageTells, fleetTells, relationsTells, ordersTells, courtTells, beltTells, findsTells, quickTells, colonyTells, tradeTells,
 ];

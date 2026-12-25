@@ -6,9 +6,10 @@ import { nextRaid, warning } from '@game/raid';
 import { STANDARD } from '@game/rules';
 import { contractOf, underAttack, type Colony, type GameState } from '@game/state';
 import { TELLS } from './tells';
+import { crisisWatch } from './tells/crisis';
 import { days } from './tells/words';
 
-export interface RaidWatch { readonly text: string; readonly near: boolean }
+export interface RaidWatch { readonly text: string; readonly near: boolean; /** Of a bar behind the words, from 0 to 1. */ readonly part?: number }
 /** The gunship, or their next missiles, whichever comes sooner. Each has a timetable that anyone can read. */
 function nextThreat(state: GameState): { readonly what: string; readonly left: number; readonly near: boolean } | null {
   const { belt: { journeys }, fleet: { contempt }, barrage, tick } = state, due: { what: string; left: number; near: boolean }[] = [];
@@ -26,6 +27,8 @@ function nextThreat(state: GameState): { readonly what: string; readonly left: n
 
 /** What the header says of raids, all through a contract that has any. Nothing else may take its place. */
 export function raidWatch(state: GameState): RaidWatch | null {
+  const crisis = crisisWatch(state);
+  if (crisis !== null) return crisis;
   const { raids } = contractOf(state), { sent } = state.raid, here = state.rocks.filter((colony) => colony.owner === 'us' && underAttack(colony));
   if (here.length > 0) return { text: here.some(({ ships }) => ships.some(({ hull }) => hull === 'contempt')) ? 'Gunship here' : 'Raiders here', near: true };
   const threat = nextThreat(state), raid = nextRaid(state), planned = raids[sent];

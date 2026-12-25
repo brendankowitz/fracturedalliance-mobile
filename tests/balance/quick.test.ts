@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DAY, TICKS_PER_SECOND } from '@game/content';
+import { crisisOf } from '@game/crisis';
 import { setupOf } from '@game/quick';
 import { SHAPES } from '@game/shapes';
 import { HABITS, playBelt, type Round } from './quick';
@@ -42,6 +43,25 @@ describe('the open belt', () => {
     expect(Math.max(...here.map(minutes))).toBeLessThan(15);
     expect(here.every(({ over }) => over !== 'endless')).toBe(true);
   });
+  /** How many in a hundred of those who saw the crisis to its end held it. */
+  const held = (list: readonly Round[]): number => { const met = list.filter(({ state }) => state.crisis.over !== null); return (100 * met.filter(({ state }) => state.crisis.over === 'held').length) / met.length; };
+  const meeting = (id: 'recall' | 'tide', list: readonly Round[]): readonly Round[] => list.filter(({ state }) => crisisOf(state.seed) === id);
+  it('has a crisis that whoever gets ready for it mostly holds, and whoever changes nothing mostly does not', () => {
+    const idle = HABITS.filter(({ name }) => careful.includes(name)).map((habit) => ({ name: habit.name, played: SEEDS.map((seed) => playBelt(seed, { ...habit, heeds: false })) }));
+    for (const id of ['recall', 'tide'] as const) {
+      expect(held(meeting(id, all())), id).toBeGreaterThan(60);
+      expect(held(meeting(id, all())), id).toBeLessThan(95);
+      // Those with many turrets hold the recall as they are.
+      expect(held(meeting(id, idle.filter(({ name }) => name === 'digger' || name === 'landlord').flatMap(({ played }) => played))), id).toBeLessThan(25);
+    }
+    // Losing it is not the end: the round goes on to its three misses.
+    expect(idle.every(({ played }) => played.every(({ over }) => over === 'short'))).toBe(true);
+    // Whoever hears the warning and does nothing must not come out ahead.
+    const gain = (id: 'recall' | 'tide'): number => mean(meeting(id, all()).map(({ filled }) => filled)) - mean(meeting(id, idle.flatMap(({ played }) => played)).map(({ filled }) => filled));
+    expect(gain('tide')).toBeGreaterThan(0.4);
+    expect(gain('tide')).toBeLessThan(1.5);
+    expect(gain('recall')).toBeGreaterThan(0);
+  }, PATIENCE);
   it('has something to decide for every hauler, to the end', () => {
     for (let n = 2; n <= 12; n += 1) {
       const played = all().filter(({ state }) => state.quick.hauler > n);
