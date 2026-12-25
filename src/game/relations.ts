@@ -642,12 +642,12 @@ export const relations: System = {
     };
   },
   carryIn(state, { trust, grudge }) {
-    const { relations: now, rules } = state, { demands, mostTrust = MOST_TRUST } = contractOf(state);
+    const { relations: now, rules } = state, { demands, mostTrust } = contractOf(state);
     now.grudge = { ...grudge };
     if (trust !== null) now.trust = { ...trust };
+    for (const who of RIVALS) now.trust[who] = Math.min(now.trust[who], mostTrust?.[who] ?? MOST_TRUST);
     now.trust.hollum = Math.max(now.trust.hollum, rules.leastHollum);
     now.trust.grund = Math.max(now.trust.grund, rules.leastGrund);
-    for (const who of RIVALS) now.trust[who] = Math.min(now.trust[who], mostTrust);
     if (demands !== undefined) now.trust[demands.who] = Math.min(now.trust[demands.who], demands.mostTrust);
   },
   carryOut: ({ relations: { trust, grudge } }) => ({ trust: { ...trust }, grudge: { ...grudge } }),

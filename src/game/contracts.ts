@@ -60,8 +60,8 @@ export interface ContractDef {
     /** The hits that the walls round each command take before it feels one. */
     readonly walls: Readonly<Record<'hollum' | 'grund', number>>;
   };
-  /** The most trust that anybody starts with, however well we parted. */
-  readonly mostTrust?: number;
+  /** The most trust that they start with, however well we parted. Whoever was made a friend by a blueprint is one all the same. */
+  readonly mostTrust?: Readonly<Partial<Record<Rival, number>>>;
   /** Buildings that cannot be built from the first day, and the day from which they can. */
   readonly later?: Readonly<Partial<Record<Kind, number>>>;
   /** The day head office lends a second rock and a freighter to whoever has never had them. */
@@ -143,7 +143,7 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   '6': {
     name: 'Crossfire', grant: 1200, goal: { kind: 'breakOrPeace', trust: 4 }, deadline: 150, plate: 6, next: ['7'], ready: true,
     views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine', 'silo'], raids: [], agents: true, deals: true,
-    later: { engine: 8 }, mostTrust: 3, sides: { first: 24, every: 22, ships: { hollum: [2, 2, 3, 3], grund: [1, 1, 1, 2] }, paysBack: 2, guards: 1, walls: { hollum: 16, grund: 8 } },
+    later: { engine: 8 }, mostTrust: { kryll: 3, hollum: 2, grund: 2 }, sides: { first: 24, every: 22, ships: { hollum: [2, 2, 3, 3], grund: [1, 1, 1, 2] }, paysBack: 2, guards: 1, walls: { hollum: 16, grund: 8 } },
     belt: { rocks: 9, rivals: [{ who: 'hollum', strength: 3 }, { who: 'grund', strength: 3 }] },
   },
 

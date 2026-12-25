@@ -1,17 +1,13 @@
 import { beltRock } from '@game/belt';
-import { CELLS } from '@game/board';
-import { canBuild, fits, isComfortable, lacking, rentsOf, roomIn, supply, tightest } from '@game/colony';
-import { BUILDINGS, DAY, ORE, type Kind } from '@game/content';
+import { isComfortable, lacking, rentsOf, roomIn, supply, tightest } from '@game/colony';
+import { BUILDINGS, DAY, ORE } from '@game/content';
 import { landsIn } from '@game/plans';
-import { at, colonyAt, type Colony, type GameState } from '@game/state';
+import { at, colonyAt } from '@game/state';
 import { canBorrow, hauler } from '@game/trade';
-import { broke, MAKES, moneyAdvice } from '../money';
+import { broke, MAKES, moneyAdvice, runsOut } from '../money';
+import { canAdd, refineryPays, toAdd } from './build';
 import type { Tells } from './tells';
 import { days, people } from './words';
-
-const EVERY_CELL = Array.from({ length: CELLS }, (_, cell) => cell);
-const somewhere = (state: GameState, colony: Colony, kind: Kind): boolean => EVERY_CELL.some((cell) => fits(state, colony, kind, cell));
-const canAdd = (state: GameState, colony: Colony, kind: Kind): boolean => EVERY_CELL.some((cell) => canBuild(state, colony, kind, cell));
 
 export const colonyTells: Tells = {
   notes: {
@@ -40,15 +36,18 @@ export const colonyTells: Tells = {
     return state.credits < 1 ? broke(state) : null;
   },
   calm(state, colony) {
-    const plan = supply(state, colony, true), clock = hauler(state), money = moneyAdvice(state, colony);
+    const plan = supply(state, colony, true), clock = hauler(state), money = moneyAdvice(state, colony), dry = runsOut(state);
     if (!colony.buildings.some((b) => b.kind === 'mine')) return 'Pick Mine, then tap a glowing seam.';
+    if (dry !== null) return dry;
+    const refinery = refineryPays(state, colony) ? toAdd(state, colony, 'refinery') : null;
+    if (refinery !== null) return `${refinery} It doubles the 2 mines it touches.`;
     if (canAdd(state, colony, 'mine')) return 'You could run another mine.';
     if (lacking(state, colony, 'mine')?.includes('power') === true && canAdd(state, colony, 'solar')) return 'More power would run another mine. Add solar.';
     if (money !== null) return money;
     if (lacking(state, colony, 'mine')?.includes('worker') === true) {
       if (roomIn(plan) > colony.people) return `More people arrive on the next hauler, in ${days(clock.docked ? state.rules.haulerEvery * DAY - clock.ticks : clock.ticks)}.`;
-      const need = tightest(plan), kind = MAKES[need];
-      return somewhere(state, colony, kind) ? `The colony is out of ${need}. Add a ${BUILDINGS[kind].name.toLowerCase()}.` : `The colony is out of ${need}.`;
+      const need = tightest(plan);
+      return `The colony is out of ${need}. ${toAdd(state, colony, MAKES[need]) ?? ''}`.trimEnd();
     }
     return isComfortable(state, colony) ? `People are comfortable, and pay ${rentsOf(state).comfortable} each a day.` : null;
   },

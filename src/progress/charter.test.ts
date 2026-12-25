@@ -4,6 +4,7 @@ import { beltOfDay, CODES } from '@game/code';
 import * as contracts from '@game/contracts';
 import { newGame } from '@game/newGame';
 import { setupOf } from '@game/quick';
+import { canSign } from '@game/relations';
 import type { GameState } from '@game/state';
 import { CAPTAIN_IDS } from '@game/rules';
 import { apply, step } from '@game/step';
@@ -150,8 +151,18 @@ it('keeps what a quick round turned up while a contract was under way, won or lo
 
 describe('contract 6 in a charter', () => {
   const near = (path: readonly contracts.ContractId[]): Profile => ({ ...newProfile(5), contract: '6', path, trust: { kryll: 5, hollum: 5, grund: 5 } });
-  it('starts with trust 3 at most, so that peace is never won on the first day', () => {
-    expect(deal(near(['1', '2', '3b', '4', '5a'])).relations.trust).toEqual({ kryll: 3, hollum: 3, grund: 3 });
+  it('starts with trust 2 at most between the two at war, so that peace takes more than two signatures', () => {
+    const start = near(['1', '2', '3b', '4', '5a']), state = deal(start);
+    expect(state.relations.trust).toEqual({ kryll: 3, hollum: 2, grund: 2 });
+    expect([canSign(state, 'hollum'), canSign(state, 'grund')]).toEqual([false, false]);
+    // An old friend is one here too.
+    expect(deal({ ...start, blueprints: ['friends'], friend: 'grund' }).relations.trust).toEqual({ kryll: 3, hollum: 2, grund: 3 });
+  });
+  it('leaves the trust alone in a war that is already going on', () => {
+    const start = near(['1', '2', '3b', '4', '5a']), run = deal(start);
+    Object.assign(run.relations.trust, { hollum: 3, grund: 3 });
+    step(run);
+    expect(parseProfile(JSON.stringify({ ...start, run }))?.run?.relations.trust).toMatchObject({ hollum: 3, grund: 3 });
   });
   it('lends whichever of ships and missiles was never used', () => {
     expect((['5a', '5b'] as const).map((five) => deal(near(['1', '2', '3b', '4', five])).sides.loan)).toEqual(['missiles', 'ships']);
@@ -162,7 +173,7 @@ describe('contract 6 in a charter', () => {
     run.relations.trust.hollum = 0;
     run.result = 'won';
     const after = settle({ ...start, run }, run), saved = parseProfile(JSON.stringify(after));
-    expect(saved).toMatchObject({ refused: 'hollum', trust: { hollum: 0, grund: 3 } });
+    expect(saved).toMatchObject({ refused: 'hollum', trust: { hollum: 0, grund: 2 } });
     expect(saved?.plates).toContain(6);
     // A save from before there was a war has stood against nobody.
     expect(parseProfile(JSON.stringify({ ...after, refused: undefined }))?.refused).toBeNull();

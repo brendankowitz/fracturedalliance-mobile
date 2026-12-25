@@ -25,6 +25,7 @@ import { ANVIL, rockName } from './rockName';
 import { Session } from './Session';
 import { lastWord } from './story';
 import { VIEWS } from './views';
+import { whyLost } from './why';
 import type { Drag, ViewId } from './views/view';
 
 export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'lost' | 'over' | 'choice'
@@ -32,7 +33,9 @@ export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate
 /** What the last contract came to, for the screens after it. */
 export interface Outcome { readonly contract: ContractId; readonly day: number; readonly goal: Progress; readonly reason: 'late' | 'command' | 'gaveUp';
   /** Somebody's last word on it. Nobody has one for a captain who gave up. */
-  readonly said: Talk | null }
+  readonly said: Talk | null;
+  /** What went wrong, where the state shows it. */
+  readonly why?: string | null }
 
 /** What a round of the open belt came to. */
 export interface BeltOutcome { readonly state: GameState; readonly best: number;
@@ -344,7 +347,7 @@ export class Game {
     }
     this.profile = { ...this.profile, heard: this.session.heard };
     const reason = gaveUp ? 'gaveUp' : state.rocks[0].buildings.some((b) => b.kind === 'command') ? 'late' : 'command';
-    this.outcome = { contract: state.contract, day: dayOf(state), goal: goalOf(state), reason, said: state.result === 'won' ? lastWord(state, 'won') : reason === 'gaveUp' ? null : lastWord(state, reason) };
+    this.outcome = { contract: state.contract, day: dayOf(state), goal: goalOf(state), reason, said: state.result === 'won' ? lastWord(state, 'won') : reason === 'gaveUp' ? null : lastWord(state, reason), why: state.result === 'won' ? null : whyLost(state, reason) };
     this.profile = settle(this.profile, state);
     this.#save();
   }

@@ -99,16 +99,26 @@ function worthAdding(state: GameState, colony: Colony): readonly Kind[] | null {
   return comfortable && brings > Math.max(rent + canteen - upkeep, afterHauler(state, colony).brings) ? kinds : null;
 }
 
-/** Says why more goes out than comes in and what to do about it, or null while it does not. */
+/** Says what happens at nothing, once the credits will not last until the next hauler. */
+export function runsOut(state: GameState): string | null {
+  const balance = balanceOf(state), clock = hauler(state);
+  if (balance >= 0 || state.crewUnpaid || clock.docked) return null;
+  // Upkeep is paid as each day ends.
+  const left = (Math.floor(state.credits / -balance) + 1) * DAY - state.tick % DAY, [anvil] = state.rocks;
+  if (left >= clock.ticks) return null;
+  return `Losing ${-balance} a day. In ${days(left)} nothing is left${buyer(state, anvil) === 'odo' && stored(anvil) > 0 ? '. Odo buys ore at any time: open Trade.' : ', and upkeep goes on Helion’s tab.'}`;
+}
+
+/** Says why more goes out than comes in and what to do about it, or null while it does not or nothing about the rent would help. */
 export function moneyAdvice(state: GameState, colony: Colony): string | null {
   if (state.crewUnpaid) return `The crew is unpaid and pays half rent. Sell ore until Helion’s tab is down to ${TAB.paid}.`;
   const { crowded, comfortable } = rentsOf(state), balance = balanceOf(state);
   if (colony.people === 0 || balance >= 0) return null;
   const losing = `Losing ${-balance} a day`;
   if (daily(state, colony).halved) return `${losing}. The red alert halves rent for ${days(colony.crossUntil - state.tick)}.`;
-  if (isComfortable(state, colony)) return `${losing}, though everyone is comfortable. Selling ore has to pay for it.`;
-  const add = worthAdding(state, colony);
-  if (add === null) return `${losing}, and rent cannot cover it. Selling ore has to.`;
+  const add = isComfortable(state, colony) ? null : worthAdding(state, colony);
+  // Rent cannot cover it, so ore has to. What brings more of that is for the rest of the advice to say.
+  if (add === null) return null;
   const names = add.map((kind) => (kind === 'solar' ? 'solar' : `a ${BUILDINGS[kind].name.toLowerCase()}`));
   return `${losing}. Each pays ${rate(crowded)}, or ${rate(comfortable)} with room to spare. ${names.length === 0 ? 'Get every building running' : `Add ${names.join(', then ')}`}.`;
 }

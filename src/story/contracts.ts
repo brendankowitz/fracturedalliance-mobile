@@ -135,6 +135,7 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
       { id: '4-freight', who: 'marlow', when: 'Day 62, only if contract 3a was skipped', lines: ['Head office is lending you a freighter, and a small second rock to send it to.', 'It carries ore, water or air between the two. Raiders are very fond of it, so do keep an eye out.'], replies: REPLY.understood },
     ],
     mid: [
+      { id: '4-alarm', who: 'crew', when: 'The first ships that Vex sends are seen', lines: ['Vex is sending ships, captain. When they get here, tap Alert. The turrets fire twice as fast, and we all get to shout.', 'And do answer Vex, under Comms. A demand that nobody meets comes back with ships.'], replies: [{ text: 'Alert, then Comms' }] },
       { id: '4-why', who: 'marlow', when: 'After the second demand', lines: ['You can refuse the crab, and be raided. You can pay the crab twice in a row, and be raided for looking rich.', 'I have a chart of which is cheaper. It is on fire. I should build a turret.'], replies: REPLY.onIt },
       {
         id: '4-sign', who: 'vex', when: 'Vex\'s trust reaches 3', lines: ['You have behaved so well that I had to check it was you. Here is the truce.', 'I will not attack without a warning. If you attack me, everyone will hear of it. In writing.'],
