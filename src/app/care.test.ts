@@ -203,6 +203,32 @@ describe('the caretakers', () => {
     step(state);
     expect(colonyTells.urgent?.(state, anvil)).toBe('Not enough air. Tap the glued life dome, and our people go there first.');
   });
+  it('leave the only waterworks alone while a hired tank stands in for it', () => {
+    const state = tidying(12, ['solar', 'solar', 'solar', 'life', 'water', 'habitat', 'habitat', 'vault']), [anvil] = state.rocks;
+    step(state);
+    anvil.tanks.water = state.tick + 9 * DAY;
+    const { water } = supply(state, { ...anvil, tanks: { air: 0, water: 0 } });
+    during(state, () => {
+      anvil.people = 12;
+      for (const one of state.crisis.marks) one.left = 99 * DAY;
+      expect(supply(state, { ...anvil, tanks: { air: 0, water: 0 } }).water).toBeGreaterThanOrEqual(Math.min(12, water));
+      return state.crisis.over === null;
+    });
+  });
+  it('get ahead of us when the player sends everybody to a glued building first', () => {
+    const state = tidying(12);
+    step(state);
+    state.crisis.marks = [];
+    const id = mark(state, 'mine', true), flag = mark(state, 'vault', false), [glue, next] = state.crisis.marks, pace = talkers(state, false);
+    if (glue === undefined || next === undefined) throw new Error('Nothing is marked');
+    Object.assign(glue, { left: pace * DAY });
+    Object.assign(next, { left: pace * DAY * 0.8, due: state.tick + DAY });
+    expect(areBehind(state)).toBe(false);
+    state.crisis.first = id;
+    expect(areBehind(state)).toBe(true);
+    state.crisis.first = flag;
+    expect(areBehind(state)).toBe(false);
+  });
   it('are never taken for the recall', () => {
     for (const state of [during(belt(), ({ crisis: { now } }) => now === null), tidying(20)]) expect(crisisTells.calm?.(state, state.rocks[0])).toBeNull();
   });

@@ -31,9 +31,9 @@ export function talkers({ crisis, rocks: [anvil] }: GameState, out = crisis.hard
   return CARE.lent + (out ? anvil.people : Math.max(0, anvil.people - anvil.buildings.reduce((sum, { on, kind }) => sum + (on ? BUILDINGS[kind].workers : 0), 0)));
 }
 
-/** Whether everyone would still have air, water and a bed with these stopped, as far as they have now. Each counts on its own: too few beds are no reason to take the air. */
+/** Whether everyone would still have air, water and a bed with these stopped, as far as they have now. Each counts on its own: too few beds are no reason to take the air. A hired tank is left out, because the glue may well outlast it. */
 function canSpare(state: GameState, ids: readonly number[]): boolean {
-  const [anvil] = state.rocks, without = { ...anvil, buildings: anvil.buildings.map((b) => ({ ...b, hurt: b.hurt || ids.includes(b.id) })) };
+  const anvil = { ...state.rocks[0], tanks: { air: 0, water: 0 } }, without = { ...anvil, buildings: anvil.buildings.map((b) => ({ ...b, hurt: b.hurt || ids.includes(b.id) })) };
   share(state, without);
   const now = supply(state, anvil), then = supply(state, without);
   return (['housing', 'air', 'water'] as const).every((need) => then[need] >= Math.min(anvil.people, now[need]));
@@ -81,7 +81,9 @@ export function areBehind(state: GameState): boolean {
   if (gluedNow(state) >= CARE.most / 2) return true;
   const pace = talkers(state, false);
   let work = 0;
-  return state.crisis.marks.some(({ glued, due, left }) => { if (glued) return false; work += left; return state.tick + work / pace > due; });
+  // In the order in which they talk: what the player chose, which can be a glued one, and then the flags.
+  const { marks, first } = state.crisis, chosen = marks.filter(({ id }) => id === first), flags = marks.filter(({ id, glued }) => id !== first && !glued);
+  return [...chosen, ...flags].some(({ glued, due, left }) => { work += left; return !glued && state.tick + work / pace > due; });
 }
 
 /** The player sends everybody to one building first. */
