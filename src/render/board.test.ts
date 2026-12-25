@@ -61,12 +61,15 @@ it('takes a tap on the cloth of a flag for the building it stands at, and not fo
   anvil.buildings = [back, front];
   draw();
   const here = board.place({ x: 0, y: 0 }), scale = board.place({ x: 1, y: 0 }).x - here.x, at = ground(front.cell);
-  const tap = (x: number, y: number): unknown => board.tap((at.x + x - here.x) / scale, (at.y + y - here.y) / scale, anvil);
+  const tap = (x: number, y: number, open: readonly number[] = []): unknown => board.tap((at.x + x - here.x) / scale, (at.y + y - here.y) / scale, anvil, null, open);
   expect(tap(0, 0)).toEqual({ type: 'cell', cell: front.cell });
   expect(tap(-8, -36)).toEqual({ type: 'cell', cell: back.cell });
   state.crisis.marks = [{ id: front.id, glued: false, due: DAY, left: DAY }];
   draw();
   expect(tap(-8, -36)).toEqual({ type: 'cell', cell: front.cell });
+  // With something in hand that can stand on the square behind, that is what the finger means.
+  expect(tap(-8, -36, [back.cell])).toEqual({ type: 'cell', cell: back.cell });
+  expect(tap(-8, -36, [front.cell + 1])).toEqual({ type: 'cell', cell: front.cell });
   expect(tap(-8, -60)).not.toEqual({ type: 'cell', cell: front.cell });
   state.crisis.marks = [];
   draw();

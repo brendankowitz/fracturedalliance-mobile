@@ -69,7 +69,8 @@ export function tapSky(session: Session, board: Board, { x, y }: Point): CueName
 /** What a tap does wherever the rock is in sight. Tapping the ground always leads back to the rock's own panel. */
 export function tapRock(session: Session, board: Board, { x, y }: Point): CueName | null {
   if (session.colony.owner !== 'us') return null;
-  const what = board.tap(x, y, session.colony, session.state.crisis.closer), { rock, looks } = session;
+  const { state, colony, rock, looks } = session, { kind } = looks.board;
+  const what = board.tap(x, y, colony, state.crisis.closer, kind === null ? [] : openTo(state, colony, kind));
   if (what.type === 'ship') { session.send({ type: 'focus', rock, ship: what.ship }); return 'tap'; }
   if (what.type === 'cell') { session.view = 'rock'; return pick(session, what.cell) ? 'tap' : 'refuse'; }
   if (looks.board.cell !== null || looks.board.kind !== null) putDown(session);

@@ -188,17 +188,17 @@ export class Board implements Scene<Look> {
   }
 
   /** The closing ship of a recall is as easy to hit as it is big. */
-  tap(x: number, y: number, colony: Colony, closer: number | null = null): Tapped {
+  /** `open` is the ground that what is in hand can stand on. It answers before a flag that hangs over it. */
+  tap(x: number, y: number, colony: Colony, closer: number | null = null, open: readonly number[] = []): Tapped {
     const p = this.place({ x, y });
     const ship = targetsOver(colony, 'us').map((s) => ({ s, at: inPicture(s, s.high) }))
       .find(({ s, at }) => (at.x - p.x) ** 2 + (at.y - p.y) ** 2 < (s.id === closer ? 32 * CLOSER : 32) ** 2);
     if (ship !== undefined) return { type: 'ship', ship: ship.s.id };
-    const flagged = this.#flagAt(p, colony);
-    if (flagged !== null) return { type: 'cell', cell: flagged };
     // A little below the finger's point, because buildings stand up from their cell.
     const low = { x: p.x, y: p.y + 5 }, off = (n: number): number => { const at = this.#spot(n); return Math.max(Math.abs(at.x - low.x), Math.abs(at.y - low.y) / FLAT); };
     const cell = this.#shards === null ? cellAt(low.x, low.y) : Array.from({ length: CELLS }, (_, n) => n).filter((n) => off(n) < 30).sort((a, b) => off(a) - off(b))[0] ?? null;
-    return cell === null ? { type: 'away' } : { type: 'cell', cell };
+    const at = cell !== null && open.includes(cell) ? cell : this.#flagAt(p, colony) ?? cell;
+    return at === null ? { type: 'away' } : { type: 'cell', cell: at };
   }
 
   /** The building whose flag was touched. The cloth hangs in front of the square behind it, which would answer otherwise. Of two, the one in front. */
