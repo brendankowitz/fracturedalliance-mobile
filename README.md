@@ -3,7 +3,7 @@
 # Asteroid Alliance
 
 **Run a mining colony on an asteroid, in the wreck of a broken world.**
-Dig, trade, keep everyone breathing, and keep the roof on when the Kryll come.
+Dig, trade, keep everyone breathing, and keep the roof on when the Chelk come.
 
 [**▶ Play it**](https://brendankowitz.github.io/fracturedalliance-mobile/) · TypeScript · React · PixiJS
 
@@ -11,7 +11,7 @@ Dig, trade, keep everyone breathing, and keep the roof on when the Kryll come.
 
 ---
 
-<img src="docs/screenshots/start.jpg" width="100%" alt="The title: a busy colony on an asteroid, with a cargo hauler docked above it. Placing a habitat: every spot it could stand on is outlined in gold. A raid: red Kryll ships dive at the colony while the turrets and the scout ship fire back." />
+<img src="docs/screenshots/start.jpg" width="100%" alt="The title: a busy colony on an asteroid, with a cargo hauler docked above it. Placing a habitat: every spot it could stand on is outlined in gold. A raid: red Chelk ships dive at the colony while the turrets and the scout ship fire back." />
 
 ---
 

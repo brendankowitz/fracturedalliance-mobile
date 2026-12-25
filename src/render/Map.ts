@@ -55,7 +55,7 @@ const CRATES = [0x8a6ae0, 0xe0793a, 0x4fc78d, 0x8a6ae0, 0xc9cfdb, 0xe0793a, 0x8a
 const mix = (a: number, b: number, p: number): number => a + (b - a) * p;
 const words = (size: number, fill: number): Text => new Text({ text: '', anchor: 0.5, style: { fontFamily: FONT, fontWeight: '700', fontSize: size, fill, stroke: { color: 0x05060d, width: 4, join: 'round' }, align: 'center' } });
 
-/** The mark of an owner: a round lamp for us, a spike for the Kryll, a gem for the Hollum, a stone block for the Grund. */
+/** The mark of an owner: a round lamp for us, a spike for the Chelk, a gem for the Hollum, a stone block for the Grund. */
 function badge(pen: Graphics, owner: Owner, x: number, y: number, r: number): void {
   if (owner === 'us') pen.circle(x, y, r);
   else if (owner === 'kryll') pen.poly([x, y - r * 1.2, x + r * 1.15, y + r * 0.85, x - r * 1.15, y + r * 0.85]);
