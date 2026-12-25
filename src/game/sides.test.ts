@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { grounded, siloRoom } from './barrage';
+import { grounded, siloRoom, WARHEADS } from './barrage';
 import { CELLS } from './board';
 import { fits, lacking } from './colony';
 import { newWarship } from './hulls';
 import { BUILD_TICKS, DAY } from './content';
-import { stuck } from './fleet';
+import { MOST_SHIPS, stuck } from './fleet';
 import { newGame } from './newGame';
 import { ramCosts, runLacks } from './ram';
 import { atPeace, homeOf, raidsBy } from './relations';
@@ -87,7 +87,42 @@ describe('Whom we stand with', () => {
   });
 });
 
+describe('What we are lent when there is no room for it', () => {
+  const total = (state: GameState): number => Object.values(state.barrage.stock).reduce((a, b) => a + b, 0);
+  it('are ships that wait for a berth each', () => {
+    const state = war('hollum'), { ships } = state.fleet, spare = (n: number): GameState['fleet']['ships'][number] => ({ id: 900 + n, name: `Spare ${n}`, hull: 'scout', parts: ['gun'], whole: 1, at: 0, ready: 0, stays: false, flown: false });
+    state.nextId = 1000;
+    while (ships.length < MOST_SHIPS - 1) ships.push(spare(ships.length));
+    pass(state, 2.1);
+    expect([ships.length, state.sides.waits.ships.length]).toEqual([MOST_SHIPS, 2]);
+    state.fleet.ships = ships.filter(({ name }) => !name.startsWith('Spare'));
+    pass(state, 0.1);
+    expect([state.fleet.ships.filter(({ hull }) => hull === 'fighter').length, state.sides.waits.ships.length]).toEqual([LENT.ships.hollum.length, 0]);
+  });
+  it('are missiles that a small silo does not hold, until some have been fired', () => {
+    const state = war('hollum', 'missiles'), [anvil] = state.rocks;
+    state.rules = { ...state.rules, siloHolds: 4 };
+    pass(state, 2.1);
+    anvil.buildings.push({ ...newBuilding(900, 'silo', cells.find((spot) => fits(state, anvil, 'silo', spot)) ?? 0, BUILD_TICKS), on: true });
+    state.nextId = 1000;
+    pass(state, 0.1);
+    expect([total(state), state.sides.waits.missiles.length, state.sides.crated]).toEqual([4, 2, false]);
+    for (const kind of WARHEADS) state.barrage.stock[kind] = 0;
+    pass(state, 0.1);
+    expect([total(state), state.sides.waits.missiles.length]).toEqual([2, 0]);
+  });
+});
+
 describe('The war around us', () => {
+  it('is never brought to us by the one we stand with, even when they do not trust us at all', () => {
+    for (const ally of ['hollum', 'grund'] as const) {
+      const state = war(ally);
+      state.relations.trust[ally] = 0;
+      let came = 0;
+      pass(state, 60, (now) => { now.rocks[0].buildings.forEach((b) => { b.hurt = false; }); came += raidsBy(now, ally).length; });
+      expect([ally, dayOf(state) > 40, came]).toEqual([ally, true, 0]);
+    }
+  });
   it('sends the one we refused, again and again, and never two raids within 8 days', () => {
     for (const ally of ['hollum', 'grund', 'nobody'] as const) {
       const state = war(ally), due = new Set<number>();

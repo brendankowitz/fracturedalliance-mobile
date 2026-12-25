@@ -10,7 +10,7 @@ import { cutOut, SHARDS } from './Shards';
 import { Turned } from './Turned';
 
 /** One of the three pictures. Its middle is at 0, 0, and what matters fits in 390 by 470. */
-interface Picture { readonly view: Container; readonly sky: string; readonly shade: number; update(age: number, dt: number): void }
+interface Picture { readonly view: Container; readonly sky: string; readonly shade: number; update(age: number, dt: number): void; /** Throws away the pictures that were made only for this one. */ destroy?(): void }
 /** From 0 to 1 between two moments, gently at both ends. */
 const ease = (age: number, from: number, to: number): number => { const p = Math.max(0, Math.min(1, (age - from) / (to - from))); return p * p * (3 - 2 * p); };
 /** Anything between 0 and 1 that is always the same for the same number. */
@@ -27,13 +27,14 @@ const rock = (art: Art, name: string, scale: number, things: readonly (readonly 
 /** Two rocks that were, seen from the ship that the crew left on: they went up like a sunrise. */
 function sunrise(app: Application, art: Art): Picture {
   const view = new Container(), behind = new Lights(art.glow), front = new Lights(art.glow), sun = { x: 34, y: -46 }, pieces: { readonly view: Sprite; readonly out: Point; readonly spin: number; readonly far: number }[] = [];
-  const debris = new Container(), ship = new Turned(art, 'hauler', 1.05);
+  const debris = new Container(), cuts: Sprite['texture'][] = [], ship = new Turned(art, 'hauler', 1.05);
   const shatter = (texture: Sprite['texture'], from: Point, scale: number, far: number, lean: number): void => {
     for (const { shape, middle, out, spin } of SHARDS) {
       const whole = new Container();
       whole.addChild(place(new Sprite(texture), 'home'));
       const piece = cutOut(app.renderer, whole, shape), c = Math.cos(lean), s = Math.sin(lean);
       whole.destroy({ children: true });
+      cuts.push(piece.texture);
       piece.pivot.set((middle.x - piece.x) * piece.texture.width / Math.max(1, piece.width), (middle.y - piece.y) * piece.texture.height / Math.max(1, piece.height));
       piece.scale.set(piece.scale.x * scale, piece.scale.y * scale);
       piece.position.set(from.x, from.y);
@@ -49,6 +50,7 @@ function sunrise(app: Application, art: Art): Picture {
   view.addChild(behind.view, debris, front.view, ship.view);
   return {
     view, sky: 'sky-tribunal', shade: 0,
+    destroy() { for (const texture of cuts) texture.destroy(true); },
     update(age) {
       const up = ease(age, 0, 2.2), calm = motion.calm, breath = calm ? 1 : 1 + 0.03 * Math.sin(age * 0.7), open = calm ? 1 : 1 - Math.exp(-age / 5);
       behind.begin();
@@ -200,5 +202,5 @@ export class Finale {
     this.#world.position.set(width / 2, top + free / 2);
   }
   update(dt: number): void { this.#age += dt; this.#picture.update(this.#age, dt); }
-  destroy(): void { this.#app.stage.removeChild(this.#view); this.#view.destroy({ children: true }); }
+  destroy(): void { this.#app.stage.removeChild(this.#view); this.#view.destroy({ children: true }); this.#picture.destroy?.(); }
 }

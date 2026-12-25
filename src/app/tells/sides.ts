@@ -13,5 +13,6 @@ export const sidesTells: Tells = {
   },
   cues: { sided: { name: 'dock', pitch: -4 }, loanHere: { name: 'built', pitch: 3 } },
   urgent: (state) => (contractOf(state).sides !== undefined && commandHurt(state) ? 'Our command is damaged. One more hit and we lose. Tap it to repair it.' : null),
-  calm: ({ sides, quick }) => (sides.crated && quick.free.includes('silo') ? 'The silo we were lent costs nothing. Put it up on the rock.' : null),
+  calm: ({ sides: { crated, waits }, quick }) => (crated && quick.free.includes('silo') ? 'The silo we were lent costs nothing. Put it up on the rock.'
+    : waits.ships.length > 0 ? 'Every berth is taken. A ship we were lent waits for one.' : null),
 };

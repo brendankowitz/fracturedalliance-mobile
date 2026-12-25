@@ -5,7 +5,9 @@ import type { Art } from './art';
 import { Finale } from './Finale';
 import { motion } from './motion';
 
-vi.mock('./Shards', async (original) => ({ ...await original<typeof import('./Shards')>(), cutOut: () => { const cut = new Container(); return Object.assign(cut, { texture: Texture.WHITE }); } }));
+/** Every picture that was cut out of a rock. */
+const CUTS = vi.hoisted((): Texture[] => []);
+vi.mock('./Shards', async (original) => ({ ...await original<typeof import('./Shards')>(), cutOut: () => { const texture = new Texture(); CUTS.push(texture); return Object.assign(new Container(), { texture }); } }));
 const ART = { still: () => Texture.WHITE, later: () => Promise.resolve(Texture.WHITE), turning: () => [Texture.WHITE], glow: Texture.WHITE } as unknown as Art;
 afterEach(() => { motion.calm = false; });
 
@@ -25,4 +27,14 @@ it.each(['ram', 'tell', 'sell'] as const)('keeps everything in its place with le
   motion.calm = true;
   const [early, late] = await twice(how);
   expect(late).toEqual(early);
+});
+it('throws away the pieces it has cut when it is over, and nothing that others still draw with', async () => {
+  CUTS.length = 0;
+  const finale = new Finale({ stage: new Container(), renderer: {}, screen: { width: 390, height: 844 } } as unknown as Application, ART, 'ram');
+  await Promise.resolve();
+  finale.update(1);
+  expect(CUTS.length).toBeGreaterThan(4);
+  finale.destroy();
+  expect(CUTS.every(({ destroyed }) => destroyed)).toBe(true);
+  expect(Texture.WHITE.destroyed).toBe(false);
 });

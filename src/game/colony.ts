@@ -350,6 +350,10 @@ export function bank(state: GameState, earned: number, events: GameEvent[]): num
   return earned - taken;
 }
 
+/** How many squares a mine for this ore stands on, or could. A crash leaves craters on seams as well, and nobody digs under an engine. */
+const placesFor = ({ site: { seams, craters }, buildings }: Colony, ore: Ore): number =>
+  seams.filter((seam, cell) => seam === ore && !craters.includes(cell) && !buildings.some((b) => b.cell === cell && b.kind !== 'mine')).length;
+
 function dig(state: GameState, colony: Colony, events: GameEvent[]): void {
   if (colony.alert) return;
   const doubled = doubledMines(colony), { rock } = colony, { richDays } = state.rules;
@@ -362,7 +366,7 @@ function dig(state: GameState, colony: Colony, events: GameEvent[]): void {
       const worn = (colony.worn[b.cell] ?? 0) + 1;
       colony.worn[b.cell] = worn;
       // The last of an ore stays, and gives what a seam usually does. Buyers name the ore they want, and whoever has none left could never fill their orders.
-      if (worn >= richDays * DAY && colony.site.seams.filter((seam) => seam === ore).length > 1) {
+      if (worn >= richDays * DAY && placesFor(colony, ore) > 1) {
         colony.site = { ...colony.site, seams: colony.site.seams.map((seam, cell) => (cell === b.cell ? null : seam)) };
         events.push({ type: 'dry', rock, cell: b.cell });
       }

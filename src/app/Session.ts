@@ -93,19 +93,22 @@ export class Session {
 
   /** Moves on by real seconds. */
   advance(seconds: number): void {
-    if (!this.stopped) {
-      this.#owed += Math.min(seconds, 0.1) * TICKS_PER_SECOND * this.#pace;
-      const events: GameEvent[] = [];
-      while (this.#owed >= 1) { this.#owed -= 1; events.push(...step(this.state)); }
-      if (events.length > 0) this.#tell(events);
-      if (events.some(({ type }) => type === 'day')) this.#look();
-      // What was held over a rock that has gone must not end up on Anvil.
-      if (colonyAt(this.state, this.rock) === undefined) { this.rock = 0; this.#putDown(); }
-      this.#ring();
-    }
+    if (!this.stopped) this.#play(seconds);
     if (this.#noteFor > 0) { this.#noteFor -= seconds; if (this.#noteFor <= 0) { this.note = ''; this.changed(); } }
     this.#sinceDraw += seconds;
     if (this.#sinceDraw > REDRAW_SECONDS && !this.stopped) { this.#sinceDraw = 0; this.changed(); }
+  }
+  #play(seconds: number): void {
+    this.#owed += Math.min(seconds, 0.1) * TICKS_PER_SECOND * this.#pace;
+    const events: GameEvent[] = [];
+    while (this.#owed >= 1) { this.#owed -= 1; events.push(...step(this.state)); }
+    if (events.length > 0) this.#tell(events);
+    if (events.some(({ type }) => type === 'day')) this.#look();
+    // What was held over a rock that has gone must not end up on Anvil.
+    if (colonyAt(this.state, this.rock) === undefined) { this.rock = 0; this.#putDown(); }
+    this.#ring();
+    // Nothing is drawn again while the game stands still, so whatever has stopped it has to be shown now.
+    if (this.stopped) this.changed();
   }
 
   #ring(): void {

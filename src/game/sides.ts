@@ -1,9 +1,10 @@
 /** The Elder and Odo at war, and us between them: whom we stand with, what we are lent for it, and the raids of the one we refused. */
-import { siloRoom, WARHEADS, type Warhead } from './barrage';
+import { loadedNow, siloRoom, WARHEADS, type Warhead } from './barrage';
 import type { Carry } from './carry';
-import { count, one, orNull, shape } from './check';
+import { count, list, one, orNull, shape } from './check';
 import { DAY } from './content';
-import { fleet } from './fleet';
+import { fleet, hasBerth } from './fleet';
+import { CRAFT_HULLS, type CraftHull } from './hulls';
 import { ANNOUNCED_DAYS, atPeace, comeFor, isBroken, raidsBy, ring } from './relations';
 import { contractOf, type GameState, type Owner, type Rival } from './state';
 import type { GameEvent, System } from './systems';
@@ -20,6 +21,8 @@ export interface SidesState {
   /** Whether what is lent has come, and whether its missiles still wait for the silo that goes round them. */
   lent: boolean;
   crated: boolean;
+  /** What has come and has no room yet: ships without a berth, and warheads that the silo does not hold. */
+  waits: { ships: CraftHull[]; missiles: Warhead[] };
   /** What still stands round the command of each. Every hit takes one, and only then does the command feel anything. A rock flown into it does not ask. */
   walls: Record<Party, number>;
 }
@@ -69,20 +72,25 @@ export function walled({ sides: { walls } }: GameState, who: Party, events: Game
   return true;
 }
 
+/** Ships that we are lent take a berth each, as soon as there is one. */
+function moor(state: GameState, events: GameEvent[]): void {
+  const { waits } = state.sides;
+  while (hasBerth(state)) { const ship = waits.ships.shift(); if (ship === undefined) return; fleet.apply(state, { type: 'effect', rock: 0, effect: { ship } }, events); }
+}
 function lend(state: GameState, ally: Party | 'nobody', events: GameEvent[]): void {
   const { sides } = state;
   sides.due = null;
   sides.lent = true;
-  if (sides.loan === 'ships') for (const ship of LENT.ships[ally]) fleet.apply(state, { type: 'effect', rock: 0, effect: { ship } }, events);
+  if (sides.loan === 'ships') { sides.waits.ships = [...LENT.ships[ally]]; moor(state, events); }
   else { state.quick.free.push('silo'); sides.crated = true; }
   events.push({ type: 'loanHere', what: sides.loan });
 }
-/** What came with the silo goes in as soon as it stands. */
+/** What came with the silo goes in as soon as it stands, and what it does not hold as soon as there is room. */
 function unpack(state: GameState): void {
-  const room = siloRoom(state), { stock } = state.barrage;
+  const { sides } = state, room = siloRoom(state);
   if (room === 0) return;
-  state.sides.crated = false;
-  for (const warhead of LENT.missiles) if (WARHEADS.reduce((sum, kind) => sum + stock[kind], 0) < room) stock[warhead] += 1;
+  if (sides.crated) { sides.crated = false; sides.waits.missiles = [...LENT.missiles]; }
+  while (loadedNow(state) < room) { const warhead = sides.waits.missiles.shift(); if (warhead === undefined) return; state.barrage.stock[warhead] += 1; }
 }
 /** Whoever we refused. In the middle it is the one who trusts us least, or the other while a truce holds that one. */
 function comesNext(state: GameState): Party | null {
@@ -104,10 +112,11 @@ function comeAgain(state: GameState, events: GameEvent[]): void {
 export const sides: System = {
   slice: {
     name: 'sides',
-    whole: shape<SidesState>({ ally: one(null, 'hollum', 'grund', 'nobody'), loan: one('ships', 'missiles'), due: orNull(count), lent: one(true, false), crated: one(true, false), walls: shape({ hollum: count, grund: count }) }),
+    // Put together only when a save is read, because these files import one another.
+    whole: (value) => shape<SidesState>({ ally: one(null, 'hollum', 'grund', 'nobody'), loan: one('ships', 'missiles'), due: orNull(count), lent: one(true, false), crated: one(true, false), waits: shape<SidesState['waits']>({ ships: list(one(...CRAFT_HULLS)), missiles: list(one(...WARHEADS)) }), walls: shape({ hollum: count, grund: count }) })(value),
   },
   start(state) {
-    state.sides = { ally: null, loan: 'ships', due: null, lent: false, crated: false, walls: { ...(contractOf(state).sides?.walls ?? { hollum: 0, grund: 0 }) } };
+    state.sides = { ally: null, loan: 'ships', due: null, lent: false, crated: false, waits: { ships: [], missiles: [] }, walls: { ...(contractOf(state).sides?.walls ?? { hollum: 0, grund: 0 }) } };
   },
   apply(state, command, events) {
     if (command.type !== 'side') return false;
@@ -119,10 +128,11 @@ export const sides: System = {
   },
   carryOut: (state) => (contractOf(state).sides === undefined ? {} : { refused: refusedBy(state) }),
   step(state, events) {
-    const { ally, due, crated } = state.sides;
+    const { ally, due, crated, waits } = state.sides;
     if (ally === null) return;
     if (due !== null && state.tick >= due) lend(state, ally, events);
-    if (crated) unpack(state);
+    if (waits.ships.length > 0) moor(state, events);
+    if (crated || waits.missiles.length > 0) unpack(state);
     if (state.tick % DAY === 0) comeAgain(state, events);
   },
 };
