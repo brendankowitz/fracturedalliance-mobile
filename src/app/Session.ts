@@ -1,6 +1,7 @@
 /** One contract being played: the clock, what the player is holding, and what has just happened. */
 import { affords } from '@game/colony';
 import { TICKS_PER_SECOND, type Kind } from '@game/content';
+import { outOfReach } from '@game/goal';
 import { colonyAt, type Colony, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import type { Command, GameEvent } from '@game/systems';
@@ -14,6 +15,10 @@ type Listener = (events: readonly GameEvent[]) => void;
 
 const NOTE_SECONDS = 3.2;
 const REDRAW_SECONDS = 0.12;
+/** Kept with the calls that were heard. */
+const READ = '7-read';
+/** Kept with the calls that were heard, and forgotten with them once the contract is over or begun again. */
+const PLAYS_ON = 'plays-on';
 
 export class Session {
   readonly state: GameState;
@@ -28,6 +33,10 @@ export class Session {
   note = '';
   version = 0;
   menu = false;
+  /** Why the contract cannot be won any more, until the player has decided what to do about it. */
+  hopeless: string | null = null;
+  /** Whether we have gone back up from the courthouse, to build before we choose. */
+  #away = false;
   /** Kinds that can be built from now on, until the player has seen them light up in the strip. */
   fresh: readonly Kind[] = [];
   /** The sheet behind the Credits box. */
@@ -45,6 +54,7 @@ export class Session {
     this.heard = heard;
     if (paused) this.speed = 0;
     if (state.burn.run !== null) this.view = 'burn';
+    this.#look();
     this.#ring();
   }
 
@@ -55,7 +65,7 @@ export class Session {
   /** The rock of ours that the panels are about, also while the player looks at somebody else's. */
   get home(): Colony { return this.colony.owner === 'us' ? this.colony : this.state.rocks[0]; }
   /** Something lies over the game, so whatever was being held is let go of. */
-  get covered(): boolean { return this.call !== null || this.menu || this.money || this.choosing; }
+  get covered(): boolean { return this.call !== null || this.menu || this.money || this.choosing || this.deciding || this.hopeless !== null; }
   say(note: string): void { this.note = note; this.#noteFor = NOTE_SECONDS; }
   hush(): void { this.note = ''; this.#noteFor = 0; }
 
@@ -63,6 +73,12 @@ export class Session {
   get part(): number { return this.stopped ? 0 : this.#owed; }
   /** Two gifts wait to be chosen between. */
   get choosing(): boolean { return this.state.quick.gifts.length > 0; }
+  /** We stand in front of the record, and nothing goes on until something is done with it. */
+  get deciding(): boolean { return this.state.court.phase === 'door' && this.state.result === null && this.call === null && !this.#away; }
+  leaveDoor(): void { this.#away = true; this.changed(); }
+  toDoor(): void { this.#away = false; this.changed(); }
+  get hasRead(): boolean { return this.heard.includes(READ); }
+  read(): void { this.heard = [...this.heard, READ]; this.changed(); }
   get stopped(): boolean { return this.speed === 0 || this.covered || this.state.result !== null; }
 
   /** A run is flown by hand, so Fast has to wait until it is over. */
@@ -82,6 +98,7 @@ export class Session {
       const events: GameEvent[] = [];
       while (this.#owed >= 1) { this.#owed -= 1; events.push(...step(this.state)); }
       if (events.length > 0) this.#tell(events);
+      if (events.some(({ type }) => type === 'day')) this.#look();
       // What was held over a rock that has gone must not end up on Anvil.
       if (colonyAt(this.state, this.rock) === undefined) { this.rock = 0; this.#putDown(); }
       this.#ring();
@@ -97,6 +114,8 @@ export class Session {
     this.call = nextCall(this.state, this.heard, this.#charter);
     if (this.call !== null) this.changed();
   }
+  #look(): void { if (!this.heard.includes(PLAYS_ON) && this.state.result === null && this.state.burn.run === null) this.hopeless = outOfReach(this.state); }
+  playOn(): void { this.heard = [...this.heard, PLAYS_ON]; this.hopeless = null; this.changed(); }
   /** Opens a call that waits under Comms. */
   take(call: Call): void { this.call = greeted(this.state, this.heard, call); this.changed(); }
   /** Closes it unanswered. It goes on waiting. */
@@ -118,6 +137,7 @@ export class Session {
   }
 
   #tell(events: readonly GameEvent[]): void {
+    if (events.some(({ type }) => type === 'atTheDoor')) this.#away = false;
     if (events.some(({ type }) => type === 'ramBegan')) { this.open('burn'); this.rock = 0; }
     if (events.some(({ type }) => type === 'ramOver')) this.visit(0);
     for (const event of events) if (event.type === 'plansLanded') this.fresh = event.kinds; else if (event.type === 'plansCopied') this.fresh = [event.kind];

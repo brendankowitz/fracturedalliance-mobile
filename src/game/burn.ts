@@ -3,7 +3,7 @@ import type { Point } from './board';
 import { count, isRecord, list, number, orNull, shape } from './check';
 import { applyMove, stepMove, wholeFlight, type Flight, type MoveCommand, type MoveEvent } from './move';
 import { applyRun, askRun, stepRun, wholeRun, type RamCommand, type RamEvent, type Run } from './ram';
-import type { System } from './systems';
+import type { Command, System } from './systems';
 
 export interface BurnState {
   /** The ramming run under way. Nothing else on the belt moves until it is over. */
@@ -19,6 +19,8 @@ export interface BurnState {
 }
 export type BurnCommand = RamCommand | MoveCommand;
 export type BurnEvent = RamEvent | MoveEvent;
+/** What can be done during a ramming run: fly it, and nothing else. */
+export const flies = ({ type }: Command): boolean => type === 'steer' || type === 'overburn' || type === 'veer' || type === 'hurry' || type === 'home';
 
 export const burn: System = {
   slice: {

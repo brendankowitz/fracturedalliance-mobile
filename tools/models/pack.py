@@ -1,7 +1,7 @@
 """Usage: pack.py <bake dir> <art dir>   Turns rendered sprites into the small files the game loads."""
 import json, pathlib, shutil, sys
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageEnhance, ImageFilter
 from figures import FIGURES, frame
 
 EFFECTS = {'boom': 12, 'smoke': 1, 'flame': 8, 'trail': 8, 'fire': 8}  # and how many frames lie side by side
@@ -61,6 +61,18 @@ def icon(img, size=160):
     x, y = (x0 + x1 - side) // 2, (y0 + y1 - side) // 2
     square = img.crop((x, y, x + side, y + side)).resize((size, size), Image.LANCZOS)
     return fade(square, square.getchannel('A'), 18)
+
+
+def on_map(land, size=216):
+    """A rival's own rock as the map shows it. Everything on it is a few px there, so it gets a little more colour and a harder edge than the land it is made from."""
+    x0, y0, x1, y1 = land.getchannel('A').point(lambda v: 255 if v > 200 else 0).getbbox()
+    side = round(max(x1 - x0, y1 - y0) * 1.1)
+    x, y = (x0 + x1 - side) // 2, (y0 + y1 - side) // 2
+    small = land.crop((x, y, x + side, y + side)).resize((size, size), Image.LANCZOS)
+    alpha = small.getchannel('A')
+    small = ImageEnhance.Brightness(ImageEnhance.Color(small.convert('RGB')).enhance(1.15)).enhance(1.08).filter(ImageFilter.UnsharpMask(2, 55, 2))
+    small.putalpha(alpha)
+    return small
 
 
 GUNS = ('turn-turret', 'turn-popgun', 'turn-catcher')
@@ -176,6 +188,9 @@ for f in sorted(src.iterdir()):
         img, small = Image.open(f).convert('RGBA'), {'quality': 88, 'method': 6}
         if f.stem.startswith('turn-'):
             img = turning(img, *grid(f.stem), density=DENSITY.get(f.stem, 2.2), margin=MARGIN.get(f.stem, 0))
+            if f.stem == 'turn-helion':
+                side = img.width // 6
+                on_map(img.crop((3 * side, 0, 4 * side, side))).save(dst / 'map-helion.webp', quality=88, method=6)
             if f.stem in DENSITY:
                 small = {'quality': 82, 'alpha_quality': 85, 'method': 6}
         elif f.stem.startswith('find-'):
@@ -188,6 +203,8 @@ for f in sorted(src.iterdir()):
             img = clean(img)
             if f.stem not in UNLIT:
                 img = bloom(img)
+            if f.stem.startswith('rival-'):
+                on_map(img).save(dst / f'map-{f.stem[6:]}.webp', quality=88, method=6)
             if f.stem.startswith(LARGE):
                 small = {'quality': 80, 'alpha_quality': 80, 'method': 6}
             if not f.stem.startswith(NOT_PICKED) and not (src / f'icon-{f.stem}.png').exists():

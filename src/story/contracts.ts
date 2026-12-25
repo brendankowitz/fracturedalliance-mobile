@@ -16,6 +16,8 @@ export interface ContractStory {
   readonly mid: readonly Call[];
   readonly won: Talk;
   readonly lost: { readonly deadline: Talk; readonly command: Talk };
+  /** Where two are at war over us: what each says when we have broken their command, and when they have broken ours. */
+  readonly war?: { readonly beaten: Readonly<Record<'hollum' | 'grund', Talk>>; readonly beatUs: Readonly<Record<'hollum' | 'grund', Talk>> };
 }
 
 /** One reply, no cost. */
@@ -230,8 +232,8 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
         id: '6-choose', who: 'marlow', when: 'As soon as Odo\'s call is answered', lines: ['Both lines are flashing, captain. It is rather festive.', 'Pick one, and break the other\'s command by day 150. Or make them like you, both of them, if you can stand it.'],
         replies: [
           { text: 'Stand with the Elder', likely: 'Costs 1 trust with Odo. The Elder lends us what we have not used yet. Odo will be against us at Tribunal.', deed: 'side-elder', effects: [{ trust: { who: 'hollum', n: -1 } }] },
-          { text: 'Stand with Odo', likely: 'Costs 1 trust with the Elder. Odo lends us what we have not used yet. The Elder will be against us at Tribunal.', deed: 'side-odo', effects: [{ trust: { who: 'grund', n: -1 } }] },
-          { text: 'Neither. Make peace', likely: 'The hard way. It needs trust 4 with both by day 150, and neither of them lends us a thing.', deed: 'side-nobody', effects: [] },
+          { text: 'Stand with Odo', likely: 'Costs 1 trust with the Elder, whose rock is hard to take with ships. Odo lends us what we lack. The Elder will be against us at Tribunal.', deed: 'side-odo', effects: [{ trust: { who: 'grund', n: -1 } }] },
+          { text: 'Neither. Make peace', likely: 'The hard way. It needs trust 4 with both by day 150, and what we give to one costs trust with the other.', deed: 'side-nobody', effects: [] },
         ],
       },
     ],
@@ -250,6 +252,8 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
           { text: 'Not while they are armed', likely: 'Costs nothing. The crew eat all the dumplings.', effects: [] },
         ],
       },
+      { id: '6-bare', who: 'crew', when: 'Ships are coming for us, no turret works, and no ship but Late Fee is at home', lines: ['Ships are coming, captain, and not one turret up here works. We counted twice. It did not take long.', 'If the command centre falls, the whole contract goes with it. A turret beside it would help us sleep.'], replies: [{ text: 'A turret, then' }] },
+      { id: '6-hurt', who: 'crew', when: 'The first time our command centre is damaged', lines: ['That was the command centre, captain! It is still standing. One more hit and it is not, and then we have lost.', 'Tap it and repair it before anything else. The kettle can wait. We cannot believe we said that.'], replies: [{ text: 'Repair it now' }] },
       { id: '6-half', who: 'vex', when: 'Day 75 or later', lines: ['They have both asked this court to rule on Concord. I have told them that it is out of session.', 'It is not out of session. I am sitting in it. It is very quiet in here, captain.'], replies: [{ text: 'What are you not saying?' }] },
       { id: '6-near', who: 'odo', when: 'Trust is 4 with Odo and 3 with the Elder', lines: ['The stone sent me a pebble today. In a box. What does it mean? Is it a threat?', 'It is quite a nice pebble. I have put it by the bed.'], replies: [{ text: 'It means hello, Odo' }] },
     ],
@@ -258,13 +262,23 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
       deadline: { who: 'marlow', lines: ['Day 150, and they are still at it. That is one licence, captain.', 'They have both sent me the same angry letter. I wonder if they know.'] },
       command: { who: 'elder', lines: ['Your command is down. You stood in the middle. The middle is where it lands.'] },
     },
+    war: {
+      beaten: {
+        hollum: { who: 'odo', lines: ['That was my office, my friend. It was also my house. It had the good chair in it.', 'I am not shouting. When Odo does not shout, you should worry.'] },
+        grund: { who: 'elder', lines: ['It is quiet here. We know how that goes. We have had thirty-one years of it.', 'Take what your miners found, and go. We will not wave.'] },
+      },
+      beatUs: {
+        hollum: { who: 'odo', lines: ['Your command is down, my friend. You picked the stone, and I picked ships.', 'I am sorry about the roof. I am a little proud of the aim.'] },
+        grund: { who: 'elder', lines: ['Your command is down. You chose, and so did we. We did not enjoy it.'] },
+      },
+    },
   },
 
   '7': {
     id: '7', name: 'Tribunal',
-    brief: ['Reach the courthouse by day 100. Then choose how this ends, and live through it.', 'Friends will come to help. Anyone you have crossed will come to stop you.'],
+    brief: ['Reach the courthouse by day 120. Then choose how this ends, and live through it.', 'Friends will come to help. Anyone you have crossed will come to stop you.'],
     opening: [
-      { id: '7-hello', who: 'marlow', when: 'At the start', lines: ['That is Tribunal ahead, captain. The biggest piece there is.', 'You have until day 100 to reach the courthouse. About that writing. Burn it, please.'], replies: [{ text: 'You always say that' }] },
+      { id: '7-hello', who: 'marlow', when: 'At the start', lines: ['That is Tribunal ahead, captain. The biggest piece there is.', 'You have until day 120 to reach the courthouse. About that writing. Burn it, please.'], replies: [{ text: 'You always say that' }] },
       { id: '7-vex', who: 'vex', when: 'As soon as the first call is answered', lines: ['You are approaching a court of law with an asteroid.', 'I have to ask you to turn round. I have to. I do not have to sound as if I mean it.'], replies: [{ text: 'We are coming in, Vex' }] },
     ],
     mid: [
@@ -276,12 +290,12 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
       { id: '7-enemy-vex', who: 'vex', when: 'The first battle, only if Vex\'s trust is 0', lines: ['I have brought every ship I have, and your folder. The folder needed its own ship.'], replies: [{ text: 'I hope it can shoot' }] },
       { id: '7-crew', who: 'crew', when: 'Day 30 or later', lines: ['You can see the old street plan from up here. That was the station. That was a park.', 'Half of us are from down there, you know. We never said. You never asked, and that was kind.'], replies: [{ text: 'Which street was yours?' }] },
       { id: '7-helion', who: 'helion', when: 'Day 45 or later', lines: ['Helion reminds you that anything found on company time belongs to the company.', 'This includes rocks, ore, writing, and any feelings about the writing.'], replies: [{ text: 'My feelings are my own' }] },
-      { id: '7-late', who: 'marlow', when: 'Day 75 or later, before the courthouse is reached', lines: ['Day 100 is not far off, captain. I could tell head office that you got lost.', 'I would be quite happy to. I would be rather relieved. No? No. On you go, then.'], replies: [{ text: 'On I go' }] },
+      { id: '7-late', who: 'marlow', when: 'Day 90 or later, before the courthouse is reached', lines: ['Day 120 is not far off, captain. I could tell head office that you got lost.', 'I would be quite happy to. I would be rather relieved. No? No. On you go, then.'], replies: [{ text: 'On I go' }] },
       { id: '7-steps', who: 'crew', when: 'The courthouse is reached', lines: ['We are at the steps, captain. The door is open. There is a light on downstairs.', 'Vex has put out a chair for you. It has been here a while. It is dusty.'], replies: [{ text: 'I will go down alone' }] },
     ],
     won: { who: 'crew', lines: ['That is that, then. All of it. We thought it would feel bigger.', 'Nobody wants to go to bed. The cook is making pancakes.'] },
     lost: {
-      deadline: { who: 'vex', lines: ['It is day 100. The court is closed, and I have locked the door.', 'I left the chair out. You may try again. I would... not object.'] },
+      deadline: { who: 'vex', lines: ['It is day 120. The court is closed, and I have locked the door.', 'I left the chair out. You may try again. I would... not object.'] },
       command: { who: 'marlow', lines: ['Captain? Captain. Oh, thank goodness. Never mind the building.', 'It is one licence. I had already started writing something nice about you.'] },
     },
   },

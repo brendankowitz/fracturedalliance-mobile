@@ -45,7 +45,7 @@ export function Header({ session }: { readonly session: Session }): ReactElement
     <header className="metal top">
       <div className="readouts">
         {quick ? <div className={`led ${clock.docked ? 'green' : 'amber'}`}><small>Hauler {state.quick.hauler}</small><b data-testid="hauler">{wait}</b><i>{wait === 1 ? 'day' : 'days'} {clock.docked ? 'left' : 'away'}</i></div>
-          : <div className={`led ${left < 15 ? 'red' : 'amber'}`}><small>Day</small><b data-testid="day">{Math.min(deadline, dayOf(state))}</b><i>of {deadline}</i></div>}
+          : <div className={`led ${left < 15 ? 'red' : 'amber'}`}><small>Day</small><b data-testid="day">{Math.min(deadline, dayOf(state))}</b><i>{Number.isFinite(deadline) ? `of ${deadline}` : 'no hurry'}</i></div>}
         <button type="button" className="led green purse" aria-haspopup="dialog" onClick={() => { session.setMoney(true); }}><small>Credits{state.crewUnpaid && <span className="red"> Unpaid</span>}</small><b data-testid="credits">{Math.floor(state.credits).toLocaleString('en')}</b><i className={balance < 0 ? 'red' : ''}>{signed(balance)} a day</i></button>
         <button type="button" className="key small" aria-label="Menu" onClick={() => { session.setMenu(true); }}><Icon name="menu" /></button>
       </div>

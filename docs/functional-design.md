@@ -224,16 +224,24 @@ There are nine contracts. You play seven, because twice you choose between two. 
 *The Elder and Odo each blame the other for Concord. Both call you at once.*
 
 - **Goal:** by day 150, break the losing side's command, or make peace by reaching trust 4 with both.
-- **New:** asteroid engines of your own, and ramming. Your ally lends you ships or missiles, whichever you have not used yet.
-- **The catch:** whoever you refuse will be waiting at Tribunal. Peace is the hardest path, and brings both as friends.
+- **New:** asteroid engines of your own from day 8, and ramming. Your ally lends you ships or missiles, whichever you have not used yet. If you take no side, the crew find you some.
+- **The war:** refusing a side costs 1 trust with them, and their ships come from day 24, about every 22 days. If you take no side, whoever trusts you less comes, until they sign a truce. Nobody attacks within 8 days of anybody else. Trust starts at 3 at most, so peace is never won on the first day.
+- **Walls:** 16 walls stand round Odo's command and 8 round the Elder's, whose ships are the tougher ones. For the same reason the Elder sends fewer of them, one at first, and pays back what we did to them with two ships at most, in one visit for everything up to then. Each of them has one ship more than usual to meet an attack. Every hit from a ship or a missile takes one down, and they are not put up again, so a second attack goes on where the first one stopped. The Elder's rock is the hard one to take with ships: whoever plans well does it, and whoever does not has missiles, the rock itself and peace left. The choice of sides says so. A rock flown into them does not notice walls.
+- **The catch:** whoever you refuse will be waiting at Tribunal. What you give to one costs as much trust with the other, so peace is the hardest path. It brings both as friends.
 - **Plate:** the second evidence. It clears two more. Now you can make an accusation.
 
 ### 7. Tribunal
 
 *Marlow: "About that writing. Burn it, please."*
 
-- **Goal:** reach the courthouse by day 100, then choose an ending and survive it.
+- **Goal:** reach the courthouse by day 120, then choose an ending and survive it. The rock itself has to go there, on engines of its own.
 - **New:** nothing. This one asks for everything you have learned.
+- **On the way:** patrols set out for you from day 24, every 20 days.
+- **At the courthouse:** the clock stops, and the guard rises in two halves. Friends who trust you 3 or more bring ships of their own. So do the enemies, and whoever you refused in Crossfire is one of them.
+- **At the door:** nobody attacks, so there is time to build before you choose. A choice can be taken back until it is confirmed.
+- **Ram it:** the ending comes however well the last run is flown, because nobody else is on board to be lost. It needs no engine: this close, the rock falls in by itself. So whoever got through the guard can always finish. Veering off leads back to the door.
+- **Tell everyone:** 20 days on the air, with four raids that can all be seen coming. The rock cannot move meanwhile.
+- **Sell it:** Helion's ship waits as far away as there is room, and two ships come after you every 5 days.
 - **The catch:** friends you made come to help. So do the enemies.
 - **Plate:** the whole night, start to finish, and the truth.
 
@@ -352,7 +360,7 @@ These words mean the same thing everywhere in the game.
 | **Warning** | Before a rival breaks a truce, their portrait changes and a call says something slightly wrong. The attack comes at least 6 days later |
 | **Trust** | 0 to 5. Vex starts at 1, the others at 2. At 0 they come for you. At 3 they will sign a truce. At 5 they send help |
 | **Gaining trust** | 1 for filling their order, for each demand met, or for 20 days of truce kept. A gift of 10 crates they like also gives 1, once a contract |
-| **Losing trust** | 1 for refusing a demand or selling to their enemy during a war, 2 for a caught agent, all of it for breaking a truce |
+| **Losing trust** | 1 for refusing a demand, 1 when their enemy in a war gets a gift from you or trusts you more for a deal kept, 2 for a caught agent, all of it for breaking a truce |
 | **Grudge** | Trust lost by destroying something. It returns half as fast as other trust |
 | **Broke** | Once a contract, Marlow will lend 300 credits. You owe 15 crates, taken from the next hauler |
 | **Won** | The goal is met, even if a raid is overhead |
@@ -367,7 +375,7 @@ These words mean the same thing everywhere in the game.
 - Every ore has its own shape as well as its colour, every sound has something to see, and the buttons can swap sides for left hands.
 - Any building can be taken down for half its price.
 - A contract or a belt can be restarted from the menu at any time: the same rock from day 1, and no licence lost.
-- If you cannot win any more, the game says so and offers that restart.
+- If there is no time left to win, the game says so once and offers the same restart. While there is any doubt, it says nothing.
 
 ## Everything points where it acts
 
@@ -392,7 +400,7 @@ You keep one of three after each win. Each changes a rule and most have a price.
 | Split warheads | Scatter missiles split again. Silos hold 4, not 6 |
 | Hungry guns | Turrets need no power, but fire only on red alert |
 | Cold start | One free engine in every contract, and it needs no ember |
-| Deep veins | Mines dig twice as much for 40 days, then run dry |
+| Deep veins | Mines dig twice as much for 40 days, then run dry. The last seam of each ore goes on at the usual pace, so no order is ever impossible |
 | Paper walls | Buildings cost half. Any hit destroys them |
 | Loud neighbours | Habitats are never spoiled by noise. Raids are seen 10 seconds ahead, not 20 |
 | Open hold | The hauler stays 10 days, but comes every 18 |
@@ -508,7 +516,7 @@ The contracts and their goals keep their order, so you always know what you are 
 
 ### After an ending
 
-- **The belt remembers.** After *Ram it* the Kryll are scattered raiders, and you name your new rock. After *Tell everyone* you start with a truce. After *Sell it* you start rich and distrusted.
+- **The belt remembers.** After *Ram it* the Kryll are scattered raiders who come with one ship fewer, and you name your new rock. After *Tell everyone* you start with a truce with everybody. After *Sell it* you start with 400 credits more, and everybody trusts you 1 less.
 - **The archive** keeps every truth and ending you have found: six truths, three endings, eighteen to collect.
 - **Harder terms.** After your first finished charter you may sign extra clauses, such as shorter deadlines or no pausing. Each one unlocks something: a hull, a warhead, a blueprint or a paint scheme.
 - **Nothing makes you stronger outright.** Unlocks add choices, not power.

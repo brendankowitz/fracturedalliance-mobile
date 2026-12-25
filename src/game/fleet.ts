@@ -1,6 +1,7 @@
 /** Our ships: building and fitting them, sending them to other rocks, and what we call to them in a battle. */
 import { count, flag, list, number, one, orNull, shape, text } from './check';
 import { bringContempt, newContempt, planContempt, type ContemptState } from './contempt';
+import { guardsRecord, RECORD } from './court';
 import { DAY } from './content';
 import { daysTo, inPieces } from './belt';
 import { CRAFT_HULLS, CRAFTS, cruise, fitted, HULL_NAMES, HULLS, hullOf, newShip, newWarship, PART_NAMES, PARTS, racksOf, type CraftHull, type Hull, type Part } from './hulls';
@@ -8,6 +9,7 @@ import { sendOff } from './journeys';
 import { isWar } from './raid';
 import { isSpared, provoke } from './relations';
 import { garrison } from './rival';
+import { onOurSide, OUR_SIDE } from './sides';
 import { colonyAt, contractOf, underAttack, type Colony, type GameState, type Ship } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { hauler } from './trade';
@@ -184,6 +186,8 @@ function depart(state: GameState, crafts: readonly Craft[], from: number, to: nu
 export function stuck(state: GameState, from: number, to: number): string | null {
   const target = colonyAt(state, to);
   if (target === undefined || from === to || inPieces(state, to)) return 'Nobody lives there';
+  if (onOurSide(state, to)) return OUR_SIDE;
+  if (guardsRecord(state, to)) return RECORD;
   if (sailors(state, from).length === 0) return 'No ship is ready to go';
   return colonyAt(state, from)?.ships.some((ship) => ship.side === 'us') === true ? 'The fleet is in a battle' : null;
 }

@@ -23,7 +23,7 @@ export interface BeltPlan {
   /** How many, with Anvil and the rivals'. A wreck field has some wrecks besides. */
   readonly rocks: number;
   /** How well built each of them is, from 1 to 5. */
-  readonly rivals: readonly { readonly who: Rival; readonly strength: number }[];
+  readonly rivals: readonly { readonly who: Rival; readonly strength: number; /** Whether the courthouse stands on it. */ readonly court?: true }[];
   /** Left to the seed when it is not given. */
   readonly shape?: ShapeId;
   /** An ore that Anvil has none of, so that it has to be found. */
@@ -33,7 +33,7 @@ export interface BeltPlan {
 }
 
 /** Rocks on the map as they are drawn. Each is a picture in design/art. */
-const LOOKS = ['map-anvil', 'map-rock-1', 'map-rock-2', 'map-rock-3', 'map-rock-4', 'map-rock-5', 'map-rock-6', 'map-ice', 'map-core', 'map-wreck', 'map-tribunal'] as const;
+const LOOKS = ['map-anvil', 'map-rock-1', 'map-rock-2', 'map-rock-3', 'map-rock-4', 'map-rock-5', 'map-rock-6', 'map-ice', 'map-core', 'map-wreck', 'map-tribunal', 'map-helion'] as const;
 export type RockLook = (typeof LOOKS)[number];
 
 export interface BeltRock extends Point {
@@ -197,6 +197,7 @@ export function scoutTrip(state: GameState, from: number, to: number): Trip {
 }
 
 export const isWreck = (rock: BeltRock): boolean => rock.look === 'map-wreck';
+const isShip = (rock: BeltRock): boolean => rock.look === 'map-helion';
 /** People already on their way to a rock. */
 const coming = (state: GameState, to: number): number =>
   state.belt.journeys.reduce((sum, trip) => sum + (trip.kind === 'settlers' && trip.side === 'us' && trip.to === to ? trip.load.people : 0), 0);
@@ -205,6 +206,7 @@ export function settleTrip(state: GameState, from: number, to: number): Trip {
   const trouble = rock === undefined || home?.owner !== 'us' ? 'Nobody to send'
     : !rock.seen ? 'Send Late Fee to look first'
     : isWreck(rock) ? 'Nobody can live on a wreck'
+    : isShip(rock) ? 'They have not asked us in'
     : rock.owner !== null ? 'Somebody lives there'
     : coming(state, to) > 0 ? 'Settlers are on their way'
     : home.people < people + stay ? `Needs ${people + stay - home.people} more people here first` : short(state, credits);

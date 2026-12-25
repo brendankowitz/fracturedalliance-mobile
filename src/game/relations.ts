@@ -10,6 +10,8 @@ import { DAY, ORES, TANK, type Ore } from './content';
 import { sendOff } from './journeys';
 import { clearDay, isWar, planRaid, warning, type Coming } from './raid';
 import { createRng } from './rng';
+import { isLast } from './court';
+import { enemyOf, refusedBy } from './sides';
 import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState, type Owner, type Rival } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { newShip, newWarship } from './hulls';
@@ -28,7 +30,7 @@ const BREAKING_DAYS = 8;
 export const ANNOUNCED_DAYS = 6;
 const ANGRY_DAYS = 11;
 /** Between any two raids by the same rival, whatever each is about. */
-const APART_DAYS = 8;
+export const APART_DAYS = 8;
 /** The first day that each comes at the start of a contract, so that two never come at once. The Grund only pay back. */
 const PEACE_DAYS: Readonly<Record<Rival, number>> = { kryll: 34, hollum: 26, grund: Infinity };
 export const DEMAND = { answerDays: 8, ships: [2, 2, 3, 3, 4, 4, 5] } as const;
@@ -149,6 +151,32 @@ export function changeTrust(state: GameState, who: Rival, n: number, events: Gam
   if (moved !== 0) events.push({ type: 'trust', who, n: moved });
 }
 
+/** What they are given pleases them, and costs as much with whoever is at war with them. */
+function please(state: GameState, who: Rival, events: GameEvent[]): void {
+  const enemy = enemyOf(state, who);
+  changeTrust(state, who, 1, events);
+  if (enemy !== null) changeTrust(state, enemy, -1, events);
+}
+
+/** The same game with relations that can be changed without anybody noticing, for promising exactly what the rules themselves would do. */
+export function whatIf(state: GameState): GameState {
+  const { relations: now } = state;
+  return { ...state, relations: { ...now, trust: { ...now.trust }, grudge: { ...now.grudge }, halfway: { ...now.halfway }, truce: { ...now.truce }, breaking: { ...now.breaking }, blame: now.blame === null ? null : { ...now.blame } } };
+}
+/** What a gift that they like would do to everybody's trust. */
+export function giftBrings(state: GameState, who: Rival): Readonly<Record<Rival, number>> {
+  const then = whatIf(state), { trust: now } = state.relations;
+  please(then, who, []);
+  const { trust } = then.relations;
+  return { kryll: trust.kryll - now.kryll, hollum: trust.hollum - now.hollum, grund: trust.grund - now.grund };
+}
+/** Whether they would trust us more for a favour. Nobody does above the most there is, and a grudge takes the first of it. */
+export function wouldTrust(state: GameState, who: Rival): boolean {
+  const then = whatIf(state);
+  changeTrust(then, who, 1, []);
+  return then.relations.trust[who] > state.relations.trust[who];
+}
+
 /** Whether a truce holds with them. */
 export const atPeace = (state: GameState, who: Rival): boolean => state.relations.truce[who] !== null;
 export const isBroken = (state: GameState, who: Rival): boolean => state.relations.broken.includes(who);
@@ -164,8 +192,8 @@ export const isBlamed = ({ relations: { blame }, tick }: GameState, who: Rival):
 /** Whether an attack on them would be held against somebody else. */
 export const isFramed = ({ relations: { blame }, tick }: GameState, who: Rival): boolean => blame !== null && blame.who === who && (blame.until === null || tick <= blame.until);
 
-/** Whether they and we leave each other alone on their rock. An attack that somebody else is blamed for is one all the same. */
-export const isSpared = (state: GameState, who: Owner): boolean => who !== 'us' && atPeace(state, who) && !isFramed(state, who);
+/** Whether they and we leave each other alone on their rock: under a truce, or because we stand with them. An attack that somebody else is blamed for is one all the same, but nobody attacks their own side. */
+export const isSpared = (state: GameState, who: Owner): boolean => who !== 'us' && (state.sides.ally === who || (atPeace(state, who) && !isFramed(state, who)));
 
 /** Called by whoever attacks a rival. Breaking a truce costs all of their trust, and some of everybody else's. */
 export function provoke(state: GameState, who: Rival, events: GameEvent[]): void {
@@ -209,7 +237,8 @@ export const raidsBy = ({ raid, belt }: GameState, who: Rival): number[] =>
 function nextDue(state: GameState, who: Rival, days: number): number {
   const due = Math.max(state.tick + days * DAY, Math.max(state.relations.raids[who].last ?? -Infinity, ...raidsBy(state, who)) + APART_DAYS * DAY), hunt = nextHunt(state);
   // Nobody cares to be there at the same time as the gunship.
-  return hunt !== null && Math.abs(due - hunt) < APART_DAYS * DAY ? hunt + APART_DAYS * DAY : due;
+  if (hunt !== null && Math.abs(due - hunt) < APART_DAYS * DAY) return hunt + APART_DAYS * DAY;
+  return contractOf(state).sides === undefined ? due : clearDay(state, who, 0, due);
 }
 /** The tick the gunship is over Anvil: now, while it is here. Null without one. */
 function nextHunt({ rocks: [anvil], fleet: { contempt }, belt: { journeys }, tick }: GameState): number | null {
@@ -218,7 +247,7 @@ function nextHunt({ rocks: [anvil], fleet: { contempt }, belt: { journeys }, tic
 }
 
 /** Sends a raid for what they think of us. Under a truce they first break it, and that takes longer. */
-function comeFor(state: GameState, who: Rival, ships: number, events: GameEvent[]): void {
+export function comeFor(state: GameState, who: Rival, ships: number, events: GameEvent[]): void {
   const { relations } = state, days = atPeace(state, who) ? BREAKING_DAYS : ANNOUNCED_DAYS, due = nextDue(state, who, days), before = relations.breaking[who];
   // They are on their way already, and only bring more.
   if (before !== null) { relations.breaking[who] = { ...before, ships: Math.max(ships, before.ships) }; return; }
@@ -241,7 +270,7 @@ export function makeWay(state: GameState, who: Rival, due: number, own: readonly
   const { fleet: { contempt }, relations: { raids, breaking } } = state, apart = APART_DAYS * DAY;
   if (contempt !== null && contempt.next !== null && Math.abs(contempt.next - due) < DAY) contempt.next = clearDay(state, null, 0, due + DAY);
   for (const each of [who, ...RIVALS.filter((other) => other !== who)]) {
-    const mine = each === who, warned = breaking[each], near = mine ? apart : DAY;
+    const mine = each === who, warned = breaking[each], near = mine || contractOf(state).sides !== undefined ? apart : DAY;
     let free = mine ? due + apart : 0;
     const later = (planned: number, rock: number): number => {
       if (planned <= due - near) return planned;
@@ -262,7 +291,8 @@ export function makeWay(state: GameState, who: Rival, due: number, own: readonly
 /** At no trust at all they come, again and again. */
 function angers(state: GameState, who: Rival, events: GameEvent[]): void {
   const { sent, last } = state.relations.raids[who];
-  if (state.relations.trust[who] > 0 || state.tick < (last === null || sent === 0 || who === 'grund' ? PEACE_DAYS[who] * DAY : last + (ANGRY_DAYS - ANNOUNCED_DAYS) * DAY)) return;
+  // Whoever is at war over us has a timetable, and needs no other reason. So has everybody on the way to the courthouse.
+  if (isLast(state) || who === refusedBy(state) || (state.sides.ally === 'nobody' && who !== 'kryll') || state.relations.trust[who] > 0 || state.tick < (last === null || sent === 0 || who === 'grund' ? PEACE_DAYS[who] * DAY : last + (ANGRY_DAYS - ANNOUNCED_DAYS) * DAY)) return;
   if (!atPeace(state, who)) ring(state, who, 'attack', events);
   comeFor(state, who, 2 + Math.min(3, sent), events);
 }
@@ -379,7 +409,7 @@ function endHaul(state: GameState, deal: StandingDeal, events: GameEvent[]): voi
     deal.kept += 1;
     deal.missed = 0;
     events.push({ type: 'dealKept', who });
-    if (deal.kept % DEAL.earns === 0) changeTrust(state, who, 1, events);
+    if (deal.kept % DEAL.earns === 0) please(state, who, events);
     return;
   }
   deal.kept = 0;
@@ -476,7 +506,10 @@ function suffer(state: GameState, who: Rival, destroyed: boolean, events: GameEv
 function payBack(state: GameState, events: GameEvent[]): void {
   const { relations } = state, { owed } = relations;
   if (owed === 0 || isBroken(state, 'grund') || state.rocks.some((colony) => colony.owner === 'grund' && underAttack(colony))) return;
-  const ships = Math.min(6, owed), volleys = Math.min(4, Math.ceil((2 * owed) / ships)), due = nextDue(state, 'grund', ANNOUNCED_DAYS);
+  // In a war over us they come by a timetable as well. So what they pay back is smaller, and one visit pays for every salvo up to then.
+  const { sides } = contractOf(state);
+  if (sides !== undefined && raidsBy(state, 'grund').length > 0) return;
+  const ships = Math.min(sides?.paysBack ?? 6, owed), volleys = Math.min(4, Math.ceil((2 * owed) / ships)), due = nextDue(state, 'grund', ANNOUNCED_DAYS);
   relations.owed = 0;
   relations.raids.grund = { sent: relations.raids.grund.sent + 1, last: due };
   ring(state, 'grund', 'attack', events);
@@ -530,7 +563,7 @@ function obey(state: GameState, command: Parameters<System['apply']>[1], events:
       if (command.ore !== GIFT.likes[command.who]) { speak(state, command.who, 'giftUnwanted'); return true; }
       relations.gifted.push(command.who);
       speak(state, command.who, 'gift');
-      changeTrust(state, command.who, 1, events);
+      please(state, command.who, events);
       return true;
     case 'agent': {
       const { who, task } = command, home = homeOf(state, who);
@@ -609,11 +642,12 @@ export const relations: System = {
     };
   },
   carryIn(state, { trust, grudge }) {
-    const { relations: now, rules } = state, { demands } = contractOf(state);
+    const { relations: now, rules } = state, { demands, mostTrust = MOST_TRUST } = contractOf(state);
     now.grudge = { ...grudge };
     if (trust !== null) now.trust = { ...trust };
     now.trust.hollum = Math.max(now.trust.hollum, rules.leastHollum);
     now.trust.grund = Math.max(now.trust.grund, rules.leastGrund);
+    for (const who of RIVALS) now.trust[who] = Math.min(now.trust[who], mostTrust);
     if (demands !== undefined) now.trust[demands.who] = Math.min(now.trust[demands.who], demands.mostTrust);
   },
   carryOut: ({ relations: { trust, grudge } }) => ({ trust: { ...trust }, grudge: { ...grudge } }),

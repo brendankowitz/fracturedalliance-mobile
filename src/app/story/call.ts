@@ -4,12 +4,15 @@ import type { ContractId } from '@game/contracts';
 import { hasBerth } from '@game/fleet';
 import type { GameState } from '@game/state';
 import type { Command } from '@game/systems';
+import type { EndingId } from '../../story/endings';
 import type { Call as Written, Deed, Effect, Speaker, TruthId } from '../../story/types';
 
 export interface Reply {
   readonly text: string;
   /** What it will probably cost or bring, shown under it. */
   readonly likely?: string;
+  /** The same with the numbers in it, for a choice that cannot be taken back. It is asked twice, and this shows in between. */
+  readonly sure?: string;
   /** Credits, crates or people to give up. A reply with a cost asks to be tapped twice, and cannot be given without the means. */
   readonly cost?: readonly Effect[];
   /** What it sets in motion, once it is paid for. */
@@ -37,15 +40,19 @@ export interface Call {
 }
 
 /** What the story so far has to do with who calls. */
-export interface Charter { readonly truth: TruthId | null; readonly path: readonly ContractId[] }
+export interface Charter { readonly truth: TruthId | null; readonly path: readonly ContractId[]; /** How the charter before this one ended. */ readonly before: EndingId | null }
 /** For a contract that stands by itself. */
-export const NO_CHARTER: Charter = { truth: null, path: [] };
+export const NO_CHARTER: Charter = { truth: null, path: [], before: null };
 export type When = (state: GameState, charter: Charter) => boolean;
 
 /** What one contract adds to its calls in src/story/contracts.ts. A call that is not in `when` never comes. */
 export interface ContractCalls {
   readonly when: Readonly<Record<string, When>>;
   readonly deeds?: Readonly<Partial<Record<Deed, readonly Command[]>>>;
+  /** What the first answer to a call will bring as things are, where the words in src/story could promise too much. */
+  readonly likely?: Readonly<Partial<Record<string, (state: GameState) => string>>>;
+  /** What a deed comes to exactly, for one that is asked about twice. */
+  readonly sure?: Readonly<Partial<Record<Deed, (state: GameState) => string>>>;
 }
 
 const isCost = (effect: Effect): boolean => ('credits' in effect && effect.credits < 0) || ('crates' in effect && effect.crates.n < 0) || ('people' in effect && effect.people < 0);
@@ -62,16 +69,18 @@ export function useless(state: GameState, reply: Reply): string | null {
 
 interface Around {
   readonly deeds?: ContractCalls['deeds'];
+  readonly sure?: ContractCalls['sure'];
+  readonly likely?: ContractCalls['likely'];
   /** Where everything a reply brings lands. Anvil when it is not given. */
   readonly rock?: number;
   /** What tells the game that this reply was given, by its place among them. -1 is for "Not today". */
   readonly close?: (reply: number) => readonly Command[];
 }
-export function toCall(state: GameState, { id, who, lines, replies }: Omit<Written, 'when'>, { deeds = {}, rock = 0, close = () => [] }: Around = {}): Call {
-  const ready = ({ text, likely, effects = [], deed }: Written['replies'][number], n: number): Reply => {
-    const cost = effects.filter(isCost);
+export function toCall(state: GameState, { id, who, lines, replies }: Omit<Written, 'when'>, { deeds = {}, sure = {}, likely: brings = {}, rock = 0, close = () => [] }: Around = {}): Call {
+  const ready = ({ text, likely: usual, effects = [], deed }: Written['replies'][number], n: number): Reply => {
+    const likely = n === 0 ? brings[id]?.(state) ?? usual : usual, cost = effects.filter(isCost), exact = deed === undefined ? undefined : sure[deed]?.(state);
     return {
-      text, ...(likely === undefined ? {} : { likely }), ...(cost.length === 0 ? {} : { cost }),
+      text, ...(likely === undefined ? {} : { likely }), ...(exact === undefined ? {} : { sure: exact }), ...(cost.length === 0 ? {} : { cost }),
       then: [...effects.filter((effect) => !isCost(effect)).map((effect) => ({ type: 'effect', rock, effect }) as const), ...(deed === undefined ? [] : deeds[deed] ?? []), ...close(n)],
     };
   };

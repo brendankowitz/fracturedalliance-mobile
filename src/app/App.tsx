@@ -7,9 +7,10 @@ import { BeltLobby, BeltOver } from './components/Belt';
 import { BlueprintScreen } from './components/Blueprints';
 import { CaptainScreen } from './components/Captains';
 import { ChoiceScreen } from './components/ChoiceScreen';
+import { FinaleScreen, NameScreen } from './components/Ending';
 import { Play } from './components/Play';
 import { SettingsScreen } from './components/Settings';
-import { EndScreen, FlightOver, GraphicsLost, LostScreen, PlateScreen, Sideways, Title } from './components/Screens';
+import { FlightOver, GraphicsLost, LostScreen, PlateScreen, Sideways, Title } from './components/Screens';
 
 /** Where on the picture a finger is. */
 function where(event: PointerEvent): Point {
@@ -45,13 +46,14 @@ export function App({ game }: { readonly game: Game }): ReactElement {
       {screen === 'plate' && <PlateScreen game={game} />}
       {(screen === 'lost' || screen === 'over') && <LostScreen game={game} />}
       {screen === 'choice' && <ChoiceScreen game={game} />}
+      {screen === 'name' && <NameScreen game={game} />}
+      {screen === 'finale' && <FinaleScreen game={game} />}
       {screen === 'captain' && <CaptainScreen game={game} />}
       {screen === 'blueprint' && <BlueprintScreen game={game} />}
       {screen === 'belt' && <BeltLobby game={game} />}
       {screen === 'beltOver' && <BeltOver game={game} />}
       {screen === 'archive' && <ArchiveScreen game={game} />}
       {screen === 'settings' && <SettingsScreen game={game} />}
-      {screen === 'end' && <EndScreen game={game} />}
       {game.graphics !== 'fine' && <GraphicsLost game={game} />}
       {game.sideways && <Sideways />}
     </main>

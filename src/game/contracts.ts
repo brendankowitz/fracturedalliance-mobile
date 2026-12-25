@@ -49,6 +49,21 @@ export interface ContractDef {
   readonly deals?: boolean;
   /** Whether an agent can be hired. Where they can, nobody sees a rival's rock before one has been there. */
   readonly agents?: boolean;
+  /** Two at war who both want us. Nobody attacks within 8 days of anybody else. */
+  readonly sides?: {
+    /** How the one we refuse comes for us: the first day, the days between, and the ships. The Elder's are bastions, so fewer do. */
+    readonly first: number; readonly every: number; readonly ships: Readonly<Record<'hollum' | 'grund', readonly number[]>>;
+    /** The most ships that the Elder sends for what we did to them, besides those. */
+    readonly paysBack: number;
+    /** How many more ships than usual come up to meet an attack on either. */
+    readonly guards: number;
+    /** The hits that the walls round each command take before it feels one. */
+    readonly walls: Readonly<Record<'hollum' | 'grund', number>>;
+  };
+  /** The most trust that anybody starts with, however well we parted. */
+  readonly mostTrust?: number;
+  /** Buildings that cannot be built from the first day, and the day from which they can. */
+  readonly later?: Readonly<Partial<Record<Kind, number>>>;
   /** The day head office lends a second rock and a freighter to whoever has never had them. */
   readonly lends?: number;
   /** The piece of the recorder that winning it turns up. */
@@ -126,15 +141,16 @@ export const CONTRACTS: Readonly<Record<ContractId, ContractDef>> = {
   },
 
   '6': {
-    name: 'Crossfire', goal: { kind: 'breakOrPeace', trust: 4 }, deadline: 150, plate: 6, next: ['7'], ready: false,
-    views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine'], raids: [],
-    belt: { rocks: 9, rivals: [{ who: 'hollum', strength: 4 }, { who: 'grund', strength: 4 }] },
+    name: 'Crossfire', grant: 1200, goal: { kind: 'breakOrPeace', trust: 4 }, deadline: 150, plate: 6, next: ['7'], ready: true,
+    views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine', 'silo'], raids: [], agents: true, deals: true,
+    later: { engine: 8 }, mostTrust: 3, sides: { first: 24, every: 22, ships: { hollum: [2, 2, 3, 3], grund: [1, 1, 1, 2] }, paysBack: 2, guards: 1, walls: { hollum: 16, grund: 8 } },
+    belt: { rocks: 9, rivals: [{ who: 'hollum', strength: 3 }, { who: 'grund', strength: 3 }] },
   },
 
   '7': {
-    name: 'Tribunal', goal: { kind: 'reach', place: 'courthouse' }, deadline: 100, plate: 7, next: [], ready: false,
+    name: 'Tribunal', grant: 1800, goal: { kind: 'reach', place: 'courthouse' }, deadline: 120, plate: 7, next: [], ready: true,
     views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine'], raids: [],
-    belt: { rocks: 9, rivals: [{ who: 'kryll', strength: 5 }] },
+    belt: { rocks: 9, rivals: [{ who: 'kryll', strength: 5, court: true }] },
   },
 };
 

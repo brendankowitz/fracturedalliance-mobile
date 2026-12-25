@@ -12,7 +12,7 @@ import { apply, step } from './step';
 import type { GameEvent } from './systems';
 import { buyer, priceOf } from './trade';
 
-const CARRY = { trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: PLAIN_FLAGSHIP, craters: [], plans: [], copied: false, unlocks: [], hints: 0 };
+const CARRY = { trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: PLAIN_FLAGSHIP, craters: [], refused: null, plans: [], copied: false, unlocks: [], hints: 0 };
 /** Contract 1, where no raid spoils the counting. */
 const game = (setup: Partial<Setup> = {}): GameState => { const state = newGame('1', 4, { ...PLAIN, ...setup }); state.credits = 5000; return state; };
 /** Puts one up on the first ground that takes it, already finished. */
@@ -71,6 +71,13 @@ describe('blueprints', () => {
     expect(anvil.site.seams[cell]).toBeNull();
     expect(digging(state, anvil)).toBe(0);
     expect(run(state, 3 * DAY).some((e) => e.type === 'dug')).toBe(false);
+  });
+  it('deep veins: the last seam of an ore only goes back to one crate a day, so that nobody can ask for what is not there', () => {
+    const state = game({ blueprints: ['veins'] }), [anvil] = state.rocks, cell = put(state, 'mine'), ore = anvil.site.seams[cell];
+    anvil.site = { ...anvil.site, seams: anvil.site.seams.map((seam, at) => (at !== cell && seam === ore ? null : seam)) };
+    const events = Array.from({ length: 41 }, () => { anvil.stores.ember = 0; return run(state, DAY); }).flat();
+    expect(events.some((e) => e.type === 'dry')).toBe(false);
+    expect([anvil.site.seams[cell], digging(state, anvil), daysLeft(state, anvil, cell)]).toEqual([ore, 1, null]);
   });
   it('salvage rights: three crates from every ship shot down, as far as there is room', () => {
     const state = game({ blueprints: ['salvage'] }), [anvil] = state.rocks, events: GameEvent[] = [];

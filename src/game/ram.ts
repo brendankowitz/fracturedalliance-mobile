@@ -12,8 +12,10 @@ import { CONTEMPT } from './contempt';
 import { isHome } from './fleet';
 import { burnsADay, lieBeside, skyOver } from './move';
 import { inPicture, strike } from './raid';
-import { changeTrust, isBlamed, MOST_TRUST, provoke, RIVALS, silence } from './relations';
+import { changeTrust, isBlamed, MOST_TRUST, provoke, RIVALS, silence, whatIf } from './relations';
 import { createRng } from './rng';
+import { onOurSide, OUR_SIDE } from './sides';
+import { guardsRecord, leaveCourt, RECORD, tooLate } from './court';
 import { colonyAt, type Building, type Colony, type GameState, type Rival, type Side } from './state';
 import type { GameEvent } from './systems';
 import { hauler } from './trade';
@@ -126,6 +128,8 @@ export const LAST_CHANCE = 4;
 export const secondsLeft = (run: Run): number => run.far / Math.max(1, run.speed);
 export const canVeer = (run: Run): boolean => run.phase === 'flying' && secondsLeft(run) > LAST_CHANCE;
 
+/** The run that ends the story, with everybody off the rock. */
+const isFinal = ({ court: { phase } }: GameState): boolean => phase === 'ram';
 /** How heavy a rock is: the rock itself, and everything on it. */
 const weight = (colony: Colony): number => 24 + colony.buildings.reduce((sum, b) => sum + (b.kind === 'shield' && b.on ? 4 : b.hurt ? 0.5 : 1), 0);
 /** Below this much left of us, our command centre goes too. */
@@ -133,6 +137,8 @@ const DEADLY = 25;
 export interface Likely { readonly ours: number; readonly theirs: number; /** Whether their command centre goes, and whether ours does. */ readonly breaks: boolean; readonly deadly: boolean }
 /** What would be left of both, in hundredths, if they met at this speed and this far from the middle. */
 export function likely(state: GameState, target: Colony, speed: number, off = 0): Likely {
+  // The last one ends the story however it is flown. Nothing is left of either, and nobody else is on board to be lost.
+  if (isFinal(state)) return { ours: 0, theirs: 0, breaks: true, deadly: false };
   const force = ((speed - 14) / 27) * (weight(state.rocks[0]) / weight(target)) * (1 - 0.35 * Math.min(1, Math.abs(off) / WAY.side));
   const share = (least: number, most: number, at: number): number => Math.round(Math.max(least, Math.min(most, at)));
   const ours = share(5, 90, 62 * force);
@@ -151,6 +157,8 @@ const EVERY = { turret: 9, missile: 11 } as const;
 const REACH = { round: 112, missile: 128 } as const;
 /** Ticks until the dust has settled. After that it waits for the player. */
 export const CRASH_TICKS = 6.4 * TICKS_PER_SECOND;
+/** The last of all is over sooner. What became of both is told from somewhere else, because nobody is here to see it. */
+const FLASH_TICKS = 3 * TICKS_PER_SECOND;
 const VEER_TICKS = 3 * TICKS_PER_SECOND;
 
 /** How near we have to be on the map before a run can begin, in its steps. */
@@ -159,10 +167,12 @@ export const RUN_UP = 24;
 export function runLacks(state: GameState, target: number): string | null {
   const need = burnsADay(state), left = hauler(state), [anvil] = state.rocks, there = colonyAt(state, target), ours = ({ side }: { readonly side: Side }): boolean => side === 'us';
   if (there === undefined || inPieces(state, target)) return 'Nobody lives there';
+  if (onOurSide(state, target)) return OUR_SIDE;
+  if (guardsRecord(state, target)) return RECORD;
   // What flies over either rock would hang in the air for the whole run, and come down on whatever is left.
   return enginesOf(anvil).length === 0 ? 'Needs a working engine' : state.burn.flight !== null ? 'We are under way' : skyOver(anvil) !== null ? skyOver(anvil)
     : there.ships.some(ours) ? 'Not while our own ships are over them' : there.missiles.some(ours) ? 'Not while our own missiles come down there'
-    : left.docked ? 'Not while the hauler is tied up here' : daysTo(state, 0, target, 1) > RUN_UP ? 'Too far away to ram: move the rock beside them first'
+    : left.docked ? 'Not while the hauler is tied up here' : tooLate(state, target, 0) !== null ? tooLate(state, target, 0) : daysTo(state, 0, target, 1) > RUN_UP ? 'Too far away to ram: move the rock beside them first'
     : state.rocks[0].stores.ember < need ? `Needs ${need} ember` : null;
 }
 /** What is likely to be left of us, from no overburn at all to all of it, and whether their command centre can go. Whatever they hit on the way comes off that. */
@@ -171,18 +181,18 @@ export function forecast(state: GameState, target: Colony): { readonly least: nu
   return { least: calm.ours, most: hard.ours, breaks: calm.breaks ? 'easily' : hard.breaks ? 'overburning' : 'no' };
 }
 
-/** What it costs to have flown into them, whether they broke or not. Whoever liked us has seen it, unless an agent has put the blame on somebody else. */
+/** What it costs to have flown into them, whether they broke or not. Whoever liked us has seen it, but for the ones we did it for, unless an agent has put the blame on somebody else. */
 function payWithTrust(state: GameState, who: Rival, events: GameEvent[]): void {
   if (isBlamed(state, who)) return;
   changeTrust(state, who, -MOST_TRUST, events);
   state.relations.grudge[who] += 2;
-  for (const other of RIVALS) if (other !== who && state.relations.trust[other] >= 3) changeTrust(state, other, -1, events);
+  for (const other of RIVALS) if (other !== who && other !== state.sides.ally && state.relations.trust[other] >= 3) changeTrust(state, other, -1, events);
 }
 /** The trust that ramming a rock would cost, worked out on a copy by the rules themselves, so that the card can promise it. */
 export function ramCosts(state: GameState, rock: number): { readonly lost: Readonly<Record<Rival, number>>; readonly truce: boolean; /** Who is blamed instead of us, and then it costs none. */ readonly blamed: Rival | null } {
   const who = colonyAt(state, rock)?.owner, { relations: now } = state, lost = { kryll: 0, hollum: 0, grund: 0 };
   if (who === undefined || who === 'us') return { lost, truce: false, blamed: null };
-  const then: GameState = { ...state, relations: { ...now, trust: { ...now.trust }, grudge: { ...now.grudge }, halfway: { ...now.halfway }, truce: { ...now.truce }, breaking: { ...now.breaking }, blame: now.blame === null ? null : { ...now.blame } } };
+  const then = whatIf(state);
   provoke(then, who, []);
   payWithTrust(then, who, []);
   for (const each of RIVALS) lost[each] = now.trust[each] - then.relations.trust[each];
@@ -219,7 +229,7 @@ export function applyRun(state: GameState, run: Run, command: RamCommand, events
 
 function endRun(state: GameState, run: Run, events: GameEvent[]): void {
   const who = colonyAt(state, run.target)?.owner;
-  if (run.kept !== null) lieBeside(state, run.target);
+  if (run.kept !== null) { lieBeside(state, run.target); leaveCourt(state, run.target); }
   // Said once we are home again, where it can be read.
   if (run.kept?.breaks === true && who !== undefined && who !== 'us') silence(state, who, events);
   state.burn.run = null;
@@ -312,16 +322,17 @@ function fly(state: GameState, run: Run, thing: Threat, events: GameEvent[]): bo
   return false;
 }
 
-/** Our own turrets: each turns to the nearest thing it can hit, and fires once its barrels are on it. With nothing in the way they answer their guns. */
+/** Our own turrets: each turns to the nearest thing it can hit, and fires once its barrels are on it. With nothing in the way they answer their guns. A catcher is only any use against missiles, and rests without one. */
 function defend(state: GameState, run: Run, target: Colony, events: GameEvent[]): void {
-  const near = run.threats.filter((t) => t.kind !== 'round' && t.z < 620 && t.z > 0).sort((a, b) => a.z - b.z), gun = run.far < 1000 ? target.buildings.find((b) => shootsShips(b) && !b.hurt) : undefined;
+  let near = run.threats.filter((t) => t.kind !== 'round' && t.z < 620 && t.z > 0).sort((a, b) => a.z - b.z);
+  const answer = run.far < 1000 ? target.buildings.find((b) => shootsShips(b) && !b.hurt) : undefined;
   const cam = (x: number, z: number, up: number): Seen => seen(run.x, x, z, up);
   for (const turret of state.rocks[0].buildings) {
     const stats = turretStats(turret.kind);
     if (stats === undefined || !turret.on) continue;
     turret.cool = Math.max(0, turret.cool - 1);
     const base = inPicture(ground(turret.cell), stats.muzzles[0].high), here = cam(run.x, 0, 0), from = { x: here.x + base.x * SIZES.ours, y: base.y * SIZES.ours };
-    const prey = near[0], place = prey ?? (gun === undefined ? undefined : theirs(run, gun.cell)), to = place === undefined ? null : cam(place.x, place.z, place.up);
+    const all = shootsShips(turret), prey = all ? near[0] : near.find((t) => t.kind === 'missile'), gun = all ? answer : undefined, place = prey ?? (gun === undefined ? undefined : theirs(run, gun.cell)), to = place === undefined ? null : cam(place.x, place.z, place.up);
     const heading = to === null ? -Math.PI / 2 : headingOf((to.y - from.y) / FLAT, to.x - from.x), off = turnBetween(turret.aim, heading);
     turret.aim = (turret.aim + Math.max(-stats.turn, Math.min(stats.turn, off)) + TAU) % TAU;
     if (place === undefined || to === null || Math.abs(off) > stats.aim || turret.cool > 0) continue;
@@ -336,7 +347,7 @@ function defend(state: GameState, run: Run, target: Colony, events: GameEvent[])
     if (luck < 0.85 - prey.z / 900) prey.hp -= 1;
     if (prey.hp > 0) continue;
     run.threats = run.threats.filter((t) => t !== prey);
-    near.shift();
+    near = near.filter((t) => t !== prey);
     events.push({ type: 'ramDown', what: prey.kind, at: to });
   }
 }
@@ -401,7 +412,7 @@ export function stepRun(state: GameState, run: Run, events: GameEvent[]): void {
   run.age += 1;
   run.since += 1;
   if (target === undefined || (run.phase === 'veered' && run.since >= VEER_TICKS)) { endRun(state, run, events); return; }
-  if (run.phase === 'crash') return;
+  if (run.phase === 'crash') { if (isFinal(state) && run.since >= FLASH_TICKS) endRun(state, run, events); return; }
   run.x += Math.max(-WAY.slide, Math.min(WAY.slide, (run.aim - run.x) * WAY.turn)) * PER_TICK;
   if (run.phase === 'veered') return;
   burnEngines(state, run, events);
