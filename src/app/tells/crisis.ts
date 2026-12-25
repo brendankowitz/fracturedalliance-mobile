@@ -1,7 +1,7 @@
 import { RECALL } from '@game/crisis';
-import { BUILDINGS } from '@game/content';
+import { BUILDINGS, DAY } from '@game/content';
 import { at, finished, isEnemy, type Building, type Colony, type GameState } from '@game/state';
-import { emberADay, enginesHere, FALL, isFalling, isHigh, openBells } from '@game/tide';
+import { emberADay, enginesHere, FALL, forecast, isFalling, openBells } from '@game/tide';
 import { shootsShips } from '@game/turrets';
 import type { Tells } from './tells';
 import { days } from './words';
@@ -22,11 +22,14 @@ const several = (n: number, one: string): string => (n === 0 ? `no ${one}` : `${
 /** What the tide asks for most just now, or null. */
 function pressing(state: GameState, colony: Colony): string | null {
   if (!isFalling(state)) return null;
-  const { slip, hard } = state.crisis, { ember } = colony.stores, engines = enginesHere(state).length;
+  const { hard } = state.crisis, { ember } = colony.stores, engines = enginesHere(state).length;
   if (engines === 0) return colony.buildings.some(({ kind }) => kind === 'engine') ? 'No engine runs. Give one power, a worker or a repair.' : 'Nothing holds us. Build an engine.';
   if (ember === 0 && state.crisis.fuel < emberADay(state)) return 'The engines have no ember. Odo sells it at cost.';
-  if (!hard && (slip >= NEAR || isHigh(state))) return 'We are slipping. Tap Burn!';
-  return ember < emberADay(state) ? 'The last of the ember is burning. Odo sells it at cost.' : null;
+  // From here on it asks only for what turns a loss into a win, so that the hauler has its say while we hold.
+  if (forecast(state, hard) < 1) return null;
+  if (forecast(state, hard, true) < 1) return `The ember lasts ${days((ember * DAY + state.crisis.fuel) / emberADay(state))} more. Odo sells it at cost.`;
+  if (!hard) return 'We are slipping. Tap Burn!';
+  return openBells(state).length > 0 ? 'We are still slipping. Build one more engine.' : 'We are slipping, and burn all we can.';
 }
 /** How to get ready for it. */
 function preparing(state: GameState, colony: Colony): string {

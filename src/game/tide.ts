@@ -46,3 +46,17 @@ export function stepTide(state: GameState, events: GameEvent[]): 'held' | 'lost'
   crisis.slip = Math.max(0, crisis.slip + ((isHigh(state) ? FALL.high.pull : FALL.pull) - (burning ? (burns / FUEL) * FALL.push : 0)) / (FALL.slips * DAY));
   return crisis.slip >= 1 ? 'lost' : tick >= crisis.due + FALL.days * DAY ? 'held' : null;
 }
+
+/** How far we will have slipped at the worst, if everything goes on as it is, burning hard or not. Told `endless`, it leaves out that the ember runs out. */
+export function forecast(state: GameState, hard: boolean, endless = false): number {
+  const { crisis, rocks: [anvil], tick } = state, burns = enginesHere(state).length * FUEL * (hard ? HARD : 1);
+  let { slip } = crisis, worst = slip, left = endless ? Infinity : crisis.fuel / DAY + anvil.stores.ember;
+  // A tenth of a day at a time is fine enough to go by.
+  for (let at = tick; at < crisis.due + FALL.days * DAY; at += DAY / 10) {
+    const burning = burns > 0 && left > 0, day = (at - crisis.due) / DAY;
+    if (burning) left -= burns / 10;
+    slip = Math.max(0, slip + ((day >= FALL.high.from && day < FALL.high.from + FALL.high.days ? FALL.high.pull : FALL.pull) - (burning ? (burns / FUEL) * FALL.push : 0)) / (FALL.slips * 10));
+    worst = Math.max(worst, slip);
+  }
+  return worst;
+}
