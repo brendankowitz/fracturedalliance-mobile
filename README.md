@@ -66,6 +66,14 @@ short one hits hard, a long one hits wide, and you see what it will flatten befo
 
 <img src="docs/screenshots/war.jpg" width="100%" alt="A battle over the colony: a volley of rockets bursts on a big red gunship while fighters and a bastion circle it. Aiming a barrage: a line across the enemy rock, with a mark on every building it will flatten. The barrage comes down: missiles on trails of smoke, and the first building going up in flames." />
 
+**Then your rock learns to fly, and to hit things.** The Elder and Odo go to war, and both call you. Take a side, or talk
+until they both like you, which is harder. With engines of your own, the largest missile you have is the rock you live
+on: steer it into somebody, hold the red button for as long as the engines can bear it, and hope yours is the half that
+is left. The last flight goes to Tribunal, where the record of that night lies under a courthouse, behind everybody you
+ever annoyed. If you made friends on the way, some of them come too.
+
+<img src="docs/screenshots/last.jpg" width="100%" alt="Marlow asks which side you are on: with the Elder, with Odo, or neither. Your rock flies at a purple one with all three engines burning, while their ships and guns fire back and rings mark where the shots will land. Over the colony at Tribunal: the guard comes in, red raiders from above and a ship of rock from the side." />
+
 And every contract turns up a **plate**: a few seconds from the last night of the planet this belt used to be.
 
 ## Playing it again
@@ -124,6 +132,8 @@ rendered with Blender. Ships are rendered at 24 headings and turrets at 72, unde
 **Balance is played, not guessed.** A scripted player runs whole contracts on six rocks. Only building
 mines loses. Growing a colony wins. In contract 2, a colony without turrets loses every time, and one that never pays for better plans can still win. In contract 3, so does one that never looks at the map.
 In contract 4, talking wins and silence mostly loses. In contract 5, whole charters are played up to it, with whatever each brings along.
+In contract 6, a careful hand wins by every road, and a careless one is never sure of any. In contract 7, everybody gets
+to the courthouse in time, and what waits there can still be lost.
 
 | Where | What |
 |---|---|
