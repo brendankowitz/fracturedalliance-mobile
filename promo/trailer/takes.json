@@ -93,6 +93,33 @@
       "id": "X3DL5DCUFe1W4NfrVJ1z",
       "seconds": 4,
       "prompt": "Old telephone receiver lifted off its cradle with a click, then quiet line hiss and one soft breath"
+    },
+    {
+      "file": "sfx/hit.mp3",
+      "service": "ElevenLabs",
+      "model": "eleven_text_to_sound_v3",
+      "flow": "rTlqQGqG6zFU7qNVhm7S",
+      "id": "mil3XrLa7uBwbZemiKid",
+      "seconds": 5,
+      "prompt": "One single deep cinematic trailer impact: huge low brass and drum hit with sub-bass boom, starting instantly, long dark echoing tail fading to silence"
+    },
+    {
+      "file": "sfx/riser.mp3",
+      "service": "ElevenLabs",
+      "model": "eleven_text_to_sound_v3",
+      "flow": "rTlqQGqG6zFU7qNVhm7S",
+      "id": "9xD8aC7mY52FC7YdViQC",
+      "seconds": 6,
+      "prompt": "Cinematic trailer riser: orchestral strings and metallic groan climbing in pitch and loudness for six seconds, then an abrupt hard stop, no drums"
+    },
+    {
+      "file": "sfx/drone.mp3",
+      "service": "ElevenLabs",
+      "model": "eleven_text_to_sound_v3",
+      "flow": "rTlqQGqG6zFU7qNVhm7S",
+      "id": "GhsIVBX8itFVikSAfGmE",
+      "seconds": 25,
+      "prompt": "Low ominous deep space drone in D, slow dark swell of bowed double basses and distant metal, steady, cinematic tension, no melody, no drums"
     }
   ],
   "clips": [

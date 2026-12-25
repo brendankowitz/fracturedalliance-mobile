@@ -23,11 +23,19 @@
     { "file": "29-you-1", "shot": 29, "at": 3.9 }
   ],
   "music": [
-    { "file": "part1", "from": 30, "to": 82.1, "gain": 0.8, "in": 0.3, "out": 0.5 },
+    { "file": "part1", "from": 30, "to": 81.4, "gain": 0.8, "in": 0.3, "out": 0.3 },
     { "file": "part2", "from": 82.2, "to": 127, "gain": 0.95, "in": 0, "out": 0 },
     { "file": "part1", "from": 134, "to": 144.5, "gain": 0.55, "in": 0.2, "out": 2.5 }
   ],
   "sounds": [
+    { "file": "drone", "from": 10, "to": 24, "gain": 0.4, "in": 1 },
+    { "file": "hit", "from": 51.2, "to": 55.5, "gain": 0.75, "out": 1 },
+    { "file": "hit", "from": 66.2, "to": 71, "gain": 0.6, "out": 1 },
+    { "file": "hit", "from": 82.2, "to": 87, "gain": 1, "out": 1 },
+    { "file": "hit", "from": 88, "to": 92, "gain": 0.7, "out": 1 },
+    { "file": "hit", "from": 115.2, "to": 120, "gain": 1, "out": 1 },
+    { "file": "riser", "from": 122.5, "to": 127, "gain": 0.85 },
+    { "file": "hit", "from": 134, "to": 139, "gain": 1, "out": 1 },
     { "file": "phone", "from": 0.5, "to": 3.2, "gain": 0.85 },
     { "file": "phone", "from": 3.6, "to": 6.4, "gain": 0.7 },
     { "file": "phone", "from": 7.4, "to": 13, "gain": 0.16 },
