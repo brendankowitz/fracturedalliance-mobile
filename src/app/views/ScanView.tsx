@@ -147,6 +147,7 @@ function Free({ session, rock }: { readonly session: Session; readonly rock: num
     <Card look={spot.seen ? mapArt(spot) : 'icon-scout'} title={spot.seen ? spot.name : 'Something in the dark'} actions={actions}>
       {[
         spot.seen ? <Seams key="seams" state={state} rock={rock} /> : <p key="dark">Nobody has looked. It could be anything. It is probably a rock.</p>,
+        offers.some(({ send, trip }) => send?.type === 'scout' && trip.trouble === null) ? <p key="away">Late Fee cannot fight while it is away.</p> : null,
         offer === null || offer.trip.trouble === null ? offer?.trip.risk == null ? null : <p key="risk" className="amber">{offer.trip.risk}.</p> : <p key="trouble" className="red">{offer.trip.trouble}.</p>,
       ]}
     </Card>

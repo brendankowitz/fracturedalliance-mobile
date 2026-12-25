@@ -3,7 +3,7 @@ import { count, flag, list, number, one, orNull, shape, text } from './check';
 import { bringContempt, newContempt, planContempt, type ContemptState } from './contempt';
 import { guardsRecord, RECORD } from './court';
 import { DAY } from './content';
-import { daysTo, inPieces } from './belt';
+import { daysTo, inPieces, lateFee } from './belt';
 import { CRAFT_HULLS, CRAFTS, cruise, fitted, HULL_NAMES, HULLS, hullOf, newShip, newWarship, PART_NAMES, PARTS, racksOf, type CraftHull, type Hull, type Part } from './hulls';
 import { sendOff } from './journeys';
 import { isWar } from './raid';
@@ -105,10 +105,12 @@ export const mendCost = (craft: Craft): number => Math.ceil(((1 - craft.whole) *
 
 /** Late Fee, where there is a war for it to fly in. Elsewhere it only scouts. */
 export const lateFeeOf = (state: GameState): Craft | undefined => state.fleet.ships.find(isFlagship);
+/** The rock Late Fee is flying over, where there is no war. */
+const aloft = (state: GameState): Colony | undefined => state.rocks.find(({ ships }) => ships.some((ship) => ship.flagship));
 /** Why it cannot go scouting from a rock, in words for the player. Null when it can. */
 export function lateFeeStays(state: GameState, from: number): string | null {
   const own = lateFeeOf(state);
-  if (own === undefined) return null;
+  if (own === undefined) { const over = aloft(state); return over === undefined ? null : underAttack(over) ? 'Late Fee stays until the raid is over' : 'Late Fee is still landing'; }
   return !isReady(state, own) ? 'Late Fee is not ready yet' : own.at === null || flying(state, own.id) ? 'Late Fee is with the fleet' : own.at !== from ? 'Late Fee is on another rock' : own.flown ? 'Late Fee stays until the raid is over' : null;
 }
 
@@ -135,17 +137,18 @@ export function scramble(state: GameState, colony: Colony, who: readonly Craft[]
     // Late Fee turns back if it was on its way home from the raid before.
     const here = colony.ships.find((ship) => ship.flagship);
     if (here !== undefined) here.mode = 'attack';
-    else colony.ships.push({ ...newShip(state, 'us', state.fleet.flagship.hull, { x: -330, y: 170, heading: -0.5 }), flagship: true });
+    // It is in one place at a time: out scouting, or over another rock, it cannot help here.
+    else if (lateFee(state) === undefined && aloft(state) === undefined) colony.ships.push({ ...newShip(state, 'us', state.fleet.flagship.hull, { x: -330, y: 170, heading: -0.5 }), flagship: true });
     return;
   }
   const crafts = who.filter((craft) => isReady(state, craft) && !craft.flown);
   // Whoever is still on the way home from the raid before turns round.
-  const aloft = (craft: Craft): Ship | undefined => colony.ships.find((ship) => ship.id === craft.id);
+  const inAir = (craft: Craft): Ship | undefined => colony.ships.find((ship) => ship.id === craft.id);
   for (const craft of crafts) {
-    const ship = aloft(craft);
+    const ship = inAir(craft);
     if (ship !== undefined) { craft.flown = true; ship.mode = 'form'; ship.racks = racksOf(state, ship.parts); }
   }
-  takeOff(state, colony, crafts.filter((craft) => aloft(craft) === undefined), 0);
+  takeOff(state, colony, crafts.filter((craft) => inAir(craft) === undefined), 0);
 }
 /** An arrowhead from below, already in order. */
 function takeOff(state: GameState, colony: Colony, crafts: readonly Craft[], volleys: number): void {
@@ -336,7 +339,7 @@ export const fleet: System = {
     for (const event of [...events]) {
       if (event.type !== 'arrived' || event.journey.side !== 'us') continue;
       // Late Fee is back from scouting, and may land in the middle of a raid.
-      if (event.journey.kind === 'scout' && late !== undefined && colonyAt(state, event.journey.to)?.owner === 'us') land(state, event.journey.to, [late]);
+      if (event.journey.kind === 'scout' && colonyAt(state, event.journey.to)?.owner === 'us') land(state, event.journey.to, late === undefined ? [] : [late]);
       if (event.journey.kind !== 'fleet') continue;
       const { to, load } = event.journey, colony = colonyAt(state, to), here = state.fleet.ships.filter(({ id }) => load.ships.includes(id));
       if (here.length === 0) continue;

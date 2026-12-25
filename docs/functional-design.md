@@ -115,7 +115,7 @@ Play at normal or double speed, or pause and give orders while paused. The game 
 
 - **One blueprint** from three offered after each win. It changes a rule for the rest of the charter.
 - **Anvil itself.** The same rock carries you through the whole charter, and its craters stay. You fly it to the start of every new contract, with a button to skip. Carrying on a saved game, or trying a lost contract again, goes straight to the rock.
-- **Your flagship.** *Late Fee* is with you from the start and joins every fight. After a win you can refit it onto a bigger hull. It keeps its name, scars and medals. Lose it and Helion sends a plain replacement.
+- **Your flagship.** *Late Fee* is with you from the start and joins every fight, but it is in one place at a time: while it is out scouting, home has only its turrets. After a win you can refit it onto a bigger hull. It keeps its name, scars and medals. Lose it and Helion sends a plain replacement.
 - **Plans you have ordered**, landed or not, also after a lost contract. A new charter starts without any.
 - **What rivals think of you.** Trust and grudges follow you.
 - **The plates** you have found.

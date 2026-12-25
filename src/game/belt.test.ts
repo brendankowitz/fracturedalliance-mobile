@@ -6,6 +6,7 @@ import { FINDS } from '../story/finds';
 import { digging, storeSize } from './colony';
 import { isRich, RICH_DAYS } from './finds';
 import { newGame } from './newGame';
+import { launch, stepRaid } from './raid';
 import { PLAIN, type Setup } from './rules';
 import { SHAPES, type ShapeId } from './shapes';
 import { colonyAt, each, newBuilding, newColony, type GameState } from './state';
@@ -532,5 +533,37 @@ describe('what head office lends', () => {
     expect(state.credits).toBe(credits);
     step(state);
     expect(state.belt.routes).toEqual([]);
+  });
+});
+
+describe('Late Fee in a contract without a dock', () => {
+  const raid = (state: GameState, rock = 0): void => { const colony = colonyAt(state, rock); if (colony !== undefined) launch(state, colony, { who: 'kryll', ships: 2, volleys: 2 }, []); };
+  const defends = (state: GameState, rock = 0): boolean => colonyAt(state, rock)?.ships.some(({ flagship }) => flagship) === true;
+
+  it('defends its rock when it is at home, and does not leave until that is over', () => {
+    const state = shaped('ring'), to = violet(state);
+    raid(state);
+    expect(defends(state)).toBe(true);
+    expect(scoutTrip(state, 0, to.id).trouble).toBe('Late Fee stays until the raid is over');
+    const [anvil] = state.rocks;
+    for (let n = 0; n < 60 * 30 && anvil.ships.length > 0; n += 1) stepRaid(state, anvil, []);
+    expect(scoutTrip(state, 0, to.id).trouble).toBeNull();
+  });
+  it('does not defend while it is out scouting, and joins the raid when it comes home', () => {
+    const state = shaped('ring'), to = violet(state);
+    state.belt.mines = []; state.raid.coming = [];
+    apply(state, { type: 'scout', rock: 0, to: to.id });
+    raid(state);
+    expect(defends(state)).toBe(false);
+    const trip = state.belt.journeys.find(({ kind, side }) => kind === 'scout' && side === 'us');
+    if (trip === undefined) throw new Error('No scout');
+    Object.assign(trip, { from: to.id, to: 0, due: state.tick + 1 });
+    step(state); step(state);
+    expect(defends(state)).toBe(true);
+  });
+  it('is over one rock only', () => {
+    const { state, to } = settled();
+    raid(state); raid(state, to);
+    expect([defends(state), defends(state, to)]).toEqual([true, false]);
   });
 });
