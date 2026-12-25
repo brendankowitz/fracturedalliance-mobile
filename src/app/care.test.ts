@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { readRun } from '@progress/check';
 import { nextCall, NO_CHARTER } from './story';
+import { broke } from './money';
 import { crisisTells, crisisWatch } from './tells/crisis';
+import { raidTells } from './tells/raid';
 import { colonyTells } from './tells/colony';
 import { areBehind, CARE, gluedNow, talkers } from '@game/care';
 import { digging, supply } from '@game/colony';
@@ -13,6 +15,7 @@ import { newGame } from '@game/newGame';
 import { MISSES, setupOf } from '@game/quick';
 import { newBuilding, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
+import { newWarship } from '@game/hulls';
 
 /** The first belt that has them, in which hauler 7 is about to leave. */
 const SEED = Array.from({ length: 30 }, (_, n) => n).find((seed) => crisisOf(seed) === 'caretakers') ?? 0;
@@ -170,6 +173,24 @@ describe('the caretakers', () => {
     expect(urgent()).toContain('Tap All out again');
     for (let n = 0; n < 4; n += 1) mark(state, 'solar', true, n);
     expect(crisisWatch(state)).toMatchObject({ text: `Tidied 4 of ${CARE.most}`, near: true });
+    apply(state, { type: 'giveAll' });
+    // Nothing new is coming, so nobody is too slow.
+    expect(urgent()).toBe('4 buildings are glued. Tap All out to talk them free!');
+  });
+  it('are not to be shot at, whoever may still be in the sky', () => {
+    const state = tidying(20), [anvil] = state.rocks;
+    anvil.buildings.push(newBuilding(state.nextId, 'popgun', 30, BUILD_TICKS));
+    step(state);
+    anvil.ships.push(newWarship(state, 'kryll', 'raider', { x: 0, y: -200, heading: 0 }));
+    expect(raidTells.urgent?.(state, anvil)).not.toContain('Alert');
+  });
+  it('do not have us scrap anything while only All out keeps the mines still', () => {
+    const state = tidying(20), [anvil] = state.rocks;
+    anvil.site = { ...anvil.site, seams: anvil.site.seams.map(() => 'greyline') };
+    state.credits = 0;
+    step(state);
+    apply(state, { type: 'giveAll' });
+    expect(broke(state)).toBe('No credits left. Your mines dig again once All out ends.');
   });
   it('do not have us told to build what only has to be freed', () => {
     const state = tidying(10, ['solar', 'solar', 'life', 'water', ...Array<Kind>(12).fill('habitat')]), [anvil] = state.rocks;

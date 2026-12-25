@@ -49,7 +49,8 @@ function preparing(state: GameState, colony: Colony): string {
 function talking(state: GameState): string | null {
   const { hard, marks } = state.crisis;
   if (!areTidying(state)) return null;
-  if (!hard) return areBehind(state) ? 'They glue faster than we can talk. Tap All out!' : null;
+  if (!hard && areBehind(state)) return marks.some(({ glued }) => !glued) ? 'They glue faster than we can talk. Tap All out!' : `${marks.length} buildings are glued. Tap All out to talk them free!`;
+  if (!hard) return null;
   return marks.length === 0 ? 'No flag is left. Tap All out again, and the mines go on.' : null;
 }
 

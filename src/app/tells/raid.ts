@@ -1,5 +1,6 @@
 import { roomIn, supply, tightest } from '@game/colony';
 import { BUILD_TICKS, DAY } from '@game/content';
+import { isCare } from '@game/glue';
 import { nextRaid, warning } from '@game/raid';
 import { STANDARD } from '@game/rules';
 import { contractOf, isEnemy, type Colony, type GameState, type Side } from '@game/state';
@@ -48,8 +49,8 @@ export const raidTells: Tells = {
   urgent(state, colony) {
     const raider = colony.ships.find((ship) => isEnemy(colony, ship));
     if (raider?.hull === 'contempt') return battleLine(state, colony);
-    // Without a turret the alarm only stops the mines, and in the great tide Burn has its key.
-    if (raider !== undefined && !colony.alert && !isTide(state) && colony.buildings.some((b) => b.on && shootsShips(b))) return `${whose(state, raider.side)} raiders! Tap Alert: turrets fire twice as fast.`;
+    // Without a turret the alarm only stops the mines, and in the great tide Burn has its key, and All out while the caretakers are here.
+    if (raider !== undefined && !colony.alert && !isTide(state) && !isCare(state) && colony.buildings.some((b) => b.on && shootsShips(b))) return `${whose(state, raider.side)} raiders! Tap Alert: turrets fire twice as fast.`;
     if (raider !== undefined) return colony.alert ? 'Red alert: turrets fire twice as fast, mines stop.' : `${whose(state, raider.side)} raiders! Tap one and every gun goes for it.`;
     if (colony.alert) return 'Mines are stopped. End the red alert to dig again.';
     return null;

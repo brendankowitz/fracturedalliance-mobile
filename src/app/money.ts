@@ -2,6 +2,7 @@
 import { CELLS } from '@game/board';
 import { BUILDINGS, BUILD_TICKS, DAY, LOAN, TAB, type Kind } from '@game/content';
 import { canteenHere, canteenSpot, daily, digging, fits, housesHere, isComfortable, rentsOf, stored, supply, wanting, type Daily, type Lack, type Need } from '@game/colony';
+import { isAllOut } from '@game/glue';
 import { newBuilding, type Building, type Colony, type GameState } from '@game/state';
 import { arrivals, buyer, canBorrow, hauler } from '@game/trade';
 import { days } from './tells/words';
@@ -65,6 +66,7 @@ export function broke(state: GameState): string {
   const [anvil] = state.rocks, crates = stored(anvil), clock = hauler(state), many = `${crates} ${crates === 1 ? 'crate' : 'crates'}`;
   if (crates > 0) return buyer(state, anvil) !== null ? `No credits left. Open Trade and sell your ${many}.` : `No credits left. You have ${many} to sell when the hauler lands, in ${days(clock.ticks)}.`;
   if (digging(state, anvil) > 0) return `No credits left. Your mines are digging for the next hauler${clock.docked ? '' : `, in ${days(clock.ticks)}`}.`;
+  if (isAllOut(state) && digging({ ...state, crisis: { ...state.crisis, hard: false } }, anvil) > 0) return 'No credits left. Your mines dig again once All out ends.';
   return canBorrow(state) ? `No credits left. Marlow will lend you ${LOAN.credits}: open Trade.` : 'No credits left. Scrap something you can spare.';
 }
 
