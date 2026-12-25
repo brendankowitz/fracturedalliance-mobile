@@ -96,6 +96,29 @@ describe('the great tide', () => {
     for (let t = 0; t < 7; t += 1) { step(state); expect(readRun(JSON.parse(JSON.stringify(state)))).toEqual(state); }
     expect(through(state).crisis.over).toBe(over);
   });
+  it('takes ten ember for two engines, and not an eleventh', () => {
+    for (const ember of [10, 14]) {
+      const state = warned();
+      const went: string[] = [];
+      while (state.tick < state.crisis.due - 1) step(state);
+      burn(state, 2, ember);
+      while (state.crisis.over === null) { for (const b of state.rocks[0].buildings) b.on = true; state.rocks[0].people = 40; state.finds.open = null; went.push(...step(state).map(({ type }) => type)); }
+      expect([state.crisis.over, state.rocks[0].stores.ember, went.includes('enginesOut')], String(ember)).toEqual(['held', ember - 10, false]);
+    }
+  });
+  it('is forecast to the last of the ember', () => {
+    for (const slip of [0.05, 0.09, 0.1, 0.11, 0.15]) {
+      const state = falling();
+      burn(state, 2, 10);
+      apply(state, { type: 'burnHard' });
+      state.crisis.slip = slip;
+      const worst = forecast(state, 2, true);
+      let most = 0;
+      while (state.crisis.over === null) { for (const b of state.rocks[0].buildings) b.on = true; state.rocks[0].people = 40; state.finds.open = null; step(state); most = Math.max(most, state.crisis.slip); }
+      expect(Math.abs(worst - most), `${slip}: ${worst} and ${most}`).toBeLessThan(worst > 1 ? 1 : 0.01);
+      expect(state.crisis.over).toBe(worst < 1 ? 'held' : 'lost');
+    }
+  });
   it('cannot be burned against before it is here', () => {
     const state = warned();
     apply(state, { type: 'burnHard' });

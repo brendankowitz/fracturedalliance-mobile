@@ -11,6 +11,8 @@ import type { GameEvent } from './systems';
 export const FALL = { days: 10, pull: 1, high: { from: 4, days: 3, pull: 2 }, push: 0.45, slips: 6, ember: 0.5 } as const;
 /** How many times as much an engine burns, and pushes, when it burns hard. */
 export const HARD = 2;
+/** Into how many parts the forecast cuts a day. */
+const PARTS = 36;
 
 /** From the warning to the end: engines can be built, and Odo sells ember at cost. */
 export const isTide = ({ crisis: { now, over } }: Pick<GameState, 'crisis'>): boolean => now === 'tide' && over === null;
@@ -35,6 +37,7 @@ export function stepTide(state: GameState, events: GameEvent[]): 'held' | 'lost'
   if (!isFalling(state)) return null;
   if (tick === crisis.due) { crisis.news.push('arrival'); events.push({ type: 'tideCame' }); }
   if (tick === crisis.due + FALL.high.from * DAY) { crisis.news.push('middle'); events.push({ type: 'highTide' }); }
+  if (tick >= crisis.due + FALL.days * DAY) return 'held';
   // A crate goes into the fire at a time, and lasts one engine a day.
   const burning = areBurning(state), burns = emberADay(state);
   if (burning) {
@@ -44,18 +47,18 @@ export function stepTide(state: GameState, events: GameEvent[]): 'held' | 'lost'
   if (crisis.lit && !burning) events.push({ type: 'enginesOut' });
   crisis.lit = burning;
   crisis.slip = Math.max(0, crisis.slip + ((isHigh(state) ? FALL.high.pull : FALL.pull) - (burning ? (burns / FALL.ember) * FALL.push : 0)) / (FALL.slips * DAY));
-  return crisis.slip >= 1 ? 'lost' : tick >= crisis.due + FALL.days * DAY ? 'held' : null;
+  return crisis.slip >= 1 ? 'lost' : null;
 }
 
 /** How far we will have slipped at the worst with so many engines from now on, burning hard or not. Told `endless`, it leaves out that the ember runs out. */
 export function forecast(state: GameState, engines: number, hard: boolean, endless = false): number {
   const { crisis, rocks: [anvil], tick } = state, burns = engines * FALL.ember * (hard ? HARD : 1);
   let { slip } = crisis, worst = slip, left = endless ? Infinity : crisis.fuel / DAY + anvil.stores.ember;
-  // A tenth of a day at a time is fine enough to go by.
-  for (let at = tick; at < crisis.due + FALL.days * DAY; at += DAY / 10) {
-    const burning = burns > 0 && left > 0, day = (at - crisis.due) / DAY;
-    if (burning) left -= burns / 10;
-    slip = Math.max(0, slip + ((day >= FALL.high.from && day < FALL.high.from + FALL.high.days ? FALL.high.pull : FALL.pull) - (burning ? (burns / FALL.ember) * FALL.push : 0)) / (FALL.slips * 10));
+  // A few ticks at a time are fine enough to go by. The last of the ember may not last through all of them.
+  for (let at = tick; at < crisis.due + FALL.days * DAY; at += DAY / PARTS) {
+    const burning = burns > 0 ? Math.min(1, (left * PARTS) / burns) : 0, day = (at - crisis.due) / DAY;
+    if (burning > 0) left -= (burning * burns) / PARTS;
+    slip = Math.max(0, slip + ((day >= FALL.high.from && day < FALL.high.from + FALL.high.days ? FALL.high.pull : FALL.pull) - burning * (burns / FALL.ember) * FALL.push) / (FALL.slips * PARTS));
     worst = Math.max(worst, slip);
   }
   return worst;

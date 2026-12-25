@@ -21,7 +21,7 @@ const whose = (state: GameState, side: Side): string => (side === 'us' || side =
 const ASKS_FOR_GUNS = 8;
 /** Asks for as many guns as there will be ships. With more than that, the work goes into guns and the crates come too late. */
 function tooFewGuns(state: GameState, colony: Colony): string | null {
-  const left = nextRaid(state), { raid: { sent, coming }, belt: { journeys } } = state, planned = contractOf(state).raids[sent];
+  const left = nextRaid(state, colony.rock), { raid: { sent, coming }, belt: { journeys } } = state, planned = contractOf(state).raids[sent];
   // Dust and loud neighbours hide a raid until it is close.
   if (left === null || left <= 0 || left > Math.min(ASKS_FOR_GUNS * DAY, state.rules.raidWarningDays < STANDARD.raidWarningDays ? warning(state) : Infinity)) return null;
   const raids = [...coming, ...journeys.flatMap((journey) => (journey.kind === 'raid' ? [{ rock: journey.to, due: journey.due, ships: journey.load.ships }] : [])), ...(planned === undefined ? [] : [{ rock: 0, due: (planned.day - 1) * DAY, ships: planned.ships }])];

@@ -46,7 +46,7 @@ describe('the deadline', () => {
     // Four days before the end of contract 1, and three mines dig 12 crates in that time.
     expect(atTheEnd('1', 228, 3, { ember: 12 })).toBe('The last 12 crates were in the store, waiting for a hauler.');
     expect(atTheEnd('1', 239, 3, { ember: 12 })).toBe('The last crate was in the store, waiting for a hauler.');
-    expect(atTheEnd('1', 239, 3, { ember: 9, verdite: 4 })).toBe('The last crate was in the store, and the last hauler left without it.');
+    expect(atTheEnd('1', 239, 3, { ember: 9, verdite: 4 })).toBe('The last crate was in the store, waiting for a hauler.');
     // A raider shot down since then may have left them.
     expect(atTheEnd('2', 231, 0, { ember: 9 }, (state) => { state.relations.raids.kryll.last = state.tick; })).toBe('The last 9 crates were in the store, waiting for a hauler.');
   });

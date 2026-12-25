@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { addColony, siteOf } from '@game/belt';
 import { bringContempt } from '@game/contempt';
 import { fits, supply } from '@game/colony';
 import { BUILDINGS, DAY, type Kind } from '@game/content';
@@ -6,7 +7,7 @@ import { CONTRACTS } from '@game/contracts';
 import { newGame } from '@game/newGame';
 import { launch, planRaid, warning } from '@game/raid';
 import { PLAIN } from '@game/rules';
-import { newBuilding, type GameState } from '@game/state';
+import { newBuilding, newColony, type GameState } from '@game/state';
 import { step } from '@game/step';
 import { advice, raidWatch } from './advice';
 import { toAdd } from './tells/build';
@@ -125,6 +126,9 @@ describe('the store and the hauler', () => {
     expect(said(mining(3, 50, 9))).toBe('Hauler here for 4 days. Open Trade to load it.');
     expect(said(mining(2, 50, 9))).not.toContain('Open Trade');
     expect(said(mining(2, 50, 12))).toBe('Hauler here for 1 day. Open Trade to load it.');
+    // Two crates that complete the contract are worth one at any time.
+    expect(said(Object.assign(mining(2, 50, 9), { shipped: 238 }))).toBe('Hauler here for 4 days. Open Trade to load it.');
+    expect(said(Object.assign(mining(2, 50, 9), { shipped: 237 }))).not.toContain('Open Trade');
   });
   it('says what is missing for the building it asks for', () => {
     const state = mining(0, 5000, 2), [anvil] = state.rocks, crowded = (credits: number): string | null => toAdd({ ...state, credits }, anvil, 'habitat');
@@ -162,6 +166,15 @@ describe('before and during a raid', () => {
     Object.assign(state, { credits: 5000, tick: 20 * DAY });
     expect(said(state)).not.toContain('Raid');
     state.raid.coming.push({ who: 'kryll', rock: 0, ships: 2, volleys: 2, due: 23 * DAY });
+    expect(said(state)).toBe('Raid in 3 days. Add a pop gun.');
+  });
+  it('asks for guns on the rock that is raided, whichever other one comes first', () => {
+    const state = newGame('4', 4), rock = state.belt.map.find(({ owner, id }) => owner === null && id !== 0);
+    if (rock === undefined) throw new Error('No free rock');
+    const free = rock.id;
+    addColony(state, newColony(free, 'us', siteOf(state, rock), 4, state.nextId));
+    Object.assign(state, { credits: 5000, tick: 20 * DAY });
+    state.raid.coming.push({ who: 'kryll', rock: free, ships: 2, volleys: 2, due: 22 * DAY }, { who: 'kryll', rock: 0, ships: 2, volleys: 2, due: 23 * DAY });
     expect(said(state)).toBe('Raid in 3 days. Add a pop gun.');
   });
   it('says what is short for a gun, but sends the crates off first', () => {

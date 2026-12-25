@@ -98,7 +98,7 @@ function pull(session: Session, map: BeltMap, { held: from, to: finger, phase }:
   if (open !== null) { planMove(session, open, null); return 'tap'; }
   if (to === null || offer === null) { if (to !== null) hold(session, to); return to === null ? null : 'tap'; }
   // What costs nothing and hurts nobody goes at once. Everything else is asked about, and so is everything when the rock could go itself.
-  if (!flies && offer.send !== null && offer.send.type !== 'sendFleet' && offer.trip.trouble === null && offer.trip.credits === 0 && offer.trip.people === 0) { session.send(offer.send); session.say(`${offer.says}: there in ${away(offer.trip.days)}.`); return 'tap'; }
+  if (!flies && offer.send !== null && offer.send.type !== 'sendFleet' && offer.trip.trouble === null && offer.trip.credits === 0 && offer.trip.people === 0) { session.send(offer.send); session.say(`${offer.says}: there in ${away(offer.trip.days)}.${offer.send.type === 'scout' ? ' It cannot fight meanwhile.' : ''}`); return 'tap'; }
   if (!flies && offer.send?.type === 'scout' && offer.trip.trouble !== null) { session.say(`${offer.trip.trouble}.`); return 'refuse'; }
   hold(session, to, from);
   return 'tap';

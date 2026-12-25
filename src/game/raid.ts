@@ -121,11 +121,11 @@ export function strike(state: GameState, colony: Colony, cell: number, from: Poi
   }
 }
 
-/** Ticks until the next raid that finds a rock of ours, or null when there are none to come. */
-export function nextRaid(state: GameState): number | null {
-  const planned = contractOf(state).raids[state.raid.sent], ours = (rock: number): boolean => colonyAt(state, rock)?.owner === 'us';
+/** Ticks until the next raid that finds a rock of ours, or this one alone, or null when there are none to come. */
+export function nextRaid(state: GameState, at: number | null = null): number | null {
+  const planned = contractOf(state).raids[state.raid.sent], ours = (rock: number): boolean => (at === null || rock === at) && colonyAt(state, rock)?.owner === 'us';
   const due = [...state.raid.coming.filter(({ who, rock }) => ours(rock) && !silent(state, who)), ...state.belt.journeys.filter(({ id, kind, to }) => kind === 'raid' && ours(to) && !missesUs(state, id))].map((raid) => raid.due);
-  if (planned !== undefined && !silent(state, 'kryll')) due.push((planned.day - 1) * DAY);
+  if (planned !== undefined && ours(0) && !silent(state, 'kryll')) due.push((planned.day - 1) * DAY);
   return due.length === 0 ? null : Math.min(...due) - state.tick;
 }
 

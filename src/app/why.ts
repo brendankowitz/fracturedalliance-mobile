@@ -20,7 +20,8 @@ function whyCommand(state: GameState): string | null {
 function sinceThen(state: GameState, sinceLeft: number): number {
   const [anvil] = state.rocks, gone = state.tick - sinceLeft, planned = contractOf(state).raids[state.raid.sent - 1], { raids } = state.relations;
   const raided = Math.max((planned?.day ?? 0) * DAY, ...Object.values(raids).map(({ last }) => last ?? 0)) >= gone;
-  if (sinceLeft === Infinity || raided || homes(state).length > 1) return Infinity;
+  // Mines may have been scrapped since, or a find have brought ore, so only a hauler that has just left is spoken of.
+  if (sinceLeft > DAY || raided || homes(state).length > 1) return Infinity;
   return Math.ceil(sinceLeft / DAY) * anvil.buildings.reduce((sum, b) => sum + (b.kind === 'mine' ? digs(state, anvil, b) : 0), 0);
 }
 function whyLate(state: GameState): string | null {

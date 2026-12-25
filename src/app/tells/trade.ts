@@ -1,5 +1,7 @@
 import { digging, stored, storeSize } from '@game/colony';
 import { DAY, VAULT_STORE } from '@game/content';
+import { goalOf } from '@game/goal';
+import { contractOf, type Colony, type GameState } from '@game/state';
 import { buyer, canLoad, hauler, staysFor } from '@game/trade';
 import { canAdd } from './build';
 import type { Tells } from './tells';
@@ -7,6 +9,14 @@ import { days } from './words';
 
 /** The fewest crates that are worth opening Trade for while there is time. */
 const WORTH_A_TRIP = 3;
+
+/** Whether what is in the store would complete the contract. */
+function finishes(state: GameState, colony: Colony): boolean {
+  const { goal } = contractOf(state);
+  if (goal.kind !== 'ship' && goal.kind !== 'shipOre') return false;
+  const { done, of } = goalOf(state), here = goal.kind === 'ship' ? stored(colony) : colony.stores[goal.ore];
+  return here > 0 && here >= of - done;
+}
 
 export const tradeTells: Tells = {
   notes: { movedIn: (event) => `${event.people === 1 ? '1 new person has' : `${event.people} new people have`} moved in.`, loan: () => '300 credits from Marlow. The next 15 crates are Helion’s.',
@@ -20,7 +30,7 @@ export const tradeTells: Tells = {
       return state.belt.routes.some((route) => route.from === colony.rock && route.cargo === 'ore' && !route.sold) ? 'The store is full. The freighter will take some.' : 'The store is full. Send a freighter to Anvil from Scan.';
     }
     // What a mine has dug since the store was emptied can wait for the last day.
-    if (canLoad(state, colony) && stored(colony) >= (staysFor(state) > DAY ? WORTH_A_TRIP : 1)) return `Hauler here for ${days(staysFor(state))}. Open Trade to load it.`;
+    if (canLoad(state, colony) && stored(colony) >= (staysFor(state) > DAY && !finishes(state, colony) ? WORTH_A_TRIP : 1)) return `Hauler here for ${days(staysFor(state))}. Open Trade to load it.`;
     if (buyer(state, colony) === 'odo' && stored(colony) >= storeSize(colony)) return 'The store is full. Odo will take some off your hands: open Trade.';
     if (stored(colony) < storeSize(colony) || digging(state, colony) === 0) return null;
     // On the last day before it lands, a vault would come too late to be filled.
