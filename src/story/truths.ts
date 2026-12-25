@@ -104,7 +104,7 @@ export const TRUTHS: readonly Truth[] = [
       { who: 'vex', lines: ['I kept the record because it is evidence. I kept it from you because it is mine.', 'You may find that the court is guilty. The court already has.'] },
     ],
     tribunal: {
-      effect: 'kryll-stand-down', note: 'Vex\'s guard stands down halfway: half the Kryll ships leave the battle.',
+      effect: 'kryll-stand-down', note: 'Vex\'s guard stands down halfway: half the Chelk ships leave the battle.',
       call: { who: 'vex', lines: ['Guard, this is your magistrate. The left half of you may go home.', 'The order is one page long. I have read it. The right half is still thinking about it.'] },
     },
   },

@@ -30,7 +30,7 @@ def scree(top, edge, x, y, spread, n, r, mat, seed):
 def lantern(p, col='#ffb84a', r=.05, power=5): ball(r, p, lamp(col, power), n=14); cyl(r * .7, r * .6, (p[0], p[1], p[2] + r * .7), DARK(), n=12)
 def glow(p, col, e, r=.2): l = bpy.data.lights.new('g', 'POINT'); l.color = _hex(col)[:3]; l.energy = e; l.shadow_soft_size = r; o = bpy.data.objects.new('g', l); bpy.context.collection.objects.link(o); o.location = p
 
-# ---------------------------------------------------------------- the Kryll: a court cut into red rock
+# ---------------------------------------------------------------- the Chelk: a court cut into red rock
 def kryll():
     def shape(x, y, z):
         if outside(x, y) < 3.02: return z
