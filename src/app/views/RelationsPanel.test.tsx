@@ -37,5 +37,6 @@ it('promises for a gift what it will really bring', () => {
   const angry = asked(war(({ relations }) => { relations.grudge.hollum = 1; }), 'hollum', 'Send a gift');
   expect(angry).not.toContain('+1 trust');
   expect(angry).toContain('grudge');
-  expect(angry).toContain('−1 with the Elder');
+  // Nothing is won, so nothing is lost with the other one either.
+  expect(angry).not.toContain('the Elder');
 });

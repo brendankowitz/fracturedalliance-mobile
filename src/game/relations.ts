@@ -151,11 +151,11 @@ export function changeTrust(state: GameState, who: Rival, n: number, events: Gam
   if (moved !== 0) events.push({ type: 'trust', who, n: moved });
 }
 
-/** What they are given pleases them, and costs as much with whoever is at war with them. */
+/** What they are given pleases them, and costs as much with whoever is at war with them. What wins no trust, because a grudge takes it or there is no more to win, costs none. */
 function please(state: GameState, who: Rival, events: GameEvent[]): void {
-  const enemy = enemyOf(state, who);
+  const enemy = enemyOf(state, who), { trust } = state.relations, before = trust[who];
   changeTrust(state, who, 1, events);
-  if (enemy !== null) changeTrust(state, enemy, -1, events);
+  if (enemy !== null && trust[who] > before) changeTrust(state, enemy, -1, events);
 }
 
 /** The same game with relations that can be changed without anybody noticing, for promising exactly what the rules themselves would do. */

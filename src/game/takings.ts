@@ -19,8 +19,8 @@ export interface Takings {
 /** The water to spare when the hauler leaves, as things are. Whoever is still to get off drinks of it too, and whoever has had enough by then goes first. */
 export function waterLeft(state: GameState): number {
   if (hauler(state).docked || midVisit(state)) return spareWater(state) + leaving(state, staysFor(state));
-  const { ticks } = hauler(state), then = { ...state, tick: state.tick + ticks };
-  return spareWater(then) - arrivals(then) + leaving(state, ticks + state.rules.haulerStays * DAY);
+  const { ticks } = hauler(state), then = { ...state, tick: state.tick + ticks }, people = arrivals(then);
+  return spareWater(then) - people + leaving(state, ticks + state.rules.haulerStays * DAY, { at: then.tick, people });
 }
 
 export function takings(state: GameState): Takings {

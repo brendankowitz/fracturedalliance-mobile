@@ -72,7 +72,7 @@ export function NameScreen({ game }: { readonly game: Game }): ReactElement {
 export function FinaleScreen({ game }: { readonly game: Game }): ReactElement | null {
   const { ending, endings, truth } = game.profile, [closed, close] = useState(false), [name, setName] = useState(rockName.is);
   if (ending === null) return null;
-  const { after, won = CONTRACT_STORY['7'].won, lastCall, last, next, name: title } = ENDINGS[ending], known = TRUTHS.find(({ id }) => id === truth), go = (): void => { if (ending === 'ram') game.callRock(name); game.offerCharter(); };
+  const { after, won = CONTRACT_STORY['7'].won, lastCall, last, next, name: title } = ENDINGS[ending], known = TRUTHS.find(({ id }) => id === truth), go = (): void => { if (ending !== 'ram' || game.callRock(name)) game.offerCharter(); };
   return (
     <Deck game={game} label={title}>
       {!closed ? <div className="finale"><Pages pages={talks([...after, won, lastCall])} then={{ name: 'Put out the light', go: () => { close(true); } }} /></div> : (

@@ -55,6 +55,22 @@ describe('an ending', () => {
     const first = (before: EndingId | null): number => deal({ ...newProfile(9), captain: 'union', flown: true, before }).credits;
     expect(first('sell')).toBe(first(null) + 400);
   });
+  it('brings it again each time that contract is lost, and nowhere after it is won, wherever the charter starts', () => {
+    const from = (ahead: boolean, before: EndingId | null): Profile => ({ ...newCharter({ ...seventh, ending: before }, 9, 'union', ahead), flown: true });
+    const over = (profile: Profile, result: 'won' | 'lost'): Profile => { const run = deal(profile); run.result = result; return settle(profile, run); };
+    /** What there is to start with after all this, more than after a charter that ended in no way at all. */
+    const more = (ahead: boolean, ...past: readonly ('won' | 'lost')[]): number => {
+      const [sold, usual] = (['sell', null] as const).map((before) => deal(past.reduce(over, from(ahead, before))).credits);
+      return (sold ?? 0) - (usual ?? 0);
+    };
+    for (const ahead of [false, true]) {
+      expect([more(ahead), more(ahead, 'lost'), more(ahead, 'lost', 'lost')], String(ahead)).toEqual([400, 400, 400]);
+      expect([more(ahead, 'won'), more(ahead, 'lost', 'won'), more(ahead, 'won', 'lost')], String(ahead)).toEqual([0, 0, 0]);
+    }
+    // Whoever flew all the way to contract 4 got theirs at the first one.
+    const there: Profile = { ...from(false, 'sell'), contract: '4', path: ['1', '2', '3b'], attempts: 3, trust: flown };
+    expect(deal(there).credits).toBe(deal({ ...there, before: null }).credits);
+  });
   it.each(['ram', 'tell', 'sell'] as const)('is nowhere in the save until it is over, so the contract can be begun again in the middle of it: %s', (how) => {
     const run = deal(seventh);
     Object.assign(run.court, { phase: how, since: run.tick });

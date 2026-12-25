@@ -240,8 +240,8 @@ export class Game {
     this.play();
   }
   pick(id: BlueprintId, friend: Friend | null): void { if (!this.#catchUp()) return; this.profile = pick(this.profile, id, friend); this.#save(); this.play(); }
-  /** Names the rock of the next charter. */
-  callRock(name: string): void { if (!this.#catchUp()) return; this.named = true; this.profile = { ...this.profile, rock: name.trim() === '' ? ANVIL : name.trim() }; this.#settled(); this.#save(); }
+  /** Names the rock of the next charter. False when that one has begun in another tab, and the title is here instead. */
+  callRock(name: string): boolean { if (!this.#catchUp()) return false; this.named = true; this.profile = { ...this.profile, rock: name.trim() === '' ? ANVIL : name.trim() }; this.#settled(); this.#save(); return true; }
   /** Names whoever did it, or nobody. What they say to that is on the same screen, which goes on by itself. */
   accuse(who: TruthId | 'nobody'): void { if (!this.#catchUp()) return; this.profile = name(this.profile, who); this.#save(); this.#changed(); }
   /** Answers the choice between two contracts, and starts the one chosen. */

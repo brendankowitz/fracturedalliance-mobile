@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { ENGINE_CELLS } from '@game/board';
 import { DAY } from '@game/content';
+import { MOST_SHIPS } from '@game/fleet';
 import { newGame } from '@game/newGame';
 import { FIND, outOfReach } from '@game/goal';
 import { PLAIN } from '@game/rules';
@@ -119,6 +120,19 @@ it('promises more trust after supper only from whoever would give it', () => {
   expect(said({ hollum: 1, grund: 1 })).toContain('Neither trusts us more');
 });
 
+it('says once that a ship we were lent has no berth, and then goes back to its usual advice', () => {
+  const session = chosen(war(), 0), { state } = session, said = new Set<string>();
+  state.sides.loan = 'ships';
+  while (state.fleet.ships.length < MOST_SHIPS) state.fleet.ships.push({ id: 900 + state.fleet.ships.length, name: 'Spare', hull: 'scout', parts: ['gun'], whole: 1, at: 0, ready: 0, stays: false, flown: false });
+  session.watch(() => { said.add(session.note); });
+  on(session, 2.5);
+  expect(state.sides.waits.ships.length).toBeGreaterThan(0);
+  expect([...said].filter((note) => note.includes('berth'))).toHaveLength(1);
+  const waiting = advice(state, state.rocks[0]);
+  state.sides.waits.ships = [];
+  expect(waiting).toBe(advice(state, state.rocks[0]));
+});
+
 describe('a contract that cannot be won any more', () => {
   const late = (day: number, reply = 0): Session => { const session = chosen(war(), reply); session.state.tick = (day - 1) * DAY; session.state.fleet.ships = []; return session; };
   it('says so, waits, and says it once', () => {
@@ -158,6 +172,17 @@ describe('a contract that cannot be won any more', () => {
     if (near === undefined) throw new Error('Nowhere to look');
     lieBeside(state, near.id);
     near.find = true;
+    expect(outOfReach(state)).toBeNull();
+  });
+  it('knows how far a scout gets in two days, also with a captain who is faster', () => {
+    const { state } = late(149), [anvil] = state.belt.map, rock = state.belt.map.find(({ id, owner }) => id !== 0 && owner === null);
+    if (anvil === undefined || rock === undefined) throw new Error('Nowhere to look');
+    Object.assign(state.relations.trust, { hollum: 3, grund: 3 });
+    state.belt.map.forEach((each) => { each.find = false; });
+    // Scouts fly 14 steps a day, and those of the racer 17 and a half.
+    Object.assign(rock, { find: true, x: anvil.x, y: anvil.y + (anvil.y > 70 ? -32 : 32) });
+    expect(outOfReach(state)).not.toBeNull();
+    state.rules = { ...state.rules, shipSpeed: 1.25 };
     expect(outOfReach(state)).toBeNull();
   });
   it('knows the most that one find can do for the two of them', () => {

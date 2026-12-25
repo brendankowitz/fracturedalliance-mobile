@@ -211,13 +211,13 @@ function step(state: GameState, events: GameEvent[]): void {
   }
 }
 
-/** How many have had enough of thin air or little water, and go with the hauler if it casts off after so many ticks, as things are. */
-export function leaving(state: GameState, wait = 0): number {
+/** How many have had enough of thin air or little water, and go with the hauler if it casts off after so many ticks, as things are. `more` get off it before that, `at` a tick, and breathe from the next one on. */
+export function leaving(state: GameState, wait = 0, more = { at: Infinity, people: 0 }): number {
   const [anvil] = state.rocks, { people, tanks } = anvil, end = state.tick + wait;
-  const lacks = (tick: number): number => { const { air, water } = supply({ ...state, tick }, anvil); return Math.max(0, people - Math.min(air, water)); };
+  const lacks = (tick: number): number => { const { air, water } = supply({ ...state, tick }, anvil); return Math.max(0, people + (tick > more.at ? more.people : 0) - Math.min(air, water)); };
   let { short } = anvil, now = state.tick;
-  // A tank that runs out before then changes who has had enough. Until it does, everybody gets their breath back.
-  for (const then of [tanks.air - 1, tanks.water - 1, end].filter((tick) => tick > now && tick <= end).sort((a, b) => a - b)) {
+  // A tank that runs out before then, or somebody new, changes who has had enough. Until it does, everybody gets their breath back.
+  for (const then of [tanks.air - 1, tanks.water - 1, more.at, end].filter((tick) => tick > now && tick <= end).sort((a, b) => a - b)) {
     short = lacks(then) > 0 ? short + then - now : Math.max(0, short - 3 * (then - now));
     now = then;
   }

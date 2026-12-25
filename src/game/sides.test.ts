@@ -144,6 +144,27 @@ describe('The war around us', () => {
     expect(enemyOf(state, 'hollum')).toBeNull();
     expect(enemyOf(newGame('4', 3, PLAIN), 'hollum')).toBeNull();
   });
+  it.each([['a grudge takes it', 3, 1, [3, 2]], ['there is no grudge', 3, 0, [4, 1]]] as const)('costs the other one only what a gift really wins: %s', (_, had, grudge, now) => {
+    const state = war('nobody'), { trust } = state.relations;
+    Object.assign(trust, { hollum: had, grund: 2 });
+    Object.assign(state.relations.grudge, { hollum: grudge });
+    state.rocks[0].stores.ember = 10;
+    apply(state, { type: 'present', who: 'hollum', ore: 'ember' });
+    expect([trust.hollum, trust.grund]).toEqual(now);
+  });
+  it.each([['wins trust', 4, 0, [5, 1]], ['finds no more to win', 5, 0, [5, 2]], ['only eases a grudge', 4, 1, [4, 2]]] as const)('and so does a deal that was kept twice, when it %s', (_, had, grudge, now) => {
+    const state = war('nobody'), { trust } = state.relations;
+    Object.assign(trust, { hollum: had, grund: 2 });
+    state.relations.truce.hollum = state.tick;
+    apply(state, { type: 'deal', who: 'hollum' });
+    const deal = state.relations.deals.find(({ who }) => who === 'hollum');
+    if (deal === undefined) throw new Error('No deal');
+    Object.assign(deal, { kept: 1, sent: 4, fresh: false });
+    state.relations.grudge.hollum = grudge;
+    for (let n = 0; n < 15 * DAY && deal.kept === 1; n += 1) step(state);
+    expect(deal.kept).toBe(2);
+    expect([trust.hollum, trust.grund]).toEqual(now);
+  });
   it('comes from the other one while the first has signed a truce', () => {
     const state = war('nobody');
     Object.assign(state.relations.trust, { hollum: 3, grund: 2 });

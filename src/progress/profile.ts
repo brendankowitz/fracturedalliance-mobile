@@ -146,11 +146,12 @@ export function deal(profile: Profile, again: Pick<GameState, 'seed' | 'conditio
 }
 
 /** The belt remembers how the last charter ended. Truces and trust wait for the first contract in which anybody can be called, and are carried on from there. */
-function remember(state: GameState, { before, path, attempts, trust }: Profile): void {
+function remember(state: GameState, { before, path, trust }: Profile): void {
   // A charter that starts at contract 4 has a path that nobody has flown.
   const calls = (id: ContractId): boolean => CONTRACTS[id].views.includes('comms'), meets = calls(state.contract) && (trust === null || !path.some(calls));
   state.court.before = before;
-  if (before === 'sell' && (path.length === 0 || attempts === 0)) state.credits += RICH;
+  // Every win leaves trust behind, so without any this is still the first contract of the charter, however often it was lost.
+  if (before === 'sell' && trust === null) state.credits += RICH;
   if (before === 'sell' && meets) for (const who of ['kryll', 'hollum', 'grund'] as const) state.relations.trust[who] = Math.max(0, state.relations.trust[who] - 1);
   if (before === 'tell' && meets) for (const who of ['kryll', 'hollum', 'grund'] as const) state.relations.truce[who] = state.tick;
 }
@@ -244,10 +245,12 @@ export const newCharter = (profile: Profile, seed: number, captain: CaptainId | 
   ...profile, seed, charter: profile.charter + (isUntouched(profile) ? 0 : 1), ...freshCharter(seed), before: profile.ending, rock: profile.rock, captain, ...(ahead && canSkipAhead(profile) ? HEAD_START : {}),
 });
 
-/** Whether one of two saves is further on: forgotten once more, in a later charter, or with more contracts behind it. None of these ever goes back. */
+/** How far a save is: how often everything was forgotten, the charter, the contracts won in it, and then those played at all, because trying the same one again and again is no way forward. None of these ever goes back. */
+const farOf = ({ cleared, charter, path, attempts }: Profile): readonly number[] => [cleared, charter, path.length, attempts];
+/** Whether one of two saves is further on. */
 export function isAhead(one: Profile, other: Profile): boolean {
-  const step = (['cleared', 'charter', 'attempts'] as const).find((each) => one[each] !== other[each]);
-  return step !== undefined && one[step] > other[step];
+  const there = farOf(other), step = farOf(one).map((far, n) => far - (there[n] ?? 0)).find((more) => more !== 0);
+  return step !== undefined && step > 0;
 }
 /** The best of two records, each under its own key. */
 function bestOf(better: (a: number, b: number) => number, one: Readonly<Record<string, number>>, other: Readonly<Record<string, number>>): Record<string, number> {
@@ -350,6 +353,11 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
   return next === playing ? banked : { ...banked, contract: next, flown: false };
 }
 
+/** Whether a round of the belt goes on although an older window has saved less of it, or none. One that was finished there has left its score, and is over. */
+function outlasts(ours: GameState | null, { quickRun: belt, quickBest }: Profile): boolean {
+  if (ours === null) return false;
+  return belt === null ? (quickBest[ours.quick.shape] ?? -1) < ours.quick.filled : belt.seed === ours.seed && belt.tick < ours.tick;
+}
 /**
  * Reads what another tab has saved, which may be an older version of the game. What that one knows nothing of stays as
  * it is here, and so does a run that arrived damaged. Null when nothing in it can be read.
@@ -363,16 +371,16 @@ export function parseOther(text: string | null, mine: Profile): Profile | null {
   const theirs = parseProfile(JSON.stringify({ ...kept, ...data }));
   if (theirs === null) return null;
   const damaged = (key: 'run' | 'quickRun'): boolean => (data[key] ?? null) !== null && readRun(data[key]) === null;
-  // An older window leaves a version 3 alone, so a 2 that comes after one was on its way before. Then whichever run has had fewer days is the older one.
-  if (data['version'] === 2 && !isAhead(theirs, mine)) {
-    const { settings, plates, truthsSeen, endings, unlocks, best, quickBest, quickDay } = theirs, belt = theirs.quickRun, ours = mine.quickRun;
-    const quickRun = damaged('quickRun') || (ours !== null && belt?.seed === ours.seed && belt.tick < ours.tick) ? ours : belt;
+  // An older window leaves a version 3 alone, so a 2 that comes after one was on its way before, or everything was forgotten there. Then whichever run has had fewer days is the older one.
+  const older = data['version'] === 2, quickRun = damaged('quickRun') || (older && outlasts(mine.quickRun, theirs)) ? mine.quickRun : theirs.quickRun;
+  if (older && !isAhead(theirs, mine)) {
+    const { settings, plates, truthsSeen, endings, unlocks, best, quickBest, quickDay } = theirs;
     if (mine.run !== null && (theirs.run?.tick ?? -1) < mine.run.tick) return { ...mine, settings, plates, truthsSeen, endings, unlocks, best, quickBest, quickDay, quickRun };
     return { ...theirs, quickRun };
   }
   return {
     ...theirs, ...(same && data['attempts'] === mine.attempts && damaged('run') ? { run: mine.run, heard: mine.heard } : {}),
-    quickRun: damaged('quickRun') ? mine.quickRun : theirs.quickRun,
+    quickRun,
   };
 }
 
