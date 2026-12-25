@@ -11,6 +11,7 @@ const SEEDS = [1, 2, 3, 4, 5, 6];
 const won = (road: Road, hand: Hand, seeds = SEEDS): number[] => seeds.map((seed) => travel(road, hand, seed)).filter(({ state }) => state.result === 'won').map(({ day }) => day).sort((a, b) => a - b);
 
 describe('contract 6', () => {
+  // Ram has the least to spare against a careless hand, below: it wins 15 of seeds 1 to 24, where 16 are allowed, and 11 of 25 to 48.
   it.each([['ram', 5, 100], ['barrage', 5, 100], ['peace', 5, 100], ['fleet', 4, 125]] as const)('is won with time to spare by %s', (road, wins, middle) => {
     const days = won(road, 'steady');
     expect(days.length).toBeGreaterThanOrEqual(wins);

@@ -91,6 +91,24 @@ describe('arriving on the very last day, with a raid overhead', () => {
     until(state, () => false, 1);
     expect([state.burn.flight, state.result]).toEqual([null, null]);
   });
+  it('counts the way back as well, so that whoever may leave can still be back in time', () => {
+    const { state, other, tribunal } = adrift(100), may = (): boolean => flightPlan(state, { x: 0, y: 0 }, other).trouble === null;
+    const [{ stores }] = state.rocks, there = flightPlan(state, { x: 0, y: 0 }, other).flown;
+    stores.ember = 1000;
+    // No hauler, which would keep us where we are.
+    state.rules = { ...state.rules, haulerStays: 0 };
+    while (may()) state.tick += 1;
+    // It would get there before the last day is over, but no further.
+    expect(state.tick + there).toBeLessThan(120 * DAY);
+    state.tick -= 1;
+    const quiet = safe(state);
+    apply(state, { type: 'fly', x: 0, y: 0, beside: other });
+    expect(until(state, () => state.burn.flight === null, 20, () => { quiet(); stores.ember = 1000; })).toBe(true);
+    apply(state, { type: 'fly', x: 0, y: 0, beside: tribunal });
+    expect(state.burn.flight?.beside).toBe(tribunal);
+    until(state, () => state.court.phase === 'guard', 20, () => { quiet(); stores.ember = 1000; });
+    expect([state.result, state.court.phase]).toEqual([null, 'guard']);
+  });
   it('does not help whoever is still on the way', () => {
     const state = newGame('7', 3);
     state.tick = deadlineOf(state) * DAY - 2;

@@ -473,6 +473,15 @@ describe('an older tab with the same save', () => {
     expect(old.screen).toBe('title');
     expect(store.saved.run?.tick).toBe(2 * DAY);
   });
+  it('shows the title, and no belt, when the contract was over elsewhere', () => {
+    const store = keep(before()), old = new Game(store);
+    old.play();
+    store.text = JSON.stringify({ ...before(), run: null, attempts: 7 });
+    old.offerBelt(77);
+    expect([old.screen, old.session]).toEqual(['title', null]);
+    old.offerBelt(77);
+    expect([old.screen, old.offer]).toEqual(['belt', 77]);
+  });
   it('goes on with its own contract, and with its own belt, while one is open here', () => {
     const store = keep(before()), old = new Game(store);
     old.play();

@@ -248,7 +248,7 @@ export class Game {
 
   // The open belt
   /** Without a seed, the belt left half played, or else any. */
-  offerBelt(seed?: number): void { this.#catchUp(); this.offer = seed ?? this.profile.quickRun?.seed ?? freshSeed(); this.#go('belt'); }
+  offerBelt(seed?: number): void { if (!this.#catchUp()) return; this.offer = seed ?? this.profile.quickRun?.seed ?? freshSeed(); this.#go('belt'); }
   get today(): number { return dayNumber(Date.now()); }
   carryOnBelt(): void { this.#catchUp(); if (this.profile.quickRun !== null) this.#begin(this.profile.quickRun, true); }
   startBelt(): void {

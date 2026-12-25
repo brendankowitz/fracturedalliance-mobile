@@ -183,7 +183,7 @@ export function mustStay({ court: { phase } }: GameState): string | null {
     case 'tell': return 'The mast would fall over';
   }
 }
-/** Why the rock may not leave the courthouse for another place, `ticks` away. Null when it may. Nobody loses by one tap: by then the last day would be over. */
+/** Why the rock may not leave the courthouse for another place, when it could be back in so many `ticks`. Null when it may. The days count again for whoever leaves, and nobody loses by one tap. */
 export const tooLate = (state: GameState, to: number | null, ticks: number): string | null =>
   (state.court.phase === 'way' && state.court.reached && to !== courtRock(state)?.id && state.tick + ticks >= lastDay(state) * DAY ? 'Too late to leave the courthouse' : null);
 /** We leave by our own burn, to some other place. */
