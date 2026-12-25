@@ -12,7 +12,7 @@ export const contract4: ContractCalls = {
     '4-orders': (s, { path }) => dayOf(s) >= 8 && !path.includes('3b'),
     // Not before both are really there.
     '4-freight': (s) => s.belt.routes.some(({ lent }) => lent),
-    '4-alarm': ({ raid, belt, relations }) => relations.raids.kryll.sent <= 1 && (raid.coming.some(({ who, rock }) => who === 'kryll' && rock === 0) || belt.journeys.some(({ kind, side, to }) => kind === 'raid' && side === 'kryll' && to === 0)),
+    '4-alarm': ({ raid, belt, relations, rocks: [anvil] }) => !underAttack(anvil) && relations.raids.kryll.sent <= 1 && (raid.coming.some(({ who, rock }) => who === 'kryll' && rock === 0) || belt.journeys.some(({ kind, side, to }) => kind === 'raid' && side === 'kryll' && to === 0)),
     '4-why': (s) => s.relations.demands.made >= 2 && s.relations.demands.due === null,
     '4-sign': (s) => canSign(s, 'kryll'),
     '4-deal': (s) => atPeace(s, 'kryll') && dealWith(s, 'kryll') === undefined,
