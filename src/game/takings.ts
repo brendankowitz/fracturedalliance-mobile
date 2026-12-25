@@ -2,7 +2,7 @@
 import { FULL_PAY, countFull } from './quick';
 import { DEALS, sendPromised, spareWater } from './relations';
 import { bank } from './colony';
-import { DAY, ORES } from './content';
+import { ORES } from './content';
 import type { GameState, Rival } from './state';
 import { arrivals, hauler, leaving, midVisit, sell, staysFor } from './trade';
 
@@ -20,7 +20,7 @@ export interface Takings {
 export function waterLeft(state: GameState): number {
   if (hauler(state).docked || midVisit(state)) return spareWater(state) + leaving(state, staysFor(state));
   const { ticks } = hauler(state), then = { ...state, tick: state.tick + ticks }, people = arrivals(then);
-  return spareWater(then) - people + leaving(state, ticks + state.rules.haulerStays * DAY, { at: then.tick, people });
+  return spareWater(then) - people + leaving(state, ticks + staysFor(then), { at: then.tick, people });
 }
 
 export function takings(state: GameState): Takings {

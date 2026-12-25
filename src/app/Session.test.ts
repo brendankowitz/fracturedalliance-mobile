@@ -98,3 +98,19 @@ it('puts down what it held over a rock that is lost, and does not take it to Anv
   session.advance(0.1);
   expect([session.rock, session.looks.board]).toEqual([0, { kind: null, cell: null }]);
 });
+
+it.each([
+  ['a call', (session: Session) => { const wave = session.call; if (wave === null) throw new Error('Nobody rings'); return () => { while (session.call !== null) session.answer(); }; }],
+  ['the menu', (session: Session) => { while (session.call !== null) session.answer(); session.setMenu(true); return () => { session.setMenu(false); }; }],
+  ['the money sheet', (session: Session) => { while (session.call !== null) session.answer(); session.setMoney(true); return () => { session.setMoney(false); }; }],
+] as const)('keeps a note until it could be read when %s lies over the game', (_, cover) => {
+  const session = new Session(newGame('1', 3), [], true), uncover = cover(session);
+  session.say('Somebody has left the kettle on.');
+  for (let n = 0; n < 100; n += 1) session.advance(0.1);
+  expect([session.covered, session.note]).toEqual([true, 'Somebody has left the kettle on.']);
+  uncover();
+  session.advance(3);
+  expect([session.covered, session.note]).toEqual([false, 'Somebody has left the kettle on.']);
+  session.advance(0.3);
+  expect(session.note).toBe('');
+});

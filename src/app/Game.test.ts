@@ -520,6 +520,13 @@ describe('an older tab with the same save', () => {
     old.title();
     expect(store.saved).toMatchObject({ rock: 'Teapot', before: 'ram', cleared: 2, plans: ['turret'], named: 'nobody', licences: 2, attempts: 7, run: null });
   });
+  it('does not put its own run into a damaged save that has one contract more behind it', () => {
+    const later = before(), mine: Profile = { ...later, contract: '6', path: later.path.slice(0, -1), run: deal({ ...later, contract: '6', run: null }) }, store = keep(mine), old = new Game(store);
+    // As many tries, because the last one there was won.
+    store.text = JSON.stringify({ ...later, run: { ...later.run, tick: 'soon' }, heard: [] });
+    old.title();
+    expect(store.saved).toMatchObject({ contract: '7', path: later.path, attempts: mine.attempts, run: null, heard: [] });
+  });
   it('takes a save of version 2 from an older window for what it is, and never goes back to its older run', () => {
     const now = before(), { run } = now;
     if (run === null) throw new Error('Nothing is played');

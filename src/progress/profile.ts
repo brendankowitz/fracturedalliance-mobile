@@ -378,8 +378,10 @@ export function parseOther(text: string | null, mine: Profile): Profile | null {
     if (mine.run !== null && (theirs.run?.tick ?? -1) < mine.run.tick) return { ...mine, settings, plates, truthsSeen, endings, unlocks, best, quickBest, quickDay, quickRun };
     return { ...theirs, quickRun };
   }
+  // A contract won or lost there since then has left ours behind.
+  const level = same && data['attempts'] === mine.attempts && theirs.path.length === mine.path.length;
   return {
-    ...theirs, ...(same && data['attempts'] === mine.attempts && damaged('run') ? { run: mine.run, heard: mine.heard } : {}),
+    ...theirs, ...(level && damaged('run') ? { run: mine.run, heard: mine.heard } : {}),
     quickRun,
   };
 }
