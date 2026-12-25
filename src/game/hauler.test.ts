@@ -141,6 +141,16 @@ describe('The water that is left when the hauler goes', () => {
     anvil.tanks.air = state.tick + Math.round(days * DAY);
     return state;
   }
+  /** Eight people, as many as there is air for without a tank, room for more, and a hauler that stays ten days. The tank ends so many days after it is due. */
+  function roomy(days: number): GameState {
+    const state = breathing(0), [anvil] = state.rocks;
+    state.rules = { ...state.rules, haulerStays: 10 };
+    const cells = anvil.site.seams.flatMap((_, cell) => (fits(state, anvil, 'habitat', cell) ? [cell] : [])).slice(0, 3);
+    for (const cell of cells) { anvil.buildings.push({ ...newBuilding(state.nextId, 'habitat', cell, DAY), on: true }); state.nextId += 1; }
+    anvil.people = 8;
+    anvil.tanks.air = START + Math.round(days * DAY);
+    return state;
+  }
   it.each([[0.5, true], [3, true], [6.5, true], [9, false], [20, false]] as const)('is told as it will be when a tank of air lasts %s days', (days, go) => {
     const state = breathing(days), told = waterLeft(state), seen = run(state, STAYS + 1);
     expect(times(seen, 'visitOver')).toHaveLength(1);
@@ -148,17 +158,21 @@ describe('The water that is left when the hauler goes', () => {
     expect(told).toBe(spareWater(state));
   });
   it.each([[-1, 0], [0, 0], [2, 6], [4.5, 6], [6, 6], [9, 6]] as const)('counts whoever gets off and has had enough before it goes, when a tank of air ends %s days after it lands', (days, come) => {
-    const state = breathing(0), [anvil] = state.rocks, stays = 10 * DAY;
-    state.rules = { ...state.rules, haulerStays: 10 };
-    const cells = anvil.site.seams.flatMap((_, cell) => (fits(state, anvil, 'habitat', cell) ? [cell] : [])).slice(0, 3);
-    for (const cell of cells) { anvil.buildings.push({ ...newBuilding(state.nextId, 'habitat', cell, DAY), on: true }); state.nextId += 1; }
-    // As many as there is air for without the tank.
-    anvil.people = 8;
-    anvil.tanks.air = START + Math.round(days * DAY);
+    const state = roomy(days), [anvil] = state.rocks, stays = 10 * DAY;
     const told = waterLeft(state), seen = run(state, stays - 1), here = anvil.people;
     expect(here).toBe(8 + come);
     seen.push(...run(state, stays + 1));
     expect(times(seen, 'left')).toHaveLength(come > 0 && days <= 5 ? 1 : 0);
+    expect(told).toBe(spareWater(state));
+  });
+  it.each([[3, 0, false], [5, 6, true], [6, 6, false], [7, 6, false]] as const)('counts only the rest of a visit that a battle held up, when a tank of air ends %s days after it was due', (days, come, go) => {
+    const state = roomy(days), battle: Raids = [[-20, 4 * DAY]], seen = run(state, 4 * DAY + 1, battle);
+    expect(hauler(state).docked).toBe(false);
+    const told = waterLeft(state);
+    seen.push(...run(state, 10 * DAY + 1, battle));
+    expect(times(seen, 'docked')).toHaveLength(1);
+    expect(times(seen, 'movedIn')).toHaveLength(come > 0 ? 1 : 0);
+    expect(times(seen, 'left')).toHaveLength(go ? 1 : 0);
     expect(told).toBe(spareWater(state));
   });
 });
