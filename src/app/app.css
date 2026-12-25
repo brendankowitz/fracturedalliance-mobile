@@ -121,7 +121,7 @@ html, body, #root { margin: 0; height: 100%; background: #05060d; overflow: hidd
 .detail h2 { font-size: 17px; } .detail .words:has(p + p + p) h2 { line-height: 1; } .detail .words p { line-height: 1.12; }
 .actions { grid-column: 1 / 3; display: flex; gap: 11px; padding: 0 3px; } .actions .go { flex: 1; padding: 4px 6px; }
 /* Whatever is asked, the first column stays as wide as it was, so that the answer is never where the question was. */
-.actions.plans { display: grid; grid-template-columns: 1fr 1fr; } .actions.plans.two { grid-template-columns: 74px 1fr 1fr; gap: 9px; } .actions.two .go { padding: 4px; font-size: 14.5px; white-space: nowrap; } .actions.two .rest { grid-column: 2 / 4; }
+.actions.plans { display: grid; grid-template-columns: 1fr 1fr; } .actions.plans .go { padding: 4px; font-size: 14.5px; white-space: nowrap; } .actions.plans.two { grid-template-columns: 74px 1fr 1fr; gap: 9px; } .actions.two .rest { grid-column: 2 / 4; }
 /* Three buttons, one of which has a lot to say. */
 .actions.snug { gap: 9px; } .actions.snug .go { flex: 1 1 auto; padding: 4px; font-size: 14.5px; white-space: nowrap; }
 .trade { display: flex; flex-direction: column; gap: 8px; }
