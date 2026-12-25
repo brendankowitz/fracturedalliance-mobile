@@ -1,7 +1,7 @@
 /** The caretakers: for some days Concord's repair machines put everything back where it was at midnight, and glue it there. People who have nothing else to do can talk them out of it. */
 import { roomIn, share, supply } from './colony';
 import { BUILDINGS, DAY } from './content';
-import { areTidying, isAllOut } from './glue';
+import { areTidying } from './glue';
 import { mixSeed } from './rng';
 import { at, finished, type GameState } from './state';
 import type { GameEvent } from './systems';
@@ -20,16 +20,15 @@ export interface Mark {
  * Days they stay, flags they put up in a day, and how long a flag stands before the glue. In the middle they are in a hurry.
  * We are lost once `most` buildings are glued. A flag is talked away in so many days by one person, and glue takes longer.
  */
-export const CARE = { days: 10, flags: 1, notice: 1, high: { from: 4, days: 3, flags: 2 }, most: 10, talk: { flag: 3, glue: 6 }, lent: 2 } as const;
+export const CARE = { days: 10, flags: 1, notice: 1, high: { from: 4, days: 3, flags: 4 }, most: 6, talk: { flag: 8.5, glue: 12 }, lent: 6 } as const;
 
 const dayOfCare = ({ tick, crisis }: GameState): number => Math.floor((tick - crisis.due) / DAY);
 export const isHurry = (state: GameState): boolean => areTidying(state) && dayOfCare(state) >= CARE.high.from && dayOfCare(state) < CARE.high.from + CARE.high.days;
 export const gluedNow = ({ crisis: { marks } }: Pick<GameState, 'crisis'>): number => marks.filter(({ glued }) => glued).length;
 
-/** Whoever has no job, and those a friend has lent us. When all go, the miners go too. */
-export function talkers(state: GameState): number {
-  const [anvil] = state.rocks, busy = anvil.buildings.reduce((sum, { on, kind }) => sum + (on && !(kind === 'mine' && isAllOut(state)) ? BUILDINGS[kind].workers : 0), 0);
-  return Math.max(0, anvil.people - busy) + CARE.lent;
+/** Whoever has no job, and those a friend has lent us. When we go all out it is everybody: nobody raids us, so what else runs can do without them for a while. */
+export function talkers({ crisis, rocks: [anvil] }: GameState, out = crisis.hard): number {
+  return CARE.lent + (out ? anvil.people : Math.max(0, anvil.people - anvil.buildings.reduce((sum, { on, kind }) => sum + (on ? BUILDINGS[kind].workers : 0), 0)));
 }
 
 /** Whether everyone would still have air, water and a bed with these stopped, as far as they have now. */
@@ -70,10 +69,18 @@ export function stepCare(state: GameState, events: GameEvent[]): 'held' | 'lost'
     now.left -= talkers(state);
     if (now.left <= 0) {
       crisis.marks = crisis.marks.filter((mark) => mark !== now);
-      events.push({ type: 'freed', id: now.id });
+      if (now.glued) events.push({ type: 'freed', id: now.id });
     }
   }
   return gluedNow(state) >= CARE.most ? 'lost' : tick >= crisis.due + CARE.days * DAY ? 'held' : null;
+}
+
+/** Whether those who have no job are too few: some flag turns to glue before they get to it, or half of what we may lose is glued already. */
+export function areBehind(state: GameState): boolean {
+  if (gluedNow(state) >= CARE.most / 2) return true;
+  const pace = talkers(state, false);
+  let work = 0;
+  return state.crisis.marks.some(({ glued, due, left }) => { if (glued) return false; work += left; return state.tick + work / pace > due; });
 }
 
 /** The player sends everybody to one building first. */

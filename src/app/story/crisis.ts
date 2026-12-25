@@ -1,4 +1,5 @@
 /** Who rings about what threatens the whole belt. Every word of theirs comes from src/story, and the plain line under it is ours. */
+import { CARE } from '@game/care';
 import { friendOf, type News } from '@game/crisis';
 import { DAY } from '@game/content';
 import { at, type GameState } from '@game/state';
@@ -25,6 +26,7 @@ function told(state: GameState, crisis: CrisisId, news: News): readonly Talk[] {
 }
 /** What holding out is worth, whatever it was. The numbers are those of THANKS in quick.ts. */
 const won = (lamp: boolean): string => `${lamp ? 'One missed hauler is forgiven' : 'It counts as one more full hauler'}, and nobody raids us for the rest of this belt. They owe us one: the next two haulers ask for a third less.`;
+const LOST = (lamp: boolean): string => `${lamp ? 'It counts as one missed hauler' : 'You have one miss left, so this one does not count'}, and some buildings need repair. The raids begin again.`;
 /** The great tide, in the words of whoever has to live through it. */
 function tidings(state: GameState, news: News): string {
   const { due, lamp } = state.crisis, bells = openBells(state), free = bells.filter((cell) => at(state.rocks[0], cell) === undefined);
@@ -34,12 +36,25 @@ function tidings(state: GameState, news: News): string {
     case 'arrival': return 'The bar shows how far we have slipped. Engines burn ember to push us back.';
     case 'middle': return `High tide: for ${days(FALL.high.days * DAY)} it pulls twice as hard. ${state.crisis.hard ? 'Keep Burn on: the engines push' : 'Tap Burn, and the engines push'} twice as hard too, for twice the ember.`;
     case 'held': return won(lamp);
-    case 'lost': return `${lamp ? 'It counts as one missed hauler' : 'You have one miss left, so this one does not count'}, and some buildings need repair. The raids begin again.`;
+    case 'lost': return LOST(lamp);
+  }
+}
+/** The caretakers. */
+function tidying(state: GameState, news: News): string {
+  const { due, lamp, hard } = state.crisis;
+  switch (news) {
+    case 'warning': return `The caretakers come in ${days(due - state.tick)}, and stay for ${days(CARE.days * DAY)}. They put a flag on a building, and glue it shut a day later. Whoever has no job can talk them out of it. We are lost once ${CARE.most} are glued.`;
+    case 'truce': return `Nobody raids us until it is over, and they lend us ${CARE.lent} people to talk to the caretakers.`;
+    case 'arrival': return 'The bar shows how many are glued. Tap a flag or a glued building, and our people go there first.';
+    case 'middle': return `They are in a hurry: for ${days(CARE.high.days * DAY)} they put up ${CARE.high.flags} flags a day. ${hard ? 'Keep All out on' : 'Tap All out'}: the mines stop, and everybody talks to them.`;
+    case 'held': return won(lamp);
+    case 'lost': return LOST(lamp);
   }
 }
 function plainly(state: GameState, news: News): string {
   const { due, lamp, now } = state.crisis, { alert } = state.rocks[0];
   if (now === 'tide') return tidings(state, news);
+  if (now === 'caretakers') return tidying(state, news);
   switch (news) {
     case 'warning': return `A closing fleet comes in ${days(due - state.tick)}, in three waves. The last one brings the closing ship. Shoot that down, and the belt stays open.`;
     case 'truce': return 'Nobody raids us until it is over. They send a ship to help.';

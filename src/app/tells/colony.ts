@@ -2,6 +2,7 @@ import { beltRock } from '@game/belt';
 import { CELLS } from '@game/board';
 import { canBuild, fits, isComfortable, lacking, rentsOf, roomIn, supply, tightest } from '@game/colony';
 import { BUILDINGS, DAY, ORE, type Kind } from '@game/content';
+import { markOn } from '@game/glue';
 import { landsIn } from '@game/plans';
 import { at, colonyAt, type Colony, type GameState } from '@game/state';
 import { canBorrow, hauler } from '@game/trade';
@@ -34,8 +35,12 @@ export const colonyTells: Tells = {
     const now = supply(state, colony), hurt = colony.buildings.some((b) => b.hurt);
     if (hurt && state.credits < state.rules.repairCost) return canBorrow(state) ? 'No money for repairs. Marlow will lend you some: open Trade.' : 'No money for repairs. Scrap something you can spare.';
     if (hurt) return 'Tap whatever is smoking to repair it.';
-    if (colony.people > Math.min(now.air, now.water)) return `Not enough ${now.air < now.water ? 'air' : 'water'}. People will leave on the next hauler.`;
-    if (colony.buildings.some((b) => b.built >= DAY && !b.hurt && !b.on)) return now.powerUsed + 1 > now.power ? 'Some buildings have no power. Add solar.' : 'Some buildings have no workers. Make room for more people.';
+    const glued = (kind: Kind): boolean => colony.buildings.some((b) => b.kind === kind && markOn(state, b) === 'glue'), first = (kind: Kind): string => `Tap the glued ${BUILDINGS[kind].name.toLowerCase()}, and our people go there first.`;
+    if (colony.people > Math.min(now.air, now.water)) {
+      const need = now.air < now.water ? 'air' : 'water';
+      return `Not enough ${need}. ${glued(MAKES[need]) ? first(MAKES[need]) : 'People will leave on the next hauler.'}`;
+    }
+    if (colony.buildings.some((b) => b.built >= DAY && !b.hurt && !b.on && markOn(state, b) !== 'glue')) return now.powerUsed + 1 > now.power ? `Some buildings have no power. ${glued('solar') ? first('solar') : 'Add solar.'}` : 'Some buildings have no workers. Make room for more people.';
     // Before a full store, which is the same thing said without the way out.
     return state.credits < 1 ? broke(state) : null;
   },

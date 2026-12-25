@@ -3,6 +3,8 @@ import { CELLS, ENGINE_CELLS } from '@game/board';
 import { askOf, aboard, canDeepen, drillCost, setupOf, type Gift } from '@game/quick';
 import { affords, canBuild, costToBuild, digging, fits, lacking, roomIn, stored, storeSize, supply, tightest } from '@game/colony';
 import { DAY, ORES, type Kind, type Ore } from '@game/content';
+import { areBehind } from '@game/care';
+import { areTidying, isCare } from '@game/glue';
 import { newGame } from '@game/newGame';
 import type { Setup } from '@game/rules';
 import { dayOf, finished, underAttack, type GameState } from '@game/state';
@@ -89,6 +91,11 @@ function sitOut(state: GameState): void {
   const hard = isFalling(state) && forecast(state, enginesHere(state).length, false) >= 1;
   if (crisis.hard !== hard) apply(state, { type: 'giveAll' });
 }
+/** Everybody goes out when there are more flags than those without a job can talk away, or a good part of us is glued. */
+function sendOut(state: GameState): void {
+  const { hard, marks } = state.crisis, out = areTidying(state) && (hard ? marks.length > 0 : areBehind(state));
+  if (hard !== out) apply(state, { type: 'giveAll' });
+}
 const EVERY = Array.from({ length: CELLS }, (_, cell) => cell);
 const readying = ({ crisis: { now, over } }: GameState, { heeds }: Habit): boolean => heeds && now !== null && over === null;
 /** What it would build next, with what that needs first. */
@@ -167,6 +174,7 @@ export function playBelt(seed: number, habit: Habit, change: Partial<Setup> = {}
     look?.(state);
     if (state.tick % 20 !== 0) continue;
     if (readying(state, habit) && isTide(state)) sitOut(state);
+    if (readying(state, habit) && isCare(state)) sendOut(state);
     const stock = stored(anvil), sold = state.shipped;
     trade(state, habit);
     bought += Math.max(0, stored(anvil) - stock + state.shipped - sold);

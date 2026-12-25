@@ -5,7 +5,7 @@ import { nextCall, NO_CHARTER } from './story';
 import { crisisTells } from './tells/crisis';
 import { touches } from '@game/board';
 import { BUILD_TICKS, DAY, type Kind } from '@game/content';
-import { crisisOf, isTruce, RECALL } from '@game/crisis';
+import { AMONG_BEFORE, crisisOf, isTruce, RECALL } from '@game/crisis';
 import { newGame } from '@game/newGame';
 import { askOf, MISSES, setupOf } from '@game/quick';
 import type { ShapeId } from '@game/shapes';
@@ -159,6 +159,6 @@ describe('the recall', () => {
   it('is not in a save from before it, and that save loads', () => {
     const saved = JSON.parse(JSON.stringify(belt())) as Record<string, unknown>;
     saved['crisis'] = { now: null };
-    expect(readRun(saved)?.crisis).toEqual(belt().crisis);
+    expect(readRun(saved)?.crisis).toEqual({ ...belt().crisis, among: AMONG_BEFORE });
   });
 });
