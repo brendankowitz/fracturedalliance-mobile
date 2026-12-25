@@ -191,9 +191,10 @@ export class Game {
     if (this.kept) this.#write();
   }
   #write(): void {
-    this.#store.write(JSON.stringify(this.profile));
-    // A full store still has the old one.
-    this.#seen = this.#store.read();
+    const text = JSON.stringify(this.profile), before = this.#store.read();
+    this.#store.write(text);
+    // A full store still has the old one. Anything else that is not ours has just come from another tab, and is still to be taken in.
+    this.#seen = this.#store.read() === before ? before : text;
   }
   /** Pauses and saves. The player starts the clock again. */
   hold(): void {

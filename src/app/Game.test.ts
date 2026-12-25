@@ -545,6 +545,23 @@ describe('an older tab with the same save', () => {
     old.set({ sound: true });
     expect(store.saved).toMatchObject({ charter: 2, plans: [], copied: false });
   });
+  it('takes in what another one saves in the very moment after its own save', () => {
+    const store = keep(before()), old = new Game(store), other = JSON.stringify({ ...before(), run: null, attempts: 7, ending: 'ram' }), write = store.write.bind(store);
+    old.title();
+    store.write = (text) => { write(text); store.write = write; store.text = other; };
+    old.set({ sound: false });
+    old.set({ leftHanded: true });
+    expect(store.saved).toMatchObject({ attempts: 7, ending: 'ram', run: null });
+  });
+  it('does not go back to what a full store still has', () => {
+    const store = keep(before()), old = new Game(store);
+    old.play();
+    store.write = () => undefined;
+    for (let n = 0; n < DAY; n += 1) step(old.session?.state ?? ready(1));
+    old.title();
+    old.title();
+    expect(old.profile.run?.tick).toBe((before().run?.tick ?? 0) + DAY);
+  });
   it('keeps the better record of the two', () => {
     const store = keep({ ...before(), quickBest: { ring: 4 }, best: { 1: 50 } }), old = new Game(store);
     store.text = JSON.stringify({ ...before(), quickBest: { ring: 9, cross: 2 }, best: { 1: 40, 2: 70 }, unlocks: ['moss'] });
