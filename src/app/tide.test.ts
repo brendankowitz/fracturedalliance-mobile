@@ -75,7 +75,7 @@ describe('the great tide', () => {
   ] as const)('with %i engines, %i ember, and burning hard %s, it is %s, as was forecast', (engines, ember, hard, over) => {
     const state = falling();
     burn(state, engines, ember);
-    if (hard) apply(state, { type: 'burnHard' });
+    if (hard) apply(state, { type: 'giveAll' });
     expect(forecast(state, engines, hard) < 1 ? 'held' : 'lost').toBe(over);
     // Fire and ember are read back as they are at any moment of it.
     for (let t = 0; t < 7; t += 1) { step(state); expect(readRun(JSON.parse(JSON.stringify(state)))).toEqual(state); }
@@ -83,7 +83,7 @@ describe('the great tide', () => {
   });
   it('cannot be burned against before it is here', () => {
     const state = warned();
-    apply(state, { type: 'burnHard' });
+    apply(state, { type: 'giveAll' });
     expect(state.crisis.hard).toBe(false);
   });
   it.each([[0, 1], [1, 2], [2, 2]])('lost after %i misses, leaves %i, breaks three buildings, and never ends the round', (missed, left) => {
@@ -103,7 +103,7 @@ describe('the great tide', () => {
     expect(urgent()).toContain('no ember');
     burn(state, 1, 99);
     expect(urgent()).toContain('Tap Burn');
-    apply(state, { type: 'burnHard' });
+    apply(state, { type: 'giveAll' });
     expect(urgent()).toBeNull();
     anvil.stores.ember = 3;
     expect(urgent()).toContain('The ember lasts');

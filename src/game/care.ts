@@ -1,0 +1,83 @@
+/** The caretakers: for some days Concord's repair machines put everything back where it was at midnight, and glue it there. People who have nothing else to do can talk them out of it. */
+import { roomIn, share, supply } from './colony';
+import { BUILDINGS, DAY } from './content';
+import { areTidying, isAllOut } from './glue';
+import { mixSeed } from './rng';
+import { at, finished, type GameState } from './state';
+import type { GameEvent } from './systems';
+
+/** One building of ours that they are busy with. */
+export interface Mark {
+  /** The building's. */
+  readonly id: number;
+  glued: boolean;
+  /** The tick the glue comes. */
+  due: number;
+  /** Ticks that one person has to talk until it is off again. */
+  left: number;
+}
+/**
+ * Days they stay, flags they put up in a day, and how long a flag stands before the glue. In the middle they are in a hurry.
+ * We are lost once `most` buildings are glued. A flag is talked away in so many days by one person, and glue takes longer.
+ */
+export const CARE = { days: 10, flags: 1, notice: 1, high: { from: 4, days: 3, flags: 2 }, most: 10, talk: { flag: 3, glue: 6 }, lent: 2 } as const;
+
+const dayOfCare = ({ tick, crisis }: GameState): number => Math.floor((tick - crisis.due) / DAY);
+export const isHurry = (state: GameState): boolean => areTidying(state) && dayOfCare(state) >= CARE.high.from && dayOfCare(state) < CARE.high.from + CARE.high.days;
+export const gluedNow = ({ crisis: { marks } }: Pick<GameState, 'crisis'>): number => marks.filter(({ glued }) => glued).length;
+
+/** Whoever has no job, and those a friend has lent us. When all go, the miners go too. */
+export function talkers(state: GameState): number {
+  const [anvil] = state.rocks, busy = anvil.buildings.reduce((sum, { on, kind }) => sum + (on && !(kind === 'mine' && isAllOut(state)) ? BUILDINGS[kind].workers : 0), 0);
+  return Math.max(0, anvil.people - busy) + CARE.lent;
+}
+
+/** Whether everyone would still have air, water and a bed with these stopped, as far as they have now. */
+function canSpare(state: GameState, ids: readonly number[]): boolean {
+  const [anvil] = state.rocks, without = { ...anvil, buildings: anvil.buildings.map((b) => ({ ...b, hurt: b.hurt || ids.includes(b.id) })) };
+  share(state, without);
+  return roomIn(supply(state, without)) >= Math.min(anvil.people, roomIn(supply(state, anvil)));
+}
+
+/** They put a flag on something that we can do without, and never on the command centre. */
+function putFlag(state: GameState): void {
+  const { crisis: { marks }, rocks: [anvil], seed, tick } = state, ids = marks.map(({ id }) => id);
+  const able = anvil.buildings.filter((b) => b.kind !== 'command' && finished(b) && !b.hurt && !ids.includes(b.id) && canSpare(state, [...ids, b.id])), next = able[mixSeed(seed, tick) % able.length];
+  if (next !== undefined) marks.push({ id: next.id, glued: false, due: tick + CARE.notice * DAY, left: CARE.talk.flag * DAY });
+}
+
+/** All of them talk about one thing at a time: what the player chose, or the flag that has stood longest, or else the glue. */
+export const talkedTo = ({ crisis: { marks, first } }: Pick<GameState, 'crisis'>): Mark | undefined => marks.find(({ id }) => id === first) ?? marks.find(({ glued }) => !glued) ?? marks[0];
+
+/** One tick of it. Says how it ended, when it has. */
+export function stepCare(state: GameState, events: GameEvent[]): 'held' | 'lost' | null {
+  const { crisis, rocks: [anvil], tick } = state;
+  if (!areTidying(state)) return null;
+  if (tick === crisis.due) { crisis.news.push('arrival'); events.push({ type: 'caretakersCame' }); }
+  if (tick === crisis.due + CARE.high.from * DAY) { crisis.news.push('middle'); events.push({ type: 'caretakersHurry' }); }
+  crisis.marks = crisis.marks.filter(({ id }) => anvil.buildings.some((b) => b.id === id));
+  if ((tick - crisis.due) % Math.round(DAY / (isHurry(state) ? CARE.high.flags : CARE.flags)) === 0) putFlag(state);
+  for (const mark of crisis.marks) {
+    if (mark.glued || tick < mark.due) continue;
+    // Something else has stopped since the flag went up, and without this one somebody would go short. They wait, and ask again.
+    if (!canSpare(state, crisis.marks.flatMap(({ id, glued }) => (glued || id === mark.id ? [id] : [])))) { mark.due += DAY / 2; continue; }
+    mark.glued = true;
+    mark.left = CARE.talk.glue * DAY;
+    events.push({ type: 'glued', id: mark.id });
+  }
+  const now = talkedTo(state);
+  if (now !== undefined) {
+    now.left -= talkers(state);
+    if (now.left <= 0) {
+      crisis.marks = crisis.marks.filter((mark) => mark !== now);
+      events.push({ type: 'freed', id: now.id });
+    }
+  }
+  return gluedNow(state) >= CARE.most ? 'lost' : tick >= crisis.due + CARE.days * DAY ? 'held' : null;
+}
+
+/** The player sends everybody to one building first. */
+export function sendTo(state: GameState, cell: number): void {
+  const b = at(state.rocks[0], cell);
+  if (b !== undefined && state.crisis.marks.some(({ id }) => id === b.id)) state.crisis.first = b.id;
+}

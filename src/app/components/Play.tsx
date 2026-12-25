@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useSyncExternalStore, type ReactElement } from 'react';
 import { stored } from '@game/colony';
+import { isHurry } from '@game/care';
+import { areTidying, isCare } from '@game/glue';
 import { isComing, landsIn } from '@game/plans';
 import { contractOf, underAttack } from '@game/state';
 import { canLoad } from '@game/trade';
@@ -32,7 +34,7 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
     fit();
     return () => { watcher.disconnect(); };
   }, [game]);
-  const { views, buildings } = contractOf(state), armed = buildings.includes('popgun'), danger = underAttack(colony), holding = session.looks.board, { covered } = session, tide = isTide(state);
+  const { views, buildings } = contractOf(state), armed = buildings.includes('popgun'), danger = underAttack(colony), holding = session.looks.board, { covered } = session, tide = isTide(state), care = isCare(state);
   const loading = session.view === 'trade' && state.mode === 'contract' && canLoad(state, colony) && stored(colony) > 0 && !danger;
   // What a view asks for is worth more than being told of the pause, which the lit button shows as well.
   const tell = called(session.note !== '' ? session.note : holding.kind !== null && holding.cell === null ? (hasPlans(session.state, holding.kind) ? 'Tap a lit spot.' : isComing(session.state, holding.kind) ? `The hauler brings the plans in ${days(landsIn(session.state, holding.kind))}.` : 'First the plans, and then the ground.') : view.hint?.(session) ?? (session.speed === 0 ? 'Paused. You can still build and trade.' : loading ? 'Hold Load to keep the crates coming.' : advice(state, colony)));
@@ -46,8 +48,9 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
     <>
       <button type="button" className={`key ${session.speed === 0 ? 'on' : ''}`} aria-pressed={session.speed === 0} onClick={() => { session.setSpeed(session.speed === 0 ? 1 : 0); }}><Icon name={session.speed === 0 ? 'play' : 'pause'} />{session.speed === 0 ? 'Go' : 'Pause'}</button>
       <button type="button" className={`key ${session.speed === 2 ? 'on' : ''}`} aria-pressed={session.speed === 2} onClick={() => { session.setSpeed(session.speed === 2 ? 1 : 2); }}><Icon name="fast" />Fast</button>
-      {tide && <button type="button" className={`key burn ${state.crisis.hard ? 'on' : ''} ${isHigh(state) && !state.crisis.hard ? 'call-me' : ''}`} disabled={!isFalling(state)} aria-pressed={state.crisis.hard} onClick={() => { session.send({ type: 'burnHard' }); }}><Icon name="burn" />Burn</button>}
-      {armed && !tide && <button type="button" className={`key alarm ${colony.alert ? 'on' : ''} ${danger && !colony.alert ? 'call-me' : ''}`} aria-pressed={colony.alert} onClick={() => { session.send({ type: 'alert', rock: colony.rock }); }}><Icon name="alert" />Alert</button>}
+      {tide && <button type="button" className={`key burn ${state.crisis.hard ? 'on' : ''} ${isHigh(state) && !state.crisis.hard ? 'call-me' : ''}`} disabled={!isFalling(state)} aria-pressed={state.crisis.hard} onClick={() => { session.send({ type: 'giveAll' }); }}><Icon name="burn" />Burn</button>}
+      {care && <button type="button" className={`key talk ${state.crisis.hard ? 'on' : ''} ${isHurry(state) && !state.crisis.hard ? 'call-me' : ''}`} disabled={!areTidying(state)} aria-pressed={state.crisis.hard} onClick={() => { session.send({ type: 'giveAll' }); }}><Icon name="everyone" />All out</button>}
+      {armed && !tide && !care && <button type="button" className={`key alarm ${colony.alert ? 'on' : ''} ${danger && !colony.alert ? 'call-me' : ''}`} aria-pressed={colony.alert} onClick={() => { session.send({ type: 'alert', rock: colony.rock }); }}><Icon name="alert" />Alert</button>}
     </>
   );
   return (

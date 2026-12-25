@@ -1,5 +1,7 @@
+import { CARE, gluedNow } from '@game/care';
 import { RECALL } from '@game/crisis';
 import { BUILDINGS, DAY } from '@game/content';
+import { areTidying } from '@game/glue';
 import { at, finished, isEnemy, type Building, type Colony, type GameState } from '@game/state';
 import { emberADay, enginesHere, FALL, forecast, isFalling, openBells } from '@game/tide';
 import { shootsShips } from '@game/turrets';
@@ -13,6 +15,7 @@ export function crisisWatch(state: GameState): { readonly text: string; readonly
   const { crisis: { now, over, due, waves, closer, slip }, tick } = state;
   if (now === null || over !== null) return null;
   if (now === 'tide') return isFalling(state) ? { text: `Slipped ${Math.floor(slip * 100)}%`, near: slip >= NEAR, part: slip } : { text: `Tide in ${days(due - tick)}`, near: false };
+  if (now === 'caretakers') { const glued = gluedNow(state); return areTidying(state) ? { text: `Tidied ${glued} of ${CARE.most}`, near: glued >= CARE.most * NEAR, part: glued / CARE.most } : { text: `Caretakers in ${days(due - tick)}`, near: false }; }
   if (closer !== null) return { text: 'Closing ship', near: true };
   return waves > 0 ? { text: `Wave ${waves} of ${RECALL.escorts.length}`, near: true } : { text: `Recall in ${days(due - tick)}`, near: false };
 }

@@ -60,6 +60,7 @@ html, body, #root { margin: 0; height: 100%; background: #05060d; overflow: hidd
 .fa .key.small { width: 48px; height: 48px; flex: none; margin: 0 5px; }
 .fa .key.alarm { color: #ff9a88; } .fa .key.alarm.on { color: #fff; background: radial-gradient(ellipse at 50% 0, #f2604a, #8c1a14 62%, #4d0c08); }
 .fa .key.burn { color: #8fd0ff; } .fa .key.burn.on { color: #fff; background: radial-gradient(ellipse at 50% 0, #58b4ff, #15508c 62%, #08284c); } .fa .key.burn:disabled { color: #6d7a92; }
+.fa .key.talk { color: #ff9cc6; } .fa .key.talk.on { color: #fff; background: radial-gradient(ellipse at 50% 0, #f0609f, #99205a 62%, #4d0a2a); } .fa .key.talk:disabled { color: #8a6d7c; }
 .key svg, .need svg, .licences svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .call-me { animation: beat .8s infinite alternate; }
 /* Behind the panels, over the sky. Colour only, so taps go through to the rock. */

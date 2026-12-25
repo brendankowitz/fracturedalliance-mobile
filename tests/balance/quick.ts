@@ -87,7 +87,7 @@ function sitOut(state: GameState): void {
   }
   if (engines > 0 && anvil.stores.ember < engines * 8 * FALL.ember && canBuy(state, anvil, 'ember', 5)) apply(state, { type: 'buy', rock: 0, ore: 'ember', crates: 5 });
   const hard = isFalling(state) && forecast(state, enginesHere(state).length, false) >= 1;
-  if (crisis.hard !== hard) apply(state, { type: 'burnHard' });
+  if (crisis.hard !== hard) apply(state, { type: 'giveAll' });
 }
 const EVERY = Array.from({ length: CELLS }, (_, cell) => cell);
 const readying = ({ crisis: { now, over } }: GameState, { heeds }: Habit): boolean => heeds && now !== null && over === null;

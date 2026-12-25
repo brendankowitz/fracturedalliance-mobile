@@ -180,7 +180,8 @@ def figure(who):
     return {'size': sheet.size, 'frame': size, 'parts': {n: (box[0], box[1], *img.size, *places[n]) for n, (box, img) in cut_.items()}}
 
 
-NOT_PICKED = ('turret_base', 'popgun_base', 'catcher_base', 'canteen_dark', 'home', 'rival', 'pebble', 'bell', 'scaffold', 'command', 'map', 'tribunal', 'crater')
+UNCLEANED = ('glue', 'flag')  # rendered without a shadow, and glue is meant to be seen through
+NOT_PICKED = ('turret_base', 'popgun_base', 'catcher_base', 'canteen_dark', 'home', 'rival', 'pebble', 'bell', 'scaffold', 'command', 'map', 'tribunal', 'crater', *UNCLEANED)
 UNLIT = ('home', 'rival')  # packed before lamps had halos
 
 for f in sorted(src.iterdir()):
@@ -200,8 +201,9 @@ for f in sorted(src.iterdir()):
         elif f.stem in ('trail', 'fire'):
             small = {'quality': 80, 'method': 6}
         elif f.stem not in EFFECTS:
-            img = clean(img)
-            if f.stem not in UNLIT:
+            if f.stem not in UNCLEANED:
+                img = clean(img)
+            if f.stem not in (*UNLIT, *UNCLEANED):
                 img = bloom(img)
             if f.stem.startswith('rival-'):
                 on_map(img).save(dst / f'map-{f.stem[6:]}.webp', quality=88, method=6)

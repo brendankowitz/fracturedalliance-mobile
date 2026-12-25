@@ -4,6 +4,7 @@ import { CELLS } from '@game/board';
 import { count, flag, isRecord, isWhole, list, number, one, orNull, shape, upTo, type Check, type Checks } from '@game/check';
 import { BUILD_TICKS, KINDS, LOAN, ORES, SHIELD, TAB, type Ore } from '@game/content';
 import { CONTRACTS, type ContractId } from '@game/contracts';
+import { AMONG_BEFORE } from '@game/crisis';
 import { HULL_NAMES, HULLS, PART_NAMES } from '@game/hulls';
 import { newGame } from '@game/newGame';
 import { CAPTAIN_IDS, CONDITION_IDS, STANDARD } from '@game/rules';
@@ -87,6 +88,8 @@ export function readRun(saved: unknown): GameState | null {
   whole['rocks'] = Array.isArray(saved['rocks']) ? saved['rocks'].map((colony) => fillColony(colony, anvil)) : null;
   // Before there were plans anybody could build the twin turret, so whoever was playing has them.
   if (saved['plans'] === undefined && CONTRACTS[saved['contract']].buildings.includes('turret')) whole['plans'] = { ...fresh.plans, owned: ['turret'] };
+  // One from before the caretakers came keeps the crisis that its seed gave it then.
+  if (isRecord(whole['crisis']) && !(isRecord(saved['crisis']) && 'among' in saved['crisis'])) whole['crisis']['among'] = AMONG_BEFORE;
   for (const { slice } of SYSTEMS) {
     const kept = slice === undefined ? null : whole[slice.name];
     if (isRecord(kept)) for (const [name, usual] of Object.entries(slice?.entries ?? {})) kept[name] = fillEach(kept[name], usual);

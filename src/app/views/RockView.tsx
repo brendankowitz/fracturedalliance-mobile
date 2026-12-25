@@ -5,6 +5,8 @@ import type { Point } from '@game/board';
 import { beltRock, homes } from '@game/belt';
 import { canBuild, costOf, costToBuild, daysLeft, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, openTo, oreUnder, refundOf, ruleOf, supply } from '@game/colony';
 import { BUILDINGS, DAY, DRILL, ORE, type Kind } from '@game/content';
+import { talkedTo, talkers } from '@game/care';
+import { markOn } from '@game/glue';
 import { canUpgrade, copyCost, isComing, landsIn, sellsCopy, upgradeCost, upgradeLacks } from '@game/plans';
 import { canDeepen, drillCost } from '@game/quick';
 import { hasAgents } from '@game/relations';
@@ -36,6 +38,7 @@ function pick(session: Session, cell: number): boolean {
   // Ground is no use to what has no plans yet, so a tap there lets go of it.
   const { state, colony, looks } = session, held = looks.board.kind, kind = held !== null && hasPlans(state, held) ? held : null, standing = at(colony, cell);
   let fine = true;
+  if (standing !== undefined && markOn(state, standing) !== null) session.send({ type: 'sendTo', cell });
   if (standing !== undefined) looks.board = kind === null && looks.board.cell === cell ? NOTHING : { kind: null, cell };
   else if (kind !== null && fits(state, colony, kind, cell)) looks.board = { kind, cell };
   else if (kind !== null) {
@@ -84,8 +87,18 @@ const picture = (kind: Kind): string => urlOf(kind === 'command' ? 'command' : `
 
 const drying = (state: GameState, colony: Colony, cell: number): string => { const left = daysLeft(state, colony, cell); return left === null ? '' : `, for ${days(left * DAY)} more`; };
 
+/** What the caretakers have done to it, and how long until our people have talked it loose. */
+function tidying(state: GameState, b: Building): string | null {
+  const { marks } = state.crisis, mark = marks.find(({ id }) => id === b.id);
+  if (mark === undefined) return null;
+  const people = talkers(state), wait = `${people} ${people === 1 ? 'person talks' : 'people talk'} to them`, here = talkedTo(state) === mark, free = `${days(mark.left / people)}`;
+  return mark.glued ? `Glued shut, so it stands still. ${here ? `${wait}: free in ${free}.` : 'Our people come here next.'}` : `Flagged: glued in ${days(mark.due - state.tick)}. ${here ? `${wait}: gone in ${free}.` : 'Our people come here next.'}`;
+}
+
 function describe(state: GameState, colony: Colony, b: Building): string {
   if (!finished(b)) return 'Being built.';
+  const tidied = tidying(state, b);
+  if (tidied !== null) return tidied;
   if (b.hurt) return 'Damaged. Another hit will destroy it.';
   if (b.kind === 'mine' && oreUnder(colony, b.cell) === null) return 'The seam has run dry. Scrap it, and dig somewhere else.';
   if (!b.on) return 'Stopped: not enough power or workers.';
