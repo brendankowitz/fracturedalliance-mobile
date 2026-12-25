@@ -5,6 +5,7 @@ import { newGame } from '@game/newGame';
 import { newProfile } from '@progress/profile';
 import { Game } from '../Game';
 import { Session } from '../Session';
+import { ANVIL, rockName } from '../rockName';
 import type { Call } from '../story';
 import { Play } from './Play';
 
@@ -36,6 +37,15 @@ it('gives the clock its own row when there are more views than two', () => {
   playing('5a');
   expect(buttons()).toEqual(['Scan', 'Rock', 'Fleet', 'Trade', 'Comms']);
   screen.getByRole('button', { name: 'Pause' });
+});
+
+it.each(['Anvil II', '$&'])('calls the rock by its name once in the note: %s', (name) => {
+  const session = playing('1');
+  rockName.is = name;
+  try {
+    act(() => { session.say('The hauler is at Anvil.'); session.changed(); });
+    expect(screen.getByTestId('note').textContent).toBe(`The hauler is at ${name}.`);
+  } finally { rockName.is = ANVIL; }
 });
 
 const demand: Call = {

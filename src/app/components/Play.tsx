@@ -54,7 +54,7 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
       <div ref={top} inert={covered}>{view.Top === undefined ? <Header session={session} /> : <view.Top session={session} />}</div>
       <div className="spacer" inert={covered}><Voices state={state} />{state.court.phase === 'door' && !session.deciding && session.call === null && <DoorButton session={session} />}{view.Over !== undefined && <view.Over session={session} />}</div>
       <div className={`metal bottom ${view.tall === true ? 'tall' : ''}`} inert={covered}>
-        {view.Top === undefined && <p className={`led note ${danger ? 'red' : 'amber'}`} role="status" data-testid="note">{called(tell)}</p>}
+        {view.Top === undefined && <p className={`led note ${danger ? 'red' : 'amber'}`} role="status" data-testid="note">{tell}</p>}
         <view.Panel session={session} />
         {crowded && view.Top === undefined && <div className="nav clock">{clock}</div>}
         {view.Top === undefined && <nav className={`nav ${!crowded && armed ? 'five' : ''}`} style={crowded ? { gridTemplateColumns: `repeat(${views.length}, 1fr)` } : undefined}>
