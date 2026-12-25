@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { CELLS, COMMAND_CELL, touches } from '@game/board';
-import { canBuild, canteenHere, daily, effectHere, supply } from '@game/colony';
+import { canBuild, canteenHere, daily, effectHere, fits, supply } from '@game/colony';
 import { BUILDINGS, DAY, ORE, TAB, type Kind } from '@game/content';
 import { CONTRACTS, OPEN_BELT, type ContractId } from '@game/contracts';
 import { newGame } from '@game/newGame';
@@ -241,8 +241,8 @@ describe('the advice', () => {
   it('says what a festival crowd pays, and names what to add when that lasts', () => {
     expect(says(lacksWater({ condition: 'festival' }))).toMatch(/^Losing \d a day\. Each pays ½, or 3 with room to spare\. Add a waterworks\.$/);
   });
-  it('names no building when the next hauler fills the room it makes', () => {
-    expect(says(grown(8, { condition: 'festival' }, ['life', 'habitat']))).toBe('Losing 2 a day, and rent cannot cover it. Selling ore has to.');
+  it('names no building when the next hauler fills the room it makes, and gives way to other advice', () => {
+    expect(says(grown(8, { condition: 'festival' }, ['life', 'habitat']))).not.toMatch(/Losing|Add a/);
   });
   it('puts solar first when what it names has no power', () => {
     const state = lacksWater({ condition: 'festival' }), [anvil] = state.rocks, spare = (): number => { const s = supply(state, anvil, true); return s.power - s.powerUsed; };
@@ -293,8 +293,34 @@ describe('the advice', () => {
     anvil.tanks = { air: state.tick + 9 * DAY, water: state.tick + 9 * DAY };
     expect(howToRaise(state, anvil)).toMatch(/rent falls from 16 to 10 a day once the red alert is forgotten\./);
   });
-  it('says so when more goes out than comes in', () => {
-    expect(says(grown(2, {}, ['life', 'life']))).toContain('Losing');
+  it('says when the credits run out, if no hauler comes before that, and what happens then', () => {
+    const poor = (credits: number): GameState => { const state = grown(2, {}, ['life', 'life']); state.tick = 13 * DAY + 40; state.credits = credits; return state; };
+    const loses = -balanceOf(poor(1)), state = poor(2 * loses), told = /^Losing \d+ a day\. In (\d) days nothing is left, and upkeep goes on Helion’s tab\.$/.exec(says(state));
+    expect(loses).toBeGreaterThan(0);
+    // On that day, and not a day sooner.
+    let days = 0;
+    for (let opened = false; !opened && days < 9;) { const events = step(state); if (events.some(({ type }) => type === 'day')) days += 1; opened = events.some(({ type }) => type === 'tabOpened'); }
+    expect(Number(told?.[1])).toBe(days);
+    // The hauler comes in seven days.
+    expect(says(poor(9 * loses))).not.toContain('Losing');
+    const friend = poor(2 * loses);
+    friend.rules = { ...friend.rules, sellToOdo: true };
+    friend.rocks[0].stores.ember = 2;
+    expect(says(friend)).toMatch(/nothing is left\. Odo buys ore at any time: open Trade\.$/);
+  });
+  it('asks for a refinery where it touches two mines, before a third mine', () => {
+    const state = newGame('1', 4), [anvil] = state.rocks, cells = Array.from({ length: CELLS }, (_, cell) => cell);
+    const pair = cells.filter((cell) => fits(state, anvil, 'refinery', cell)).map((cell) => cells.filter((other) => touches(other, cell) && fits(state, anvil, 'mine', other))).find(({ length }) => length >= 2);
+    if (pair === undefined) throw new Error('No place for a refinery');
+    anvil.people = 6;
+    const [first = 0, second = 0] = pair, dig = (cell: number): void => { anvil.buildings.push({ ...newBuilding(state.nextId, 'mine', cell, DAY), on: true }); state.nextId += 1; };
+    dig(first);
+    expect(says(state)).toBe('You could run another mine.');
+    dig(second);
+    expect(says(state)).toBe('Add solar, then a refinery. It doubles the 2 mines it touches.');
+    // Nobody to run it.
+    anvil.people = 4;
+    expect(says(state)).not.toContain('refinery');
   });
   it('says at nothing what there is to sell, and when', () => {
     const state = grown(8);

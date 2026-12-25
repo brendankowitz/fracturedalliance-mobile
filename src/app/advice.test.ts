@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bringContempt } from '@game/contempt';
-import { fits } from '@game/colony';
-import { BUILDINGS, DAY } from '@game/content';
+import { fits, supply } from '@game/colony';
+import { BUILDINGS, DAY, type Kind } from '@game/content';
 import { CONTRACTS } from '@game/contracts';
 import { newGame } from '@game/newGame';
 import { launch, planRaid, warning } from '@game/raid';
@@ -126,7 +126,7 @@ describe('the store and the hauler', () => {
     expect(said(mining(2, 50, 12))).toBe('Hauler here for 1 day. Open Trade to load it.');
   });
   it('says what is missing for the building it asks for', () => {
-    const state = mining(0, 5000, 2), [anvil] = state.rocks, crowded = (credits: number): string => toAdd({ ...state, credits }, anvil, 'habitat');
+    const state = mining(0, 5000, 2), [anvil] = state.rocks, crowded = (credits: number): string | null => toAdd({ ...state, credits }, anvil, 'habitat');
     const { cost } = BUILDINGS.habitat;
     // The two mines take all the power there is.
     expect(crowded(cost)).toBe('Add solar, then a habitat.');
@@ -177,5 +177,44 @@ describe('before and during a raid', () => {
       anvil.alert = true;
       expect(said(state)).toBe('Red alert: turrets fire twice as fast, mines stop.');
     }
+  });
+  it('asks for guns only after everything that cannot wait', () => {
+    const smoking = guarded(20, 0), thirsty = guarded(20, 0), docked = guarded(20, 0), command = smoking.rocks[0].buildings.find(({ kind }) => kind === 'command');
+    if (command === undefined) throw new Error('No command');
+    command.hurt = true;
+    expect(said(smoking)).toBe('Tap whatever is smoking to repair it.');
+    thirsty.rocks[0].people = 40;
+    expect(said(thirsty)).toMatch(/^Not enough (air|water)\./);
+    docked.rocks[0].stores.ember = 9;
+    expect(said(docked)).toContain('Open Trade to load it.');
+    const sides = newGame('6', 4), hurt = sides.rocks[0].buildings.find(({ kind }) => kind === 'command');
+    if (hurt === undefined) throw new Error('No command');
+    hurt.hurt = true;
+    Object.assign(sides, { credits: 5000, tick: 20 * DAY });
+    sides.raid.coming.push({ who: 'hollum', rock: 0, ships: 2, volleys: 2, due: 23 * DAY });
+    expect(said(sides)).toMatch(/^Our command is damaged\./);
+  });
+  it('asks for no gun that nobody could run, or that has no ground', () => {
+    const state = guarded(19, 0), [anvil] = state.rocks, workless = (people: number): string => { anvil.people = people; return said(state); };
+    anvil.people = 4;
+    for (const kind of ['mine', 'mine'] as const) { anvil.buildings.push({ ...newBuilding(state.nextId, kind, anvil.site.seams.findIndex((_, cell) => fits(state, anvil, kind, cell)), DAY), on: true }); state.nextId += 1; }
+    expect(supply(state, anvil, true).workersUsed).toBe(4);
+    expect(workless(4)).not.toContain('Raid');
+    const full = guarded(19, 0), [ours] = full.rocks;
+    full.rocks[0] = { ...ours, site: { ...ours.site, seams: ours.site.seams.map((seam) => seam ?? 'ember') } };
+    expect(said(full)).not.toContain('Raid');
+  });
+  it('asks first for the people to run a gun, while the hauler can still bring them before the raid', () => {
+    // It lands on day 20, and the raid is on day 22.
+    const state = guarded(14, 0), [anvil] = state.rocks, add = (kind: Kind): void => { anvil.buildings.push({ ...newBuilding(state.nextId, kind, anvil.site.seams.findIndex((_, cell) => fits(state, anvil, kind, cell)), DAY), on: true }); state.nextId += 1; };
+    add('mine'); add('mine');
+    expect(said(state)).toBe('Raid in 8 days. A pop gun needs a worker. Add solar, then a habitat.');
+    add('solar');
+    expect(said(state)).toBe('Raid in 8 days. A pop gun needs a worker. Add a habitat.');
+    add('habitat');
+    expect(said(state)).toBe('Raid in 8 days. The hauler brings a crew for a pop gun in 6 days.');
+    // Too late for anybody to put up the gun.
+    state.tick = 22 * DAY - 2 * DAY;
+    expect(said(state)).not.toContain('Raid');
   });
 });
