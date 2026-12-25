@@ -1,6 +1,6 @@
 /** The only two ways the game moves on: a player's command, and the passing of one tick. */
 import { loseStock } from './barrage';
-import { burn } from './burn';
+import { burn, flies } from './burn';
 import { share } from './colony';
 import { goalOf } from './goal';
 import { countFull } from './quick';
@@ -20,7 +20,8 @@ function judge(state: GameState, events: GameEvent[]): void {
 
 export function apply(state: GameState, command: Command): GameEvent[] {
   const events: GameEvent[] = [];
-  if (isOver(state)) return events;
+  // Nobody has a hand free during a run.
+  if (isOver(state) || (state.burn.run !== null && !flies(command))) return events;
   promisedFirst(state, command, events);
   SYSTEMS.some((system) => system.apply(state, command, events));
   countFull(state, events);

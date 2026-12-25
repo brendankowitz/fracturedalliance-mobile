@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { fits } from './colony';
 import { DAY, HAULER, RESERVE_DAYS } from './content';
 import { newWarship } from './hulls';
 import { newGame } from './newGame';
-import type { GameState, Rival } from './state';
+import { newBuilding, type GameState, type Rival } from './state';
+import { spareWater } from './relations';
 import { step } from './step';
+import { waterLeft } from './takings';
 import type { GameEvent } from './systems';
-import { hauler, lastTied } from './trade';
+import { hauler, lastTied, staysFor } from './trade';
 
 /** The first visit begins at START, and lasts STAYS. */
 const START = (HAULER.first - 1) * DAY, STAYS = HAULER.stays * DAY, EVERY = HAULER.every * DAY;
@@ -93,6 +96,13 @@ describe('Two raids in one visit', () => {
     expect(caught([[540, 640], [700, 800]])).toEqual([]);
     expect(caught([[540, 640], [700, 1100]])).toEqual([]);
   });
+  it('says how long it still stays, also when it is back from a battle', () => {
+    const state = quiet();
+    run(state, 500, [[200, 300]]);
+    expect(hauler(state).docked).toBe(true);
+    const left = staysFor(state);
+    expect(times(run(state, STAYS + 10, []), 'visitOver')).toEqual([500 + left]);
+  });
   it('let it cast off once for every time it has tied up', () => {
     for (const raids of [[[200, 300], [400, 500]], [[540, 640], [700, 800]], [[100, 120], [400, 420]], [[-20, 30], [100, 200]], [[-200, -100], [-50, 10], [100, 600]]] satisfies Raids[]) {
       const state = quiet(['kryll']), seen = run(state, EVERY - 10, raids), ties = times(seen, 'docked');
@@ -118,4 +128,23 @@ it('knows from an older save, which kept no `tied`, whether the hauler had been 
       expect(raids.length > 1 ? counts(again) : again, `${JSON.stringify(raids)} saved at ${at + later}`).toEqual(raids.length > 1 ? counts(rest) : rest);
     }
   }
+});
+
+describe('The water that is left when the hauler goes', () => {
+  /** Twelve people with water for twenty, and air for as many only while a tank lasts. */
+  function breathing(days: number): GameState {
+    const state = quiet(), [anvil] = state.rocks, cell = anvil.site.seams.findIndex((_, spot) => fits(state, anvil, 'water', spot));
+    anvil.buildings.push({ ...newBuilding(state.nextId, 'water', cell, DAY), on: true });
+    state.nextId += 1;
+    anvil.people = 12;
+    state.tick = START - 7 * DAY;
+    anvil.tanks.air = state.tick + Math.round(days * DAY);
+    return state;
+  }
+  it.each([[0.5, true], [3, true], [6.5, true], [9, false], [20, false]] as const)('is told as it will be when a tank of air lasts %s days', (days, go) => {
+    const state = breathing(days), told = waterLeft(state), seen = run(state, STAYS + 1);
+    expect(times(seen, 'visitOver')).toHaveLength(1);
+    expect(times(seen, 'left')).toHaveLength(go ? 1 : 0);
+    expect(told).toBe(spareWater(state));
+  });
 });

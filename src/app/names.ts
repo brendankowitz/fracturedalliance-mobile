@@ -21,7 +21,7 @@ export const BLUEPRINTS: Readonly<Record<BlueprintId, Card>> = {
   split: { name: 'Split warheads', art: 'icon-scatter', gain: 'Scatter missiles split again.', price: 'Silos hold 4, not 6.' },
   hungry: { name: 'Hungry guns', art: 'icon-turret', gain: 'Turrets need no power.', price: 'They fire only on red alert.' },
   cold: { name: 'Cold start', art: 'icon-engine', gain: 'One free engine in every contract. It needs no ember.' },
-  veins: { name: 'Deep veins', art: 'icon-mine', gain: 'Mines dig twice as much for 40 days.', price: 'Then their seam runs dry.' },
+  veins: { name: 'Deep veins', art: 'icon-mine', gain: 'Mines dig twice as much for 40 days.', price: 'Then the seam runs dry. Only the last of each ore goes on, at the usual pace.' },
   paper: { name: 'Paper walls', art: 'scaffold', gain: 'Buildings cost half.', price: 'Any hit destroys them.' },
   loud: { name: 'Loud neighbours', art: 'icon-habitat', gain: 'Noise never spoils a habitat.', price: 'Raids are seen half as far ahead.' },
   hold: { name: 'Open hold', art: 'icon-hauler', gain: 'The hauler stays 10 days, not 5.', price: 'It comes every 18, not 12.' },
@@ -76,7 +76,7 @@ export function giftCard(state: GameState, gift: Gift): Card {
 
 /** What a contract can bring that was not there before. */
 export const NEW_THINGS: Readonly<Partial<Record<NavView | Kind, { readonly name: string; readonly art: string }>>> = {
-  scan: { name: 'The map', art: 'icon-scan' }, fleet: { name: 'A fleet', art: 'icon-fleet' }, comms: { name: 'Deals', art: 'icon-comms' }, silo: { name: 'Silos', art: 'icon-silo' }, catcher: { name: 'Catchers', art: 'icon-catcher' },
+  scan: { name: 'The map', art: 'icon-scan' }, fleet: { name: 'A fleet', art: 'icon-fleet' }, comms: { name: 'Deals', art: 'icon-comms' }, silo: { name: 'Silos', art: 'icon-silo' }, catcher: { name: 'Catchers', art: 'icon-catcher' }, engine: { name: 'Engines', art: 'icon-engine' },
 };
 
 /** Flaws that change nothing in the first contracts: nobody hears from Vex before contract 3, and there are no missiles before contract 5. */

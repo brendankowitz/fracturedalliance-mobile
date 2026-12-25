@@ -27,7 +27,7 @@ const building = shape<Building>({
 const ship = shape<Ship>({
   ...point, id: count, side, hull: one(...HULL_NAMES), flagship: flag, heading: number, speed: number, hp: number, cool: number, volleys: number,
   mode: one('form', 'attack', 'away', 'leave', 'dying'), target: orNull(count), coast: number,
-  parts: list(one(...PART_NAMES)), most: number, shield: number, rest: number, racks: count, spin: number, foe: orNull(count), way: shape(point), charge: count, vent: count,
+  parts: list(one(...PART_NAMES)), most: number, shield: number, rest: number, racks: count, spin: number, foe: orNull(count), way: shape(point), charge: count, vent: count, colours: one(undefined, 'us', 'kryll', 'hollum', 'grund', 'helion'),
 });
 const rocket = shape<Rocket>({ ...point, id: count, side, foe: orNull(count), heading: number, speed: number, age: number });
 const missile = shape<Missile>({ ...point, id: count, side, warhead: one(...WARHEADS), target: cell, heading: number, high: number, hp: number, salvo: count, start: shape(point), bend: number, age: number, life: number });

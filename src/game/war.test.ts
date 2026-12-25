@@ -5,7 +5,7 @@ import { BUILD_TICKS, DAY, type Kind } from './content';
 import { headingOf } from './angle';
 import { addColony, scoutTrip, siteOf } from './belt';
 import { bringContempt, BROADSIDE } from './contempt';
-import { craftAt, FLAGSHIP, MEDALS_FOR, sailors, scramble, shipCost, stuck } from './fleet';
+import { craftAt, FLAGSHIP, lateFeeStays, MEDALS_FOR, sailors, scramble, shipCost, stuck } from './fleet';
 import { stored } from './colony';
 import { newWarship, partDoes, RACK, RAM, SHIELD_PART } from './hulls';
 import { newGame } from './newGame';
@@ -250,7 +250,10 @@ describe('two rocks of ours', () => {
     if (craft === undefined) throw new Error('No ship');
     craft.flown = true;
     expect(stuck(state, 0, theirs(state).rock)).toBe('No ship is ready to go');
+    // A trip to look at a rock would do the same.
+    if (craft.name === FLAGSHIP) expect(lateFeeStays(state, 0)).toBe('Late Fee stays until the raid is over');
     step(state);
+    expect(lateFeeStays(state, 0)).toBeNull();
     expect(stuck(state, 0, theirs(state).rock)).toBeNull();
   });
   it('do not have Late Fee in the fleet while it is out scouting', () => {

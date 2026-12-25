@@ -7,14 +7,17 @@ import type { Kind } from '@game/content';
 import { CONTRACTS, nextContracts, type ContractId } from '@game/contracts';
 import { PLAIN_FLAGSHIP } from '@game/fleet';
 import { newGame } from '@game/newGame';
+import { apply } from '@game/step';
 import { mixSeed } from '@game/rng';
 import { BLUEPRINT_IDS, CAPTAIN_IDS, type BlueprintId, type ConditionId } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
 import { PLANNED } from '@game/turrets';
 import type { CaptainId } from '../story/captains';
 import type { EndingId } from '../story/endings';
+import { ACCUSATIONS } from '../story/accusation';
 import { TAB_CALL } from '../story/tab';
-import type { TruthId } from '../story/types';
+import { TRUTHS as STORY } from '../story/truths';
+import type { Effect, TruthId } from '../story/types';
 import { isContract, isSeed, readRun } from './check';
 import { fromVersion1 } from './version1';
 
@@ -32,7 +35,7 @@ export type Friend = 'hollum' | 'grund';
 
 /** With what one contract leaves for the next. */
 export interface Profile extends Carry {
-  readonly version: 2;
+  readonly version: 3;
   readonly seed: number;
 
   // This charter
@@ -57,8 +60,17 @@ export interface Profile extends Carry {
   readonly picks: number;
   /** Whom the blueprint Old friends stands for. */
   readonly friend: Friend | null;
+  /** Whom we have named, with the plates on the table. Null until then, and 'nobody' for whoever kept quiet. */
+  readonly named: TruthId | 'nobody' | null;
+  /** How it ended, and how the one before it did, which the belt remembers. */
+  readonly ending: EndingId | null;
+  readonly before: EndingId | null;
+  /** What the rock is called. */
+  readonly rock: string;
 
   // For ever
+  /** How often everything was forgotten, so that an older tab cannot bring it back. */
+  readonly cleared: number;
   readonly plates: readonly number[];
   readonly truthsSeen: readonly TruthId[];
   readonly endings: readonly { readonly truth: TruthId; readonly ending: EndingId }[];
@@ -84,13 +96,13 @@ export function unseenFrom(seed: number, { truthsSeen }: Profile): number {
   return from;
 }
 
-type Charter = Pick<Profile, 'licences' | 'contract' | 'path' | 'attempts' | 'heard' | 'run' | 'flown' | 'truth' | 'captain' | 'blueprints' | 'picks' | 'friend' | 'trust' | 'grudge' | 'flagship' | 'craters' | 'plans' | 'copied' | 'hints'>;
+type Charter = Pick<Profile, 'licences' | 'contract' | 'path' | 'attempts' | 'heard' | 'run' | 'flown' | 'truth' | 'captain' | 'blueprints' | 'picks' | 'friend' | 'named' | 'ending' | 'before' | 'rock' | 'trust' | 'grudge' | 'refused' | 'flagship' | 'craters' | 'plans' | 'copied' | 'hints'>;
 const freshCharter = (seed: number): Charter => ({
-  licences: LICENCES, contract: '1', path: [], attempts: 0, heard: [], run: null, flown: false, truth: truthOf(seed), captain: null, blueprints: [], picks: 0, friend: null,
-  trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: PLAIN_FLAGSHIP, craters: [], plans: [], copied: false, hints: 0,
+  licences: LICENCES, contract: '1', path: [], attempts: 0, heard: [], run: null, flown: false, truth: truthOf(seed), captain: null, blueprints: [], picks: 0, friend: null, named: null, ending: null, before: null, rock: 'Anvil',
+  trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, refused: null, flagship: PLAIN_FLAGSHIP, craters: [], plans: [], copied: false, hints: 0,
 });
 export const newProfile = (seed: number): Profile => ({
-  version: 2, seed, charter: 1, ...freshCharter(seed), plates: [], truthsSeen: [], endings: [], unlocks: [], best: {}, quickBest: {}, quickRun: null, quickDay: null,
+  version: 3, seed, charter: 1, ...freshCharter(seed), cleared: 0, plates: [], truthsSeen: [], endings: [], unlocks: [], best: {}, quickBest: {}, quickRun: null, quickDay: null,
   settings: { sound: true, leftHanded: false, calm: null },
 });
 
@@ -103,7 +115,7 @@ const SKIES_WITH_MAP: typeof SKIES = [...SKIES, null, 'minefield'];
  */
 const NO_FESTIVAL: readonly ContractId[] = ['1', '2', '4'];
 
-const carryOf = ({ trust, grudge, flagship, craters, plans, copied, unlocks, hints }: Profile): Carry => ({ trust, grudge, flagship, craters, plans, copied, unlocks, hints });
+const carryOf = ({ trust, grudge, refused, flagship, craters, plans, copied, unlocks, hints }: Profile): Carry => ({ trust, grudge, refused, flagship, craters, plans, copied, unlocks, hints });
 
 /** Where the ore is found again after a loss, and what the sky is like, come from the charter's own number. */
 function siteOf(profile: Profile): { readonly seed: number; readonly condition: ConditionId | null } {
@@ -122,8 +134,34 @@ export function deal(profile: Profile, again: Pick<GameState, 'seed' | 'conditio
   const state = newGame(profile.contract, seed, { captain, blueprints, friend, condition, terms: [], shape: null, carry: carryOf(profile) });
   // Contract 3a is where a second rock and freighters come in.
   if (!profile.path.includes('3a')) promise(state);
+  // Whoever has had ships of their own has never had missiles.
+  if (profile.path.includes('5a')) state.sides.loan = 'missiles';
+  if (profile.contract === '7') Object.assign(state.court, { truth: profile.truth, named: profile.named === profile.truth });
+  const [anvil] = state.belt.map;
+  if (anvil !== undefined) state.belt.map[0] = { ...anvil, name: profile.rock };
+  remember(state, profile);
+  // Whoever was named for nothing still thinks about it, every time that the contract begins.
+  for (const effect of wrongly(profile)) apply(state, { type: 'effect', rock: 0, effect });
   return state;
 }
+
+/** The belt remembers how the last charter ended. Truces and trust wait for the first contract in which anybody can be called, and are carried on from there. */
+function remember(state: GameState, { before, path, attempts, trust }: Profile): void {
+  // A charter that starts at contract 4 has a path that nobody has flown.
+  const calls = (id: ContractId): boolean => CONTRACTS[id].views.includes('comms'), meets = calls(state.contract) && (trust === null || !path.some(calls));
+  state.court.before = before;
+  if (before === 'sell' && (path.length === 0 || attempts === 0)) state.credits += RICH;
+  if (before === 'sell' && meets) for (const who of ['kryll', 'hollum', 'grund'] as const) state.relations.trust[who] = Math.max(0, state.relations.trust[who] - 1);
+  if (before === 'tell' && meets) for (const who of ['kryll', 'hollum', 'grund'] as const) state.relations.truce[who] = state.tick;
+}
+/** What is left of what Helion paid, by the time there is another rock. */
+const RICH = 400;
+
+/** What naming somebody costs when it was not them. */
+const wrongly = ({ contract, named, truth }: Profile): readonly Effect[] => (contract !== '7' || named === null || named === 'nobody' || named === truth ? [] : ACCUSATIONS[named].cost);
+/** Whether the plates still have to be laid out, and somebody named or nobody. */
+export const mustName = ({ contract, named, run, ending }: Profile): boolean => contract === '7' && named === null && run === null && ending === null;
+export const name = (profile: Profile, who: TruthId | 'nobody'): Profile => (mustName(profile) ? { ...profile, named: who } : profile);
 
 /** The one after it. The same one stays where the charts end, and where there are two to choose from. */
 function after(won: ContractId): ContractId {
@@ -157,7 +195,11 @@ export const pick = (profile: Profile, id: BlueprintId, friend: Friend | null): 
 
 /** What was said between a captain and the others when they first met is not said again in the same charter, nor what a full tab is. */
 export const LASTING = 'captain-';
-export const lasting = (heard: readonly string[]): readonly string[] => heard.filter((id) => id.startsWith(LASTING) || id === TAB_CALL.id);
+/** What is said once in a charter about how the one before it ended. */
+export const REMEMBERED = 'before-';
+/** The crew write down whatever sounded odd, for when there is somebody to name. */
+const CLUES: ReadonlySet<string> = new Set(STORY.flatMap(({ tell, falseTrail }) => [...tell.calls, ...falseTrail.calls].map(({ id }) => id)));
+export const lasting = (heard: readonly string[]): readonly string[] => heard.filter((id) => id.startsWith(LASTING) || id.startsWith(REMEMBERED) || CLUES.has(id) || id === TAB_CALL.id);
 
 export function afterWin(profile: Profile, contract: ContractId, day: number): Profile {
   const { plate } = CONTRACTS[contract];
@@ -171,6 +213,12 @@ export function afterWin(profile: Profile, contract: ContractId, day: number): P
 }
 export const afterLoss = (profile: Profile): Profile =>
   ({ ...profile, run: null, heard: lasting(profile.heard), attempts: profile.attempts + 1, licences: profile.licences - 1 });
+/** The last contract ends the charter as well, in one of three ways, and what really happened is known for good. */
+function finish(profile: Profile, { contract, court: { phase } }: GameState): Profile {
+  if (contract !== '7' || !isEnding(phase)) return profile;
+  const { truth, endings, truthsSeen } = profile, seen = endings.some((each) => each.truth === truth && each.ending === phase);
+  return { ...profile, ending: phase, endings: seen ? endings : [...endings, { truth, ending: phase }], truthsSeen: truthsSeen.includes(truth) ? truthsSeen : [...truthsSeen, truth] };
+}
 /** Banks a contract that has ended. One that has not is left alone. A lost one starts again from what the last one won left, but for unlocks, hints and plans: what we have learned stays learned. */
 export function settle(profile: Profile, run: GameState): Profile {
   if (run.result === null) return profile;
@@ -183,7 +231,7 @@ export function settle(profile: Profile, run: GameState): Profile {
   }
   // A quick round played in the meantime may have turned up things that this contract knows nothing of.
   const carry = carryFrom(run, carryOf(profile)), unlocks = [...new Set([...profile.unlocks, ...carry.unlocks])];
-  return run.result === 'won' ? { ...afterWin(profile, run.contract, dayOf(run)), ...carry, unlocks } : { ...afterLoss(profile), unlocks, hints: carry.hints, plans: carry.plans, copied: carry.copied };
+  return run.result === 'won' ? { ...finish(afterWin(profile, run.contract, dayOf(run)), run), ...carry, unlocks } : { ...afterLoss(profile), unlocks, hints: carry.hints, plans: carry.plans, copied: carry.copied };
 }
 /** Whether nothing has been done in this charter yet, not even a captain chosen. */
 export const isUntouched = ({ captain, contract, attempts, run, path }: Profile): boolean => captain === null && contract === '1' && attempts === 0 && run === null && path.length === 0;
@@ -193,8 +241,34 @@ export const canSkipAhead = ({ contract }: Profile): boolean => matters('4') && 
 const HEAD_START = { contract: '4', path: ['1', '2', '3b'], picks: 2, plans: ['turret'] } as const;
 /** What was found and unlocked is kept. The rocks, and the truth, are dealt afresh. */
 export const newCharter = (profile: Profile, seed: number, captain: CaptainId | null = null, ahead = false): Profile => ({
-  ...profile, seed, charter: profile.charter + (isUntouched(profile) ? 0 : 1), ...freshCharter(seed), captain, ...(ahead && canSkipAhead(profile) ? HEAD_START : {}),
+  ...profile, seed, charter: profile.charter + (isUntouched(profile) ? 0 : 1), ...freshCharter(seed), before: profile.ending, rock: profile.rock, captain, ...(ahead && canSkipAhead(profile) ? HEAD_START : {}),
 });
+
+/** Whether one of two saves is further on: forgotten once more, in a later charter, or with more contracts behind it. None of these ever goes back. */
+export function isAhead(one: Profile, other: Profile): boolean {
+  const step = (['cleared', 'charter', 'attempts'] as const).find((each) => one[each] !== other[each]);
+  return step !== undefined && one[step] > other[step];
+}
+/** The best of two records, each under its own key. */
+function bestOf(better: (a: number, b: number) => number, one: Readonly<Record<string, number>>, other: Readonly<Record<string, number>>): Record<string, number> {
+  return { ...one, ...Object.fromEntries(Object.entries(other).map(([key, value]) => [key, better(value, one[key] ?? value)])) };
+}
+/**
+ * What this tab has, with what another one has saved since. The charter that is further on goes on. While neither is,
+ * the save is the later of the two, so it only yields to what is being played here: `open`. What is kept for ever only
+ * grows, unless everything was forgotten in one of the two.
+ */
+export function joined(mine: Profile, theirs: Profile, open: GameState['mode'] | null): Profile {
+  if (mine.cleared !== theirs.cleared) return mine.cleared > theirs.cleared ? mine : theirs;
+  const { quickDay } = mine, quickRun = open === 'quick' ? mine.quickRun : theirs.quickRun, ours = isAhead(mine, theirs) || (open === 'contract' && !isAhead(theirs, mine)), day = theirs.quickDay, seen = (each: Profile['endings'][number]): boolean => mine.endings.some(({ truth, ending }) => truth === each.truth && ending === each.ending);
+  return {
+    ...(ours ? mine : theirs), settings: theirs.settings, quickRun,
+    plates: [...new Set([...mine.plates, ...theirs.plates])], truthsSeen: [...new Set([...mine.truthsSeen, ...theirs.truthsSeen])], unlocks: [...new Set([...mine.unlocks, ...theirs.unlocks])],
+    endings: [...mine.endings, ...theirs.endings.filter((each) => !seen(each))],
+    best: bestOf(Math.min, mine.best, theirs.best), quickBest: bestOf(Math.max, mine.quickBest, theirs.quickBest),
+    quickDay: quickDay === null || day === null ? quickDay ?? day : quickDay.day === day.day ? { ...quickDay, best: Math.max(quickDay.best, day.best) } : quickDay.day > day.day ? quickDay : day,
+  };
+}
 
 /** Those of a list that pass, each once. */
 function those<T extends string | number>(value: unknown, good: (item: unknown) => item is T): readonly T[] {
@@ -209,6 +283,11 @@ const oneOf = <T extends string>(...all: readonly T[]) => (value: unknown): valu
 const isTruth = oneOf(...TRUTHS), isEnding = oneOf<EndingId>('ram', 'tell', 'sell');
 const isPlan = oneOf<Kind>(...PLANNED), isCaptain = oneOf(...CAPTAIN_IDS), isBlueprint = oneOf(...BLUEPRINT_IDS);
 const isText = (value: unknown): value is string => typeof value === 'string';
+/**
+ * Version 3 has the same fields as version 2. Only its number is new: a window with an older game leaves whatever is
+ * above 2 alone, and would write its own old run over a 2.
+ */
+const isVersion = (value: unknown): boolean => value === 2 || value === 3;
 const isPlate = (value: unknown): value is number => isWhole(value, 1, 7);
 const isCell = (value: unknown): value is number => isWhole(value, 0, 35);
 
@@ -222,8 +301,8 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
   try { data = JSON.parse(text); } catch { return null; }
   if (!isRecord(data)) return null;
   if (data['version'] === 1) data = fromVersion1(data);
-  if (!isRecord(data) || data['version'] !== 2) return null;
-  const { seed, charter, licences, contract, attempts, flown, truth, captain, picks, friend, trust, grudge, flagship, quickDay, settings } = data;
+  if (!isRecord(data) || !isVersion(data['version'])) return null;
+  const { seed, charter, licences, contract, attempts, flown, truth, captain, picks, friend, trust, grudge, refused, flagship, quickDay, settings, named, ending, before, rock } = data;
   const whole = readRun(data['run']), belt = readRun(data['quickRun']), fresh = newProfile(isSeed(seed) ? seed : spare), truthsSeen = those(data['truthsSeen'], isTruth);
   const plates = those(data['plates'], isPlate), path = those(data['path'], isContract);
   const playing = isContract(contract) ? contract : whole?.contract ?? (plates.length > 0 ? '2' : '1');
@@ -232,6 +311,7 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
   const hull = isRecord(flagship) ? flagship['hull'] : null;
   const profile: Profile = {
     ...fresh, contract: playing, path, plates, truthsSeen,
+    cleared: amount(data, 'cleared', 0),
     charter: isWhole(charter, 1) ? charter : fresh.charter,
     licences: isWhole(licences, 0, LICENCES) ? licences : fresh.licences,
     attempts: isWhole(attempts) ? attempts : fresh.attempts,
@@ -242,8 +322,10 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
     blueprints: those(data['blueprints'], isBlueprint),
     picks: isWhole(picks, 0, 2) ? picks : 0,
     friend: friend === 'hollum' || friend === 'grund' ? friend : null,
+    named: isTruth(named) || named === 'nobody' ? named : null, ending: isEnding(ending) ? ending : null, before: isEnding(before) ? before : null, rock: isText(rock) && rock.trim() !== '' ? rock.slice(0, 12) : fresh.rock,
     trust: isRecord(trust) ? { kryll: amount(trust, 'kryll', 1, 5), hollum: amount(trust, 'hollum', 2, 5), grund: amount(trust, 'grund', 2, 5) } : null,
     grudge: { kryll: amount(grudge, 'kryll', 0, 5), hollum: amount(grudge, 'hollum', 0, 5), grund: amount(grudge, 'grund', 0, 5) },
+    refused: refused === 'hollum' || refused === 'grund' ? refused : null,
     flagship: { hull: hull === 'fighter' || hull === 'bastion' ? hull : 'scout', scars: amount(flagship, 'scars', 0), medals: amount(flagship, 'medals', 0) },
     craters: those(data['craters'], isCell),
     flown: typeof flown === 'boolean' ? flown : fresh.flown,
@@ -268,6 +350,32 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
   return next === playing ? banked : { ...banked, contract: next, flown: false };
 }
 
+/**
+ * Reads what another tab has saved, which may be an older version of the game. What that one knows nothing of stays as
+ * it is here, and so does a run that arrived damaged. Null when nothing in it can be read.
+ */
+export function parseOther(text: string | null, mine: Profile): Profile | null {
+  if (text === null || parseProfile(text) === null) return null;
+  const data = JSON.parse(text) as Readonly<Record<string, unknown>>, { cleared, rock, plans } = mine;
+  const same = data['charter'] === mine.charter && data['seed'] === mine.seed;
+  // A save from before there were plans says by itself who has them.
+  const kept = same ? { ...mine, plans: plans.length > 0 ? plans : undefined } : { cleared, rock, before: mine.ending ?? mine.before };
+  const theirs = parseProfile(JSON.stringify({ ...kept, ...data }));
+  if (theirs === null) return null;
+  const damaged = (key: 'run' | 'quickRun'): boolean => (data[key] ?? null) !== null && readRun(data[key]) === null;
+  // An older window leaves a version 3 alone, so a 2 that comes after one was on its way before. Then whichever run has had fewer days is the older one.
+  if (data['version'] === 2 && !isAhead(theirs, mine)) {
+    const { settings, plates, truthsSeen, endings, unlocks, best, quickBest, quickDay } = theirs, belt = theirs.quickRun, ours = mine.quickRun;
+    const quickRun = damaged('quickRun') || (ours !== null && belt?.seed === ours.seed && belt.tick < ours.tick) ? ours : belt;
+    if (mine.run !== null && (theirs.run?.tick ?? -1) < mine.run.tick) return { ...mine, settings, plates, truthsSeen, endings, unlocks, best, quickBest, quickDay, quickRun };
+    return { ...theirs, quickRun };
+  }
+  return {
+    ...theirs, ...(same && data['attempts'] === mine.attempts && damaged('run') ? { run: mine.run, heard: mine.heard } : {}),
+    quickRun: damaged('quickRun') ? mine.quickRun : theirs.quickRun,
+  };
+}
+
 /** Where a profile is kept. The web build uses the browser; an app can supply its own. */
 export interface ProfileStore {
   read(): string | null;
@@ -283,7 +391,7 @@ export function isNewer(text: string | null): boolean {
     const data: unknown = JSON.parse(text);
     if (!isRecord(data)) return false;
     const { version, contract } = data;
-    return Number(version) > 2 || (version === 2 && typeof contract === 'string' && Object.hasOwn(CONTRACTS, contract) && !isContract(contract));
+    return Number(version) > 3 || (isVersion(version) && typeof contract === 'string' && Object.hasOwn(CONTRACTS, contract) && !isContract(contract));
   } catch { return false; }
 }
 export interface Opened {

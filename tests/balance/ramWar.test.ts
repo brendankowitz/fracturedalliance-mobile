@@ -4,18 +4,21 @@ import { loadedNow, siloRoom } from '@game/barrage';
 import { beltRock, inPieces } from '@game/belt';
 import { distance, ground, type Point } from '@game/board';
 import { BUILD_TICKS, DAY, HAULER } from '@game/content';
+import { CONTRACTS } from '@game/contracts';
 import { bringContempt } from '@game/contempt';
 import { hasBerth, stuck } from '@game/fleet';
 import { sendOff } from '@game/journeys';
-import { flightPlan, missesUs } from '@game/move';
-import { launch, planRaid } from '@game/raid';
+import { canDodge, flightPlan, missesUs } from '@game/move';
+import { launch, nextRaid, planRaid } from '@game/raid';
 import { beginRun, runLacks } from '@game/ram';
 import { newBuilding, underAttack, type Colony, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import type { GameEvent } from '@game/systems';
 import { hauler } from '@game/trade';
 import { newProfile, parseProfile } from '@progress/profile';
-import { STEADY, armed, fly } from './rammer';
+import { advice, raidWatch } from '../../src/app/advice';
+import { contract5b } from '../../src/app/story/contract-5b';
+import { STEADY, armed, fly, ready } from './rammer';
 
 function run(state: GameState, days: number, stop: (event: GameEvent) => boolean = () => false): GameEvent[] {
   const all: GameEvent[] = [];
@@ -75,6 +78,9 @@ describe('ramming with a fleet', () => {
     const { state, anvil, target } = armed('5a'), elsewhere = (): string | null => flightPlan(state, { x: 50, y: 50 }, null).trouble;
     bringContempt(state, anvil);
     expect(underAttack(anvil)).toBe(true);
+    expect([runLacks(state, target.rock), elsewhere()]).toEqual(['Not with the gunship overhead', 'Not with the gunship overhead']);
+    anvil.ships = [];
+    launch(state, anvil, { who: 'grund', ships: 1, volleys: 1 }, []);
     expect([runLacks(state, target.rock), elsewhere()]).toEqual(['Not with raiders overhead', 'Not with raiders overhead']);
     anvil.ships = [];
     sendOff(state, { kind: 'missiles', side: 'kryll', from: target.rock, to: 0, due: state.tick + 1, load: { shots: [{ warhead: 'blast', cell: 0 }] } }, []);
@@ -136,6 +142,20 @@ describe('a barrage in the air', () => {
 });
 
 describe('the gunship', () => {
+  it('does not mend once its berth is in pieces, and can still be beaten', () => {
+    for (const homeless of [false, true]) {
+      const { state, target } = armed('5a'), { contempt } = state.fleet, spot = beltRock(state, target.rock);
+      if (contempt === null || spot === undefined) throw new Error('No gunship');
+      contempt.next = state.tick + 60 * DAY;
+      contempt.hp -= 20;
+      spot.broken = homeless;
+      const before = contempt.hp;
+      run(state, 10);
+      expect(contempt.hp > before).toBe(!homeless);
+      contempt.next = state.tick + 4 * DAY;
+      expect(run(state, 9, ({ type }) => type === 'raid').some(({ type }) => type === 'raid')).toBe(true);
+    }
+  });
   it('goes down with its berth when it is asleep there', () => {
     const { state, target } = armed('5a');
     expect(state.fleet.contempt?.lair).toBe(target.rock);
@@ -209,4 +229,69 @@ it('leaves a sound game behind when an ending rams somebody in the middle of eve
   expect(state.fleet.ships.every(({ at }) => at === 0)).toBe(true);
   expect(state.result).toBeNull();
   expect([...anvil.ships, ...target.ships, ...state.barrage.salvos]).toEqual([]);
+});
+
+describe('attacks that will find nobody', () => {
+  it('are left out of the countdown and the advice, and those that find us are not', () => {
+    const { state, anvil } = armed('5b');
+    state.barrage.next = state.tick + 1;
+    run(state, 2, ({ type }) => type === 'launched');
+    expect(raidWatch(state)).toMatchObject({ near: true });
+    expect(advice(state, anvil)).toMatch(/Missiles in .* will miss/);
+    apply(state, { type: 'fly', ...farAway(state), beside: null });
+    step(state);
+    expect(raidWatch(state)?.near).toBe(false);
+    expect(advice(state, anvil)).not.toMatch(/[Mm]issiles are coming/);
+    const raided = ready(3, { strength: 1, engines: 3 });
+    planRaid(raided, { who: 'grund', rock: 0, ships: 2 }, []);
+    step(raided);
+    expect(nextRaid(raided)).not.toBeNull();
+    apply(raided, { type: 'fly', ...farAway(raided), beside: null });
+    step(raided);
+    expect(nextRaid(raided)).toBeNull();
+  });
+  it('do not hide a second attack that finds us', () => {
+    const state = ready(3, { strength: 1, engines: 3 }), theirs = state.rocks.at(-1)?.rock ?? 1, there = farAway(state), days = flightPlan(state, there, null).days;
+    state.rocks[0].stores.ember = 90;
+    const sent = (due: number): void => { sendOff(state, { kind: 'raid', side: 'grund', from: theirs, to: 0, due: state.tick + due * DAY, load: { ships: 1, volleys: 1 } }, []); step(state); };
+    sent(days + 1);
+    const [first] = state.belt.journeys, [aim] = state.burn.aims;
+    if (aim === undefined || first === undefined) throw new Error('No raid');
+    // It flies to a place where nobody is, unless we go there.
+    Object.assign(aim, there);
+    expect([missesUs(state, first.id), canDodge(state)]).toEqual([true, null]);
+    sent(days + 3);
+    expect(canDodge(state)).toMatchObject({ what: 'raid', ticks: (days + 3) * DAY - 1 });
+    expect(flightPlan(state, there, null).attack).toEqual({ what: 'raid', finds: true });
+  });
+});
+
+it('takes only the commands of the run while one is flown', () => {
+  const { state, target } = armed('5b');
+  withFleet(state);
+  apply(state, { type: 'ram', rock: target.rock });
+  expect(state.burn.run).not.toBeNull();
+  const before = JSON.stringify(state);
+  for (const command of [
+    { type: 'ram', rock: target.rock }, { type: 'fly', x: 50, y: 50, beside: null }, { type: 'halt' }, { type: 'sendFleet', from: 0, to: target.rock }, { type: 'effect', rock: 0, effect: { credits: 50 } },
+    { type: 'build', rock: 0, kind: 'solar', cell: 1 }, { type: 'alert', rock: 0, on: true },
+  ] as const) expect([command.type, apply(state, command)]).toEqual([command.type, []]);
+  expect(JSON.stringify(state)).toBe(before);
+  apply(state, { type: 'steer', across: 1 });
+  expect(state.burn.run?.aim).toBeGreaterThan(0);
+});
+
+it('says that their missiles have hit something only when they have', () => {
+  const first = contract5b.when['5b-first'], { state } = armed('5b'), told = (): boolean | undefined => first?.(state, { truth: 'clerk', path: [], before: null });
+  state.barrage.next = state.tick + 1;
+  run(state, 2, ({ type }) => type === 'launched');
+  apply(state, { type: 'fly', ...farAway(state), beside: null });
+  run(state, 9, ({ type }) => type === 'missedUs');
+  expect([state.barrage.sent, state.barrage.salvos.length, told()]).toEqual([1, 0, false]);
+  run(state, 60, ({ type }) => type === 'salvoOver');
+  expect(told()).toBe(true);
+});
+
+it('gives no engines to a contract that is won by a barrage, for a rock in pieces cannot be fired at', () => {
+  for (const { goal, buildings } of Object.values(CONTRACTS)) if (goal.kind === 'barrage') expect(buildings).not.toContain('engine');
 });

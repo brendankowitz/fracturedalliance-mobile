@@ -5,6 +5,7 @@ import { TICKS_PER_SECOND } from '@game/content';
 import { canVeer, CRASH_TICKS, likelyNow, secondsLeft, WAY, type Failing, type Run } from '@game/ram';
 import { urlOf } from '@render/pictures';
 import { Icon } from '../components/icons';
+import { rockName } from '../rockName';
 import type { Session } from '../Session';
 import { nameOf } from '../tells/belt';
 import './burn.css';
@@ -117,11 +118,12 @@ function BurnPanel({ session }: { readonly session: Session }): ReactElement | n
       <div className="led">
         <div className="row">{out !== undefined && flying ? <p className="amber" role="status">The {out} engine has burned out.</p> : <h2>{run.phase === 'crash' ? `Into ${name}` : run.phase === 'veered' ? 'Veering off' : `Brace for ${name}`}</h2>}<Engines session={session} /></div>
         {run.says === 'deadly' && flying ? <p className="red" role="alert">Too slow. Our command centre would not live through it.{canVeer(run) ? ' Speed up, or veer off.' : ''}</p>
+          : state.court.phase === 'ram' ? <p>Everybody is off the rock. It is only us now.</p>
           : <div className="row"><p>We keep about <b className={ours >= 50 ? 'green' : 'amber'}>{ours}%</b></p><p>Their command <b className={breaks ? 'green' : 'red'}>{breaks ? 'breaks' : 'holds'}</b></p></div>}
       </div>
       {session.speed === 0 ? <button type="button" className="go whole" data-testid="go-on" onClick={() => { session.setSpeed(1); }}>Carry on</button> : (
         <div className="row">
-          <button type="button" className={`go hot ${run.overburn ? 'held' : ''}`} disabled={!flying || !engines} data-testid="overburn"
+          <button type="button" className={`go hot ${run.overburn ? 'pressed' : ''}`} disabled={!flying || !engines} data-testid="overburn"
             onPointerDown={(event) => { if (thumb.current !== null && run.overburn) return; event.currentTarget.setPointerCapture(event.pointerId); thumb.current = { id: event.pointerId, x: event.clientX }; hold(true); }}
             onPointerMove={(event) => { if (thumb.current?.id === event.pointerId && run.overburn && (steers(run, 'button') || Math.abs(event.clientX - thumb.current.x) > WOBBLE)) steer(session, 'button', thumb.current.x, event.clientX); }}
             onKeyDown={(event) => { key(event, true); }} onKeyUp={(event) => { key(event, false); }} onBlur={() => { hold(false); }}
@@ -136,7 +138,7 @@ function BurnPanel({ session }: { readonly session: Session }): ReactElement | n
 function BurnTop({ session }: { readonly session: Session }): ReactElement | null {
   const { run } = session.state.burn;
   if (run === null) return null;
-  return <header className="metal ram-top"><span className="led blue">{run.phase === 'crash' && run.since >= CRASH_TICKS ? 'Anvil, lying still' : 'Anvil, under way'}</span><span className="led red">{run.phase === 'flying' ? `Impact ${Math.ceil(secondsLeft(run))} s` : run.phase === 'crash' ? 'Impact' : 'Missed them'}</span>
+  return <header className="metal ram-top"><span className="led blue">{run.phase === 'crash' && run.since >= CRASH_TICKS ? `${rockName.is}, lying still` : `${rockName.is}, under way`}</span><span className="led red">{run.phase === 'flying' ? `Impact ${Math.ceil(secondsLeft(run))} s` : run.phase === 'crash' ? 'Impact' : 'Missed them'}</span>
     <button type="button" className="key small" aria-label="Menu" onClick={() => { session.setMenu(true); }}><Icon name="menu" /></button></header>;
 }
 

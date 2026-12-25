@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ENGINE_CELLS } from './board';
 import { costOf, fits, refundOf } from './colony';
+import { DAY } from './content';
 import { newGame } from './newGame';
 import { strike } from './raid';
 import { PLAIN } from './rules';
@@ -15,6 +16,8 @@ function cold(): GameState {
   anvil.people = 40;
   for (let n = 0; n < 10; n += 1) anvil.buildings.push(newBuilding(900 + n, 'solar', n, 9999));
   state.nextId = 1000;
+  // Engines are not to be had before this.
+  state.tick = 7 * DAY;
   step(state);
   return state;
 }

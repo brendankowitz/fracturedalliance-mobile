@@ -1,10 +1,13 @@
 /** Who calls, and when, and what the plates say. Every word comes from src/story. */
 import { DAY } from '@game/content';
 import { CONTRACTS, type ContractId } from '@game/contracts';
-import type { GameState } from '@game/state';
-import { LASTING } from '@progress/profile';
+import { isBroken } from '@game/relations';
+import { losers, refusedBy } from '@game/sides';
+import { dayOf, type GameState } from '@game/state';
+import { LASTING, REMEMBERED } from '@progress/profile';
 import { CAPTAINS } from '../../story/captains';
 import { CONTRACT_STORY } from '../../story/contracts';
+import { ENDINGS } from '../../story/endings';
 import { EVIDENCE, PLATES, WHOLE_NIGHT, type Plate } from '../../story/plates';
 import { COPY_CALLS } from '../../story/copies';
 import { TAB_CALL } from '../../story/tab';
@@ -20,7 +23,7 @@ import { contract4 } from './contract-4';
 import { contract5a } from './contract-5a';
 import { contract5b } from './contract-5b';
 import { contract6 } from './contract-6';
-import { contract7 } from './contract-7';
+import { contract7, helpCall } from './contract-7';
 import { findCall } from './finds';
 import { isSilent } from './people';
 import { quickCall } from './quick';
@@ -51,6 +54,12 @@ export function greeted(state: GameState, heard: readonly string[], call: Call):
   return hello === null ? call : { ...hello, replies: hello.replies.map((reply) => ({ ...reply, after: call })) };
 }
 
+/** What is said at the start of a charter about how the last one ended: at once, and a few days later. */
+function remembered(state: GameState, heard: readonly string[], { before, path }: Charter): Call | null {
+  if (before === null || path.length > 0 && state.contract !== '4') return null;
+  const n = ENDINGS[before].next.calls.findIndex((_, each) => !heard.includes(REMEMBERED + String(each)) && dayOf(state) >= 1 + each * 5), talk = ENDINGS[before].next.calls[n];
+  return talk === undefined ? null : toCall(state, { id: REMEMBERED + String(n), ...talk, replies: [{ text: 'It is good to be back' }] });
+}
 /** Once in a charter somebody says something about plans from Odo: he does, and later Marlow. */
 function copyCall(state: GameState, heard: readonly string[]): Call | null {
   const { copied } = state.plans;
@@ -60,10 +69,11 @@ function copyCall(state: GameState, heard: readonly string[]): Call | null {
 }
 /** What the story rings by itself. The contract's own calls come first, then what gives the truth away. */
 function storyCall(state: GameState, heard: readonly string[], charter: Charter): Call | null {
-  const { opening, mid } = CONTRACT_STORY[state.contract], { when, deeds } = CONTRACT_CALLS[state.contract];
-  const due = [...opening, ...mid].find(({ id, who }) => !heard.includes(id) && !isSilent(state, who) && when[id]?.(state, charter) === true), call = due === undefined ? copyCall(state, heard) ?? clueCall(state, heard, charter) : toCall(state, due, { deeds });
+  const { opening, mid } = CONTRACT_STORY[state.contract], { when, deeds, sure, likely } = CONTRACT_CALLS[state.contract];
+  const due = [...opening, ...mid].find(({ id, who }) => !heard.includes(id) && !isSilent(state, who) && when[id]?.(state, charter) === true);
+  const call = remembered(state, heard, charter) ?? (due === undefined ? helpCall(state, heard) ?? copyCall(state, heard) ?? clueCall(state, heard, charter) : toCall(state, due, { deeds, sure, likely }));
   if (call === null) return null;
-  const sky = due === opening[0] && state.condition !== null ? CONDITIONS[state.condition] : null;
+  const sky = call.id === opening[0]?.id && state.condition !== null ? CONDITIONS[state.condition] : null;
   return helloFrom(call.who, state, heard) ?? (sky === null ? call : { ...call, sky: `${sky.name}: ${sky.line}` });
 }
 /**
@@ -80,10 +90,11 @@ function tabCall(state: GameState, heard: readonly string[]): Call | null {
   return toCall(state, TAB_CALL, quick ? { close: () => [{ type: 'tabHeard' }] } : {});
 }
 
-/** What somebody has to say about how a contract ended. */
-export function lastWord(contract: ContractId, how: 'won' | 'late' | 'command'): Talk {
-  const { won, lost } = CONTRACT_STORY[contract];
-  return how === 'won' ? won : how === 'late' ? lost.deadline : lost.command;
+/** What somebody has to say about how a contract ended. After a war it is whoever lost it, or whoever won it over us: the one we refused, or whose ships are there when we took no side. */
+export function lastWord(state: GameState, how: 'won' | 'late' | 'command'): Talk {
+  const { won, lost, war } = CONTRACT_STORY[state.contract], against = refusedBy(state) ?? state.rocks[0].ships.map(({ side }) => side).find((side) => side === 'hollum' || side === 'grund') ?? null, beaten = losers(state).find((who) => isBroken(state, who));
+  if (how === 'won') return beaten === undefined ? won : war?.beaten[beaten] ?? won;
+  return how === 'late' ? lost.deadline : against === null ? lost.command : war?.beatUs[against] ?? lost.command;
 }
 
 export function plateOf(contract: ContractId, truth: TruthId): Plate {

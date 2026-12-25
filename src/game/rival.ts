@@ -6,7 +6,7 @@ import { BUILD_TICKS, DAY, type Kind } from './content';
 import { newWarship } from './hulls';
 import { isWar } from './raid';
 import { createRng, mixSeed, type Rng } from './rng';
-import { newBuilding, newColony, type Colony, type GameState, type Rival, type Ship } from './state';
+import { contractOf, newBuilding, newColony, type Colony, type GameState, type Rival, type Ship } from './state';
 import { isTurret, shootsShips } from './turrets';
 
 const EVERYONE: readonly Kind[] = ['solar', 'solar', 'mine', 'habitat', 'life', 'vault'];
@@ -51,7 +51,9 @@ export function arm(state: GameState, colony: Colony): void {
 export function garrison(state: GameState, colony: Colony): Ship[] {
   const { owner } = colony, turrets = colony.buildings.filter((b) => shootsShips(b) && b.on).length;
   if (owner === 'us' || !hasCommand(colony)) return [];
-  return Array.from({ length: 1 + Math.floor(turrets / 2) }, (_, n) => newWarship(state, owner, 'raider', { x: (n - 0.5) * 80, y: -470 - n * 40, heading: Math.PI / 2 }));
+  // Whoever is at war already has more ships ready.
+  const ready = contractOf(state).sides?.guards ?? 0;
+  return Array.from({ length: 1 + ready + Math.floor(turrets / 2) }, (_, n) => newWarship(state, owner, 'raider', { x: (n - 0.5) * 80, y: -470 - n * 40, heading: Math.PI / 2 }));
 }
 const hasCommand = (colony: Colony): boolean => colony.buildings.some((b) => b.kind === 'command');
 

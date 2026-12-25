@@ -3,7 +3,7 @@ import { DAY } from '@game/content';
 import { goalOf, type Progress } from '@game/goal';
 import { newGame } from '@game/newGame';
 import { nextRaid, planRaid } from '@game/raid';
-import { canVeer, ramCosts, secondsLeft } from '@game/ram';
+import { canVeer, ramCosts, secondsLeft, type Run, type Threat } from '@game/ram';
 import type { GameState, Rival } from '@game/state';
 import { ring } from '@game/relations';
 import { PLAIN, type Setup } from '@game/rules';
@@ -76,6 +76,32 @@ describe('a ramming run', () => {
     fly(state, STEADY);
     expect({ tick: state.tick, credits: state.credits }).toEqual(before);
     expect(state.burn.run).toBeNull();
+  });
+  /** A run on which nothing of ours shoots but catchers, with these on their way and the furthest first in the list. */
+  function caught(kinds: readonly Threat['kind'][], far: number): { state: GameState; run: Run; events: GameEvent[] } {
+    const state = ready(5, { strength: 4, engines: 2 }), [anvil, theirs] = state.rocks;
+    apply(state, { type: 'ram', rock: theirs?.rock ?? -1 });
+    anvil.buildings = anvil.buildings.map((b) => (b.kind === 'turret' ? { ...b, kind: 'catcher', on: true } : b));
+    const { run } = state.burn, events: GameEvent[] = [];
+    if (run === null) throw new Error('The run did not begin');
+    run.far = far;
+    for (let n = 0; n < 45; n += 1) {
+      // Only what is set here is on its way.
+      run.threats = n === 0 ? kinds.map((kind, k) => ({ id: 900 + k, kind, x: 0, z: 300 - 90 * k, up: 60, drift: 0, to: 0, hp: kind === 'missile' ? 1 : 9, age: 1, cool: 900 })) : run.threats.filter(({ id }) => id >= 900 && id < 910);
+      events.push(...step(state));
+    }
+    return { state, run, events };
+  }
+  it('lets catchers shoot at missiles only, and takes away the one that was hit', () => {
+    const { run, events } = caught(['missile', 'ship'], 1500);
+    expect(events.flatMap((e) => (e.type === 'ramDown' ? [e.what] : []))).toEqual(['missile']);
+    expect(run.threats.filter(({ id }) => id >= 900 && id < 910).map(({ kind, hp }) => [kind, hp])).toEqual([['ship', 9]]);
+  });
+  it('leaves catchers at rest without a missile, however near their guns are', () => {
+    const { state, events } = caught(['ship'], 900), catchers = state.rocks[0].buildings.filter(({ kind }) => kind === 'catcher');
+    expect(catchers.length).toBeGreaterThan(0);
+    for (const { aim } of catchers) expect(aim).toBeCloseTo(1.5 * Math.PI, 5);
+    expect(events.filter((e) => e.type === 'ramShot' && e.building !== null && catchers.some(({ id }) => id === e.building))).toEqual([]);
   });
   it('can be left until the last seconds, and not after', () => {
     const early = fly(ready(5, { strength: 4, engines: 2 }), STEADY, 600).state;

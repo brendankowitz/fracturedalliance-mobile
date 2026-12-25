@@ -2,9 +2,9 @@
 import { FULL_PAY, countFull } from './quick';
 import { DEALS, sendPromised, spareWater } from './relations';
 import { bank } from './colony';
-import { ORES } from './content';
+import { DAY, ORES } from './content';
 import type { GameState, Rival } from './state';
-import { arrivals, hauler, midVisit, sell } from './trade';
+import { arrivals, hauler, leaving, midVisit, sell, staysFor } from './trade';
 
 export interface Takings {
   /** What the store brings beyond what was promised of it, with Helion's thanks for a full hold. */
@@ -16,10 +16,11 @@ export interface Takings {
   readonly tab: number;
 }
 
-/** The water to spare when the hauler leaves, as things are. Whoever is still to get off drinks of it too. */
+/** The water to spare when the hauler leaves, as things are. Whoever is still to get off drinks of it too, and whoever has had enough by then goes first. */
 export function waterLeft(state: GameState): number {
-  const { docked, ticks } = hauler(state), then = { ...state, tick: state.tick + ticks };
-  return docked || midVisit(state) ? spareWater(state) : spareWater(then) - arrivals(then);
+  if (hauler(state).docked || midVisit(state)) return spareWater(state) + leaving(state, staysFor(state));
+  const { ticks } = hauler(state), then = { ...state, tick: state.tick + ticks };
+  return spareWater(then) - arrivals(then) + leaving(state, ticks + state.rules.haulerStays * DAY);
 }
 
 export function takings(state: GameState): Takings {
