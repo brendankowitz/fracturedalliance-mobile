@@ -146,11 +146,12 @@ export function deal(profile: Profile, again: Pick<GameState, 'seed' | 'conditio
 }
 
 /** The belt remembers how the last charter ended. Truces and trust wait for the first contract in which anybody can be called, and are carried on from there. */
-function remember(state: GameState, { before, path, attempts, trust }: Profile): void {
+function remember(state: GameState, { before, path, trust }: Profile): void {
   // A charter that starts at contract 4 has a path that nobody has flown.
   const calls = (id: ContractId): boolean => CONTRACTS[id].views.includes('comms'), meets = calls(state.contract) && (trust === null || !path.some(calls));
   state.court.before = before;
-  if (before === 'sell' && (path.length === 0 || attempts === 0)) state.credits += RICH;
+  // Every win leaves trust behind, so without any this is still the first contract of the charter, however often it was lost.
+  if (before === 'sell' && trust === null) state.credits += RICH;
   if (before === 'sell' && meets) for (const who of ['kryll', 'hollum', 'grund'] as const) state.relations.trust[who] = Math.max(0, state.relations.trust[who] - 1);
   if (before === 'tell' && meets) for (const who of ['kryll', 'hollum', 'grund'] as const) state.relations.truce[who] = state.tick;
 }
