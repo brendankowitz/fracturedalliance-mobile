@@ -141,17 +141,6 @@ it('shows nobody fighting to whoever wants less movement, also from the middle o
   }
 });
 
-it('lets the last freighter of the dusk out of the picture before the act ends', () => {
-  for (const seed of [3, 4, 5, 6]) {
-    const show = new Show(seed);
-    let before: number[] = [], act: string | null = null;
-    watch(show, 1, () => {
-      const passers = show.look(0, true).passers.map(({ x }) => Math.abs(x));
-      if (act !== null && show.act === null) expect(before.every((x) => x > 300), `seed ${seed}, ${act}`).toBe(true);
-      before = passers; act = show.act;
-    });
-  }
-});
 it('leaves longer pauses once nobody has touched the phone for a while', () => {
   const quiet = (idle: boolean): number => {
     const show = new Show(9);

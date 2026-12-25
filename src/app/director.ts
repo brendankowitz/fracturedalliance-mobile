@@ -198,7 +198,7 @@ export class Show {
     const [anvil] = this.state.rocks;
     act.during?.(this, this.#t, before);
     if (this.#t >= act.longest) this.#sendHome();
-    const busy = anvil.ships.length + anvil.missiles.length + anvil.rockets.length + anvil.shots.length + this.state.belt.journeys.length > 0 || this.#passing.some(({ starts, lasts }) => this.#dusk < starts + lasts);
+    const busy = anvil.ships.length + anvil.missiles.length + anvil.rockets.length + anvil.shots.length + this.state.belt.journeys.length > 0;
     if (!busy && this.#t >= act.least) this.#end();
   }
   #end(): void {
