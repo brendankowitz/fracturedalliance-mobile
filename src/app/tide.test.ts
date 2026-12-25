@@ -71,12 +71,14 @@ describe('the great tide', () => {
   });
   // The table that the calls and the advice rest on.
   it.each([
-    [0, 99, false, 'lost'], [1, 99, false, 'lost'], [1, 99, true, 'held'], [1, 8, true, 'lost'], [2, 99, false, 'held'], [2, 8, false, 'lost'], [3, 99, false, 'held'],
+    [0, 99, false, 'lost'], [1, 99, false, 'lost'], [1, 99, true, 'held'], [1, 4, true, 'lost'], [2, 99, false, 'held'], [2, 4, false, 'lost'], [3, 99, false, 'held'],
   ] as const)('with %i engines, %i ember, and burning hard %s, it is %s, as was forecast', (engines, ember, hard, over) => {
     const state = falling();
     burn(state, engines, ember);
     if (hard) apply(state, { type: 'burnHard' });
     expect(forecast(state, engines, hard) < 1 ? 'held' : 'lost').toBe(over);
+    // Fire and ember are read back as they are at any moment of it.
+    for (let t = 0; t < 7; t += 1) { step(state); expect(readRun(JSON.parse(JSON.stringify(state)))).toEqual(state); }
     expect(through(state).crisis.over).toBe(over);
   });
   it('cannot be burned against before it is here', () => {
@@ -103,7 +105,7 @@ describe('the great tide', () => {
     expect(urgent()).toContain('Tap Burn');
     apply(state, { type: 'burnHard' });
     expect(urgent()).toBeNull();
-    anvil.stores.ember = 5;
+    anvil.stores.ember = 3;
     expect(urgent()).toContain('The ember lasts');
     anvil.stores.ember = 99;
     state.crisis.slip = 0.6;

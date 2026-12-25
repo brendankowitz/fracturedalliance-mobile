@@ -8,7 +8,7 @@ import type { GameEvent } from './systems';
  * How far it pulls in a day, how far one engine pushes back, how far we may slip before we are lost, and the ember an
  * engine burns in a day. In the middle the pull is greater, and that is what the ember has to last for.
  */
-export const FALL = { days: 10, pull: 1, high: { from: 4, days: 3, pull: 2 }, push: 0.45, slips: 6, ember: 1 } as const;
+export const FALL = { days: 10, pull: 1, high: { from: 4, days: 3, pull: 2 }, push: 0.45, slips: 6, ember: 0.5 } as const;
 /** How many times as much an engine burns, and pushes, when it burns hard. */
 const HARD = 2;
 

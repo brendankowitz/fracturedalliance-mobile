@@ -10,6 +10,7 @@ import { mixSeed } from './rng';
 import { finished, type GameState, type Rival } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { isFalling, isTide, stepTide } from './tide';
+import { hauler } from './trade';
 
 const CRISIS_IDS: readonly CrisisId[] = ['caretakers', 'tide', 'recall'];
 /** What somebody rings about, in the order that it happens. */
@@ -30,6 +31,8 @@ export interface CrisisState {
   over: 'held' | 'lost' | null;
   /** Whether it put out one of the lamps, or lit one again. With none to put out or light, it does not. */
   lamp: boolean;
+  /** The first hauler that asks for less because we held, or 0. */
+  owed: number;
   /** In the tide: how far we have slipped, from 0 to 1, where we are lost. */
   slip: number;
   /** Whether the engines burn twice the ember, for twice the push. */
@@ -93,6 +96,8 @@ function end(state: GameState, over: 'held' | 'lost', events: GameEvent[]): void
   crisis.lamp = over === 'held' ? quick.missed > 0 : quick.missed < MISSES - 1;
   if (crisis.lamp) quick.missed += over === 'held' ? -1 : 1;
   else if (over === 'held') quick.filled += 1;
+  // One that is here has said what it wants, so the next one pays.
+  if (over === 'held') crisis.owed = quick.hauler + (hauler(state).docked ? 1 : 0);
   crisis.closer = null;
   crisis.over = over;
   crisis.news.push(over);
@@ -134,9 +139,9 @@ function step(state: GameState, events: GameEvent[]): void {
 export const crisis: System = {
   slice: {
     name: 'crisis',
-    whole: shape<CrisisState>({ now: one(null, ...CRISIS_IDS), due: count, news: list(one(...NEWS)), waves: count, closer: orNull(count), over: one(null, 'held', 'lost'), lamp: flag, slip: number, hard: flag, fuel: count, lit: flag }),
+    whole: shape<CrisisState>({ now: one(null, ...CRISIS_IDS), due: count, news: list(one(...NEWS)), waves: count, closer: orNull(count), over: one(null, 'held', 'lost'), lamp: flag, owed: count, slip: number, hard: flag, fuel: number, lit: flag }),
   },
-  start(state) { state.crisis = { now: null, due: 0, news: [], waves: 0, closer: null, over: null, lamp: false, slip: 0, hard: false, fuel: 0, lit: false }; },
+  start(state) { state.crisis = { now: null, due: 0, news: [], waves: 0, closer: null, over: null, lamp: false, owed: 0, slip: 0, hard: false, fuel: 0, lit: false }; },
   apply(state, command: Command) {
     if (command.type === 'burnHard') { if (isFalling(state)) state.crisis.hard = !state.crisis.hard; return true; }
     if (command.type !== 'newsHeard') return false;

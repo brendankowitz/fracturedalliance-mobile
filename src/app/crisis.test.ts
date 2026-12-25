@@ -7,10 +7,11 @@ import { touches } from '@game/board';
 import { BUILD_TICKS, DAY, type Kind } from '@game/content';
 import { crisisOf, isTruce, RECALL } from '@game/crisis';
 import { newGame } from '@game/newGame';
-import { MISSES, setupOf } from '@game/quick';
+import { askOf, MISSES, setupOf } from '@game/quick';
 import type { ShapeId } from '@game/shapes';
 import { newBuilding, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
+import { hauler } from '@game/trade';
 import type { GameEvent } from '@game/systems';
 import { shootsShips } from '@game/turrets';
 
@@ -91,6 +92,10 @@ describe('the recall', () => {
     expect(state.quick.missed).toBe(left);
     expect(state.quick.filled - filled).toBe(more);
     expect(isTruce(state)).toBe(true);
+    // The next two haulers ask for a third less, and the one that is here for what it has said.
+    const plain = { ...state, crisis: { ...state.crisis, owed: 0 } }, first = state.quick.hauler + (hauler(state).docked ? 1 : 0);
+    for (const n of [first - 1, first + 2]) expect(askOf(state, n)).toEqual(askOf(plain, n));
+    for (const n of [first, first + 1]) expect(Math.abs(askOf(state, n).crates - (askOf(plain, n).crates * 2) / 3)).toBeLessThan(1);
     expect(state.rocks[0].ships.filter(({ side }) => side === 'helion').every(({ mode }) => mode === 'leave')).toBe(true);
   });
   it.each([[0, 1], [1, 2], [2, 2]])('lost after %i misses, leaves %i, and never ends the round', (missed, left) => {

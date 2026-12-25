@@ -75,6 +75,8 @@ export type QuickEvent =
   | { readonly type: 'crisisDue' };
 
 export const MISSES = 3;
+/** What holding out against a crisis is worth, besides the lamp: how many haulers ask for less, and how much less. */
+export const THANKS = { haulers: 2, less: 1 / 3 } as const;
 /** Helion's thanks for a full hold, on top of what the crates bring. */
 export const FULL_PAY = 180;
 const GIFT_PEOPLE = 5, GIFT_DRILLS = 2;
@@ -95,9 +97,11 @@ export interface Ask {
   /** Some of them have to be of one ore. */
   readonly some: { readonly ore: Ore; readonly crates: number } | null;
 }
-/** What a hauler asks for. The number is the same for everyone, so that scores can be compared. */
-export function askOf({ seed, quick: { shape: lies } }: GameState, n: number): Ask {
-  const late = Math.max(0, n - lateAfter(lies)), crates = Math.round((5 + 2 * n + 0.5 * n * n) * (lies === 'drift' ? 1.2 : 1) + 6 * late * late);
+/** Whether hauler `n` asks for less, because we held the belt for everyone. */
+export const isOwed = ({ crisis: { owed } }: GameState, n: number): boolean => owed > 0 && n >= owed && n < owed + THANKS.haulers;
+/** What a hauler asks for. The number is the same for everyone, so that scores can be compared, but for those that owe us one. */
+export function askOf(state: GameState, n: number): Ask {
+  const { seed, quick: { shape: lies } } = state, late = Math.max(0, n - lateAfter(lies)), crates = Math.round(((5 + 2 * n + 0.5 * n * n) * (lies === 'drift' ? 1.2 : 1) + 6 * late * late) * (isOwed(state, n) ? 1 - THANKS.less : 1));
   const roll = throwsFor(seed, n, 1), ore = ORES[roll(ORES.length)] ?? 'greyline', picky = n >= 3 && roll(5) < 2;
   return { crates, some: picky ? { ore, crates: Math.max(1, Math.round(crates * (ore === 'nightglass' ? 0.1 : 0.25))) } : null };
 }

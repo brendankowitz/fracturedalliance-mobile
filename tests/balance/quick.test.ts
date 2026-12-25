@@ -54,10 +54,13 @@ describe('the open belt', () => {
       // Those with many turrets hold the recall as they are.
       expect(held(meeting(id, idle.filter(({ name }) => name === 'digger' || name === 'landlord').flatMap(({ played }) => played))), id).toBeLessThan(25);
     }
-    // Losing it is not the end: the round goes on to its three misses. Nor is getting ready a way to a much better score, or a worse one.
+    // Losing it is not the end: the round goes on to its three misses.
     expect(idle.every(({ played }) => played.every(({ over }) => over === 'short'))).toBe(true);
-    const filled = (list: readonly Round[]): number => mean(meeting('tide', list).map((round) => round.filled));
-    expect(Math.abs(filled(all()) - filled(idle.flatMap(({ played }) => played)))).toBeLessThan(0.75);
+    // Whoever hears the warning and does nothing must not come out ahead.
+    const gain = (id: 'recall' | 'tide'): number => mean(meeting(id, all()).map(({ filled }) => filled)) - mean(meeting(id, idle.flatMap(({ played }) => played)).map(({ filled }) => filled));
+    expect(gain('tide')).toBeGreaterThan(0.4);
+    expect(gain('tide')).toBeLessThan(1.5);
+    expect(gain('recall')).toBeGreaterThan(0);
   }, PATIENCE);
   it('has something to decide for every hauler, to the end', () => {
     for (let n = 2; n <= 12; n += 1) {
