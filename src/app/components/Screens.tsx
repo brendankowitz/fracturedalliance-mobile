@@ -96,7 +96,7 @@ export function Title({ game }: { readonly game: Game }): ReactElement {
   return (
     <>
       <div className="title" inert={leaving}>
-        <h1 ref={name}><span>Fractured</span>Alliance</h1>
+        <h1 ref={name}><span>Asteroid</span>Alliance</h1>
         <div className="spacer" />
         <NewVersion />
         <div ref={foot} className="metal sheet foot">

@@ -1,6 +1,6 @@
 <div align="center">
 
-# Fractured Alliance
+# Asteroid Alliance
 
 **Run a mining colony on an asteroid, in the wreck of a broken world.**
 Dig, trade, keep everyone breathing, and keep the roof on when the Kryll come.

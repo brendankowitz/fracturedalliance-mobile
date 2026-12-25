@@ -1,4 +1,4 @@
-# Fractured Alliance: functional design
+# Asteroid Alliance: functional design
 
 <!-- hero -->
 
@@ -533,7 +533,18 @@ The desktop game's *Motkaj* and *Brakkat* are close to the original's races *Mik
 | Brakkat | Grund |
 | Selenium, asteros, crystalite, quazinc | Greyline, ember, verdite, nightglass |
 
-The title *Fractured Alliance* also echoes *Fragile Allegiance*. Both names deserve a proper trademark check before a store release.
+The game was called *Fractured Alliance*, like the desktop one, until December 2026. Another studio, Tense Games, lists a strategy game of that name on Steam, so this one is now *Asteroid Alliance*. The name under the icon is *Alliance*, because *Asteroid* alone is one letter from Atari's *Asteroids*, a registered trademark for games.
+
+On 25 December 2026 I searched the web for the names in this game. That is not a trademark check, and a store release still needs one, above all for these:
+
+| Name | What else has it |
+|---|---|
+| Asteroid Alliance | No game that I found, but it begins like Atari's *Asteroids* |
+| Kryll | The bats in *Gears of War*. The one invented name here that another well-known game also uses |
+| Concord | Sony's shooter of 2024, and the police in *EVE Online*, which is also about mining asteroids. It is an ordinary word, and here it is only a place |
+| Odo | A main character in *Star Trek: Deep Space Nine*. It is also an old first name, and ours is nothing like him |
+
+I found no other game with *Hollum*, *Grund*, *Greyline*, *verdite* or *nightglass* in the same role. For *Helion* there is a small game called *Helion Strike*. None of the invented names is in what I could read about the 1996 game and *K240*, the game before it, but I could not read either manual. *Scatter* and the missile silo are in *K240* too, as ordinary words.
 
 ## Order of work
 
