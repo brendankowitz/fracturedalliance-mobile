@@ -229,6 +229,17 @@ describe('the caretakers', () => {
     state.crisis.first = flag;
     expect(areBehind(state)).toBe(false);
   });
+  it('leave before the glue of their last flag comes', () => {
+    const state = tidying(60);
+    during(state, ({ tick, crisis: { due } }) => { state.rocks[0].people = 60; return tick < due + CARE.days * DAY - 1; });
+    expect(state.crisis.over).toBeNull();
+    state.crisis.marks = [];
+    for (let n = 0; n < 5; n += 1) mark(state, 'solar', true, n);
+    mark(state, 'vault', false);
+    for (const one of state.crisis.marks) Object.assign(one, { left: 99 * DAY, due: one.glued ? 0 : state.crisis.due + CARE.days * DAY });
+    while (state.crisis.over === null) step(state);
+    expect(state.crisis.over).toBe('held');
+  });
   it('are never taken for the recall', () => {
     for (const state of [during(belt(), ({ crisis: { now } }) => now === null), tidying(20)]) expect(crisisTells.calm?.(state, state.rocks[0])).toBeNull();
   });

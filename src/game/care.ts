@@ -53,6 +53,8 @@ export const talkedTo = ({ crisis: { marks, first } }: Pick<GameState, 'crisis'>
 export function stepCare(state: GameState, events: GameEvent[]): 'held' | 'lost' | null {
   const { crisis, rocks: [anvil], tick } = state;
   if (!areTidying(state)) return null;
+  // They leave before they glue what they flagged a day ago.
+  if (tick >= crisis.due + CARE.days * DAY) return 'held';
   if (tick === crisis.due) { crisis.news.push('arrival'); events.push({ type: 'caretakersCame' }); }
   if (tick === crisis.due + CARE.high.from * DAY) { crisis.news.push('middle'); events.push({ type: 'caretakersHurry' }); }
   crisis.marks = crisis.marks.filter(({ id }) => anvil.buildings.some((b) => b.id === id));
@@ -73,7 +75,7 @@ export function stepCare(state: GameState, events: GameEvent[]): 'held' | 'lost'
       if (now.glued) events.push({ type: 'freed', id: now.id });
     }
   }
-  return gluedNow(state) >= CARE.most ? 'lost' : tick >= crisis.due + CARE.days * DAY ? 'held' : null;
+  return gluedNow(state) >= CARE.most ? 'lost' : null;
 }
 
 /** Whether some flag turns to glue before those who have no job get to it. */
