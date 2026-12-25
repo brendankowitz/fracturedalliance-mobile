@@ -8,7 +8,7 @@ import { TELLS } from './tells';
 import { crisisWatch } from './tells/crisis';
 import { days } from './tells/words';
 
-export interface RaidWatch { readonly text: string; readonly near: boolean }
+export interface RaidWatch { readonly text: string; readonly near: boolean; /** Of a bar behind the words, from 0 to 1. */ readonly part?: number }
 /** The gunship, or their next missiles, whichever comes sooner. Each has a timetable that anyone can read. */
 function nextThreat(state: GameState): { readonly what: string; readonly left: number; readonly near: boolean } | null {
   const { belt: { journeys }, fleet: { contempt }, barrage, tick } = state, due: { what: string; left: number; near: boolean }[] = [];

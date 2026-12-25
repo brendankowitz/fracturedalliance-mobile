@@ -20,6 +20,7 @@ import { BLUEPRINT_IDS, PLAIN, rulesFor, type BlueprintId, type ConditionId, typ
 import { SHAPES, type ShapeId } from './shapes';
 import { at, colonyAt, each, finished, type Building, type Colony, type GameState } from './state';
 import type { Command, GameEvent, System } from './systems';
+import { isTide } from './tide';
 import { hauler } from './trade';
 
 export type Gift =
@@ -114,7 +115,8 @@ export function rest(state: GameState, colony: Colony): readonly { readonly ore:
   const { crates, some } = askOf(state, state.quick.hauler), hold = aboard(state), named = some === null ? 0 : Math.max(0, some.crates - hold.some);
   if (some !== null && colony.stores[some.ore] < named) return null;
   let left = Math.max(named, crates - hold.all);
-  const loads = ORES.map((ore) => ({ ore, crates: ore === some?.ore ? named : 0 }));
+  // In the great tide the engines want the ember, so it goes last.
+  const loads = (isTide(state) ? [...ORES.filter((ore) => ore !== 'ember'), 'ember' as const] : ORES).map((ore) => ({ ore, crates: ore === some?.ore ? named : 0 }));
   for (const load of loads) left -= load.crates;
   for (const load of loads) { const more = Math.min(left, colony.stores[load.ore] - load.crates); load.crates += more; left -= more; }
   return left > 0 ? null : loads.filter((load) => load.crates > 0);

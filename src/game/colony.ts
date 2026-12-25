@@ -1,7 +1,7 @@
 /** One rock: what it has, needs and may build, and the days going by on it. */
 import type { Effect } from '../story/types';
 import { CELLS, COMMAND_CELL, CRATERS, ENGINE_CELLS, dealSite, touches, type Point } from './board';
-import { BUILD_TICKS, BUILDINGS, CANTEEN, COMFORT, COMMAND, DAY, DRILL, HOUSING, ORES, REFINERY_REACH, RENT, TAB, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
+import { SMALL_ENGINE, BUILD_TICKS, BUILDINGS, CANTEEN, COMFORT, COMMAND, DAY, DRILL, HOUSING, ORES, REFINERY_REACH, RENT, TAB, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
 import { isRich } from './finds';
 import { createRng } from './rng';
 import { at, colonyAt, contractOf, dayOf, deadlineOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
@@ -35,7 +35,7 @@ export function isNoisy(colony: Colony, cell: number): boolean {
   return colony.buildings.some((b) => NOISY.has(b.kind) && touches(b.cell, cell));
 }
 
-export const costOf = (state: GameState, kind: Kind): number => BUILDINGS[kind].cost * state.rules.buildCost;
+export const costOf = (state: GameState, kind: Kind): number => (kind === 'engine' && state.mode === 'quick' ? SMALL_ENGINE : BUILDINGS[kind].cost) * state.rules.buildCost;
 /** The first engine on Anvil, with the blueprint for a cold one. */
 const coldOne = (state: GameState, kind: Kind): boolean => kind === 'engine' && state.rules.freeEngine && !state.rocks[0].buildings.some((b) => b.kind === kind);
 /** What putting one up costs now. The open belt gives some away. */
@@ -175,7 +175,7 @@ export const canBuild = (state: GameState, colony: Colony, kind: Kind, cell: num
   state.result === null && colony.owner === 'us' && contractOf(state).buildings.includes(kind) && fits(state, colony, kind, cell) && lacking(state, colony, kind) === null;
 
 /** What a building does under the rules of this game, which are not always the usual ones. */
-export function ruleOf({ rules }: GameState, kind: Kind): string {
+export function ruleOf({ rules, mode }: GameState, kind: Kind): string {
   switch (kind) {
     case 'mine': return `Digs ${rules.richDays > 0 ? 2 : 1} ${rules.richDays > 0 ? 'crates' : 'crate'} a day${rules.richDays > 0 ? `, for ${rules.richDays} days` : ''}. Needs an ore seam.`;
     case 'solar': return `Makes ${rules.solarPower} power.`;
@@ -183,6 +183,7 @@ export function ruleOf({ rules }: GameState, kind: Kind): string {
     case 'life': return `Makes air for ${rules.airSupply} people.`;
     case 'water': return `Makes water for ${rules.waterSupply} people.${rules.waterAnywhere ? '' : ' Needs ice.'}`;
     case 'vault': return `Stores ${VAULT_STORE} more crates.${rules.vaultsHidden ? ' Raiders cannot find it.' : ' Raiders go for it first.'}`;
+    case 'engine': return mode === 'quick' ? 'Holds us in the great tide. Burns 1 ember a day while it lasts.' : BUILDINGS.engine.rule;
     case 'silo': return `Holds ${rules.siloHolds} warheads.`;
     default: return `${BUILDINGS[kind].rule}${rules.turretsNeedAlert && isTurret({ kind }) ? ' Only on red alert.' : ''}`;
   }

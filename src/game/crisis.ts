@@ -1,14 +1,15 @@
-/** What arrives late in the open belt and threatens everyone. So far that is the recall: Helion sends a fleet to close the belt. */
+/** What arrives late in the open belt and threatens everyone. Each belt has one of them: the recall, in which Helion sends a fleet to close the belt, or the great tide, whose own rules are in tide.ts. */
 import type { CrisisId } from '../story/crises';
 import { COMMAND_CELL } from './board';
-import { count, flag, list, one, orNull, shape } from './check';
+import { count, flag, list, number, one, orNull, shape } from './check';
 import { DAY } from './content';
 import { newShip } from './hulls';
 import { MISSES } from './quick';
 import { launch } from './raid';
 import { mixSeed } from './rng';
-import type { GameState, Rival } from './state';
+import { finished, type GameState, type Rival } from './state';
 import type { Command, GameEvent, System } from './systems';
+import { isFalling, isTide, stepTide } from './tide';
 
 const CRISIS_IDS: readonly CrisisId[] = ['caretakers', 'tide', 'recall'];
 /** What somebody rings about, in the order that it happens. */
@@ -29,9 +30,17 @@ export interface CrisisState {
   over: 'held' | 'lost' | null;
   /** Whether it put out one of the lamps, or lit one again. With none to put out or light, it does not. */
   lamp: boolean;
+  /** In the tide: how far we have slipped, from 0 to 1, where we are lost. */
+  slip: number;
+  /** Whether the engines burn twice the ember, for twice the push. */
+  hard: boolean;
+  /** Ticks for which the crate in the fire keeps one engine going. */
+  fuel: number;
+  /** Whether they burned in the last tick. */
+  lit: boolean;
 }
-export type CrisisCommand = { readonly type: 'newsHeard' };
-export type CrisisEvent = { readonly type: 'crisisWarned' } | { readonly type: 'waveCame'; readonly wave: number } | { readonly type: 'crisisHeld' | 'crisisLost' };
+export type CrisisCommand = { readonly type: 'newsHeard' | 'burnHard' };
+export type CrisisEvent = { readonly type: 'crisisWarned' } | { readonly type: 'waveCame'; readonly wave: number } | { readonly type: 'crisisHeld' | 'crisisLost' | 'tideCame' | 'highTide' | 'enginesOut' };
 
 /** The fleet: escorts in each wave, how many buildings each fires on, and the days between two waves. */
 export const RECALL = { escorts: [3, 4, 2], volleys: 2, apart: 2.5, closer: { hp: 170, volleys: 3, speed: 60 } } as const;
@@ -40,15 +49,22 @@ const ARRIVES = 3.5;
 /** The truce is offered this long after the warning. */
 const TRUCE_AFTER = 2;
 
+/** Buildings that break when we slip all the way. */
+const BREAKS = 3;
+/** The one that threatens this belt. It comes from the seed, so everyone with the same code meets the same one. */
+export const crisisOf = (seed: number): 'recall' | 'tide' => (mixSeed(seed, 78) % 2 === 0 ? 'recall' : 'tide');
+
 /** The rivals keep the peace from the warning on, and for the rest of the round if it was held. */
 export const isTruce = ({ crisis: { now, over } }: GameState): boolean => now !== null && over !== 'lost';
 /** Whoever offers the truce, and sends a ship. */
 export const friendOf = ({ seed }: GameState): Rival => (['kryll', 'hollum', 'grund'] as const)[mixSeed(seed, 77) % 3] ?? 'kryll';
 
 function warn(state: GameState, events: GameEvent[]): void {
-  Object.assign(state.crisis, { now: 'recall', due: state.tick + (state.rules.haulerEvery + ARRIVES) * DAY, news: ['warning'] } satisfies Partial<CrisisState>);
+  Object.assign(state.crisis, { now: crisisOf(state.seed), due: state.tick + (state.rules.haulerEvery + ARRIVES) * DAY, news: ['warning'] } satisfies Partial<CrisisState>);
   // Nobody robs us now, not even whoever had planned to.
   state.raid.coming = [];
+  // The key for it turns into another one, so nobody could end it.
+  if (isTide(state)) state.rocks[0].alert = false;
   events.push({ type: 'crisisWarned' });
 }
 
@@ -79,7 +95,14 @@ function end(state: GameState, over: 'held' | 'lost', events: GameEvent[]): void
   crisis.over = over;
   crisis.news.push(over);
   for (const ship of anvil.ships) if (ship.side === 'helion') ship.mode = 'leave';
+  if (crisis.now === 'tide' && over === 'lost') shakeLoose(state);
   events.push({ type: over === 'held' ? 'crisisHeld' : 'crisisLost' });
+}
+
+/** Some of what stands breaks as we go down: never the command centre, nor an engine, which was built to be shaken. */
+function shakeLoose({ seed, nextId, rocks: [anvil] }: GameState): void {
+  const loose = anvil.buildings.filter((b) => finished(b) && !b.hurt && b.kind !== 'command' && b.kind !== 'engine');
+  for (let n = 0; n < BREAKS && loose.length > 0; n += 1) for (const b of loose.splice(mixSeed(seed, nextId + n) % loose.length, 1)) b.hurt = true;
 }
 
 /** They have come to close the belt, not to end the colony: their ships leave the command centre alone, even when nothing else stands. */
@@ -91,10 +114,11 @@ function spareCommand({ rocks: [anvil] }: GameState): void {
 function step(state: GameState, events: GameEvent[]): void {
   const { crisis, tick } = state;
   if (events.some(({ type }) => type === 'crisisDue')) warn(state, events);
-  if (crisis.now !== 'recall' || state.result !== null) return;
-  spareCommand(state);
+  if (crisis.now === null || state.result !== null) return;
+  if (crisis.now === 'recall') spareCommand(state);
   if (crisis.over !== null) return;
   if (tick === crisis.due - (state.rules.haulerEvery + ARRIVES - TRUCE_AFTER) * DAY) crisis.news.push('truce');
+  if (crisis.now === 'tide') { const over = stepTide(state, events); if (over !== null) end(state, over, events); return; }
   if (crisis.waves < RECALL.escorts.length && tick >= crisis.due + crisis.waves * RECALL.apart * DAY) sendWave(state, events);
   const { closer } = crisis;
   if (closer === null) return;
@@ -105,10 +129,11 @@ function step(state: GameState, events: GameEvent[]): void {
 export const crisis: System = {
   slice: {
     name: 'crisis',
-    whole: shape<CrisisState>({ now: one(null, ...CRISIS_IDS), due: count, news: list(one(...NEWS)), waves: count, closer: orNull(count), over: one(null, 'held', 'lost'), lamp: flag }),
+    whole: shape<CrisisState>({ now: one(null, ...CRISIS_IDS), due: count, news: list(one(...NEWS)), waves: count, closer: orNull(count), over: one(null, 'held', 'lost'), lamp: flag, slip: number, hard: flag, fuel: count, lit: flag }),
   },
-  start(state) { state.crisis = { now: null, due: 0, news: [], waves: 0, closer: null, over: null, lamp: false }; },
+  start(state) { state.crisis = { now: null, due: 0, news: [], waves: 0, closer: null, over: null, lamp: false, slip: 0, hard: false, fuel: 0, lit: false }; },
   apply(state, command: Command) {
+    if (command.type === 'burnHard') { if (isFalling(state)) state.crisis.hard = !state.crisis.hard; return true; }
     if (command.type !== 'newsHeard') return false;
     state.crisis.news.shift();
     return true;

@@ -1,13 +1,16 @@
 /** Who rings about what threatens the whole belt. Every word of theirs comes from src/story, and the plain line under it is ours. */
 import { friendOf, type News } from '@game/crisis';
-import type { GameState } from '@game/state';
+import { DAY } from '@game/content';
+import { at, type GameState } from '@game/state';
+import { FALL, openBells } from '@game/tide';
 import { CRISES, type CrisisId } from '../../story/crises';
 import type { Speaker, Talk } from '../../story/types';
 import { days } from '../tells/words';
 import type { Call } from './call';
 
 const FRIEND: Readonly<Record<ReturnType<typeof friendOf>, Speaker>> = { kryll: 'vex', hollum: 'odo', grund: 'elder' };
-const REPLY: Readonly<Record<News, string>> = { warning: 'We will be ready', truce: 'Agreed', arrival: 'To the turrets', middle: 'Right', held: 'Back to work', lost: 'Back to work' };
+/** What we say to most of them, whatever comes. */
+const REPLY: Readonly<Record<News, string>> = { warning: 'We will be ready', truce: 'Agreed', arrival: 'Here we go', middle: 'Right', held: 'Back to work', lost: 'Back to work' };
 
 /** One of them, and always the same in one belt. A warning is told in full. */
 function told(state: GameState, crisis: CrisisId, news: News): readonly Talk[] {
@@ -20,8 +23,21 @@ function told(state: GameState, crisis: CrisisId, news: News): readonly Talk[] {
     case 'held': case 'lost': return one(end[news]);
   }
 }
+/** The great tide, in the words of whoever has to live through it. */
+function tidings(state: GameState, news: News): string | null {
+  const { due, lamp } = state.crisis, bells = openBells(state), free = bells.filter((cell) => at(state.rocks[0], cell) === undefined);
+  switch (news) {
+    case 'warning': return `The tide comes in ${days(due - state.tick)}, and pulls for ${days(FALL.days * DAY)}. Only engines hold us. They go on the three lit squares${free.length < bells.length ? `, and ${free.length === 0 ? 'you can clear what stands there' : 'you can clear what stands on one'}` : ''}. Save ember for them.`;
+    case 'truce': return 'Nobody raids us until it is over, and Odo sells ember at cost.';
+    case 'arrival': return 'The bar shows how far we have slipped. Engines burn ember to push us back.';
+    case 'middle': return `High tide: for ${days(FALL.high.days * DAY)} it pulls twice as hard. Tap Burn, and the engines push twice as hard too, for twice the ember.`;
+    case 'held': return `${lamp ? 'One missed hauler is forgiven' : 'It counts as one more full hauler'}, and nobody raids us for the rest of this belt.`;
+    case 'lost': return `${lamp ? 'It counts as one missed hauler' : 'You have one miss left, so this one does not count'}, and some buildings need repair. The raids begin again.`;
+  }
+}
 function plainly(state: GameState, news: News): string | null {
-  const { due, lamp } = state.crisis;
+  const { due, lamp, now } = state.crisis;
+  if (now === 'tide') return tidings(state, news);
   switch (news) {
     case 'warning': return `A closing fleet comes in ${days(due - state.tick)}, in three waves. The last one brings the closing ship. Shoot that down, and the belt stays open.`;
     case 'truce': return 'Nobody raids us until it is over. They send a ship to help.';

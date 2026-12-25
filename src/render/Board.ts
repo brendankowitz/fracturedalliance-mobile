@@ -7,6 +7,7 @@ import { effectHere, openTo } from '@game/colony';
 import { BUILD_TICKS, type Kind } from '@game/content';
 import { inPicture, isWar, targetsOver } from '@game/raid';
 import { colonyAt, finished, type Building, type Colony, type GameState, type Shot, type Side } from '@game/state';
+import { areBurning, enginesHere, isTide, openBells } from '@game/tide';
 import { hauler } from '@game/trade';
 import type { GameEvent } from '@game/systems';
 import { isLate, place, seamArt, sizeOf, type Art, type Turning } from './art';
@@ -45,6 +46,8 @@ const WIDE = 390;
 const OVERHEAD = 246, BELOW = 118;
 /** How far the rock moves up while it flies, when no hauler comes: then the fire under it can be seen. */
 const LIFT = 80;
+/** How far the rock leans when we have slipped all the way, as an angle. */
+const LEANS = 0.09;
 /** The same while a strike is being aimed: the rock and nothing else, as large as it goes. */
 const AIMING = 122;
 /** Seconds a place goes on burning after a warhead, and how long its scorch can be seen. */
@@ -176,8 +179,11 @@ export class Board implements Scene<Look> {
     this.#sky.x = (width - this.#sky.width) / 2;
   }
 
-  /** From pixels of the canvas to the picture of the rock, wherever that is just now: it rises for a flight, and shakes. */
-  place({ x, y }: Point): Point { return { x: (x - this.#world.x) / this.#world.scale.x, y: (y - this.#world.y) / this.#world.scale.y }; }
+  /** From pixels of the canvas to the picture of the rock, wherever that is just now: it rises for a flight, shakes, and leans in the great tide. */
+  place({ x, y }: Point): Point {
+    const { scale, rotation } = this.#world, dx = (x - this.#world.x) / scale.x, dy = (y - this.#world.y) / scale.y, c = Math.cos(rotation), s = Math.sin(rotation);
+    return { x: dx * c + dy * s, y: dy * c - dx * s };
+  }
 
   /** The closing ship of a recall is as easy to hit as it is big. */
   tap(x: number, y: number, colony: Colony, closer: number | null = null): Tapped {
@@ -288,6 +294,7 @@ export class Board implements Scene<Look> {
     this.#above.begin();
     this.#blaze(state, colony);
     this.#smoulder(dt);
+    if (areBurning(state) && colony.rock === 0) this.#stoke(state);
     this.#cover(state, colony, dt);
     this.#target(colony, state.crisis.closer);
     this.#evening(colony, look.title);
@@ -298,12 +305,27 @@ export class Board implements Scene<Look> {
     this.#below.end();
     this.#above.end();
     this.#effects.update(dt);
-    this.#fresh = false;
     this.#shake = Math.max(0, this.#shake - dt * 3);
     this.#drift(rock === 0 && state.burn.flight !== null, dt);
+    this.#lean(rock === 0 && isTide(state) ? state.crisis.slip : 0, dt);
+    this.#fresh = false;
     this.#world.y = this.#middle - LIFT * this.#away * this.#world.scale.y + Math.sin(this.#time * 60) * (motion.calm ? 0 : this.#shake * 4);
   }
 
+  /** The fire in the engines of the great tide, seen from above, because the bells under the rock are often out of sight. It is steady: only burning hard makes it larger. */
+  #stoke(state: GameState): void {
+    const { hard } = state.crisis;
+    for (const { cell } of enginesHere(state)) {
+      const p = this.#top(cell);
+      this.#below.spot(p.x, p.y + 12, hard ? 130 : 84, hard ? 0x5ab4ff : 0xff8a3a, 0.75);
+      this.#above.spot(p.x, p.y - 8, hard ? 46 : 28, hard ? 0xc8ecff : 0xffdca0, 0.9);
+    }
+  }
+  /** The further we slip in the great tide, the more the ground leans, as slowly and evenly as a clock. With less movement it does not. */
+  #lean(slip: number, dt: number): void {
+    const goal = motion.calm ? 0 : slip * LEANS, off = goal - this.#world.rotation, most = this.#fresh || motion.calm ? Infinity : dt * LEANS * 0.12;
+    this.#world.rotation += Math.max(-most, Math.min(most, off));
+  }
   #drift(flying: boolean, dt: number): void {
     this.#away = motion.calm ? Number(flying) : this.#away + (Number(flying) - this.#away) * (1 - Math.exp(-dt * 1.6));
     this.#dust.clear();
@@ -406,13 +428,15 @@ export class Board implements Scene<Look> {
   }
 
   #layTiles(state: GameState, colony: Colony, look: Look): void {
-    const key = `${look.kind ?? ''}|${look.cell ?? ''}|${state.plans.owned.length}|${state.quick.free.length}|${colony.buildings.length}|${this.#laid}`;
+    const key = `${look.kind ?? ''}|${look.cell ?? ''}|${state.plans.owned.length}|${state.quick.free.length}|${colony.buildings.length}|${this.#laid}|${isTide(state)}`;
     const p = look.cell === null ? null : this.#spot(look.cell);
     this.#ghost.visible = look.kind !== null && p !== null;
     if (p !== null) this.#ghost.y = p.y - 5 - 2 * Math.sin(this.#time * 4);
     if (key === this.#look) return;
     this.#look = key;
     this.#tiles.clear();
+    // Where engines go is lit for as long as the great tide wants them, whatever stands there now.
+    for (const cell of isTide(state) && colony.rock === 0 ? openBells(state) : []) this.#dish(cell, 0.5).fill({ color: 0x5ab4ff, alpha: 0.16 }).stroke({ color: 0x8fd0ff, width: 2.2, alpha: 0.95 });
     for (const cell of look.kind === null ? [] : openTo(state, colony, look.kind)) this.#dish(cell, 0.45).fill({ color: 0xffc460, alpha: 0.2 }).stroke({ color: 0xffd68c, width: 1.8, alpha: 0.95 });
     if (look.cell === null || p === null) return;
     const kind = look.kind ?? colony.buildings.find((b) => b.cell === look.cell)?.kind;
@@ -474,7 +498,7 @@ export class Board implements Scene<Look> {
     }
     const busy = targetsOver(colony).length > 0 || colony.ships.some(({ mode }) => mode === 'dying');
     this.#bells.view.visible = colony.rock === 0;
-    for (const p of this.#bells.burn(firesOf(colony, state.burn.flight === null ? 0 : 1), dt)) if (Math.random() < dt * 3) this.#effects.puff(p.x, p.y - 10, 34, 1.6);
+    for (const p of this.#bells.burn(firesOf(colony, areBurning(state) ? (state.crisis.hard ? 1.6 : 1) : state.burn.flight === null ? 0 : 1), dt)) if (Math.random() < dt * 3) this.#effects.puff(p.x, p.y - 10, 34, 1.6);
     for (const b of colony.buildings) {
       let stood = this.#stood.get(b.id);
       if (stood === undefined) { stood = this.#raise(b); this.#stood.set(b.id, stood); }

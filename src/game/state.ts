@@ -1,6 +1,6 @@
 import { COMMAND_CELL, type Point, type Site } from './board';
 import { BUILD_TICKS, DAY, ORES, type Kind, type Ore } from './content';
-import { CONTRACTS, OPEN_BELT, type ContractDef, type ContractId } from './contracts';
+import { CONTRACTS, FALLING_BELT, OPEN_BELT, type ContractDef, type ContractId } from './contracts';
 import type { ConditionId, Rules } from './rules';
 import type { CaptainId } from '../story/captains';
 import type { Rival } from '../story/types';
@@ -16,6 +16,7 @@ import type { PlansState } from './plans';
 import type { QuickState } from './quick';
 import type { RaidState } from './raid';
 import type { RelationsState } from './relations';
+import { isTide } from './tide';
 
 export type { Rival };
 export type Owner = 'us' | Rival;
@@ -223,7 +224,7 @@ export function newColony(rock: number, owner: Owner, site: Site, people: number
   };
 }
 
-export const contractOf = (state: GameState): ContractDef => (state.mode === 'quick' ? OPEN_BELT : CONTRACTS[state.contract]);
+export const contractOf = (state: GameState): ContractDef => (state.mode === 'quick' ? (isTide(state) ? FALLING_BELT : OPEN_BELT) : CONTRACTS[state.contract]);
 export const deadlineOf = (state: GameState): number => Math.round(contractOf(state).deadline * state.rules.deadline);
 /** Days are counted from 1. */
 export const dayOf = (state: GameState): number => Math.floor(state.tick / DAY) + 1;
