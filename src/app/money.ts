@@ -99,14 +99,15 @@ function worthAdding(state: GameState, colony: Colony): readonly Kind[] | null {
   return comfortable && brings > Math.max(rent + canteen - upkeep, afterHauler(state, colony).brings) ? kinds : null;
 }
 
-/** Says what happens at nothing, once the credits will not last until the next hauler. */
+/** Says when upkeep goes on the tab, once the credits will not last until the next hauler. */
 export function runsOut(state: GameState): string | null {
   const balance = balanceOf(state), clock = hauler(state);
   if (balance >= 0 || state.crewUnpaid || clock.docked) return null;
   // Upkeep is paid as each day ends.
   const left = (Math.floor(state.credits / -balance) + 1) * DAY - state.tick % DAY, [anvil] = state.rocks;
-  if (left >= clock.ticks) return null;
-  return `Losing ${-balance} a day. In ${days(left)} nothing is left${buyer(state, anvil) === 'odo' && stored(anvil) > 0 ? '. Odo buys ore at any time: open Trade.' : ', and upkeep goes on Helion’s tab.'}`;
+  // People pay in full again before that, once a red alert is forgotten.
+  if (left >= clock.ticks || ours(state).some((colony) => daily(state, colony).halved && colony.crossUntil <= state.tick + left)) return null;
+  return `Losing ${-balance} a day. In ${days(left)} upkeep goes on Helion’s tab.${buyer(state, anvil) === 'odo' && stored(anvil) > 0 ? ' Odo buys ore: open Trade.' : ''}`;
 }
 
 /** Says why more goes out than comes in and what to do about it, or null while it does not or nothing about the rent would help. */

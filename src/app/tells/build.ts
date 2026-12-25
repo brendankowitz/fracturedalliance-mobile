@@ -1,7 +1,7 @@
 import { CELLS, touches } from '@game/board';
-import { canBuild, costToBuild, doubledMines, fits, lacking, supply } from '@game/colony';
+import { canBuild, costToBuild, doubledMines, fits, lacking, oreUnder, supply } from '@game/colony';
 import { BUILDINGS, REFINERY_REACH, type Kind } from '@game/content';
-import { contractOf, type Colony, type GameState } from '@game/state';
+import { contractOf, newBuilding, type Building, type Colony, type GameState } from '@game/state';
 
 const EVERY_CELL = Array.from({ length: CELLS }, (_, cell) => cell);
 export const canAdd = (state: GameState, colony: Colony, kind: Kind): boolean => EVERY_CELL.some((cell) => canBuild(state, colony, kind, cell));
@@ -19,8 +19,16 @@ export function toAdd(state: GameState, colony: Colony, kind: Kind): string | nu
   const short = Math.ceil(costToBuild(state, kind) - state.credits);
   return short > 0 ? `Save ${short} more ${short === 1 ? 'credit' : 'credits'} for ${name}.` : `Add ${name}.`;
 }
-/** Whether there is ground for a refinery beside as many mines as it doubles, away from the housing, and people to run it. For the same two workers it brings twice what another mine does. */
+/** Whether there is ground for one more refinery that would double as many mines as it can, away from the housing, and people to run it. For the same two workers it brings twice what another mine does. */
 export function refineryPays(state: GameState, colony: Colony): boolean {
-  const doubled = doubledMines(colony), beside = (cell: number, kind: Kind): number => colony.buildings.filter((b) => b.kind === kind && !doubled.has(b.id) && touches(b.cell, cell)).length;
-  return hasCrew(state, colony, 'refinery') && groundFor(state, colony, 'refinery').some((cell) => beside(cell, 'mine') >= REFINERY_REACH && beside(cell, 'habitat') === 0);
+  if (!hasCrew(state, colony, 'refinery')) return false;
+  // One that is going up, damaged or in the dark has its mines all the same, and a dry mine takes a place and gives nothing.
+  const running = colony.buildings.map((b) => ({ ...b, on: true }));
+  const doubles = (buildings: Building[]): number => {
+    const doubled = doubledMines({ ...colony, buildings });
+    return buildings.filter((b) => doubled.has(b.id) && oreUnder(colony, b.cell) !== null).length;
+  };
+  const now = doubles(running);
+  return groundFor(state, colony, 'refinery').some((cell) => !running.some((b) => b.kind === 'habitat' && touches(b.cell, cell))
+    && doubles([...running, { ...newBuilding(state.nextId, 'refinery', cell), on: true }]) - now >= REFINERY_REACH);
 }

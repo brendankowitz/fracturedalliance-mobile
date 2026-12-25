@@ -10,6 +10,7 @@ import { newBuilding, type GameState } from '@game/state';
 import { step } from '@game/step';
 import { advice, raidWatch } from './advice';
 import { toAdd } from './tells/build';
+import { raidTells } from './tells/raid';
 
 /** A Company colony on the morning of a day, with something damaged and no money to mend it. */
 function battered(day: number, raids: number): GameState {
@@ -177,6 +178,13 @@ describe('before and during a raid', () => {
       anvil.alert = true;
       expect(said(state)).toBe('Red alert: turrets fire twice as fast, mines stop.');
     }
+  });
+  it('does not name it in the great tide, when Burn has its place', () => {
+    const state = guarded(30, 1);
+    launch(state, state.rocks[0], { who: 'kryll', ships: 2, volleys: 1 }, []);
+    expect(raidTells.urgent?.(state, state.rocks[0])).toContain('Tap Alert');
+    Object.assign(state.crisis, { now: 'tide', over: null });
+    expect(raidTells.urgent?.(state, state.rocks[0])).toBe('Kryll raiders! Tap one and every gun goes for it.');
   });
   it('asks for guns only after everything that cannot wait', () => {
     const smoking = guarded(20, 0), thirsty = guarded(20, 0), docked = guarded(20, 0), command = smoking.rocks[0].buildings.find(({ kind }) => kind === 'command');
