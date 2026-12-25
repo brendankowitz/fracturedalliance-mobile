@@ -42,6 +42,16 @@ it('ends with a face and what they have to say, but not about a deadline nobody 
   }
 });
 
+it('says what went wrong, where there is something to say', () => {
+  const game = gameWith(JSON.stringify(newProfile(3))), state = newGame('1', 3), why = 'The store was full.';
+  for (const each of [why, null]) {
+    game.outcome = { contract: '1', day: 100, goal: goalOf(state), reason: 'late', said: null, why: each };
+    const lost = render(<LostScreen game={game} />);
+    expect(screen.queryByTestId('why')?.textContent).toBe(each ?? undefined);
+    lost.unmount();
+  }
+});
+
 it('calls people by their names when a command of ours is lost to them', () => {
   const game = gameWith(JSON.stringify(newProfile(3))), state = newGame('6', 3);
   for (const [ally, words] of [['grund', 'and Odo’s command still stands.'], ['hollum', 'and the Elder’s command still stands.']] as const) {
