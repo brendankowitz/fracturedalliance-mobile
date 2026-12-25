@@ -5,12 +5,12 @@ import type { Building, GameState } from './state';
 import type { GameEvent } from './systems';
 
 /**
- * How far it pulls in a day, how far one engine pushes back, and how far we may slip before we are lost. In the middle
- * the pull is greater, and that is what the ember has to last for.
+ * How far it pulls in a day, how far one engine pushes back, how far we may slip before we are lost, and the ember an
+ * engine burns in a day. In the middle the pull is greater, and that is what the ember has to last for.
  */
-export const FALL = { days: 10, pull: 1, high: { from: 4, days: 3, pull: 2 }, push: 0.45, slips: 6 } as const;
-/** Ember an engine burns in a day, and how many times as much it burns, and pushes, when it burns hard. */
-const FUEL = 1, HARD = 2;
+export const FALL = { days: 10, pull: 1, high: { from: 4, days: 3, pull: 2 }, push: 0.45, slips: 6, ember: 1 } as const;
+/** How many times as much an engine burns, and pushes, when it burns hard. */
+const HARD = 2;
 
 /** From the warning to the end: engines can be built, and Odo sells ember at cost. */
 export const isTide = ({ crisis: { now, over } }: Pick<GameState, 'crisis'>): boolean => now === 'tide' && over === null;
@@ -23,7 +23,7 @@ export const isHigh = (state: GameState): boolean => isFalling(state) && dayOfTi
 /** The engines that have power and somebody to run them. */
 export const enginesHere = ({ rocks: [anvil] }: GameState): Building[] => anvil.buildings.filter(({ kind, on }) => kind === 'engine' && on);
 /** Ember they burn in a day, as they burn now. */
-export const emberADay = (state: GameState): number => enginesHere(state).length * FUEL * (state.crisis.hard ? HARD : 1);
+export const emberADay = (state: GameState): number => enginesHere(state).length * FALL.ember * (state.crisis.hard ? HARD : 1);
 /** Whether they burn. Without ember none of them does. */
 export const areBurning = (state: GameState): boolean => isFalling(state) && emberADay(state) > 0 && (state.crisis.fuel >= emberADay(state) || state.rocks[0].stores.ember > 0);
 /** The squares over the bells that have no engine yet. */
@@ -43,19 +43,19 @@ export function stepTide(state: GameState, events: GameEvent[]): 'held' | 'lost'
   }
   if (crisis.lit && !burning) events.push({ type: 'enginesOut' });
   crisis.lit = burning;
-  crisis.slip = Math.max(0, crisis.slip + ((isHigh(state) ? FALL.high.pull : FALL.pull) - (burning ? (burns / FUEL) * FALL.push : 0)) / (FALL.slips * DAY));
+  crisis.slip = Math.max(0, crisis.slip + ((isHigh(state) ? FALL.high.pull : FALL.pull) - (burning ? (burns / FALL.ember) * FALL.push : 0)) / (FALL.slips * DAY));
   return crisis.slip >= 1 ? 'lost' : tick >= crisis.due + FALL.days * DAY ? 'held' : null;
 }
 
-/** How far we will have slipped at the worst, if everything goes on as it is, burning hard or not. Told `endless`, it leaves out that the ember runs out. */
-export function forecast(state: GameState, hard: boolean, endless = false): number {
-  const { crisis, rocks: [anvil], tick } = state, burns = enginesHere(state).length * FUEL * (hard ? HARD : 1);
+/** How far we will have slipped at the worst with so many engines from now on, burning hard or not. Told `endless`, it leaves out that the ember runs out. */
+export function forecast(state: GameState, engines: number, hard: boolean, endless = false): number {
+  const { crisis, rocks: [anvil], tick } = state, burns = engines * FALL.ember * (hard ? HARD : 1);
   let { slip } = crisis, worst = slip, left = endless ? Infinity : crisis.fuel / DAY + anvil.stores.ember;
   // A tenth of a day at a time is fine enough to go by.
   for (let at = tick; at < crisis.due + FALL.days * DAY; at += DAY / 10) {
     const burning = burns > 0 && left > 0, day = (at - crisis.due) / DAY;
     if (burning) left -= burns / 10;
-    slip = Math.max(0, slip + ((day >= FALL.high.from && day < FALL.high.from + FALL.high.days ? FALL.high.pull : FALL.pull) - (burning ? (burns / FUEL) * FALL.push : 0)) / (FALL.slips * 10));
+    slip = Math.max(0, slip + ((day >= FALL.high.from && day < FALL.high.from + FALL.high.days ? FALL.high.pull : FALL.pull) - (burning ? (burns / FALL.ember) * FALL.push : 0)) / (FALL.slips * 10));
     worst = Math.max(worst, slip);
   }
   return worst;

@@ -1,0 +1,141 @@
+/** The great tide, from its warning to what it leaves behind. */
+import { describe, expect, it } from 'vitest';
+import { readRun } from '@progress/check';
+import { nextCall, NO_CHARTER } from './story';
+import { crisisTells, crisisWatch } from './tells/crisis';
+import { ENGINE_CELLS } from '@game/board';
+import { fits } from '@game/colony';
+import { BUILD_TICKS, DAY } from '@game/content';
+import { crisisOf, isTruce } from '@game/crisis';
+import { newGame } from '@game/newGame';
+import { MISSES, rest, setupOf } from '@game/quick';
+import { contractOf, newBuilding, type GameState } from '@game/state';
+import { apply, step } from '@game/step';
+import { forecast } from '@game/tide';
+import { askedFor } from '@game/trade';
+
+/** The first belt that has the tide, in which hauler 7 is about to leave. */
+const SEED = Array.from({ length: 20 }, (_, n) => n).find((seed) => crisisOf(seed) === 'tide') ?? 0;
+function belt(): GameState {
+  const state = newGame('2', SEED, { ...setupOf(SEED), shape: 'ring', condition: null }, 'quick');
+  state.quick.hauler = 7;
+  return state;
+}
+/** Steps for as long as it is so, with nothing else to end the round. */
+function during(state: GameState, going: (state: GameState) => boolean): GameState {
+  for (let t = 0; going(state); t += 1) {
+    if (t > 60 * DAY) throw new Error('It never ends');
+    const { missed } = state.quick;
+    step(state);
+    if (state.crisis.over === null) state.quick.missed = Math.min(missed, MISSES - 1);
+    state.finds.open = null;
+  }
+  return state;
+}
+const warned = (): GameState => during(belt(), ({ crisis: { now } }) => now === null);
+const falling = (): GameState => during(warned(), ({ tick, crisis: { due } }) => tick <= due);
+/** So many engines that always have what they need, and so much ember. */
+function burn(state: GameState, engines: number, ember: number): void {
+  const [anvil] = state.rocks;
+  anvil.buildings = [newBuilding(state.nextId, 'command', 14, BUILD_TICKS), ...[0, 1, 2, 3].map((cell) => newBuilding(state.nextId + 4 + cell, 'solar', cell, BUILD_TICKS)), ...ENGINE_CELLS.slice(0, engines).map((cell, n) => ({ ...newBuilding(state.nextId + n + 1, 'engine', cell, BUILD_TICKS), on: true }))];
+  state.nextId += 8;
+  Object.assign(anvil.stores, { greyline: 0, ember, verdite: 0, nightglass: 0 });
+  anvil.people = 40;
+}
+/** To the end of it, with the power and the people that so few buildings could not give. */
+const through = (state: GameState): GameState => during(state, (s) => { for (const b of s.rocks[0].buildings) { b.on = true; b.hurt = false; } s.rocks[0].people = 40; return s.crisis.over === null; });
+
+describe('the great tide', () => {
+  it('comes to about half of the belts, and the recall to the others', () => {
+    const tides = Array.from({ length: 400 }, (_, seed) => crisisOf(seed)).filter((id) => id === 'tide').length;
+    expect(tides).toBeGreaterThan(160);
+    expect(tides).toBeLessThan(240);
+  });
+  it('ends a red alert, lets engines be built on the three squares only, and has Odo sell ember at cost', () => {
+    const state = belt(), before = askedFor(state, 'ember', 5), other = askedFor(state, 'greyline', 5);
+    expect(contractOf(state).buildings).not.toContain('engine');
+    state.rocks[0].alert = true;
+    during(state, ({ crisis: { now } }) => now === null);
+    expect(state.rocks[0].alert).toBe(false);
+    expect(isTruce(state)).toBe(true);
+    expect(contractOf(state).buildings).toContain('engine');
+    state.rocks[0].buildings = state.rocks[0].buildings.filter(({ cell }) => !ENGINE_CELLS.includes(cell));
+    expect(Array.from({ length: 36 }, (_, cell) => cell).filter((cell) => fits(state, state.rocks[0], 'engine', cell)).sort()).toEqual([...ENGINE_CELLS].sort());
+    state.prices.ember.level = state.prices.greyline.level = 1;
+    expect(askedFor(state, 'ember', 5) / before).toBeLessThan(0.75 * (askedFor(state, 'greyline', 5) / other));
+  });
+  it('fills a hauler with everything else before the ember', () => {
+    const state = warned(), [anvil] = state.rocks;
+    Object.assign(anvil.stores, { greyline: 200, ember: 200, verdite: 200, nightglass: 200 });
+    expect(rest(state, anvil)?.every(({ ore }) => ore !== 'ember')).toBe(true);
+  });
+  // The table that the calls and the advice rest on.
+  it.each([
+    [0, 99, false, 'lost'], [1, 99, false, 'lost'], [1, 99, true, 'held'], [1, 8, true, 'lost'], [2, 99, false, 'held'], [2, 8, false, 'lost'], [3, 99, false, 'held'],
+  ] as const)('with %i engines, %i ember, and burning hard %s, it is %s, as was forecast', (engines, ember, hard, over) => {
+    const state = falling();
+    burn(state, engines, ember);
+    if (hard) apply(state, { type: 'burnHard' });
+    expect(forecast(state, engines, hard) < 1 ? 'held' : 'lost').toBe(over);
+    expect(through(state).crisis.over).toBe(over);
+  });
+  it('cannot be burned against before it is here', () => {
+    const state = warned();
+    apply(state, { type: 'burnHard' });
+    expect(state.crisis.hard).toBe(false);
+  });
+  it.each([[0, 1], [1, 2], [2, 2]])('lost after %i misses, leaves %i, breaks three buildings, and never ends the round', (missed, left) => {
+    const state = falling();
+    state.quick.missed = missed;
+    during(state, ({ crisis: { over } }) => { state.quick.full = true; state.quick.missed = missed; for (const b of state.rocks[0].buildings) b.hurt = false; return over === null; });
+    expect(state.crisis).toMatchObject({ over: 'lost', lamp: left > missed });
+    expect(state.result).toBeNull();
+    expect(isTruce(state)).toBe(false);
+  });
+  it('says what is wrong and what helps, and is silent while we hold', () => {
+    const state = falling(), [anvil] = state.rocks, urgent = (): string | null | undefined => crisisTells.urgent?.(state, anvil);
+    burn(state, 0, 0);
+    expect(urgent()).toContain('Build an engine');
+    burn(state, 1, 0);
+    state.crisis.fuel = 0;
+    expect(urgent()).toContain('no ember');
+    burn(state, 1, 99);
+    expect(urgent()).toContain('Tap Burn');
+    apply(state, { type: 'burnHard' });
+    expect(urgent()).toBeNull();
+    anvil.stores.ember = 5;
+    expect(urgent()).toContain('The ember lasts');
+    anvil.stores.ember = 99;
+    state.crisis.slip = 0.6;
+    expect(urgent()).toContain('one more engine');
+    state.crisis.slip = 0.999;
+    burn(state, 0, 0);
+    expect(crisisWatch(state)).toMatchObject({ text: 'Slipped 99%', near: true });
+  });
+  it('rings with each call once, and is read back whole from a save', () => {
+    const state = belt(), rang: string[] = [];
+    during(state, () => {
+      const call = nextCall(state, [], NO_CHARTER);
+      if (call?.id.startsWith('tide') === true) {
+        rang.push(call.id);
+        let last = call;
+        for (let after = last.replies[0]?.after; after !== undefined; after = last.replies[0]?.after) last = after;
+        for (const command of last.replies[0]?.then ?? []) apply(state, command);
+        expect(readRun(JSON.parse(JSON.stringify(state)))).toEqual(state);
+      }
+      if (state.crisis.over === null && state.tick >= state.crisis.due && state.crisis.now === 'tide') for (const b of state.rocks[0].buildings) b.hurt = false;
+      state.quick.missed = 0;
+      return !['tide-held', 'tide-lost'].includes(rang.at(-1) ?? '');
+    });
+    expect(rang[0]).toBe('tide-warning');
+    expect(rang).toEqual([...new Set(rang)]);
+    expect(rang.slice(0, 3)).toEqual(['tide-warning', 'tide-truce', 'tide-arrival']);
+  });
+  it('spares a round that was warned of the recall before there was a tide', () => {
+    const state = warned();
+    state.crisis.now = 'recall';
+    const saved = JSON.parse(JSON.stringify(state)) as { crisis: Record<string, unknown> };
+    for (const added of ['slip', 'hard', 'fuel', 'lit']) Reflect.deleteProperty(saved.crisis, added);
+    expect(readRun(saved)?.crisis).toEqual(state.crisis);
+  });
+});

@@ -26,8 +26,8 @@ function pressing(state: GameState, colony: Colony): string | null {
   if (engines === 0) return colony.buildings.some(({ kind }) => kind === 'engine') ? 'No engine runs. Give one power, a worker or a repair.' : 'Nothing holds us. Build an engine.';
   if (ember === 0 && state.crisis.fuel < emberADay(state)) return 'The engines have no ember. Odo sells it at cost.';
   // From here on it asks only for what turns a loss into a win, so that the hauler has its say while we hold.
-  if (forecast(state, hard) < 1) return null;
-  if (forecast(state, hard, true) < 1) return `The ember lasts ${days((ember * DAY + state.crisis.fuel) / emberADay(state))} more. Odo sells it at cost.`;
+  if (forecast(state, engines, hard) < 1) return null;
+  if (forecast(state, engines, hard, true) < 1) return `The ember lasts ${days((ember * DAY + state.crisis.fuel) / emberADay(state))} more. Odo sells it at cost.`;
   if (!hard) return 'We are slipping. Tap Burn!';
   return openBells(state).length > 0 ? 'We are still slipping. Build one more engine.' : 'We are slipping, and burn all we can.';
 }
@@ -35,7 +35,7 @@ function pressing(state: GameState, colony: Colony): string | null {
 function preparing(state: GameState, colony: Colony): string {
   const { due } = state.crisis, wait = `The tide comes in ${days(due - state.tick)}.`, engines = colony.buildings.filter(({ kind }) => kind === 'engine').length, bells = openBells(state), built = bells.map((cell) => at(colony, cell)).filter((b) => b !== undefined), [first] = built;
   if (engines === 0) return first !== undefined && built.length === bells.length ? `${wait} Clear the ${BUILDINGS[first.kind].name.toLowerCase()} on a lit square, for an engine.` : `${wait} Build an engine on a lit square.`;
-  return `${wait} You have ${several(engines, 'engine')} and ${colony.stores.ember} ember. They burn ${engines * Math.ceil(FALL.days)} in all.`;
+  return `${wait} You have ${several(engines, 'engine')} and ${colony.stores.ember} ember. With Burn on, ${Math.ceil(engines * FALL.days * FALL.ember * 2)} last to the end.`;
 }
 
 export const crisisTells: Tells = {

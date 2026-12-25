@@ -7,7 +7,7 @@ import { newGame } from '@game/newGame';
 import type { Setup } from '@game/rules';
 import { dayOf, finished, underAttack, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
-import { FALL, isFalling, isHigh, isTide } from '@game/tide';
+import { enginesHere, FALL, forecast, isFalling, isTide } from '@game/tide';
 import { askedFor, canBuy, hauler } from '@game/trade';
 import { hasPlans, isTurret } from '@game/turrets';
 import { nextCall, NO_CHARTER } from '../../src/app/story';
@@ -70,19 +70,21 @@ export const HABITS: readonly Habit[] = [
 ];
 
 /** What it adds for that: against the fleet, and in the great tide. */
-const READY = { turret: 3, shield: 1 } as const, ENGINES = 2;
+const READY = { turret: 3, shield: 1 } as const, ENGINES = 1;
 const enginesOf = ([anvil]: GameState['rocks']): number => anvil.buildings.filter(({ kind }) => kind === 'engine').length;
 /** The ember it keeps for them, whatever a hauler wants. */
-const kept = (state: GameState, habit: Habit): number => (habit.heeds && isTide(state) ? Math.ceil(1.3 * Math.max(1, enginesOf(state.rocks)) * Math.min(FALL.days, (state.crisis.due - state.tick) / DAY + FALL.days)) : 0);
-/** Clears the cheapest of what stands over a bell, looks after the ember, and burns hard when it has to. */
+const kept = (state: GameState, habit: Habit): number => (habit.heeds && isTide(state) ? Math.ceil(1.3 * FALL.ember * Math.max(1, enginesOf(state.rocks)) * Math.min(FALL.days, (state.crisis.due - state.tick) / DAY + FALL.days)) : 0);
+/** What it can best do without. A mine leaves its worker and its power to the engine. */
+const SPARES: readonly Kind[] = ['mine', 'refinery', 'vault', 'popgun', 'turret', 'solar', 'habitat', 'water', 'life'];
+/** Clears what it needs least of what stands over a bell, looks after the ember, and burns hard when it has to. */
 function sitOut(state: GameState): void {
   const [anvil] = state.rocks, engines = enginesOf(state.rocks), { crisis } = state;
-  if (engines < ENGINES && state.credits > 500 && !EVERY.some((cell) => fits(state, anvil, 'engine', cell))) {
-    const [old] = anvil.buildings.filter(({ cell, kind }) => ENGINE_CELLS.includes(cell) && kind !== 'engine').sort((a, b) => costToBuild(state, a.kind) - costToBuild(state, b.kind));
+  if (engines < ENGINES && state.credits > costToBuild(state, 'engine') && !EVERY.some((cell) => fits(state, anvil, 'engine', cell))) {
+    const [old] = anvil.buildings.filter(({ cell, kind }) => ENGINE_CELLS.includes(cell) && kind !== 'engine').sort((a, b) => SPARES.indexOf(a.kind) - SPARES.indexOf(b.kind));
     if (old !== undefined) apply(state, { type: 'scrap', rock: 0, cell: old.cell });
   }
-  if (engines > 0 && anvil.stores.ember < engines * 8 && canBuy(state, anvil, 'ember', 5)) apply(state, { type: 'buy', rock: 0, ore: 'ember', crates: 5 });
-  const hard = isFalling(state) && (crisis.slip > 0.45 || (isHigh(state) && crisis.slip > 0.15));
+  if (engines > 0 && anvil.stores.ember < engines * 8 * FALL.ember && canBuy(state, anvil, 'ember', 5)) apply(state, { type: 'buy', rock: 0, ore: 'ember', crates: 5 });
+  const hard = isFalling(state) && forecast(state, enginesHere(state).length, false) >= 1;
   if (crisis.hard !== hard) apply(state, { type: 'burnHard' });
 }
 const EVERY = Array.from({ length: CELLS }, (_, cell) => cell);
@@ -97,7 +99,7 @@ function next(state: GameState, habit: Habit): Kind | null {
     return room(kind) ? kind : null;
   };
   if (habit.careful && Math.min(plan.air, plan.water) < anvil.people + habit.spare) { const kind: Kind = plan.air <= plan.water ? 'life' : 'water'; if (room(kind)) return powered(kind); }
-  if (readies && isTide(state) && enginesOf(state.rocks) < ENGINES && room('engine') && lacking(state, anvil, 'engine')?.includes('worker') !== true) return powered('engine');
+  if (readies && isTide(state) && enginesOf(state.rocks) < ENGINES && lacking(state, anvil, 'engine')?.includes('worker') !== true) return powered('engine');
   for (const wish of readies && state.crisis.now === 'recall' ? ['turret', 'shield', 'mine', 'refinery', 'vault', 'habitat'] as const : ['mine', 'turret', 'refinery', 'vault', 'shield', 'habitat'] as const) {
     const kind = wish === 'turret' && !hasPlans(state, wish) ? 'popgun' : wish, enough = wish !== 'turret' ? wants[wish] ?? 0 : kind === 'turret' ? (wants.turret ?? 0) - Math.floor(have('popgun') / 2) : 2 * ((wants.turret ?? 0) - have('turret'));
     if (have(kind) >= Math.max(enough + (kind === 'mine' && habit.careful ? Math.floor(state.credits / 800) : 0), state.quick.free.includes(kind) ? have(kind) + 1 : 0) || !room(kind)) continue;
@@ -177,11 +179,15 @@ export function playBelt(seed: number, habit: Habit, change: Partial<Setup> = {}
     for (const b of anvil.buildings) if (b.hurt) apply(state, { type: 'repair', rock: 0, cell: b.cell });
     if (habit.careful && underAttack(anvil) !== anvil.alert && anvil.buildings.some((b) => isTurret(b) && finished(b))) apply(state, { type: 'alert', rock: 0 });
     for (const b of anvil.buildings) if (b.kind === 'mine' && finished(b) && anvil.site.seams[b.cell] === null) apply(state, { type: 'scrap', rock: 0, cell: b.cell });
+    // Whoever still wants an engine spends on nothing else.
+    const saves = readying(state, habit) && isTide(state) && enginesOf(state.rocks) < ENGINES;
+    // They are of no more use, and the square is.
+    if (state.crisis.over !== null) for (const b of anvil.buildings) if (b.kind === 'engine') apply(state, { type: 'scrap', rock: 0, cell: b.cell });
     const cost = drillCost(state), shallow = anvil.buildings.find((b) => canDeepen(state, anvil, b) && b.on);
-    if (shallow !== undefined && cost <= Math.max(habit.drills, state.credits / 2) && state.credits >= cost + (cost > 0 ? 150 : 0) && (cost === 0 || state.quick.hauler > 3) && apply(state, { type: 'drill', rock: 0, cell: shallow.cell }).length > 0) { decided.push(state.quick.hauler); continue; }
+    if (shallow !== undefined && !(cost > 0 && saves) && cost <= Math.max(habit.drills, state.credits / 2) && state.credits >= cost + (cost > 0 ? 150 : 0) && (cost === 0 || state.quick.hauler > 3) && apply(state, { type: 'drill', rock: 0, cell: shallow.cell }).length > 0) { decided.push(state.quick.hauler); continue; }
     if (state.quick.hauler >= habit.plans || (readying(state, habit) && state.crisis.now === 'recall')) twins(state);
     const kind = next(state, habit);
-    if (kind === null || lacking(state, anvil, kind) !== null || (costToBuild(state, kind) > 0 && state.credits - costToBuild(state, kind) < 60)) continue;
+    if (kind === null || lacking(state, anvil, kind) !== null || (costToBuild(state, kind) > 0 && state.credits - costToBuild(state, kind) < (saves ? 0 : 60))) continue;
     const cell = EVERY.filter((c) => canBuild(state, anvil, kind, c)).sort((a, b) => worth(anvil, kind, b) - worth(anvil, kind, a))[0];
     if (cell !== undefined && apply(state, { type: 'build', rock: 0, kind, cell }).length > 0) built.push(state.quick.hauler);
   }

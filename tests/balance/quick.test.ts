@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DAY, TICKS_PER_SECOND } from '@game/content';
+import { crisisOf } from '@game/crisis';
 import { setupOf } from '@game/quick';
 import { SHAPES } from '@game/shapes';
 import { HABITS, playBelt, type Round } from './quick';
@@ -42,15 +43,21 @@ describe('the open belt', () => {
     expect(Math.max(...here.map(minutes))).toBeLessThan(15);
     expect(here.every(({ over }) => over !== 'endless')).toBe(true);
   });
-  /** How many in a hundred of those who met the closing ship to its end shot it down. */
+  /** How many in a hundred of those who saw the crisis to its end held it. */
   const held = (list: readonly Round[]): number => { const met = list.filter(({ state }) => state.crisis.over !== null); return (100 * met.filter(({ state }) => state.crisis.over === 'held').length) / met.length; };
-  it('has a recall that whoever gets ready for it mostly holds, and whoever has little and adds nothing mostly does not', () => {
-    expect(held(all())).toBeGreaterThan(65);
-    expect(held(all())).toBeLessThan(95);
-    const idle = HABITS.filter(({ name }) => name === 'digger' || name === 'landlord').flatMap((habit) => SEEDS.map((seed) => playBelt(seed, { ...habit, heeds: false })));
-    expect(held(idle)).toBeLessThan(25);
-    // Losing it is not the end: the round goes on to its three misses.
-    expect(idle.every(({ over }) => over === 'short')).toBe(true);
+  const meeting = (id: 'recall' | 'tide', list: readonly Round[]): readonly Round[] => list.filter(({ state }) => crisisOf(state.seed) === id);
+  it('has a crisis that whoever gets ready for it mostly holds, and whoever changes nothing mostly does not', () => {
+    const idle = HABITS.filter(({ name }) => careful.includes(name)).map((habit) => ({ name: habit.name, played: SEEDS.map((seed) => playBelt(seed, { ...habit, heeds: false })) }));
+    for (const id of ['recall', 'tide'] as const) {
+      expect(held(meeting(id, all())), id).toBeGreaterThan(60);
+      expect(held(meeting(id, all())), id).toBeLessThan(95);
+      // Those with many turrets hold the recall as they are.
+      expect(held(meeting(id, idle.filter(({ name }) => name === 'digger' || name === 'landlord').flatMap(({ played }) => played))), id).toBeLessThan(25);
+    }
+    // Losing it is not the end: the round goes on to its three misses. Nor is getting ready a way to a much better score, or a worse one.
+    expect(idle.every(({ played }) => played.every(({ over }) => over === 'short'))).toBe(true);
+    const filled = (list: readonly Round[]): number => mean(meeting('tide', list).map((round) => round.filled));
+    expect(Math.abs(filled(all()) - filled(idle.flatMap(({ played }) => played)))).toBeLessThan(0.75);
   }, PATIENCE);
   it('has something to decide for every hauler, to the end', () => {
     for (let n = 2; n <= 12; n += 1) {

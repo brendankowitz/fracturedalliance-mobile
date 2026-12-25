@@ -34,7 +34,7 @@ export const BUILDINGS: Readonly<Record<Kind, BuildingDef>> = {
 };
 
 /** What an engine costs in the open belt, where it only has to hold us for as long as the great tide lasts. */
-export const SMALL_ENGINE = 250;
+export const SMALL_ENGINE = 150;
 
 export const TICKS_PER_SECOND = 30;
 export const SECONDS_PER_DAY = 6;
