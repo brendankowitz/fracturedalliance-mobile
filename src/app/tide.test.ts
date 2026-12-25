@@ -4,11 +4,11 @@ import { readRun } from '@progress/check';
 import { nextCall, NO_CHARTER } from './story';
 import { crisisTells, crisisWatch } from './tells/crisis';
 import { ENGINE_CELLS } from '@game/board';
-import { fits } from '@game/colony';
+import { fits, ruleOf } from '@game/colony';
 import { BUILD_TICKS, DAY } from '@game/content';
 import { crisisOf, isTruce } from '@game/crisis';
 import { newGame } from '@game/newGame';
-import { MISSES, rest, setupOf } from '@game/quick';
+import { askOf, MISSES, rest, setupOf } from '@game/quick';
 import { contractOf, newBuilding, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { forecast } from '@game/tide';
@@ -46,10 +46,23 @@ function burn(state: GameState, engines: number, ember: number): void {
 const through = (state: GameState): GameState => during(state, (s) => { for (const b of s.rocks[0].buildings) { b.on = true; b.hurt = false; } s.rocks[0].people = 40; return s.crisis.over === null; });
 
 describe('the great tide', () => {
-  it('comes to about half of the belts, and the recall to the others', () => {
-    const tides = Array.from({ length: 400 }, (_, seed) => crisisOf(seed)).filter((id) => id === 'tide').length;
-    expect(tides).toBeGreaterThan(160);
-    expect(tides).toBeLessThan(240);
+  it.each([[2, 1], [2, 2], [3, 1], [3, 2], [3, 3]])('is one of %i, each as likely, whether we look at every code or at every %ith', (among, apart) => {
+    const ids = Array.from({ length: 600 }, (_, n) => crisisOf(n * apart, among));
+    for (const id of (['recall', 'tide', 'caretakers'] as const).slice(0, among)) {
+      expect(ids.filter((one) => one === id).length / 600).toBeGreaterThan(0.8 / among);
+      expect(ids.filter((one) => one === id).length / 600).toBeLessThan(1.2 / among);
+    }
+    // Codes next to each other tell nothing about each other.
+    expect(ids.filter((id, n) => id === ids[n + 1]).length / 600).toBeGreaterThan(0.8 / among);
+    expect(ids.filter((id, n) => id === ids[n + 1]).length / 600).toBeLessThan(1.2 / among);
+  });
+  it('tells what an engine burns, and keeps Burn on once it is', () => {
+    const state = falling();
+    expect(ruleOf(state, 'engine')).toBe('Holds us in the great tide. Burns 0.5 ember a day while it lasts, and 1 with Burn on.');
+    state.crisis.news = ['middle'];
+    expect(nextCall(state, [], NO_CHARTER)?.plain).toContain('Tap Burn, and');
+    apply(state, { type: 'burnHard' });
+    expect(nextCall(state, [], NO_CHARTER)?.plain).toContain('Keep Burn on');
   });
   it('ends a red alert, lets engines be built on the three squares only, and has Odo sell ember at cost', () => {
     const state = belt(), before = askedFor(state, 'ember', 5), other = askedFor(state, 'greyline', 5);
@@ -67,7 +80,9 @@ describe('the great tide', () => {
   it('fills a hauler with everything else before the ember', () => {
     const state = warned(), [anvil] = state.rocks;
     Object.assign(anvil.stores, { greyline: 200, ember: 200, verdite: 200, nightglass: 200 });
-    expect(rest(state, anvil)?.every(({ ore }) => ore !== 'ember')).toBe(true);
+    // Only what it has named itself.
+    const { some } = askOf(state, state.quick.hauler);
+    expect(rest(state, anvil)?.filter(({ ore }) => ore === 'ember').reduce((sum, { crates }) => sum + crates, 0)).toBe(some?.ore === 'ember' ? some.crates : 0);
   });
   // The table that the calls and the advice rest on.
   it.each([
@@ -100,13 +115,21 @@ describe('the great tide', () => {
     expect(urgent()).toContain('Build an engine');
     burn(state, 1, 0);
     state.crisis.fuel = 0;
-    expect(urgent()).toContain('no ember');
+    expect(urgent()).toBe('The engines have no ember. Odo sells it at cost.');
+    state.quick.stock = 0;
+    expect(urgent()).toBe('The engines have no ember. Odo has more after the next hauler.');
+    for (const b of anvil.buildings) if (b.kind === 'engine') Object.assign(b, { built: 1, on: false });
+    expect(urgent()).toBe('The engine is still being built.');
+    for (const b of anvil.buildings) if (b.kind === 'engine') b.built = BUILD_TICKS;
+    expect(urgent()).toContain('No engine runs');
     burn(state, 1, 99);
     expect(urgent()).toContain('Tap Burn');
     apply(state, { type: 'burnHard' });
     expect(urgent()).toBeNull();
     anvil.stores.ember = 3;
-    expect(urgent()).toContain('The ember lasts');
+    expect(urgent()).toMatch(/^The ember lasts .* Odo has more after/);
+    state.quick.stock = 5;
+    expect(urgent()).toMatch(/^The ember lasts .* Odo sells it at cost/);
     anvil.stores.ember = 99;
     state.crisis.slip = 0.6;
     expect(urgent()).toContain('one more engine');

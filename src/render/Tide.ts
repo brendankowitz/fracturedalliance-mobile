@@ -24,6 +24,7 @@ export class Tide {
   /** How fast it streams, and how far it has come. */
   #flow = 0;
   #way = 0;
+  #clock = 0;
 
   constructor(art: Art) {
     this.#stones = Array.from({ length: STONES }, () => { const stone = new Sprite(art.still('pebble-wild')); stone.anchor.set(0.5); return stone; });
@@ -34,12 +35,13 @@ export class Tide {
   /** How far the ground leans. With less movement it does not. */
   get lean(): number { return motion.calm ? 0 : this.#slip * LEANS; }
 
-  /** `top` and `free` are what the panels leave of the screen. `now` is for a rock that has only just come into view. */
-  update(state: GameState | null, sky: Sprite, { screen }: Application, room: { readonly top: number; readonly free: number }, dt: number, now: boolean): void {
+  /** `top` and `free` are what the panels leave of the screen. `now` is for a rock that has only just come into view, and `clock` are the seconds of the game: what streams stands still while it is paused. */
+  update(state: GameState | null, sky: Sprite, { screen }: Application, room: { readonly top: number; readonly free: number }, dt: number, now: boolean, clock: number): void {
     const tide = state !== null && isTide(state), goal = tide ? state.crisis.slip : 0, wind = !tide || motion.calm || !isFalling(state) ? 0 : isHigh(state) ? HIGH : 1, step = now ? 1 : dt * PACE;
     this.#slip += Math.max(-step, Math.min(step, goal - this.#slip));
     this.#flow = now ? wind : this.#flow + Math.max(-dt, Math.min(dt, wind - this.#flow));
-    this.#way += dt * FLOW * this.#flow;
+    this.#way += Math.max(0, clock - this.#clock) * FLOW * this.#flow;
+    this.#clock = clock;
     const [x, y] = HANGS[skyOf(state?.condition ?? null)] ?? [0.5, 0.2], cover = Math.max(screen.width / 390, screen.height / 844), wide = 390 * cover, high = 844 * cover, size = 1 + (GROWS - 1) * this.#slip;
     // It also comes down from behind the header, as far as the picture still reaches the top of the screen.
     const left = (screen.width - wide) / 2, down = Math.max(0, Math.min((size - 1) * y * high, (room.top + room.free * 0.25 - y * high) * Math.min(1, this.#slip * 1.5)));

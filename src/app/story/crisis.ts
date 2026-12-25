@@ -32,7 +32,7 @@ function tidings(state: GameState, news: News): string {
     case 'warning': return `The tide comes in ${days(due - state.tick)}, and pulls for ${days(FALL.days * DAY)}. Only engines hold us. They go on the three lit squares${free.length < bells.length ? `, and ${free.length === 0 ? 'you can clear what stands there' : 'you can clear what stands on one'}` : ''}. Each burns up to ${FALL.days * FALL.ember * 2} ember.`;
     case 'truce': return 'Nobody raids us until it is over, and Odo sells ember at cost.';
     case 'arrival': return 'The bar shows how far we have slipped. Engines burn ember to push us back.';
-    case 'middle': return `High tide: for ${days(FALL.high.days * DAY)} it pulls twice as hard. Tap Burn, and the engines push twice as hard too, for twice the ember.`;
+    case 'middle': return `High tide: for ${days(FALL.high.days * DAY)} it pulls twice as hard. ${state.crisis.hard ? 'Keep Burn on: the engines push' : 'Tap Burn, and the engines push'} twice as hard too, for twice the ember.`;
     case 'held': return won(lamp);
     case 'lost': return `${lamp ? 'It counts as one missed hauler' : 'You have one miss left, so this one does not count'}, and some buildings need repair. The raids begin again.`;
   }

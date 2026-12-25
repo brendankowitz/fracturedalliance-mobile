@@ -7,7 +7,7 @@ import { HABITS, playBelt, type Round } from './quick';
 
 const PATIENCE = 300_000;
 /** The same number of belts of every shape. */
-const SEEDS = SHAPES.flatMap((shape) => Array.from({ length: 200 }, (_, n) => 1000 + n * 7919).filter((seed) => setupOf(seed).shape === shape).slice(0, 4));
+const SEEDS = SHAPES.flatMap((shape) => Array.from({ length: 200 }, (_, n) => 1000 + n * 7919).filter((seed) => setupOf(seed).shape === shape).slice(0, 6));
 const mean = (list: readonly number[]): number => list.reduce((sum, n) => sum + n, 0) / list.length;
 const minutes = ({ day }: Round): number => (day * DAY) / TICKS_PER_SECOND / 60;
 

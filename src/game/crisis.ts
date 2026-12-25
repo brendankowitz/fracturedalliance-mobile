@@ -6,13 +6,15 @@ import { DAY } from './content';
 import { newShip } from './hulls';
 import { MISSES } from './quick';
 import { launch } from './raid';
-import { mixSeed } from './rng';
+import { createRng, mixSeed } from './rng';
 import { finished, type GameState, type Rival } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { isFalling, isTide, stepTide } from './tide';
 import { hauler } from './trade';
 
-const CRISIS_IDS: readonly CrisisId[] = ['caretakers', 'tide', 'recall'];
+const CRISIS_IDS: readonly CrisisId[] = ['recall', 'tide', 'caretakers'];
+/** How many of them, from the first, a belt can have. */
+const AMONG = 2;
 /** What somebody rings about, in the order that it happens. */
 export const NEWS = ['warning', 'truce', 'arrival', 'middle', 'held', 'lost'] as const;
 export type News = (typeof NEWS)[number];
@@ -57,7 +59,7 @@ const TRUCE_AFTER = 2;
 /** Buildings that break when we slip all the way. */
 const BREAKS = 3;
 /** The one that threatens this belt. It comes from the seed, so everyone with the same code meets the same one. */
-export const crisisOf = (seed: number): 'recall' | 'tide' => (mixSeed(seed, 78) % 2 === 0 ? 'recall' : 'tide');
+export const crisisOf = (seed: number, among = AMONG): CrisisId => CRISIS_IDS[Math.floor(createRng(mixSeed(seed, 78)).next() * among)] ?? 'recall';
 
 /** The rivals keep the peace from the warning on, and for the rest of the round if it was held. */
 export const isTruce = ({ crisis: { now, over } }: GameState): boolean => now !== null && over !== 'lost';
