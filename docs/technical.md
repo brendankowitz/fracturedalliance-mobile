@@ -143,7 +143,7 @@ The open belt is played by people with different habits, on 36 belts each. Round
 | Buys all that Odo has | 7.7 | 10.8 |
 | Never repairs or looks after anyone | 5.3 | 8.0 |
 
-After hauler 7 (5 on the long drift) the recall is announced, and it arrives before hauler 9 (7) leaves. Of those who add turrets and a shield once they are warned and go for the closing ship, about 8 in 10 shoot it down. Of those with few turrets who change nothing, about 1 in 10 do. Whoever has six pop guns or three twin turrets anyway often holds it without a thought. Losing costs one miss, and never the last one.
+After hauler 7 (5 on the long drift) the recall is announced, and it arrives before hauler 9 (7) leaves. Of those who add turrets and a shield once they are warned and go for the closing ship, about 8 in 10 shoot it down. Of those with few turrets who change nothing, about 1 in 10 do. The red alert decides it: with three twin turrets nobody held it without one on 25 belts, and 16 did with one. With six pop guns it was none and 12. Marking the closing ship makes no difference that can be measured. Losing costs one miss, and never the last one.
 
 "Flattens up to" on the barrage card is counted with nothing shot down, so a barrage nearly always does that or less. In 2,500 test barrages one did one building more: a scatter hits whatever still stands beside it, and a missile lost before it had left more standing.
 

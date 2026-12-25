@@ -1,6 +1,6 @@
 import { RECALL } from '@game/crisis';
 import { BUILDINGS } from '@game/content';
-import { at, finished, type Building, type Colony, type GameState } from '@game/state';
+import { at, finished, isEnemy, type Building, type Colony, type GameState } from '@game/state';
 import { emberADay, enginesHere, FALL, isFalling, isHigh, openBells } from '@game/tide';
 import { shootsShips } from '@game/turrets';
 import type { Tells } from './tells';
@@ -47,8 +47,10 @@ export const crisisTells: Tells = {
   },
   cues: { crisisWarned: { name: 'call' }, tideCame: { name: 'roar', strength: 1.3 }, highTide: { name: 'roar', pitch: -4, strength: 1.5 }, enginesOut: { name: 'cough' }, crisisHeld: { name: 'won' }, crisisLost: { name: 'powerCut' } },
   urgent(state, colony) {
-    const { closer } = state.crisis;
-    return colony.focus !== closer && colony.ships.some(({ id, y }) => id === closer && y > IN_SIGHT) ? 'That big one is the closing ship. Tap it!' : pressing(state, colony);
+    const { now, over } = state.crisis;
+    if (now === 'tide') return pressing(state, colony);
+    if (now === null || over !== null || colony.alert || !colony.buildings.some((b) => b.on && shootsShips(b)) || !colony.ships.some((ship) => isEnemy(colony, ship) && ship.y > IN_SIGHT)) return null;
+    return 'Tap Alert! Every turret fires twice as fast.';
   },
   calm(state, colony) {
     const { now, over, waves, due } = state.crisis, standing = (what: (b: Building) => boolean): number => colony.buildings.filter((b) => what(b) && finished(b)).length;

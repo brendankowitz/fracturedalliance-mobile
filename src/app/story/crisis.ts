@@ -24,7 +24,7 @@ function told(state: GameState, crisis: CrisisId, news: News): readonly Talk[] {
   }
 }
 /** The great tide, in the words of whoever has to live through it. */
-function tidings(state: GameState, news: News): string | null {
+function tidings(state: GameState, news: News): string {
   const { due, lamp } = state.crisis, bells = openBells(state), free = bells.filter((cell) => at(state.rocks[0], cell) === undefined);
   switch (news) {
     case 'warning': return `The tide comes in ${days(due - state.tick)}, and pulls for ${days(FALL.days * DAY)}. Only engines hold us. They go on the three lit squares${free.length < bells.length ? `, and ${free.length === 0 ? 'you can clear what stands there' : 'you can clear what stands on one'}` : ''}. Save ember for them.`;
@@ -35,16 +35,16 @@ function tidings(state: GameState, news: News): string | null {
     case 'lost': return `${lamp ? 'It counts as one missed hauler' : 'You have one miss left, so this one does not count'}, and some buildings need repair. The raids begin again.`;
   }
 }
-function plainly(state: GameState, news: News): string | null {
+function plainly(state: GameState, news: News): string {
   const { due, lamp, now } = state.crisis;
   if (now === 'tide') return tidings(state, news);
   switch (news) {
     case 'warning': return `A closing fleet comes in ${days(due - state.tick)}, in three waves. The last one brings the closing ship. Shoot that down, and the belt stays open.`;
     case 'truce': return 'Nobody raids us until it is over. They send a ship to help.';
-    case 'middle': return 'The closing ship is here. Tap it, and every turret goes for it.';
+    case 'middle': return 'The closing ship is here. Keep the red alert on: it takes all that the turrets have.';
     case 'held': return `${lamp ? 'One missed hauler is forgiven' : 'It counts as one more full hauler'}, and nobody raids us for the rest of this belt.`;
     case 'lost': return lamp ? 'It counts as one missed hauler. The raids begin again.' : 'You have one miss left, so this one does not count. The raids begin again.';
-    case 'arrival': return null;
+    case 'arrival': return 'Tap Alert while they are over us. The mines stop, and every turret fires twice as fast.';
   }
 }
 
@@ -54,7 +54,7 @@ export function crisisCall(state: GameState): Call | null {
   const plain = plainly(state, news);
   // The last of them says what it means, and closes the matter.
   return told(state, now, news).reduceRight<Call | null>((after, { who, lines }) => ({
-    id: `${now}-${news}`, who, lines, ...(after === null && plain !== null ? { plain } : {}),
+    id: `${now}-${news}`, who, lines, ...(after === null && { plain }),
     replies: [after === null ? { text: REPLY[news], then: [{ type: 'newsHeard' }] } : { text: 'Go on', then: [], after }],
   }), null);
 }
