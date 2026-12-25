@@ -7,15 +7,14 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import bpy, forge
 from forge import _hex, _mix, _ramp, _noise, _new, _mats
 SIZE = 1.0      # How big the set is against the thumb that made it. A face is 1, and a colony is less, because its thumb is as big as a house.
-_boil = []      # What is touched between poses. Its thumbprints move.
 
 def clay(color, second=None, shine=.0, glow=None, wax=.12):
     key = ('clay', color, second, shine, glow, wax, SIZE)
     if key in _mats: return _mats[key]
     m, t, b = _new('clay'); L = t.links.new; N = t.nodes.new; c = _hex(color); dark = _hex(second) if second else tuple(v * .62 for v in c[:3]) + (1,)
-    co = N('ShaderNodeTexCoord'); at = N('ShaderNodeVectorMath'); L(co.outputs['Object'], at.inputs[0]); _boil.append(at)
+    at = N('ShaderNodeTexCoord').outputs['Object']
     def tex(kind, scale, **k):
-        n = N(kind); n.inputs['Scale'].default_value = scale / SIZE; L(at.outputs[0], n.inputs['Vector'])
+        n = N(kind); n.inputs['Scale'].default_value = scale / SIZE; L(at, n.inputs['Vector'])
         for a, v in k.items(): n.inputs[a].default_value = v
         return n
     def math_(op, a, v): n = N('ShaderNodeMath'); n.operation = op; L(a, n.inputs[0]); L(v, n.inputs[1]) if isinstance(v, bpy.types.NodeSocket) else setattr(n.inputs[1], 'default_value', v); return n.outputs[0]
@@ -27,10 +26,6 @@ def clay(color, second=None, shine=.0, glow=None, wax=.12):
     dents = tex('ShaderNodeTexNoise', 3.1, Detail=1); print_ = tex('ShaderNodeTexWave', 13, Distortion=7, Detail=0); print_.wave_type = 'RINGS'; where = tex('ShaderNodeTexNoise', 2.3, Detail=0)
     ridges = math_('MULTIPLY', print_.outputs[1], _ramp(t, where.outputs[0], .54, .66)); height = math_('ADD', math_('MULTIPLY', dents.outputs[0], 2.2), math_('MULTIPLY', ridges, .05)); fine = tex('ShaderNodeTexNoise', 26, Detail=1); height = math_('ADD', height, math_('MULTIPLY', fine.outputs[0], .09))
     p = N('ShaderNodeBump'); p.inputs['Distance'].default_value = .055 * SIZE; p.inputs['Strength'].default_value = .85; L(height, p.inputs['Height']); L(p.outputs[0], b.inputs['Normal']); _mats[key] = m; return m
-def boil(k):
-    """Another pose, and another pair of thumbs."""
-    for n in _boil: n.inputs[1].default_value = (.37 * k % 5, .61 * k % 5, .23 * k % 5)
-
 def _emits(k): c = k.get('Emission_Color'); return (('#%02x%02x%02x' % tuple(int(255 * (12.92 * v if v < .0031308 else 1.055 * min(1, v) ** (1 / 2.4) - .055)) for v in c[:3])), min(.5, k.get('Emission_Strength', 0))) if c else None
 def tin(color, rough=.34):
     """Sheet metal and wire, handled, so that it is a little dull in places."""
@@ -49,12 +44,9 @@ def _clear():
 _finish = forge.finish
 def _soft(o, mat, bevel=.012, sharp=32): return _finish(o, mat, bevel * 2.4 if bevel else 0, sharp)   # Nothing made by hand has a sharp edge.
 forge.finish = _soft
-_reset = forge.reset
-def reset(): _reset(); _boil.clear()
-forge.reset = reset
-
 import rock
 rock.stone = lambda tint='#94887c', dark='#4c433f', lit='', cracks=1.6: clay(tint, dark)
 import lands, faces
 lands.stoneware = lambda: clay('#cfc4ac', '#8f8472')
-faces.hide = lambda color, dark, *a: clay(color, dark, wax=.2)
+def _between(a, b): return '#' + ''.join('%02x' % ((int(a[i:i + 2], 16) * 3 + int(b[i:i + 2], 16) * 2) // 5) for i in (1, 3, 5))
+faces.hide = lambda color, dark, *a: clay(color, _between(color, dark), wax=.2)      # A face is to be read, so its streaks are faint.
