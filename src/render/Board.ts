@@ -63,6 +63,8 @@ const DUSK = { ground: [0x74, 0x72, 0xa8], sky: [0x8a, 0x6c, 0x9c] } as const;
 const WINDOWS: Partial<Readonly<Record<Kind, number>>> = { command: 22, habitat: 26, life: 16, refinery: 18, vault: 12, water: 16 };
 const dim = (by: readonly [number, number, number], dusk: number): number => by.reduce((tint, full) => tint * 256 + Math.round(255 + (full - 255) * dusk), 0);
 interface Ash { readonly x: number; readonly y: number; readonly size: number; readonly mark: Sprite; age: number; smoke: number; burst: number }
+/** Where the cloth of the caretakers' flag hangs, from the middle of its building's square, with a little to spare for a finger. */
+const CLOTH = { x: -8, y: -30, half: { x: 23, y: 15 } } as const;
 interface Stood { readonly view: Container; readonly body: Sprite; readonly gun: Gun | undefined; readonly head: Sprite | null; readonly scaffold: Sprite; readonly mask: Graphics; readonly mark: Graphics; readonly deep: Sprite; readonly kitchen: Kitchen | null; recoil: number; smoke: number; readonly search: Search; tag: { readonly is: 'flag' | 'glue'; readonly sprite: Sprite } | null }
 
 /** One rock from above, and the sky over it. */
@@ -191,10 +193,23 @@ export class Board implements Scene<Look> {
     const ship = targetsOver(colony, 'us').map((s) => ({ s, at: inPicture(s, s.high) }))
       .find(({ s, at }) => (at.x - p.x) ** 2 + (at.y - p.y) ** 2 < (s.id === closer ? 32 * CLOSER : 32) ** 2);
     if (ship !== undefined) return { type: 'ship', ship: ship.s.id };
+    const flagged = this.#flagAt(p, colony);
+    if (flagged !== null) return { type: 'cell', cell: flagged };
     // A little below the finger's point, because buildings stand up from their cell.
     const low = { x: p.x, y: p.y + 5 }, off = (n: number): number => { const at = this.#spot(n); return Math.max(Math.abs(at.x - low.x), Math.abs(at.y - low.y) / FLAT); };
     const cell = this.#shards === null ? cellAt(low.x, low.y) : Array.from({ length: CELLS }, (_, n) => n).filter((n) => off(n) < 30).sort((a, b) => off(a) - off(b))[0] ?? null;
     return cell === null ? { type: 'away' } : { type: 'cell', cell };
+  }
+
+  /** The building whose flag was touched. The cloth hangs in front of the square behind it, which would answer otherwise. Of two, the one in front. */
+  #flagAt({ x, y }: Point, { buildings }: Colony): number | null {
+    const hit = buildings.filter(({ id }) => {
+      const stood = this.#stood.get(id);
+      if (stood?.tag?.is !== 'flag') return false;
+      const { x: fx, y: fy } = stood.view.position;
+      return Math.abs(x - fx - CLOTH.x) <= CLOTH.half.x && Math.abs(y - fy - CLOTH.y) <= CLOTH.half.y;
+    });
+    return hit.sort((a, b) => this.#spot(b.cell).y - this.#spot(a.cell).y)[0]?.cell ?? null;
   }
 
   events(state: GameState, rock: number, events: readonly GameEvent[]): void {
