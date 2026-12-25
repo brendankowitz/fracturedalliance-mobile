@@ -19,9 +19,6 @@ export function crisisWatch(state: GameState): { readonly text: string; readonly
 
 const several = (n: number, one: string): string => (n === 0 ? `no ${one}` : `${n} ${one}${n === 1 ? '' : 's'}`);
 
-/** A ship that comes in from above is on the screen of the smallest phone once it is this near. */
-const IN_SIGHT = -300;
-
 /** What the tide asks for most just now, or null. */
 function pressing(state: GameState, colony: Colony): string | null {
   if (!isFalling(state)) return null;
@@ -49,8 +46,11 @@ export const crisisTells: Tells = {
   urgent(state, colony) {
     const { now, over } = state.crisis;
     if (now === 'tide') return pressing(state, colony);
-    if (now === null || over !== null || colony.alert || !colony.buildings.some((b) => b.on && shootsShips(b)) || !colony.ships.some((ship) => isEnemy(colony, ship) && ship.y > IN_SIGHT)) return null;
-    return 'Tap Alert! Every turret fires twice as fast.';
+    if (now === null || over !== null || !colony.ships.some((ship) => isEnemy(colony, ship))) return null;
+    const turrets = colony.buildings.filter(shootsShips);
+    if (turrets.length === 0) return 'We have no turret. Build one!';
+    if (!turrets.some(({ on }) => on)) return 'No turret runs. Give one power, a worker or a repair.';
+    return colony.alert ? null : 'Tap Alert! Every turret fires twice as fast.';
   },
   calm(state, colony) {
     const { now, over, waves, due } = state.crisis, standing = (what: (b: Building) => boolean): number => colony.buildings.filter((b) => what(b) && finished(b)).length;

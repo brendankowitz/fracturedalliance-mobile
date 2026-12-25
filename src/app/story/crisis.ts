@@ -36,15 +36,15 @@ function tidings(state: GameState, news: News): string {
   }
 }
 function plainly(state: GameState, news: News): string {
-  const { due, lamp, now } = state.crisis;
+  const { due, lamp, now } = state.crisis, { alert } = state.rocks[0];
   if (now === 'tide') return tidings(state, news);
   switch (news) {
     case 'warning': return `A closing fleet comes in ${days(due - state.tick)}, in three waves. The last one brings the closing ship. Shoot that down, and the belt stays open.`;
     case 'truce': return 'Nobody raids us until it is over. They send a ship to help.';
-    case 'middle': return 'The closing ship is here. Keep the red alert on: it takes all that the turrets have.';
+    case 'middle': return `The closing ship is here. ${alert ? 'Keep the red alert on' : 'Tap Alert'}: it takes all that the turrets have.`;
     case 'held': return `${lamp ? 'One missed hauler is forgiven' : 'It counts as one more full hauler'}, and nobody raids us for the rest of this belt.`;
     case 'lost': return lamp ? 'It counts as one missed hauler. The raids begin again.' : 'You have one miss left, so this one does not count. The raids begin again.';
-    case 'arrival': return 'Tap Alert while they are over us. The mines stop, and every turret fires twice as fast.';
+    case 'arrival': return `${alert ? 'Keep the red alert on' : 'Tap Alert'} while they are over us. The mines stop, and every turret fires twice as fast.`;
   }
 }
 

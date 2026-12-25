@@ -5,16 +5,19 @@ import { nextCall, NO_CHARTER } from './story';
 import { crisisTells } from './tells/crisis';
 import { touches } from '@game/board';
 import { BUILD_TICKS, DAY, type Kind } from '@game/content';
-import { isTruce, RECALL } from '@game/crisis';
+import { crisisOf, isTruce, RECALL } from '@game/crisis';
 import { newGame } from '@game/newGame';
 import { MISSES, setupOf } from '@game/quick';
 import type { ShapeId } from '@game/shapes';
 import { newBuilding, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import type { GameEvent } from '@game/systems';
+import { shootsShips } from '@game/turrets';
 
+/** The first belt that has the recall. */
+const SEED = Array.from({ length: 20 }, (_, n) => n).find((seed) => crisisOf(seed) === 'recall') ?? 0;
 /** A belt in which hauler `n` is about to leave. */
-function belt(n = 7, shape: ShapeId = 'ring', seed = 5): GameState {
+function belt(n = 7, shape: ShapeId = 'ring', seed = SEED): GameState {
   const state = newGame('2', seed, { ...setupOf(seed), shape, condition: null }, 'quick');
   state.quick.hauler = n;
   return state;
@@ -133,16 +136,20 @@ describe('the recall', () => {
     expect(rang.slice(0, 4)).toEqual(['recall-warning', 'recall-truce', 'recall-arrival', 'recall-middle']);
     expect(rang).toHaveLength(5);
   });
-  it('asks for a red alert while they are in sight and there is a turret, and for nothing once it is on', () => {
-    const state = closing(), ship = closer(state), [anvil] = state.rocks;
-    if (ship === undefined) throw new Error('No closing ship');
-    expect(crisisTells.urgent?.(state, anvil)).toBeNull();
-    ship.y = -200;
-    expect(crisisTells.urgent?.(state, anvil)).toBeNull();
+  it('asks for a turret when there is none that runs, then for a red alert for as long as they are here', () => {
+    const state = closing(), [anvil] = state.rocks, urgent = (): string | null | undefined => crisisTells.urgent?.(state, anvil), plain = (): string | undefined => { state.crisis.news = ['middle']; return nextCall(state, [], NO_CHARTER)?.plain; };
+    state.finds.open = null;
+    anvil.buildings = anvil.buildings.filter((b) => !shootsShips(b));
+    expect(urgent()).toContain('no turret');
     stand(state, 'turret', RING.slice(0, 1));
-    expect(crisisTells.urgent?.(state, anvil)).toContain('Tap Alert!');
+    for (const b of anvil.buildings.filter(shootsShips)) b.on = false;
+    expect(urgent()).toContain('No turret runs');
+    stand(state, 'turret', RING.slice(0, 1));
+    expect(urgent()).toContain('Tap Alert!');
+    expect(plain()).toContain('Tap Alert');
     apply(state, { type: 'alert', rock: 0 });
-    expect(crisisTells.urgent?.(state, anvil)).toBeNull();
+    expect(urgent()).toBeNull();
+    expect(plain()).toContain('Keep the red alert on');
   });
   it('is not in a save from before it, and that save loads', () => {
     const saved = JSON.parse(JSON.stringify(belt())) as Record<string, unknown>;
