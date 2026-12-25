@@ -35,18 +35,31 @@ def anvil(burn=False):
     top, *_ = rock.land(*rock.ROCKS['home']); mouths = rock.thrusters(); colony(top)
     if burn: [plume(p, (0, 0, -1), 3.4, r * .85) for p, r in mouths]
 
+def lid(): lathe([(.25, .67), (.22, .73), (.1, .78), (0, .79)], (0, 0, 0), CREAM(), 48, sharp=60); ball(.05, (0, 0, .82), DARK())
 def kettle():
     """The one new prop. In every version of the truth, somebody takes a kettle off the heat."""
     c = paint('#b4543a', .35, .3, 1.4)
     lathe([(0, 0), (.5, 0), (.56, .05), (.57, .16), (.5, .42), (.36, .6), (.24, .66), (.24, .68)], (0, 0, 0), c, 64, sharp=60)
-    lathe([(.25, .67), (.22, .73), (.1, .78), (0, .79)], (0, 0, 0), CREAM(), 48, sharp=60); ball(.05, (0, 0, .82), DARK())
+    lid()
     tube([(.0, .46, .2), (0, .66, .3), (0, .76, .52), (0, .86, .6)], .085, c, True, .55)
     tube([(0, -.36, .5), (0, -.44, .95), (0, 0, 1.16), (0, .4, .95), (0, .32, .52)], .035, DARK(), True); torus(.565, .014, (0, 0, .13), BRONZE())
 def desk():
     cyl(6, .1, (0, 0, -.2), paint('#4a3428', .02, .5), n=64); lathe([(.62, -.1), (.66, -.06), (.6, 0), (.3, 0)], (0, 0, 0), DARK()); torus(.42, .03, (0, 0, -.02), lamp('#ff5a1a', 7)); torus(.26, .03, (0, 0, -.02), lamp('#ff5a1a', 7)); kettle()
     # The engine desk: a red handle, a telephone off to one side with its lamp lit, and rows of lamps behind.
-    box((.5, .5, .12), (-.3, -1.5, -.1), SLATE()); tube([(-.3, -1.5, 0), (-.3, -1.5, .7)], .035, STEEL()); ball(.12, (-.3, -1.5, .74), paint('#d02a22', .1, .25))
-    box((.62, .5, .2), (-.1, 1.75, -.1), DARK(), taper=.8, bevel=.05); tube([(-.1, 1.42, .2), (-.1, 1.5, .27), (-.1, 2.0, .27), (-.1, 2.08, .2)], .06, DARK(), True); ball(.045, (.2, 1.6, .06), lamp('#ff2a1a', 30)); glow((.45, 1.6, .15), '#ff2a1a', 1.2)
+    lever(); phone(); board()
+def lever(): box((.5, .5, .12), (-.3, -1.5, -.1), SLATE()); tube([(-.3, -1.5, 0), (-.3, -1.5, .7)], .035, STEEL()); ball(.12, (-.3, -1.5, .74), paint('#d02a22', .1, .25))
+def handset():
+    m = plain('#7a1f1c', 0, .4); tube([(-.12, 1.44, .3), (-.12, 1.52, .36), (-.12, 1.98, .36), (-.12, 2.06, .3)], .05, m, True)
+    for y in (1.43, 2.07): lathe([(.0, 0), (.085, 0), (.1, .03), (.09, .09), (.05, .12), (0, .125)], (-.12, y, .2), m, 28, sharp=60); torus(.093, .012, (-.12, y, .215), BRONZE())
+def phone():
+    m = plain('#7a1f1c', 0, .4); box((.6, .58, .06), (-.08, 1.75, -.1), m, bevel=.012); prism([(-.27, 0), (.25, 0), (.2, .07), (-.06, .24), (-.22, .24)], .46, (-.08, 1.98, -.05), m, (math.pi / 2, 0, 0), .014)
+    for y in (1.6, 1.9): [tube([(x, y, .17), (x, y, .27), (x + (.05 if x > -.12 else -.05), y, .33)], .016, BRONZE(), True) for x in (-.18, -.06)]
+    # The dial, on the slope that faces us.
+    n = Vector((.17, 0, .26)).normalized(); q = n.to_track_quat('Z', 'Y'); c = Vector((.0, 1.75, .125)); cyl(.135, .02, tuple(c), CREAM(), rot=q.to_euler()); torus(.135, .012, tuple(c + n * .02), BRONZE(), q.to_euler()); cyl(.045, .03, tuple(c + n * .012), BRONZE(), rot=q.to_euler())
+    for i in range(10): a = .5 + i * .52; ball(.018, tuple(c + n * .02 + q @ Vector((.092 * math.cos(a), .092 * math.sin(a), 0))), plain('#1a1210', 0, .5), n=10)
+    handset(); bulb()
+def bulb(): cyl(.05, .03, (.13, 1.47, -.04), BRONZE()); ball(.042, (.13, 1.47, .02), lamp('#ff2a1a', 30)); glow((.36, 1.47, .12), '#ff2a1a', 1.2)
+def board():
     box((.3, 9, 2.6), (-2.6, 0, -.1), SLATE())
     for i in range(16):
         for j in range(5): ball(.035, (-2.43, -3 + i * .4, .35 + j * .38), lamp('#ffb84a' if (i * 7 + j * 3) % 5 else '#ff4a2a', 5 if (i + j) % 3 else .3), n=10)
@@ -87,6 +100,7 @@ def ram_s():
     cam((13, -19, 4.6), (4.2, .2, .5), 40, .3); night(.85)
 def bell_s(): anvil(True); cam((3.9, -5.4, -6.3), (1.2, -1.2, -2.6), 24, .2)
 def raider_s(): anvil(); group(ships.raider, (1.3, -1.6, 2.1), 2.3, (.1, .12), k=1.5); cam((5.6, -5.2, .9), (.2, -.2, 1.35), 30, .5); glow((2.2, -2.6, 1.7), '#ffffff', 60, .1)
-out = sys.argv[1]
-for n in sys.argv[2:]:
-    t = time.time(); forge.reset(); globals()[n + '_s'](); bpy.context.scene.render.threads_mode = 'FIXED'; bpy.context.scene.render.threads = 2; forge.render(f'{out}/{n}.png'); print(n, round(time.time() - t, 1), flush=True)
+if __name__ == '__main__':
+    out = sys.argv[1]
+    for n in sys.argv[2:]:
+        t = time.time(); forge.reset(); globals()[n + '_s'](); bpy.context.scene.render.threads_mode = 'FIXED'; bpy.context.scene.render.threads = 2; forge.render(f'{out}/{n}.png'); print(n, round(time.time() - t, 1), flush=True)
