@@ -11,5 +11,8 @@ Everything made to announce the game. None of it goes into the game or its websi
 
 To make the boards again: `npm run screenshots`, then `promo/trailer/build.sh <python with bpy>`.
 
+`trailer/voices.json` holds the cast, the direction for each line and the id of each take. The recordings are in the
+ElevenLabs account, in the flow "Fractured Alliance trailer - voices".
+
 Keep every take that is used, and beside it a note of the service, the prompt, the settings and the take's id.
 Suno: 5 to 10 downloads for the whole trailer. Listen there first, and download only what is chosen.

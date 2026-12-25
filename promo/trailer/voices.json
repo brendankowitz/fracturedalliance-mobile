@@ -1,0 +1,180 @@
+[
+  {
+    "shot": 6,
+    "who": "Marlow",
+    "line": "Lovely flying, captain!",
+    "direction": "[cheerful] [warmly] Lovely flying, captain!",
+    "voice": "Nick - Pro British Radio Presenter",
+    "voice_id": "vItZUgtAwH5NTIeIf5al",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "A0INOyR686hOymKz0V8p",
+        "seconds": 1.9
+      },
+      {
+        "id": "WZE0L93udMSXio9MXRyn",
+        "seconds": 2.0
+      }
+    ]
+  },
+  {
+    "shot": 7,
+    "who": "Marlow",
+    "line": "That rock is yours now. Well, ours.",
+    "direction": "[cheerful] That rock is yours now. [short pause] [quickly] Well, ours.",
+    "voice": "Nick - Pro British Radio Presenter",
+    "voice_id": "vItZUgtAwH5NTIeIf5al",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "2iIltBn37KkX4kPA6EY3",
+        "seconds": 3.1
+      }
+    ]
+  },
+  {
+    "shot": 8,
+    "who": "Marlow",
+    "line": "Dig a bit, sell a bit. Nobody ever got hurt selling a bit.",
+    "direction": "[cheerful] Dig a bit, sell a bit. [reassuring] Nobody ever got hurt selling a bit.",
+    "voice": "Nick - Pro British Radio Presenter",
+    "voice_id": "vItZUgtAwH5NTIeIf5al",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "E0ZYkIsMGtVnMAlZEBDn",
+        "seconds": 4.4
+      },
+      {
+        "id": "4H5PYHbZekbcnkniNMeB",
+        "seconds": 4.1
+      }
+    ]
+  },
+  {
+    "shot": 10,
+    "who": "Marlow",
+    "line": "Did somebody just take your picture? How lovely.",
+    "direction": "[curious] Did somebody just take your picture? [delighted] How lovely.",
+    "voice": "Nick - Pro British Radio Presenter",
+    "voice_id": "vItZUgtAwH5NTIeIf5al",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "b0ktF3BCFd3EzgR5juaU",
+        "seconds": 3.6
+      },
+      {
+        "id": "wf2KoxMwHEgsaxW6TQxp",
+        "seconds": 3.6
+      }
+    ]
+  },
+  {
+    "shot": 11,
+    "who": "Vex",
+    "line": "This is Magistrate Vex. Your existence has come to the attention of this court. It was not applied for.",
+    "direction": "[raspy] [coldly amused] This is Magistrate Vex. Your existence has come to the attention of this court. It was NOT applied for.",
+    "voice": "Medraut - Theatrical Villain & Sardonic Sovereign",
+    "voice_id": "dG7SBJDxDoZkQUrwvqrD",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "Uq9HFFLBj2FqVIzSTLxg",
+        "seconds": 8.6
+      },
+      {
+        "id": "HzVx1odVsroSe7VS0L8j",
+        "seconds": 8.3
+      }
+    ]
+  },
+  {
+    "shot": 15,
+    "who": "Marlow",
+    "line": "If you dig up anything with writing on it, just pop it in the furnace.",
+    "direction": "[casually] If you dig up anything with writing on it, [slightly too quickly] just pop it in the furnace.",
+    "voice": "Nick - Pro British Radio Presenter",
+    "voice_id": "vItZUgtAwH5NTIeIf5al",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "hHXnsZAeYccn9qCytMRd",
+        "seconds": 3.5
+      }
+    ]
+  },
+  {
+    "shot": 19,
+    "who": "Marlow",
+    "line": "Short hits hard, long hits wide.",
+    "direction": "[brightly] Short hits hard, long hits wide.",
+    "voice": "Nick - Pro British Radio Presenter",
+    "voice_id": "vItZUgtAwH5NTIeIf5al",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "I7rQvKmyIB8AeZiSRUDT",
+        "seconds": 2.8
+      }
+    ]
+  },
+  {
+    "shot": 22,
+    "who": "Marlow",
+    "line": "With those you can fly the rock. You can also fly it into somebody. I did not say that.",
+    "direction": "[cheerful] With those you can fly the rock. You can also fly it into somebody. [short pause] [mischievously] I did not say that.",
+    "voice": "Nick - Pro British Radio Presenter",
+    "voice_id": "vItZUgtAwH5NTIeIf5al",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "NrdD74Ji2YxMozbqTm2M",
+        "seconds": 6.7
+      },
+      {
+        "id": "VvzO9wzkuXiMb6qS8L5v",
+        "seconds": 6.6
+      }
+    ]
+  },
+  {
+    "shot": 23,
+    "who": "Vex",
+    "line": "You are approaching a court of law with an asteroid.",
+    "direction": "[raspy] [barely controlled rage] You are approaching a court of LAW... with an ASTEROID.",
+    "voice": "Medraut - Theatrical Villain & Sardonic Sovereign",
+    "voice_id": "dG7SBJDxDoZkQUrwvqrD",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "leJpwFHRVsmX1ffvgoRS",
+        "seconds": 4.6
+      },
+      {
+        "id": "6doIhEJiTqucFZ36L89b",
+        "seconds": 4.7
+      }
+    ]
+  },
+  {
+    "shot": 24,
+    "who": "Vex",
+    "line": "You are parking illegally, captain. At a very great speed.",
+    "direction": "[raspy] [furious] You are parking ILLEGALLY, captain! [unhinged laugh] At a VERY great speed!",
+    "voice": "Medraut - Theatrical Villain & Sardonic Sovereign",
+    "voice_id": "dG7SBJDxDoZkQUrwvqrD",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "lhvv3vYqmWt1sU8zZ4z1",
+        "seconds": 5.3
+      },
+      {
+        "id": "khNlRNVTorbPETxmOSIh",
+        "seconds": 5.5
+      }
+    ]
+  }
+]
