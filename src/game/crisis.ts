@@ -35,6 +35,8 @@ export type CrisisEvent = { readonly type: 'crisisWarned' } | { readonly type: '
 
 /** The fleet: escorts in each wave, how many buildings each fires on, and the days between two waves. */
 export const RECALL = { escorts: [3, 4, 2], volleys: 2, apart: 2.5, closer: { hp: 170, volleys: 3, speed: 60 } } as const;
+/** Days that the closing ship is over us at the least, also when it finds nothing to fire on. */
+const STAYS = 2;
 /** Days after a hauler has left that it comes, when the next but one is on its way. */
 const ARRIVES = 3.5;
 /** The truce is offered this long after the warning. */
@@ -83,8 +85,11 @@ function end(state: GameState, over: 'held' | 'lost', events: GameEvent[]): void
 }
 
 /** They have come to close the belt, not to end the colony: their ships leave the command centre alone, even when nothing else stands. */
-function spareCommand({ rocks: [anvil] }: GameState): void {
+function spareCommand({ crisis, tick, rocks: [anvil] }: GameState): void {
   for (const ship of anvil.ships) if (ship.side === 'helion' && ship.target === COMMAND_CELL) { ship.target = null; ship.mode = 'leave'; }
+  // The closing ship flies on over us all the same, so that everybody has seen what closed the belt.
+  const ship = anvil.ships.find(({ id }) => id === crisis.closer), came = crisis.due + (RECALL.escorts.length - 1) * RECALL.apart * DAY;
+  if (ship?.mode === 'leave' && ship.target === null && ship.volleys > 0 && tick < came + STAYS * DAY) { ship.mode = 'away'; ship.coast = 1; }
   anvil.shots = anvil.shots.filter(({ side, sky, target }) => side !== 'helion' || sky || target !== COMMAND_CELL);
 }
 
