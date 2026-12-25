@@ -28,6 +28,10 @@
     "model": "eleven_v4",
     "takes": [
       {
+        "id": "HBi6r2wmT9DavwFzk3IG",
+        "seconds": 3.0
+      },
+      {
         "id": "2iIltBn37KkX4kPA6EY3",
         "seconds": 3.1
       }
@@ -100,6 +104,10 @@
     "model": "eleven_v4",
     "takes": [
       {
+        "id": "LesYyk9MbR2SMsqQGWOq",
+        "seconds": 3.6
+      },
+      {
         "id": "hHXnsZAeYccn9qCytMRd",
         "seconds": 3.5
       }
@@ -117,6 +125,10 @@
       {
         "id": "I7rQvKmyIB8AeZiSRUDT",
         "seconds": 2.8
+      },
+      {
+        "id": "Xvi50CWuxrvUXRI2OUkZ",
+        "seconds": 2.9
       }
     ]
   },
