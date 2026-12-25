@@ -1,14 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CRATERS, goodCorners } from '@game/board';
 import { addCrater, fits } from '@game/colony';
-import { DAY } from '@game/content';
+import { DAY, HAULER } from '@game/content';
 import * as contracts from '@game/contracts';
+import { newShip } from '@game/hulls';
 import { newGame } from '@game/newGame';
 import { newBuilding, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { SYSTEMS } from '@game/systems';
 import { readRun } from './check';
-import { afterLoss, afterWin, choicesOf, choose, deal, newCharter, newProfile, openProfile, parseProfile, settle, type Profile, type ProfileStore } from './profile';
+import { afterLoss, afterWin, choicesOf, choose, deal, lasting, newCharter, newProfile, openProfile, parseProfile, settle, type Profile, type ProfileStore } from './profile';
 
 /** The second contract in the middle of its first raid, with rounds in the air. */
 function raided(): GameState {
@@ -138,6 +139,49 @@ it('keeps the best days of contracts that only a later version can play', () => 
   expect(parseProfile(JSON.stringify({ ...newProfile(5), best: { 1: 80, '5a': 120, nonsense: 3 } }))?.best).toEqual({ 1: 80, '5a': 120 });
 });
 
+it('gives the plans for the twin turret to whoever could already build one before there were plans', () => {
+  /** A save as it was then. */
+  const old = (profile: Profile): Profile | null => parseProfile(JSON.stringify(profile, (key, value: unknown) => (key === 'plans' ? undefined : value)));
+  const run = raided(), [anvil] = run.rocks;
+  anvil.buildings.push(newBuilding((run.nextId += 1) - 1, 'turret', 20, DAY));
+  const kept = old({ ...newProfile(4), contract: '2', path: ['1'], run });
+  expect(kept?.run?.plans.owned).toEqual(['turret']);
+  expect(kept?.run?.rocks[0].buildings).toEqual(anvil.buildings);
+  // It is dealt again from the profile, and that one has them too.
+  expect(kept?.plans).toEqual(['turret']);
+  // Between two contracts, and in the first, where nobody had a turret yet.
+  expect(old({ ...newProfile(4), contract: '3a', path: ['1', '2'] })?.plans).toEqual(['turret']);
+  expect(old({ ...newProfile(4), contract: '2', path: ['1'] })?.plans).toEqual([]);
+  expect(old(newProfile(4))?.plans).toEqual([]);
+  // Somebody who has played the second contract and lost it, with nothing begun since. The first was won at the first try.
+  expect(old({ ...newProfile(4), contract: '2', path: ['1'], attempts: 3 })?.plans).toEqual(['turret']);
+  expect(old({ ...newProfile(4), contract: '2', path: ['1'], attempts: 1 })?.plans).toEqual([]);
+  expect(old({ ...newProfile(4), contract: '1', attempts: 3 })?.plans).toEqual([]);
+});
+it('settles a deal once when an older game had done so already, as a raid drove the hauler off', () => {
+  const run = newGame('5a', 4), visit = (HAULER.first - 1) * DAY, events: string[] = [];
+  if (run.fleet.contempt !== null) run.fleet.contempt.next = null;
+  run.relations.deals = [{ who: 'kryll', sent: 0, kept: 1, missed: 0, fresh: false }];
+  Object.assign(run, { tick: visit + 300 });
+  run.fleet.away = { from: visit + 200, back: visit + 562 };
+  const read = readRun(JSON.parse(JSON.stringify(run, (key, value: unknown) => (key === 'tied' ? undefined : value))));
+  if (read === null) throw new Error('The save was refused');
+  while (read.tick < visit + HAULER.stays * DAY + 10) { read.rocks[0].stores.greyline = 0; events.push(...step(read).map(({ type }) => type)); }
+  expect(events).toContain('visitOver');
+  expect(events).not.toContain('dealMissed');
+  expect(read.relations.deals).toMatchObject([{ kept: 1, missed: 0, fresh: false }]);
+});
+it('remembers through a win, a loss and a restart that the full tab was explained', () => {
+  expect(lasting(['guard', 'tab-full', 'captain-vex'])).toEqual(['tab-full', 'captain-vex']);
+});
+it('keeps plans that are still on their way, in a save and after a contract that was lost', () => {
+  const run = raided();
+  run.plans.coming = [{ kind: 'turret', after: 1 }];
+  const kept = parseProfile(JSON.stringify({ ...newProfile(4), contract: '2', path: ['1'], run }));
+  expect(kept?.run?.plans).toMatchObject({ owned: [], coming: [{ kind: 'turret', after: 1 }] });
+  run.result = 'lost';
+  expect(settle({ ...newProfile(4), contract: '2', path: ['1'], run }, run).plans).toEqual(['turret']);
+});
 describe('where a profile is kept', () => {
   const store = (now: string | null, old: string | null): ProfileStore => ({ read: () => now, readOld: () => old, write: () => undefined });
   const version1 = JSON.stringify({ version: 1, seed: 77, charter: 1, licences: 2, contract: 2, attempts: 1, plates: [1], best: {}, sound: true, flown: true, heard: [], run: null });
@@ -265,4 +309,10 @@ it('starts contract 4 with little trust from Vex, however well the last one went
   expect(deal(profile).relations.trust).toEqual({ kryll: 2, hollum: 5, grund: 3 });
   expect(deal({ ...profile, captain: 'smuggler', trust: null, blueprints: [], friend: null }).relations.trust).toEqual({ kryll: 0, hollum: 2, grund: 2 });
   expect(deal({ ...profile, contract: '3b', path: ['1', '2'] }).relations.trust.kryll).toBe(5);
+});
+it('measures a ship from before there was a war against a whole one', () => {
+  const state = newGame('2', 5), raider = newShip(state, 'kryll', 'raider', { x: 0, y: 0, heading: 0 }), old: Record<string, unknown> = { ...raider, hp: 4 };
+  delete old['most'];
+  const read = readRun(JSON.parse(JSON.stringify({ ...state, rocks: [{ ...state.rocks[0], ships: [old] }] })));
+  expect(read?.rocks[0].ships[0]).toMatchObject({ hp: 4, most: 10 });
 });

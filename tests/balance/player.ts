@@ -2,9 +2,11 @@
 import { CELLS, touches } from '@game/board';
 import { canBuild, costOf, fits, isNoisy, lacking, powerOf, roomIn, supply, tightest } from '@game/colony';
 import { BUILDINGS, DAY, ORE, ORES, type Kind, type Ore } from '@game/content';
+import { canUpgrade, upgradeCost } from '@game/plans';
 import { apply, step } from '@game/step';
 import { contractOf, dayOf, underAttack, type Colony, type GameState } from '@game/state';
 import { hauler } from '@game/trade';
+import { hasPlans, isTurret, plansCost } from '@game/turrets';
 
 /** How good a cell is for a building: near partners, away from people. */
 export function worth(colony: Colony, kind: Kind, cell: number, want?: Ore): number {
@@ -16,8 +18,9 @@ export function worth(colony: Colony, kind: Kind, cell: number, want?: Ore): num
       return (seam === null || seam === undefined || seam === 'ice' ? 0 : ORE[seam].price / 9) + (seam === want ? 12 : 0) + 3 * beside('mine') + 5 * beside('refinery') - 9 * beside('habitat');
     }
     case 'refinery': return 5 * beside('mine') + 8 * colony.buildings.filter((b) => b.kind === 'mine' && colony.site.seams[b.cell] === want && touches(b.cell, cell)).length + seams - 9 * beside('habitat');
+    case 'canteen': return 6 * Math.min(2, beside('habitat')) - seams;
     case 'habitat': return (isNoisy(colony, cell) ? -9 : 3) - seams;
-    case 'turret': case 'shield': return colony.buildings.filter((b) => touches(b.cell, cell)).length;
+    case 'popgun': case 'turret': case 'catcher': case 'shield': return colony.buildings.filter((b) => touches(b.cell, cell)).length;
     default: return -seams;
   }
 }
@@ -30,6 +33,23 @@ function neededFirst(state: GameState, colony: Colony, kind: Kind): Kind | null 
   const more: Kind = { housing: 'habitat', air: 'life', water: 'water' }[tightest(plan)] as Kind;
   if (more === kind || !Array.from({ length: CELLS }, (_, cell) => cell).some((cell) => fits(state, colony, more, cell))) return null;
   return power(more) ? 'solar' : more;
+}
+
+/** Somebody who has a pop gun and orders the plans for a kind from this day on, and then puts twins where the pop guns are. The others do without. */
+export function planner(from = 1, kind: 'turret' | 'catcher' = 'turret'): (state: GameState) => void {
+  return (state) => {
+    const [anvil] = state.rocks;
+    if (dayOf(state) >= from && anvil.buildings.some(isTurret) && state.credits >= plansCost(kind) + 60) apply(state, { type: 'buyPlans', kind });
+    const old = anvil.buildings.find((b) => canUpgrade(state, b));
+    if (old !== undefined && !underAttack(anvil) && state.credits >= upgradeCost(state) + 100) apply(state, { type: 'upgrade', rock: 0, cell: old.cell });
+  };
+}
+
+/** Without the plans, two pop guns do the work of a twin turret. Nothing does that of a catcher, so the next thing on the list goes first. */
+export function makeDo(state: GameState, queue: Kind[]): void {
+  if (queue[0] === 'turret' && !hasPlans(state, 'turret') && contractOf(state).buildings.includes('popgun')) queue.splice(0, 1, 'popgun', 'popgun');
+  const [first, next] = queue;
+  if (first !== undefined && next !== undefined && !hasPlans(state, first)) queue.splice(0, 2, next, first);
 }
 
 export interface Played { readonly state: GameState; readonly day: number; readonly hits: number }
@@ -53,6 +73,7 @@ export function play(state: GameState, list: readonly Kind[], pause = 0.5, alert
     for (const b of anvil.buildings) if (b.hurt) apply(state, { type: 'repair', rock, cell: b.cell });
     const raiding = underAttack(anvil);
     if (alert && raiding !== anvil.alert) apply(state, { type: 'alert', rock });
+    makeDo(state, queue);
     const kind = queue[0];
     if (kind === undefined || !contractOf(state).buildings.includes(kind)) { queue.shift(); continue; }
     const open = Array.from({ length: CELLS }, (_, cell) => cell).filter((cell) => fits(state, anvil, kind, cell));

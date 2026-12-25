@@ -11,12 +11,13 @@ import { TICKS_PER_SECOND } from './content';
 import { CONTEMPT } from './contempt';
 import { isHome } from './fleet';
 import { burnsADay, lieBeside, skyOver } from './move';
-import { BARREL, TURRET, inPicture, strike } from './raid';
+import { inPicture, strike } from './raid';
 import { changeTrust, isBlamed, MOST_TRUST, provoke, RIVALS, silence } from './relations';
 import { createRng } from './rng';
 import { colonyAt, type Building, type Colony, type GameState, type Rival, type Side } from './state';
 import type { GameEvent } from './systems';
 import { hauler } from './trade';
+import { barrelOf, shootsShips, turretStats, TURRETS } from './turrets';
 
 const PER_TICK = 1 / TICKS_PER_SECOND;
 
@@ -110,7 +111,7 @@ export function seen(from: number, x: number, z: number, up = 0): Seen {
 }
 /** A cell of their rock, as a place on the way. */
 const theirs = (run: Run, cell: number): { x: number; z: number; up: number } => {
-  const p = inPicture(ground(cell), BARREL.high);
+  const p = inPicture(ground(cell), TURRETS.turret.muzzles[0].high);
   return { x: p.x * SIZES.theirs, z: run.far, up: ABOVE - p.y * SIZES.theirs };
 };
 
@@ -143,7 +144,7 @@ export const likelyNow = (state: GameState, run: Run): Likely => {
 };
 
 /** Ships that come out to stop us. Fewer than a fleet of ours would meet, because a run is over in a minute and shoots back with turrets only. */
-const shipsOf = (colony: Colony): number => Math.ceil(colony.buildings.filter((b) => b.kind === 'turret').length / 2);
+const shipsOf = (colony: Colony): number => Math.ceil(colony.buildings.filter(shootsShips).length / 2);
 /** Seconds between two rounds of a turret, and between two missiles from the command centre. */
 const EVERY = { turret: 9, missile: 11 } as const;
 /** Half the width of Anvil that a round can hit, and that a missile can. */
@@ -255,7 +256,7 @@ function send(state: GameState, run: Run, target: Colony): void {
   };
   const every = (seconds: number, n: number, of: number): boolean => (run.age + Math.round((n / of) * seconds * TICKS_PER_SECOND)) % Math.round(seconds * TICKS_PER_SECOND) === 0;
   if (run.age > 4 * TICKS_PER_SECOND && run.far > 130) {
-    const guns = target.buildings.filter((b) => b.kind === 'turret' && b.on);
+    const guns = target.buildings.filter((b) => shootsShips(b) && b.on);
     guns.forEach((gun, n) => { if (every(EVERY.turret, n, guns.length)) add('round', gun.cell, Math.max(-WAY.side, Math.min(WAY.side, run.x + (rng.next() - 0.5) * 260)), 1); });
     if (run.age > 10 * TICKS_PER_SECOND && run.far > 300 && every(EVERY.missile, 0, 1)) add('missile', COMMAND_CELL, 0, 3, (rng.next() - 0.5) * 220);
   }
@@ -313,19 +314,20 @@ function fly(state: GameState, run: Run, thing: Threat, events: GameEvent[]): bo
 
 /** Our own turrets: each turns to the nearest thing it can hit, and fires once its barrels are on it. With nothing in the way they answer their guns. */
 function defend(state: GameState, run: Run, target: Colony, events: GameEvent[]): void {
-  const near = run.threats.filter((t) => t.kind !== 'round' && t.z < 620 && t.z > 0).sort((a, b) => a.z - b.z), gun = run.far < 1000 ? target.buildings.find((b) => b.kind === 'turret' && !b.hurt) : undefined;
+  const near = run.threats.filter((t) => t.kind !== 'round' && t.z < 620 && t.z > 0).sort((a, b) => a.z - b.z), gun = run.far < 1000 ? target.buildings.find((b) => shootsShips(b) && !b.hurt) : undefined;
   const cam = (x: number, z: number, up: number): Seen => seen(run.x, x, z, up);
   for (const turret of state.rocks[0].buildings) {
-    if (turret.kind !== 'turret' || !turret.on) continue;
+    const stats = turretStats(turret.kind);
+    if (stats === undefined || !turret.on) continue;
     turret.cool = Math.max(0, turret.cool - 1);
-    const base = inPicture(ground(turret.cell), BARREL.high), here = cam(run.x, 0, 0), from = { x: here.x + base.x * SIZES.ours, y: base.y * SIZES.ours };
+    const base = inPicture(ground(turret.cell), stats.muzzles[0].high), here = cam(run.x, 0, 0), from = { x: here.x + base.x * SIZES.ours, y: base.y * SIZES.ours };
     const prey = near[0], place = prey ?? (gun === undefined ? undefined : theirs(run, gun.cell)), to = place === undefined ? null : cam(place.x, place.z, place.up);
     const heading = to === null ? -Math.PI / 2 : headingOf((to.y - from.y) / FLAT, to.x - from.x), off = turnBetween(turret.aim, heading);
-    turret.aim = (turret.aim + Math.max(-TURRET.turn, Math.min(TURRET.turn, off)) + TAU) % TAU;
-    if (place === undefined || to === null || Math.abs(off) > TURRET.aim || turret.cool > 0) continue;
+    turret.aim = (turret.aim + Math.max(-stats.turn, Math.min(stats.turn, off)) + TAU) % TAU;
+    if (place === undefined || to === null || Math.abs(off) > stats.aim || turret.cool > 0) continue;
     turret.cool = 14;
     turret.hits = 1 - turret.hits;
-    const side = (turret.hits === 1 ? BARREL.apart : -BARREL.apart) * SIZES.ours, long = BARREL.reach * SIZES.ours;
+    const { side: right, ahead } = barrelOf(stats, turret), side = right * SIZES.ours, long = ahead * SIZES.ours;
     events.push({ type: 'ramShot', from: { x: from.x + cos(turret.aim) * long - sin(turret.aim) * side, y: from.y + (sin(turret.aim) * long + cos(turret.aim) * side) * FLAT }, to, building: turret.id });
     // Far away, most of it goes wide.
     const rng = createRng(state.rng), luck = rng.next();

@@ -7,6 +7,7 @@ import { newWarship } from './hulls';
 import { isWar } from './raid';
 import { createRng, mixSeed, type Rng } from './rng';
 import { newBuilding, newColony, type Colony, type GameState, type Rival, type Ship } from './state';
+import { isTurret, shootsShips } from './turrets';
 
 const EVERYONE: readonly Kind[] = ['solar', 'solar', 'mine', 'habitat', 'life', 'vault'];
 /** The same where they may be attacked, so that there is something to attack. */
@@ -31,22 +32,24 @@ function settle(state: GameState, colony: Colony, kinds: readonly Kind[], rng: R
   for (const kind of kinds) {
     const open = Array.from({ length: CELLS }, (_, cell) => cell).filter((cell) => fits(state, colony, kind, cell));
     // Whatever defends stands close to what it defends. In a war turrets stand apart, so that one warhead does not take two.
-    const others = colony.buildings.filter((b) => b.kind === 'turret'), apart = open.filter((cell) => !others.some((b) => touches(b.cell, cell)));
-    const near = kind === 'turret' && isWar(state) ? apart : kind === 'turret' || kind === 'shield' ? open.filter((cell) => touches(cell, COMMAND_CELL)) : open, from = near.length > 0 ? near : open;
+    const others = colony.buildings.filter(isTurret), apart = open.filter((cell) => !others.some((b) => touches(b.cell, cell)));
+    const near = isTurret({ kind }) && isWar(state) ? apart : isTurret({ kind }) || kind === 'shield' ? open.filter((cell) => touches(cell, COMMAND_CELL)) : open, from = near.length > 0 ? near : open;
     const cell = from[Math.floor(rng.next() * from.length)];
     if (cell === undefined) continue;
     colony.buildings.push(newBuilding(state.nextId, kind, cell, BUILD_TICKS));
     state.nextId += 1;
   }
 }
-/** Makes a rock the Annex: silos to fire from. Its great shield (barrage.ts) keeps the first things that anybody loads out. */
+/** Makes a rock the Annex: silos to fire from, and a missile catcher against ours where one of its turrets was. Its great shield (barrage.ts) keeps the first things that anybody loads out. */
 export function arm(state: GameState, colony: Colony): void {
+  const gun = colony.buildings.findIndex(isTurret), old = colony.buildings[gun];
+  if (old !== undefined) colony.buildings[gun] = { ...old, kind: 'catcher' };
   settle(state, colony, ['silo', 'silo'], createRng(mixSeed(state.seed, 2000 + colony.rock)));
 }
 
 /** The ships that come up to meet an attack, for as long as somebody gives the order. */
 export function garrison(state: GameState, colony: Colony): Ship[] {
-  const { owner } = colony, turrets = colony.buildings.filter((b) => b.kind === 'turret' && b.on).length;
+  const { owner } = colony, turrets = colony.buildings.filter((b) => shootsShips(b) && b.on).length;
   if (owner === 'us' || !hasCommand(colony)) return [];
   return Array.from({ length: 1 + Math.floor(turrets / 2) }, (_, n) => newWarship(state, owner, 'raider', { x: (n - 0.5) * 80, y: -470 - n * 40, heading: Math.PI / 2 }));
 }

@@ -8,6 +8,7 @@ import { launch, planRaid, strike, warning } from './raid';
 import { agentDays, AGENTS, atPeace, canSend, canSign, canVisit, DEMAND, dealWith, GIFT, giftFor, homeOf, ifMet, isRaiding, provoke, raidsBy, relations, RIVALS, shipsIfMet, TRUCE, truceLeft } from './relations';
 import { PLAIN, STANDARD } from './rules';
 import { newBuilding, type GameState, type Rival } from './state';
+import { isTurret } from './turrets';
 import { apply, step } from './step';
 import type { GameEvent } from './systems';
 import { hauler } from './trade';
@@ -389,7 +390,7 @@ describe('an agent', () => {
       if (home === undefined || home.owner === 'us') continue;
       const who = home.owner;
       for (const each of RIVALS) state.relations.trust[each] = 4;
-      home.buildings.push(newBuilding((state.nextId += 1) - 1, 'turret', 1, 999));
+      home.buildings.push(newBuilding((state.nextId += 1) - 1, 'turret', 1, 999), newBuilding((state.nextId += 1) - 1, 'catcher', 2, 999));
       state.credits = 1000;
       apply(state, { type: 'agent', who, task });
       expect(state.credits).toBe(1000 - AGENTS[task].cost);
@@ -406,8 +407,8 @@ describe('an agent', () => {
     expect(about(state, who)).toContain('agentCaught');
   });
   it('puts every turret to sleep for 10 days', () => {
-    const { state, who } = sent('meddle', false), turrets = homeOf(state, who)?.buildings.filter((b) => b.kind === 'turret') ?? [];
-    expect(turrets.length).toBeGreaterThan(0);
+    const { state, who } = sent('meddle', false), turrets = homeOf(state, who)?.buildings.filter(isTurret) ?? [];
+    expect(turrets.map(({ kind }) => kind)).toEqual(expect.arrayContaining(['turret', 'catcher']));
     for (const turret of turrets) expect(turret.restUntil - state.tick).toBeGreaterThan(7 * DAY);
   });
   it('has somebody else blamed for one attack, truce or no truce', () => {
@@ -501,6 +502,22 @@ describe('in a war', () => {
       arrive(state);
       const fired = days(state, 1).filter((event) => event.type === 'fired' && event.rock === theirs && event.building !== null);
       expect(fired.length > 0).toBe(framed);
+    }
+  });
+  it('leaves their catchers and turrets free to shoot missiles down under a truce, while our ships are spared', () => {
+    for (const kind of ['catcher', 'turret'] as const) {
+      const { state, theirs } = war('5a'), over = homeOf(state, 'kryll');
+      if (over === undefined) throw new Error('No lair');
+      over.buildings = [...over.buildings.filter((b) => !isTurret(b)), newBuilding(900, kind, 14, 180)];
+      apply(state, { type: 'truce', who: 'kryll' });
+      apply(state, { type: 'sendFleet', from: 0, to: theirs });
+      arrive(state);
+      const shots = (events: readonly GameEvent[]): number => events.filter((event) => event.type === 'fired' && event.rock === theirs && event.building === 900).length;
+      expect(over.ships.some(({ side }) => side === 'us')).toBe(true);
+      expect(shots(days(state, 1))).toBe(0);
+      const start = { x: 0, y: -430 };
+      over.missiles.push({ id: 901, side: 'us', warhead: 'decoy', target: 7, ...start, start, bend: 0, heading: Math.PI / 2, high: 330, hp: 10, salvo: 902, age: 0, life: 105 });
+      expect(shots(days(state, 1))).toBeGreaterThan(0);
     }
   });
   it('does not silence their turrets by signing in the middle of an attack on them', () => {

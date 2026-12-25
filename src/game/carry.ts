@@ -1,5 +1,6 @@
 /** What goes from one contract to the next. The profile keeps it in between, and never looks inside a run for it. */
 import type { Rival } from '../story/types';
+import type { Kind } from './content';
 import type { Flagship } from './fleet';
 import type { GameState } from './state';
 import { SYSTEMS } from './systems';
@@ -12,6 +13,10 @@ export interface Carry {
   readonly flagship: Flagship;
   /** Craters made on Anvil, beyond those it always had. */
   readonly craters: readonly number[];
+  /** The plans that have been ordered in this charter, landed or not. */
+  readonly plans: readonly Kind[];
+  /** Whether any of them are a copy from Odo, which Marlow will notice in time. */
+  readonly copied: boolean;
   readonly unlocks: readonly string[];
   /** How many hints about the truth have been heard. */
   readonly hints: number;

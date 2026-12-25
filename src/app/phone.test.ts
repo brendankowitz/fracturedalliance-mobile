@@ -3,9 +3,10 @@ import { deal, newProfile, type Profile } from '@progress/profile';
 import { Game } from './Game';
 
 /** What happens to a game when the phone has other things to do. */
-const stage = vi.hoisted((): { haste: string; frame: (seconds: number) => void } => ({ haste: '', frame: () => undefined }));
+const stage = vi.hoisted((): { haste: string; frame: (seconds: number) => void; did: string[] } => ({ haste: '', frame: () => undefined, did: [] }));
 vi.mock('@render/Stage', () => ({ Stage: { create: () => Promise.resolve({
   scene: { draw: vi.fn(), events: vi.fn(), destroy: vi.fn() }, flight: null, shown: 'board', show: vi.fn(), leave: vi.fn(), onGraphics: vi.fn(), warm: vi.fn(),
+  hold: (sheets: readonly string[]) => { stage.did.push(`hold ${sheets.length}`); }, showFlight: () => { stage.did.push('flight'); },
   onFrame: (frame: (seconds: number) => void) => { stage.frame = frame; }, hurry: (haste: string) => { stage.haste = haste; },
 }) } }));
 const sideways = Object.assign(new EventTarget(), { matches: false }), devices = new EventTarget();
@@ -68,4 +69,14 @@ it('draws nothing more once the interface has broken, whatever the phone does', 
   look('visible');
   expect(stage.haste).toBe('none');
   expect(game.session?.speed).toBe(0);
+});
+it('lets go of the pictures of the show before it flies', async () => {
+  const text = JSON.stringify(newProfile(3)), game = new Game({ read: () => text, write: () => undefined });
+  game.attach(document.createElement('div'));
+  await vi.waitFor(() => { expect(game.screen).toBe('title'); }, 10_000);
+  stage.did = [];
+  game.play();
+  expect(game.screen).toBe('captain');
+  game.startCharter('union', false);
+  expect(stage.did).toEqual(['hold 0', 'flight']);
 });

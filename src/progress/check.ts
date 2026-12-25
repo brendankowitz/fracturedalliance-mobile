@@ -2,13 +2,14 @@
 import { WARHEADS } from '@game/barrage';
 import { CELLS } from '@game/board';
 import { count, flag, isRecord, isWhole, list, number, one, orNull, shape, upTo, type Check, type Checks } from '@game/check';
-import { BUILD_TICKS, KINDS, LOAN, ORES, SHIELD, type Ore } from '@game/content';
+import { BUILD_TICKS, KINDS, LOAN, ORES, SHIELD, TAB, type Ore } from '@game/content';
 import { CONTRACTS, type ContractId } from '@game/contracts';
-import { HULL_NAMES, PART_NAMES } from '@game/hulls';
+import { HULL_NAMES, HULLS, PART_NAMES } from '@game/hulls';
 import { newGame } from '@game/newGame';
 import { CAPTAIN_IDS, CONDITION_IDS, STANDARD } from '@game/rules';
 import { newBuilding, newColony, type Building, type Colony, type GameState, type Missile, type Price, type Rocket, type Ship, type Shot, type Slices } from '@game/state';
 import { SYSTEMS } from '@game/systems';
+import { castOff, lastTied } from '@game/trade';
 
 export const isSeed = (value: unknown): value is number => isWhole(value, 0, 0xffffffff);
 /** A contract that can be played in this version of the game. */
@@ -39,7 +40,7 @@ const colony = shape<Colony>({
 const run = shape<Omit<GameState, keyof Slices>>({
   version: one(2), mode: one('contract', 'quick'), contract: isContract, seed: isSeed, rng: isSeed, tick: count, nextId: count, credits: number, captain: one(null, ...CAPTAIN_IDS), condition: one(null, ...CONDITION_IDS),
   rules: shape({ ...Object.fromEntries(Object.entries(STANDARD).map(([key, usual]) => [key, typeof usual === 'boolean' ? flag : number])), haulerEvery: level, seats: count } as Checks<typeof STANDARD>),
-  shipped: count, shippedOf: perOre(count), prices: perOre(price), loan: shape<GameState['loan']>({ taken: flag, owed: upTo(LOAN.crates) }),
+  shipped: count, shippedOf: perOre(count), prices: perOre(price), loan: shape<GameState['loan']>({ taken: flag, owed: upTo(LOAN.crates) }), tab: (value) => number(value) && Number(value) >= 0 && Number(value) <= TAB.most, crewUnpaid: flag,
   rocks: (value) => list(colony)(value) && (value as unknown[]).length > 0, result: one(null, 'won', 'lost'),
 });
 
@@ -69,11 +70,14 @@ const SHIP: Partial<Ship> = { hull: 'raider', flagship: false, heading: 0, speed
 const SHOT: Partial<Shot> = { kind: 'turret', sky: false, damage: 1, life: 1, age: 0 };
 const MISSILE: Partial<Missile> = { warhead: 'blast', heading: 0, high: 0, hp: 1, salvo: 0, start: { x: 0, y: 0 }, bend: 0, age: 0, life: 1 };
 
+/** A ship saved before there was a `most` is measured against a whole one. Those saves had no war yet. */
+const withMost = (ship: unknown): unknown => (isRecord(ship) && ship['most'] === undefined && typeof ship['hp'] === 'number' ? { ...ship, most: Math.max(ship['hp'], HULLS[HULL_NAMES.find((hull) => hull === ship['hull']) ?? 'raider'].hp) } : ship);
+
 function fillColony(saved: unknown, fresh: Colony): unknown {
   const whole = fill(saved, without(newColony(0, 'us', fresh.site, 0, 1), 'rock', 'owner', 'buildings'));
   if (!isRecord(whole)) return whole;
   const { buildings, ships, shots, missiles } = whole;
-  return { ...whole, buildings: fillEach(buildings, BUILDING), ships: fillEach(ships, SHIP), shots: fillEach(shots, SHOT), missiles: fillEach(missiles, MISSILE) };
+  return { ...whole, buildings: fillEach(buildings, BUILDING), ships: fillEach(Array.isArray(ships) ? ships.map(withMost) : ships, SHIP), shots: fillEach(shots, SHOT), missiles: fillEach(missiles, MISSILE) };
 }
 
 /** Reads a contract half played, or null when anything in it is wrong. */
@@ -81,9 +85,17 @@ export function readRun(saved: unknown): GameState | null {
   if (!isRecord(saved) || !isContract(saved['contract']) || !isSeed(saved['seed'])) return null;
   const { rocks: [anvil], ...fresh } = newGame(saved['contract'], saved['seed']), whole = fill(saved, fresh) as Record<string, unknown>;
   whole['rocks'] = Array.isArray(saved['rocks']) ? saved['rocks'].map((colony) => fillColony(colony, anvil)) : null;
+  // Before there were plans anybody could build the twin turret, so whoever was playing has them.
+  if (saved['plans'] === undefined && CONTRACTS[saved['contract']].buildings.includes('turret')) whole['plans'] = { ...fresh.plans, owned: ['turret'] };
   for (const { slice } of SYSTEMS) {
     const kept = slice === undefined ? null : whole[slice.name];
     if (isRecord(kept)) for (const [name, usual] of Object.entries(slice?.entries ?? {})) kept[name] = fillEach(kept[name], usual);
   }
-  return isRun(whole) ? whole : null;
+  if (!isRun(whole)) return null;
+  if (isRecord(saved['fleet']) && saved['fleet']['tied'] === undefined) {
+    whole.fleet.tied = lastTied(whole);
+    // The older game has settled the deals of this visit already. What is `fresh` is not counted as missed when it ends.
+    if (castOff(whole)) for (const deal of whole.relations.deals) deal.fresh = true;
+  }
+  return whole;
 }

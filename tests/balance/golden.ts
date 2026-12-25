@@ -34,6 +34,8 @@ function released(state: GameState): unknown {
   };
 }
 const releasedEvent = (event: GameEvent): unknown => ({ ...releasedSide(event), rock: undefined, ship: undefined, ...(event.type === 'movedIn' ? { type: 'arrived' } : {}), ...(event.type === 'raid' ? { who: undefined } : {}) });
+/** It only said that the hauler had left, and not that its visit was over. In both contracts that is the same moment. */
+const wasSaid = ({ type }: GameEvent): boolean => type !== 'visitOver';
 /** A command of the released version, as it is given now. */
 export const commandNow = (command: object): Command => ({ ...command, rock: 0 }) as Command;
 
@@ -47,7 +49,7 @@ function plain(value: unknown): unknown {
 /** FNV-1a. */
 export function hashOf(state: GameState, events: readonly GameEvent[]): string {
   let hash = 0x811c9dc5;
-  for (const letter of JSON.stringify(plain([released(state), events.map(releasedEvent)]))) hash = Math.imul(hash ^ letter.charCodeAt(0), 0x01000193);
+  for (const letter of JSON.stringify(plain([released(state), events.filter(wasSaid).map(releasedEvent)]))) hash = Math.imul(hash ^ letter.charCodeAt(0), 0x01000193);
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 

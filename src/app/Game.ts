@@ -9,7 +9,7 @@ import { setupOf } from '@game/quick';
 import type { BlueprintId } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
 import {
-  blueprintsFor, choicesOf, choose, deal, isNewer, isUntouched, newCharter, newProfile, openProfile, pick, settle, unseenFrom,
+  blueprintsFor, choicesOf, choose, deal, isNewer, isUntouched, lasting, newCharter, newProfile, openProfile, pick, settle, unseenFrom,
   type Friend, type Profile, type ProfileStore, type Settings,
 } from '@progress/profile';
 import { motion } from '@render/motion';
@@ -17,9 +17,9 @@ import type { SceneName, Scenes, Stage } from '@render/Stage';
 import type { CaptainId } from '../story/captains';
 import { cuesFor, type CueName } from './audio/cues';
 import { SoundEngine } from './audio/SoundEngine';
+import { Show } from './director';
 import { Voyage } from './flight';
 import { Session } from './Session';
-import { showcase, SHOWCASE_DAYS, stepShowcase } from './showcase';
 import { VIEWS } from './views';
 import type { Drag, ViewId } from './views/view';
 
@@ -39,8 +39,8 @@ const LESS_MOTION = '(prefers-reduced-motion: reduce)';
 const ENDING_SECONDS = 1.8;
 /** A finger that moves less than this has only trembled. */
 const DRAG_PIXELS = 12;
-/** The colony behind the title plays at double speed. */
-const DEMO_TICKS = TICKS_PER_SECOND * 2;
+/** After so many seconds without a touch, the show behind the title takes longer pauses. */
+const IDLE = 240;
 /**
  * A phone on its side. A computer's short window has a fine pointer, and a keyboard only ever takes height
  * from an upright phone, which stays narrower than this.
@@ -69,7 +69,9 @@ export class Game {
   readonly #watchers = new Set<() => void>();
   #stage: Stage | null = null;
   #host: HTMLElement | null = null;
-  #demo: GameState | null = null;
+  #demo: Show | null = null;
+  /** Seconds since the last touch. */
+  #untouched = 0;
   /** Part of a tick owed to the colony behind the title. */
   #owed = 0;
   #ending = 0;
@@ -97,7 +99,7 @@ export class Game {
     this.sideways = turned.matches;
     turned.addEventListener('change', () => { this.sideways = turned.matches; this.hold(); this.#hasten(); this.#changed(); });
     // Heard before the picture hears it, so that a finger that goes down on a button is not a tap on the rock later.
-    window.addEventListener('pointerdown', (event) => { if (event.pointerId === this.#finger?.id) this.#letGo(); }, true);
+    window.addEventListener('pointerdown', (event) => { this.#untouched = 0; if (event.pointerId === this.#finger?.id) this.#letGo(); }, true);
     // A browser only lets sound start inside a tap.
     window.addEventListener('pointerup', () => { if (this.profile.settings.sound) this.#sound.unlock(); });
   }
@@ -132,7 +134,7 @@ export class Game {
     this.#save();
     this.session = null;
     // Coming back from the archive finds the colony where it was.
-    if (this.#demo === null) { this.#demo = showcase(); this.#stage?.show('board'); }
+    if (this.#demo === null) { this.#demo = new Show(freshSeed()); this.#settled(); this.#stage?.show('board'); }
     this.#go('title');
   }
   archive(): void { this.#go('archive'); }
@@ -202,6 +204,7 @@ export class Game {
   #fly(): void {
     this.#demo = null;
     this.voyage = new Voyage(this.profile);
+    this.#stage?.hold([]);
     this.#stage?.showFlight(this.voyage.way);
     this.#go('flight');
   }
@@ -260,9 +263,11 @@ export class Game {
       stage.scene?.draw(session.state, session.rock, session.looks[scene], session.part, dt);
       if (this.#ending > 0) { this.#ending -= seconds; if (this.#ending <= 0) this.#finish(session.state); }
     } else if (this.#demo !== null) {
-      for (this.#owed += dt * DEMO_TICKS; this.#owed >= 1; this.#owed -= 1) stage.scene?.events(this.#demo, 0, stepShowcase(this.#demo));
-      stage.scene?.draw(this.#demo, 0, { kind: null, cell: null }, this.#owed, dt);
-      if (dayOf(this.#demo) > SHOWCASE_DAYS || this.#demo.result !== null) this.#demo = showcase();
+      const show = this.#demo;
+      this.#untouched += seconds;
+      show.idle = this.#untouched > IDLE;
+      for (this.#owed += dt * TICKS_PER_SECOND; this.#owed >= 1; this.#owed -= 1) stage.scene?.events(show.state, 0, show.step((sheets) => stage.hold(sheets)));
+      stage.scene?.draw(show.state, 0, { kind: null, cell: null, title: show.look(this.#owed, this.screen === 'title') }, this.#owed, dt);
     }
   }
 
@@ -282,6 +287,15 @@ export class Game {
   #finish(state: GameState): void { this.#go(state.mode === 'quick' ? 'beltOver' : state.result === 'won' ? 'plate' : this.profile.licences > 0 ? 'lost' : 'over'); }
   /** Where the charts end there is still a blueprint to choose, for playing the last contract again. */
   afterPlate(): void { if (this.outcome !== null && nextContracts(this.outcome.contract).length === 0) this.#go('end'); else this.play(); }
+  /** The same contract or belt again, on the same rock and from the first day. It costs no licence. What was found on the way is still there to be found, and its calls come again, because some of them ask something. */
+  restart(): void {
+    const { session } = this;
+    if (session === null || session.state.result !== null) return;
+    const { state } = session;
+    if (state.mode === 'contract') this.profile = { ...this.profile, heard: lasting(session.heard) };
+    this.session = null;
+    this.#begin(state.mode === 'quick' ? newGame(state.contract, state.seed, setupOf(state.seed), 'quick') : deal(this.profile, state), false);
+  }
   giveUp(): void {
     const state = this.session?.state;
     if (state === undefined || state.result !== null) return;
@@ -328,7 +342,7 @@ export class Game {
   /** The contract, while nothing lies over its picture, and that picture is up. A new view gets its own with the next frame. */
   get #open(): Session | null {
     const { session } = this;
-    return session === null || session.call !== null || session.menu || this.#stage?.shown !== VIEWS[session.view].scene ? null : session;
+    return session === null || session.covered || this.#stage?.shown !== VIEWS[session.view].scene ? null : session;
   }
   /** Returns false when the view up now knows nothing of dragging. */
   #drag({ from, at: to, held }: Pick<Drag, 'from' | 'held'> & { readonly at: Point }, phase: Drag['phase']): boolean {
@@ -351,7 +365,7 @@ export class Game {
   cue(name: CueName): void { this.#sound.play([{ name }]); }
   get calm(): boolean { return this.profile.settings.calm ?? this.#lessMotion.matches; }
   /** Passes the settings on to those who cannot ask for them. */
-  #settled(): void { motion.calm = this.calm; }
+  #settled(): void { motion.calm = this.calm; if (this.#demo !== null) this.#demo.calm = this.calm; }
   set(change: Partial<Settings>): void {
     this.profile = { ...this.profile, settings: { ...this.profile.settings, ...change } };
     if (change.sound === true) this.#sound.unlock();

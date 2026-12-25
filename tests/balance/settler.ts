@@ -8,7 +8,7 @@ import type { Command } from '@game/systems';
 import { apply, step } from '@game/step';
 import { dayOf, underAttack, type Colony, type GameState } from '@game/state';
 import { hauler } from '@game/trade';
-import { worth, BALANCED } from './player';
+import { makeDo, worth, BALANCED } from './player';
 
 export interface Manner {
   /** What goes up on Anvil, in order. */
@@ -18,6 +18,8 @@ export interface Manner {
   /** The day the first scout goes out, and the first settlers may. */
   readonly scouts: number;
   readonly settles: number;
+  /** Whatever else they do each time they look. */
+  readonly also?: (state: GameState) => void;
 }
 export const SENSIBLE: Manner = { list: BALANCED, pause: 1, scouts: 3, settles: 1 };
 export const SLOW: Manner = { list: BALANCED, pause: 2.5, scouts: 14, settles: 40 };
@@ -27,7 +29,7 @@ export const CARELESS: Manner = { list: BALANCED, pause: 1, scouts: Infinity, se
 export interface Settled { readonly state: GameState; readonly day: number; readonly settled: number | null; readonly claimed: number | null; readonly robbed: number }
 
 /** Plays until the contract ends, or until a chosen tick. */
-export function settle(state: GameState, { list, pause, scouts, settles }: Manner, until = Infinity): Settled {
+export function settle(state: GameState, { list, pause, scouts, settles, also }: Manner, until = Infinity): Settled {
   const queue = [...list], [anvil] = state.rocks;
   let ready = 0, settled: number | null = null, claimed: number | null = null, robbed = 0;
   const build = (colony: Colony, kind: Kind, good: (cell: number) => number): boolean => {
@@ -71,6 +73,8 @@ export function settle(state: GameState, { list, pause, scouts, settles }: Manne
       if (mines < Math.min(2, Math.floor(second.people / 2))) { if (build(second, 'mine', (cell) => (second.site.seams[cell] === 'nightglass' ? 9 : 0))) ready = 0; continue; }
       if (state.belt.routes.length === 0) { if (freightTrip(state, second.rock, 0, 'ore').trouble === null) { act({ type: 'freight', rock: second.rock, to: 0, cargo: 'ore' }); ready = 0; } continue; }
     }
+    also?.(state);
+    makeDo(state, queue);
     const kind = queue[0];
     if (kind === undefined) continue;
     if (lacking(state, anvil, kind) !== null) continue;

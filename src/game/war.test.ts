@@ -245,6 +245,14 @@ describe('two rocks of ours', () => {
     until(state, () => craftAt(state, 0).length === 1, 90 * DAY);
     expect(craftAt(state, 0)).toHaveLength(1);
   });
+  it('do not leave in the middle of a raid that they have fought in, or their racks would be full again', () => {
+    const state = dry(), [craft] = craftAt(state, 0);
+    if (craft === undefined) throw new Error('No ship');
+    craft.flown = true;
+    expect(stuck(state, 0, theirs(state).rock)).toBe('No ship is ready to go');
+    step(state);
+    expect(stuck(state, 0, theirs(state).rock)).toBeNull();
+  });
   it('do not have Late Fee in the fleet while it is out scouting', () => {
     const state = dry(), dark = state.belt.map.find(({ seen }) => !seen)?.id ?? 0;
     apply(state, { type: 'scout', rock: 0, to: dark });
@@ -446,6 +454,14 @@ describe('a barrage', () => {
     step(state);
     return state;
   };
+  it('does not fire what stood in a silo that was taken down while the game stood still', () => {
+    const state = armed(), annex = theirs(state), [anvil] = state.rocks;
+    put(state, anvil, 'silo', 3);
+    state.barrage.stock.blast = 2 * state.rules.siloHolds;
+    apply(state, { type: 'scrap', rock: 0, cell: 3 });
+    apply(state, { type: 'barrage', rock: annex.rock, from: ground(0), to: ground(4), use: ['blast'] });
+    expect(state.barrage.salvos.at(-1)?.size).toBe(state.rules.siloHolds);
+  });
   it('leaves the ground of the Annex whole, so that it can always be six buildings again, silos first', () => {
     const state = armed(), annex = theirs(state), { plan } = state.barrage, silo = plan.find(({ kind }) => kind === 'silo')?.cell ?? 0, craters = annex.site.craters.length;
     annex.buildings = [];
@@ -530,6 +546,26 @@ describe('a barrage', () => {
       }
     }
     expect(Math.min(hits, saved)).toBeGreaterThan(20);
+  }, 60_000);
+  it('does no more than was promised when the Annex shoots, with a missile catcher too', () => {
+    let down = 0;
+    // One in thousands can do one more: with fewer missiles before it, a scatter finds more still standing beside it.
+    for (let seed = 1; seed <= 25; seed += 1) {
+      const state = newGame('5b', seed), rng = createRng(seed), pick = (most: number): number => Math.floor(rng.next() * most), annex = theirs(state), [anvil] = state.rocks;
+      expect(annex.buildings.filter(({ kind }) => kind === 'catcher')).toHaveLength(1);
+      state.barrage.sent = pick(5) + 1;
+      put(state, anvil, 'silo', 0);
+      put(state, anvil, 'solar', 1);
+      step(state);
+      state.barrage.stock = { blast: pick(9), scatter: pick(9), burner: pick(4), breaker: pick(3), decoy: pick(8) };
+      const from = ground(pick(CELLS)), to = ground(pick(CELLS)), words = foresee(state, annex.rock, fallOf(state.barrage.stock, WARHEADS, from, to));
+      apply(state, { type: 'barrage', rock: annex.rock, from, to, use: WARHEADS });
+      const { id } = state.barrage.salvos.at(-1) ?? { id: 0 };
+      const real = until(state, (events) => { state.result = null; return events.some((event) => event.type === 'salvoOver' && event.salvo.id === id); }).flatMap((event) => (event.type === 'salvoOver' && event.salvo.id === id ? [event.salvo] : []))[0];
+      expect(real?.flat.length).toBeLessThanOrEqual(words.flat.length);
+      down += real?.down ?? 0;
+    }
+    expect(down).toBeGreaterThan(20);
   }, 60_000);
   it('counts only what it did itself, and only its own missiles, when two are over one rock', () => {
     const state = armed(), { rock, buildings } = theirs(state), [far] = buildings;

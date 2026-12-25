@@ -10,6 +10,7 @@ import { isSpared, provoke } from './relations';
 import { garrison } from './rival';
 import { colonyAt, contractOf, underAttack, type Colony, type GameState, type Ship } from './state';
 import type { Command, GameEvent, System } from './systems';
+import { hauler } from './trade';
 import { fireRacks } from './war';
 
 /** Late Fee, which joins every fight. Every contract won with a map to fly over, and every named ship sunk is a medal, and every battle it barely came home from is a scar. */
@@ -47,6 +48,8 @@ export interface FleetState {
   contempt: ContemptState | null;
   /** The last time the hauler had to keep out of a battle: the tick it left, or would have, and the tick it is back at the dock. That is null until the sky is clear. */
   away: { readonly from: number; readonly back: number | null } | null;
+  /** The last tick in which the hauler lay at the dock. */
+  tied: number | null;
 }
 
 export type FleetCommand =
@@ -107,8 +110,8 @@ export function lateFeeStays(state: GameState, from: number): string | null {
   return !isReady(state, own) ? 'Late Fee is not ready yet' : own.at === null || flying(state, own.id) ? 'Late Fee is with the fleet' : own.at !== from ? 'Late Fee is on another rock' : null;
 }
 
-/** Who goes when the fleet is sent from a rock. */
-export const sailors = (state: GameState, from: number): Craft[] => craftAt(state, from).filter((craft) => isReady(state, craft) && !craft.stays);
+/** Who goes when the fleet is sent from a rock. Whoever has fought in a raid stays until it is over, or a round trip would fill its racks again. */
+export const sailors = (state: GameState, from: number): Craft[] => craftAt(state, from).filter((craft) => isReady(state, craft) && !craft.stays && !craft.flown);
 /** Days for a fleet to get there, at the pace of its slowest ship. */
 export function fleetDays(state: GameState, from: number, to: number, crafts: readonly Craft[]): number {
   const pace = Math.min(...crafts.map(({ hull, parts }) => cruise(state, { hull, parts, side: 'us' })));
@@ -293,13 +296,13 @@ export const fleet: System = {
   slice: {
     name: 'fleet',
     whole: shape<FleetState>({
-      flagship: shape<Flagship>({ hull: one(...CRAFT_HULLS), scars: count, medals: count }), ships: list(craft), sunk: list(text), away: orNull(shape<NonNullable<FleetState['away']>>({ from: count, back: orNull(count) })),
+      flagship: shape<Flagship>({ hull: one(...CRAFT_HULLS), scars: count, medals: count }), ships: list(craft), sunk: list(text), away: orNull(shape<NonNullable<FleetState['away']>>({ from: count, back: orNull(count) })), tied: orNull(count),
       contempt: orNull(shape<ContemptState>({ hp: (value) => number(value) && Number(value) <= HULLS.contempt.hp, act: count, lair: count, next: orNull(count), dented: count })),
     }),
     entries: { ships: { parts: [], whole: 1, at: 0, ready: 0, stays: false, flown: false } },
   },
   start(state) {
-    state.fleet = { flagship: PLAIN_FLAGSHIP, ships: [], sunk: [], contempt: newContempt(state), away: null };
+    state.fleet = { flagship: PLAIN_FLAGSHIP, ships: [], sunk: [], contempt: newContempt(state), away: null, tied: null };
     if (isWar(state)) newCraft(state, FLAGSHIP, PLAIN_FLAGSHIP.hull, ['gun'], 0);
   },
   carryIn(state, { flagship }) {
@@ -317,7 +320,11 @@ export const fleet: System = {
     }
     const [anvil] = state.rocks, raided = isWar(state) && underAttack(anvil);
     const { away } = state.fleet;
-    if (raided && away?.back !== null) state.fleet.away = { from: Math.max(state.tick + 1, away?.back ?? 0), back: null };
+    if (raided && away?.back !== null) {
+      const back = away?.back ?? 0;
+      // While it waits out the last battle it is away already. If it is on its way back in, it turns round at the dock.
+      state.fleet.away = { from: away !== null && back > state.tick + 1 && hauler(state).ticks !== back - state.tick ? away.from : Math.max(state.tick + 1, back), back: null };
+    }
     if (!raided && away?.back === null) state.fleet.away = { ...away, back: Math.max(state.tick, away.from) + RETURNS };
     // Whoever is ready while a raid is overhead takes off at once.
     if (raided) scramble(state, anvil, state.fleet.ships.filter(({ ready, at }) => ready === state.tick && at === 0));

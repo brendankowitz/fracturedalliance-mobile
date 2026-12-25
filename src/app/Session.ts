@@ -1,6 +1,6 @@
 /** One contract being played: the clock, what the player is holding, and what has just happened. */
 import { affords } from '@game/colony';
-import { TICKS_PER_SECOND } from '@game/content';
+import { TICKS_PER_SECOND, type Kind } from '@game/content';
 import { colonyAt, type Colony, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import type { Command, GameEvent } from '@game/systems';
@@ -28,6 +28,10 @@ export class Session {
   note = '';
   version = 0;
   menu = false;
+  /** Kinds that can be built from now on, until the player has seen them light up in the strip. */
+  fresh: readonly Kind[] = [];
+  /** The sheet behind the Credits box. */
+  money = false;
   readonly #charter: Charter;
   #noteFor = 0;
   #owed = 0;
@@ -51,7 +55,7 @@ export class Session {
   /** The rock of ours that the panels are about, also while the player looks at somebody else's. */
   get home(): Colony { return this.colony.owner === 'us' ? this.colony : this.state.rocks[0]; }
   /** Something lies over the game, so whatever was being held is let go of. */
-  get covered(): boolean { return this.call !== null || this.menu || this.choosing; }
+  get covered(): boolean { return this.call !== null || this.menu || this.money || this.choosing; }
   say(note: string): void { this.note = note; this.#noteFor = NOTE_SECONDS; }
   hush(): void { this.note = ''; this.#noteFor = 0; }
 
@@ -59,7 +63,7 @@ export class Session {
   get part(): number { return this.stopped ? 0 : this.#owed; }
   /** Two gifts wait to be chosen between. */
   get choosing(): boolean { return this.state.quick.gifts.length > 0; }
-  get stopped(): boolean { return this.speed === 0 || this.call !== null || this.menu || this.choosing || this.state.result !== null; }
+  get stopped(): boolean { return this.speed === 0 || this.covered || this.state.result !== null; }
 
   /** A run is flown by hand, so Fast has to wait until it is over. */
   get #pace(): number { return this.state.burn.run === null ? this.speed : Math.min(1, this.speed); }
@@ -116,6 +120,7 @@ export class Session {
   #tell(events: readonly GameEvent[]): void {
     if (events.some(({ type }) => type === 'ramBegan')) { this.open('burn'); this.rock = 0; }
     if (events.some(({ type }) => type === 'ramOver')) this.visit(0);
+    for (const event of events) if (event.type === 'plansLanded') this.fresh = event.kinds; else if (event.type === 'plansCopied') this.fresh = [event.kind];
     for (const event of events) for (const { notes } of TELLS) {
       const note = (notes?.[event.type] as ((event: GameEvent, state: GameState) => string | null) | undefined)?.(event, this.state);
       if (typeof note === 'string') this.say(note);
@@ -138,4 +143,5 @@ export class Session {
   turnTo(rock: number): void { if (this.rock !== rock) { this.rock = rock; this.changed(); } }
   #putDown(): void { this.looks.board = { kind: null, cell: null }; this.looks.map = { rock: null, from: null, pull: null, spot: null }; this.changed(); }
   setMenu(open: boolean): void { this.menu = open; this.changed(); }
+  setMoney(open: boolean): void { this.money = open; this.changed(); }
 }

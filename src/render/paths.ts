@@ -5,7 +5,7 @@
 import { FLAT, type Point } from '@game/board';
 import { contractOf, type GameState } from '@game/state';
 import { DAY } from '@game/content';
-import { hauler, odoBuys } from '@game/trade';
+import { hauler, odoBuys, type HaulerClock } from '@game/trade';
 
 export interface Pose extends Point { readonly heading: number; readonly thrust: number }
 
@@ -21,15 +21,38 @@ export const DOCK: Point = { x: 8, y: -196 };
 export const ARRIVE = DAY * 0.9, DEPART = DAY * 0.8;
 const easeOut = (p: number): number => 1 - (1 - p) ** 2.2;
 
-export function haulerPose(state: GameState, part: number): Pose | null {
-  const clock = hauler(state);
-  if (clock.docked) {
-    const t = (state.tick + part) / 30;
-    return { x: DOCK.x, y: DOCK.y + Math.sin(t * 1.1) * 2.5, heading: 0, thrust: 0 };
+/** It rides a little up and down at the dock, by a clock that never starts anew. */
+const ride = (tick: number): number => Math.sin((tick / 30) * 1.1) * 2.5;
+/** Ticks for the light over the dock to come on and go out. */
+const LIGHT = 24;
+/** `moored` is 1 at the dock and 0 on its way, with a moment in between. */
+export interface Berth extends Pose { readonly moored: number }
+export function haulerPose(state: GameState, part: number): Berth | null {
+  const { flight } = state.burn, now = state.tick + part;
+  if (flight === null || now - flight.since >= DEPART) return berth(hauler(state), now, part);
+  // It cannot land on a rock that takes off, so it turns away from wherever it was.
+  const { since } = flight, met = hauler({ ...state, tick: since, burn: { ...state.burn, flight: null, skipped: null } }), at = berth(met, since, 0);
+  if (at === null || met.docked || met.ticks > ARRIVE) return berth(hauler(state), now, part);
+  const next = berth(met, since, 1) ?? at, keeps = DEPART / 3, p = (now - since) / DEPART;
+  return { ...along(at, { x: at.x + (next.x - at.x) * keeps, y: at.y + (next.y - at.y) * keeps }, { x: 200, y: -290 }, { x: 390, y: -340 }, p), thrust: at.thrust + (1 - at.thrust) * Math.min(1, (now - since) / LIGHT), moored: 0 };
+}
+/** Where the hauler is by any clock. `now` only times how it rides at the dock. The way in only ever flattens out, and the way out only ever climbs. `low`: it comes and goes lower, because something is written across the sky. */
+export function berth(clock: HaulerClock, now: number, part: number, low = false): Berth | null {
+  const t = clock.ticks + part;
+  if (clock.docked) { const moored = Math.min(1, t / LIGHT); return { x: DOCK.x, y: DOCK.y + ride(now) * moored, heading: 0, thrust: 0, moored }; }
+  if (clock.ticks <= ARRIVE) {
+    const p = Math.max(0, 1 - (clock.ticks - part) / ARRIVE), pose = low
+      ? along({ x: -390, y: -240 }, { x: -260, y: -215 }, { x: -130, y: DOCK.y }, DOCK, easeOut(p))
+      : along({ x: -340, y: -290 }, { x: -235, y: -244 }, { x: -130, y: DOCK.y }, DOCK, easeOut(p));
+    // The engines die down as it slows.
+    return { ...pose, thrust: (1 - p) ** 0.8, moored: 0 };
   }
-  if (clock.ticks <= ARRIVE) return along({ x: -330, y: -330 }, { x: -230, y: -330 }, { x: -130, y: DOCK.y }, DOCK, easeOut(1 - (clock.ticks - part) / ARRIVE));
-  const p = (clock.sinceLeft + part) / DEPART;
-  return p < 1 ? along(DOCK, { x: 110, y: DOCK.y }, { x: 230, y: -260 }, { x: 330, y: -400 }, p ** 1.8) : null;
+  const left = clock.sinceLeft + part, p = left / DEPART;
+  if (p >= 1) return null;
+  const out = p ** 1.8, last = clock.turned === true ? 0 : Math.max(0, 1 - left / LIGHT), pose = low
+    ? along(DOCK, { x: 120, y: DOCK.y }, { x: 240, y: -206 }, { x: 390, y: -250 }, out)
+    : along(DOCK, { x: 120, y: DOCK.y }, { x: 240, y: -232 }, { x: 350, y: -296 }, out);
+  return { ...pose, y: pose.y + ride(now) * last, thrust: Math.min(1, left / LIGHT), moored: last };
 }
 
 /** Where Odo waits, when he deals with this captain or in this belt. He comes on the first day, and stays. */
