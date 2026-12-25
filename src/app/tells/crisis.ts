@@ -76,6 +76,7 @@ export const crisisTells: Tells = {
   calm(state, colony) {
     const { now, over, waves, due } = state.crisis, standing = (what: (b: Building) => boolean): number => colony.buildings.filter((b) => what(b) && finished(b)).length;
     if (now === 'tide' && over === null) return isFalling(state) ? null : preparing(state, colony);
-    return now === null || over !== null || waves > 0 ? null : `The recall comes in ${days(due - state.tick)}. You have ${several(standing(shootsShips), 'turret')} and ${several(standing(({ kind }) => kind === 'shield'), 'shield')}.`;
+    // Before the caretakers there is nothing to build, and the header counts the days.
+    return now !== 'recall' || over !== null || waves > 0 ? null : `The recall comes in ${days(due - state.tick)}. You have ${several(standing(shootsShips), 'turret')} and ${several(standing(({ kind }) => kind === 'shield'), 'shield')}.`;
   },
 };

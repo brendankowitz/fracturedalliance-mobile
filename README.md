@@ -84,9 +84,11 @@ blueprint that bends a rule. The sky, the rocks and the truth about the last nig
 **The open belt** is a round of about twelve minutes. Every hauler asks for more than the one before, and three that
 leave short end it. A belt code of three words gives a friend the same belt, and everyone gets the same belt of the day.
 
-Halfway through a round, something large goes wrong, and you are told in good time. Either Helion calls everything
-back and comes to fetch it, or a great tide pulls your rock towards the planet and only your engines hold it. Hold out,
-and the next haulers ask for less.
+Halfway through a round, something large goes wrong, and you are told in good time. Helion calls everything back and
+comes to fetch it. Or a great tide pulls your rock towards the planet, and only your engines hold it. Or old repair
+machines arrive to put everything back where it was, with glue. Hold out, and the next haulers ask for less.
+
+<img src="docs/screenshots/crisis.jpg" width="100%" alt="The recall: a white and orange Helion ship hangs over a colony on red alert, with its health bar half empty. The great tide: dust streams past, and an engine under the rock burns bright. The caretakers: two buildings sit under pink glue, and flags stand on two more." />
 
 <img src="docs/screenshots/again.jpg" width="100%" alt="Choosing a captain: a portrait, a gift and a flaw. Late in a round: a crowded rock, and a hauler that wants a great many crates. The end of a round: a picture of the colony with the score and the belt code, to share." />
 

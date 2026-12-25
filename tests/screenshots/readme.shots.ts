@@ -1,9 +1,13 @@
 /** The pictures in the README. A scripted player brings each colony to its moment, and the real game draws it. */
 import { expect, test, type Page } from '@playwright/test';
+import { gluedNow } from '../../src/game/care';
 import { DAY, type Kind } from '../../src/game/content';
 import { seedOf } from '../../src/game/code';
 import type { ContractId } from '../../src/game/contracts';
+import { crisisOf } from '../../src/game/crisis';
 import type { GameState } from '../../src/game/state';
+import { areBurning, isHigh } from '../../src/game/tide';
+import type { CrisisId } from '../../src/story/crises';
 import { apply, step } from '../../src/game/step';
 import { hauler } from '../../src/game/trade';
 import { CONTRACT_STORY, type StoryContractId } from '../../src/story/contracts';
@@ -169,6 +173,27 @@ test('round and postcard', async ({ page }) => {
   await expect(page.locator('.postcard')).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(1200);
   await snap(page, 'postcard');
+});
+
+/** A round in which this goes wrong, from the first moment that `is` one for a picture. Nobody is on the line. */
+function inCrisis(id: CrisisId, is: (state: GameState) => boolean): Profile {
+  const habit = HABITS.find(({ name }) => name === 'digger'), seen: { moment?: GameState } = {};
+  if (habit === undefined) throw new Error('Nobody to play');
+  for (let seed = 1; seed < 200 && seen.moment === undefined; seed += 1) if (crisisOf(seed) === id) playBelt(seed, habit, {}, (state) => { if (seen.moment === undefined && state.crisis.news.length === 0 && state.quick.call === null && state.finds.open === null && state.quick.gifts.length === 0 && is(state)) seen.moment = structuredClone(state); });
+  if (seen.moment === undefined) throw new Error('It never came to that');
+  return { ...newProfile(7), contract: '3a', path: ['1', '2'], plates: [1, 2], flown: true, quickRun: seen.moment };
+}
+for (const [id, is] of [
+  ['recall', ({ crisis: { closer }, rocks: [anvil] }) => closer !== null && anvil.ships.some((ship) => ship.id === closer && ship.y > 0)],
+  ['tide', (state) => isHigh(state) && state.crisis.hard && areBurning(state) && state.crisis.slip > 0.15],
+  ['caretakers', (state) => gluedNow(state) >= 2 && state.crisis.marks.length >= 4],
+] as const satisfies readonly (readonly [CrisisId, (state: GameState) => boolean])[]) test(id, async ({ page }) => {
+  await open(page, inCrisis(id, is));
+  await page.getByRole('button', { name: 'Open belt' }).tap();
+  await page.getByTestId('belt-on').tap();
+  await page.getByRole('button', { name: 'Go', exact: true }).tap();
+  await page.waitForTimeout(900);
+  await snap(page, id);
 });
 
 /** Every call of a contract, and every clue, so that none comes up over the picture. */

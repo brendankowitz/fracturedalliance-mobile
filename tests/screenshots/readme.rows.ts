@@ -4,7 +4,7 @@ import { test } from '@playwright/test';
 
 const ROWS = {
   start: ['title', 'build', 'raid'], money: ['trade', 'money', 'plans'], story: ['flight', 'call', 'plate'], belt: ['map', 'second', 'find'],
-  people: ['choice', 'comms', 'demand'], war: ['battle', 'aiming', 'barrage'], last: ['sides', 'ram', 'guard'], again: ['captain', 'round', 'postcard'],
+  people: ['choice', 'comms', 'demand'], war: ['battle', 'aiming', 'barrage'], last: ['sides', 'ram', 'guard'], again: ['captain', 'round', 'postcard'], crisis: ['recall', 'tide', 'caretakers'],
 } as const;
 
 test.use({ viewport: { width: 1290, height: 892 }, deviceScaleFactor: 1.25, isMobile: false, hasTouch: false });

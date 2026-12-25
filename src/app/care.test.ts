@@ -168,6 +168,9 @@ describe('the caretakers', () => {
     step(state);
     expect(colonyTells.urgent?.(state, anvil)).toBe('Not enough air. Tap the glued life dome, and our people go there first.');
   });
+  it('are never taken for the recall', () => {
+    for (const state of [during(belt(), ({ crisis: { now } }) => now === null), tidying(20)]) expect(crisisTells.calm?.(state, state.rocks[0])).toBeNull();
+  });
   it('ring with each call once', () => {
     const state = belt(), rang: string[] = [];
     during(state, () => {
