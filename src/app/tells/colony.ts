@@ -1,17 +1,17 @@
 import { beltRock } from '@game/belt';
 import { CELLS } from '@game/board';
-import { canBuild, fits, isComfortable, lacking, rentsOf, roomIn, supply, tightest } from '@game/colony';
+import { fits, isComfortable, lacking, rentsOf, roomIn, supply, tightest } from '@game/colony';
 import { BUILDINGS, DAY, ORE, type Kind } from '@game/content';
 import { landsIn } from '@game/plans';
 import { at, colonyAt, type Colony, type GameState } from '@game/state';
 import { canBorrow, hauler } from '@game/trade';
 import { broke, MAKES, moneyAdvice } from '../money';
+import { canAdd, toAdd } from './build';
 import type { Tells } from './tells';
 import { days, people } from './words';
 
 const EVERY_CELL = Array.from({ length: CELLS }, (_, cell) => cell);
 const somewhere = (state: GameState, colony: Colony, kind: Kind): boolean => EVERY_CELL.some((cell) => fits(state, colony, kind, cell));
-const canAdd = (state: GameState, colony: Colony, kind: Kind): boolean => EVERY_CELL.some((cell) => canBuild(state, colony, kind, cell));
 
 export const colonyTells: Tells = {
   notes: {
@@ -48,7 +48,7 @@ export const colonyTells: Tells = {
     if (lacking(state, colony, 'mine')?.includes('worker') === true) {
       if (roomIn(plan) > colony.people) return `More people arrive on the next hauler, in ${days(clock.docked ? state.rules.haulerEvery * DAY - clock.ticks : clock.ticks)}.`;
       const need = tightest(plan), kind = MAKES[need];
-      return somewhere(state, colony, kind) ? `The colony is out of ${need}. Add a ${BUILDINGS[kind].name.toLowerCase()}.` : `The colony is out of ${need}.`;
+      return somewhere(state, colony, kind) ? `The colony is out of ${need}. ${toAdd(state, colony, kind)}` : `The colony is out of ${need}.`;
     }
     return isComfortable(state, colony) ? `People are comfortable, and pay ${rentsOf(state).comfortable} each a day.` : null;
   },

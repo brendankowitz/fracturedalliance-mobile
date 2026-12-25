@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bringContempt } from '@game/contempt';
-import { DAY } from '@game/content';
+import { fits } from '@game/colony';
+import { BUILDINGS, DAY } from '@game/content';
 import { CONTRACTS } from '@game/contracts';
 import { newGame } from '@game/newGame';
 import { launch, planRaid, warning } from '@game/raid';
@@ -8,6 +9,7 @@ import { PLAIN } from '@game/rules';
 import { newBuilding, type GameState } from '@game/state';
 import { step } from '@game/step';
 import { advice, raidWatch } from './advice';
+import { toAdd } from './tells/build';
 
 /** A Company colony on the morning of a day, with something damaged and no money to mend it. */
 function battered(day: number, raids: number): GameState {
@@ -101,5 +103,36 @@ describe('the threats of the war', () => {
     while (state.barrage.sent === 0) step(state);
     expect(raidWatch(state)).toEqual({ text: `Missiles in ${Math.ceil(state.rules.raidWarningDays)} days`, near: true });
     expect(advice(state, state.rocks[0])).toContain('where the rings are');
+  });
+});
+
+describe('the store and the hauler', () => {
+  /** Mines that run, and so many crates in the store. */
+  function mining(crates: number, credits: number, day: number): GameState {
+    const state = newGame('1', 4), [anvil] = state.rocks;
+    for (let n = 0; n < 2; n += 1) anvil.buildings.push({ ...newBuilding(state.nextId + n, 'mine', anvil.site.seams.findIndex((_, cell) => fits(state, anvil, 'mine', cell)), DAY), on: true });
+    return Object.assign(state, { nextId: state.nextId + 2, credits, tick: (day - 1) * DAY, rocks: [{ ...anvil, stores: { ...anvil.stores, ember: crates } }] });
+  }
+  const said = (state: GameState): string => advice(state, state.rocks[0]);
+  it('names the way out of a full store while it can be paid for and is still in time', () => {
+    const { cost } = BUILDINGS.vault;
+    expect(said(mining(12, cost, 3))).toBe('The store is full. A vault holds 20 more. Next hauler in 5 days.');
+    expect(said(mining(12, cost - 1, 3))).toBe('The store is full. Next hauler in 5 days.');
+    expect(said(mining(12, cost, 7))).toBe('The store is full. Next hauler in 1 day.');
+  });
+  it('asks for a visit to Trade only while it is worth one, or it is the last chance', () => {
+    expect(said(mining(3, 50, 9))).toBe('Hauler here for 4 days. Open Trade to load it.');
+    expect(said(mining(2, 50, 9))).not.toContain('Open Trade');
+    expect(said(mining(2, 50, 12))).toBe('Hauler here for 1 day. Open Trade to load it.');
+  });
+  it('says what is missing for the building it asks for', () => {
+    const state = mining(0, 5000, 2), [anvil] = state.rocks, crowded = (credits: number): string => toAdd({ ...state, credits }, anvil, 'habitat');
+    const { cost } = BUILDINGS.habitat;
+    // The two mines take all the power there is.
+    expect(crowded(cost)).toBe('Add solar, then a habitat.');
+    anvil.buildings.push({ ...newBuilding(state.nextId, 'solar', anvil.site.seams.findIndex((_, cell) => fits(state, anvil, 'solar', cell)), DAY), on: true });
+    expect(crowded(cost)).toBe('Add a habitat.');
+    expect(crowded(cost - 1)).toBe('Save 1 more credit for a habitat.');
+    expect(crowded(cost - 40)).toBe('Save 40 more credits for a habitat.');
   });
 });

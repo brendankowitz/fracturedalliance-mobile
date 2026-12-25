@@ -1,7 +1,12 @@
 import { digging, stored, storeSize } from '@game/colony';
+import { DAY, VAULT_STORE } from '@game/content';
 import { buyer, canLoad, hauler, staysFor } from '@game/trade';
+import { canAdd } from './build';
 import type { Tells } from './tells';
 import { days } from './words';
+
+/** The fewest crates that are worth opening Trade for while there is time. */
+const WORTH_A_TRIP = 3;
 
 export const tradeTells: Tells = {
   notes: { movedIn: (event) => `${event.people === 1 ? '1 new person has' : `${event.people} new people have`} moved in.`, loan: () => '300 credits from Marlow. The next 15 crates are Helion’s.',
@@ -14,13 +19,16 @@ export const tradeTells: Tells = {
       if (stored(colony) < storeSize(colony) || digging(state, colony) === 0) return null;
       return state.belt.routes.some((route) => route.from === colony.rock && route.cargo === 'ore' && !route.sold) ? 'The store is full. The freighter will take some.' : 'The store is full. Send a freighter to Anvil from Scan.';
     }
-    if (canLoad(state, colony) && stored(colony) > 0) return `Hauler here for ${days(staysFor(state))}. Open Trade to load it.`;
+    // What a mine has dug since the store was emptied can wait for the last day.
+    if (canLoad(state, colony) && stored(colony) >= (staysFor(state) > DAY ? WORTH_A_TRIP : 1)) return `Hauler here for ${days(staysFor(state))}. Open Trade to load it.`;
     if (buyer(state, colony) === 'odo' && stored(colony) >= storeSize(colony)) return 'The store is full. Odo will take some off your hands: open Trade.';
-    return stored(colony) >= storeSize(colony) && digging(state, colony) > 0 ? `The store is full. Next hauler in ${days(clock.ticks)}.` : null;
+    if (stored(colony) < storeSize(colony) || digging(state, colony) === 0) return null;
+    // On the last day before it lands, a vault would come too late to be filled.
+    return `The store is full. ${clock.ticks > DAY && canAdd(state, colony, 'vault') ? `A vault holds ${VAULT_STORE} more. ` : ''}Next hauler in ${days(clock.ticks)}.`;
   },
   calm(state, colony) {
     const clock = hauler(state);
     if (colony.rock !== 0) return clock.docked ? 'The hauler is at Anvil.' : `Next hauler at Anvil in ${days(clock.ticks)}.`;
-    return clock.docked ? 'The store is empty. The hauler can wait.' : `Next hauler in ${days(clock.ticks)}.`;
+    return clock.docked ? stored(colony) > 0 ? 'The store is nearly empty. The hauler can wait.' : 'The store is empty. The hauler can wait.' : `Next hauler in ${days(clock.ticks)}.`;
   },
 };
