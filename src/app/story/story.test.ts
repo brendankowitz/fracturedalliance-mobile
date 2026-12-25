@@ -102,3 +102,20 @@ describe('nobody is ever stuck in a call', () => {
     expect(texts.some(({ text }) => text === 'Not today')).toBe(false);
   });
 });
+
+it('has the crew speak of the alarm in contract 4 while the first ships are still on their way, and once', () => {
+  const state = newGame('4', 3), rings = (): boolean => CONTRACT_CALLS['4'].when['4-alarm']?.(state, NO_CHARTER) === true;
+  expect(rings()).toBe(false);
+  // Nobody answers Vex.
+  for (let n = 0; n < 60 * DAY && !rings(); n += 1) step(state);
+  expect(rings()).toBe(true);
+  expect(state.rocks[0].ships).toEqual([]);
+  const seen = state.tick;
+  for (let n = 0; n < 9 * DAY && state.rocks[0].ships.length === 0; n += 1) step(state);
+  // Time enough to put up a gun, which takes a day.
+  expect(state.tick - seen).toBeGreaterThan(2 * DAY);
+  // The next ones are no news.
+  state.relations.raids.kryll.sent = 2;
+  state.raid.coming.push({ who: 'kryll', rock: 0, ships: 2, volleys: 2, due: state.tick + 6 * DAY });
+  expect(rings()).toBe(false);
+});

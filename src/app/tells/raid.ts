@@ -34,6 +34,8 @@ export const raidTells: Tells = {
   urgent(state, colony) {
     const raider = colony.ships.find((ship) => isEnemy(colony, ship));
     if (raider?.hull === 'contempt') return battleLine(state, colony);
+    // Without a turret the alarm only stops the mines.
+    if (raider !== undefined && !colony.alert && colony.buildings.some((b) => b.on && shootsShips(b))) return `${whose(state, raider.side)} raiders! Tap Alert: turrets fire twice as fast.`;
     if (raider !== undefined) return colony.alert ? 'Red alert: turrets fire twice as fast, mines stop.' : `${whose(state, raider.side)} raiders! Tap one and every gun goes for it.`;
     if (colony.alert) return 'Mines are stopped. End the red alert to dig again.';
     return canAdd(state, colony, 'popgun') ? tooFewGuns(state, colony) : null;

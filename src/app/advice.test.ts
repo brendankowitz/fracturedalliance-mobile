@@ -169,4 +169,13 @@ describe('before and during a raid', () => {
     state.rocks[0].stores.ember = 9;
     expect(said(state)).toContain('Open Trade to load it.');
   });
+  it('names the Alert button while raiders are here, but only to whoever has a gun for it', () => {
+    for (const guns of [0, 1]) {
+      const state = guarded(30, guns), [anvil] = state.rocks;
+      launch(state, anvil, { who: 'kryll', ships: 2, volleys: 1 }, []);
+      expect(said(state)).toBe(guns === 0 ? 'Kryll raiders! Tap one and every gun goes for it.' : 'Kryll raiders! Tap Alert: turrets fire twice as fast.');
+      anvil.alert = true;
+      expect(said(state)).toBe('Red alert: turrets fire twice as fast, mines stop.');
+    }
+  });
 });
