@@ -91,7 +91,7 @@ const drying = (state: GameState, colony: Colony, cell: number): string => { con
 function tidying(state: GameState, b: Building): string | null {
   const { marks } = state.crisis, mark = marks.find(({ id }) => id === b.id);
   if (mark === undefined) return null;
-  const people = talkers(state), wait = `${people} ${people === 1 ? 'person talks' : 'people talk'} to them`, here = talkedTo(state) === mark, free = `${days(mark.left / people)}`;
+  const people = talkers(state), wait = `${people} ${people === 1 ? 'person talks' : 'people talk'} to them`, here = talkedTo(state) === mark, free = days(mark.left / people);
   return mark.glued ? `Glued shut, so it stands still. ${here ? `${wait}: free in ${free}.` : 'Our people come here next.'}` : `Flagged: glued in ${days(mark.due - state.tick)}. ${here ? `${wait}: gone in ${free}.` : 'Our people come here next.'}`;
 }
 

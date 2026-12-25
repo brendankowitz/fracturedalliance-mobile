@@ -7,6 +7,7 @@ import { isAllOut, markOn } from './glue';
 import { createRng } from './rng';
 import { at, colonyAt, contractOf, dayOf, deadlineOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
 import type { Command, GameEvent, System } from './systems';
+import { FALL, HARD } from './tide';
 import { hasPlans, isTurret } from './turrets';
 
 const NOISY: ReadonlySet<Kind> = new Set<Kind>(['mine', 'refinery']);
@@ -192,7 +193,7 @@ export function ruleOf({ rules, mode }: GameState, kind: Kind): string {
     case 'life': return `Makes air for ${rules.airSupply} people.`;
     case 'water': return `Makes water for ${rules.waterSupply} people.${rules.waterAnywhere ? '' : ' Needs ice.'}`;
     case 'vault': return `Stores ${VAULT_STORE} more crates.${rules.vaultsHidden ? ' Raiders cannot find it.' : ' Raiders go for it first.'}`;
-    case 'engine': return mode === 'quick' ? 'Holds us in the great tide. Burns 1 ember a day while it lasts.' : BUILDINGS.engine.rule;
+    case 'engine': return mode === 'quick' ? `Holds us in the great tide. Burns ${FALL.ember} ember a day while it lasts, and ${FALL.ember * HARD} with Burn on.` : BUILDINGS.engine.rule;
     case 'silo': return `Holds ${rules.siloHolds} warheads.`;
     default: return `${BUILDINGS[kind].rule}${rules.turretsNeedAlert && isTurret({ kind }) ? ' Only on red alert.' : ''}`;
   }

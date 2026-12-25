@@ -10,7 +10,7 @@ import type { GameEvent } from './systems';
  */
 export const FALL = { days: 10, pull: 1, high: { from: 4, days: 3, pull: 2 }, push: 0.45, slips: 6, ember: 0.5 } as const;
 /** How many times as much an engine burns, and pushes, when it burns hard. */
-const HARD = 2;
+export const HARD = 2;
 
 /** From the warning to the end: engines can be built, and Odo sells ember at cost. */
 export const isTide = ({ crisis: { now, over } }: Pick<GameState, 'crisis'>): boolean => now === 'tide' && over === null;

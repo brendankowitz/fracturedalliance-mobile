@@ -1,5 +1,6 @@
 import { Container, Texture, type Application } from 'pixi.js';
 import { expect, it } from 'vitest';
+import { step } from '@game/step';
 import { newWarship } from '@game/hulls';
 import { newGame } from '@game/newGame';
 import { ALTITUDE, inPicture } from '@game/raid';
@@ -36,4 +37,15 @@ it('marks whoever we fight, over our own rock and over somebody else\'s, and nev
     draw();
     expect(rings(stage)).toBe(4);
   }
+});
+
+it('lets the dust of the great tide stream while the game goes on, and stops it with the game', () => {
+  const state = newGame('2', 4, undefined, 'quick'), stage = new Container(), board = new Board({ screen: { width: 390, height: 844 }, stage } as unknown as Application, ART);
+  Object.assign(state.crisis, { now: 'tide', due: 0 });
+  const stones = (): number[] => (stage.children[1]?.children ?? []).slice(1).map(({ x }) => Math.round(x * 100)), draw = (part: number): number[] => { board.draw(state, 0, { kind: null, cell: null }, part, 0.03); return stones(); };
+  draw(0);
+  const before = draw(0.5);
+  expect(draw(0.5)).toEqual(before);
+  step(state);
+  expect(draw(0.5)).not.toEqual(before);
 });

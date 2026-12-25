@@ -8,15 +8,15 @@ import { areTidying, isCare } from './glue';
 import { newShip } from './hulls';
 import { MISSES } from './quick';
 import { launch } from './raid';
-import { mixSeed } from './rng';
+import { createRng, mixSeed } from './rng';
 import { finished, type GameState, type Rival } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { isFalling, isTide, stepTide } from './tide';
 import { hauler } from './trade';
 
 /** In the order that they came into the game, so that a round of an older one still finds its own. */
-const LATER: readonly CrisisId[] = ['recall', 'tide', 'caretakers'];
-/** How many there were before a round kept that itself. */
+const CRISIS_IDS: readonly CrisisId[] = ['recall', 'tide', 'caretakers'];
+/** How many a belt could have before a round kept that itself. */
 export const AMONG_BEFORE = 2;
 /** What somebody rings about, in the order that it happens. */
 export const NEWS = ['warning', 'truce', 'arrival', 'middle', 'held', 'lost'] as const;
@@ -68,7 +68,7 @@ const TRUCE_AFTER = 2;
 /** Buildings that break when we slip all the way, or when the caretakers have finished with us. */
 const BREAKS = 3;
 /** The one that threatens this belt. It comes from the seed, so everyone with the same code meets the same one. */
-export const crisisOf = (seed: number, among: number = LATER.length): CrisisId => LATER[mixSeed(seed, 78) % among] ?? 'recall';
+export const crisisOf = (seed: number, among = CRISIS_IDS.length): CrisisId => CRISIS_IDS[Math.floor(createRng(mixSeed(seed, 78)).next() * among)] ?? 'recall';
 
 /** The rivals keep the peace from the warning on, and for the rest of the round if it was held. */
 export const isTruce = ({ crisis: { now, over } }: GameState): boolean => now !== null && over !== 'lost';
@@ -153,9 +153,9 @@ function step(state: GameState, events: GameEvent[]): void {
 export const crisis: System = {
   slice: {
     name: 'crisis',
-    whole: shape<CrisisState>({ among: count, now: one(null, ...LATER), due: count, news: list(one(...NEWS)), waves: count, closer: orNull(count), over: one(null, 'held', 'lost'), lamp: flag, owed: count, slip: number, hard: flag, fuel: number, lit: flag, marks: list(shape<Mark>({ id: count, glued: flag, due: count, left: number })), first: orNull(count) }),
+    whole: shape<CrisisState>({ among: count, now: one(null, ...CRISIS_IDS), due: count, news: list(one(...NEWS)), waves: count, closer: orNull(count), over: one(null, 'held', 'lost'), lamp: flag, owed: count, slip: number, hard: flag, fuel: number, lit: flag, marks: list(shape<Mark>({ id: count, glued: flag, due: count, left: number })), first: orNull(count) }),
   },
-  start(state) { state.crisis = { among: LATER.length, now: null, due: 0, news: [], waves: 0, closer: null, over: null, lamp: false, owed: 0, slip: 0, hard: false, fuel: 0, lit: false, marks: [], first: null }; },
+  start(state) { state.crisis = { among: CRISIS_IDS.length, now: null, due: 0, news: [], waves: 0, closer: null, over: null, lamp: false, owed: 0, slip: 0, hard: false, fuel: 0, lit: false, marks: [], first: null }; },
   apply(state, command: Command) {
     if (command.type === 'giveAll') { if (isFalling(state) || areTidying(state)) state.crisis.hard = !state.crisis.hard; return true; }
     if (command.type === 'sendTo') { sendTo(state, command.cell); return true; }
