@@ -147,4 +147,18 @@ describe('The water that is left when the hauler goes', () => {
     expect(times(seen, 'left')).toHaveLength(go ? 1 : 0);
     expect(told).toBe(spareWater(state));
   });
+  it.each([[-1, 0], [0, 0], [2, 6], [4.5, 6], [6, 6], [9, 6]] as const)('counts whoever gets off and has had enough before it goes, when a tank of air ends %s days after it lands', (days, come) => {
+    const state = breathing(0), [anvil] = state.rocks, stays = 10 * DAY;
+    state.rules = { ...state.rules, haulerStays: 10 };
+    const cells = anvil.site.seams.flatMap((_, cell) => (fits(state, anvil, 'habitat', cell) ? [cell] : [])).slice(0, 3);
+    for (const cell of cells) { anvil.buildings.push({ ...newBuilding(state.nextId, 'habitat', cell, DAY), on: true }); state.nextId += 1; }
+    // As many as there is air for without the tank.
+    anvil.people = 8;
+    anvil.tanks.air = START + Math.round(days * DAY);
+    const told = waterLeft(state), seen = run(state, stays - 1), here = anvil.people;
+    expect(here).toBe(8 + come);
+    seen.push(...run(state, stays + 1));
+    expect(times(seen, 'left')).toHaveLength(come > 0 && days <= 5 ? 1 : 0);
+    expect(told).toBe(spareWater(state));
+  });
 });
