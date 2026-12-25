@@ -1,6 +1,6 @@
 /** What captains, blueprints, local conditions and belt shapes do. Those of the fleet, missiles, engines and map are tested with those. */
 import { describe, expect, it } from 'vitest';
-import { touches } from './board';
+import { ENGINE_CELLS, touches } from './board';
 import { canBuild, costOf, daysLeft, digging, effectHere, fits, housesHere, isComfortable, lacking, daily, salvage, supply } from './colony';
 import { BUILD_TICKS, BUILDINGS, DAY, HAULER, HOUSING, ODO, ORES, RUSH, type Kind } from './content';
 import { PLAIN_FLAGSHIP } from './fleet';
@@ -78,6 +78,15 @@ describe('blueprints', () => {
     const events = Array.from({ length: 41 }, () => { anvil.stores.ember = 0; return run(state, DAY); }).flat();
     expect(events.some((e) => e.type === 'dry')).toBe(false);
     expect([anvil.site.seams[cell], digging(state, anvil), daysLeft(state, anvil, cell)]).toEqual([ore, 1, null]);
+  });
+  it('deep veins: a seam under a crater or an engine is no other place to dig, so the last one that can be dug stays', () => {
+    const state = game({ blueprints: ['veins'] }), [anvil] = state.rocks, cell = put(state, 'mine'), ore = anvil.site.seams[cell] ?? null;
+    const [crater = 0, under = 0] = ENGINE_CELLS.filter((at) => at !== cell);
+    anvil.site = { seams: anvil.site.seams.map((seam, at) => (at === cell || at === crater || at === under ? ore : seam === ore ? null : seam)), craters: [...anvil.site.craters, crater] };
+    anvil.buildings.push(newBuilding((state.nextId += 1) - 1, 'engine', under, DAY));
+    const events = Array.from({ length: 41 }, () => { anvil.stores.ember = 0; return run(state, DAY); }).flat();
+    expect(events.some((e) => e.type === 'dry')).toBe(false);
+    expect(anvil.site.seams[cell]).toBe(ore);
   });
   it('salvage rights: three crates from every ship shot down, as far as there is room', () => {
     const state = game({ blueprints: ['salvage'] }), [anvil] = state.rocks, events: GameEvent[] = [];
