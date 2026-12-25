@@ -93,6 +93,8 @@ export function untilHauler(state: GameState, not: number | null): number {
   while (next <= flightLeft(state)) next += every;
   return next;
 }
+/** Ticks until the hauler that is here casts off. A battle that it has kept out of takes from its visit. */
+export const staysFor = (state: GameState): number => state.rules.haulerStays * DAY - sinceDue(state);
 /** Whether crates can be loaded from this rock now. */
 export const canLoad = (state: GameState, colony: Colony): boolean => colony === state.rocks[0] && hauler(state).docked;
 /** Whether Odo buys at any time. A captain can have him for a friend, until his command is broken. */
@@ -201,13 +203,26 @@ function step(state: GameState, events: GameEvent[]): void {
   // Whoever has had enough goes with it, but not before we know that it does not come back.
   if (sinceDue(state) === state.rules.haulerStays * DAY && tiedUp(state)) {
     events.push({ type: 'visitOver' });
-    const people = anvil.people - Math.min(s.air, s.water);
-    if (people > 0 && anvil.short >= RESERVE_DAYS * DAY) {
+    const people = leaving(state);
+    if (people > 0) {
       anvil.people -= people;
       anvil.short = 0;
       events.push({ type: 'left', rock, people });
     }
   }
+}
+
+/** How many have had enough of thin air or little water, and go with the hauler if it casts off after so many ticks, as things are. `more` get off it before that, `at` a tick, and breathe from the next one on. */
+export function leaving(state: GameState, wait = 0, more = { at: Infinity, people: 0 }): number {
+  const [anvil] = state.rocks, { people, tanks } = anvil, end = state.tick + wait;
+  const lacks = (tick: number): number => { const { air, water } = supply({ ...state, tick }, anvil); return Math.max(0, people + (tick > more.at ? more.people : 0) - Math.min(air, water)); };
+  let { short } = anvil, now = state.tick;
+  // A tank that runs out before then, or somebody new, changes who has had enough. Until it does, everybody gets their breath back.
+  for (const then of [tanks.air - 1, tanks.water - 1, more.at, end].filter((tick) => tick > now && tick <= end).sort((a, b) => a - b)) {
+    short = lacks(then) > 0 ? short + then - now : Math.max(0, short - 3 * (then - now));
+    now = then;
+  }
+  return short >= RESERVE_DAYS * DAY ? lacks(end) : 0;
 }
 
 export const trade: System = {

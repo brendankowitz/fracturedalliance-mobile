@@ -131,11 +131,15 @@ export function oreUnder(colony: Colony, cell: number): Ore | null {
   return seam === undefined || seam === null || seam === 'ice' ? null : seam;
 }
 
+/** Whether the next hit on Anvil's command centre ends it all. */
+export const commandHurt = ({ rocks: [anvil] }: GameState): boolean => anvil.buildings.some(({ kind, hurt }) => kind === 'command' && hurt);
+/** Whether a seam still gives twice as much, while mines dig double for some days. */
+const isFresh = ({ rules: { richDays } }: GameState, colony: Colony, cell: number): boolean => colony.owner === 'us' && (colony.worn[cell] ?? 0) < richDays * DAY;
 /** Crates a day from one mine that is running: twice as many beside a refinery, in a rich vein, and while the rock is rich. */
 export function digs(state: GameState, colony: Colony, mine: Building, doubled = doubledMines(colony)): number {
   if (oreUnder(colony, mine.cell) === null) return 0;
-  const { rules: { richDays }, quick: { deep } } = state, twice = (yes: boolean): number => (yes ? 2 : 1);
-  return twice(doubled.has(mine.id)) * twice(richDays > 0 && colony.owner === 'us') * twice(isRich(state, colony.rock)) + (deep.includes(mine.id) ? DRILL.crates : 0);
+  const { quick: { deep } } = state, twice = (yes: boolean): number => (yes ? 2 : 1);
+  return twice(doubled.has(mine.id)) * twice(isFresh(state, colony, mine.cell)) * twice(isRich(state, colony.rock)) + (deep.includes(mine.id) ? DRILL.crates : 0);
 }
 /** Crates a day from every mine now working. */
 export function digging(state: GameState, colony: Colony): number {
@@ -145,7 +149,7 @@ export function digging(state: GameState, colony: Colony): number {
 }
 /** How many more days a seam lasts, or null when it lasts for ever. */
 export const daysLeft = (state: GameState, colony: Colony, cell: number): number | null =>
-  (state.rules.richDays === 0 ? null : Math.ceil(state.rules.richDays - (colony.worn[cell] ?? 0) / DAY));
+  (!isFresh(state, colony, cell) ? null : Math.ceil(state.rules.richDays - (colony.worn[cell] ?? 0) / DAY));
 
 /** Whether the ground suits a building, whatever it costs. */
 export function fits(state: GameState, colony: Colony, kind: Kind, cell: number): boolean {
@@ -160,8 +164,10 @@ export function fits(state: GameState, colony: Colony, kind: Kind, cell: number)
 /** The squares that wait for a kind: none until the plans for it are here. */
 export const openTo = (state: GameState, colony: Colony, kind: Kind): readonly number[] => (hasPlans(state, kind) ? colony.site.seams.flatMap((_, cell) => (fits(state, colony, kind, cell) ? [cell] : [])) : []);
 
-/** Why this cannot be afforded or run, in words for the player. Null when it can. */
+/** Why this cannot be built, afforded or run yet, in words for the player. Null when it can. */
 export function lacking(state: GameState, colony: Colony, kind: Kind): string | null {
+  const { later } = contractOf(state), from = later?.[kind] ?? 0;
+  if (dayOf(state) < from) return `From day ${from}`;
   const needs = powerOf(state, kind), hands = BUILDINGS[kind].workers, cost = costToBuild(state, kind), plan = supply(state, colony, true);
   const power = needs - (plan.power - plan.powerUsed), workers = hands - (colony.people - plan.workersUsed);
   if (!hasPlans(state, kind)) return 'Needs the plans';
@@ -345,6 +351,10 @@ export function bank(state: GameState, earned: number, events: GameEvent[]): num
   return earned - taken;
 }
 
+/** How many squares a mine for this ore stands on, or could. A crash leaves craters on seams as well, and nobody digs under an engine. */
+const placesFor = ({ site: { seams, craters }, buildings }: Colony, ore: Ore): number =>
+  seams.filter((seam, cell) => seam === ore && !craters.includes(cell) && !buildings.some((b) => b.cell === cell && b.kind !== 'mine')).length;
+
 function dig(state: GameState, colony: Colony, events: GameEvent[]): void {
   if (colony.alert) return;
   const doubled = doubledMines(colony), { rock } = colony, { richDays } = state.rules;
@@ -353,10 +363,11 @@ function dig(state: GameState, colony: Colony, events: GameEvent[]): void {
     const ore = oreUnder(colony, b.cell);
     if (b.kind !== 'mine' || !b.on || ore === null || room <= 0) continue;
     b.dug += digs(state, colony, b, doubled);
-    if (richDays > 0) {
+    if (isFresh(state, colony, b.cell)) {
       const worn = (colony.worn[b.cell] ?? 0) + 1;
       colony.worn[b.cell] = worn;
-      if (worn >= richDays * DAY) {
+      // The last of an ore stays, and gives what a seam usually does. Buyers name the ore they want, and whoever has none left could never fill their orders.
+      if (worn >= richDays * DAY && placesFor(colony, ore) > 1) {
         colony.site = { ...colony.site, seams: colony.site.seams.map((seam, cell) => (cell === b.cell ? null : seam)) };
         events.push({ type: 'dry', rock, cell: b.cell });
       }

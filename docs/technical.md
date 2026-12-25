@@ -117,7 +117,9 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/progress/profile.ts` | Licences, plates and saves. An app can pass in its own store |
 | `src/progress/check.ts` | Checks every field of a save, fills in what is new and drops a run it cannot trust |
 
-A day is 180 ticks of a thirtieth of a second. The game saves every day, and when it is put away. Saves are at version 2, under the key `fractured-alliance.profile.2`. A version 1 save is read once and left as it was, and a save from a newer game is never written over.
+A day is 180 ticks of a thirtieth of a second. The game saves every day, and when it is put away. Saves are at version 3, under the key `fractured-alliance.profile.2`, which has kept its name from version 2. Version 3 has the same fields as version 2, which is still read: the new number is there so that a window with an older game leaves the save alone. A version 1 save is read once and left as it was, and a save from a newer game is never written over.
+
+Two tabs share one save. Before a tab changes or writes anything, it takes in what the other one has saved. The charter that is further on goes on, with everything in it, plans too. If neither is, the save wins over the tab, except for a contract or a belt that is open there. So a tab that only shows its title never undoes anything, and if both play the same contract, the last to save wins. What is kept for ever, such as plates, endings and best days, is joined.
 
 ### Balance
 
@@ -132,6 +134,8 @@ A day is 180 ticks of a thirtieth of a second. The game saves every day, and whe
 Contract 3, "Unclaimed", is played on 88 belts in each of its conditions. Someone who scouts and settles soon wins them all by day 110 of 130, and someone who never opens the map wins none.
 
 The third contract is also played with every captain, blueprint and sky, on one belt of each shape. All of those are won.
+
+Under the blueprint "Deep veins" the last seam of each ore does not run dry. It goes on at the usual pace (`src/game/colony.ts`). This also changes contracts 3b and 4: without it, one charter in forty had no ore left for its orders.
 
 The open belt is played by people with different habits, on 36 belts each. Rounds are timed at normal speed:
 

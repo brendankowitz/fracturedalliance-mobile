@@ -9,7 +9,7 @@ import { newBuilding, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { SYSTEMS } from '@game/systems';
 import { readRun } from './check';
-import { afterLoss, afterWin, choicesOf, choose, deal, lasting, newCharter, newProfile, openProfile, parseProfile, settle, type Profile, type ProfileStore } from './profile';
+import { afterLoss, afterWin, choicesOf, choose, deal, isNewer, lasting, newCharter, newProfile, openProfile, parseProfile, settle, type Profile, type ProfileStore } from './profile';
 
 /** The second contract in the middle of its first raid, with rounds in the air. */
 function raided(): GameState {
@@ -189,17 +189,58 @@ describe('where a profile is kept', () => {
 
   it('is read from the new place first', () => { expect(openProfile(store(mine, version1), 9)).toMatchObject({ writable: true, profile: { seed: 5, licences: 1 } }); });
   it('is read from the old place when the new one is empty or unreadable', () => {
-    for (const now of [null, '', '{"version":2', '[]', '{"version":"x"}']) expect(openProfile(store(now, version1), 9)).toMatchObject({ writable: true, profile: { version: 2, seed: 77, licences: 2, plates: [1] } });
+    for (const now of [null, '', '{"version":3', '[]', '{"version":"x"}']) expect(openProfile(store(now, version1), 9)).toMatchObject({ writable: true, profile: { version: 3, seed: 77, licences: 2, plates: [1] } });
   });
-  it('is not to be written over when a later game wrote it', () => { expect(openProfile(store('{"version":3,"seed":1}', version1), 9)).toMatchObject({ writable: false, profile: { seed: 9 } }); });
+  it('is not to be written over when a later game wrote it', () => { expect(openProfile(store('{"version":4,"seed":1}', version1), 9)).toMatchObject({ writable: false, profile: { seed: 9 } }); });
   it('is not to be written over when it is on a contract that cannot be played here yet', () => {
     const on = (contract: string): string => JSON.stringify({ ...newProfile(5), contract, run: { any: 'thing' } });
-    const waiting = Object.entries(contracts.CONTRACTS).filter(([, { ready }]) => !ready).map(([id]) => id);
-    expect(waiting.map((id) => openProfile(store(on(id), null), 9).writable)).toEqual(waiting.map(() => false));
+    const { 7: last } = contracts.CONTRACTS;
+    Object.assign(last, { ready: false });
+    try {
+      for (const version of [2, 3]) expect(openProfile(store(on('7').replace('"version":3', `"version":${version}`), null), 9).writable).toBe(false);
+    } finally { Object.assign(last, { ready: true }); }
     // One that is ready, and one that nobody has heard of.
     for (const id of ['2', 'nonsense']) expect(openProfile(store(on(id), null), 9).writable).toBe(true);
   });
   it('starts afresh when there is nothing', () => { expect(openProfile(store(null, null), 9)).toEqual({ writable: true, profile: newProfile(9) }); });
+});
+
+it('keeps what we were lent and have no room for yet, and reads a war from before anything could wait', () => {
+  const state = newGame('6', 3);
+  state.sides.waits = { ships: ['fighter', 'bastion'], missiles: ['scatter', 'blast'] };
+  expect(readRun(JSON.parse(JSON.stringify(state)))).toEqual(state);
+  const before: Partial<GameState['sides']> = { ...state.sides };
+  delete before.waits;
+  expect(readRun(JSON.parse(JSON.stringify({ ...state, sides: before })))?.sides).toEqual({ ...before, waits: { ships: [], missiles: [] } });
+  expect(readRun(JSON.parse(JSON.stringify({ ...state, sides: { ...before, waits: { ships: ['teapot'], missiles: [] } } })))).toBeNull();
+});
+describe('a save of version 2', () => {
+  // What the first game with that version could play, and what it kept.
+  const PATHS = { 1: [], 2: ['1'], '3a': ['1', '2'], '3b': ['1', '2'], 4: ['1', '2', '3a'], '5a': ['1', '2', '3a', '4'], '5b': ['1', '2', '3b', '4'] } as const;
+  const UNKNOWN = ['cleared', 'rock', 'before', 'named', 'ending', 'refused'];
+  const played = Object.entries(PATHS).map(([id, path]): Profile => {
+    const profile: Profile = { ...newProfile(5), contract: id as contracts.ContractId, path, attempts: path.length, captain: 'union', flown: true, heard: ['hello'], plates: path.map((_, n) => n + 1), plans: path.length > 1 ? ['turret'] : [], best: { 1: 80 } }, run = deal(profile);
+    for (let n = 0; n < 3 * DAY; n += 1) step(run);
+    return { ...profile, run };
+  });
+  it.each(played.map((profile) => [profile.contract, profile] as const))('on contract %s is read whole, and is version 3 from then on', (_, profile) => {
+    const old = JSON.stringify(Object.fromEntries(Object.entries({ ...profile, version: 2 }).filter(([key]) => !UNKNOWN.includes(key))));
+    const opened = openProfile({ read: () => old, write: () => undefined }, 9);
+    expect(opened).toEqual({ writable: true, profile });
+    expect(JSON.parse(JSON.stringify(opened.profile))).toMatchObject({ version: 3, run: { version: 2, tick: 3 * DAY } });
+  });
+  it('would have been written over by an older window, which leaves version 3 alone', () => {
+    /** The rule of the game that is out there with version 2. Do not bring it up to date: that window cannot be either. */
+    const leaves = (text: string): boolean => {
+      const { version, contract } = JSON.parse(text) as { version: unknown; contract: unknown };
+      return Number(version) > 2 || (version === 2 && (contract === '6' || contract === '7'));
+    };
+    for (const profile of played) {
+      expect(leaves(JSON.stringify({ ...profile, version: 2 }))).toBe(false);
+      expect(leaves(JSON.stringify(profile))).toBe(true);
+      expect(isNewer(JSON.stringify(profile))).toBe(false);
+    }
+  });
 });
 
 it('flies Anvil to every new place, and leaves it there after a loss', () => {
@@ -207,8 +248,8 @@ it('flies Anvil to every new place, and leaves it there after a loss', () => {
   expect(won.flown).toBe(false);
   expect(afterLoss(there).flown).toBe(true);
   expect(newCharter(there, 7).flown).toBe(false);
-  // Where the charts end, the same rock is played again, and it is there already.
-  for (const last of ['5a', '5b'] as const) expect(afterWin({ ...there, contract: last, path: ['1', '2', '3a', '4'] }, last, 80)).toMatchObject({ contract: last, flown: true, plates: [5] });
+  // There is no place after the last one.
+  expect(afterWin({ ...there, contract: '7', path: ['1', '2', '3a', '4', '5a', '6'] }, '7', 80)).toMatchObject({ contract: '7', flown: true, plates: [7] });
   // Won when the charts still ended there: the next place is new. One that was already flown to is not.
   expect(parseProfile(JSON.stringify({ ...there, contract: '3a', path: ['1', '2', '3a'] }))).toMatchObject({ contract: '4', flown: false });
   const choosing = parseProfile(JSON.stringify({ ...there, contract: '2', path: ['1', '2'] }));

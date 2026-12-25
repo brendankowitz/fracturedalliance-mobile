@@ -125,10 +125,11 @@ describe('the figures', () => {
     });
     it('and count those who will get off the hauler and drink the Elder’s water', () => {
       const seen = new Set<string>();
-      for (const people of [2, 6, 10, 13]) for (const waters of [1, 2, 3]) for (const lands of [false, true]) {
+      for (const people of [2, 6, 10, 13]) for (const waters of [1, 2, 3]) for (const lands of [false, true]) for (const short of [0, 8 * DAY]) {
         const state = docked(['grund'], {}), [anvil] = state.rocks, add: readonly Kind[] = ['habitat', 'habitat', 'habitat', 'life', 'life', ...Array.from({ length: 6 }, () => 'solar' as const), ...Array.from({ length: waters }, () => 'water' as const)];
         anvil.buildings.push(...add.map((kind, n) => ({ ...newBuilding(500 + n, kind, 60 + n, DAY), on: true })));
-        Object.assign(anvil, { people });
+        // Whoever has been short of air or water for long goes with the hauler, before the Elder's people count.
+        Object.assign(anvil, { people, short });
         // A little before it lands, or just after, when everybody is off it.
         state.tick = 31 * DAY - 9;
         if (lands) while (!hauler(state).docked) step(state);
@@ -137,7 +138,7 @@ describe('the figures', () => {
         while (!said.some((type) => type.startsWith('deal'))) said.push(...step(state).map(({ type }) => type));
         const kept = said.includes('dealKept');
         seen.add(`${String(kept)} ${String(said.includes('movedIn'))}`);
-        expect([credits, have >= 6], `${people} people, ${waters} waterworks`).toEqual([kept ? 70 : 0, kept]);
+        expect([credits, have >= 6], `${people} people, ${waters} waterworks, short for ${short}`).toEqual([kept ? 70 : 0, kept]);
       }
       expect(seen).toEqual(new Set(['true true', 'true false', 'false true', 'false false']));
     });

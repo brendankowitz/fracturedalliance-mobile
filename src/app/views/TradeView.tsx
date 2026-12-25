@@ -4,7 +4,7 @@ import { stored, storeSize } from '@game/colony';
 import { DAY, LOAN, ORE, ORES, TANK, type Ore } from '@game/content';
 import { rest } from '@game/quick';
 import { isTide } from '@game/tide';
-import { askedFor, buyer, canBorrow, canBuy, canLoad, hauler, paidHere } from '@game/trade';
+import { askedFor, buyer, canBorrow, canBuy, canLoad, hauler, paidHere, staysFor } from '@game/trade';
 import { seamArt, urlOf } from '@render/pictures';
 import { Tabs } from '../components/Deck';
 import { Load } from '../components/Load';
@@ -47,7 +47,7 @@ function TradePanel({ session }: { readonly session: Session }): ReactElement {
       {sure === of ? <>Pay {TANK.cost} cr?<small>{name} for {TANK.people} people, {TANK.days} days</small></> : <>{name} tank<small>{TANK.cost} cr, {TANK.days} days</small></>}
     </button>
   );
-  const wait = Math.ceil((here ? state.rules.haulerStays * DAY - clock.ticks : clock.ticks) / DAY);
+  const wait = Math.ceil((here ? staysFor(state) : clock.ticks) / DAY);
   return (
     <section className="trade" aria-label="Trade">
       {quick && <Tabs names={{ load: to === 'odo' ? 'Sell to Odo' : 'Load the hauler', buy: `Odo has ${state.quick.stock}` }} open={side} choose={setSide} />}

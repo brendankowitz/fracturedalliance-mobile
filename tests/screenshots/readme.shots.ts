@@ -11,8 +11,10 @@ import { TRUTHS } from '../../src/story/truths';
 import { deal, newProfile, type Profile } from '../../src/progress/profile';
 import { mason } from '../balance/captain';
 import { BALANCED, besides, GUARDED, play } from '../balance/player';
+import { tribunal, usual } from '../balance/court';
 import { FILLER, GOOD_TURRETS, MIX, talker } from '../balance/people';
 import { HABITS, playBelt } from '../balance/quick';
+import { fly, ready, STEADY } from '../balance/rammer';
 import { SENSIBLE, settle } from '../balance/settler';
 
 const KEY = 'fractured-alliance.profile.2';
@@ -257,6 +259,43 @@ test('aiming and barrage', async ({ page }) => {
   await expect(page.getByText('Coming down')).toBeVisible({ timeout: 60_000 });
   await page.waitForTimeout(4200);
   await snap(page, 'barrage');
+});
+
+/** Tribunal, from the first moment that `is` one for a picture. */
+function atTribunal(play: (watch: (state: GameState) => void) => unknown, is: (state: GameState) => boolean): Profile {
+  const seen: { moment?: GameState } = {};
+  play((state) => { if (seen.moment === undefined && is(state)) seen.moment = structuredClone(state); });
+  if (seen.moment === undefined) throw new Error('It never came to that');
+  seen.moment.rocks[0].alert = false;
+  return { ...newProfile(7), contract: '7', path: ['1', '2', '3a', '4', '5b', '6'], plates: [1, 2, 3, 4, 5, 6], flown: true, named: 'nobody', heard: allHeard('7'), run: seen.moment };
+}
+
+test('sides', async ({ page }) => {
+  await open(page, { ...newProfile(7), contract: '6', path: ['1', '2', '3a', '4', '5b'], plates: [1, 2, 3, 4, 5], flown: true, trust: { kryll: 1, hollum: 2, grund: 2 }, heard: allHeard('6').filter((id) => id !== '6-choose') });
+  await page.getByTestId('start').tap();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.waitForTimeout(900);
+  await snap(page, 'sides');
+});
+
+test('ram', async ({ page }) => {
+  // Somebody strong enough to send ships and missiles out, seconds before we meet.
+  const run = ready(9, { who: 'grund', strength: 5, engines: 3 });
+  for (let age = 9; age <= 750; age += 9) fly(run, STEADY, age);
+  await open(page, { ...newProfile(7), contract: '3a', path: ['1', '2'], flown: true, run });
+  await page.getByTestId('start').tap();
+  await page.getByTestId('go-on').tap();
+  const button = await page.getByTestId('overburn').boundingBox(), touch = await page.context().newCDPSession(page);
+  if (button === null) throw new Error('Nothing to hold');
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: button.x + button.width / 2, y: button.y + button.height / 2 }] });
+  await expect(page.locator('.ram-top')).toContainText('Impact 6 s', { timeout: 30_000 });
+  await snap(page, 'ram');
+});
+
+test('guard', async ({ page }) => {
+  await carryOn(page, atTribunal((watch) => tribunal('steady', 'tell', 4, usual(4), watch), ({ court, rocks: [anvil], tick }) => court.phase === 'guard' && tick - court.since > 70 && anvil.ships.length > 6));
+  await page.waitForTimeout(1500);
+  await snap(page, 'guard');
 });
 
 test('money', async ({ page }) => {

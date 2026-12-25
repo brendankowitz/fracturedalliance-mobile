@@ -4,7 +4,7 @@ import { DAY, ORE } from '@game/content';
 import { goalOf } from '@game/goal';
 import { aboard, askOf, MISSES } from '@game/quick';
 import { contractOf, dayOf, deadlineOf } from '@game/state';
-import { hauler } from '@game/trade';
+import { hauler, staysFor } from '@game/trade';
 import { seamArt, urlOf } from '@render/pictures';
 import { raidWatch } from '../advice';
 import { banked, signed } from '../money';
@@ -24,8 +24,8 @@ function Need({ icon, name, used, have }: { readonly icon: IconName; readonly na
 
 /** In the open belt: which hauler, how soon, and what it asks for. */
 function Haulers({ session: { state, colony } }: { readonly session: Session }): ReactElement {
-  const { quick, rules } = state, clock = hauler(state), ask = askOf(state, quick.hauler), hold = aboard(state), have = clock.docked ? hold.all : stored(colony);
-  const some = ask.some === null ? 0 : clock.docked ? hold.some : colony.stores[ask.some.ore], left = Math.ceil((clock.docked ? rules.haulerStays * DAY - clock.ticks : clock.ticks) / DAY);
+  const { quick } = state, clock = hauler(state), ask = askOf(state, quick.hauler), hold = aboard(state), have = clock.docked ? hold.all : stored(colony);
+  const some = ask.some === null ? 0 : clock.docked ? hold.some : colony.stores[ask.some.ore], left = Math.ceil((clock.docked ? staysFor(state) : clock.ticks) / DAY);
   // Beside an ore of its own and a raid there is no room for the words on a narrow phone.
   const crates = ask.some !== null ? `${have} of ${ask.crates}` : clock.docked ? `${have} of ${ask.crates} aboard` : `Wants ${ask.crates}, have ${have}`;
   return (
@@ -42,12 +42,12 @@ function Haulers({ session: { state, colony } }: { readonly session: Session }):
 export function Header({ session }: { readonly session: Session }): ReactElement {
   const { state, home: colony } = session, goal = goalOf(state), deadline = deadlineOf(state), s = supply(state, colony), ships = contractOf(state).goal.kind === 'ship';
   const balance = banked(state), left = deadline - dayOf(state), raid = raidWatch(state);
-  const quick = state.mode === 'quick', clock = hauler(state), wait = Math.ceil((clock.docked ? state.rules.haulerStays * DAY - clock.ticks : clock.ticks) / DAY);
+  const quick = state.mode === 'quick', clock = hauler(state), wait = Math.ceil((clock.docked ? staysFor(state) : clock.ticks) / DAY);
   return (
     <header className="metal top">
       <div className="readouts">
         {quick ? <div className={`led ${clock.docked ? 'green' : 'amber'}`}><small>Hauler {state.quick.hauler}</small><b data-testid="hauler">{wait}</b><i>{wait === 1 ? 'day' : 'days'} {clock.docked ? 'left' : 'away'}</i></div>
-          : <div className={`led ${left < 15 ? 'red' : 'amber'}`}><small>Day</small><b data-testid="day">{Math.min(deadline, dayOf(state))}</b><i>of {deadline}</i></div>}
+          : <div className={`led ${left < 15 ? 'red' : 'amber'}`}><small>Day</small><b data-testid="day">{Math.min(deadline, dayOf(state))}</b><i>{Number.isFinite(deadline) ? `of ${deadline}` : 'no hurry'}</i></div>}
         <button type="button" className="led green purse" aria-haspopup="dialog" onClick={() => { session.setMoney(true); }}><small>Credits{state.crewUnpaid && <span className="red"> Unpaid</span>}</small><b data-testid="credits">{Math.floor(state.credits).toLocaleString('en')}</b><i className={balance < 0 ? 'red' : ''}>{signed(balance)} a day</i></button>
         <button type="button" className="key small" aria-label="Menu" onClick={() => { session.setMenu(true); }}><Icon name="menu" /></button>
       </div>

@@ -1,6 +1,7 @@
 /** The line of advice under the rock, and the raid countdown above it. */
 import { silos } from '@game/barrage';
 import { DAY } from '@game/content';
+import { missesUs } from '@game/move';
 import { nextRaid, warning } from '@game/raid';
 import { STANDARD } from '@game/rules';
 import { contractOf, underAttack, type Colony, type GameState } from '@game/state';
@@ -13,6 +14,7 @@ export interface RaidWatch { readonly text: string; readonly near: boolean; /** 
 function nextThreat(state: GameState): { readonly what: string; readonly left: number; readonly near: boolean } | null {
   const { belt: { journeys }, fleet: { contempt }, barrage, tick } = state, due: { what: string; left: number; near: boolean }[] = [];
   for (const journey of journeys) {
+    if (missesUs(state, journey.id)) continue;
     if (journey.kind === 'missiles' && journey.side !== 'us') due.push({ what: 'Missiles', left: journey.due - tick, near: true });
     if (journey.kind === 'raid' && journey.load.contempt === true) due.push({ what: 'Gunship', left: journey.due - tick, near: true });
   }

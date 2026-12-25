@@ -2,12 +2,12 @@
 import type { ReactElement, ReactNode } from 'react';
 import { beltRock } from '@game/belt';
 import { daily, fedHabitats, stored } from '@game/colony';
-import { CANTEEN, DAY, ORE, TAB, UPKEEP } from '@game/content';
+import { CANTEEN, ORE, TAB, UPKEEP } from '@game/content';
 import { payFor } from '@game/orders';
 import { DEALS } from '@game/relations';
 import type { Colony, GameState } from '@game/state';
 import { takings, waterLeft } from '@game/takings';
-import { hauler } from '@game/trade';
+import { hauler, staysFor } from '@game/trade';
 import { banked, dueOf, howToRaise, ours, rate, signed, whyRent, worstOff } from '../money';
 import { CONDITIONS } from '../names';
 import type { Session } from '../Session';
@@ -53,8 +53,8 @@ function AtHauler({ state }: { readonly state: GameState }): ReactElement {
         return 'crates' in terms ? <Sum key={who} name={name} of={sent >= terms.crates ? 'All aboard' : `${terms.crates - sent} ${ORE[terms.ore].name.toLowerCase()} to go, you have ${anvil.stores[terms.ore]}`} n={credits} about={credits > 0} />
           : <Sum key={who} name={name} of={`Needs water for ${terms.spare} to spare, you ${hauler(state).docked ? '' : 'will '}have ${Math.max(0, waterLeft(state))}`} n={credits} />;
       })}
-      {state.tab > 0 && <Sum name="To Helion’s tab" of={`You owe ${Math.ceil(state.tab)}. It takes half of each sale, order and good day`} n={-Math.round(tab)} about={tab > 0} />}
-      {orders.open.map((order) => <Sum key={order.id} name={`${atStart(SHORT[order.who])}’s order`} of={`${order.crates - order.sent} ${ORE[order.ore].name.toLowerCase()} to go, at any time`} n={payFor(order)} />)}
+      {state.tab > 0 && <Sum name="To Helion’s tab" of={`You owe ${Math.ceil(state.tab)}. It takes half of these sales`} n={-Math.round(tab)} about={tab > 0} />}
+      {orders.open.map((order) => <Sum key={order.id} name={`${atStart(SHORT[order.who])}’s order`} of={`${order.crates - order.sent} ${ORE[order.ore].name.toLowerCase()} to go, at any time${state.tab > 0 ? '. Half goes to the tab' : ''}`} n={payFor(order)} />)}
     </ul>
   );
 }
@@ -69,7 +69,7 @@ export function MoneySheet({ session }: { readonly session: Session }): ReactEle
         <div className="led about">
           <EachDay state={state} />
           <p>{many && `${nameOf(state, rock)}: `}{whyRent(state, rock)} {Math.floor(state.credits) === 0 && (state.tab === 0 ? 'What upkeep you cannot pay goes on Helion’s tab.' : state.tab < TAB.most ? '' : 'No more is written on it.')}</p>
-          <h3>{clock.docked ? `The hauler is here for ${days(state.rules.haulerStays * DAY - clock.ticks)}` : `When the hauler lands, in ${days(clock.ticks)}`}</h3>
+          <h3>{clock.docked ? `The hauler is here for ${days(staysFor(state))}` : `When the hauler lands, in ${days(clock.ticks)}`}</h3>
           <AtHauler state={state} />
         </div>
         <div className="led about"><h3 className="tip">To earn more{many && ` on ${nameOf(state, rock)}`}</h3><p>{howToRaise(state, rock)}</p>

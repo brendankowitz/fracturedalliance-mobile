@@ -1,6 +1,7 @@
 /** Whole charters: one contract after another by somebody sensible, with all that each leaves for the next. */
 import { homes } from '@game/belt';
 import type { ContractId } from '@game/contracts';
+import { canBuild, oreUnder } from '@game/colony';
 import { hasDock } from '@game/fleet';
 import { RIVALS } from '@game/relations';
 import { apply } from '@game/step';
@@ -28,13 +29,22 @@ export function warrior(state: GameState): Manner {
   };
 }
 
+/** Does what the game tells everyone to: takes down a mine whose seam has run dry, and digs somewhere else, where the ore is that somebody has ordered. */
+function moveOn(state: GameState): void {
+  const [anvil] = state.rocks, { rock, site: { seams } } = anvil, dead = anvil.buildings.find(({ kind, cell }) => kind === 'mine' && oreUnder(anvil, cell) === null), wants = FILLER.want?.(state);
+  const free = seams.flatMap((seam, cell) => (canBuild(state, anvil, 'mine', cell) ? [{ seam, cell }] : [])), to = free.find(({ seam }) => seam === wants) ?? free[0];
+  if (dead === undefined || to === undefined) return;
+  apply(state, { type: 'scrap', rock, cell: dead.cell });
+  apply(state, { type: 'build', rock, kind: 'mine', cell: to.cell });
+}
+
 function playOut(state: GameState): void {
   const { contract } = state;
   if (contract === '3a') { settler(state, SENSIBLE); return; }
   if (contract === '4') {
     const talks = talker(MIX, true);
     play(state, GOOD_TURRETS, 0.5, true, Infinity, { ...talks, manage(now) { talks.manage(now); tendSecond(now); } });
-  } else if (contract === '3b') play(state, BALANCED, 0.5, true, Infinity, FILLER);
+  } else if (contract === '3b') play(state, BALANCED, 0.5, true, Infinity, { ...FILLER, manage(now) { FILLER.manage(now); moveOn(now); } });
   else if (contract === '5a' || contract === '5b') play(state, contract === '5a' ? COLONY : SILOS, 0.5, true, Infinity, warrior(state));
   else play(state, contract === '1' ? BALANCED : GUARDED, 0.5, true, Infinity, { manage: sellAll, adapts: true });
 }

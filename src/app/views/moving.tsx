@@ -9,6 +9,7 @@ import { forecast, ramCosts, runLacks } from '@game/ram';
 import { RIVALS } from '@game/relations';
 import { colonyAt, type Colony, type GameState } from '@game/state';
 import { useSure } from '../components/useSure';
+import { rockName } from '../rockName';
 import type { Session } from '../Session';
 import { atStart, SHORT } from '../story/people';
 import { nameOf } from '../tells/belt';
@@ -22,14 +23,14 @@ export function planMove(session: Session, to: Point, beside: number | null): vo
   session.looks.map = { rock: beside, from: 0, pull: null, spot: { x: to.x, y: to.y, beside } };
   session.changed();
 }
-export const MoveButton = ({ session, beside, name }: { readonly session: Session; readonly beside: number; readonly name: string }): ReactElement =>
-  <button type="button" className="go dim" data-testid="move" onClick={() => { planMove(session, { x: 0, y: 0 }, beside); }}>{name}</button>;
+export const MoveButton = ({ session, beside, name, main = false }: { readonly session: Session; readonly beside: number; readonly name: string; /** Whether it is what the card is for. */ readonly main?: boolean }): ReactElement =>
+  <button type="button" className={`go ${main ? '' : 'dim'}`} data-testid="move" onClick={() => { planMove(session, { x: 0, y: 0 }, beside); }}>{name}</button>;
 
 const haulers = (n: number): string => (n === 1 ? 'the next hauler' : `the next ${n} haulers`);
 /** The two rocks that would be nearest, with the days that people and freight take to each, then and now. */
 function reach(state: GameState, { ends, flown }: FlightPlan, beside: number | null): string {
   const inDays = (steps: number): number => Math.max(1, Math.ceil(steps / SETTLERS.speed));
-  const near = state.belt.map.filter(({ id, seen }) => id !== 0 && seen).map((rock) => ({ rock, then: inDays(distance(drifted(state, rock, flown), ends)), now: inDays(daysTo(state, 0, rock.id, 1)) }))
+  const near = state.belt.map.filter(({ id, seen, look }) => id !== 0 && seen && look !== 'map-helion').map((rock) => ({ rock, then: inDays(distance(drifted(state, rock, flown), ends)), now: inDays(daysTo(state, 0, rock.id, 1)) }))
     .sort((a, b) => Number(b.rock.id === beside) - Number(a.rock.id === beside) || a.then - b.then).slice(0, 2);
   return `From there: ${near.map(({ rock, then, now }) => `${rock.name} ${days(then * DAY)}${then === now ? '' : `, not ${now}`}`).join('; ')}.`;
 }
@@ -90,7 +91,7 @@ export function RamWords({ state, rock }: { readonly state: GameState; readonly 
   if (target === undefined || beltRock(state, rock) === undefined) return null;
   const { least, most, breaks } = forecast(state, target);
   return [
-    <p key="cost" className="amber">{a === 0 ? '' : `Costs ${a} ember. `}We keep {least === most ? most : `${least} to ${most}`}% of Anvil. Their command {breaks === 'easily' ? 'breaks' : breaks === 'overburning' ? 'breaks if we overburn' : 'is too strong for us'}.</p>,
+    <p key="cost" className="amber">{a === 0 ? '' : `Costs ${a} ember. `}We keep {least === most ? most : `${least} to ${most}`}% of {rockName.is}. Their command {breaks === 'easily' ? 'breaks' : breaks === 'overburning' ? 'breaks if we overburn' : 'is too strong for us'}.</p>,
     <p key="trust" className={ramCosts(state, rock).blamed === null ? 'red' : 'green'}>{grief(state, target)}</p>,
   ];
 }

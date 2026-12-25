@@ -1,14 +1,15 @@
 import { useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { codeOf } from '@game/code';
-import { CONTRACTS, nextContracts } from '@game/contracts';
+import { CONTRACTS } from '@game/contracts';
 import { goalLine, goalOf } from '@game/goal';
 import { contractOf, dayOf, deadlineOf } from '@game/state';
-import { blueprintsFor, canSkipAhead, choicesOf, LICENCES, type Profile } from '@progress/profile';
+import { blueprintsFor, canSkipAhead, choicesOf, LICENCES, mustName, type Profile } from '@progress/profile';
 import { CAPTAINS } from '../../story/captains';
+import { ENDINGS } from '../../story/endings';
 import type { Game, Outcome } from '../Game';
 import { BLUEPRINTS, CONDITIONS, QUIET } from '../names';
 import type { Session } from '../Session';
-import { lastWord, plateOf } from '../story';
+import { plateOf } from '../story';
 import { Said } from './Calling';
 import { Flaw, Tabs } from './Deck';
 import { Icon } from './icons';
@@ -32,7 +33,7 @@ export function MenuSheet({ game, session }: { readonly game: Game; readonly ses
   return (
     <div className="over" ref={fromTop} role="dialog" aria-modal="true" aria-label="Menu" onKeyDown={onKeyDown}>
       <div className="metal sheet">
-        <div className="led center"><h2>{contract.name}</h2>{quick ? <p>{codeOf(state.seed)}. {best === undefined ? 'Your first in this shape of belt.' : `Your best: ${best}.`}</p> : <p>{goalLine(contract.goal)} by day {deadlineOf(state)}.</p>}
+        <div className="led center"><h2>{contract.name}</h2>{quick ? <p>{codeOf(state.seed)}. {best === undefined ? 'Your first in this shape of belt.' : `Your best: ${best}.`}</p> : <p>{Number.isFinite(deadlineOf(state)) ? `${goalLine(contract.goal)} by day ${deadlineOf(state)}` : goalOf(state).text}.</p>}
           {!quick && <Licences left={game.profile.licences} />}</div>
         <button type="button" className="go whole" autoFocus onClick={close}>Back to the rock</button>
         <Tabs names={{ here: quick ? 'This belt' : 'This charter', settings: 'Settings' }} open={side} choose={setSide} />
@@ -54,12 +55,30 @@ export function MenuSheet({ game, session }: { readonly game: Game; readonly ses
   );
 }
 
+/** The contract can no longer be won, and the game says so before the player finds out the slow way. */
+export function HopelessSheet({ game, session, why }: { readonly game: Game; readonly session: Session; readonly why: string }): ReactElement {
+  const { asked, ask } = useSure<'again'>();
+  return (
+    <div className="over" role="dialog" aria-modal="true" aria-label="This cannot be won any more">
+      <div className="metal sheet">
+        <div className="led center"><h2 className="amber">This cannot be won any more</h2><p>{why}</p></div>
+        <button type="button" className="go whole" autoFocus onClick={() => { session.playOn(); }}>Play on anyway</button>
+        <button type="button" className={`go whole ${asked === null ? 'dim' : 'hot'}`} data-testid="start-again" onClick={() => { ask('again', () => { game.restart(); }); }}>
+          {asked === null ? 'Restart this contract' : 'Go back to day 1?'}<small>The same rock, and no licence lost</small>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** One line on what the big button leads to. */
 function waiting(profile: Profile): { readonly line: string; readonly button: string } {
-  const { contract, run, licences } = profile;
+  const { contract, run, licences, ending } = profile;
   if (licences <= 0) return { line: 'Your charter is over. There is always another.', button: 'See how it ended' };
   if (run !== null) return { line: `${goalOf(run).text}, day ${dayOf(run)}.`, button: 'Carry on' };
+  if (ending !== null) return { line: `${ENDINGS[ending].name}: that is how it ended.`, button: 'See it again' };
   if (blueprintsFor(profile).length > 0) return { line: 'A blueprint is waiting to be chosen.', button: 'Choose it' };
+  if (mustName(profile)) return { line: 'Six plates are on the table. Somebody can be named.', button: 'Sit down' };
   if (choicesOf(profile).length > 0) return { line: 'Two contracts are waiting. You can take one.', button: 'Choose' };
   return { line: `${goalLine(CONTRACTS[contract].goal)} by day ${CONTRACTS[contract].deadline}.`, button: 'Start' };
 }
@@ -133,8 +152,8 @@ export function PlateScreen({ game }: { readonly game: Game }): ReactElement | n
           {plate.lines.map((line) => <p key={line}>{line}</p>)}
         </article>
         <p className="aside">{plate.after}</p>
-        <Said talk={lastWord(outcome.contract, 'won')} />
-        <button type="button" className="go whole stays" data-testid="onward" autoFocus onClick={() => { game.afterPlate(); }}>{nextContracts(outcome.contract).length > 0 ? 'Next contract' : 'Keep the plate'}</button>
+        {outcome.said !== null && <Said talk={outcome.said} />}
+        <button type="button" className="go whole stays" data-testid="onward" autoFocus onClick={() => { game.play(); }}>Next contract</button>
       </div>
     </div>
   );
@@ -142,13 +161,15 @@ export function PlateScreen({ game }: { readonly game: Game }): ReactElement | n
 
 /** How far it got, as a reason to have another go. */
 function howClose({ goal, reason, contract, day }: Outcome): string {
-  const left = goal.of - goal.done;
-  if (reason === 'command') return `Day ${day}, and ${goal.text.charAt(0).toLowerCase()}${goal.text.slice(1)}.`;
+  const left = goal.of - goal.done, small = goal.text.charAt(0).toLowerCase() + goal.text.slice(1);
+  // These two say what to do, or where we were, and not how much of it was done.
+  if (['reach', 'destroyShip'].includes(CONTRACTS[contract].goal.kind)) return /^(At|On) /.test(goal.text) ? `Day ${day}, ${small}.` : `Day ${day}. Still to do: ${small}.`;
+  if (reason === 'command') return `Day ${day}, and ${goal.text.startsWith('Odo') ? goal.text : small}.`;
   return CONTRACTS[contract].goal.kind === 'ship' && left <= goal.of / 4 ? `Only ${left} ${left === 1 ? 'crate' : 'crates'} short. So close.` : `${goal.text}.`;
 }
 
 export function LostScreen({ game }: { readonly game: Game }): ReactElement {
-  const { outcome, profile } = game, over = profile.licences <= 0, talk = outcome === null || outcome.reason === 'gaveUp' ? null : lastWord(outcome.contract, outcome.reason);
+  const { outcome, profile } = game, over = profile.licences <= 0, talk = outcome?.said ?? null;
   const known = profile.plates.length;
   return (
     <div className="over solid" ref={fromTop}>
@@ -160,22 +181,6 @@ export function LostScreen({ game }: { readonly game: Game }): ReactElement {
             : `You keep ${known === 0 ? 'all you have learned' : known === 1 ? 'your plate' : `your ${known} plates`}. The next charter has other captains, other rocks and another truth.${canSkipAhead(profile) ? ' It may even start at contract 4, with two blueprints.' : ''}`}
         </p>
         <button type="button" className="go whole" data-testid="again" autoFocus onClick={() => { if (over) game.offerCharter(); else game.play(); }}>{over ? 'Choose a new captain' : 'Try again'}</button>
-        <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Title</button>
-      </div>
-    </div>
-  );
-}
-
-const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'] as const, LAST_CONTRACT = 7;
-export function EndScreen({ game }: { readonly game: Game }): ReactElement {
-  const { contract } = game.profile, left = LAST_CONTRACT - Number.parseInt(contract);
-  return (
-    <div className="over solid" ref={fromTop}>
-      <div className="metal sheet">
-        <div className="led center"><h2>That is as far as the charts go</h2><p>{COUNT[left]} more {left === 1 ? 'contract is' : 'contracts are'} still to come. Until then the open belt is open, and a new charter has another captain, another sky and other blueprints.</p></div>
-        <button type="button" className="go whole" autoFocus onClick={() => { game.play(); }}>Play {CONTRACTS[contract].name} on a new rock</button>
-        <button type="button" className="go dim whole" onClick={() => { game.offerBelt(); }}>Play the open belt</button>
-        <button type="button" className="go dim whole" onClick={() => { game.offerCharter(); }}>Start a new charter</button>
         <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Title</button>
       </div>
     </div>

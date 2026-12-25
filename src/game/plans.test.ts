@@ -13,7 +13,7 @@ import { apply, step } from './step';
 import { hauler } from './trade';
 import { hasPlans, isTurret, plansCost, TURRETS } from './turrets';
 
-const NOTHING: Carry = { trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: newGame('1', 1).fleet.flagship, craters: [], unlocks: [], hints: 0, plans: [], copied: false };
+const NOTHING: Carry = { trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: newGame('1', 1).fleet.flagship, craters: [], refused: null, unlocks: [], hints: 0, plans: [], copied: false };
 const FREE = [0, 1, 2, 3].map((n) => n + 6);
 /** A flat rock with money and people for anything, and power for as much as `solar` panels give. */
 function rich(contract: ContractId = '2', solar = 4): GameState {

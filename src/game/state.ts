@@ -7,7 +7,9 @@ import type { Rival } from '../story/types';
 import type { BarrageState, Warhead } from './barrage';
 import type { BeltState } from './belt';
 import type { BurnState } from './burn';
+import type { CourtState } from './court';
 import type { CrisisState } from './crisis';
+import type { SidesState } from './sides';
 import type { FindsState } from './finds';
 import type { FleetState } from './fleet';
 import type { Hull, Part } from './hulls';
@@ -52,6 +54,8 @@ export interface Ship extends Point {
   readonly hull: Hull;
   /** Late Fee, whatever its hull. There is never more than one over a rock. */
   readonly flagship: boolean;
+  /** Whose ship it is, when it flies for us but is not ours. */
+  readonly colours?: Side;
   heading: number;
   speed: number;
   hp: number;
@@ -180,6 +184,8 @@ export interface Slices {
   finds: FindsState;
   quick: QuickState;
   crisis: CrisisState;
+  sides: SidesState;
+  court: CourtState;
 }
 
 export interface GameState extends Slices {
@@ -225,7 +231,9 @@ export function newColony(rock: number, owner: Owner, site: Site, people: number
 }
 
 export const contractOf = (state: GameState): ContractDef => (state.mode === 'quick' ? (isTide(state) ? FALLING_BELT : OPEN_BELT) : CONTRACTS[state.contract]);
-export const deadlineOf = (state: GameState): number => Math.round(contractOf(state).deadline * state.rules.deadline);
+/** Whoever has got as far as the courthouse is in time, and nobody counts the days after that. */
+export const lastDay = (state: GameState): number => Math.round(contractOf(state).deadline * state.rules.deadline);
+export const deadlineOf = (state: GameState): number => (state.court.phase === 'way' && !state.court.reached ? lastDay(state) : Infinity);
 /** Days are counted from 1. */
 export const dayOf = (state: GameState): number => Math.floor(state.tick / DAY) + 1;
 export const colonyAt = (state: GameState, rock: number): Colony | undefined => state.rocks.find((colony) => colony.rock === rock);

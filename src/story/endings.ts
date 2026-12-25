@@ -10,7 +10,11 @@ export interface Ending {
   readonly before: readonly Talk[];
   readonly during: readonly Talk[];
   readonly after: readonly Talk[];
+  /** What closes the contract, where the words that Tribunal has for that would not be true. */
+  readonly won?: Talk;
   readonly lastCall: Talk;
+  /** The very last words, under the last picture. */
+  readonly last: string;
   readonly next: { readonly note: string; readonly calls: readonly Talk[] };
 }
 
@@ -41,11 +45,13 @@ export const ENDINGS: Readonly<Record<EndingId, Ending>> = {
       { who: 'elder', lines: ['It is quiet now. It is a different quiet. We think we can sleep in this one.'] },
       { who: 'vex', lines: ['For thirty-one years I had one thing to guard. I went to work this morning. I stood where the door was.'] },
     ],
+    won: { who: 'crew', lines: ['That is that, then. The rock, the court, the good saucepan.', 'Nobody has unpacked. We keep saying "back home", and then we stop.'] },
     lastCall: { who: 'marlow', lines: ['You did what I asked. You are the only one who ever has.', 'I had thought I would feel lighter. Well. Lovely flying, captain. I mean that one.'] },
+    last: 'The kettle was still on.',
     next: {
       note: 'The Kryll are scattered raiders. The player names their new rock.',
       calls: [
-        { who: 'marlow', lines: ['Helion has found you another rock! It is about the same size, and much less exploded.', 'It has no name yet. I did suggest one. They said "Marlow" was not a rock name.'] },
+        { who: 'marlow', lines: ['Helion has found you another rock! It is about the same size, and much less exploded.', 'I hope you like the name on the door. I had suggested "Marlow". They said it was not a rock name.'] },
         { who: 'vex', lines: ['This is Magistrate Vex, of no fixed address. The court now meets in a van.', 'You are still guilty. I just cannot find the form.'] },
       ],
     },
@@ -71,8 +77,9 @@ export const ENDINGS: Readonly<Record<EndingId, Ending>> = {
       { who: 'elder', lines: ['The Alliance has met. It lasted nine minutes. There was one apology. There will be another on Thursday.'] },
     ],
     lastCall: { who: 'marlow', lines: ['They have let me go, captain. No chair, no office. A box with a mug in it.', 'People have been stopping me in the corridor. They ask me what happened. I tell them. Isn\'t that something?'] },
+    last: 'Thirty-one years late, somebody answered.',
     next: {
-      note: 'The charter begins with a truce already signed.',
+      note: 'The next charter begins with a truce already signed.',
       calls: [
         { who: 'vex', lines: ['The peoples of the belt have agreed to a truce. It is badly written, and it is holding.', 'You are named in it, on every page. Do try to deserve it.'] },
         { who: 'marlow', lines: ['Hello, captain! They have hired me back. Nobody else understood the filing.', 'I am allowed to say whatever I like now. It turns out I mostly like talking about crates.'] },
@@ -98,9 +105,11 @@ export const ENDINGS: Readonly<Record<EndingId, Ending>> = {
       { who: 'crew', lines: ['We got our share. It is more than any of us has ever had.', 'Nobody has gone to the bar. We are all just sort of sitting here with it.'] },
       { who: 'elder', lines: ['We are not angry. We have taken your chair in.'] },
     ],
+    won: { who: 'crew', lines: ['That is that, then. It is paid, and it is gone.', 'The cook asked what we would like, now that we can have anything. Nobody could think of a thing.'] },
     lastCall: { who: 'marlow', lines: ['There. All gone, and nobody will ever ask. You will get a very comfortable chair.', 'It goes up and down, captain. You would be amazed how long one can do that for.'] },
+    last: 'It is ringing again. Nobody answers.',
     next: {
-      note: 'The charter begins rich and distrusted.',
+      note: 'The next charter begins rich and distrusted.',
       calls: [
         { who: 'marlow', lines: ['Welcome back, captain! My, what a lot of money you have. And what a lot of messages.', 'I would not play the messages.'] },
         { who: 'odo', lines: ['The rich one is back! I say only nice things about you, my friend. Everyone else is not talking to you at all.'] },

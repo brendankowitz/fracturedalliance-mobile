@@ -1,0 +1,42 @@
+import { fireEvent, render } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
+import { newGame } from '@game/newGame';
+import type { GameState, Rival } from '@game/state';
+import { apply } from '@game/step';
+import { Session } from '../Session';
+import { RelationsPanel } from './RelationsPanel';
+
+vi.mock('@render/pictures', () => ({ urlOf: (name: string) => name }));
+const war = (change: (state: GameState) => void = () => undefined): GameState => {
+  const state = newGame('6', 3);
+  apply(state, { type: 'side', ally: 'grund' });
+  state.rocks[0].stores.ember = 20;
+  Object.assign(state.relations.trust, { hollum: 3, grund: 3 });
+  change(state);
+  return state;
+};
+/** What an offer says once it has been tapped, before anything is given. */
+function asked(state: GameState, who: Rival, offer: string): string {
+  const { getByText, unmount } = render(<RelationsPanel session={new Session(state, [], true)} talking={{ who, about: 'all' }} talk={() => undefined} />);
+  const button = getByText(offer).closest('button');
+  if (button === null) throw new Error(`No ${offer}`);
+  fireEvent.click(button);
+  const said = button.textContent;
+  unmount();
+  return said;
+}
+
+it('says of a deal in a war both what a miss costs, and what keeping it does', () => {
+  const said = asked(war(({ relations }) => { relations.truce.hollum = 0; }), 'hollum', 'Standing deal');
+  expect(said).toContain('A miss costs 1 trust');
+  expect(said).toContain('with the Elder');
+});
+it('promises for a gift what it will really bring', () => {
+  expect(asked(war(), 'hollum', 'Send a gift')).toMatch(/\+1 trust, −1 with the Elder$/);
+  expect(asked(war(({ relations }) => { relations.trust.grund = 0; }), 'hollum', 'Send a gift')).toMatch(/\+1 trust$/);
+  const angry = asked(war(({ relations }) => { relations.grudge.hollum = 1; }), 'hollum', 'Send a gift');
+  expect(angry).not.toContain('+1 trust');
+  expect(angry).toContain('grudge');
+  // Nothing is won, so nothing is lost with the other one either.
+  expect(angry).not.toContain('the Elder');
+});

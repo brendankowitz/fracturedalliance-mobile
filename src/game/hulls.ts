@@ -36,7 +36,7 @@ export const HULL_NAMES = Object.keys(HULLS) as readonly Hull[];
 export type Look = Exclude<Hull, 'raider'> | 'raider' | 'odo' | 'grund' | 'helion';
 const RAIDERS: Readonly<Record<Side, Look>> = { us: 'raider', kryll: 'raider', hollum: 'odo', grund: 'grund', helion: 'helion' };
 /** Whoever has sent ships to help us flies them on our side, in their own colours. */
-export const lookOf = ({ hull, side }: Pick<Ship, 'hull' | 'side'>, helper: Rival | null = null): Look => (hull === 'raider' ? RAIDERS[side === 'us' ? helper ?? side : side] : hull);
+export const lookOf = ({ hull, side, colours }: Pick<Ship, 'hull' | 'side' | 'colours'>, helper: Rival | null = null): Look => (hull === 'raider' ? RAIDERS[side === 'us' ? colours ?? helper ?? side : side] : hull);
 
 export interface WarStats extends HullStats {
   /** How close it comes before it turns away. */
@@ -100,7 +100,7 @@ export function newShip(state: GameState, side: Side, hull: Hull, at: Point & { 
   state.nextId += 1;
   return shipOf({ id, side, hull }, { hp: hp * (ours ? state.rules.shipHull : 1), speed: speed * (ours ? state.rules.shipSpeed : 1) }, at, volleys, target);
 }
-function shipOf(who: Pick<Ship, 'id' | 'side' | 'hull'>, { hp, speed }: { readonly hp: number; readonly speed: number }, { x, y, heading }: Point & { readonly heading: number }, volleys: number, target: number | null): Ship {
+function shipOf(who: Pick<Ship, 'id' | 'side' | 'hull' | 'colours'>, { hp, speed }: { readonly hp: number; readonly speed: number }, { x, y, heading }: Point & { readonly heading: number }, volleys: number, target: number | null): Ship {
   return {
     ...who, flagship: false, x, y, heading, volleys, target, mode: 'attack', cool: 0, coast: 0, speed, hp,
     parts: [], most: hp, shield: 0, rest: 0, racks: 0, spin: 0, foe: null, way: { x, y }, charge: 0, vent: 0,
@@ -108,20 +108,20 @@ function shipOf(who: Pick<Ship, 'id' | 'side' | 'hull'>, { hp, speed }: { readon
 }
 
 /** How fast a ship flies in a war when nothing slows it. */
-export function cruise(state: GameState, ship: Pick<Ship, 'hull' | 'side' | 'parts'>): number {
+export function cruise(state: GameState, ship: Pick<Ship, 'hull' | 'side' | 'parts' | 'colours'>): number {
   return WAR[lookOf(ship)].speed * (fitted(ship.parts, 'overdrive') > 0 ? OVERDRIVE.speed : 1) * (ship.side === 'us' ? state.rules.shipSpeed : 1);
 }
-export const hullOf = (state: GameState, ship: Pick<Ship, 'hull' | 'side'>): number => WAR[lookOf(ship)].hp * (ship.side === 'us' ? state.rules.shipHull : 1);
+export const hullOf = (state: GameState, ship: Pick<Ship, 'hull' | 'side' | 'colours'>): number => WAR[lookOf(ship)].hp * (ship.side === 'us' ? state.rules.shipHull : 1);
 
 /** How often a ship can fire its racks in one raid. */
 export const racksOf = (state: GameState, parts: readonly Part[]): number => (fitted(parts, 'rack') > 0 ? state.rules.rackVolleys : 0);
 
 /** Puts a ship together for a war. */
-export function newWarship(state: GameState, side: Side, hull: Hull, at: Point & { readonly heading: number }, { id, parts = [], hp, volleys = 0, mode = 'attack' }: { readonly id?: number; readonly parts?: readonly Part[]; readonly hp?: number; readonly volleys?: number; readonly mode?: Ship['mode'] } = {}): Ship {
-  const own = id ?? state.nextId, most = hullOf(state, { hull, side });
+export function newWarship(state: GameState, side: Side, hull: Hull, at: Point & { readonly heading: number }, { id, parts = [], hp, volleys = 0, mode = 'attack', colours }: { readonly id?: number; readonly colours?: Side; readonly parts?: readonly Part[]; readonly hp?: number; readonly volleys?: number; readonly mode?: Ship['mode'] } = {}): Ship {
+  const own = id ?? state.nextId, who = { hull, side, ...(colours === undefined ? {} : { colours }) }, most = hullOf(state, who);
   if (id === undefined) state.nextId += 1;
   return {
-    ...shipOf({ id: own, side, hull }, { hp: hp ?? most, speed: cruise(state, { hull, side, parts }) }, at, volleys, null),
+    ...shipOf({ id: own, ...who }, { hp: hp ?? most, speed: cruise(state, { ...who, parts }) }, at, volleys, null),
     parts, most, mode, shield: fitted(parts, 'shield') * SHIELD_PART.takes, racks: racksOf(state, parts),
   };
 }
