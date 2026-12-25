@@ -136,3 +136,37 @@ describe('the store and the hauler', () => {
     expect(crowded(cost - 40)).toBe('Save 40 more credits for a habitat.');
   });
 });
+
+describe('before and during a raid', () => {
+  /** Contract 2 on a day, with so many pop guns that work. */
+  function guarded(day: number, guns: number, credits = 5000): GameState {
+    const state = newGame('2', 4), [anvil] = state.rocks;
+    for (let n = 0; n < guns; n += 1) { anvil.buildings.push({ ...newBuilding(state.nextId, 'popgun', anvil.site.seams.findIndex((_, cell) => fits(state, anvil, 'popgun', cell)), DAY), on: true }); state.nextId += 1; }
+    return Object.assign(state, { credits, tick: (day - 1) * DAY });
+  }
+  const said = (state: GameState): string => advice(state, state.rocks[0]);
+  it('asks for as many guns as there will be ships, from eight days before', () => {
+    expect(said(guarded(13, 0))).not.toContain('Raid');
+    expect(said(guarded(14, 0))).toBe('Raid in 8 days. Add a pop gun.');
+    expect(said(guarded(21, 1))).toBe('Raid in 1 day. Add a pop gun.');
+    expect(said(guarded(21, 2))).not.toContain('Raid');
+  });
+  it('asks nothing about a raid that dust still hides', () => {
+    const state = guarded(17, 0), dusty: GameState = { ...state, rules: { ...state.rules, raidWarningDays: 2 } };
+    expect([said(state), said(dusty)].map((line) => line.startsWith('Raid in 5 days'))).toEqual([true, false]);
+    expect(said({ ...dusty, tick: 19 * DAY })).toBe('Raid in 2 days. Add a pop gun.');
+  });
+  it('asks before a raid that Vex has announced, too', () => {
+    const state = newGame('4', 4);
+    Object.assign(state, { credits: 5000, tick: 20 * DAY });
+    expect(said(state)).not.toContain('Raid');
+    state.raid.coming.push({ who: 'kryll', rock: 0, ships: 2, volleys: 2, due: 23 * DAY });
+    expect(said(state)).toBe('Raid in 3 days. Add a pop gun.');
+  });
+  it('says what is short for a gun, but sends the crates off first', () => {
+    const state = guarded(20, 0, 100);
+    expect(said(state)).toMatch(/^Raid in 2 days\. Save \d+ more credits for a pop gun\.$/);
+    state.rocks[0].stores.ember = 9;
+    expect(said(state)).toContain('Open Trade to load it.');
+  });
+});
