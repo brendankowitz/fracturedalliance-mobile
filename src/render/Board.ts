@@ -3,8 +3,9 @@ import { Application, Container, Graphics, Sprite } from 'pixi.js';
 import { CELLS, COMMAND_CELL, CRATERS, FLAT, cellAt, ground, type Point } from '@game/board';
 import { greatShield, type Warhead } from '@game/barrage';
 import { beltRock } from '@game/belt';
-import { effectHere, openTo } from '@game/colony';
+import { effectHere, isIdle, openTo } from '@game/colony';
 import { BUILD_TICKS, TICKS_PER_SECOND, type Kind } from '@game/content';
+import { markOn } from '@game/glue';
 import { inPicture, isWar, targetsOver } from '@game/raid';
 import { colonyAt, finished, type Building, type Colony, type GameState, type Shot, type Side } from '@game/state';
 import { areBurning, enginesHere, isTide, openBells } from '@game/tide';
@@ -62,7 +63,9 @@ const DUSK = { ground: [0x74, 0x72, 0xa8], sky: [0x8a, 0x6c, 0x9c] } as const;
 const WINDOWS: Partial<Readonly<Record<Kind, number>>> = { command: 22, habitat: 26, life: 16, refinery: 18, vault: 12, water: 16 };
 const dim = (by: readonly [number, number, number], dusk: number): number => by.reduce((tint, full) => tint * 256 + Math.round(255 + (full - 255) * dusk), 0);
 interface Ash { readonly x: number; readonly y: number; readonly size: number; readonly mark: Sprite; age: number; smoke: number; burst: number }
-interface Stood { readonly view: Container; readonly body: Sprite; readonly gun: Gun | undefined; readonly head: Sprite | null; readonly scaffold: Sprite; readonly mask: Graphics; readonly mark: Graphics; readonly deep: Sprite; readonly kitchen: Kitchen | null; recoil: number; smoke: number; readonly search: Search }
+/** Where the cloth of the caretakers' flag hangs, from the middle of its building's square, with a little to spare for a finger. */
+const CLOTH = { x: -8, y: -30, half: { x: 23, y: 15 } } as const;
+interface Stood { readonly view: Container; readonly body: Sprite; readonly gun: Gun | undefined; readonly head: Sprite | null; readonly scaffold: Sprite; readonly mask: Graphics; readonly mark: Graphics; readonly deep: Sprite; readonly kitchen: Kitchen | null; recoil: number; smoke: number; readonly search: Search; tag: { readonly is: 'flag' | 'glue'; readonly sprite: Sprite } | null }
 
 /** One rock from above, and the sky over it. */
 export class Board implements Scene<Look> {
@@ -185,7 +188,8 @@ export class Board implements Scene<Look> {
   }
 
   /** The closing ship of a recall is as easy to hit as it is big. */
-  tap(x: number, y: number, colony: Colony, closer: number | null = null): Tapped {
+  /** `open` is the ground that what is in hand can stand on. It answers before a flag that hangs over it. */
+  tap(x: number, y: number, colony: Colony, closer: number | null = null, open: readonly number[] = []): Tapped {
     const p = this.place({ x, y });
     const ship = targetsOver(colony, 'us').map((s) => ({ s, at: inPicture(s, s.high) }))
       .find(({ s, at }) => (at.x - p.x) ** 2 + (at.y - p.y) ** 2 < (s.id === closer ? 32 * CLOSER : 32) ** 2);
@@ -193,7 +197,19 @@ export class Board implements Scene<Look> {
     // A little below the finger's point, because buildings stand up from their cell.
     const low = { x: p.x, y: p.y + 5 }, off = (n: number): number => { const at = this.#spot(n); return Math.max(Math.abs(at.x - low.x), Math.abs(at.y - low.y) / FLAT); };
     const cell = this.#shards === null ? cellAt(low.x, low.y) : Array.from({ length: CELLS }, (_, n) => n).filter((n) => off(n) < 30).sort((a, b) => off(a) - off(b))[0] ?? null;
-    return cell === null ? { type: 'away' } : { type: 'cell', cell };
+    const at = cell !== null && open.includes(cell) ? cell : this.#flagAt(p, colony) ?? cell;
+    return at === null ? { type: 'away' } : { type: 'cell', cell: at };
+  }
+
+  /** The building whose flag was touched. The cloth hangs in front of the square behind it, which would answer otherwise. Of two, the one in front. */
+  #flagAt({ x, y }: Point, { buildings }: Colony): number | null {
+    const hit = buildings.filter(({ id }) => {
+      const stood = this.#stood.get(id);
+      if (stood?.tag?.is !== 'flag') return false;
+      const { x: fx, y: fy } = stood.view.position;
+      return Math.abs(x - fx - CLOTH.x) <= CLOTH.half.x && Math.abs(y - fy - CLOTH.y) <= CLOTH.half.y;
+    });
+    return hit.sort((a, b) => this.#spot(b.cell).y - this.#spot(a.cell).y)[0]?.cell ?? null;
   }
 
   events(state: GameState, rock: number, events: readonly GameEvent[]): void {
@@ -477,7 +493,13 @@ export class Board implements Scene<Look> {
     mark.circle(0, 0, 9).fill({ color: 0x10131c, alpha: 0.92 }).stroke({ color: 0xffb347, width: 1.6 })
       .poly([1.5, -6, -4, 1, -0.5, 1, -1.5, 6, 4, -1, 0.5, -1]).fill(0xffb347);
     mark.position.set(0, -52);
-    return { view, body, gun, head, scaffold, mask, mark, deep, kitchen, recoil: 0, smoke: Math.random(), search: newSearch() };
+    return { view, body, gun, head, scaffold, mask, mark, deep, kitchen, recoil: 0, smoke: Math.random(), search: newSearch(), tag: null };
+  }
+
+  /** Puts up the caretakers' flag, or their glue, or takes either away. */
+  #tag(stood: Stood, is: 'flag' | 'glue' | null): void {
+    stood.tag?.sprite.destroy();
+    stood.tag = is === null ? null : { is, sprite: stood.view.addChild(this.#face(new Sprite(), is)) };
   }
 
   #stand(state: GameState, colony: Colony, dt: number): void {
@@ -511,10 +533,12 @@ export class Board implements Scene<Look> {
         if (Math.random() < dt * 14) { const p = this.#spot(b.cell); this.#effects.sparks(p.x + (Math.random() - 0.5) * 34, p.y + line + 6, 2, 12, 0x8fd8ff); }
       }
       // What has stopped goes dull. What is damaged is scorched, and smokes.
-      stood.body.tint = b.hurt ? 0x8d7468 : b.on || !ready ? 0xffffff : 0x8f94a6;
+      stood.body.tint = b.hurt ? 0x8d7468 : b.on || !ready || markOn(state, b) === 'glue' ? 0xffffff : 0x8f94a6;
       stood.deep.visible = state.quick.deep.includes(b.id);
       stood.deep.tint = stood.body.tint;
-      stood.mark.visible = ready && !b.hurt && !b.on;
+      const tag = markOn(state, b);
+      if (tag !== (stood.tag?.is ?? null)) this.#tag(stood, tag);
+      stood.mark.visible = ready && !b.hurt && !b.on && tag !== 'glue';
       if (b.hurt) {
         stood.smoke += dt * 2.6;
         if (stood.smoke > 1) { stood.smoke = 0; const p = this.#top(b.cell); this.#effects.puff(p.x + 2, p.y - 6, 40, 1.9); this.#effects.flash(p.x, p.y + 6, 40, 0xff6a20, 0.45); }
@@ -535,7 +559,7 @@ export class Board implements Scene<Look> {
       }
       if (b.kind === 'shield' && b.on && b.restUntil <= state.tick && Math.random() < dt * 1.6) { const p = this.#top(b.cell); this.#effects.flash(p.x, p.y - 14, 34, 0x59d8ff, 0.5); }
       // The tower stands still. Only the point of the drill is busy.
-      if (b.kind === 'mine' && b.on && !colony.alert && !motion.calm) {
+      if (b.kind === 'mine' && b.on && !isIdle(state, colony) && !motion.calm) {
         const pit = this.#spot(b.cell, 3);
         if (Math.random() < dt * 0.7) { this.#effects.ember(pit.x, pit.y, 28, 0xffa844, 1.8); this.#effects.sparks(pit.x, pit.y, 2, 11, 0xffc46a); }
         if (Math.random() < dt * 0.3) this.#effects.puff(pit.x + 5, pit.y, 13, 1.5);

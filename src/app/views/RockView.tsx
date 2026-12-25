@@ -5,6 +5,8 @@ import type { Point } from '@game/board';
 import { beltRock, homes } from '@game/belt';
 import { canBuild, costOf, costToBuild, daysLeft, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, openTo, oreUnder, refundOf, ruleOf, supply } from '@game/colony';
 import { BUILDINGS, DAY, DRILL, ORE, type Kind } from '@game/content';
+import { talkedTo, talkers } from '@game/care';
+import { isAllOut, markOn, stuck } from '@game/glue';
 import { canUpgrade, copyCost, isComing, landsIn, sellsCopy, upgradeCost, upgradeLacks } from '@game/plans';
 import { canDeepen, drillCost } from '@game/quick';
 import { hasAgents } from '@game/relations';
@@ -37,6 +39,7 @@ function pick(session: Session, cell: number): boolean {
   // Ground is no use to what has no plans yet, so a tap there lets go of it.
   const { state, colony, looks } = session, held = looks.board.kind, kind = held !== null && hasPlans(state, held) ? held : null, standing = at(colony, cell);
   let fine = true;
+  if (standing !== undefined && markOn(state, standing) !== null) session.send({ type: 'sendTo', cell });
   if (standing !== undefined) looks.board = kind === null && looks.board.cell === cell ? NOTHING : { kind: null, cell };
   else if (kind !== null && fits(state, colony, kind, cell)) looks.board = { kind, cell };
   else if (kind !== null) {
@@ -66,7 +69,8 @@ export function tapSky(session: Session, board: Board, { x, y }: Point): CueName
 /** What a tap does wherever the rock is in sight. Tapping the ground always leads back to the rock's own panel. */
 export function tapRock(session: Session, board: Board, { x, y }: Point): CueName | null {
   if (session.colony.owner !== 'us') return null;
-  const what = board.tap(x, y, session.colony, session.state.crisis.closer), { rock, looks } = session;
+  const { state, colony, rock, looks } = session, { kind } = looks.board;
+  const what = board.tap(x, y, colony, state.crisis.closer, kind === null ? [] : openTo(state, colony, kind));
   if (what.type === 'ship') { session.send({ type: 'focus', rock, ship: what.ship }); return 'tap'; }
   if (what.type === 'cell') { session.view = 'rock'; return pick(session, what.cell) ? 'tap' : 'refuse'; }
   if (looks.board.cell !== null || looks.board.kind !== null) putDown(session);
@@ -87,32 +91,43 @@ const picture = (kind: Kind): string => urlOf(kind === 'command' ? 'command' : `
 
 const drying = (state: GameState, colony: Colony, cell: number): string => { const left = daysLeft(state, colony, cell); return left === null ? '' : `, for ${days(left * DAY)} more`; };
 
+/** What the caretakers have done to it, and how long until our people have talked it loose. */
+function tidying(state: GameState, b: Building): string | null {
+  const { marks } = state.crisis, mark = marks.find(({ id }) => id === b.id);
+  if (mark === undefined) return null;
+  const many = talkers(state), wait = mark.left / many, late = !mark.glued && state.tick + wait > mark.due;
+  const talk = talkedTo(state) !== mark ? 'Others come first: tap it again to change that.' : late ? `${many} talk to them, but will not be in time.` : `${many} talk to them: ${mark.glued ? 'free' : 'safe'} in ${days(wait)}.`;
+  return `${mark.glued ? 'Glued by the caretakers.' : `Flagged: glued in ${days(mark.due - state.tick)}.`} ${talk}`;
+}
+
 function describe(state: GameState, colony: Colony, b: Building): string {
   if (!finished(b)) return 'Being built.';
+  const tidied = tidying(state, b);
+  if (tidied !== null) return tidied;
   if (b.hurt) return 'Damaged. Another hit will destroy it.';
   if (b.kind === 'mine' && oreUnder(colony, b.cell) === null) return 'The seam has run dry. Scrap it, and dig somewhere else.';
   if (!b.on) return 'Stopped: not enough power or workers.';
   const ore = oreUnder(colony, b.cell);
-  if (b.kind === 'mine' && ore !== null) return digging(state, colony) === 0 ? 'Stopped by the red alert.' : `Digs ${digs(state, colony, b)} ${ORE[ore].name.toLowerCase()} a day${drying(state, colony, b.cell)}.`;
+  if (b.kind === 'mine' && ore !== null) return isAllOut(state) ? 'Stopped: everybody is talking to the caretakers.' : digging(state, colony) === 0 ? 'Stopped by the red alert.' : `Digs ${digs(state, colony, b)} ${ORE[ore].name.toLowerCase()} a day${drying(state, colony, b.cell)}.`;
   if (b.kind === 'habitat') return `Houses ${housesHere(state, colony, b.cell)}.${isNoisy(colony, b.cell) ? ' The machines next door are loud.' : ''}`;
   if (b.kind === 'shield') return b.restUntil > state.tick ? 'Resting after three hits.' : `Ready for ${3 - b.hits} more ${b.hits === 2 ? 'hit' : 'hits'}.`;
   return ruleOf(state, b.kind);
 }
 
 function Standing({ session, building: b }: { readonly session: Session; readonly building: Building }): ReactElement {
-  const { asked: sure, ask } = useSure<'scrap' | 'drill' | 'upgrade'>(), { state, colony, rock } = session, back = refundOf(state, b), { repairCost } = state.rules, drill = drillCost(state), twin = canUpgrade(state, b), trouble = twin ? upgradeLacks(state, colony) : null;
+  const { asked: sure, ask } = useSure<'scrap' | 'drill' | 'upgrade'>(), { state, colony, rock } = session, back = refundOf(state, b), { repairCost } = state.rules, drill = drillCost(state), deepens = canDeepen(state, colony, b), twin = canUpgrade(state, b), trouble = twin ? upgradeLacks(state, colony, b) : null, held = stuck(state, b);
   return (
     <section className="detail" aria-label={BUILDINGS[b.kind].name}>
       <img src={picture(b.kind)} alt="" />
       <div className="words"><h2>{BUILDINGS[b.kind].name}</h2><p>{describe(state, colony, b)}</p></div>
-      <div className={`actions ${twin || (b.kind === 'popgun' && isComing(state, 'turret')) ? 'snug' : ''}`}>
+      <div className={`actions ${deepens || twin || (b.kind === 'popgun' && isComing(state, 'turret')) ? 'snug' : ''}`}>
         <button type="button" className="go dim" onClick={() => { putDown(session); }}>Close</button>
         {b.kind !== 'command' && (
-          <button type="button" className={`go ${sure === 'scrap' ? 'hot' : 'dim'}`} onClick={() => { ask('scrap', () => { session.send({ type: 'scrap', rock, cell: b.cell }); putDown(session); }); }}>
-            {sure === 'scrap' ? 'Really scrap it?' : back === 0 ? 'Scrap for nothing' : `Scrap for ${back}`}{state.quick.deep.includes(b.id) && <small>The drill is lost</small>}
+          <button type="button" className={`go ${sure === 'scrap' ? 'hot' : 'dim'}`} disabled={held !== null} onClick={() => { ask('scrap', () => { session.send({ type: 'scrap', rock, cell: b.cell }); putDown(session); }); }}>
+            {sure === 'scrap' ? 'Really scrap it?' : back === 0 ? 'Scrap for nothing' : `Scrap for ${back}`}{held !== null ? <small>{held}</small> : state.quick.deep.includes(b.id) && <small>The drill is lost</small>}
           </button>
         )}
-        {canDeepen(state, colony, b) && (
+        {deepens && (
           <button type="button" className={`go ${sure === 'drill' ? 'hot' : ''}`} data-testid="drill" disabled={state.credits < drill} onClick={() => { ask('drill', () => { session.send({ type: 'drill', rock, cell: b.cell }); }); }}>
             {sure !== 'drill' ? 'Deep drill' : drill === 0 ? 'Drill here?' : `Pay ${drill}?`}<small>{sure === 'drill' ? 'For good' : `${drill === 0 ? 'Free' : drill}, +${DRILL.crates} a day`}</small>
           </button>

@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactElement } from 'react';
 import { stored, supply } from '@game/colony';
 import { DAY, ORE } from '@game/content';
+import { isCare } from '@game/glue';
 import { goalOf } from '@game/goal';
 import { aboard, askOf, MISSES } from '@game/quick';
 import { contractOf, dayOf, deadlineOf } from '@game/state';
@@ -56,7 +57,7 @@ export function Header({ session }: { readonly session: Session }): ReactElement
           <div style={{ width: `${Math.min(100, (goal.done / goal.of) * 100)}%` }} />
           <span data-testid="shipped">{goal.text}</span>
         </div>}
-        {raid !== null && <div className={`raid ${raid.near ? 'near' : ''} ${raid.part === undefined ? '' : 'slip'}`} style={raid.part === undefined ? undefined : { '--part': raid.part } as CSSProperties} data-testid="raid">{raid.text}</div>}
+        {raid !== null && <div className={`raid ${raid.near ? 'near' : ''} ${raid.part === undefined ? '' : isCare(state) ? 'slip glue' : 'slip'}`} style={raid.part === undefined ? undefined : { '--part': raid.part } as CSSProperties} data-testid="raid">{raid.text}</div>}
       </div>
       <div className="needs">
         <Need icon="power" name="Power" used={s.powerUsed} have={s.power} />

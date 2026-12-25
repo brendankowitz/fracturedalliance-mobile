@@ -4,7 +4,9 @@ import { step } from '@game/step';
 import { newWarship } from '@game/hulls';
 import { newGame } from '@game/newGame';
 import { ALTITUDE, inPicture } from '@game/raid';
-import type { Colony } from '@game/state';
+import { newBuilding, type Colony } from '@game/state';
+import { ground } from '@game/board';
+import { BUILD_TICKS, DAY } from '@game/content';
 import type { Art } from './art';
 import { Board } from './Board';
 
@@ -48,4 +50,28 @@ it('lets the dust of the great tide stream while the game goes on, and stops it 
   expect(draw(0.5)).toEqual(before);
   step(state);
   expect(draw(0.5)).not.toEqual(before);
+});
+
+it('takes a tap on the cloth of a flag for the building it stands at, and not for the one behind', () => {
+  const state = newGame('2', 4, undefined, 'quick'), [anvil] = state.rocks, board = new Board({ screen: { width: 390, height: 844 }, stage: new Container() } as unknown as Application, ART);
+  const draw = (): void => { board.draw(state, 0, { kind: null, cell: null }, 0, 0.016); };
+  // One in the middle, and another on the square behind it.
+  const [front, back] = [21, 20].map((cell) => anvil.buildings.find((b) => b.cell === cell) ?? newBuilding(state.nextId + cell, 'vault', cell, BUILD_TICKS));
+  if (front === undefined || back === undefined) throw new Error('Nothing stands');
+  anvil.buildings = [back, front];
+  draw();
+  const here = board.place({ x: 0, y: 0 }), scale = board.place({ x: 1, y: 0 }).x - here.x, at = ground(front.cell);
+  const tap = (x: number, y: number, open: readonly number[] = []): unknown => board.tap((at.x + x - here.x) / scale, (at.y + y - here.y) / scale, anvil, null, open);
+  expect(tap(0, 0)).toEqual({ type: 'cell', cell: front.cell });
+  expect(tap(-8, -36)).toEqual({ type: 'cell', cell: back.cell });
+  state.crisis.marks = [{ id: front.id, glued: false, due: DAY, left: DAY }];
+  draw();
+  expect(tap(-8, -36)).toEqual({ type: 'cell', cell: front.cell });
+  // With something in hand that can stand on the square behind, that is what the finger means.
+  expect(tap(-8, -36, [back.cell])).toEqual({ type: 'cell', cell: back.cell });
+  expect(tap(-8, -36, [front.cell + 1])).toEqual({ type: 'cell', cell: front.cell });
+  expect(tap(-8, -60)).not.toEqual({ type: 'cell', cell: front.cell });
+  state.crisis.marks = [];
+  draw();
+  expect(tap(-8, -36)).toEqual({ type: 'cell', cell: back.cell });
 });
