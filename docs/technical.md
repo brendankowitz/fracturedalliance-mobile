@@ -157,7 +157,7 @@ In the same belt with the same player, holding the recall or the tide is worth 1
 |---|---|---|---|
 | Digs, and buys deep drills | 1.0 | 1.1 | 1.1 |
 | Lets rooms, and buys from Odo | 0.4 | 0.6 | 0.8 |
-| A bit of each | -0.1 | 0.7 | 0.8 |
+| A bit of each | -0.1 | 0.7 | 0.7 |
 | Fights, and lives off wrecks | 0.0 | 0.6 | 0.3 |
 | Buys all that Odo has | 0.2 | 0.4 | 0.3 |
 
@@ -167,11 +167,13 @@ Those who fight, or do a bit of each, have turrets anyway, and hold the recall i
 
 **The great tide.** It pulls for ten days, and twice as hard on three of them. An engine costs 150 here instead of 600, and burns half an ember a day, or one with Burn on. Of those who build one and follow the advice, about 8 in 10 hold, and most of the others never had the money, the power or the worker for it. Nobody holds without an engine, or with one engine and without Burn. Two engines hold without Burn. When an engine comes so late that even Burn is not enough, the advice asks for one more: that came up in 12 of 360 belts, and 3 of them were held by building it, and none without.
 
-**The caretakers.** They stay for ten days, put up a flag a day, and four a day on three of them. A day after the flag comes the glue, and we are lost once six buildings are glued. They never pick the command centre, nor anything without which somebody would go short of air, water or a bed. Whoever has no job talks to them, with six people that a friend lends us: a flag takes one person eight and a half days, and glue twelve. All out sends everybody and stops the mines. Of those who follow the advice about 8 in 10 hold, and of those who never go all out 1 in 20. Three pieces of advice were weighed on 60 belts for each player:
+**The caretakers.** They stay for ten days, put up a flag a day, and four a day on three of them. A day after the flag comes the glue, and we are lost once six buildings are glued. They never pick the command centre, nor anything without which somebody would go short of air, water or a bed. So a colony with fewer than six buildings to spare holds by itself. Whoever has no job talks to them, with six people that a friend lends us: a flag takes one person eight and a half days, and glue twelve. All out sends everybody and stops the mines. Of those who follow the advice about 8 in 10 hold. Of those who never go all out it is about 1 in 13 (29 of 378 belts, with all five careful players), and half of these let rooms and have many people without a job. Three pieces of advice were weighed on 60 belts for each player:
 
 - "Tap All out" decides it. Without it nearly everybody loses.
 - "Tap All out again", once no flag is left, gives whoever digs half a hauler more, and the others nothing they could notice.
 - "Make room for more people" is not given. It holds a few more belts, but the money is missed elsewhere, so nobody fills more haulers for it. Housing at half the price and twice as many people on each hauler did not change that.
+
+What has a flag or glue on it can be neither scrapped nor upgraded. Otherwise nobody would have to talk: whoever scrapped the cheapest building with a flag whenever they fell behind held all of 274 belts, and filled 0.2 to 0.4 haulers more than by following the advice.
 
 "Flattens up to" on the barrage card is counted with nothing shot down, so a barrage nearly always does that or less. In 2,500 test barrages one did one building more: a scatter hits whatever still stands beside it, and a missile lost before it had left more standing.
 
