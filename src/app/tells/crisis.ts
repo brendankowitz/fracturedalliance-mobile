@@ -13,6 +13,9 @@ export function crisisWatch({ crisis: { now, over, due, waves, closer }, tick }:
 
 const several = (n: number, one: string): string => (n === 0 ? `no ${one}` : `${n} ${one}${n === 1 ? '' : 's'}`);
 
+/** A ship that comes in from above is on the screen of the smallest phone once it is this near. */
+const IN_SIGHT = -300;
+
 export const crisisTells: Tells = {
   notes: {
     waveCame: ({ wave }) => `Wave ${wave} of ${RECALL.escorts.length}.`,
@@ -20,7 +23,7 @@ export const crisisTells: Tells = {
     crisisLost: () => 'They have closed the belt, and gone home.',
   },
   cues: { crisisWarned: { name: 'call' }, crisisHeld: { name: 'won' }, crisisLost: { name: 'powerCut' } },
-  urgent: ({ crisis: { closer } }, colony) => (closer !== null && colony.focus !== closer ? 'That big one is the closing ship. Tap it!' : null),
+  urgent: ({ crisis: { closer } }, colony) => (colony.focus !== closer && colony.ships.some(({ id, y }) => id === closer && y > IN_SIGHT) ? 'That big one is the closing ship. Tap it!' : null),
   calm(state, colony) {
     const { now, over, waves, due } = state.crisis, standing = (what: (b: Building) => boolean): number => colony.buildings.filter((b) => what(b) && finished(b)).length;
     return now === null || over !== null || waves > 0 ? null : `The recall comes in ${days(due - state.tick)}. You have ${several(standing(shootsShips), 'turret')} and ${several(standing(({ kind }) => kind === 'shield'), 'shield')}.`;

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { readRun } from '@progress/check';
 import { nextCall, NO_CHARTER } from './story';
+import { crisisTells } from './tells/crisis';
 import { touches } from '@game/board';
 import { BUILD_TICKS, DAY, type Kind } from '@game/content';
 import { isTruce, RECALL } from '@game/crisis';
@@ -119,6 +120,15 @@ describe('the recall', () => {
     }
     expect(rang.slice(0, 4)).toEqual(['recall-warning', 'recall-truce', 'recall-arrival', 'recall-middle']);
     expect(rang).toHaveLength(5);
+  });
+  it('asks for a tap on the closing ship from when it can be seen until it is tapped', () => {
+    const state = closing(), ship = closer(state), [anvil] = state.rocks;
+    if (ship === undefined) throw new Error('No closing ship');
+    expect(crisisTells.urgent?.(state, anvil)).toBeNull();
+    ship.y = -200;
+    expect(crisisTells.urgent?.(state, anvil)).toContain('Tap it!');
+    apply(state, { type: 'focus', rock: 0, ship: ship.id });
+    expect(crisisTells.urgent?.(state, anvil)).toBeNull();
   });
   it('is not in a save from before it, and that save loads', () => {
     const saved = JSON.parse(JSON.stringify(belt())) as Record<string, unknown>;

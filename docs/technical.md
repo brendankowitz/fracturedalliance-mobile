@@ -93,6 +93,7 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/game/shapes.ts` | The six shapes a belt can have, and how each is dealt |
 | `src/game/freight.ts`, `seeker.ts` | Freighters and those who rob them, and Uncle Odo looking for a rock of his own |
 | `src/game/quick.ts` | The open belt: what each hauler asks for, and the gifts, visitors and raids between them |
+| `src/game/crisis.ts` | What threatens everyone late in the open belt: the recall, its warning, its three waves and what is left of it |
 | `src/game/code.ts` | Belt codes, and the belt of the day |
 | `src/game/finds.ts` | What Late Fee comes across, and what follows from a choice |
 | `src/game/carry.ts` | What goes with you from one contract to the next |
@@ -135,12 +136,14 @@ The open belt is played by people with different habits, on 36 belts each. Round
 
 | Player | Haulers filled | Minutes |
 |---|---|---|
-| Digs, and buys deep drills | 9.1 | 12.7 |
-| A bit of each | 8.3 | 11.8 |
-| Fights, and lives off wrecks | 7.9 | 11.4 |
-| Lets rooms, and buys from Odo | 7.6 | 11.1 |
-| Buys all that Odo has | 7.1 | 10.6 |
-| Never repairs or looks after anyone | 5.3 | 8.2 |
+| Digs, and buys deep drills | 9.2 | 11.9 |
+| A bit of each | 8.8 | 11.8 |
+| Fights, and lives off wrecks | 8.6 | 11.8 |
+| Lets rooms, and buys from Odo | 8.3 | 11.4 |
+| Buys all that Odo has | 7.7 | 10.8 |
+| Never repairs or looks after anyone | 5.3 | 8.0 |
+
+After hauler 7 (5 on the long drift) the recall is announced, and it arrives before hauler 9 (7) leaves. Of those who add turrets and a shield once they are warned and go for the closing ship, about 8 in 10 shoot it down. Of those with few turrets who change nothing, about 1 in 10 do. Whoever has six pop guns or three twin turrets anyway often holds it without a thought. Losing costs one miss, and never the last one.
 
 "Flattens up to" on the barrage card is counted with nothing shot down, so a barrage nearly always does that or less. In 2,500 test barrages one did one building more: a scatter hits whatever still stands beside it, and a missile lost before it had left more standing.
 

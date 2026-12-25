@@ -66,6 +66,7 @@ export async function postcard(state: GameState, { captain, shape, day, held }: 
   };
   write('FRACTURED', WIDTH / 2, 96, 68, '#f4ead2', 'center');
   write('ALLIANCE', WIDTH / 2, 180, 92, '#ffd992', 'center');
+  if (held !== null) write(held, WIDTH / 2, 244, 44, '#7ff0b4', 'center');
   const { filled } = state.quick, code = codeOf(state.seed);
   // The captain at rest, from the pieces.
   const { frame: [wide], parts } = FIGURES[captain], big = 425 / wide;
@@ -80,7 +81,6 @@ export async function postcard(state: GameState, { captain, shape, day, held }: 
   write(filled === 1 ? 'hauler' : 'haulers', after, HEIGHT - 268, 56, '#f4ead2');
   write('filled', after, HEIGHT - 204, 56, '#f4ead2');
   write(shape, 64, HEIGHT - 120, 38, '#9db4ff');
-  if (held !== null) write(held, 64, HEIGHT - 400, 38, '#7ff0b4');
   if (code !== null) write(code, 64, HEIGHT - 58, 56, '#7ff0b4');
   if (day !== null) write(`Belt of the day, ${dateOf(day)}`, 64, HEIGHT - 20, 26, '#dcd8cc');
 

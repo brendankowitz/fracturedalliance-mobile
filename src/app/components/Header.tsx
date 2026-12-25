@@ -26,12 +26,14 @@ function Need({ icon, name, used, have }: { readonly icon: IconName; readonly na
 function Haulers({ session: { state, colony } }: { readonly session: Session }): ReactElement {
   const { quick, rules } = state, clock = hauler(state), ask = askOf(state, quick.hauler), hold = aboard(state), have = clock.docked ? hold.all : stored(colony);
   const some = ask.some === null ? 0 : clock.docked ? hold.some : colony.stores[ask.some.ore], left = Math.ceil((clock.docked ? rules.haulerStays * DAY - clock.ticks : clock.ticks) / DAY);
+  // Beside an ore of its own and a raid there is no room for the words on a narrow phone.
+  const crates = ask.some !== null ? `${have} of ${ask.crates}` : clock.docked ? `${have} of ${ask.crates} aboard` : `Wants ${ask.crates}, have ${have}`;
   return (
     <>
       <div className="lamps" role="img" aria-label={`${MISSES - quick.missed} of ${MISSES} misses left`}>{Array.from({ length: MISSES }, (_, n) => <i key={n} className={n < MISSES - quick.missed ? 'lit' : ''} />)}</div>
       <div className={`goal ask ${quick.full ? 'full' : clock.docked && left <= 2 ? 'late' : ''}`} data-testid="ask">
         <div style={{ width: `${Math.min(100, (have / ask.crates) * 100)}%` }} />
-        <span>{quick.full ? 'Full. Thank you, says Helion' : <>{clock.docked ? `${have} of ${ask.crates} aboard` : `Wants ${ask.crates}, have ${have}`}{ask.some !== null && <em className={some >= ask.some.crates ? 'green' : 'amber'}><img src={urlOf(`icon-${seamArt(ask.some.ore)}`)} alt={ORE[ask.some.ore].name} />{some}/{ask.some.crates}</em>}</>}</span>
+        <span>{quick.full ? 'Full. Thank you, says Helion' : <>{crates}{ask.some !== null && <em className={some >= ask.some.crates ? 'green' : 'amber'}><img src={urlOf(`icon-${seamArt(ask.some.ore)}`)} alt={ORE[ask.some.ore].name} />{some}/{ask.some.crates}</em>}</>}</span>
       </div>
     </>
   );
