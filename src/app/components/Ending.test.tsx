@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { newGame } from '@game/newGame';
 import { isTurret } from '@game/turrets';
-import { newProfile } from '@progress/profile';
+import { newCharter, newProfile, type Profile } from '@progress/profile';
 import type { EndingId } from '../../story/endings';
 import { Game } from '../Game';
 import { Session } from '../Session';
@@ -56,6 +56,21 @@ it('asks for the name of the next rock wherever a charter begins after a ram, an
   named.callRock('Marlow');
   render(<CaptainScreen game={named} />);
   expect(screen.queryByRole('textbox')).toBeNull();
+});
+it('names no rock and signs nobody on over a charter that has begun in another tab', () => {
+  const ended: Profile = { ...newProfile(3), captain: 'union', contract: '7', path: ['1', '2', '3a', '4', '5a', '6', '7'], attempts: 7, ending: 'ram', rock: 'Teapot' };
+  for (const at of ['captain', 'finale'] as const) {
+    let text = JSON.stringify(ended);
+    const game = new Game({ read: () => text, write: (now) => { text = now; } }), theirs = JSON.stringify({ ...newCharter(ended, 9, 'smuggler'), rock: 'Kettle' });
+    if (at === 'captain') game.offerCharter(5); else game.play();
+    const { unmount } = render(at === 'captain' ? <CaptainScreen game={game} /> : <FinaleScreen game={game} />);
+    if (at === 'finale') while (screen.queryByTestId('new-charter') === null) fireEvent.click(screen.getByTestId('next'));
+    text = theirs;
+    fireEvent.click(screen.getByTestId(at === 'captain' ? 'sign' : 'new-charter'));
+    expect(game.screen, at).toBe('title');
+    expect(JSON.parse(text), at).toEqual(JSON.parse(theirs));
+    unmount();
+  }
 });
 it('leaves the name alone after an ending that the rock came through', () => {
   render(<CaptainScreen game={choosing('tell')} />);

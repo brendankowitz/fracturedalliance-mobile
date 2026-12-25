@@ -245,10 +245,12 @@ export const newCharter = (profile: Profile, seed: number, captain: CaptainId | 
   ...profile, seed, charter: profile.charter + (isUntouched(profile) ? 0 : 1), ...freshCharter(seed), before: profile.ending, rock: profile.rock, captain, ...(ahead && canSkipAhead(profile) ? HEAD_START : {}),
 });
 
-/** Whether one of two saves is further on: forgotten once more, in a later charter, or with more contracts behind it. None of these ever goes back. */
+/** How far a save is: how often everything was forgotten, the charter, the contracts won in it, and then those played at all, because trying the same one again and again is no way forward. None of these ever goes back. */
+const farOf = ({ cleared, charter, path, attempts }: Profile): readonly number[] => [cleared, charter, path.length, attempts];
+/** Whether one of two saves is further on. */
 export function isAhead(one: Profile, other: Profile): boolean {
-  const step = (['cleared', 'charter', 'attempts'] as const).find((each) => one[each] !== other[each]);
-  return step !== undefined && one[step] > other[step];
+  const there = farOf(other), step = farOf(one).map((far, n) => far - (there[n] ?? 0)).find((more) => more !== 0);
+  return step !== undefined && step > 0;
 }
 /** The best of two records, each under its own key. */
 function bestOf(better: (a: number, b: number) => number, one: Readonly<Record<string, number>>, other: Readonly<Record<string, number>>): Record<string, number> {

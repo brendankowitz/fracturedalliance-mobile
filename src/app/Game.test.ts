@@ -6,7 +6,7 @@ import { lieBeside } from '@game/move';
 import { homeOf } from '@game/relations';
 import type { GameState } from '@game/state';
 import { apply, step } from '@game/step';
-import { blueprintsFor, browserStore, deal, newProfile, parseProfile, settle, type Profile, type ProfileStore } from '@progress/profile';
+import { blueprintsFor, browserStore, deal, newProfile, parseProfile, pick, settle, type Profile, type ProfileStore } from '@progress/profile';
 import { ready } from '../../tests/balance/courthouse';
 import { furnish } from '../../tests/balance/rammer';
 import { Game } from './Game';
@@ -460,6 +460,21 @@ describe('an older tab with the same save', () => {
     tab.accuse('clerk');
     old.accuse('nobody');
     expect([old.screen, store.saved.named]).toEqual(['title', 'clerk']);
+  });
+  it('does not put a contract that is tried again over a later one, however often it was lost', () => {
+    const begun: Profile = { ...newProfile(3), captain: 'union', flown: true }, store = keep(begun), old = new Game(store);
+    // Here it was lost once and begun again, and elsewhere it was won once.
+    old.play();
+    const lost = settle({ ...begun, run: null }, { ...deal(begun), result: 'lost' }), one = settle(begun, { ...deal(begun), result: 'won' }), won = pick(one, blueprintsFor(one)[0] ?? 'cold', null);
+    expect([lost.attempts, won.attempts]).toEqual([1, 1]);
+    store.text = JSON.stringify(lost);
+    old.title();
+    old.play();
+    store.text = JSON.stringify(won);
+    old.hold();
+    expect(won.blueprints).toHaveLength(1);
+    expect(store.saved).toMatchObject({ contract: '2', path: ['1'], blueprints: won.blueprints, run: null });
+    expect([old.screen, old.session]).toEqual(['title', null]);
   });
   it('goes back to the title when the contract it flies to has begun elsewhere, and that one goes on', () => {
     const store = keep({ ...newProfile(3), captain: 'union' }), old = new Game(store), tab = new Game(store);
