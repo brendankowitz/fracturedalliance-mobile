@@ -14,6 +14,7 @@ import { contract5b } from './contract-5b';
 import { contract6 } from './contract-6';
 import { contract7 } from './contract-7';
 
+export { HALL, HALL_RECORDING } from '../../../story/tale/hall';
 export { TALE_STORY } from '../../../story/tale/contracts';
 export { TALE_FORKS } from '../../../story/tale/forks';
 export { TALE_PEOPLE } from '../../../story/tale/people';

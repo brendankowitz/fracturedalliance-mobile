@@ -23,6 +23,7 @@ import { ownerOf, shortOf } from '../story/who';
 import { days as inDays, guns } from '../tells/words';
 import { Card } from './Card';
 import { BuyerCard, CourtCard } from './court';
+import { stormTells } from '../tells/storm';
 import { StormCard } from './storm';
 import { MoveButton, MoveCard, RamButton, RamWords, UnderWay, canMove, planMove } from './moving';
 import type { Drag, View } from './view';
@@ -340,6 +341,8 @@ const SCOUTS_FROM = 10;
 function hint({ state, looks }: Session): string | null {
   const hit = homes(state).find(underAttack);
   if (hit !== undefined) return `Raiders at ${nameOf(state, hit.rock)}! Tap it, and go there.`;
+  // The gunship and the Annex are behind us.
+  if (state.storm.phase !== 'shut') return stormTells.calm?.(state, state.rocks[0]) ?? null;
   if (looks.map.fleet === true) return 'Pull a line to where the fleet should go.';
   if (isLast(state) && state.court.phase === 'way' && canMove(state)) return `Tap ${courtRock(state)?.name ?? 'Tribunal'} to take the whole rock there.`;
   if (state.court.phase === 'sell' && canMove(state)) return 'Tap Helion’s ship to take the record there.';

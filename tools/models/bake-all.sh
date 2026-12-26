@@ -19,5 +19,6 @@ export PY OUT SPP
 140 bake.py finds:find-ferry finds:find-playground finds:find-hum finds:find-garden finds:find-vault finds:find-signal finds:find-wreck finds:find-cache finds:find-stranger finds:find-ruin
 96 bake.py caretakers:flag caretakers:glue
 96 bake.py wrecks:half-boat wrecks:wreck-ribs wrecks:wreck-bell wrecks:wreck-tank
+96 bake.py hall:hall-up hall:hall-down hall:hall-odo-away hall:hall-odo-here hall:hall-odo-sits
 BAKES
 "$PY" figures.py; } | xargs -P "${JOBS:-2}" -L 1 sh -c 'export SPP=${SPP:-$1}; script=$2; shift 2; "$PY" "$script" "$OUT" "$@" || { echo "FAILED $script $*" >&2; exit 1; }' _

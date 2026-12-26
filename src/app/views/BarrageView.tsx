@@ -141,7 +141,7 @@ export const barrageView: View<'barrage'> = {
     const stops = greatShield(state, colony.rock);
     if (colony.rock === state.barrage.annex && colony.buildings.length < 6) return `Only ${colony.buildings.length} left standing. Wait, and they will build more.`;
     if (stops === Infinity) return `Their shield stops everything until they fire, on day ${firesOn(state)}. Each launch weakens it.`;
-    if (from !== null && to !== null && misdrawn(state, colony.rock, from, to) !== null) return 'That line goes over the courthouse.';
+    if (from !== null && to !== null && misdrawn(state, colony.rock, from, to) !== null) return 'That line goes over the courthouse. Draw round it.';
     if (from === null || to === null) return colony.rock === state.storm.rock ? `Drag round the courthouse. ${posts(state)} posts have to go.` : `Drag across their rock to draw the strike.${stopped ? ' The clock is stopped.' : ''}`;
     if (stops > 0) return `${colony.rock === state.storm.rock ? 'Their shield posts stop' : 'Their great shield stops'} the first ${stops}. Decoys go first.`;
     return distance(from, to) < 110 ? 'A short line. It hits hard.' : 'A long line. It hits wide.';

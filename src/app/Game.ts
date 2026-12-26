@@ -25,6 +25,7 @@ import { ANVIL, rockName } from './rockName';
 import { Session } from './Session';
 import { lastWord } from './story';
 import { loadTale } from './story/told';
+import type { Reading } from './story/tale/hall';
 import type { Fetching } from './story/tale/rescue';
 import { VIEWS } from './views';
 import { whyLost } from './why';
@@ -70,6 +71,8 @@ export class Game {
   voyage: Voyage | null = null;
   /** The flight to somebody who called for help, while we are on it. See `openRescue`. */
   rescue: Fetching | null = null;
+  /** The courthouse, while we are inside. See `openHall`. */
+  hall: Reading | null = null;
   profile: Profile;
   session: Session | null = null;
   outcome: Outcome | null = null;
@@ -133,7 +136,7 @@ export class Game {
   /** For whoever is a guest here, and has something new to show. */
   redraw(): void { this.#changed(); }
   #changed(): void { this.version += 1; for (const watcher of this.#watchers) watcher(); }
-  #go(screen: Screen): void { this.#letGo(); this.screen = screen; if (screen !== 'guest') this.rescue?.breakOff(); this.#changed(); }
+  #go(screen: Screen): void { this.#letGo(); this.screen = screen; if (screen !== 'guest') { this.rescue?.breakOff(); this.hall?.breakOff(); } this.#changed(); }
 
   attach(host: HTMLElement): void {
     if (this.#host !== null) return;

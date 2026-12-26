@@ -2,10 +2,10 @@
 export const STORM = {
   card: {
     shut: 'The court of the belt. Vex works upstairs. Everything that was ever written down is downstairs.',
-    choice: 'Their orders had the seal of this court on them. We can ask about that, or we can take the door off.',
+    choice: 'Their orders had the seal of this court. We can ask about that, or take the door off.',
     asked: 'Vex has drawn a form for us. Bring the orders, and wipe your feet.',
-    ships: 'The guard comes up in two halves of 4. They are clerks, mostly. Whoever is beaten can mend and go again.',
-    missiles: 'Four posts stand round it, and all of them have to go. The courthouse must not be touched: the record is under it.',
+    ships: 'The guard comes up in two halves of 4. If we are beaten, we can mend and go again.',
+    missiles: 'All four posts round it have to go. The courthouse has to stay: the record is under it.',
     open: 'The door is open. Nobody is at the desk.',
     asked_open: 'The court is ready to see us.',
   },

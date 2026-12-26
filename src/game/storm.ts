@@ -85,7 +85,7 @@ export function barred(state: GameState, rock: number, arms: 'ships' | 'missiles
 /** Why a barrage along this line will not be fired: the line goes over the courthouse. Every missile comes down on its line. */
 export function misdrawn(state: GameState, rock: number, from: Point, to: Point): string | null {
   const along = Array.from({ length: 41 }, (_, n) => nearest({ x: from.x + ((to.x - from.x) * n) / 40, y: from.y + ((to.y - from.y) * n) / 40 }));
-  return isCourt(state, rock) && along.some((cell) => COURTHOUSE.includes(cell)) ? 'The record is under the courthouse. Draw round it' : null;
+  return isCourt(state, rock) && along.some((cell) => COURTHOUSE.includes(cell)) ? 'The record is under there' : null;
 }
 
 /** Why it cannot be decided now, in words for the player. Null when it can. */

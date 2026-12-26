@@ -9,7 +9,7 @@ EFFECTS = {'boom': 12, 'smoke': 1, 'flame': 8, 'trail': 8, 'fire': 8}  # and how
 DENSITY = {'turn-fighter': 2, 'turn-odo': 2, 'turn-bastion': 1.7, 'turn-freighter': 1.7, 'turn-grund': 1.7, 'turn-contempt': 1.6, 'turn-helion': 2,
            'turn-blast': 2, 'turn-scatter': 2, 'turn-burner': 2, 'turn-breaker': 2, 'turn-decoy': 2}
 # Pictures as large as the board. They keep their detail at a lower quality, and the game must stay small.
-LARGE = ('rival-', 'tribunal')
+LARGE = ('rival-', 'tribunal', 'hall-')
 
 
 # Missiles are rendered 64 px wide. Their nozzles glow further than that, so each frame is packed 80 px wide.
@@ -181,7 +181,7 @@ def figure(who):
 
 
 UNCLEANED = ('glue', 'flag')  # rendered without a shadow, and glue is meant to be seen through
-NOT_PICKED = ('turret_base', 'popgun_base', 'catcher_base', 'canteen_dark', 'home', 'rival', 'pebble', 'bell', 'scaffold', 'command', 'map', 'tribunal', 'crater', 'half', 'wreck', *UNCLEANED)
+NOT_PICKED = ('turret_base', 'popgun_base', 'catcher_base', 'canteen_dark', 'home', 'rival', 'pebble', 'bell', 'scaffold', 'command', 'map', 'tribunal', 'crater', 'half', 'wreck', 'hall', *UNCLEANED)
 UNLIT = ('home', 'rival')  # packed before lamps had halos
 
 for f in sorted(src.iterdir()):

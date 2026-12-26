@@ -8,6 +8,7 @@ import { BlueprintScreen } from './components/Blueprints';
 import { CaptainScreen } from './components/Captains';
 import { ChoiceScreen } from './components/ChoiceScreen';
 import { FinaleScreen, NameScreen } from './components/Ending';
+import { HallOver } from './components/Hall';
 import { Play } from './components/Play';
 import { RescueOver } from './components/Rescue';
 import { SettingsScreen } from './components/Settings';
@@ -44,6 +45,7 @@ export function App({ game }: { readonly game: Game }): ReactElement {
       {screen === 'title' && <Title game={game} />}
       {screen === 'flight' && <FlightOver game={game} />}
       {screen === 'guest' && game.rescue !== null && <RescueOver game={game} rescue={game.rescue} />}
+      {screen === 'guest' && game.hall !== null && <HallOver game={game} reading={game.hall} />}
       {screen === 'play' && session !== null && <Play game={game} session={session} />}
       {screen === 'plate' && <PlateScreen game={game} />}
       {(screen === 'lost' || screen === 'over') && <LostScreen game={game} />}
