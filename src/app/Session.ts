@@ -39,6 +39,10 @@ export class Session {
   #away = false;
   /** Kinds that can be built from now on, until the player has seen them light up in the strip. */
   fresh: readonly Kind[] = [];
+  /** What is being decided about the court of the new story: which way, or whether to storm it after all. */
+  weighing: 'ways' | 'sure' | null = null;
+  /** We are on the way in, and this session waits outside. */
+  entering = false;
   /** The sheet behind the Credits box. */
   money = false;
   readonly #charter: Charter;
@@ -65,7 +69,7 @@ export class Session {
   /** The rock of ours that the panels are about, also while the player looks at somebody else's. */
   get home(): Colony { return this.colony.owner === 'us' ? this.colony : this.state.rocks[0]; }
   /** Something lies over the game, so whatever was being held is let go of. */
-  get covered(): boolean { return this.call !== null || this.menu || this.money || this.choosing || this.deciding || this.hopeless !== null; }
+  get covered(): boolean { return this.call !== null || this.menu || this.money || this.weighing !== null || this.choosing || this.deciding || this.hopeless !== null; }
   say(note: string): void { this.note = note; this.#noteFor = NOTE_SECONDS; }
   hush(): void { this.note = ''; this.#noteFor = 0; }
 
@@ -167,5 +171,7 @@ export class Session {
   turnTo(rock: number): void { if (this.rock !== rock) { this.rock = rock; this.changed(); } }
   #putDown(): void { this.looks.board = { kind: null, cell: null }; this.looks.map = { rock: null, from: null, pull: null, spot: null }; this.changed(); }
   setMenu(open: boolean): void { this.menu = open; this.changed(); }
+  weigh(what: Session['weighing']): void { this.weighing = what; this.changed(); }
+  enter(): void { this.entering = true; this.changed(); }
   setMoney(open: boolean): void { this.money = open; this.changed(); }
 }

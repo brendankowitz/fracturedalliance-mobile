@@ -10,6 +10,7 @@ import { isWar } from './raid';
 import { isSpared, provoke } from './relations';
 import { garrison } from './rival';
 import { onOurSide, OUR_SIDE } from './sides';
+import { barred, isCourt } from './storm';
 import { colonyAt, contractOf, underAttack, type Colony, type GameState, type Ship } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { hauler } from './trade';
@@ -171,11 +172,12 @@ export function breaksTruce(state: GameState, rock: number): boolean {
 /** Our fleet arrives over a rock that is not ours. Whoever lives there comes up to meet it. */
 function assault(state: GameState, colony: Colony, crafts: readonly Craft[], events: GameEvent[]): void {
   // Under a truce their ships stay down and their turrets quiet, and we leave their buildings alone.
-  const truce = isSpared(state, colony.owner);
+  const truce = isSpared(state, colony.owner), court = isCourt(state, colony.rock);
   if (colony.owner !== 'us' && !truce) provoke(state, colony.owner, events);
-  if (!truce) for (const ship of garrison(state, colony)) colony.ships.push(ship);
+  // The court has a guard of its own (storm.ts), and nobody fires on the courthouse.
+  if (!truce && !court) for (const ship of garrison(state, colony)) colony.ships.push(ship);
   if (isHome(state, colony.rock)) bringContempt(state, colony);
-  takeOff(state, colony, crafts, truce ? 0 : PASSES);
+  takeOff(state, colony, crafts, truce || court ? 0 : PASSES);
   events.push({ type: 'raid', rock: colony.rock, who: 'us' });
 }
 
@@ -191,6 +193,8 @@ export function stuck(state: GameState, from: number, to: number): string | null
   if (target === undefined || from === to || inPieces(state, to)) return 'Nobody lives there';
   if (onOurSide(state, to)) return OUR_SIDE;
   if (guardsRecord(state, to)) return RECORD;
+  const court = barred(state, to, 'ships');
+  if (court !== null) return court;
   if (sailors(state, from).length === 0) return 'No ship is ready to go';
   return colonyAt(state, from)?.ships.some((ship) => ship.side === 'us') === true ? 'The fleet is in a battle' : null;
 }

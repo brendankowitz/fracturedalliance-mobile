@@ -61,6 +61,8 @@ export interface ContractDef {
     /** The hits that the walls round each command take before it feels one. */
     readonly walls: Readonly<Record<'hollum' | 'grund', number>>;
   };
+  /** Where the new story goes to the court once the goal is met: what it is stormed with, if it is stormed. */
+  readonly storm?: 'ships' | 'missiles';
   /** The most trust that they start with, however well we parted. Whoever was made a friend by a blueprint is one all the same. */
   readonly mostTrust?: Readonly<Partial<Record<Rival, number>>>;
   /** Buildings that cannot be built from the first day, and the day from which they can. */
@@ -176,9 +178,11 @@ const TALE_3B: ContractDef = CONTRACTS['3b'];
 
 const TALE_4: ContractDef = CONTRACTS['4'];
 
-const TALE_5A: ContractDef = CONTRACTS['5a'];
+/** Vex's rock comes first, so that whatever looks for their home finds that, and not the court. One rock more makes room for it. */
+const WITH_COURT: BeltPlan = { rocks: 9, rivals: [{ who: 'kryll', strength: 3 }, { who: 'kryll', strength: 1, court: true }] };
+const TALE_5A: ContractDef = { ...CONTRACTS['5a'], storm: 'ships', belt: WITH_COURT };
 
-const TALE_5B: ContractDef = CONTRACTS['5b'];
+const TALE_5B: ContractDef = { ...CONTRACTS['5b'], storm: 'missiles', belt: WITH_COURT };
 
 const TALE_6: ContractDef = CONTRACTS['6'];
 

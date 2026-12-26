@@ -14,6 +14,7 @@ import { APART_DAYS, isSpared, makeWay } from './relations';
 import { createRng } from './rng';
 import { STANDARD } from './rules';
 import { walled } from './sides';
+import { isCalm } from './storm';
 import { at, colonyAt, contractOf, finished, isEnemy, underAttack, type Building, type Colony, type GameState, type Owner, type Ship, type Side } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { barrelOf, turretStats, type TurretStats } from './turrets';
@@ -151,6 +152,7 @@ export function clearDay(state: GameState, who: Raider | null, rock: number, day
 
 /** Plans a raid by anyone on any rock, and returns when it comes. Whatever hides it from us never brings it sooner. One that goes `first` leaves it to the others to make way. */
 export function planRaid(state: GameState, { due = 0, volleys = 2, ...raid }: Omit<Coming, 'due' | 'volleys'> & Partial<Coming>, events: GameEvent[], first = false): number {
+  if (isCalm(state)) return Math.max(due, state.tick);
   const day = clearDay(state, raid.who, raid.rock, Math.max(due, state.tick + Math.ceil(Math.max(STANDARD.raidWarningDays, state.rules.raidWarningDays) * DAY)), first);
   state.raid.coming.push({ ...raid, volleys, due: day });
   setOff(state, events);

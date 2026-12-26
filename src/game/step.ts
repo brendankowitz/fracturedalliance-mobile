@@ -14,7 +14,8 @@ const isOver = (state: GameState): boolean => state.result !== null;
 function judge(state: GameState, events: GameEvent[]): void {
   if (isOver(state) || state.burn.run !== null) return;
   const { done, of } = goalOf(state);
-  if (done >= of) { state.result = 'won'; events.push({ type: 'won' }); }
+  // Where the court comes after the goal, only the last page of the record wins.
+  if (done >= of && (state.storm.rock === null || state.storm.phase === 'read')) { state.result = 'won'; events.push({ type: 'won' }); }
   else if (!state.rocks[0].buildings.some(({ kind }) => kind === 'command')) { state.result = 'lost'; events.push({ type: 'lost' }); }
 }
 

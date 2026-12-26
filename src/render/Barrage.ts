@@ -4,6 +4,7 @@ import { fallOf, WARHEADS, type Warhead } from '@game/barrage';
 import { FLAT, ground, type Point } from '@game/board';
 import { inPicture } from '@game/raid';
 import { colonyAt, type GameState } from '@game/state';
+import { COURTHOUSE, isCourt, misdrawn } from '@game/storm';
 import type { GameEvent } from '@game/systems';
 import type { Art } from './art';
 import { Board } from './Board';
@@ -40,19 +41,30 @@ export class Barrage implements Scene<BarrageLook> {
     this.#line.clear();
     const colony = colonyAt(state, rock), { from, to, kept } = look;
     const shots = colony === undefined || colony.owner === 'us' || from === null || to === null ? [] : fallOf(state.barrage.stock, WARHEADS.filter((kind) => !kept.includes(kind)), from, to);
+    const over = from !== null && to !== null && misdrawn(state, rock, from, to) !== null;
+    if (isCourt(state, rock) && !state.barrage.salvos.some(({ side }) => side === 'us')) this.#spare(over);
     if (colony !== undefined && from !== null && to !== null && shots.length > 0) {
       const a = inPicture(from, 4), b = inPicture(to, 4), far = Math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2), run = motion.calm ? 0 : (this.#time * 26) % 14;
       for (let n = run; n < far; n += 14) {
         const p = n / Math.max(1, far), q = Math.min(1, (n + 7) / Math.max(1, far));
         this.#line.moveTo(a.x + (b.x - a.x) * p, a.y + (b.y - a.y) * p).lineTo(a.x + (b.x - a.x) * q, a.y + (b.y - a.y) * q);
       }
-      this.#line.stroke({ color: 0xffd0a0, width: 3, cap: 'round' });
+      this.#line.stroke({ color: over ? 0xff4a3a : 0xffd0a0, width: 3, cap: 'round' });
+      // What will not be fired does nothing.
+      if (over) { this.#mark([]); return; }
       const { flat, hurt } = forecast(state, rock, shots);
       // A cross on whatever goes, and an exclamation mark on whatever is only damaged.
       for (const cell of flat) { const p = inPicture(ground(cell), 34); this.#line.circle(p.x, p.y, 11).fill({ color: 0x3a0a06, alpha: 0.9 }).stroke({ color: 0xff6a50, width: 2 }).moveTo(p.x - 5, p.y - 5).lineTo(p.x + 5, p.y + 5).moveTo(p.x + 5, p.y - 5).lineTo(p.x - 5, p.y + 5).stroke({ color: 0xffffff, width: 2.6, cap: 'round' }); }
       for (const cell of hurt) { const p = inPicture(ground(cell), 34); this.#line.circle(p.x, p.y, 8).fill({ color: 0x2a1c08, alpha: 0.9 }).stroke({ color: 0xffb347, width: 2 }).moveTo(p.x, p.y - 4).lineTo(p.x, p.y + 1).moveTo(p.x, p.y + 4).lineTo(p.x, p.y + 4.5).stroke({ color: 0xffe0a8, width: 2.4, cap: 'round' }); }
     }
     this.#mark(shots);
+  }
+
+  /** The ground that no line may cross: the courthouse and its steps. */
+  #spare(over: boolean): void {
+    const around = COURTHOUSE.map((cell) => inPicture(ground(cell), 0)), pad = 34;
+    const xs = around.map(({ x }) => x), ys = around.map(({ y }) => y), left = Math.min(...xs) - pad, right = Math.max(...xs) + pad, top = Math.min(...ys) - pad * FLAT, bottom = Math.max(...ys) + pad * FLAT;
+    this.#line.roundRect(left, top, right - left, bottom - top, 16).fill({ color: over ? 0xff4a3a : 0x7fd8ff, alpha: over ? 0.24 : 0.08 }).stroke({ color: over ? 0xff6a50 : 0x9fe0ff, width: over ? 3.5 : 2, alpha: over ? 1 : 0.7 });
   }
 
   /** One ring for each warhead. Those that fall on the same cell stand inside each other. */

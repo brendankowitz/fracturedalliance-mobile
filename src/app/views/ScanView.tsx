@@ -23,6 +23,7 @@ import { ownerOf, shortOf } from '../story/who';
 import { days as inDays, guns } from '../tells/words';
 import { Card } from './Card';
 import { BuyerCard, CourtCard } from './court';
+import { StormCard } from './storm';
 import { MoveButton, MoveCard, RamButton, RamWords, UnderWay, canMove, planMove } from './moving';
 import type { Drag, View } from './view';
 import './scan.css';
@@ -281,7 +282,7 @@ function Standing({ state, owner, rock, trouble, attack, known }: { readonly sta
   if (trouble !== null) return <p className="red">{trouble}.</p>;
   if (raid < Infinity) return <p className="red">Their raid lands in {inDays(raid - state.tick)}.</p>;
   if (truce !== null && attack) return breaksTruce(state, rock) ? <p className="red">Attacking now breaks our truce.</p> : <p className="amber">We can fight it and keep the truce.</p>;
-  if (rock === state.barrage.annex) return <p className="red">It fires on day {firesOn(state)}, truce or not.</p>;
+  if (rock === state.barrage.annex && state.storm.phase === 'shut') return <p className="red">It fires on day {firesOn(state)}, truce or not.</p>;
   if (truce !== null) return <p className="amber">Truce holds for {inDays(truce)}.</p>;
   return known ? null : <p>An agent could tell us more.</p>;
 }
@@ -330,7 +331,7 @@ function ScanPanel({ session }: { readonly session: Session }): ReactElement | n
   );
   if (spot !== null) return <>{list}<div className="slot" key="move"><MoveCard session={session} spot={spot} back={() => { hold(session, spot.beside, spot.beside === null ? null : 0); }} gone={() => { hold(session, null); }} /></div></>;
   if (rock === null) return list;
-  return <>{list}<div className="slot" key={rock}>{isCourt ? <CourtCard session={session} rock={rock} close={close} /> : look === 'map-helion' ? <BuyerCard session={session} rock={rock} close={close} /> : owner === 'us' ? <Ours session={session} rock={rock} /> : owner === null ? <Free session={session} rock={rock} /> : <Theirs session={session} rock={rock} owner={owner} />}</div></>;
+  return <>{list}<div className="slot" key={rock}>{rock === session.state.storm.rock ? <StormCard session={session} rock={rock} close={close} /> : isCourt ? <CourtCard session={session} rock={rock} close={close} /> : look === 'map-helion' ? <BuyerCard session={session} rock={rock} close={close} /> : owner === 'us' ? <Ours session={session} rock={rock} /> : owner === null ? <Free session={session} rock={rock} /> : <Theirs session={session} rock={rock} owner={owner} />}</div></>;
 }
 
 /** The day after which there is time for scouting in a contract that is about crates. */
