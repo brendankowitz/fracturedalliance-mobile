@@ -224,7 +224,7 @@ function holdOff(state: GameState, events: GameEvent[]): void {
 }
 
 /** Where one lies that nobody has seen join. */
-const USUALLY = { asked: { x: 246, y: -154 }, pushed: { x: 214, y: -132 } } as const;
+export const USUALLY = { asked: { x: 246, y: -154 }, pushed: { x: 214, y: -132 } } as const;
 /** Puts a rock that joined us in an earlier contract beside Anvil again, as we left it. */
 function bring(state: GameState, { who, how, rock }: Joined): void {
   const { map } = state.belt, [anvil] = map, id = Math.max(...map.map((spot) => spot.id)) + 1;
