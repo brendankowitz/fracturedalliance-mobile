@@ -83,9 +83,9 @@ function Result({ session, run }: { readonly session: Session; readonly run: Com
         <h2>One place now</h2>
         <p>{straight && slow ? (mood === 'asked' ? 'Straight and slowly, as it should be.' : 'Straight and slowly. It was heavy all the same.') : straight ? 'Straight, but too fast.' : slow ? 'Slowly, but crooked.' : 'Crooked, and too fast.'}</p>
         <p>{lossesOf(run)}</p>
-        {mood === 'asked' ? <p>{over === boats.length ? <b className="green">All {over} of their boats got over.</b> : <><b className="amber">{over} of {boats.length}</b> boats got over. The others turned back.</>}</p> : <p>{burnt === 0 ? 'The seam never got too hot.' : <>The heat took <b className="amber">{buildings(burnt)}</b> of those.</>}</p>}
+        {mood === 'asked' ? <p>{over === boats.length ? <b className="green">All {over} of their boats got over.</b> : over === 0 ? <><b className="amber">None of their boats</b> got over. They come by the bridge.</> : <><b className="amber">{over} of {boats.length}</b> boats got over. The others turned back.</>}</p> : <p>{burnt === 0 ? 'The seam never got too hot.' : <>The heat took <b className="amber">{buildings(burnt)}</b> of those.</>}</p>}
       </div>
-      <button type="button" className="go whole" data-testid="look" onClick={() => { session.send({ type: 'landed' }); }}>Look around</button>
+      <button type="button" className="go whole" data-testid="look" onClick={() => { session.send({ type: 'landed' }); if (session.speed === 0) session.setSpeed(1); }}>Look around</button>
     </div>
   );
 }
@@ -94,11 +94,13 @@ function Result({ session, run }: { readonly session: Session; readonly run: Com
 function JoiningPanel({ session }: { readonly session: Session }): ReactElement | null {
   const { run: a } = session.state.joining;
   useKeys(session);
-  if (a === null || a.phase === 'bridging' || a.phase === 'leaving') return null;
+  if (a === null) return null;
   if (a.phase === 'resting') return <Result session={session} run={a} />;
+  // A game that is opened again stands still, wherever it was left.
+  if (session.speed === 0) return <div className="join"><button type="button" className="go whole" data-testid="go-on" onClick={() => { session.setSpeed(1); }}>Carry on</button></div>;
+  if (a.phase === 'bridging' || a.phase === 'leaving') return null;
   const closing = a.phase === 'closing';
   if (!closing && a.mood === 'asked') return null;
-  if (session.speed === 0) return <div className="join"><button type="button" className="go whole" data-testid="go-on" onClick={() => { session.setSpeed(1); }}>Carry on</button></div>;
   const off = offOf(a), straight = isStraight(a), slow = a.speed <= SLOW, boat = closing && crossing(a) !== undefined, waits = a.speed < 5, at = (n: number): string => `${50 + (Math.max(-SIDE, Math.min(SIDE, n)) / SIDE) * 44}%`;
   const move = (event: ReactPointer): void => { if (handOf(session).by.has(event.pointerId)) pull(session, event.pointerId, event.clientX, event.clientX); };
   const down = (event: ReactPointer): void => { event.currentTarget.setPointerCapture(event.pointerId); pull(session, event.pointerId, event.clientX, event.clientX); };

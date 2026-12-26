@@ -1,6 +1,6 @@
 /** The picture of the last minute before two rocks are one place. The thumb steers ours, the other one has a will of its own. It reads the run and never changes it. */
 import { Container, Graphics, Sprite, type Application } from 'pixi.js';
-import { between, BRIDGE, CROSS, crossing, homeward, isStraight, offOf, offsetOf, pressed, restOf, SLOW, wayOf, type Approach, type Boat } from '@game/approach';
+import { between, BRIDGE, CROSS, crossing, homeward, HOMEWARD, isStraight, offOf, offsetOf, pressed, restOf, SLOW, wayOf, type Approach, type Boat } from '@game/approach';
 import { FLAT, ground, row, SIZE, type Point } from '@game/board';
 import type { Kind } from '@game/content';
 import type { Coming } from '@game/joining';
@@ -128,7 +128,10 @@ export class Meeting {
     if (approach.mood === 'pushed') this.#man();
     for (const id of [...approach.lost.ours, ...approach.lost.theirs]) { this.#gone.add(id); this.#doomed.add(id); }
     this.#broke = approach.ledges;
-    if (approach.phase !== 'closing') this.#meet();
+    if (approach.phase === 'closing') return;
+    this.#meet();
+    // Nor are the pieces of the way across that lay there by then heard and seen to come down once more.
+    this.#joint?.update(0, this.#across(), pressed(approach));
   }
 
   /** Everybody who lives there has a place in a boat, and all of them are away long before we are there. */
@@ -362,7 +365,7 @@ export class Meeting {
       else if (boat.state === 'over') { pose = along(...lane, 1); there = 1 - ease(boat.age - CROSS, 0.6, 2); }
       else if (boat.state === 'back' && crosser.turned !== null) {
         // Round in a curve, and home the way it came.
-        const { x, y, heading } = crosser.turned, from = { x: theirs.x + x, y: theirs.y + y }, p = boat.age / 4.5;
+        const { x, y, heading } = crosser.turned, from = { x: theirs.x + x, y: theirs.y + y }, p = boat.age / HOMEWARD;
         pose = along(from, { x: from.x + Math.cos(heading) * 95, y: from.y + Math.sin(heading) * 95 * FLAT }, { x: theirs.x - 250, y: theirs.y + 40 }, lane[0], ease(p));
         there = 1 - ease(p, 0.85, 1);
       }
@@ -471,11 +474,13 @@ export class Meeting {
     this.#effects.debris(p.x, p.y, 12, 84);
   }
 
+  /** How much of the way across there is, from 0 to 1. */
+  #across(): number { const { phase, since } = this.approach; return phase === 'closing' || phase === 'pressing' ? 0 : phase === 'bridging' ? since / BRIDGE : 1; }
   /** The way across, piece by piece, and whoever has waited to use it. */
   #bind(ours: Point, dt: number): void {
     const a = this.approach, { phase, mood } = a;
     if (this.#joint === null) return;
-    for (const { x, y } of this.#joint.update(dt, phase === 'pressing' ? 0 : phase === 'bridging' ? a.since / BRIDGE : 1, pressed(a), mood === 'pushed' ? this.#cooling : 0)) {
+    for (const { x, y } of this.#joint.update(dt, this.#across(), pressed(a), mood === 'pushed' ? this.#cooling : 0)) {
       this.#noises.push('laid');
       if (mood === 'pushed') this.#effects.puff(ours.x + x, ours.y + y + 6, 52, 1.8, 14);
       this.#effects.sparks(ours.x + x, ours.y + y - 4, mood === 'pushed' ? 6 : 3, 26, 0xffd8a0);

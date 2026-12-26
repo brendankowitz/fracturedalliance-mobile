@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { advance, crossing, HOT, isStraight, newApproach, offOf, offsetOf, pressed, restOf, SIDE, type Approach, type Mood } from './approach';
+import { advance, CROSS, crossing, HOMEWARD, HOT, isStraight, newApproach, offOf, offsetOf, pressed, restOf, SIDE, type Approach, type Mood } from './approach';
 
 const DT = 1 / 30;
 type Pilot = (a: Approach) => void;
@@ -42,6 +42,20 @@ it('takes 30 to 75 seconds until they touch, however it is flown', () => {
 it('a boat that finds us too near turns round, and nobody is hurt', () => {
   const a = fly('asked', (b) => { b.held = false; });
   expect(a.boats.map(({ state }) => state)).toEqual(['back', 'back', 'back']);
+});
+it.each([['back', 0.5, 'back', HOMEWARD], ['crossing', 0.5, 'over', CROSS], ['crossing', 6, 'over', CROSS]] as const)('a boat that is %s for %f seconds when they touch goes on, and none turns round then', (state, age, end, takes) => {
+  const a = newApproach('asked'), last = a.boats[2];
+  if (last === undefined) throw new Error('No boats');
+  while (a.phase === 'closing') advance(a);
+  Object.assign(last, { state, age });
+  advance(a);
+  expect(last).toMatchObject({ state });
+  expect(last.age).toBeGreaterThan(age);
+  // Nobody counts them before all of them are where they are going.
+  while (a.phase !== 'resting') advance(a);
+  expect(last.state).toBe(end);
+  expect(last.age).toBeGreaterThan(takes);
+  expect(crossing(a)).toBeUndefined();
 });
 it('there is time to hold back after a boat has set out, and then we stand still', () => {
   let since = 0;

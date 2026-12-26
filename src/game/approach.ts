@@ -76,6 +76,8 @@ const KEPT = 26;
 /** How far apart we are when each boat sets out, how long it takes to get over, and how much nearer we may come meanwhile. */
 const BOATS = [335, 225, 108] as const, SPARE = 58;
 export const CROSS = 6.5;
+/** Seconds that one needs to get home again after it has turned round. */
+export const HOMEWARD = 4.5;
 /** Where along the way a ledge holds everything up until it breaks. */
 const LEDGES = [0.28, 0.58, 0.86] as const;
 /** From this much heat on the seam says so, and at 1 whatever stands beside it goes, one building at a time and never more than so many. */
@@ -103,7 +105,7 @@ function arrive(a: Approach): Landed {
   return { speed: a.speed, off, ours: cost, theirs: cost + (a.mood === 'pushed' ? 1 : 0) };
 }
 
-/** Their boats come and go in front of us. One that finds us too near turns round, and comes by the bridge later. */
+/** Their boats come and go in front of us. One that finds us too near turns round, and comes by the bridge later. Whatever is out there when the two touch goes on, over or home, and is there before the bridge is. */
 function ferry(a: Approach): void {
   for (const boat of a.boats) {
     if (boat.state === 'waiting' && a.gap <= boat.at) boat.state = 'crossing';
@@ -111,7 +113,7 @@ function ferry(a: Approach): void {
     if (boat.state !== 'crossing') continue;
     if (boat.age >= CROSS) boat.state = 'over';
     // Past the middle it is quicker to go on.
-    else if (a.gap < boat.at - SPARE && boat.age < CROSS * 0.55) { boat.state = 'back'; boat.age = 0; }
+    else if (a.phase === 'closing' && a.gap < boat.at - SPARE && boat.age < CROSS * 0.55) { boat.state = 'back'; boat.age = 0; }
   }
 }
 
