@@ -1,13 +1,14 @@
-"""For the pane of glass that calls come on: its brass foot, the badge of a company with no face, and the half of a boat that Odo calls from.
+"""For the pane of glass that calls come on: its brass foot, the badges of two callers with no face, and the half of a boat that Odo calls from.
 
 Seen from +x, and +y is to the right. pack.py lays the boat over the stars."""
 import os
 from mathutils import Euler, Matrix
+from mathutils.geometry import delaunay_2d_cdt
 from forge import *
-from forge import _hex
+from forge import _hex, _obj
 
 UP = (math.pi / 2, 0, math.pi / 2)      # turns a flat outline to face the viewer, its x to the right and its y up
-SHOWS = {'glass-foot': (240, 62, 120, 50, 100, 13), 'glass-badge': (150, 150, 75, 75, 100, 0), 'glass-wreck': (364, 400, 182, 398, 100, 0)}
+SHOWS = {'glass-foot': (240, 62, 120, 50, 100, 13), 'glass-badge': (150, 150, 75, 75, 100, 0), 'glass-ours': (150, 150, 75, 75, 100, 0), 'glass-wreck': (364, 400, 182, 398, 100, 0)}
 BRASS = lambda: paint('#d9a044', .85, .26, .6, '#ffe9b8', .55)
 
 def rounded(w, h, r, n=6): return [(sx * (w / 2 - r) + r * math.cos(a), sy * (h / 2 - r) + r * math.sin(a)) for sx, sy, q in ((1, 1, 0), (-1, 1, 1), (-1, -1, 2), (1, -1, 3)) for a in ((q + i / n) * math.pi / 2 for i in range(n + 1))]
@@ -20,14 +21,36 @@ def foot():
     for y in (-.72, .72): cyl(.075, .07, (.16, y, .315), b, rot=(0, math.pi / 2, 0), n=28); box((.02, .1, .018), (.228, y, .306), d, (.5 if y > 0 else -.3, 0, 0), .003)
     for y in (-.17, 0, .17): torus(.05, .014, (.235, y, .185), b, (0, math.pi / 2, 0), 24); cyl(.044, .02, (.222, y, .185), d, rot=(0, math.pi / 2, 0), n=20, bev=.004)
     for y in (-.5, .5): box((.02, .34, .012), (.232, y, .19), d, bevel=.003); box((.02, .34, .012), (.232, y, .165), d, bevel=.003)
-def badge():
-    """A small sun of brass on dark enamel, polished by somebody who likes their job."""
+def medal(enamel):
+    """A brass rim round a face of enamel. What stands on it says whose it is."""
     b, face = BRASS(), (0, math.pi / 2, 0)
-    lathe([(.0, 0), (.66, 0), (.69, .04), (.66, .1), (.6, .1), (.58, .06), (0, .06)], (0, 0, 0), b, 72, face, sharp=40); cyl(.585, .012, (.06, 0, 0), plain('#1c2c52', 0, .22, Coat_Weight=1.0), rot=face, n=72, bev=.003)
+    lathe([(.0, 0), (.66, 0), (.69, .04), (.66, .1), (.6, .1), (.58, .06), (0, .06)], (0, 0, 0), b, 72, face, sharp=40); cyl(.585, .012, (.06, 0, 0), plain(enamel, 0, .22, Coat_Weight=1.0), rot=face, n=72, bev=.003)
+    return b
+def badge():
+    """A small sun, polished by somebody who likes their job."""
+    b = medal('#1c2c52')
     for i in range(12):
         a = math.tau * i / 12; k = .5 if i % 2 == 0 else .42
         prism([(-.045, .24), (.045, .24), (.012, k), (-.012, k)], .035, (.07, 0, 0), b, UP, .008).rotation_euler = (Matrix.Rotation(a, 3, 'X') @ Euler(UP).to_matrix()).to_euler()
     ball(.19, (.06, 0, 0), b, (.55, 1, 1), 48)
+def cut_stone(edge, peaks, h, loc, mat):
+    """A flat stone with facets: its edge lies on the ground, and each peak (x, y, height) stands up inside it."""
+    n = len(edge); at = [Vector(p) for p in edge] + [Vector(p[:2]) for p in peaks]
+    _, _, faces, *_ = delaunay_2d_cdt(at, [(i, (i + 1) % n) for i in range(n)], [], 1, 1e-5)
+    bm = bmesh.new(); low = [bm.verts.new((*p, 0)) for p in edge]; top = [bm.verts.new((*p, h)) for p in edge] + [bm.verts.new((x, y, h + z)) for x, y, z in peaks]
+    for f in faces: bm.faces.new([top[i] for i in f])
+    for i in range(n): bm.faces.new((low[i], low[(i + 1) % n], top[(i + 1) % n], top[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return _obj(bm, mat, loc, UP, .006, 1)
+def ours():
+    """Our own, made to go with it: Anvil with its dome, and the three engines that push it."""
+    b, flame = medal('#0c4150'), plain('#ff7a1c', 0, .25, Coat_Weight=1.0)
+    up = lambda pts, h, m, bev=.008: prism(pts[::-1], h, (.07, 0, 0), m, UP, bev)
+    cut_stone([(-.46, .13), (-.44, .23), (-.38, .27), (-.33, .4), (-.22, .38), (-.14, .22), (.1, .19), (.3, .23), (.4, .2), (.47, .11), (.42, .01), (.34, -.03), (.3, -.13), (.17, -.14), (.08, -.24), (-.05, -.21), (-.14, -.15), (-.28, -.14), (-.33, -.02), (-.43, .03)],
+              [(-.3, .26, .07), (-.36, .11, .06), (-.14, .1, .05), (.08, .1, .07), (.31, .12, .05), (-.2, -.03, .09), (.02, -.07, .1), (.2, -.02, .08)], .035, (.07, 0, 0), b)
+    up([(.1 + .11 * math.cos(a * math.pi / 12), .18 + .13 * math.sin(a * math.pi / 12)) for a in range(13)][::-1], .06, b, .02)
+    for x, y, k in ((-.23, -.15, .85), (.02, -.21, 1), (.25, -.14, .85)):
+        up([(x - .035 * k, y + .03), (x + .035 * k, y + .03), (x + .065 * k, y - .03 * k), (x - .065 * k, y - .03 * k)], .08, b, .006)
+        up([(x - .06 * k, y - .04 * k), (x + .06 * k, y - .04 * k), (x + .075 * k, y - .1 * k), (x, y - .29 * k), (x - .075 * k, y - .1 * k)], .04, flame, .012)
 def wreck():
     """The end of a small boat, torn open to the sky on the right. Everything that was in it has gone out of it, but for one lamp."""
     q = random.Random(9); plate = [paint(c, .5, .5, 1.0, '#8d95a4', .8) for c in ('#46566a', '#3b4a5e', '#526072')]; rib, d = paint('#5b4a3c', .6, .45), DARK(); z = -.1
@@ -47,7 +70,7 @@ def wreck():
         l = bpy.data.lights.new('l', 'AREA' if s > 1 else 'POINT'); l.color = _hex(c)[:3]; l.energy = e; o = bpy.data.objects.new('l', l); bpy.context.collection.objects.link(o); o.location = p
         if s > 1: l.size = s; o.rotation_euler = (Vector((-1, -.6, 2)) - Vector(p)).to_track_quat('-Z', 'Y').to_euler()
         else: l.shadow_soft_size = s
-ALL = {'glass-foot': foot, 'glass-badge': badge, 'glass-wreck': wreck}
+ALL = {'glass-foot': foot, 'glass-badge': badge, 'glass-ours': ours, 'glass-wreck': wreck}
 def setup(name):
     w, h, ox, oy, px, elev = SHOWS[name]; dark = name == 'glass-wreck'; ALL[name]()
     stage(w, h, ox, oy, elev=math.radians(elev), azim=0, samples=int(os.environ.get('SPP', 128)), scale=2.4 if dark else 3, ground=False, px=px, sun=.5 if dark else 5.0, exposure=.25 if dark else 1.35)

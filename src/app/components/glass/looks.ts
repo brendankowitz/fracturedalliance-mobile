@@ -12,6 +12,8 @@ export interface Look {
   /** A person stands in front of the wall that `room` names in glass.css. The others have a picture of their own. */
   readonly shows: 'person' | 'voice' | 'news' | 'wreck' | 'recording';
   readonly face?: FigureId;
+  /** The badge in the middle of a voice that has one. The others have the sign they rang with. */
+  readonly badge?: 'glass-badge' | 'glass-ours';
   readonly room?: string;
   /** Whose trust is shown beside the name. */
   readonly trust?: Rival;
@@ -23,11 +25,11 @@ export const LOOKS: Readonly<Record<GlassLook, Look>> = {
   hiding: { name: 'Uncle Odo', from: 'In your store room', light: '#ffb347', shows: 'person', face: 'odo_blanket', room: 'store' },
   elder: { name: 'The Elder', from: 'The Grund', light: '#8fa8ff', shows: 'person', face: 'brakkat', room: 'halls', trust: 'grund' },
   wren: { name: 'Wren', from: 'The harbour', light: '#6fe3b4', shows: 'person', face: 'wren', room: 'harbour', trust: 'hollum' },
-  marlow: { name: 'Marlow', from: 'Helion head office', light: '#ffd98a', shows: 'voice' },
-  // Helion's badge has gone back to Helion.
-  advisor: { name: 'Marlow', from: 'Your advisor', light: '#ffd98a', shows: 'voice' },
-  helion: { name: 'Helion', from: 'Head office', light: '#ffd98a', shows: 'voice' },
-  crew: { name: 'Your crew', from: 'Anvil', light: '#ffd98a', shows: 'voice' },
+  marlow: { name: 'Marlow', from: 'Helion head office', light: '#ffd98a', shows: 'voice', badge: 'glass-badge' },
+  // Helion's badge has gone back to Helion, and this one is ours.
+  advisor: { name: 'Marlow', from: 'Your advisor', light: '#35d4f5', shows: 'voice', badge: 'glass-ours' },
+  helion: { name: 'Helion', from: 'Head office', light: '#ffd98a', shows: 'voice', badge: 'glass-badge' },
+  crew: { name: 'Your crew', from: 'Anvil', light: '#35d4f5', shows: 'voice', badge: 'glass-ours' },
   news: { name: 'Belt News', from: 'To everybody', light: '#a8dcf0', shows: 'news' },
   sos: { name: 'SOS', from: 'The old rescue channel', light: '#ff7a2e', shows: 'wreck', face: 'odo_blanket', room: 'wreck' },
   recording: { name: 'Engine desk', from: 'The last night', light: '#ffb347', shows: 'recording' },

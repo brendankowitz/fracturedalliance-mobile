@@ -31,12 +31,13 @@ const LETTER = 45;
 const Meter = (): ReactElement => <span className="meter" aria-hidden="true">{Array.from({ length: 5 }, (_, n) => <i key={n} />)}</span>;
 
 function Voice({ look }: { readonly look: GlassLook }): ReactElement {
+  const { badge } = LOOKS[look];
   return (
     <div className="voice" aria-hidden="true">
       {Array.from({ length: 36 }, (_, n) => <i key={n} style={{ rotate: `${String(n * 10)}deg`, animationDelay: `${String(-((n * 7) % 12) * 83)}ms` }}><b /></i>)}
       {/* Marlow works late. There is always a moth. */}
       {(look === 'marlow' || look === 'advisor') && <i className="moth"><svg viewBox="-10 -10 20 20"><path d="M0-1C-3-9-10-7-8-1c1 3 5 3 8 2z" /><path d="M0-1C3-9 10-7 8-1 7 2 3 2 0 1z" /><path d="M0-3v7" /></svg></i>}
-      {look === 'marlow' || look === 'helion' ? <img src={urlOf('glass-badge')} alt="" /> : <Emblem look={look} />}
+      {badge !== undefined ? <img src={urlOf(badge)} alt="" /> : <Emblem look={look} />}
     </div>
   );
 }

@@ -16,6 +16,7 @@ const SAMPLES: Readonly<Partial<Record<GlassLook, Omit<Call, 'id'>>>> = {
   wren: { who: 'odo', look: 'wren', lines: ['Good morning, captain. He means Tuesday.', 'I have taken the liberty of correcting your delivery times.'], replies: [reply('Thank you, Wren')] },
   hiding: { who: 'odo', look: 'hiding', lines: ['I have put your tins in order of friendliness.', 'You are out of soup. I do not know how that happened.'], replies: [reply('Welcome aboard')] },
   advisor: { who: 'marlow', look: 'advisor', lines: ['I have resigned. I was not asked to. It was lovely.'], replies: [reply('Welcome aboard')] },
+  crew: { who: 'crew', lines: ['We are all here, captain. We have put the kettle on.'], replies: [reply('Lovely')] },
   marlow: { who: 'marlow', lines: ['Good news, captain! Head office has noticed you.', 'That is also the bad news.'], replies: [reply('How do they sound?')] },
   news: { who: 'crew', look: 'news', news: { of: 'motkaj', headline: 'Uncle Odo', under: 'Boat destroyed. No survivors.' }, lines: ['The harbour is closed until further notice. Wren asks everybody to stay calm, and to queue on the left.'], replies: [reply('Turn it off')] },
   sos: { who: 'odo', look: 'sos', rings: true, voiced: ['sos-dead', 'sos-fetch'], lines: ['My friend. I am told I am dead.', 'I would like to be fetched before it is true.'], replies: [reply('I am on my way')] },

@@ -82,7 +82,7 @@
 .of-recording .picture { background: #140c03; }
 
 /* A voice, and nothing else. */
-.voice { display: grid; place-items: center; background: radial-gradient(circle at 50% 46%, rgba(255, 200, 110, .3), rgba(34, 26, 14, .82) 50%, rgba(8, 8, 14, .92)); }
+.voice { display: grid; place-items: center; background: radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--light) 30%, transparent), color-mix(in srgb, color-mix(in srgb, var(--light) 12%, #05060a) 82%, transparent) 50%, rgba(8, 8, 14, .92)); }
 .voice > * { grid-area: 1 / 1; margin-bottom: 26px; } .voice > i { width: 5px; height: 236px; } .voice > i b { display: block; width: 5px; height: 28px; border-radius: 3px; background: var(--light); transform-origin: 50% 100%; transform: scaleY(.16); }
 /* A small moth, round the light. */
 .fa .voice > .moth { width: 20px; height: 190px; animation: circles 13s infinite linear; } .moth svg { width: 26px; height: 26px; rotate: 90deg; animation: strays 5.7s infinite alternate ease-in-out; } .moth path { fill: #fff1cf; stroke: #6b4a20; stroke-width: .8; } .moth path:nth-child(-n + 2) { animation: flaps .5s infinite steps(3) alternate; }
