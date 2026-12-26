@@ -34,6 +34,34 @@ it('is quicker with a tap, which can never be the answer as well', () => {
   later(DEAF);
   expect(listens()).toBe(true);
 });
+it('takes no answer from a finger that went down before the replies listened', () => {
+  const { answer } = on(said('one')), press = { detail: 1 };
+  fireEvent.pointerDown(screen.getByRole('dialog'));
+  later(PUT_THROUGH);
+  later(DEAF);
+  expect(listens()).toBe(true);
+  fireEvent.click(screen.getByTestId('answer'), press);
+  expect(answer).not.toHaveBeenCalled();
+  // The next press is meant.
+  fireEvent.pointerDown(screen.getByTestId('answer'));
+  fireEvent.click(screen.getByTestId('answer'), press);
+  expect(answer).toHaveBeenCalledTimes(1);
+});
+it('always hears a key and a screen reader, which press nothing', () => {
+  const { answer } = on(said('one'));
+  fireEvent.pointerDown(screen.getByRole('dialog'));
+  later(PUT_THROUGH);
+  later(DEAF);
+  fireEvent.click(screen.getByTestId('answer'), { detail: 0 });
+  expect(answer).toHaveBeenCalledTimes(1);
+});
+it('leaves Answer and Ignore deaf for as long', () => {
+  on(said('help', { look: 'sos', rings: true }));
+  const silent = (): boolean => screen.getByText('Ignore').closest('[inert]') !== null;
+  expect(silent()).toBe(true);
+  later(DEAF);
+  expect(silent()).toBe(false);
+});
 it('keeps the line open for whoever goes on speaking, and rings for somebody else', () => {
   const { next } = on(said('one'));
   later(PUT_THROUGH + DEAF);

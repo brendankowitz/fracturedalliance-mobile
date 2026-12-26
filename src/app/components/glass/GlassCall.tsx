@@ -2,7 +2,7 @@
  * The new story's calls: a pane of clear glass on a brass foot, which comes up over the rock. An ordinary caller is put
  * through by themselves after a moment, and a tap anywhere is quicker still. One that `rings` waits for an answer.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactElement } from 'react';
 import { urlOf } from '@render/pictures';
 import type { CueName } from '../../audio/cues';
 import { called } from '../../rockName';
@@ -22,7 +22,7 @@ import './glass.css';
 export const PUT_THROUGH = 700;
 /** From one ring to the next, in ms. */
 const RINGS = 2600;
-/** For how long replies do not listen once they are there, so that the tap before them can never be the answer, in ms. */
+/** For how long buttons do not listen once they are there, so that the tap before them can never be the answer, in ms. */
 export const DEAF = 300;
 /** A little longer than it takes to read a letter aloud, in ms. */
 const LETTER = 45;
@@ -71,7 +71,9 @@ function Picture({ look, call, talks, still }: { readonly look: GlassLook; reado
 export function GlassCall({ session, call, answer, cue, calm }: { readonly session: Session; readonly call: Call; readonly answer: (reply: Reply) => void; readonly cue: (name: CueName) => void; readonly calm: boolean }): ReactElement {
   const look = lookFor(call), { name, from, light, trust, shows } = LOOKS[look], rings = call.rings === true, sos = look === 'sos';
   // Whoever goes on speaking is still on the line.
-  const [line, setLine] = useState<GlassLook | null>(null), open = line === look, pane = useRef<HTMLDivElement>(null), stood = useRef<number | null>(null), [awake, setAwake] = useState<string | null>(null), deaf = !open || awake !== call.id, [silent, setSilent] = useState<string | null>(null), talks = open && silent !== call.id;
+  const [line, setLine] = useState<GlassLook | null>(null), open = line === look, pane = useRef<HTMLDivElement>(null), stood = useRef<number | null>(null), [awake, setAwake] = useState<string | null>(null), offered = `${call.id} ${open ? 'open' : 'rings'}`, deaf = awake !== offered, [silent, setSilent] = useState<string | null>(null), talks = open && silent !== call.id;
+  // Whether the finger went down before the buttons listened. Then it was not meant for them, however late it lifts.
+  const early = useRef(session.touched);
   const connect = (): void => { stood.current = pane.current?.getBoundingClientRect().top ?? null; cue('answer'); setLine(look); };
 
   useEffect(() => {
@@ -87,10 +89,21 @@ export function GlassCall({ session, call, answer, cue, calm }: { readonly sessi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, look]);
   useEffect(() => {
+    const listens = setTimeout(() => { setAwake(offered); }, DEAF);
+    return () => { clearTimeout(listens); };
+  }, [offered]);
+  useEffect(() => {
+    const pressed = (): void => { early.current = deaf; };
+    window.addEventListener('pointerdown', pressed, true);
+    return () => { window.removeEventListener('pointerdown', pressed, true); };
+  }, [deaf]);
+  /** Keys and screen readers click without a press of a finger, which `detail` tells, and always count. */
+  const meant = (event: MouseEvent): void => { if (early.current && event.detail > 0) event.stopPropagation(); early.current = false; };
+  useEffect(() => {
     if (!open) return undefined;
     // Here, and nowhere else, is where the recorded voice of each line in `call.voiced` would begin, or else the caller's one short sound.
-    const clock = setTimeout(() => { setSilent(call.id); }, call.lines.join('').length * LETTER), listens = setTimeout(() => { setAwake(call.id); }, DEAF);
-    return () => { clearTimeout(clock); clearTimeout(listens); };
+    const clock = setTimeout(() => { setSilent(call.id); }, call.lines.join('').length * LETTER);
+    return () => { clearTimeout(clock); };
   }, [open, call]);
   // There is more to read once they are here, so the pane goes up. It is seen to go.
   useLayoutEffect(() => {
@@ -115,13 +128,13 @@ export function GlassCall({ session, call, answer, cue, calm }: { readonly sessi
         </div>
         <div className="brass" style={{ backgroundImage: `url(${urlOf('glass-foot')})` }} aria-hidden="true"><i /><i /><i /></div>
       </div>
-      <div className="metal sheet call">
+      <div className="metal sheet call" onClickCapture={open || rings ? meant : undefined}>
         {open || !rings ? <div className="says" key={call.id} inert={deaf}>
           <div className="led speech">{call.lines.map((said) => <p key={said}>{called(said)}</p>)}{call.plain !== undefined && <p className="amber until">{call.plain}</p>}{call.until !== undefined && <p className="amber until">{call.until}</p>}</div>
           <Replies key={String(deaf)} session={session} call={call} answer={answer} />
           {call.until !== undefined && <button type="button" className="go dim whole" onClick={() => { session.putOff(); }}>Let me think about it</button>}
         </div>
-          : <div className="pick"><button type="button" className="go dim" onClick={() => { cue('tap'); session.ignore(); }}>Ignore</button><button type="button" className="go take" autoFocus onClick={connect}>Answer</button></div>}
+          : <div className="pick" key={String(deaf)} inert={deaf}><button type="button" className="go dim" onClick={() => { cue('tap'); session.ignore(); }}>Ignore</button><button type="button" className="go take" autoFocus onClick={connect}>Answer</button></div>}
       </div>
     </div>
   );
