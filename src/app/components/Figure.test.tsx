@@ -2,7 +2,7 @@ import { statSync } from 'node:fs';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FIGURES, PASSING, type FigureId } from '@render/figures';
-import { HABITS, lengthOf, POSE } from './alive';
+import { HABITS, lengthOf, POSE, waitOf } from './alive';
 import { Figure } from './Figure';
 
 const everybody = Object.keys(HABITS) as FigureId[];
@@ -25,7 +25,7 @@ const hide = (hidden: boolean): void => { vi.spyOn(document, 'hidden', 'get').mo
 /** The poses at which something begins to be seen. */
 const starts = (seen: readonly Pose[], key: string): number[] => seen.flatMap((pose, n) => ((pose[key] ?? '') !== '' && (seen[n - 1]?.[key] ?? '') === '' ? [n] : []));
 /** What only the habit moves, and moves first. */
-const SIGN: Readonly<Record<FigureId, string>> = { racer: 'bob transform', union: 'hat transform', smuggler: 'lamp opacity', botanist: 'leaves transform', cartographer: 'bob transform', debtor: 'lock transform', kryll: 'feeler1 transform', motkaj: 'hat transform', brakkat: 'glow opacity' };
+const SIGN: Readonly<Record<FigureId, string>> = { racer: 'bob transform', union: 'hat transform', smuggler: 'lamp opacity', botanist: 'leaves transform', cartographer: 'bob transform', debtor: 'lock transform', kryll: 'feeler1 transform', motkaj: 'hat transform', odo_blanket: 'hat transform', wren: 'coat transform', brakkat: 'glow opacity' };
 
 describe.each(everybody)('%s', (who) => {
   it('has a baked piece for everything that they do, and shows no piece twice', () => {
@@ -51,14 +51,14 @@ describe.each(everybody)('%s', (who) => {
     expect(shuts.length).toBeGreaterThan(8);
     expect(new Set(shuts.slice(1).map((at, n) => at - (shuts[n] ?? 0))).size).toBeGreaterThan(shuts.length / 3);
   });
-  it('shows a habit soon and then every 6 to 12 seconds, and never while they look aside or blink', () => {
+  it('shows a habit soon and then now and then, and never while they look aside or blink', () => {
     render(<Figure who={who} />);
-    const seen = film(1800), long = lengthOf(HABITS[who]), begins = starts(seen, SIGN[who]).filter((at, n, all) => n === 0 || at - (all[n - 1] ?? 0) > long);
+    const [soonest, latest] = waitOf(who), seen = film(latest * 13), long = lengthOf(HABITS[who]), begins = starts(seen, SIGN[who]).filter((at, n, all) => n === 0 || at - (all[n - 1] ?? 0) > long);
     expect(begins[0]).toBeLessThan(20);
     expect(begins.length).toBeGreaterThan(11);
     for (const [n, at] of begins.entries()) {
       // It waits for a glance, which takes a second and a half at most.
-      if (n > 0) { const wait = at - (begins[n - 1] ?? 0); expect(wait).toBeGreaterThanOrEqual(72); expect(wait).toBeLessThan(144 + 22); }
+      if (n > 0) { const wait = at - (begins[n - 1] ?? 0); expect(wait).toBeGreaterThanOrEqual(soonest); expect(wait).toBeLessThan(latest + 22); }
       const before = seen[at - 1] ?? {};
       expect(['left', 'right', 'half', 'shut'].filter((piece) => (before[`${piece} opacity`] ?? '') !== '')).toEqual([]);
       expect(['left', 'right', 'shut'].filter((piece) => (seen[at]?.[`${piece} opacity`] ?? '') !== '')).toEqual([]);
@@ -104,6 +104,14 @@ it('stares and leans in when it has something to hide', () => {
   expect(starts(seen, 'feeler1 transform')).toEqual([]);
   expect(starts(seen, 'lean transform').length).toBeGreaterThan(0);
 });
+it('moves the mouth of whoever talks, by way of half open, and only then', () => {
+  const { rerender } = render(<Figure who="wren" />);
+  expect(starts(film(300), 'say1 opacity')).toEqual([]);
+  rerender(<Figure who="wren" talks />);
+  const seen = film(300), opens = starts(seen, 'say2 opacity');
+  expect(opens.length).toBeGreaterThan(15);
+  for (const n of opens) expect([seen[n - 1]?.['say1 opacity'], seen[n]?.['say1 opacity']]).toEqual(['1', '1']);
+});
 it('has one clock for all, which stops while nobody can see it, and when they are gone', () => {
   const { unmount } = render(<><Figure who="debtor" /><Figure who="racer" /><Figure who="kryll" /></>);
   expect(vi.getTimerCount()).toBe(1);
@@ -122,6 +130,26 @@ it('says the name until the picture is there', () => {
   expect(queryByText('The racer')).not.toBeNull();
   if (picture !== null) fireEvent.load(picture);
   expect(queryByText('The racer')).toBeNull();
+});
+it('keeps the mouth shut while nobody talks', () => {
+  const { container } = render(<Figure who="wren" />);
+  expect([...container.querySelectorAll<HTMLElement>('i:not(.passing)')].map((piece) => piece.dataset['piece'])).toEqual(['body', 'coat', 'hand', 'head']);
+});
+it('lets Wren straighten his coat only rarely', () => {
+  render(<Figure who="wren" />);
+  const begins = starts(film(Math.round(180_000 / POSE)), SIGN.wren);
+  expect(begins.length).toBeGreaterThan(3);
+  // In poses: never twice within 15 seconds.
+  for (const [n, at] of begins.entries()) if (n > 0) expect(at - (begins[n - 1] ?? 0)).toBeGreaterThan(15_000 / POSE);
+});
+it('has every head on its shoulders, and nothing of the chest baked into it', () => {
+  for (const who of everybody) {
+    const { frame: [, high], parts: { body, head } } = FIGURES[who];
+    if (body === undefined || head === undefined) throw new Error(`${who} has no body or no head`);
+    const chin = head[1] + head[3];
+    expect(chin, who).toBeGreaterThan(body[1]);
+    expect(chin, who).toBeLessThan(body[1] + body[3] - high / 10);
+  }
 });
 it('has a face at rest without anything that passes', () => {
   for (const who of everybody) expect(Object.keys(FIGURES[who].parts).filter((piece) => !PASSING.has(piece))).toEqual(expect.arrayContaining(['body', 'head']));
