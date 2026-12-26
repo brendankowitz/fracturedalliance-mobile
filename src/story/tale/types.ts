@@ -1,0 +1,60 @@
+/** What the new story needs beyond the shapes in ../types.ts. Data only, like everything here. */
+import type { Call, Deed, Reply, Speaker, Talk } from '../types';
+import type { ContractStory, StoryContractId } from '../contracts';
+
+/** `somebody` is a voice from far away, that nobody here has ever heard. */
+export type TaleSpeaker = Speaker | 'wren' | 'somebody';
+/** Who or what is on the glass, when it is not simply whoever is speaking. */
+export type TaleLook = 'hiding' | 'sos' | 'news' | 'recording' | 'advisor';
+/** What the big choices set in motion: the flight to fetch Odo, the two ways into the court, the two ways to the Elder, and the two endings. */
+export type TaleDeed = Deed | 'rescue' | 'ask-vex' | 'storm-vex' | 'ask-elder' | 'push-elder' | 'choice' | 'force';
+
+/** For whom something is said. What is not named here makes no difference to it. */
+export interface Only {
+  readonly path?: StoryContractId;
+  readonly vex?: 'asked' | 'stormed';
+  readonly elder?: 'asked' | 'pushed';
+  /** How many of the first four recordings are still there, from and to. */
+  readonly kept?: readonly [number, number];
+}
+
+export interface TaleTalk extends Omit<Talk, 'who'> {
+  readonly who: TaleSpeaker;
+  readonly only?: Only;
+  readonly look?: TaleLook;
+  /** In a key scene, a lasting name for each line, by which its recorded voice will be found. Never change one. */
+  readonly voiced?: readonly string[];
+  /** What can be seen, or what the game itself says. It is always true. */
+  readonly plain?: string;
+}
+export interface TaleReply extends Omit<Reply, 'deed'> {
+  readonly deed?: TaleDeed;
+  /** What is said to that, at once, one after another. */
+  readonly after?: readonly TaleTalk[];
+}
+export interface TaleCall extends Omit<Call, 'who' | 'replies'>, TaleTalk {
+  readonly replies: readonly TaleReply[];
+  /** What Odo has to say about it, from the store room. He is wrong about Vex, and only he ever says so. */
+  readonly odo?: string;
+  /** It rings until somebody answers. */
+  readonly rings?: true;
+  readonly news?: { readonly of: 'odo' | 'wren'; readonly headline: string; readonly under: string };
+}
+
+/** The first one that is `only` for this charter is the one that is said. */
+export type OneOf = readonly TaleTalk[];
+export interface TaleContract extends Omit<ContractStory, 'opening' | 'mid' | 'won' | 'lost' | 'war'> {
+  readonly opening: readonly TaleCall[];
+  readonly mid: readonly TaleCall[];
+  readonly won: OneOf;
+  readonly lost: { readonly deadline: OneOf; readonly command: OneOf };
+}
+
+/** Something said in a key scene: each line under the lasting name of its recorded voice. */
+export const spoken = (who: TaleSpeaker, words: Readonly<Record<string, string>>): Pick<TaleTalk, 'who' | 'lines' | 'voiced'> & { readonly voiced: readonly string[] } => ({ who, lines: Object.values(words), voiced: Object.keys(words) });
+
+/** What a charter has settled so far, as far as the words need to know. */
+export interface SoFar { readonly path: readonly string[]; readonly vex: 'asked' | 'stormed' | null; readonly elder: 'asked' | 'pushed' | null; readonly kept: number }
+export const isFor = (only: Only | undefined, { path, vex, elder, kept }: SoFar): boolean => only === undefined
+  || (only.path === undefined || path.includes(only.path)) && (only.vex === undefined || only.vex === vex) && (only.elder === undefined || only.elder === elder)
+  && (only.kept === undefined || kept >= only.kept[0] && kept <= only.kept[1]);
