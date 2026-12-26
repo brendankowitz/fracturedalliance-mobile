@@ -181,7 +181,7 @@ def figure(who):
 
 
 UNCLEANED = ('glue', 'flag')  # rendered without a shadow, and glue is meant to be seen through
-NOT_PICKED = ('turret_base', 'popgun_base', 'catcher_base', 'canteen_dark', 'home', 'rival', 'pebble', 'bell', 'scaffold', 'command', 'map', 'tribunal', 'crater', *UNCLEANED)
+NOT_PICKED = ('turret_base', 'popgun_base', 'catcher_base', 'canteen_dark', 'home', 'rival', 'pebble', 'bell', 'scaffold', 'command', 'map', 'tribunal', 'crater', 'half', 'wreck', *UNCLEANED)
 UNLIT = ('home', 'rival')  # packed before lamps had halos
 
 for f in sorted(src.iterdir()):
