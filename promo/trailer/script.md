@@ -41,7 +41,7 @@ Three peoples who were there that night, and will not talk about it.
 |---|---|---|---|---|---|
 | 11 | 1:01 | `cine.py vex` | Vex rises into a red spotlight and looks down at us. | On screen: Magistrate Vex. **Vex:** "This is Magistrate Vex. Your existence has come to the attention of this court. It was not applied for." | A gavel on each full stop. |
 | 12 | 1:10 | `cine.py odo` | Odo, delighted to see somebody new. He leans in for the second half, as if it were a secret. | On screen: Uncle Odo. **Odo:** "My friend! You are new. How wonderful. Nobody here is angry with you yet." | A wheezy accordion plays the theme. |
-| 13 | 1:17 | `cine.py elder` | A face of living stone. The eyes light last. | On screen: The Elder. **Elder:** "We called for help, all night. Nobody came." | Everything drops away except a low choir. |
+| 13 | 1:17 | `cine.py elder` | A face of living stone. The eyes light last. | On screen: The Elder. **Elder:** "We have lost a world before. This is smaller." | Everything drops away except a low choir. |
 | 14 | 1:23 | `cine.py ferry playground ruin` | Three quick finds, two seconds each: a ferry with its lights on, a playground, half a stairway and a front door. | **Crew:** "Half of us are from down there, you know. We never said." | A music box version of the theme. One swing creaks. |
 | 15 | 1:28 | *play* | Real play. A contract ends, and a scorched plate comes up with a few words on it. | **Marlow:** "If you dig up anything with writing on it, just pop it in the furnace." | Under Marlow, very faintly, a telephone. |
 

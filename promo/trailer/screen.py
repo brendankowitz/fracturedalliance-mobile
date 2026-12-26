@@ -1,4 +1,4 @@
-"""The video call: a small screen in a thick old case. Trial pictures of the three calls: 0 the SOS, 1 Odo, 2 the control room, 3 the end.
+"""The video call: a small screen in a thick old case. Trial pictures of the three calls: 0 the SOS, 1 Odo, 2 the control room, 3 the end, 4 the news about Odo.
 
 Usage: screen.py <media dir> screen [--at=0,1,2,3]     Writes <media dir>/poses/screen, as puppets.py does."""
 import opening as O
@@ -30,6 +30,13 @@ def person(pose, c='#ff7a50'):
     d.text((50, 40), 'SOS', font=face(74), fill=rgb('#ff5a3c')); d.text((50, 735), 'SIGNAL WEAK', font=face(44), fill=(255, 220, 190), anchor='lm'); d.text((WIDE - 50, 735), 'AIR 2%', font=face(44), fill=rgb('#ff5a3c'), anchor='rm')
     return im
 
+def news(pose, head, what):
+    """A bulletin: a picture without colour, and two lines."""
+    p = Image.open(f'{P.MEDIA}/poses/{pose}').convert('RGBA'); w, h = p.size; back = Image.new('RGB', p.size, (120, 124, 128)); back.paste(p, mask=p.getchannel('A')); k = 560 / h
+    im = Image.new('RGB', (WIDE, TALL), (14, 20, 26)); im.paste(back.convert('L').convert('RGB').resize((int(w * k), 560)).crop((int(w * k / 2) - 270, 0, int(w * k / 2) + 270, 560)), (WIDE // 2 - 270, 30)); d = ImageDraw.Draw(im); m = WIDE // 2
+    d.rectangle((m - 270, 30, m + 270, 590), outline=(200, 206, 210), width=6); d.text((40, 60), 'BELT', font=face(50), fill=rgb(CYAN)); d.text((40, 112), 'NEWS', font=face(50), fill=rgb(CYAN)); d.text((m, 660), head, font=face(92), fill=(255, 244, 230), anchor='mm'); d.text((m, 745), what, font=face(52), fill=rgb('#ff8a70'), anchor='mm')
+    return im
+
 class Screen:
     """Faces +x. `at` is the middle of the foot, on the table."""
     def __init__(self, at, turn=0, big=1.):
@@ -52,12 +59,13 @@ class Screen:
 
 def table(): cyl(6, .1, (0, 0, -.2), clay.clay('#8a5a34', '#55341c'), n=64); box((.1, 14, 6), (-3.2, 0, -1), clay.clay('#6a5240', '#3e2e24'))
 def trial(shot=35, which=int(os.environ.get('TRIAL', 0))):
-    if which in (0, 1):
+    if which in (0, 1, 4):
         table(); s = Screen((0, 0, -.1), .0); once = []
-        s.show(lines(ringing('SOS', 'INCOMING CALL', 'OLD RESCUE CHANNEL', '#ff5a3c'), 1), 'sos') if which == 0 else s.show(lines(person('odo/0030.webp'), 3, 5), 'odo')
+        if which == 4: s.show(lines(news('odo/0010.webp', 'UNCLE ODO', 'BOAT DESTROYED. NO SURVIVORS.'), 6), 'news')
+        else: s.show(lines(ringing('SOS', 'INCOMING CALL', 'OLD RESCUE CHANNEL', '#ff5a3c'), 1), 'sos') if which == 0 else s.show(lines(person('odo/0030.webp'), 3, 5), 'odo')
         def pose(n):
             cam((3.7, .75, 1.0), (0, 0, .62), 44, .35, dof=3.7, f=4)
-            if not once: once.append(1); night(.18); glow((1.4, -1.9, 1.7), '#ffb878', 45, .4); glow((.8, 0, .7), '#ff5a3c', 9, .4)
+            if not once: once.append(1); night(.18); glow((1.4, -1.9, 1.7), '#ffb878', 45, .4); glow((.8, 0, .7), '#bfe4ff' if which == 4 else '#ff5a3c', 9, .4)
         return pose
     if which == 2:
         it = Room('STABILITY CRITICAL'); s = Screen((.1, 1.45, -.1), .25, .8); s.show(lines(ringing('CALLING', 'ENGINE DESK', 'NO ANSWER', AMBER, .8), 2, 2), 'calling'); once = []
