@@ -24,6 +24,9 @@ const HALF = 32;
 /** How often to draw: every frame, half as often to spare the battery, or not at all. */
 export type Haste = 'full' | 'half' | 'none';
 
+/** A picture of its own that is no part of the game, such as a trial. It is made by whoever shows it. */
+export interface Guest { resize(top: number, bottom: number): void; update(dt: number): void; destroy(): void }
+
 /** One class to a scene, each in its own file. The flight to a new place and the last picture stand apart, because no contract is running. */
 const SCENES = { board: Board, map: BeltMap, barrage: Barrage, burn: Burn } as const;
 export type SceneName = keyof typeof SCENES;
@@ -42,6 +45,7 @@ export class Stage {
   scene: Scene<Looks[SceneName]> | null = null;
   flight: Flight | null = null;
   finale: Finale | null = null;
+  guest: Guest | null = null;
   #room = { top: 0, bottom: 0 };
   readonly #pace = new Pace();
   #haste: Haste = 'full';
@@ -131,11 +135,13 @@ export class Stage {
   }
   showFlight(way: Way): void { this.clear(); this.flight = new Flight(this.#app, this.#art, way); }
   showFinale(how: EndingId): void { this.clear(); this.finale = new Finale(this.#app, this.#art, how); this.#fit(); }
+  showGuest(make: (app: Application, art: Art) => Guest): void { this.clear(); this.guest = make(this.#app, this.#art); this.#fit(); }
   clear(): void {
     this.flight?.destroy();
     this.finale?.destroy();
     this.scene?.destroy();
-    this.flight = this.finale = this.scene = this.shown = null;
+    this.guest?.destroy();
+    this.guest = this.flight = this.finale = this.scene = this.shown = null;
   }
   /** How much of the top and bottom the panels cover. */
   leave(top: number, bottom: number): void {
@@ -143,5 +149,5 @@ export class Stage {
     this.#room = { top, bottom };
     this.#fit();
   }
-  #fit(): void { this.scene?.resize(this.#room.top, this.#room.bottom); this.flight?.resize(); this.finale?.resize(this.#room.top, this.#room.bottom); }
+  #fit(): void { this.scene?.resize(this.#room.top, this.#room.bottom); this.flight?.resize(); this.finale?.resize(this.#room.top, this.#room.bottom); this.guest?.resize(this.#room.top, this.#room.bottom); }
 }
