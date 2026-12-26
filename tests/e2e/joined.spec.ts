@@ -8,13 +8,18 @@ async function open(page: Page, trial: string): Promise<string[]> {
   page.on('pageerror', (error) => errors.push(error.message));
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto(`/?join=${trial}`);
+  // A game that is opened stands still until somebody says so.
+  if (!trial.endsWith('-after')) await page.getByTestId('go-on').tap({ timeout: 30_000 });
   return errors;
 }
 const advice = (page: Page, text: string): Promise<void> => expect(page.locator('.note')).toHaveText(text, { timeout: 30_000 });
 
 test('both rocks are seen together, and an empty one is told what brings it back', async ({ page }) => {
   const errors = await open(page, 'pushed-after');
-  await expect(page.getByTestId('to-0')).toContainText('Anvil', { timeout: 30_000 });
+  // It opens on our own rock, and stands still.
+  await page.getByTestId('all').tap({ timeout: 30_000 });
+  await expect(page.getByTestId('to-0')).toContainText('Anvil');
+  await page.getByRole('button', { name: 'Go', exact: true }).tap();
   await expectWhole(page);
   const [, their] = await page.locator('.together button').all();
   if (their === undefined) throw new Error('Only one rock is shown');
@@ -59,6 +64,31 @@ test('a thumb held down pushes, a thumb let go rests it, and no button outlives 
   await expect(page.getByTestId('joined')).toBeVisible({ timeout: 90_000 });
   await touch('touchEnd', []);
   await expect(push).toBeHidden();
+  await expectWhole(page);
+  expect(errors).toEqual([]);
+});
+
+test('the Elder’s card says what it takes, and cannot be asked for more than it can give', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/?tale=6&by=3b,5b&vex=asked');
+  await page.getByRole('button', { name: 'Start' }).tap({ timeout: 30_000 });
+  const scan = page.getByRole('button', { name: 'Scan', exact: true }), sheet = page.getByRole('dialog');
+  // Everybody has something to say first.
+  await expect(sheet).toBeVisible({ timeout: 30_000 });
+  await expect(async () => {
+    if (await sheet.isVisible()) await sheet.getByRole('button').last().tap({ timeout: 2000 });
+    await expect(sheet).toBeHidden({ timeout: 700 });
+  }).toPass({ timeout: 40_000 });
+  await scan.tap();
+  const says = await page.locator('.note').textContent(), [, name] = /^The Elder lives on (.+)\. Tap it to see what it takes\.$/.exec(says ?? '') ?? [];
+  if (name === undefined) throw new Error(`The map says: ${says ?? 'nothing'}`);
+  await page.getByRole('button', { name, exact: true }).dispatchEvent('click');
+  const card = page.getByTestId('card');
+  await expect(card).toContainText('To ask: trust is');
+  await expect(card).toContainText('To push: needs 2 engines running, and 0 are.');
+  for (const how of ['asked', 'pushed']) await expect(page.getByTestId(how)).toBeDisabled();
   await expectWhole(page);
   expect(errors).toEqual([]);
 });
