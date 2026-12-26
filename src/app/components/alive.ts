@@ -54,10 +54,10 @@ export const HABITS: Readonly<Record<FigureId, readonly Move[]>> = {
   ],
   motkaj: odo(slip('monocle', 5, [1.8, 1], [6.4, 2], [4.8, 11], [-1.8, 2], [0.6, 2])),
   // Without its chain the monocle is a smaller piece, so it goes further for its size.
-  odo_hiding: odo(lift('monocle', 5, [3, 1], [12, 2], [9, 11], [-3, 2], [1, 2])),
+  odo_blanket: odo(lift('monocle', 5, [3, 1], [12, 2], [9, 11], [-3, 2], [1, 2])),
   // The coat over his arm hangs a little askew, and is put right.
   wren: [
-    turn('coat', 0, [1.2, 3], [4, 17], [2.4, 3], [-1.2, 3], [-0.5, 3]), move('down', 7, [1, 25]), turn('bob', 7, [0.7, 2], [1.8, 20], [0.8, 3]), turn('hand', 11, [0.6, 2], [-2.4, 3], [-3.4, 4], [-0.8, 3], [1.4, 5], [0.6, 3]), move('half', 32, [1, 3]),
+    turn('coat', 0, [1.2, 3], [4, 17], [2.4, 3], [-1.2, 3], [-0.5, 3]), move('down', 7, [1, 25]), turn('bob', 7, [0.6, 2], [1.4, 20], [0.6, 3]), turn('hand', 11, [0.6, 2], [-2.4, 3], [-3.4, 4], [-0.8, 3], [1.4, 5], [0.6, 3]), move('half', 32, [1, 3]),
   ],
   // Something older than all of this is thinking.
   brakkat: [move('glow', 0, [0.15, 3], [0.4, 3], [0.7, 3], [1, 22], [0.75, 3], [0.5, 3], [0.25, 3])],
@@ -65,7 +65,7 @@ export const HABITS: Readonly<Record<FigureId, readonly Move[]>> = {
 
 /** The shortest and the longest wait between blinks, in poses. */
 const BLINKS: Readonly<Record<FigureId, readonly [min: number, max: number]>> = {
-  racer: [26, 66], union: [36, 84], smuggler: [30, 74], botanist: [28, 70], cartographer: [33, 77], debtor: [38, 90], kryll: [50, 114], motkaj: [26, 62], odo_hiding: [26, 62], brakkat: [70, 150], wren: [34, 80],
+  racer: [26, 66], union: [36, 84], smuggler: [30, 74], botanist: [28, 70], cartographer: [33, 77], debtor: [38, 90], kryll: [50, 114], motkaj: [26, 62], odo_blanket: [26, 62], brakkat: [70, 150], wren: [34, 80],
 };
 /** The shortest and the longest wait from one habit to the next, in poses. Wren straightens things, but rarely. */
 export const waitOf = (who: FigureId): readonly [min: number, max: number] => (who === 'wren' ? [240, 420] : [72, 144]);

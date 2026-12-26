@@ -46,7 +46,7 @@ tools/models/rock.py        terrain, ore seams, loose rocks
 tools/models/hulls.py       the ships of both sides, and the missiles in flight
 tools/models/lands.py       the rivals' rocks and the Tribunal
 tools/models/maprocks.py    rocks as the belt map shows them
-tools/models/faces.py       the three ambassadors, Odo in hiding, and Wren
+tools/models/faces.py       the three ambassadors, Odo with a blanket, and Wren
 tools/models/captains.py    the six captains
 tools/models/figures.py     the pieces that let them all blink, look about and move
 tools/models/finds.py       ten scenes that scouts turn up

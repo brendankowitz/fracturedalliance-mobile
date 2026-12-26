@@ -25,7 +25,7 @@ const hide = (hidden: boolean): void => { vi.spyOn(document, 'hidden', 'get').mo
 /** The poses at which something begins to be seen. */
 const starts = (seen: readonly Pose[], key: string): number[] => seen.flatMap((pose, n) => ((pose[key] ?? '') !== '' && (seen[n - 1]?.[key] ?? '') === '' ? [n] : []));
 /** What only the habit moves, and moves first. */
-const SIGN: Readonly<Record<FigureId, string>> = { racer: 'bob transform', union: 'hat transform', smuggler: 'lamp opacity', botanist: 'leaves transform', cartographer: 'bob transform', debtor: 'lock transform', kryll: 'feeler1 transform', motkaj: 'hat transform', odo_hiding: 'hat transform', wren: 'coat transform', brakkat: 'glow opacity' };
+const SIGN: Readonly<Record<FigureId, string>> = { racer: 'bob transform', union: 'hat transform', smuggler: 'lamp opacity', botanist: 'leaves transform', cartographer: 'bob transform', debtor: 'lock transform', kryll: 'feeler1 transform', motkaj: 'hat transform', odo_blanket: 'hat transform', wren: 'coat transform', brakkat: 'glow opacity' };
 
 describe.each(everybody)('%s', (who) => {
   it('has a baked piece for everything that they do, and shows no piece twice', () => {

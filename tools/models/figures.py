@@ -22,14 +22,14 @@ FIGURES = {
         peek=('head', EYES, {'look': (.0, -.42)}), wink=('head', EYES, {'lid': 1, 'side': 1}), lit=('lock', (-.45, .45, -2.4, -1.4), {'lit': 1}))),
     'kryll': (('body', 'collar', 'head', 'feeler1', 'feeler2'), poses(box=(-.85, .85, -.2, .68))),
     'motkaj': (('body', 'head', 'monocle', 'hat'), poses(box=(-.72, .72, -.14, .56))),
-    'odo_hiding': (('body', 'head', 'monocle', 'hat'), poses(box=(-.72, .72, -.14, .56))),
+    'odo_blanket': (('body', 'head', 'monocle', 'hat'), poses(box=(-.72, .72, -.14, .56))),
     'brakkat': (('body', 'head'), poses(box=(-.72, .72, -.05, .45), glow=('head', (-1.15, 1.15, .3, 2.0), {'glow': 1}))),
     'wren': (('body', 'coat', 'hand', 'head'), poses(box=(-.7, .7, -.02, .92), down=('head', (-.7, .7, -.02, .92), {'look': (.14, -.24)}),
         say1=('head', (-.6, .6, -.72, .1), {'say': .5}), say2=('head', (-.6, .6, -.72, .1), {'say': 1}))),
 }
 # Px wide and high, where the model's origin is, px for each unit, and px rendered for each of those.
 CAPTAIN, RIVAL = (272, 272, 136, 130, 61, 3), (390, 420, 195, 205, 100, 2)
-frame = lambda who: RIVAL if who in ('kryll', 'motkaj', 'odo_hiding', 'brakkat', 'wren') else CAPTAIN
+frame = lambda who: RIVAL if who in ('kryll', 'motkaj', 'odo_blanket', 'brakkat', 'wren') else CAPTAIN
 def bakes(who):
     """The names of everything to bake for one figure."""
     layers, looks = FIGURES[who]; return [f'{who}@{n}' for n in (*layers, *looks)]
