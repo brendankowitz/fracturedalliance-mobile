@@ -16,7 +16,7 @@ The leaders (Vex, Odo, the Elder) are not speaking. Their people on Anvil never 
 
 ## Why it works
 
-On most pieces one people was left with whatever it understood, and without the other three. Those places have become very good at one thing, and quietly bad at staying alive. Anvil was mixed from the start.
+On most pieces one people was left with whatever it understood, and without the other three. Those places have become very good at one thing, and quietly bad at staying alive. The public history may say so, in [the Book of Mending](../history.md). Anvil was mixed from the start.
 
 | People | What they kept | What they are missing |
 |---|---|---|
@@ -50,10 +50,10 @@ There is a saying in the belt: ***"Each to their own."*** Some people from all f
 
 | Who | People | What they are like |
 |---|---|---|
-| **Hobb** (he) | Grund | Reads stone. Chose this rock because it "sounded right". |
-| **Mirrel** (she) | Hollum | A pilot who used to fly for Odo. The first to doubt Wren. |
-| **Quill** (they) | Chelk | Counts the air, and keeps a copy of everything. Knows that there is no copy of the order against Odo. |
-| **Dacey** (he) | Us | Builds quickly. Seldom finishes. |
+| **Hobb** (he) | Grund | Reads stone. Chose this rock because it "sounded right". Came from a nearer piece, where the stone was sound and the water was not. |
+| **Mirrel** (she) | Hollum | A pilot who used to fly for Odo. Left when the rosters went from his desk to Wren's. Wrote to say why. He never answered. The first to doubt Wren. |
+| **Quill** (they) | Chelk | Counts the air, and keeps a copy of everything. Has done the air count with the canteen cook every morning for eleven years. Knows that there is no copy of the order against Odo. |
+| **Dacey** (he) | Us | Builds quickly. Seldom finishes. Started the canteen roof. Somebody else put the last sheet on. |
 
 They have one rule: ***if it rings, somebody picks up.*** It is why Odo's call is answered. And it is why your last "Yes", in the ending by force, is so cold.
 

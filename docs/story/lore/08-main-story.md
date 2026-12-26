@@ -60,6 +60,20 @@ The four leaders who announced the move were lost with Concord. The people we kn
 - **[PROPOSED]** For thirty-one years he has lost letters and dropped calls, so that no apology ever arrived.
 - **The belief is his, and not his people's.** Odo and Mirrel are Hollum too, and they are the ones who prove him wrong. Never let "hard-working" or "rich" become a fact about any people.
 
+## The years after the night **[PROPOSED]**
+
+The public history may show what the belt can see. This is what those years were for the people we know. None of Wren's part belongs in anything made to announce the game.
+
+**Vex.** The leaders were lost, and the clerk who had stamped the order was still at the desk. Tribunal was the largest piece left with its papers. Vex kept the forms, because a Chelk does not leave a file open, and in time the court had nobody else who would sit. The record of the night went into the basement. Vex locked the stairs. A witness may not read the evidence in their own case, and Vex has counted themselves a witness since the stamp. For thirty-one years the court has fined what it could reach, and has not gone down those stairs.
+
+**Marlow.** After the night the desk was gone, and so was the room Marlow had rung. Helion, getting itself in order, needed a voice that could talk to captains all day. Marlow took it. A voice with no face was easier than a room where somebody might ask what the desk had done. They have passed on orders, asked for ore, and told captains to burn what they find. They have not stood at an engine desk since.
+
+**The Elder.** The halls went out on the longest road. For years the Grund kept the names, and the Elder did not know whether any other piece had lived. When other voices were heard, the Elder did not call. They had called once. They fed their own people, and they were short with the three peoples who had not come down. They have sat with that.
+
+**Odo.** He brought people home, and then soup, and the harbour made him its own because of that. He kept the ferries going between the near pieces. He has thanked Wren every day.
+
+**Wren.** Odo's thanks kept him at the harbour. He stayed on the board, and then took the post, and then the rosters, because he did the work Odo would not sit still for. When a piece asked the harbour to try another, he said, kindly, that there was no answer. A letter that might have carried an apology went astray, or waited for a safer road, or was filed and not sent. He never raised his voice. The thirty-one years made the first lie into a habit. Mirrel wrote to Odo the week she left, and gave the letter in at the harbour post. Odo never had it. Wren did not need a new plan for that. The old one was enough.
+
 ## Helion, hired by Wren
 
 - **[DECIDED]** Wren hires Helion.

@@ -70,7 +70,7 @@ Grief played straight, by people who would rather discuss the catering. The worl
 
 **[CANON, from the trailer]** There were seven engines.
 
-**[NEW] Concord was small.** Small enough for seven engines to push, and small enough to cross in a day by ferry. It also makes a real question of physics into a story: something that size *ought to have fallen back together*. The great tide in the game shows that it still might.
+**[NEW] Concord was small.** Small enough for seven engines to push, and small enough to cross in a day by ferry. It also makes a real question of physics into a story: something that size *ought to have fallen back together*. It did not, and nobody in the belt knows why. The great tide in the game shows that it still might. The public history may ask the question. It must not answer it.
 
 **[NEW] Nothing was wrong.** Concord was not dying. There was no comet. The harbour was busy and the summers were short but pleasant. There was simply a better place, with more light and more ore, and somebody had worked out that you could have it.
 
@@ -120,6 +120,10 @@ This is what the trailer means by "Greed. Power." Many people wanted more, and s
 **[NEW] The Sorting (the first years).** What is left of Helion is the first to get organised. It hands out air, water and blankets, and it really does help. It also has a form to sign for the blanket. Within five years it owns the docks. *It should be possible to like the Helion of those years. That is what makes it frightening.*
 
 **[NEW] The Long Quiet (up to the game).** The survivors have children. The children ask. The usual answer is "Eat your dinner."
+
+**[NEW] Pieces left with one people.** On most pieces one people was left with what it understood, and without the other three. Those places grew very good at one thing, and quietly bad at staying alive. The public history may say this. It is also why Anvil matters: see [document 7](07-four-peoples-one-rock.md).
+
+**[NEW] The years after, for the people we know.** The public history may show what the belt can see: Odo went out in a boat, the court kept its papers and locked the stairs, the Elder called once and did not call again. What those years were from the inside is in [document 8](08-main-story.md). Do not put Wren's part of them in anything public.
 
 **Why now?** It has taken thirty-one years for everybody to find each other. The last piece, the Elder's, has just come within reach, and Odo wants to invite them all to supper. See [document 8](08-main-story.md).
 
@@ -173,6 +177,7 @@ Each people has a way of keeping hold of what matters. Each way has a flaw. That
 - **[NEW]** Helion is run by humans, but most humans are not Helion. They are its tenants.
 - **Good at:** starting.
 - **Flaw:** we start things, and leave the last tenth for somebody else.
+- **Our law:** *What is begun is finished.* We wrote the first line of it, and have not finished the draft.
 - **Manners:** we say "no, it's fine" when it is not.
 
 ### Living side by side
@@ -205,6 +210,7 @@ For each: what they say they want, what they really want, the wound, and the voi
 - **Says he wants:** things to run on time.
 - **Really wants:** to be first.
 - **What he did:** blocked the call that could have stopped it, and every call for help that night, and thirty-one years of apologies. Tried to kill Odo, and framed Vex.
+- **The years after [PROPOSED]:** Odo's thanks kept him at the harbour. He stayed on the board, then took the post and the rosters. A call that asked the harbour to try another piece was told, kindly, that there was no answer. A letter that might have carried an apology went astray, or waited for a safer road. The full account is in [document 8](08-main-story.md). None of this is for the public history.
 - **What he is [DECIDED]:** ambitious, and not nearly as able as he thinks. Each plan does far more harm than he meant, and each time he covers it up.
 - **How he sees himself:** the only sensible person in the belt, and an unlucky one.
 - **Wound:** Odo thanks him. Every day.
@@ -218,6 +224,7 @@ For each: what they say they want, what they really want, the wound, and the voi
 - **Says they want:** order.
 - **Really wants:** for somebody to come down the stairs and read it to them.
 - **Wound:** was the clerk who stamped the order to carry on. Has sat above the record for thirty-one years, and has never read it.
+- **The years after [PROPOSED]:** the leaders were lost, and Vex was still at the desk. Tribunal was the largest piece left with its papers. Vex kept the forms, and in time there was nobody else who would sit. The record went into the basement, and Vex locked the stairs. The court has fined what it could reach, and has not gone down.
 - **In the story:** the bad guy at first **[DECIDED]**. Attacks you because nobody asked the court about you, and Vex believes that this is enforcing the law. Then framed for the attack on Odo, and easy to believe it of. The first to be won over.
 - **Soft spots:** an overdue romance novel. Sings the high part in a radio choir. Keeps a chair out for you.
 - **Voice:** full sentences. "This court." Threats phrased as admin. When moved, gets **shorter** and more exact.
@@ -249,6 +256,7 @@ For each: what they say they want, what they really want, the wound, and the voi
 - **Soft spots:** chairs. Children. Street names. Terrible sandwiches.
 - **Voice:** "we". Few words, most of them short. Leaves silences that other people fill.
 - **Not a saint:** they have been unfair to three peoples for thirty-one years, and it is not easy to say so.
+- **The years after [PROPOSED]:** the halls went out on the longest road. For years the Elder kept the names, and believed their people might be the last. When other voices were heard, the Elder did not call. They fed their own, and they were short with the three peoples who had not come down.
 - *"We do not mind waiting. We mind being told that somebody is on the way."*
 
 > The Elder narrates the trailer. That works better than it used to: nobody has a better right to say "alone".
@@ -258,6 +266,7 @@ For each: what they say they want, what they really want, the wound, and the voi
 - **Says they want:** numbers that go up.
 - **Really wants:** to be asked.
 - **Wound:** was on the engine desk. Could stop one engine, and not seven. Rang the leaders' room, and waited.
+- **The years after [PROPOSED]:** the desk was gone, and so was the room Marlow had rung. Helion needed a voice that could talk to captains all day. Marlow took it. A voice with no face was easier than a room where somebody might ask what the desk had done. They have not stood at an engine desk since.
 - **In the story:** passes on the client's orders without knowing whose they are, until Vex's court. Then resigns from Helion, and advises you **[DECIDED]**. For the whole game they ask you to burn the proof that they did the right thing.
 - **Voice:** a radio presenter reading out their own eviction notice. Sentences start happy and end somewhere else.
 - **Never:** has a face. No hand, no shadow, no back of a head.
