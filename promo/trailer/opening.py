@@ -210,14 +210,22 @@ def smile(shot=32):
     skin = clay.clay('#b98468', '#8a5a44'); lip = clay.clay('#a45a50', '#7a3e38'); coat = clay.clay('#26304a', '#121828'); nail = clay.clay('#d8a890', '#b98468'); face = Mouth(skin, lip, clay.clay('#160606', '#080303'))
     cyl(.46, 1.3, (-.2, 0, -2.0), skin, n=48); [ball(.21, (-.02, q * .79, .2), skin, (.75, .32, 1.1), n=32) for q in (-1, 1)]; [tube([(.05, q * .77, .02), (.0, q * .82, .0), (-.06, q * .88, .12), (-.08, q * .91, .28), (-.04, q * .89, .4), (.04, q * .8, .42)], .035, skin, True) for q in (-1, 1)]
     lathe([(.47, .1), (.56, .12), (.62, 0), (.95, -.22), (1.6, -.42), (1.6, -.6), (.6, -.4)], (-.2, 0, -1.36), coat, 64); torus(.565, .022, (-.2, 0, -1.235), BRONZE())
-    hs = Rig(new(cine.handset), (-.12, 1.75, .28)); parts = []
-    for i, z in enumerate((-.3, -.1, .1, .29)): parts += new(tube, [(.30, -1.16, z - .02), (.62, -1.2, z), (.80, -1.06, z + .01), (.80, -.9, z + .02), (.70, -.8, z + .02)], .088 - .006 * abs(i - 1.2), skin, True) + new(ball, .045, (.79, -.835, z + .02), nail, (.5, 1, .8))
-    hand = Rig(parts, (.5, -1.0, 0)); red = lit('#ff5a3c', (2.0, 2.0, -.1), 95, .5); rim = lit('#ff8a4a', (-.9, 1.9, .5), 40, .3); cool = lit('#7aa4e0', (3.6, -1.3, .5), 12, .9); say = heard(shot, who='you'); once = []
+    # The receiver: one end on the ear, the other by the mouth. Then the hand: the palm outside, four fingers across the front with their tips tucked in, the thumb behind, and an arm to hold it all up.
+    ear, by = Vector((.06, -.9, .16)), Vector((.98, -.56, -.98)); along = (by - ear).normalized(); inward = Vector((-.3, 1, .1)); inward = (inward - along * inward.dot(along)).normalized(); front = inward.cross(along); front = front if front.x > 0 else -front; big = (by - ear).length / .64; mid = (ear + by) / 2
+    turn = Matrix((along.cross(-inward), along, -inward)).transposed().to_euler(); at = mid - inward * .08 * big - Vector((-.12, 1.75, .28)); hs = Rig(new(cine.handset), (-.12, 1.75, .28)); bar = mid - inward * .16 * big
+    def grip(l, out, fore): return tuple(bar + along * l - inward * out + front * fore)
+    parts = []
+    for l, w, reach in ((-.36, .092, 0), (-.13, .098, .02), (.1, .094, .01), (.31, .08, -.03)):
+        parts += new(tube, [grip(l + .03, .36, -.06), grip(l + .01, .33, .16), grip(l, .14, .27 + reach), grip(l - .01, -.1, .245 + reach), grip(l - .01, -.22, .1 + reach)], w, skin, True) + new(ball, w * 1.12, grip(l + .015, .335, .13), skin) + new(ball, w, grip(l - .01, -.22, .1 + reach), skin) + new(ball, w * 1.03, grip(l, .13, .272 + reach), skin)
+    parts += new(ball, 1, grip(-.02, .3, -.1), skin, (.27, .4, .17), n=40, rot=turn) + new(tube, [grip(.2, .34, -.2), grip(-.1, .2, -.3), grip(-.4, .02, -.28), grip(-.56, -.06, -.24)], .115, skin, True)
+    wrist = Vector(grip(.2, .3, -.14)); elbow = Vector((.3, -1.75, -2.6)); down = (elbow - wrist).normalized(); parts += new(tube, [tuple(wrist), tuple(wrist + down * .4), tuple(wrist + down * .8)], .185, skin, True) + new(ball, .19, tuple(wrist), skin)
+    cuff = down.to_track_quat('Z', 'Y').to_euler(); parts += new(lathe, [(.24, 0), (.31, .02), (.34, .3), (.42, 1.6)], tuple(wrist + down * .62), coat, 40, cuff) + new(torus, .3, .024, tuple(wrist + down * .63), BRONZE(), cuff); hand = Rig(parts, tuple(bar))
+    red = lit('#ff5a3c', (2.0, 2.0, -.1), 95, .5); rim = lit('#ff8a4a', (-.9, 1.9, .5), 40, .3); cool = lit('#7aa4e0', (3.4, -2.6, .6), 24, .9); say = heard(shot, who='you'); once = []
     def pose(n):
         k = key(n, (36, 0.), (54, 1.)); word = min(1, say(n)) if n < 71 else 0; face(k, 0 if word < .15 else .45 if word < .5 else .9)
-        away = key(n, (73, 0.), (83, 1.)); hs.set((.80 + jog('x', n // 2, .004), -2.72 - .9 * away, -.32 - .9 * away), (math.pi / 2, 0, -.12), 2.3); hand.set((0, -.9 * away, -.9 * away))
+        away = key(n, (73, 0.), (83, 1.)); go = (.1 * away + jog('x', n // 2, .004), -.55 * away, -2.1 * away); hs.set(tuple(at + Vector(go)), turn, big); hand.set(go)
         glowing = key(n, (0, .1), (34, .16), (56, 1.), (72, 1.), (95, 1.5)) * (1 if (n // 4) % 2 or n > 40 else .6); red[0].data.energy = red[1] * glowing; rim[0].data.energy = rim[1] * key(n, (0, .4), (54, 1.)); cool[0].data.energy = cool[1] * key(n, (0, .5), (54, .8))
-        cam((4.5 - n * .006, -.35, -.42), (0, -.1, -.45), 50, .35)
+        cam((4.7 - n * .006, -.5, -.42), (0, -.32, -.47), 46, .35)
         if not once: once.append(1); night(.03)
     return pose
 P.SCENES = {'room': (room, 1, 0, .8), 'plan': (plan, 2, 0, .8), 'failure': (failure, 3, 0, .8), 'handset': (handset, 4, 0, .8), 'apart': (apart, 5, 0, 1), 'drift': (drift, 30, 0, 1), 'smile': (smile, 32, 0, 1)}
