@@ -10,6 +10,7 @@ import { blueprintsFor, browserStore, deal, newProfile, parseProfile, pick, sett
 import { ready } from '../../tests/balance/courthouse';
 import { furnish } from '../../tests/balance/rammer';
 import { Game } from './Game';
+import { openRescue } from './story/tale/rescue';
 
 /** jsdom has no media queries. This one says whether the phone is on its side. */
 const phone = Object.assign(new EventTarget(), { matches: false });
@@ -487,6 +488,16 @@ describe('an older tab with the same save', () => {
     old.landed();
     expect(old.screen).toBe('title');
     expect(store.saved.run?.tick).toBe(2 * DAY);
+  });
+  it('breaks off the flight for Odo once, when another tab is further on, and does not call it done', async () => {
+    const store = keep(before()), old = new Game(store), done = vi.fn();
+    await openRescue(old, { seed: 3, seen: true, done });
+    expect([old.screen, old.rescue === null, done.mock.calls]).toEqual(['guest', false, []]);
+    store.text = JSON.stringify({ ...before(), run: null, attempts: 7 });
+    old.hold();
+    expect([old.screen, old.rescue, done.mock.calls]).toEqual(['title', null, [['brokenOff']]]);
+    old.title();
+    expect(done).toHaveBeenCalledTimes(1);
   });
   it('shows the title, and no belt, when the contract was over elsewhere', () => {
     const store = keep(before()), old = new Game(store);

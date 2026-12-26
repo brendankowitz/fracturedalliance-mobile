@@ -51,7 +51,7 @@ describe('fetching Odo', () => {
     let t = 0;
     for (; t < 40 && done.mock.calls.length === 0; t += FRAME) { rescue.update(FRAME); if (from.at(-1)?.[0] !== rescue.line) from.push([rescue.line, t]); }
     for (let n = 0; n < 100; n += 1) rescue.update(FRAME);
-    expect(done).toHaveBeenCalledTimes(1);
+    expect(done.mock.calls).toEqual([['finished']]);
     expect(from.map(([line]) => line)).toEqual(['rescue-start', 'rescue-aboard', 'rescue-away', 'rescue-burst']);
     from.slice(1).forEach(([line, at], n) => { expect((from[n + 2]?.[1] ?? t) - at).toBeGreaterThanOrEqual(spokenIn(RESCUE_LINES[line as keyof typeof RESCUE_LINES]) - 0.1); });
   });
@@ -61,7 +61,16 @@ describe('fetching Odo', () => {
     again.rescue.skip();
     again.rescue.skip();
     expect(first.done).not.toHaveBeenCalled();
-    expect(again.done).toHaveBeenCalledTimes(1);
+    expect(again.done.mock.calls).toEqual([['skipped']]);
+  });
+  it('says once that it was broken off, and nothing after that', () => {
+    const { rescue, done, on } = begin(true);
+    rescue.breakOff();
+    rescue.skip();
+    dock(rescue);
+    rescue.press(1, { x: 200, y: 600 });
+    on(20);
+    expect(done.mock.calls).toEqual([['brokenOff']]);
   });
   it('is heard: his pump grows lower and fainter, and he keeps quiet while the light goes about', () => {
     const { rescue, cue, on } = begin();

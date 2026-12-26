@@ -132,7 +132,7 @@ export class Game {
   /** For whoever is a guest here, and has something new to show. */
   redraw(): void { this.#changed(); }
   #changed(): void { this.version += 1; for (const watcher of this.#watchers) watcher(); }
-  #go(screen: Screen): void { this.#letGo(); this.screen = screen; this.#changed(); }
+  #go(screen: Screen): void { this.#letGo(); this.screen = screen; if (screen !== 'guest') this.rescue?.breakOff(); this.#changed(); }
 
   attach(host: HTMLElement): void {
     if (this.#host !== null) return;
