@@ -1,58 +1,121 @@
 [
   {
-    "shot": 2,
-    "who": "Recorder",
-    "line": "Is everybody holding on to something? Five. Four.",
-    "direction": "[excited] [warmly] Is everybody holding on to something? [short pause] Five. Four.",
-    "voice": "JM - Kind, Calm & Thoughtful",
-    "voice_id": "lQCX6BcW74AY131OKoMR",
+    "shot": 0,
+    "who": "Recording",
+    "line": "Warning. Warning. Stability critical.",
+    "direction": "[calm, polite recorded cabin announcement] Warning. Warning. Stability critical.",
+    "voice": "Emily E.- Operator & Public Announcement",
+    "voice_id": "6EX2laahUbO3ntDUNBKu",
     "model": "eleven_v4",
+    "flow": "eTz8PbStYWKQ7Hs7d90o",
     "takes": [
       {
-        "id": "C4aufi8DQBaAsAkTwTjI",
-        "seconds": 4.2
+        "id": "KiM0QeyFVamOywVyvYio",
+        "seconds": 3.8
       },
       {
-        "id": "fyuPN0DoSQd5i32UPRRl",
-        "seconds": 4.3
+        "id": "72pNlw6HvNngoozMhmfK",
+        "seconds": 3.8
+      }
+    ]
+  },
+  {
+    "shot": 1,
+    "who": "Elder",
+    "line": "We were strong once. Miners. Explorers. We had a world.",
+    "direction": "[deep voice] [slowly] [proud, then weary] We were strong once. [pause] Miners. [short pause] Explorers. [pause] We had a world.",
+    "voice": "Romulus - Deep, Mysterious",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "model": "eleven_v4",
+    "flow": "eTz8PbStYWKQ7Hs7d90o",
+    "takes": [
+      {
+        "id": "UthUUSHic2qR7mqkab3N",
+        "seconds": 7.4
+      },
+      {
+        "id": "Mupq8bJopvWoWbREExTt",
+        "seconds": 7.3
+      }
+    ]
+  },
+  {
+    "shot": 2,
+    "who": "Elder",
+    "line": "Then something dark took hold. Greed. Power.",
+    "direction": "[deep voice] [grave] [slowly] Then something dark took hold. [pause] Greed. [pause] Power.",
+    "voice": "Romulus - Deep, Mysterious",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "model": "eleven_v4",
+    "flow": "eTz8PbStYWKQ7Hs7d90o",
+    "takes": [
+      {
+        "id": "f6etIAtYXkFe3IUDWvRW",
+        "seconds": 5.5
+      },
+      {
+        "id": "sDZPgonsrSYn0rd4s15b",
+        "seconds": 5.7
       }
     ]
   },
   {
     "shot": 3,
-    "who": "Recorder",
-    "line": "Two. One. Oh, that is lovely. Look at that. The whole sky is moving.",
-    "direction": "[excited] Two. One. [awestruck] Oh, that is lovely. Look at that. The whole sky is moving.",
-    "voice": "JM - Kind, Calm & Thoughtful",
-    "voice_id": "lQCX6BcW74AY131OKoMR",
+    "who": "Desk",
+    "line": "Engine four's breaking away! Shut it down! Shut them all down!",
+    "direction": "[panicked] [shouting] Engine four's breaking away! Shut it down! [desperate] Shut them ALL down!",
+    "voice": "Nicholas - Friendly and Adaptive",
+    "voice_id": "BAxDIAGLjSmdJvHnzq3h",
     "model": "eleven_v4",
+    "flow": "eTz8PbStYWKQ7Hs7d90o",
     "takes": [
       {
-        "id": "1xLDsJx8YCkrd7RPlzZ8",
-        "seconds": 7.1
+        "id": "BcCz6kCa4jj4PT0CmZoX",
+        "seconds": 4.4
       },
       {
-        "id": "f4ehn6r5JtdnKEQV7Oqi",
-        "seconds": 6.8
+        "id": "v8ALvBzVipMiiBHuBQF9",
+        "seconds": 4.4
       }
     ]
   },
   {
     "shot": 4,
-    "who": "Recorder",
-    "line": "This is the engine desk. Engine four is pulling wide. I would like to stop, please. Hello?",
-    "direction": "[politely] [nervous] This is the engine desk. Engine four is pulling wide. I would like to stop, please. [frightened] Hello?",
+    "who": "Desk",
+    "line": "Is anybody there? Somebody answer me!",
+    "direction": "[breathless] [terrified] Is anybody there? [voice cracking] [shouting] Somebody ANSWER me!",
     "voice": "Nicholas - Friendly and Adaptive",
     "voice_id": "BAxDIAGLjSmdJvHnzq3h",
     "model": "eleven_v4",
+    "flow": "eTz8PbStYWKQ7Hs7d90o",
     "takes": [
       {
-        "id": "VvdkDnlysEIssqWfoElQ",
-        "seconds": 6.3
+        "id": "mnJO4AmANH7nWaQ83Veh",
+        "seconds": 3.5
       },
       {
-        "id": "IsghhSc4GGgrdFhKGJ9E",
-        "seconds": 6.2
+        "id": "91khm1MwTRfKs9qci1i0",
+        "seconds": 3.3
+      }
+    ]
+  },
+  {
+    "shot": 5,
+    "who": "Elder",
+    "line": "And it split us apart.",
+    "direction": "[deep voice] [quietly] [heartbroken] [slowly] And it split us apart.",
+    "voice": "Romulus - Deep, Mysterious",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "model": "eleven_v4",
+    "flow": "eTz8PbStYWKQ7Hs7d90o",
+    "takes": [
+      {
+        "id": "OHcG0XgrBC4ha7qR6s9Y",
+        "seconds": 2.3
+      },
+      {
+        "id": "Hy6EbdUn5PVmuJFbRlRf",
+        "seconds": 2.3
       }
     ]
   },

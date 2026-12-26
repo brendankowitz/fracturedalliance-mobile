@@ -8,10 +8,11 @@ import { chromium } from '@playwright/test';
 const H=dirname(fileURLToPath(import.meta.url)),R=resolve(H,'../..'),S=resolve(process.argv[2]??H+'/../media'),A=`file://${R}/design/art/`;
 const data=JSON.parse(readFileSync(H+'/shots.json','utf8')).filter(x=>x.n);
 const only=process.argv.slice(3).map(Number);
-const f=n=>`file://${S}/stills/${n}.png`,g=n=>`file://${R}/test-results/shots/${n}.png`;
+const POSE={room:60,plan:68,failure:40,handset:30,apart:40}; // The opening's boards are poses of its scenes.
+const f=n=>POSE[n]?`file://${S}/poses/${n}/00${POSE[n]}.webp`:`file://${S}/stills/${n}.png`,g=n=>`file://${R}/test-results/shots/${n}.png`;
 const sky=(n,p='50% 20%')=>`<i class=sky style="background-image:url(${A}sky-${n}.jpg);background-position:${p}"></i>`;
 const pic=(n,x='')=>`<img class=full src="${f(n)}" style="${x}"><img class="full bloom" src="${f(n)}" style="${x}">`;
-const SK={concord:'home',engines:'home',gone:'war',fee:'home',anvil:'home',surface:'home',raider:'home',bastion:'war',ferry:'home',playground:'frost',ruin:'home'};
+const SK={apart:'war',engines:'home',gone:'war',fee:'home',anvil:'home',surface:'home',raider:'home',bastion:'war',ferry:'home',playground:'frost',ruin:'home'};
 const phone=(n,x='')=>`<img class=ph src="${g(n)}" style="${x}">`;
 const shot=x=>{const i=x.img;
  if(i=='lastphone')return `<div style="position:absolute;inset:0;filter:saturate(.75) brightness(1.1)">${pic('phone')}</div><i class=dust></i>`;
@@ -41,8 +42,8 @@ mkdirSync(S+'/boards',{recursive:true});
 if(!existsSync(R+'/test-results/shots/title.png'))console.error('No pictures of the game yet: npm run screenshots');
 let missing=0;
 const b=await chromium.launch();const p=await b.newPage({viewport:{width:1120,height:630}});
-for(const x of data){if(only.length&&!only.includes(x.n))continue;const mid=[5,6].includes(x.n);
- const h=`<!doctype html><meta charset=utf8><style>${css}</style><div id=s>${shot(x)}<div id=v></div>${x.card?`<div class="card ${mid?'mid':''} ${mid?'low':''}">${x.card}</div>`:''}</div>`;
+for(const x of data){if(only.length&&!only.includes(x.n))continue;const mid=[6].includes(x.n);
+ const h=`<!doctype html><meta charset=utf8><style>${css}</style><div id=s>${shot(x)}<div id=v></div>${x.card?`<div class="card ${mid?'mid':''} ">${x.card}</div>`:''}</div>`;
  writeFileSync(S+'/boards/t.html',h);await p.goto(`file://${S}/boards/t.html`);await p.evaluate(()=>Promise.all([...document.images].map(i=>i.decode().catch(()=>{document.title='MISSING '+i.src}))));
  const t=await p.title();if(t){missing+=1;console.error(x.n,t)};await p.screenshot({path:`${S}/boards/${String(x.n).padStart(2,'0')}.jpg`,type:'jpeg',quality:82})}
 await b.close();rmSync(S+'/boards/t.html',{force:true});

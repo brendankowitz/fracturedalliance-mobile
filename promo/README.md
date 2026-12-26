@@ -21,12 +21,13 @@ FILM=$PWD/promo/media/film npx playwright test --config playwright.screenshots.c
 (cd promo/trailer/edit && npm ci)
 POSES=0 node promo/trailer/edit/cut.mjs promo/media x             # the sound alone, which the puppets listen to
 SPP=14 W=960 <python with bpy> promo/trailer/puppets.py promo/media
+SPP=16 W=960 <python with bpy> promo/trailer/opening.py promo/media  # the first five shots. It wants the letters that puppets.py makes for the title
 node promo/trailer/edit/cut.mjs promo/media trailer.mp4
 ```
 
 The trailer is stop motion. `trailer/clay.py` makes the game's own models again in modelling clay, with brass, copper and steel where
 a model maker would use them. `trailer/puppets.py` moves them, 12 poses a second, each held for two frames. Mouths follow the recorded
-voices, and the telephone and the drumming fingers move to their own noise, so after a change to `mix.json` those scenes are to be shot again:
+voices, and the last telephone moves to its own ring, so after a change to `mix.json` those scenes are to be shot again:
 delete their folder in `media/poses/`. `--at=0,12,24` shoots only those poses, to try something out. It needs `fonttools` and `brotli`
 beside bpy, for the letters of the title. Boards and stills keep the game's own materials.
 

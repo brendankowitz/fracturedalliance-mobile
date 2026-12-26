@@ -1,6 +1,6 @@
-"""The opening as the engine desk saw it: the control room, the plan of the great move, and the end of Concord. So far these are stills.
+"""The opening, as the engine desk saw it: the control room, the plan of the great move, and the end of Concord. Stop motion like puppets.py, which this uses.
 
-Usage: opening.py <media dir> <still> ...     room, plan, failure, handset, apart. Writes <media dir>/opening/<still>.png."""
+Usage: opening.py <media dir> <scene> ... [--at 0,12,24]     room, plan, failure, handset, apart. Writes <media dir>/poses/<scene>, as puppets.py does."""
 import os, sys, math, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import puppets as P
@@ -8,77 +8,146 @@ import bpy, bmesh, clay, cine, forge, maprocks, ships
 from mathutils import Matrix, Vector, noise
 from forge import ball, box, tube, cyl, lathe, lamp, torus, BRONZE, DARK, STEEL
 from cine import cam, night, glow, group
+from puppets import Rig, key, jog, new, show
 FONT = os.path.join(P.MEDIA, 'poses/title/font.ttf'); WALL = -4.0; RED, AMBER = '#ff2a1a', '#ffb84a'
 
 def words(text, at, size, mat, deep=.006):
     """Letters on a wall that faces +x, about their middle."""
     c = bpy.data.curves.new('words', 'FONT'); c.body = text; c.font = bpy.data.fonts.load(FONT, check_existing=True); c.size = size; c.extrude = deep; c.align_x = 'CENTER'; c.align_y = 'CENTER'; c.materials.append(mat)
     o = bpy.data.objects.new('words', c); bpy.context.collection.objects.link(o); o.location = at; o.rotation_euler = (math.pi / 2, 0, math.pi / 2); return o
-def plan(broken):
+def light(o, e):
+    """A lamp of its own, that can be turned up and down."""
+    m = o.data.materials[0].copy(); o.data.materials[0] = m; return m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'], e
+def lit(c, at, energy, size): return next(o for o in new(glow, at, c, energy, size) if o.type == 'LIGHT'), energy
+def flash(n, since=0):
+    """A warning lamp goes round once a second."""
+    return 0 if n < since else (.7, 1, 1, 1, .8, .45, .2, .1, .08, .08, .15, .4)[(n - since) % 12]
+class Plan:
     """The plan of the great move. The gold line is what was promised. The red one is engine four, now."""
-    x = WALL + .24; blue = clay.clay('#24507c', '#173654'); chalk = lamp('#bcd8ee', .35); gold = lamp('#ffc04a', 2.2); red = lamp(RED, 14)
-    box((.12, 6.0, 3.3), (WALL + .16, 0, .1), blue, bevel=.02)
-    for y in (-3.05, 3.05): tube([(x, y, .08), (x, y, 3.42)], .05, BRONZE())
-    for z in (.08, 3.42): tube([(x, -3.05, z), (x, 3.05, z)], .05, BRONZE())
-    for i in range(1, 12): tube([(x - .02, -3 + i * .5, .12), (x - .02, -3 + i * .5, 3.38)], .005, chalk)
-    for i in range(1, 7): tube([(x - .02, -3, .1 + i * .47), (x - .02, 3, .1 + i * .47)], .005, chalk)
-    c = Vector((x, -1.35, 1.55)); ball(.52, tuple(c), clay.clay('#2f86a8', '#1c5a7c'), (.45, 1, 1), n=48)
-    for dy, dz, r in ((-.16, .2, .2), (.2, .02, .17), (-.05, -.24, .14)): ball(r, tuple(c + Vector((.17, dy, dz))), clay.clay('#7d9a58', '#5f7a4a'), (.42, 1.2, .8))
-    road = [Vector((x + .06, -.72 + 2.75 * t, 1.78 + 1.05 * math.sin(t * 1.45))) for t in (i / 24 for i in range(25))]
-    for a, b in list(zip(road, road[1:]))[::2]: tube([tuple(a), tuple(b)], .022, gold)
-    e = road[-1]; [torus(r, .014, (x + .05, e.y + .3, e.z), gold, (0, math.pi / 2, 0)) for r in (.2, .3)]
-    for i in range(7):
-        a = math.radians(150 + i * 20); d = Vector((0, math.cos(a), math.sin(a))); p = c + d * .6 + Vector((.08, 0, 0)); four = i == 3; q = d.to_track_quat('Z', 'Y').to_euler()
-        o = lathe([(.03, 0), (.045, .05), (.085, .17), (.06, .17), (.02, .05)], (0, 0, 0), BRONZE(), 24, sharp=50); o.location = p; o.rotation_euler = q
-        tip = p + d * .2
-        if not (four and broken): tube([tuple(tip), tuple(tip + d * .36)], .012, gold)
-        else:
-            tube([tuple(tip + Vector((.03, .55 * t * t * 2.2, -.95 * t + .1 * t * t))) for t in (k / 10 for k in range(11))], .034, red); torus(.17, .016, tuple(p + d * .1 + Vector((.08, 0, 0))), red, (0, math.pi / 2, 0)); glow(tuple(tip + Vector((.45, .2, -.3))), RED, 5, .2)
-    if broken:
-        q = random.Random(4); y, z = c.y - .12, c.z + .5; line = []
+    def __init__(self):
+        x = WALL + .24; blue = clay.clay('#24507c', '#173654'); chalk = lamp('#bcd8ee', .35); gold = lamp('#ffc04a', 2.2); red = lamp(RED, 14)
+        box((.12, 6.0, 3.3), (WALL + .16, 0, .1), blue, bevel=.02)
+        for y in (-3.05, 3.05): tube([(x, y, .08), (x, y, 3.42)], .05, BRONZE())
+        for z in (.08, 3.42): tube([(x, -3.05, z), (x, 3.05, z)], .05, BRONZE())
+        for i in range(1, 12): tube([(x - .02, -3 + i * .5, .12), (x - .02, -3 + i * .5, 3.38)], .005, chalk)
+        for i in range(1, 7): tube([(x - .02, -3, .1 + i * .47), (x - .02, 3, .1 + i * .47)], .005, chalk)
+        c = Vector((x, -1.35, 1.55)); ball(.52, tuple(c), clay.clay('#2f86a8', '#1c5a7c'), (.45, 1, 1), n=48)
+        for dy, dz, r in ((-.16, .2, .2), (.2, .02, .17), (-.05, -.24, .14)): ball(r, tuple(c + Vector((.17, dy, dz))), clay.clay('#7d9a58', '#5f7a4a'), (.42, 1.2, .8))
+        road = [Vector((x + .06, -.72 + 2.75 * t, 1.78 + 1.05 * math.sin(t * 1.45))) for t in (i / 24 for i in range(25))]; self.road = [ball(.05, tuple(road[0]), lamp('#fff1c8', 12), n=14)]; self.way = road
+        for a, b in list(zip(road, road[1:]))[::2]: tube([tuple(a), tuple(b)], .022, gold)
+        e = road[-1]; [torus(r, .014, (x + .05, e.y + .3, e.z), gold, (0, math.pi / 2, 0)) for r in (.2, .3)]
+        for i in range(7):
+            a = math.radians(150 + i * 20); d = Vector((0, math.cos(a), math.sin(a))); p = c + d * .6 + Vector((.08, 0, 0)); q = d.to_track_quat('Z', 'Y').to_euler()
+            o = lathe([(.03, 0), (.045, .05), (.085, .17), (.06, .17), (.02, .05)], (0, 0, 0), BRONZE(), 24, sharp=50); o.location = p; o.rotation_euler = q; tip = p + d * .2
+            if i != 3: tube([tuple(tip), tuple(tip + d * .36)], .012, gold); continue
+            self.good = new(tube, [tuple(tip), tuple(tip + d * .36)], .012, gold); self.bends = []
+            for k in range(13):
+                b = k / 12; self.bends.append(new(tube, [tuple(tip + (d * .36 * t).lerp(Vector((.03, 1.21 * t * t, -.95 * t + .1 * t * t)), b)) for t in (j / 10 for j in range(11))], .02 + .014 * b, red))
+            self.ring = new(torus, .17, .016, tuple(p + d * .1 + Vector((.08, 0, 0))), red, (0, math.pi / 2, 0)); self.hot = lit(RED, tuple(tip + Vector((.45, .2, -.3))), 5, .2)
+        q = random.Random(4); y, z = c.y - .12, c.z + .5; line = []; self.cracks = []
         while z > c.z - .52: line.append((x + .27 - .5 * ((y - c.y) ** 2 + (z - c.z) ** 2), y, z)); z -= .13; y += q.uniform(-.13, .17)
-        tube(line, .02, red); tube([line[3], (line[3][0], line[3][1] + .2, line[3][2] + .07), (line[3][0] - .05, line[3][1] + .36, line[3][2] - .02)], .014, red)
-    words('CONCORD', (x + .02, -1.35, 2.55), .24, lamp('#e8f2fa', .9)); words('THE GREAT MOVE', (x + .02, 1.45, .92), .2, lamp('#e8f2fa', .7)); words('NEW ORBIT', (x + .02, e.y - .12, e.z + .43 if e.z < 2.6 else e.z - .48), .15, gold)
-def room(text, broken=True, on=1):
-    slate = clay.clay('#39424f', '#232a35'); wood = clay.clay('#4a3428', '#2e2018'); shell = clay.clay('#5a6675', '#3a4452')
-    box((.3, 18, 9), (WALL - .05, 0, -2.5), slate); box((1.9, 18, .3), (0, 0, -.43), wood); box((3.4, 18, .3), (-2.6, 0, -1.8), slate); plan(broken)
-    for y in (-4.55, 4.55):
-        box((.5, 2.3, 4.6), (WALL + .3, y, -.6), shell, bevel=.03)
-        for i in range(6):
-            for j in range(8): k = (i * 7 + j * 5 + int(y)) % 9; ball(.05, (WALL + .57, y - .85 + i * .34, .5 + j * .4), lamp(RED if k % 3 == 0 else AMBER, 6 if k % 4 else .3), n=10)
-    glow((-1.7, -.6, 1.9), '#8fb8ff', 34 if broken else 60, .7)
-    # The sign above the plan.
-    box((.34, 5.0, .82), (WALL + .3, 0, 3.71), DARK(), bevel=.03); words(text, (WALL + .49, 0, 4.12), .46, lamp(RED, 11 * on))
-    for y in (-2.85, 2.85): cyl(.15, .1, (WALL + .4, y, 4.05), BRONZE()); ball(.17, (WALL + .4, y, 4.24), lamp(RED, 16 * on)); glow((WALL + 1.1, y, 4.2), RED, 130 * on, .4)
-    # The desk: dials, switches, and a telephone.
-    for y in (-3.3, -2.1, -.9, .3):
-        box((.62, 1.0, .5), (-.55, y, -.13), shell, bevel=.03)
-        for i in range(3): torus(.1, .016, (-.23, y - .3 + i * .3, .14), BRONZE(), (0, math.pi / 2, 0)); cyl(.095, .02, (-.24, y - .3 + i * .3, .14), lamp('#ffe2a0', .5), rot=(0, math.pi / 2, 0)); a = .5 + i * .9 + y; tube([(-.21, y - .3 + i * .3, .14), (-.21, y - .3 + i * .3 + .07 * math.cos(a), .14 + .07 * math.sin(a))], .009, lamp(RED, 3))
-        for i in range(6): tube([(-.5, y - .4 + i * .16, .35), (-.5 + .04 * (-1) ** (i * 3 // 2), y - .4 + i * .16, .47)], .016, STEEL()); ball(.028, (-.5 + .04 * (-1) ** (i * 3 // 2), y - .4 + i * .16, .48), DARK())
+        line = line[::-1]      # It starts at the engine, and goes up.
+        for k in range(2, len(line) + 1): self.cracks.append(new(tube, line[:k], .02, red))
+        self.cracks[-1] += new(tube, [line[3], (line[3][0], line[3][1] + .2, line[3][2] + .07), (line[3][0] - .05, line[3][1] + .36, line[3][2] - .02)], .014, red)
+        words('CONCORD', (x + .02, -1.35, 2.55), .24, lamp('#e8f2fa', .9)); words('THE GREAT MOVE', (x + .02, 1.45, .92), .2, lamp('#e8f2fa', .7)); words('NEW ORBIT', (x + .02, e.y - .12, e.z - .48), .15, gold)
+    def __call__(self, bend=None, crack=0, on=1, along=0):
+        """bend: how far engine four has gone, from 0 to 1, or None while nobody has noticed. crack: how much of the world has gone."""
+        show(self.good, bend is None); show(self.ring, bend is not None and on > .3); self.hot[0].data.energy = 0 if bend is None else self.hot[1] * bend
+        for k, b in enumerate(self.bends): show(b, bend is not None and k == round(bend * 12))
+        for k, b in enumerate(self.cracks): show(b, k + 1 == round(crack * len(self.cracks)))
+        self.road[0].location = self.way[min(24, int(along * 24))]
+class Room:
+    def __init__(self, text):
+        slate = clay.clay('#39424f', '#232a35'); wood = clay.clay('#4a3428', '#2e2018'); shell = clay.clay('#5a6675', '#3a4452'); self.lamps = []; self.needles = []; self.lights = []
+        box((.3, 18, 9), (WALL - .05, 0, -2.5), slate); box((1.9, 18, .3), (0, 0, -.43), wood); box((3.4, 18, .3), (-2.6, 0, -1.8), slate); self.plan = Plan(); self.looks = [lamp(AMBER, 6), lamp(RED, 6), lamp('#ffe2a0', .25)]
+        for y in (-4.55, 4.55):
+            box((.5, 2.3, 4.6), (WALL + .3, y, -.6), shell, bevel=.03)
+            for i in range(6):
+                for j in range(8): o = ball(.05, (WALL + .57, y - .85 + i * .34, .5 + j * .4), self.looks[0], n=10); o.material_slots[0].link = 'OBJECT'; self.lamps.append(o)
+        # The sign above the plan.
+        box((.34, 5.0, .82), (WALL + .3, 0, 3.71), DARK(), bevel=.03); self.lights.append(light(words(text, (WALL + .49, 0, 4.12), .46, lamp(RED, 11)), 11)); self.beams = []
+        for y in (-2.85, 2.85): cyl(.15, .1, (WALL + .4, y, 4.05), BRONZE()); self.lights.append(light(ball(.17, (WALL + .4, y, 4.24), lamp(RED, 16)), 16)); self.beams.append(lit(RED, (WALL + 1.1, y, 4.2), 130, .4))
+        self.fill = lit('#8fb8ff', (-1.7, -.6, 1.9), 60, .7)
+        # The desk: dials, switches, and a telephone.
+        for y in (-3.3, -2.1, -.9, .3):
+            box((.62, 1.0, .5), (-.55, y, -.13), shell, bevel=.03)
+            for i in range(3):
+                at = (-.21, y - .3 + i * .3, .14); torus(.1, .016, (-.23, at[1], .14), BRONZE(), (0, math.pi / 2, 0)); cyl(.095, .02, (-.24, at[1], .14), lamp('#ffe2a0', .5), rot=(0, math.pi / 2, 0)); self.needles.append(Rig(new(tube, [at, (at[0], at[1], at[2] + .075)], .009, lamp(RED, 3)), at))
+            for i in range(6): s = .04 * (-1) ** (i * 3 // 2); tube([(-.5, y - .4 + i * .16, .35), (-.5 + s, y - .4 + i * .16, .47)], .016, STEEL()); ball(.028, (-.5 + s, y - .4 + i * .16, .48), DARK())
+    def __call__(self, n, on, worry):
+        """on: how bright the warning is. worry: how bad things are, from 0 to 1."""
+        for i, (e, full) in enumerate(self.lights): e.default_value = full * (.04 + .96 * on) if on else full * .004
+        for o, e in self.beams: o.data.energy = e * on
+        self.fill[0].data.energy = self.fill[1] * (1 - .45 * worry)
+        for i, o in enumerate(self.lamps): v = random.Random(f'{i} {(n + i * 3) // 9}').random(); o.material_slots[0].material = self.looks[2 if v < .3 else 1 if v < .36 + .5 * worry else 0]
+        for i, r in enumerate(self.needles): r.set(r=(-.9 + 1.9 * worry + .25 * math.sin(i * 2.1) + jog(f'd{i}', n // (1 if worry > .5 else 2), .05 + .3 * worry), 0, 0))
+class Falling:
+    """What the ceiling loses while the room shakes."""
+    def __init__(self, count, middle, wide, high, size=(.012, .04)):
+        q = random.Random(7); m = clay.clay('#8a7a68', '#4c433f'); self.bits = [(Rig(new(P.rock.boulder, (0, 0, 0), q.uniform(*size), m, i, 3, .7)), Vector(middle) + Vector((q.uniform(-1, 1) * wide[0], q.uniform(-1, 1) * wide[1], 0)), q.randrange(16), q.uniform(-3, 3)) for i in range(count)]; self.high = high
+    def __call__(self, n, since=0):
+        for r, at, late, spin in self.bits: a = (n - since - late) % 18; t = a / 12; ok = n - since >= late and .5 * 5.5 * t * t < self.high; show(r.things, ok); r.set(at + Vector((0, 0, self.high - .5 * 5.5 * t * t)), (spin * t, spin * t * .7, 0))
 def phone(off=False):
-    keep = cine.handset; hs = P.new(keep); cine.handset = lambda: None; cine.phone(); cine.handset = keep
+    keep = cine.handset; hs = new(keep); cine.handset = lambda: None; cine.phone(); cine.handset = keep; bulb = lamp(RED, 30).node_tree.nodes['Principled BSDF'].inputs['Emission Strength']; r = Rig(hs, (-.12, 1.75, .3))
     if off:
-        r = P.Rig(hs, (-.12, 1.75, .3)); r.set((.62, -.5, -.36), (0, -1.45, .5)); pts = [Vector((-.1, 2.05, -.06)), Vector((.3, 2.2, -.1)), Vector((.72, 1.75, -.1)), Vector((.55, 1.5, -.06))]; curl = []
+        pts = [Vector((-.1, 2.05, -.06)), Vector((.3, 2.2, -.1)), Vector((.72, 1.75, -.1)), Vector((.55, 1.5, -.06))]; curl = []
         for i in range(150): t = i / 149; a, b, c, d = pts; s = 1 - t; p = a * s ** 3 + b * 3 * s * s * t + c * 3 * s * t * t + d * t ** 3; curl.append(tuple(p + Vector((0, .035 * math.cos(i * .8), .035 + .035 * math.sin(i * .8)))))
         tube(curl, .012, DARK())
-def room_s(): room('ENGINE 4: OFF COURSE'); phone(); cam((5.6, 1.5, 1.75), (-3.6, .1, 1.75), 27, .35); night(.08); glow((1.4, 2.5, 2.2), '#ffb070', 30, .5)
-def plan_s(): room('ENGINE 4: OFF COURSE', False, .0); cam((1.6, -.7, 1.9), (-3.8, -.1, 1.72), 30, .35); night(.1); glow((-1.4, 0, 3.4), '#ffd8a0', 110, .8)
-def failure_s(): room('STABILITY CRITICAL'); cam((2.1, -1.9, 1.35), (-3.8, -.4, 2.45), 27, .3, roll=.06); night(.08); glow((-1.6, .4, 2.4), '#ffd8a0', 28, .6)
-def handset_s(): room('STABILITY CRITICAL'); phone(True); cam((2.5, 1.9, .62), (-.3, 1.35, .22), 34, .35, roll=-.05, dof=2.3, f=2.2); night(.08); glow((1.4, .2, 1.5), RED, 26, .3); glow((.8, 2.9, 1.3), '#ffb070', 14, .3)
-def apart_s():
-    """Concord in three pieces, and what was inside it."""
-    maprocks.concord(); o = max((o for o in bpy.data.objects if o.type == 'MESH'), key=lambda o: len(o.data.polygons)); others = [x for x in bpy.data.objects if x.type == 'MESH' and x is not o]; print('parts', len(others), 'faces', len(o.data.polygons))
+    return r, bulb
+
+def room(shot=1):
+    """All is well. Then the sign comes on."""
+    it = Room('ENGINE 4: OFF COURSE'); _, bulb = phone(); once = []; since = 8
+    def pose(n):
+        on = flash(n, since); it(n, on, key(n, (since, .0), (since + 10, .35), (130, .55))); it.plan(None if n < 40 else 0, 0, on, key(n, (0, 0.), (130, .2))); bulb.default_value = 30 if (n // 5) % 2 and n > since else 2
+        cam((key(n, (0, 5.7), (131, 3.5)), key(n, (0, 1.6), (131, .5)), key(n, (0, 1.75), (131, 1.85))), (-3.6, key(n, (0, .1), (131, -.05)), key(n, (0, 1.75), (131, 1.95))), 27, .35)
+        if not once: once.append(1); night(.08); glow((1.4, 2.5, 2.2), '#ffb070', 30, .5)
+    return pose
+def plan(shot=2):
+    """Along the promised road, the wrong way: from the orbit nobody reached, back to the world, and to engine four."""
+    it = Room('ENGINE 4: OFF COURSE'); once = []
+    def pose(n):
+        on = flash(n + 4) * .3; it(n, on, .5); it.plan(key(n, (36, 0.), (52, .22), (71, .55)), 0, 1, .2 + n * .0012); y = key(n, (0, 1.75), (50, -1.35), (71, -1.45)); z = key(n, (0, 2.5), (50, 1.6), (71, 1.35))
+        cam((key(n, (0, -.6), (50, -.75), (71, -1.15)), y * .72, z + .1), (-3.8, y, z), 30, .35)
+        if not once: once.append(1); night(.1); glow((-1.2, 0, 3.2), '#ffd8a0', 70, .8)
+    return pose
+def failure(shot=3):
+    it = Room('STABILITY CRITICAL'); dust = Falling(16, (-1.2, -.6, .4), (1.6, 2.6), 4.2, (.02, .055)); once = []
+    def pose(n):
+        on = flash(n + 1); it(n, on, .8); it.plan(key(n, (0, .55), (20, 1.)), key(n, (4, 0.), (40, 1.)), 1, .26); dust(n, 6); k = .035
+        cam((key(n, (0, 2.3), (47, 1.8)) + jog('a', n, k), -1.9 + jog('b', n, k), 1.35 + jog('c', n, k)), (-3.8, -.4 + jog('d', n, k), 2.45 + jog('e', n, k)), 27, .32, roll=.06 + jog('r', n, .008))
+        if not once: once.append(1); night(.08); glow((-1.6, .4, 2.4), '#ffd8a0', 28, .6)
+    return pose
+def handset(shot=4):
+    it = Room('STABILITY CRITICAL'); hs, bulb = phone(True); it.plan(1, 1); dust = Falling(26, (.1, 1.4, -.1), (.9, 1.3), 1.9); red = lit(RED, (1.4, .2, 1.5), 26, .3); once = []
+    def pose(n):
+        w = key(n, (0, .5), (60, 1.), (71, 1.7)); on = flash(n + 5); it(n, on, 1); bulb.default_value = 30 if (n // 3) % 2 else 3; red[0].data.energy = 26 * (.25 + .75 * on); dust(n)
+        hs.set((.62 + jog('x', n, .012 * w), -.5 + jog('y', n, .014 * w), -.36 + abs(jog('z', n, .02 * w))), (jog('q', n, .05 * w), -1.45 + jog('p', n, .04 * w), .5 + jog('s', n, .035 * w))); k = .016 * w
+        cam((key(n, (0, 2.7), (71, 2.2)) + jog('a', n, k), 1.9 + jog('b', n, k), .64 + jog('c', n, k)), (-.3, 1.35 + jog('d', n, k), .22 + jog('e', n, k)), 34, .4, roll=-.05 + jog('r', n, .01 * w), dof=2.3, f=2.2)
+        if not once: once.append(1); night(.08); glow((.8, 2.9, 1.3), '#ffb070', 14, .3)
+    return pose
+def apart(shot=5):
+    """Concord, whole for a moment, and then in three pieces, with what was inside it."""
+    maprocks.concord(); o = max((o for o in bpy.data.objects if o.type == 'MESH'), key=lambda o: len(o.data.polygons)); others = [x for x in bpy.data.objects if x.type == 'MESH' and x is not o]
     def side(p): w = .22 * noise.noise(p * 2.1) + .1 * noise.noise(p * 6); a = p.y + .35 * p.x + w; return 0 if a < -.25 else 1 if p.x * .6 - p.y * .5 + w > -.05 else 2
-    moves = (((0, -.62, -.05), (.17, 0, .05)), ((.42, .5, -.1), (-.13, .12, 0)), ((-.3, .72, .16), (-.2, -.1, 0))); rigs = []
+    moves = (((0, -.62, -.05), (.17, 0, .05)), ((.42, .5, -.1), (-.13, .12, 0)), ((-.3, .72, .16), (-.2, -.1, 0))); parts = []
     for k in range(3):
-        c = o.copy(); c.data = o.data.copy(); bpy.context.collection.objects.link(c); bm = bmesh.new(); bm.from_mesh(c.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if side(f.calc_center_median()) != k], context='FACES'); bm.to_mesh(c.data); bm.free(); rigs.append([c])
-    for x in others: rigs[side(x.matrix_world.translation if x.location.length > .01 else sum((Vector(v) for v in x.bound_box), Vector()) / 8)].append(x)
-    bpy.data.objects.remove(o)
-    for k, (d, r) in enumerate(moves): P.Rig(rigs[k], (0, 0, -1)).set(d, r)
-    group(maprocks.core, (.05, 0, -1.45), 0, k=.56); glow((1.2, -.3, -.4), '#ff8a3a', 160, .5); glow((0, 0, 1.2), '#ff8a3a', 60, .4); q = random.Random(8)
-    for i in range(34): a = q.uniform(0, math.tau); r = q.uniform(1.0, 3.4); group(getattr(maprocks, ('rock1', 'rock5', 'rock4')[i % 3]), (r * math.cos(a) * .8, r * math.sin(a), q.uniform(-2.6, 1.3)), i, k=q.uniform(.03, .13)) if i < 14 else P.rock.boulder((r * math.cos(a) * .7, r * math.sin(a), q.uniform(-2.8, 1.5)), q.uniform(.03, .1), clay.clay('#94785e', '#5a4238'), i, 3, .7)
-    cam((6.2, -5.4, 2.3), (0, 0, -1.0), 38, .3); night(.55)
+        c = o.copy(); c.data = o.data.copy(); bpy.context.collection.objects.link(c); bm = bmesh.new(); bm.from_mesh(c.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if side(f.calc_center_median()) != k], context='FACES'); bm.to_mesh(c.data); bm.free(); parts.append([c])
+    for x in others: parts[side(x.matrix_world.translation if x.location.length > .01 else sum((Vector(v) for v in x.bound_box), Vector()) / 8)].append(x)
+    bpy.data.objects.remove(o); rigs = [Rig(p, (0, 0, -1)) for p in parts]; heart = new(group, maprocks.core, (.05, 0, -1.45), 0, k=.56); fire = [(x, x.data.energy) for x in heart if x.type == 'LIGHT'] + [lit('#ff8a3a', (1.2, -.3, -.4), 160, .5), lit('#ff8a3a', (0, 0, 1.2), 60, .4)]; q = random.Random(8); bits = []
+    for i in range(40):
+        a = q.uniform(0, math.tau); r = q.uniform(1.0, 3.4); at = Vector((r * math.cos(a) * .75, r * math.sin(a), q.uniform(-2.7, 1.4))); things = new(group, getattr(maprocks, ('rock1', 'rock5', 'rock4')[i % 3]), (0, 0, 0), i, k=q.uniform(.03, .13)) if i < 14 else new(P.rock.boulder, (0, 0, 0), q.uniform(.03, .1), clay.clay('#94785e', '#5a4238'), i, 3, .7); bits.append((Rig(things), at, q.uniform(-2, 2)))
+    once = []; start = 2
+    def pose(n):
+        e = 0 if n < start else key(n, (start, .1), (start + 3, .55), (start + 12, .85), (47, 1.12)); shake = .02 if start <= n < start + 8 else 0
+        for i, (r, (d, turn)) in enumerate(zip(rigs, moves)): r.set(Vector(d) * e + Vector((0, jog(f's{i}', n, shake), jog(f't{i}', n, shake))), tuple(v * e for v in turn))
+        show([x for x in heart if x.type == 'MESH'], e > 0)
+        for x, full in fire: x.data.energy = full * min(1, e * 1.2) * (1 + jog('fire', n, .08) + (1.2 if start <= n < start + 2 else 0))
+        for r, at, spin in bits: show(r.things, e > 0); r.set(Vector((0, 0, -1)).lerp(at, .35 + .65 * e), (spin * e, spin * e * 1.4, 0))
+        cam((key(n, (0, 5.7), (47, 6.4)), key(n, (0, -5.0), (47, -5.6)), 2.3), (0, 0, -1.0), 38, .3)
+        if not once: once.append(1); night(.55)
+    return pose
+P.SCENES = {'room': (room, 1, 0, .8), 'plan': (plan, 2, 0, .8), 'failure': (failure, 3, 0, .8), 'handset': (handset, 4, 0, .8), 'apart': (apart, 5, 0, 1)}
 if __name__ == '__main__':
-    out = P.MEDIA + '/opening'; os.makedirs(out, exist_ok=True)
-    for n in P.ARGS[1:]:
-        P.SEEN.clear(); clay.SIZE = 1.0 if n == 'apart' else .8; forge.reset(); globals()[n + '_s'](); s = bpy.context.scene; s.render.threads_mode = 'FIXED'; s.render.threads = int(os.environ.get('THREADS', 2)); s.cycles.max_bounces = 3; forge.render(f'{out}/{n}.png'); print(n, 'done', flush=True)
+    at = next((a[5:] for a in sys.argv if a.startswith('--at=')), None)
+    for name in P.ARGS[1:] or P.SCENES: P.shoot(name, [int(v) for v in at.split(',')] if at else None)

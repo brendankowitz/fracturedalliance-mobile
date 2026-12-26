@@ -129,13 +129,18 @@
       "flow": "rTlqQGqG6zFU7qNVhm7S",
       "id": "P7GJbIvCjwcjnb2CGYxZ",
       "seconds": 3,
-      "prompt": "Gloved leather fingers drumming once on a heavy wooden desk: four quick soft taps in a row, starting instantly, close, quiet dark room, no music"
+      "prompt": "Gloved leather fingers drumming once on a heavy wooden desk: four quick soft taps in a row, starting instantly, close, quiet dark room, no music",
+      "notUsed": true
     },
     {
-      "file": "sfx/fingers.mp3",
-      "from": "sfx/taps.mp3",
-      "seconds": 1,
-      "made": "ffmpeg: the taps at 0.54, 1.04, 1.54 and 2.04 s, a twelfth of a second apart, at volumes .7, .7, .6 and .75, padded to 1 s. One tap for each pose of the hand."
+      "file": "sfx/boop.mp3",
+      "seconds": 1.8,
+      "made": "ffmpeg -f lavfi -i \"aevalsrc='(0.6*sin(2*PI*523*t)+0.16*sin(2*PI*1046*t)+0.05*sin(2*PI*1569*t))*min(t*120,1)*exp(-3.2*t)':s=48000:d=1.8\""
+    },
+    {
+      "file": "sfx/critical.mp3",
+      "from": "voices/00-recording-2.mp3",
+      "made": "ffmpeg -af \"loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,aformat=channel_layouts=stereo,highpass=f=380,lowpass=f=3600,acompressor=threshold=-22dB:ratio=5,aecho=0.8:0.6:45|90:0.22|0.12,atrim=0.24,asetpts=PTS-STARTPTS\""
     }
   ],
   "clips": [

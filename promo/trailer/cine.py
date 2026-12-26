@@ -35,16 +35,8 @@ def anvil(burn=False):
     top, *_ = rock.land(*rock.ROCKS['home']); mouths = rock.thrusters(); colony(top)
     if burn: [plume(p, (0, 0, -1), 3.4, r * .85) for p, r in mouths]
 
-def lid(): lathe([(.25, .67), (.22, .73), (.1, .78), (0, .79)], (0, 0, 0), CREAM(), 48, sharp=60); ball(.05, (0, 0, .82), DARK())
-def kettle():
-    """The one new prop. In every version of the truth, somebody takes a kettle off the heat."""
-    c = paint('#b4543a', .35, .3, 1.4)
-    lathe([(0, 0), (.5, 0), (.56, .05), (.57, .16), (.5, .42), (.36, .6), (.24, .66), (.24, .68)], (0, 0, 0), c, 64, sharp=60)
-    lid()
-    tube([(.0, .46, .2), (0, .66, .3), (0, .76, .52), (0, .86, .6)], .085, c, True, .55)
-    tube([(0, -.36, .5), (0, -.44, .95), (0, 0, 1.16), (0, .4, .95), (0, .32, .52)], .035, DARK(), True); torus(.565, .014, (0, 0, .13), BRONZE())
 def desk():
-    cyl(6, .1, (0, 0, -.2), paint('#4a3428', .02, .5), n=64); lathe([(.62, -.1), (.66, -.06), (.6, 0), (.3, 0)], (0, 0, 0), DARK()); torus(.42, .03, (0, 0, -.02), lamp('#ff5a1a', 7)); torus(.26, .03, (0, 0, -.02), lamp('#ff5a1a', 7)); kettle()
+    cyl(6, .1, (0, 0, -.2), paint('#4a3428', .02, .5), n=64)
     # The engine desk: a red handle, a telephone off to one side with its lamp lit, and rows of lamps behind.
     lever(); phone(); board()
 def lever(): box((.5, .5, .12), (-.3, -1.5, -.1), SLATE()); tube([(-.3, -1.5, 0), (-.3, -1.5, .7)], .035, STEEL()); ball(.12, (-.3, -1.5, .74), paint('#d02a22', .1, .25))
@@ -69,8 +61,6 @@ def night(e=.25):
         if o.type == 'LIGHT' and o.data.type == 'SUN': o.data.energy *= e
     bpy.context.scene.world.node_tree.nodes['Background'].inputs[1].default_value *= e
 
-def kettle_s(): desk(); cam((3.4, .5, .75), (0, .15, .42), 50, .2, dof=3.4, f=1.2); night(.12); glow((1.4, -1.6, 2), '#ffb070', 40, .3); glow((.9, 0, .1), '#ff5a1a', 6, .3)
-def concord_s(): maprocks.concord(); cam((3.9, -8.2, 3.3), (0, 0, -.75), 40, .35)
 def surface_s(): anvil(); cam((3.9, -3.5, 1.0), (-.5, .5, .35), 26, .45, dof=4.6, f=2.0)
 def anvil_s(): anvil(True); cam((10, -13.5, 3.4), (0, .3, -2.0), 36, .3)
 def tribunal_s(): lands.tribunal(); cam((2.6, -2.2, .55), (-3.2, 3.2, 1.0), 34, .1); night(.7)

@@ -1,8 +1,8 @@
-"""The trailer's stop motion: the clay models of clay.py, moved by hand, 12 poses a second, with the film camera moved between poses too.
+"""The trailer's stop motion, but for the first five shots, which are in opening.py: the clay models of clay.py, moved by hand, 12 poses a second, with the film camera moved between poses too.
 
 Usage: puppets.py <media dir> <scene> ... [--at 0,12,24]     Scenes are listed at the end. A pose that is already there is kept.
 Writes <media dir>/poses/<scene>/0000.webp and so on, without a sky. SPP is samples and W the width in px.
-Mouths follow the recorded voices, the telephone rattles when it is heard to ring, and the gloved fingers drum when they are heard. For that
+Mouths follow the recorded voices, the telephone rattles when it is heard to ring. For that
 <media dir>/cut/audio must be there, which cut.mjs makes. Everything else is decided here, and comes out the same every time."""
 import os, sys, json, math, random, time, wave
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
@@ -44,7 +44,7 @@ def watch(module, name):
     def g(*a, **k):
         before = set(bpy.data.objects); out = f(*a, **k); SEEN.setdefault(a[0].__name__ if name == 'group' else name, []).extend(o for o in bpy.data.objects if o not in before); return out
     setattr(module, name, g)
-for m, n in ((cine, 'lid'), (cine, 'kettle'), (cine, 'handset'), (cine, 'bulb'), (cine, 'phone'), (cine, 'lever'), (finds, 'group'), (lands, 'courthouse')): watch(m, n)
+for m, n in ((cine, 'handset'), (cine, 'bulb'), (cine, 'phone'), (cine, 'lever'), (finds, 'group'), (lands, 'courthouse')): watch(m, n)
 
 # ---------------------------------------------------------------- what is heard
 def level(path):
@@ -159,67 +159,16 @@ def elder(shot=13):
         cam((6.4, 1.9 - n * .006, -.9), (0, 0, .2), key(n, (0, 44.), (60, 50.)), .2 if not two else .3)
     return pose
 
-def desk():
-    """The engine desk, with nothing left on it but the telephone."""
-    cine.desk(); keep = SEEN['phone']; [bpy.data.objects.remove(o) for o in SEEN['lever'] + SEEN['kettle'] + [o for o in bpy.data.objects if o.type == 'MESH' and o.location.xy.length < .001 and o.location.z > -.1 and o not in SEEN['kettle'] + keep]]
-def cup(at):
-    """Coffee, for one."""
-    x, y, z = at; m = clay.clay('#e6d8ba', '#bba985')
-    def make():
-        lathe([(0, .02), (.1, .02), (.13, .05), (.155, .13), (.165, .27), (.15, .27), (.14, .14), (.1, .06), (0, .05)], at, m, 40, sharp=60); cyl(.148, .012, (x, y, z + .225), clay.clay('#2a1208', '#160803', shine=.8)); torus_(.158, .009, (x, y, z + .27), BRONZE())
-        tube([(x + .1, y - .1, z + .22), (x + .17, y - .19, z + .21), (x + .17, y - .19, z + .1), (x + .09, y - .09, z + .08)], .022, m, True)
-    return new(make)
-def torus_(*a): forge.torus(*a)
-class Hand:
-    """A right hand in a leather glove, and a sleeve. Whose it is, is not to be known. It points to -x, and lies at the wrist."""
-    def __init__(self):
-        m = clay.clay('#7a4a2c', '#4a2a18', shine=.35); coat = clay.clay('#39465e', '#232c3d'); self.fingers = []
-        palm = new(lambda: [ball(.13, (-.13, 0, .0), m, (1.25, 1.05, .5)), ball(.1, (-.02, 0, .0), m, (1.2, 1.0, .62))]); arm = new(lambda: [tube([(0, 0, .0), (.2, 0, .02)], .088, m), tube([(.14, 0, .02), (.6, -.03, .06), (1.9, -.12, .24)], .125, coat), forge.torus(.098, .016, (.12, 0, .01), BRONZE(), (0, math.pi / 2, 0))])
-        for i, (y, long) in enumerate(((-.105, .17), (-.037, .21), (.035, .22), (.103, .18))):
-            k = (-.235 + .02 * abs(i - 1.5), y, .015); mid = add(k, (-long * .55, 0, .035)); tip = add(k, (-long, 0, -.045)); r = Rig(new(lambda: [tube([k, mid], .038, m), ball(.041, mid, m), tube([mid, tip], .034, m), ball(.036, tip, m), ball(.043, k, m)]), k); self.fingers.append(r)
-        t = (-.08, .11, -.005); self.thumb = Rig(new(lambda: [tube([t, add(t, (-.1, .07, .0))], .042, m), ball(.043, add(t, (-.1, .07, 0)), m), tube([add(t, (-.1, .07, 0)), add(t, (-.19, .06, -.02))], .037, m), ball(.038, add(t, (-.19, .06, -.02)), m)]), t); self.rig = Rig(palm + arm + self.fingers + [self.thumb])
-    def __call__(self, n, at, turn=0, tilt=0, grip=0, up=(0, 0, 0, 0)):
-        self.rig.set(at, (0, tilt, turn + jog('hand', n // 2, .008)))
-        for i, f in enumerate(self.fingers): f.set(r=(0, up[i] * .8 - grip * .75, (i - 1.5) * -.05 * (1 - grip)))
-        self.thumb.set(r=(0, 0, .25 * grip))
-def drums(shot):
-    """Which fingers are up. Each roll in the sound is four fingers, the little one first."""
-    rolls = [round((c['from'] - STARTS[shot]) * RATE) for c in MIX['sounds'] if c['file'] == 'fingers']
-    def up(n):
-        for a in rolls:
-            if a - 3 <= n < a + 4: return tuple(0 if n >= a + i else min(1, .5 + .25 * (n - a + 3)) for i in range(4))
-        return (0, 0, 0, 0)
-    return up
-def lamps(shot, n, rows=None):
-    lit = [lamp('#ffb84a', 5), lamp('#ff4a2a', 5), lamp('#ffe2a0', .25)]
-    for i, o in enumerate(rows): o.material_slots[0].material = lit[2 if random.Random(f'{i} {(n + i * 3) // 9}').random() < .34 else 0 if i % 4 else 1]
-def telephone(shot):
-    """The same desk three times: a cup and a hand that waits, a hand that does not answer, and the cup thirty-one years later."""
-    first, last = shot == 1, shot == 29; desk(); hs = Rig(SEEN['handset'], (-.1, 1.75, .2)); base = Rig([o for o in SEEN['phone'] if o not in SEEN['handset'] and o.type != 'LIGHT'], (-.1, 1.75, -.1)); light = next(o for o in SEEN['bulb'] if o.type == 'LIGHT'); bulb = lamp('#ff2a1a', 30).node_tree.nodes['Principled BSDF'].inputs['Emission Strength']; ring = heard(shot, 'phone'); once = []; up = round((146.3 - STARTS[29]) * RATE)
-    where = (.1, 1.02, -.1); mug = Rig(cup(where), where); steam = None if last else wool(add(where, (0, 0, .32)), (-.05, -.1, .62), 'c', 3, 12, (.018, .075), .06); hand = None if last else Hand(); drum = drums(shot); rest = (.62, 1.36, -.045)
-    rows = [o for o in bpy.data.objects if o.type == 'MESH' and abs(o.location.x + 2.43) < .01]
-    for o in rows: o.material_slots[0].link = 'OBJECT'
+def telephone(shot=29):
+    """The end: the same telephone, a long time later. Somebody picks it up."""
+    cine.desk(); [bpy.data.objects.remove(o) for o in SEEN['lever']]; hs = Rig(SEEN['handset'], (-.1, 1.75, .2)); base = Rig([o for o in SEEN['phone'] if o not in SEEN['handset'] and o.type != 'LIGHT'], (-.1, 1.75, -.1)); light = next(o for o in SEEN['bulb'] if o.type == 'LIGHT'); bulb = lamp('#ff2a1a', 30).node_tree.nodes['Principled BSDF'].inputs['Emission Strength']; ring = heard(shot, 'phone'); once = []; up = round((next(c['from'] for c in MIX['sounds'] if c['file'] == 'pickup') - STARTS[shot]) * RATE)
     def pose(n):
-        r = 1 if ring(n) > .3 else 0; gone = last and n >= up; on = 0 if gone else (1 if (n // 4) % 2 == 0 or r else .12); bulb.default_value = 26 * on; light.data.energy = 1.4 * on; rise = key(n, (up - 1, 0.), (up + 3, .12), (up + 14, 1.7)) if last else 0
-        hs.set((rise * -.25, jog('hy', n, .012 * r), rise + (r * (.035 if n % 2 else .008))), (jog('hs', n, .09 * r) + rise * .5, 0, jog('hz', n, .06 * r) + rise * .3)); base.set((0, 0, 0), (jog('bx', n, .02 * r), 0, jog('bz', n, .03 * r))); last or lamps(shot, n, rows)
-        if first: hand(n, rest, .1, 0, 0, drum(n)); steam(n)
-        elif not last:
-            # It reaches for the telephone. It thinks about it. It has some coffee.
-            grab = (.36, 1.02, .05); away = key(n, (64, (0., 0., 0.)), (69, (.03, 0., .14)), (82, (1.5, -.55, .75)))
-            at = key(n, (26, rest), (37, (.3, 1.74, .5)), (50, (.3, 1.74, .5)), (60, grab)); hand(n, add(at, away, (0, 0, jog('w', n, .006) if 37 <= n < 50 else 0)), key(n, (26, .1), (37, -.5), (50, -.5), (60, -.1)), key(n, (26, 0.), (37, .3), (50, .3), (60, .04)), key(n, (26, 0.), (37, .1), (40, .1), (49, .45), (55, .1), (63, .8)), drum(n)); mug.set(away, (0, key(n, (69, 0.), (82, .18)), 0)); steam(n, lambda b: b < 58)
-        if first: cam((key(n, (0, 3.1), (60, 2.55)), key(n, (0, 2.5), (60, 2.3)), key(n, (0, .85), (60, .72))), (-.05, 1.35, .13), 46, .35, dof=key(n, (0, 3.2), (60, 2.7)), f=2.4)
-        elif last: cam((key(n, (0, 2.1), (72, 2.4)), 2.8, .8), (-.05, 1.5, .1), 45, .8, dof=2.5, f=2.8)
-        else: cam((key(n, (0, 2.6), (84, 2.35)), key(n, (0, 3.0), (84, 2.9)), .95), (0, 1.42, .16), 40, .35, dof=2.9, f=2.8)
-        if not once: once.append(1); night(.1); glow((1.2, .6, 1.4), '#ffb070', 34, .3); last or (glow((-.9, .5, 1.5), '#8fb4ff', 30, .35), glow((1.9, 2.6, 1.3), '#ffb070', 16, .3))
+        r = 1 if ring(n) > .3 else 0; on = 0 if n >= up else (1 if (n // 4) % 2 == 0 or r else .12); bulb.default_value = 26 * on; light.data.energy = 1.4 * on; rise = key(n, (up - 1, 0.), (up + 3, .12), (up + 14, 1.7))
+        hs.set((rise * -.25, jog('hy', n, .012 * r), rise + (r * (.035 if n % 2 else .008))), (jog('hs', n, .09 * r) + rise * .5, 0, jog('hz', n, .06 * r) + rise * .3)); base.set((0, 0, 0), (jog('bx', n, .02 * r), 0, jog('bz', n, .03 * r)))
+        cam((key(n, (0, 1.9), (72, 2.2)), 2.9, .75), (-.05, 1.72, .12), 45, .8, dof=2.35, f=2.8)
+        if not once: once.append(1); night(.1); glow((1.2, .6, 1.4), '#ffb070', 34, .3)
     return pose
 
-def concord(shot=2):
-    maprocks.concord(); world = Rig([o for o in bpy.data.objects if o.type == 'MESH']); boats = [Rig(new(group, ships.scout, (0, 0, 0), 0, k=.3), (0, 0, 0)) for _ in range(3)]
-    def pose(n):
-        world.set((0, 0, .05 * math.sin(n / 9)), (jog('w', n, .002), 0, -.22 + n * .006))
-        for i, b in enumerate(boats): a = -1.9 + i * 1.5 + n * .022 * (1 + .2 * i); b.set((3.1 * math.cos(a), 3.1 * math.sin(a), .55 + .25 * i + .06 * math.sin(n / 4 + i)), (.1, 0, a - math.pi / 2))
-        cam((3.9, -8.2, key(n, (0, 4.6), (72, 1.2))), (0, 0, key(n, (0, -.2), (72, -1.1))), key(n, (0, 46.), (72, 40.)), .35)
-    return pose
 def engines(shot=3):
     maprocks.concord(); bells, fires, smoke = [], [], []; order = [1, 5, 2, 0, 6, 3, 4]
     for i in range(7):
@@ -364,7 +313,7 @@ def title(shot=27):
     return pose
 
 # name: (what builds it, its shot, how many poses if not the whole shot, how big the set is against a thumb)
-SCENES = {'cup': (telephone, 1, 0, .6), 'concord': (concord, 2, 0, 1), 'engines': (engines, 3, 0, 1), 'phone': (telephone, 4, 0, .6), 'gone': (gone, 5, 0, .9), 'fee': (fee, 6, 0, .45), 'anvil': (anvil, 7, 0, .9), 'surface': (surface, 9, 0, .4), 'raider': (raider, 10, 0, .5),
+SCENES = {'engines': (engines, 3, 72, 1), 'gone': (gone, 5, 60, .9), 'fee': (fee, 6, 0, .45), 'anvil': (anvil, 7, 0, .9), 'surface': (surface, 9, 0, .4), 'raider': (raider, 10, 0, .5),
           'vex': (vex, 11, 0, 1), 'odo': (odo, 12, 0, 1), 'elder': (elder, 13, 0, 1), 'ferry': (ferry, 14, 20, .7), 'playground': (playground, 14, 20, .7), 'ruin': (ruin, 14, 20, .7), 'contempt': (contempt, 16, 0, .6), 'bastion': (bastion, 17, 0, .5),
           'elder2': (elder, 20, 0, 1), 'odo2': (odo, 20, 0, 1), 'bell': (bell, 22, 0, .7), 'ram': (ram, 23, 0, 1), 'doors': (doors, 26, 0, .6), 'title': (title, 27, 0, .8), 'phone2': (telephone, 29, 0, .6)}
 def shoot(name, only=None):
