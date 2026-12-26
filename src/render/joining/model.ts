@@ -39,7 +39,7 @@ export const SIDE = 92;
 export const SLOW = 11, STRAIGHT = 14;
 const FAST = 19, CREEP = 7.5;
 /** Seconds that stone needs to come to rest against stone, and that the way across takes to be laid. */
-export const PRESS = { asked: 3, pushed: 11 } as const, BRIDGE = 6;
+export const PRESS = { asked: 4, pushed: 11 } as const, BRIDGE = 6;
 /** How crooked they may stay. More than that slides back while they press. */
 const KEPT = 26;
 
@@ -81,8 +81,8 @@ export function advance(a: Approach, dt: number): void {
   }
   a.shove = 0;
   if (a.phase === 'pressing') {
-    // So much stone does not start to slide all at once.
-    const off = offOf(a), kept = Math.max(-KEPT, Math.min(KEPT, off)), back = (off - kept) * (1 - Math.exp((-dt * Math.min(1, a.since / 1.5)) / 1.4)) / 2;
+    // Whatever is too crooked slides back while they press: it begins slowly, ends slowly, and is done when they are.
+    const from = a.landed?.off ?? 0, kept = Math.max(-KEPT, Math.min(KEPT, from)), p = Math.min(1, a.since / PRESS[a.mood]), back = (offOf(a) - (from + (kept - from) * p * p * (3 - 2 * p))) / 2;
     a.theirs -= back;
     a.x += back;
     if (a.since >= PRESS[a.mood]) { a.phase = 'bridging'; a.since = 0; }
