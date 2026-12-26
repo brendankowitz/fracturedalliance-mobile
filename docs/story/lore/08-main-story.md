@@ -41,11 +41,13 @@ The four leaders who announced the move were lost with Concord. The people we kn
 | **What he wanted** | Power **[DECIDED]**. The leaders would have one bad night and be shamed, and there would be room at the top for him. It was one moment's idea, and hardly a plan. **[PROPOSED]** | Odo dead, Vex blamed, and his people alone with him in charge **[DECIDED]** |
 | **What he did** | Blocked one call from the engine desk **[DECIDED]** | Sent one forged order **[PROPOSED]** |
 | **What went wrong** | It was not a bad night. It was the end of the world. | Odo lived **[DECIDED]**. The hired gunship and missile base no longer take orders from anybody, and have begun to hit his own people. **[PROPOSED]** |
-| **How he covered it up** | Blocked every other call, so that nobody could compare notes. The Elder's people were left calling all night, and **some were never reached. Nobody knows how many.** | Closed the harbour, and hired Helion to burn the recordings. The war he is starting is meant to flatten the courthouse, and the record under it. **[PROPOSED]** |
+| **How he covered it up** | Blocked every other call. The first he put off for one minute, to get his story straight. After that, each caller he had lied to was somebody who could say so. The Elder's people were left calling all night, and **some were never reached. Nobody knows how many.** | Closed the harbour, and hired Helion to burn the recordings. The war he is starting is meant to flatten the courthouse, and the record under it. **[PROPOSED]** |
 
 **And he did not even get the power [PROPOSED].** After the break, the frightened survivors turned to the person who had gone out in a boat and brought them soup. That was Odo. So Wren became his second, and has stood one step behind him for thirty-one years, being thanked.
 
 **What this makes him [DECIDED]:** more ambitious than able. He causes far more harm than he means to, every time, and then tries to cover it up. He believes that he is the cleverest person in the belt, and that he has been unlucky.
+
+**And a coward, and selfish [DECIDED].** The moment that shows it: a lifeboat with thirty empty places and the people at the Elder's east door are on his board together, one cable apart. He does not join them, because they would tell people what he had told them. He says to himself that another boat will find them. He never wants anybody dead. He only wants, every time, to be safe himself, and other people pay for it. It is told in [Somebody Else Is Already Coming](../stories/prose/somebody-else-is-already-coming.md).
 
 **His mistakes are the clues.** Nobody catches Wren by being brilliant. He gives himself away: a forged order with no copy, a wreck that he reached too early and never looked inside, and hired guns that stopped obeying him.
 

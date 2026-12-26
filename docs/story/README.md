@@ -4,7 +4,7 @@
 
 This is where the story is kept. The game does not tell it yet: see [the game's design](../functional-design.md) for what is in the game today.
 
-**New here? Start with [a short history of Concord](history.md).** It gives the background and spoils nothing.
+**New here? Start with [a short history of Concord](history.md).** It is the belt's own scripture, with a plain summary at the end, and it spoils nothing. **[DECIDED]:** Concord's fifth law (*if it rings, somebody answers*), that each people blames another for the night, the prophecy of the one who was not there, and the clerk who was nine that night.
 
 Then, with spoilers:
 
