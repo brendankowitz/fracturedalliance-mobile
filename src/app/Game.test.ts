@@ -3,6 +3,7 @@ import { DAY, HAULER } from '@game/content';
 import { beltOfDay, dateOf } from '@game/code';
 import { courtRock } from '@game/court';
 import { lieBeside } from '@game/move';
+import { beginJoin } from '@game/joining';
 import { homeOf } from '@game/relations';
 import type { GameState } from '@game/state';
 import { apply, step } from '@game/step';
@@ -132,6 +133,19 @@ describe('restarting', () => {
     for (let n = 0; n < 3; n += 1) { rung.push(game.session?.call?.id); if (n < 2) game.session?.answer(); }
     expect([rung, game.session?.view, game.session?.state.sides.ally]).toEqual([['6-elder', '6-odo', '6-choose'], 'rock', deal(before).sides.ally]);
     expect(store.saved).toMatchObject({ contract: '6', licences: 3, trust: { hollum: 2, grund: 2 } });
+  });
+  it.each([null, { who: 'grund', how: 'asked' }] as const)('undoes a rock that has become one with ours since, and keeps one that was with us before: %j', (joined) => {
+    const before: Profile = { ...newProfile(3), captain: 'smuggler', contract: '6', path: ['1', '2', '3a', '4', '5a'], plates: [1, 2, 3, 4, 5], flown: true, joined }, run = deal(before), first = run.joining.pieces.length, elder = homeOf(run, 'grund')?.rock ?? -1;
+    if (joined === null) {
+      beginJoin(run, elder, 'grund', 'asked', []);
+      for (let n = 0; n < 200 * 30 && run.joining.run !== null; n += 1) { apply(run, { type: 'landed' }); step(run); }
+    } else run.joining.pieces.forEach((piece) => { piece.carts = [{ ore: 'ember', crates: 2, left: 0 }]; });
+    expect([first, run.joining.pieces.length]).toEqual([joined === null ? 0 : 1, 1]);
+    const { game, store } = playing({ ...before, run });
+    game.restart();
+    expect(game.session?.state).toEqual(deal(before, run));
+    expect(store.saved.run?.joining).toEqual(deal(before, run).joining);
+    expect(game.session?.looks.board).not.toHaveProperty('all', true);
   });
   it('does nothing once the contract is over', () => {
     const { game, store } = playing(nearlyWon());
