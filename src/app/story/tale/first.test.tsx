@@ -10,7 +10,7 @@ import type { GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { NEW_TALE, type Tale } from '@game/tale';
 import { taleFrom } from '@progress/address';
-import { afterWin, LASTING, parseProfile, type Profile } from '@progress/profile';
+import { afterWin, deal, LASTING, mustFetch, newCharter, parseProfile, settle, SOS_HEARD, type Profile } from '@progress/profile';
 import { gunshipPose, hallsLight, odoPose } from '@render/paths';
 import { CONTRACT_STORY } from '../../../story/contracts';
 import { TALE_STORY } from '../../../story/tale/contracts';
@@ -116,6 +116,62 @@ describe('the end of contract 2', () => {
     act(() => { here.decide('burned'); });
     expect(here.profile.tale).toEqual({ ...NEW_TALE, kept: [1, 2] });
     expect(here.screen).toBe('title');
+  });
+});
+
+describe('the call that only we hear', () => {
+  /** Contract 3 on a chosen day, with every other call answered. */
+  const third = (day: number, change: (run: GameState) => void = () => undefined): Profile => {
+    const profile: Profile = { ...taleFrom(new URLSearchParams('tale=3a'), 5), flown: true, captain: 'union' }, run = deal(profile);
+    run.tick = Math.round((day - 1) * DAY);
+    change(run);
+    return { ...profile, run, heard: [...['marlow', 'vex', 'odo', 'elder'].map((who) => LASTING + who), '3a-hello', '3a-scout'] };
+  };
+  const rings = ({ run, heard }: Profile): string | undefined => (run === null ? undefined : nextCall(run, heard, NOBODY)?.id);
+  const raider = (run: GameState): void => { run.rocks[0].ships.push({ side: 'kryll' } as GameState['rocks'][0]['ships'][0]); };
+  it('comes on day 6 of contract 3 of the new story, but not in the middle of a raid, nor twice', () => {
+    expect([rings(third(5)), rings(third(6)), rings(third(9))]).toEqual([undefined, SOS_HEARD, SOS_HEARD]);
+    expect(rings(third(6, (run) => { run.tale = null; }))).toBeUndefined();
+    expect(rings(third(6, raider))).toBeUndefined();
+    const heard = [...third(6).heard, SOS_HEARD];
+    expect(rings({ ...third(6), heard })).toBeUndefined();
+    // Whoever skipped the first two contracts has never spoken to Odo, and he has no time for that now.
+    expect(rings({ ...third(6), heard: ['3a-hello', '3a-scout'] })).toBe(SOS_HEARD);
+  });
+  it('is answered by flying out, comes again after a break, and is done once', async () => {
+    const first = playing(third(6));
+    act(() => { first.game.play(); });
+    const { session } = first.game;
+    act(() => { session?.setSpeed(1); for (let n = 0; n < 9; n += 1) session?.advance(0.1); });
+    expect(session?.call?.id).toBe(SOS_HEARD);
+    act(() => { session?.answer(); });
+    await vi.waitFor(() => { expect(first.game.screen).toBe('guest'); });
+    expect(first.game.rescue?.seen).toBe(false);
+    const saved = first.kept();
+    expect([saved?.heard.includes(SOS_HEARD), saved === null || mustFetch(saved)]).toEqual([true, true]);
+    // Going elsewhere does not count as having done it.
+    act(() => { first.game.title(); });
+    expect([first.game.screen, first.game.profile.heard.includes(`${LASTING}fetched`)]).toEqual(['title', false]);
+
+    const again = playing(saved ?? third(6)), day = saved?.run?.tick;
+    act(() => { again.game.play(); });
+    await vi.waitFor(() => { expect(again.game.screen).toBe('guest'); });
+    act(() => { for (let n = 0; n < 2 && again.game.rescue !== null; n += 1) { again.game.rescue.flight.phase = 'done'; again.game.rescue.update(0.01); } });
+    expect([again.game.screen, again.game.session?.state.tick, again.game.session?.speed]).toEqual(['play', day, 0]);
+    const after = again.kept();
+    expect(after === null || mustFetch(after)).toBe(false);
+    // Losing the contract does not bring it back.
+    const lost = settle(again.game.profile, { ...deal(third(6)), result: 'lost' });
+    expect([mustFetch(lost), lost.heard.includes(SOS_HEARD)]).toEqual([false, true]);
+  });
+  it('can be skipped by whoever has won contract 3 in an earlier charter', async () => {
+    const won = afterWin(third(6), '3a', 90), next = newCharter({ ...won, contract: '4' }, 9, 'union', true);
+    expect(next.heard).toEqual([]);
+    const { game: at } = playing({ ...third(6), taleBest: next.taleBest, heard: [...third(6).heard, SOS_HEARD] });
+    act(() => { at.play(); });
+    await vi.waitFor(() => { expect(at.rescue?.seen).toBe(true); });
+    act(() => { at.rescue?.skip(); });
+    expect([at.screen, mustFetch(at.profile)]).toEqual(['play', false]);
   });
 });
 

@@ -55,3 +55,30 @@ test('whoever closes the game in the middle of it hears the news on coming back'
   await expect(page.getByRole('dialog', { name: 'Call from Wren' })).toBeVisible();
   expect((await saved(page)).tale?.kept).toEqual([1, 2]);
 });
+
+test('answering the call for help leads out to the wreck, and back to the contract as it was', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  // Somebody who has flown it in an earlier charter, and may skip it.
+  const profile: Profile = { ...taleFrom(new URLSearchParams('tale=3a'), 5), flown: true, captain: 'union', taleBest: { '3a': 90 } }, run = deal(profile);
+  run.tick = 5 * DAY;
+  const heard = ['captain-marlow', 'captain-vex', 'captain-odo', 'captain-elder', '3a-hello', '3a-scout'];
+  await page.addInitScript(([key, save]) => { if (localStorage.getItem(key) === null) localStorage.setItem(key, save); }, [KEY, JSON.stringify({ ...profile, heard, run })] as const);
+  await page.goto('/?tale');
+  await page.getByTestId('start').tap();
+  await expect(page.getByRole('dialog', { name: 'Call from Uncle Odo' })).toContainText('SOS', { timeout: 20_000 });
+  await expectWhole(page);
+  await page.getByTestId('answer').tap();
+  await expect(page.getByTestId('rescue')).toBeVisible({ timeout: 30_000 });
+  // Closed in the middle of it, it is still to be done.
+  await page.reload();
+  await page.getByTestId('start').tap();
+  await expect(page.getByTestId('rescue')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('skip').tap();
+  await expect(page.getByRole('button', { name: 'Go' })).toBeVisible();
+  await page.reload();
+  await page.getByTestId('start').tap();
+  await expect(page.getByRole('button', { name: 'Go' })).toBeVisible();
+  await expect(page.getByTestId('rescue')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

@@ -4,7 +4,7 @@ import { CONTRACTS, type ContractId } from '@game/contracts';
 import { isBroken } from '@game/relations';
 import { losers, refusedBy } from '@game/sides';
 import { dayOf, type GameState } from '@game/state';
-import { LASTING, REMEMBERED } from '@progress/profile';
+import { LASTING, REMEMBERED, SOS_HEARD } from '@progress/profile';
 import { CAPTAINS } from '../../story/captains';
 import { CONTRACT_STORY, type ContractStory } from '../../story/contracts';
 import { ENDINGS } from '../../story/endings';
@@ -63,8 +63,17 @@ function copyCall(state: GameState, heard: readonly string[]): Call | null {
   const { sold, noticed } = tale === null ? COPY_CALLS : taleWords().TALE_COPY_CALLS, due = [sold, ...(state.tick >= copied + 10 * DAY ? [noticed] : [])].map((call) => ({ ...call, id: LASTING + call.id })).find(({ id, who }) => !heard.includes(id) && !isSilent(state, who));
   return due === undefined ? null : toCall(state, due);
 }
+/** Odo's call for help. He sounds like nobody who says hello first, and it waits until a raid is over, because we fly out at once. */
+function sosCall(state: GameState, heard: readonly string[]): Call | null {
+  const { tale, contract } = state;
+  if (tale === null || !(contract === '3a' || contract === '3b') || heard.includes(SOS_HEARD) || dayOf(state) < 6 || state.rocks[0].ships.length > 0) return null;
+  const { SOS } = taleWords();
+  return { ...toCall(state, SOS), id: SOS_HEARD, plain: SOS.plain };
+}
 /** What the story rings by itself. The contract's own calls come first, then what gives the truth away. */
 function storyCall(state: GameState, heard: readonly string[], charter: Charter): Call | null {
+  const sos = sosCall(state, heard);
+  if (sos !== null) return sos;
   const { opening, mid } = storyOf(state), { when, deeds, sure, likely } = callsOf(state);
   const due = [...opening, ...mid].find(({ id, who }) => !heard.includes(id) && !isSilent(state, who) && when[id]?.(state, charter) === true);
   const call = remembered(state, heard, charter) ?? (due === undefined ? helpCall(state, heard) ?? copyCall(state, heard) ?? clueCall(state, heard, charter) : toCall(state, due, { deeds, sure, likely }));

@@ -9,7 +9,7 @@ import { setupOf } from '@game/quick';
 import type { BlueprintId } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
 import {
-  blueprintsFor, choicesOf, choose, deal, decide, isAhead, isNewer, isParting, isUntouched, joined, lasting, mustName, name, newCharter, newProfile, nextTale, openProfile, parseOther, part, pick, settle, undecided, unseenFrom,
+  blueprintsFor, choicesOf, choose, deal, decide, fetched, hasFetched, isAhead, isNewer, isParting, isUntouched, joined, mustFetch, lasting, mustName, name, newCharter, newProfile, nextTale, openProfile, parseOther, part, pick, settle, undecided, unseenFrom,
   type Friend, type Profile, type ProfileStore, type Settings,
 } from '@progress/profile';
 import { motion } from '@render/motion';
@@ -26,7 +26,7 @@ import { ANVIL, rockName } from './rockName';
 import { Session } from './Session';
 import { lastWord } from './story';
 import { loadTale } from './story/told';
-import type { Fetching } from './story/tale/rescue';
+import type { Fetching, HowEnded } from './story/tale/rescue';
 import { VIEWS } from './views';
 import { whyLost } from './why';
 import type { Drag, ViewId } from './views/view';
@@ -71,6 +71,7 @@ export class Game {
   voyage: Voyage | null = null;
   /** The flight to somebody who called for help, while we are on it. See `openRescue`. */
   rescue: Fetching | null = null;
+  #fetching = false;
   profile: Profile;
   session: Session | null = null;
   outcome: Outcome | null = null;
@@ -249,6 +250,7 @@ export class Game {
     if (undecided(profile) !== null) { this.#go('recording'); return; }
     // Whoever has just won it still has the colony to see his boat leave from.
     if (isParting(profile)) { this.parting = this.session?.state.result === 'won' ? 'goodbye' : 'news'; this.session?.visit(0); this.#go('parting'); return; }
+    if (mustFetch(profile)) { void this.#fetch(); return; }
     if (run === null && blueprintsFor(profile).length > 0) { this.#go('blueprint'); return; }
     if (choicesOf(profile).length > 0) { this.#go('choice'); return; }
     if (mustName(profile)) { this.#go('name'); return; }
@@ -269,6 +271,30 @@ export class Game {
   castOff(): void { this.parting = 0; this.#changed(); }
   hearNews(): void { this.parting = 'news'; this.#changed(); }
   parted(): void { if (!this.#catchUp()) return; this.profile = part(this.profile); this.#save(); this.play(); }
+  /** Flies out to Odo, and then goes on with the contract as it was left. */
+  async #fetch(): Promise<void> {
+    if (this.#fetching) return;
+    this.#fetching = true;
+    this.hold();
+    const { screen, session } = this, done = (how: HowEnded): void => {
+      this.#fetching = false;
+      // Another screen is up already. The flight comes again when the charter is resumed.
+      if (how === 'brokenOff' || !this.#catchUp()) return;
+      this.profile = fetched(this.profile);
+      this.#save();
+      this.play();
+    };
+    try {
+      const { openRescue } = await import('./story/tale/rescue');
+      // Whoever has gone elsewhere while it was loading is not fetched back.
+      if (this.screen !== screen || this.session !== session) { done('brokenOff'); return; }
+      await openRescue(this, { seed: this.profile.seed, seen: hasFetched(this.profile), done });
+    } catch (error) {
+      // Nobody may be kept from the rest of the story by a file that did not come.
+      console.error(error);
+      done('skipped');
+    }
+  }
   /** Names the rock of the next charter. False when that one has begun in another tab, and the title is here instead. */
   callRock(name: string): boolean { if (!this.#catchUp()) return false; this.named = true; this.profile = { ...this.profile, rock: name.trim() === '' ? ANVIL : name.trim() }; this.#settled(); this.#save(); return true; }
   /** Names whoever did it, or nobody. What they say to that is on the same screen, which goes on by itself. */
@@ -309,6 +335,8 @@ export class Game {
     this.#ending = 0;
     this.#stage?.show(VIEWS[session.view].scene);
     session.watch(() => { if (this.#finger !== null && (this.#open === null || this.#finger.view !== session.view)) this.#letGo(); });
+    // As soon as his call is answered.
+    session.watch(() => { if (this.session === session && session.state.mode === 'contract' && mustFetch({ ...this.profile, heard: session.heard })) void this.#fetch(); });
     session.listen((events) => {
       this.#stage?.scene?.events(session.state, session.rock, events);
       this.#sound.play(cuesFor(events));

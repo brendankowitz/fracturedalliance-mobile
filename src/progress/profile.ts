@@ -204,6 +204,15 @@ function isPaid({ tale, path }: Profile): boolean {
 const PARTED = '2-parted';
 export const isParting = ({ tale, run, contract, path, heard }: Profile): boolean => tale !== null && run === null && contract === '2' && path.includes('2') && !heard.includes(PARTED);
 export const part = (profile: Profile): Profile => (isParting(profile) ? { ...profile, heard: [...profile.heard, PARTED] } : profile);
+/** What was said between a captain and the others when they first met is not said again in the same charter, nor what a full tab is. */
+export const LASTING = 'captain-';
+/** Odo's call for help, and that he was fetched. Once in a charter, also when the contract has to be begun again. */
+export const SOS_HEARD = `${LASTING}sos`;
+const FETCHED = `${LASTING}fetched`;
+export const mustFetch = ({ tale, heard }: Profile): boolean => tale !== null && heard.includes(SOS_HEARD) && !heard.includes(FETCHED);
+export const fetched = (profile: Profile): Profile => (mustFetch(profile) ? { ...profile, heard: [...profile.heard, FETCHED] } : profile);
+/** Whether he was fetched in an earlier charter: nobody wins contract 3 without it. */
+export const hasFetched = ({ taleBest }: Profile): boolean => taleBest['3a'] !== undefined || taleBest['3b'] !== undefined;
 /** The contracts the player has to choose between before going on. Empty when there is nothing to choose. */
 export function choicesOf({ tale, run, path, contract }: Profile): readonly ContractId[] {
   const next = run === null && path.includes(contract) ? nextContracts(contract, tale) : [];
@@ -229,8 +238,6 @@ export const blueprintsFor = ({ seed, picks, blueprints }: Profile): readonly Bl
 export const pick = (profile: Profile, id: BlueprintId, friend: Friend | null): Profile =>
   (blueprintsFor(profile).includes(id) ? { ...profile, blueprints: [...profile.blueprints, id], picks: profile.picks - 1, friend: id === 'friends' ? friend : profile.friend } : profile);
 
-/** What was said between a captain and the others when they first met is not said again in the same charter, nor what a full tab is. */
-export const LASTING = 'captain-';
 /** What is said once in a charter about how the one before it ended. */
 export const REMEMBERED = 'before-';
 /** The crew write down whatever sounded odd, for when there is somebody to name. */
