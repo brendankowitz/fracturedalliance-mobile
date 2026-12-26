@@ -8,7 +8,7 @@ import { chromium } from '@playwright/test';
 const H=dirname(fileURLToPath(import.meta.url)),R=resolve(H,'../..'),S=resolve(process.argv[2]??H+'/../media'),A=`file://${R}/design/art/`;
 const data=JSON.parse(readFileSync(H+'/shots.json','utf8')).filter(x=>x.n);
 const only=process.argv.slice(3).map(Number);
-const POSE={room:60,plan:68,failure:40,apart:40,drift:40}; // The opening's boards are poses of its scenes.
+const POSE={room:60,plan:68,failure:40,apart:40,drift:40,wake:80,nobody:30}; // The opening's boards are poses of its scenes.
 const f=n=>POSE[n]?`file://${S}/poses/${n}/00${POSE[n]}.webp`:`file://${S}/stills/${n}.png`,g=n=>`file://${R}/test-results/shots/${n}.png`;
 const sky=(n,p='50% 20%')=>`<i class=sky style="background-image:url(${A}sky-${n}.jpg);background-position:${p}"></i>`;
 const pic=(n,x='')=>`<img class=full src="${f(n)}" style="${x}"><img class="full bloom" src="${f(n)}" style="${x}">`;

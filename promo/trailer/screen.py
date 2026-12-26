@@ -141,4 +141,4 @@ def end(shot=32):
 P.SCENES = {'room': (room, 1, 0, .8), 'nobody': (nobody, 4, 0, .8), 'news': (news, 33, 0, .8), 'sos': (sos, 35, 0, .8), 'again': (again, 29, 0, .8), 'end': (end, 32, 0, .8)}
 if __name__ == '__main__':
     at = next((a[5:] for a in sys.argv if a.startswith('--at=')), None)
-    for name in P.ARGS[1:] or P.SCENES: P.shoot(name, [int(v) for v in at.split(',')] if at else None)
+    for name in P.ARGS[1:] or P.current(P.SCENES): P.shoot(name, [int(v) for v in at.split(',')] if at else None)

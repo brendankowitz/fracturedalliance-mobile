@@ -10,7 +10,7 @@ from mathutils import Matrix, Vector, noise
 from forge import ball, box, tube, cyl, lathe, lamp, torus, prism, BRONZE, DARK, STEEL
 from cine import cam, night, glow, group
 from puppets import Rig, key, jog, new, show, heard
-FONT = os.path.join(P.MEDIA, 'poses/title/font.ttf'); WALL = -4.0; RED, AMBER = '#ff2a1a', '#ffb84a'
+FONT = P.font(); WALL = -4.0; RED, AMBER = '#ff2a1a', '#ffb84a'
 
 def words(text, at, size, mat, deep=.006):
     """Letters on a wall that faces +x, about their middle."""
@@ -218,4 +218,4 @@ def order(shot=34):
 P.SCENES = {'plan': (plan, 2, 0, .8), 'failure': (failure, 3, 0, .8), 'apart': (apart, 5, 0, 1), 'drift': (drift, 30, 0, 1), 'wake': (wake, 36, 0, 1), 'order': (order, 34, 0, .8), }
 if __name__ == '__main__':
     at = next((a[5:] for a in sys.argv if a.startswith('--at=')), None)
-    for name in P.ARGS[1:] or P.SCENES: P.shoot(name, [int(v) for v in at.split(',')] if at else None)
+    for name in P.ARGS[1:] or P.current(P.SCENES): P.shoot(name, [int(v) for v in at.split(',')] if at else None)

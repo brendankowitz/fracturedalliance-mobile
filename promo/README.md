@@ -12,7 +12,7 @@ Everything made to announce the game. None of it goes into the game or its websi
 | `media/film/` | Play, frame by frame, not in git | Yes: see below |
 | `media/voices/`, `media/sfx/`, `media/music/`, `media/clips/` | Voices, sounds, music and moving pictures, not in git | **No.** The same prompt gives a different take. `trailer/voices.json` and `trailer/takes.json` say where each one is |
 
-To make the boards again: `npm run screenshots`, then `promo/trailer/build.sh <python with bpy>`.
+To make the boards again, with the voices, music and sounds in `media/`: `npm run screenshots`, then `promo/trailer/build.sh <python with bpy>`.
 
 To cut the trailer, with everything in `media/`:
 
@@ -20,14 +20,15 @@ To cut the trailer, with everything in `media/`:
 FILM=$PWD/promo/media/film npx playwright test --config playwright.screenshots.config.ts --project shots -g '\b(build|plate|battle|aiming and barrage|ram)$'
 (cd promo/trailer/edit && npm ci)
 POSES=0 node promo/trailer/edit/cut.mjs promo/media x             # the sound alone, which the puppets listen to
-SPP=14 W=960 <python with bpy> promo/trailer/puppets.py promo/media
-SPP=16 W=960 <python with bpy> promo/trailer/opening.py promo/media  # the opening, shots 1 to 5b. It wants the letters that puppets.py makes for the title
+SPP=14 W=1280 <python with bpy> promo/trailer/puppets.py promo/media
+SPP=14 W=1280 <python with bpy> promo/trailer/opening.py promo/media  # the opening
+SPP=14 W=1280 <python with bpy> promo/trailer/screen.py promo/media   # the control room, and the call on the glass
 node promo/trailer/edit/cut.mjs promo/media trailer.mp4
 ```
 
 The trailer is stop motion. `trailer/clay.py` makes the game's own models again in modelling clay, with brass, copper and steel where
 a model maker would use them. `trailer/puppets.py` moves them, 12 poses a second, each held for two frames. Mouths follow the recorded
-voices, and the last telephone moves to its own ring, so after a change to `mix.json` those scenes are to be shot again:
+voices, and so does the caller on the glass, so after a change to `mix.json` those scenes are to be shot again:
 delete their folder in `media/poses/`. `--at=0,12,24` shoots only those poses, to try something out. It needs `fonttools` and `brotli`
 beside bpy, for the letters of the title. Boards and stills keep the game's own materials.
 

@@ -15,7 +15,16 @@ from cine import cam, night, glow, group
 from figures import FIGURES
 RATE = 12; ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]; MEDIA = os.path.abspath(ARGS[0]) if ARGS else '.'
 SHOTS = [s for s in json.load(open(H + '/shots.json')) if 'n' in s]; MIX = json.load(open(H + '/edit/mix.json'))
-STARTS = {s['n']: sum(q['d'] for q in SHOTS[:i]) for i, s in enumerate(SHOTS)}; LONG = {s['n']: s['d'] * RATE for s in SHOTS}
+STARTS = {s['n']: sum(q['d'] for q in SHOTS[:i]) for i, s in enumerate(SHOTS)}; LONG = {s['n']: round(s['d'] * RATE) for s in SHOTS}
+LONG[20] = 4 * RATE; STARTS[20] = 0      # elder2 and odo2 belong to no shot, and say nothing: the rush before the title uses them.
+def current(scenes): return [k for k, v in scenes.items() if v[1] in LONG]     # Some scenes are kept for later. They are made only when they are asked for.
+def font():
+    """The game's own letters, in a form that Blender reads."""
+    ttf = f'{MEDIA}/poses/title/font.ttf'
+    if not os.path.exists(ttf):
+        from fontTools.ttLib import TTFont
+        os.makedirs(os.path.dirname(ttf), exist_ok=True); t = TTFont(H + '/../../node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-700-normal.woff2'); t.flavor = None; t.save(f'{ttf}.{os.getpid()}'); os.replace(f'{ttf}.{os.getpid()}', ttf)
+    return ttf
 
 # ---------------------------------------------------------------- the hand
 def key(n, *ks):
@@ -222,7 +231,7 @@ def surface(shot=9):
         c.bop(n); c.aim(lambda i, at: -.8 + (-1) ** i * key(n % 48, (0, -.5), (8, .35), (18, .35), (24, -.3), (34, -.3), (40, .6), (48, .6))); steam(n); ship.set(a.lerp(b, (n + 1) / 48) + Vector((0, 0, .06 * math.sin(n / 3))), (.05 * math.sin(n / 5), 0, turn)); e = key(n, (0, 0.), (48, 1.)); cam((3.9 - .5 * e, -3.5 - .35 * e, 1.0 - .12 * e), (-.5, .5, .4), 26, .45, dof=4.6, f=2.8)
     return pose
 def raider(shot=10):
-    c = Colony(); at = (1.3, -1.6, 2.1); r = Rig(new(group, ships.raider, at, 2.3, (.1, .12), 1.5), at); flash = new(glow, (2.2, -2.6, 1.7), '#ffffff', 60, .1)[0]; snap = round((56.3 - STARTS[10]) * RATE)
+    c = Colony(); at = (1.3, -1.6, 2.1); r = Rig(new(group, ships.raider, at, 2.3, (.1, .12), 1.5), at); flash = new(glow, (2.2, -2.6, 1.7), '#ffffff', 60, .1)[0]; snap = round((next(c['from'] for c in MIX['sounds'] if c['file'] == 'shutter') - STARTS[10]) * RATE)
     def pose(n):
         d = key(n, (0, (-3.4, 2.6, 2.6)), (9, (.12, -.1, -.22)), (12, (0, 0, 0)), (snap - 3, (0, 0, 0)), (snap, (-.1, .1, -.3)), (snap + 4, (-.1, .1, -.25)), (snap + 8, (.1, 0, .12)), (snap + 11, (0, 0, .05)), (37, (0, 0, .05)), (52, (4.5, -.6, 3.6))); r.set(add(d, (0, 0, .05 * math.sin(n / 2))), (.1 * math.sin(n / 3) + key(n, (35, 0.), (43, -.5)), key(n, (snap - 4, 0.), (snap, .28), (snap + 6, .2), (snap + 10, 0.)), key(n, (0, -.4), (10, 0.), (35, 0.), (45, -1.4))))
         flash.data.energy = 900 if snap <= n < snap + 2 else 40; p = Vector(at) + Vector(d); c.bop(n, .03 if n < snap or n > snap + 8 else .07); c.aim(lambda i, g: math.atan2(p.y - g.y, p.x - g.x) + jog(f'g{i}', n, .04) if n > 6 + i * 2 else -.9); cam((5.6, -5.2, .9), (.2, -.2, 1.35), 30, .5)
@@ -293,11 +302,11 @@ def doors(shot=26):
 def title(shot=27):
     """The name, a letter at a time. Each lands too hard, and gets over it."""
     from fontTools.ttLib import TTFont
-    ttf = f'{MEDIA}/poses/title/font.ttf'; t = TTFont(H + '/../../node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-700-normal.woff2'); t.flavor = None; t.save(ttf); font = bpy.data.fonts.load(ttf); wide = lambda ch: t['hmtx'][t.getBestCmap()[ord(ch)]][0] / t['head'].unitsPerEm * .82; letters = []
+    ttf = font(); t = TTFont(ttf); face = bpy.data.fonts.load(ttf); wide = lambda ch: t['hmtx'][t.getBestCmap()[ord(ch)]][0] / t['head'].unitsPerEm * .82; letters = []
     for row, (word, size) in enumerate(zip(next(s for s in SHOTS if s['n'] == shot)['title'].upper().split(), (2.6, 3.05))):
         color, dark = (('#f0e2c6', '#c8b590'), ('#f2a63a', '#b8601a'))[row]; full = sum(wide(c) * size + .03 for c in word) - .03; x = -full / 2; z = (.3, -2.0)[row]
         for i, ch in enumerate(word):
-            c = bpy.data.curves.new('letter', 'FONT'); c.body = ch; c.font = font; c.size = size; c.extrude = .2; c.bevel_depth = .05; c.bevel_resolution = 4; c.materials.append(clay.clay(color, dark)); o = bpy.data.objects.new('letter', c); bpy.context.collection.objects.link(o); o.location = (x, 0, z); o.rotation_euler = (math.pi / 2, 0, 0); w = wide(ch) * size; letters.append((Rig([o], (x + w / 2, 0, z)), len(letters) * 1.6 + 1)); x += w + .03
+            c = bpy.data.curves.new('letter', 'FONT'); c.body = ch; c.font = face; c.size = size; c.extrude = .2; c.bevel_depth = .05; c.bevel_resolution = 4; c.materials.append(clay.clay(color, dark)); o = bpy.data.objects.new('letter', c); bpy.context.collection.objects.link(o); o.location = (x, 0, z); o.rotation_euler = (math.pi / 2, 0, 0); w = wide(ch) * size; letters.append((Rig([o], (x + w / 2, 0, z)), len(letters) * 1.6 + 1)); x += w + .03
     ship = Rig(new(group, ships.scout, (0, 0, 0), 0, k=1.5)); smoke = wool((0, 0, 0), (0, 0, 0), 't', 2, 12, (.05, .22), 0)
     def pose(n):
         for i, (l, at) in enumerate(letters): a = n - round(at); show(l.things, a >= 0); q = min(max(a, 0), 5); l.set((0, 0, (2.2, .7, 0, .14, 0, 0)[q]), (0, (.35, .15, 0, -.03, .02, 0)[q] * (-1) ** i + jog(f'l{i}', n // 3, .012), jog(f'm{i}', n // 3, .02)), ((1, 1, 1), (.94, 1, 1.12), (1.14, 1, .72), (.95, 1, 1.1), (1.03, 1, .97), (1, 1, 1))[q])
@@ -319,4 +328,4 @@ def shoot(name, only=None):
         p = Image.open(tmp).convert('RGBA'); g = Image.new('RGB', p.size); g.paste(p, mask=p.getchannel('A')); g = g.resize((320, 180)); g = Image.fromarray(np.clip((np.asarray(g).astype(float) - 158) * 2.0, 0, 255).astype('uint8')).filter(ImageFilter.GaussianBlur(5)); g.save(f'{out}/{n:04d}-glow.jpg', quality=85); p.save(f'{out}/.{n:04d}.webp', quality=92, method=4); os.replace(f'{out}/.{n:04d}.webp', f'{out}/{n:04d}.webp'); os.remove(tmp); print(name, n, round(time.time() - t, 1), flush=True)
 if __name__ == '__main__':
     at = next((a[5:] for a in sys.argv if a.startswith('--at=')), None)
-    for name in ARGS[1:] or SCENES: shoot(name, [int(v) for v in at.split(',')] if at else None)
+    for name in ARGS[1:] or current(SCENES): shoot(name, [int(v) for v in at.split(',')] if at else None)
