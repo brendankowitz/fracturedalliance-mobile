@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { Container, Texture, TextureSource, type Application } from 'pixi.js';
-import { BOAT, newRescue, type Rescue } from '@game/rescue';
+import { newRescue, type Rescue } from '@game/rescue';
 import { Adrift } from './Adrift';
 import type { Art } from './art';
 
@@ -11,7 +11,7 @@ beforeEach(() => { generateTexture.mockClear(); });
 /** The flight on a canvas that nobody sees. */
 async function adrift(half: Promise<Texture>): Promise<{ readonly flight: Adrift; readonly world: Container }> {
   const stage = new Container(), app = { stage, screen: { width: 390, height: 844 }, renderer: { generateTexture } } as unknown as Application;
-  const art = { still: () => Texture.WHITE, glow: Texture.WHITE, flame: [Texture.WHITE], turning: () => [Texture.WHITE], later: (name: string) => (name === 'half-boat' ? half : Promise.reject(new Error('No signal'))) } as unknown as Art;
+  const art = { still: () => Texture.WHITE, glow: Texture.WHITE, flame: [Texture.WHITE], boom: [], smoke: [], debris: [], turning: () => [Texture.WHITE], later: (name: string) => (name === 'half-boat' ? half : Promise.reject(new Error('No signal'))) } as unknown as Art;
   const flight = new Adrift(app, art);
   await new Promise((done) => { setTimeout(done, 0); });
   return { flight, world: stage.children[0]?.children[1] as Container };

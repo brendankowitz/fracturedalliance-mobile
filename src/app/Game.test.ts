@@ -502,8 +502,7 @@ describe('an older tab with the same save', () => {
   it('keeps the contract as it is before the flight for Odo, and does not open that over another screen', async () => {
     const store = keep(before()), old = new Game(store), done = vi.fn();
     old.play();
-    old.session?.setSpeed(1);
-    for (let n = 0; n < 40; n += 1) old.session?.advance(0.1);
+    for (let n = 0; n < 40; n += 1) step(old.session?.state ?? ready(1));
     const tick = old.session?.state.tick ?? 0;
     expect(store.saved.run?.tick).toBeLessThan(tick);
     await openRescue(old, { seed: 3, seen: false, done });
