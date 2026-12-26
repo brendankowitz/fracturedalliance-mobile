@@ -35,3 +35,13 @@ it('cuts the wreck up again when the graphics were gone', async () => {
   expect(pieces(world, madeSoFar().slice(5)).filter(({ visible }) => visible)).toHaveLength(5);
   expect(first.every(({ destroyed }) => destroyed)).toBe(true);
 });
+
+it('has a plain hull to come apart when the picture of the boat does not load', async () => {
+  const { flight, world } = await adrift(Promise.reject(new Error('No signal'))), [hull, ...cut] = madeSoFar();
+  flight.draw(newRescue(3, 0), 1 / 60, null);
+  const boat = world.children.flatMap(({ children }) => children).find((child) => 'texture' in child && child.texture === hull);
+  expect(boat?.parent?.visible).toBe(true);
+  expect(boat?.width).toBeGreaterThan(200);
+  flight.draw(burst(), 1 / 60, null);
+  expect(pieces(world, cut).filter(({ visible }) => visible)).toHaveLength(5);
+});

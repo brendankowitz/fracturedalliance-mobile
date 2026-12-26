@@ -1,5 +1,5 @@
 /** The picture of the flight in which we fetch somebody from half a boat: wreckage in the dark, a searchlight with real shadows, and one lit window. */
-import { Container, Graphics, Sprite, Texture, type Application } from 'pixi.js';
+import { Container, Graphics, Rectangle, Sprite, Texture, type Application, type Renderer } from 'pixi.js';
 import { distance, type Point } from '@game/board';
 import { BEAM, BOAT, blocksOf, burstOf, DOCK, isLit, lampOf, reachOf, type Piece, type Rescue } from '@game/rescue';
 import type { Art } from './art';
@@ -46,6 +46,15 @@ function cone(): Texture {
   return Texture.from(canvas);
 }
 
+/** Half a boat, for when its picture does not load: a round hull with a hatch, torn off at the left. */
+function standIn(renderer: Renderer): Texture {
+  const hull = new Graphics().moveTo(48, 30).lineTo(120, 26).quadraticCurveTo(182, 34, 186, 76).quadraticCurveTo(182, 116, 120, 124).lineTo(52, 122).lineTo(64, 106).lineTo(44, 92).lineTo(60, 74).lineTo(42, 58).lineTo(58, 44).closePath()
+    .fill(0x8b93a8).stroke({ color: 0x3a4054, width: 3 }).moveTo(92, 28).lineTo(92, 123).moveTo(150, 33).lineTo(150, 118).stroke({ color: 0x5c647a, width: 2 }).roundRect(88, 90, 24, 16, 5).fill(0x4a5166).stroke({ color: 0x2c3142, width: 2 });
+  const texture = renderer.generateTexture({ target: hull, frame: new Rectangle(0, 0, HALF.width, HALF.height), resolution: 2, antialias: true });
+  hull.destroy();
+  return texture;
+}
+
 interface Chunk { readonly view: Sprite; readonly glow: Sprite; readonly piece: Piece; light: number }
 
 export class Adrift {
@@ -64,7 +73,7 @@ export class Adrift {
   readonly #window = new Container();
   readonly #him = new Container();
   readonly #glass = new Graphics().circle(0, 0, WINDOW.radius).fill(0xffffff);
-  #half: Texture | null = null;
+  #half: (() => Texture) | null = null;
   #shards: { readonly view: Sprite; readonly out: Point; readonly spin: number; readonly from: Point }[] = [];
   readonly #lights: Lights;
   readonly #trail = new Graphics();
@@ -113,13 +122,15 @@ export class Adrift {
     this.#world.addChild(this.#dust.view, this.#beam, this.#shape, this.#trail, this.#wreckage, this.#boat, this.#ship.view, this.#lights.view, this.#marks, this.#effects.view, this.#guard.view);
     this.#view.addChild(this.#sky, this.#world, this.#veil, this.#stick);
     app.stage.addChild(this.#view);
-    art.later('half-boat').then((texture) => { if (!this.#view.destroyed) this.#moor(texture); }, () => undefined);
+    art.later('half-boat').then((texture) => { if (!this.#view.destroyed) this.#moor(() => texture); }, () => { if (!this.#view.destroyed) this.#moor(() => standIn(app.renderer)); });
     art.later('figure-odo_blanket').then((texture) => { if (!this.#view.destroyed) this.#board(texture); }, () => undefined);
     this.resize(0);
   }
 
-  #moor(texture: Texture): void {
-    this.#half = texture;
+  /** `half` gives the picture of the boat, and makes it again if it was made here. */
+  #moor(half: () => Texture): void {
+    this.#half = half;
+    const texture = half();
     this.#hull.texture = texture;
     this.#hull.width = HALF.width * HALF.scale;
     this.#hull.height = HALF.height * HALF.scale;
@@ -127,7 +138,7 @@ export class Adrift {
     this.#cut(texture);
   }
   /** The pieces were made by the graphics chip, and go when it is taken away. */
-  restored(): void { if (this.#half !== null) this.#cut(this.#half); }
+  restored(): void { if (this.#half !== null) this.#moor(this.#half); }
   #cut(texture: Texture): void {
     for (const { view } of this.#shards) view.destroy({ texture: true, textureSource: true });
     this.#shards = [];
