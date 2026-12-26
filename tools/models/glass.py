@@ -42,15 +42,17 @@ def cut_stone(edge, peaks, h, loc, mat):
     for i in range(n): bm.faces.new((low[i], low[(i + 1) % n], top[(i + 1) % n], top[i]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return _obj(bm, mat, loc, UP, .006, 1)
 def ours():
-    """Our own, made to go with it: Anvil with its dome, and the three engines that push it."""
-    b, flame = medal('#0c4150'), plain('#ff7a1c', 0, .25, Coat_Weight=1.0)
+    """Our own, made to go with it: Anvil seen a little from above, with its ridge, its dome, and three engines at work."""
+    b, flame, top, side = medal('#0c4150'), plain('#ff7a1c', 0, .25, Coat_Weight=1.0), paint('#f2d28c', .5, .36, .5, '#fff0cc', .3), paint('#c08a3e', .75, .34, .5, '#f0cf8c', .4)
     up = lambda pts, h, m, bev=.008: prism(pts[::-1], h, (.07, 0, 0), m, UP, bev)
-    cut_stone([(-.46, .13), (-.44, .23), (-.38, .27), (-.33, .4), (-.22, .38), (-.14, .22), (.1, .19), (.3, .23), (.4, .2), (.47, .11), (.42, .01), (.34, -.03), (.3, -.13), (.17, -.14), (.08, -.24), (-.05, -.21), (-.14, -.15), (-.28, -.14), (-.33, -.02), (-.43, .03)],
-              [(-.3, .26, .07), (-.36, .11, .06), (-.14, .1, .05), (.08, .1, .07), (.31, .12, .05), (-.2, -.03, .09), (.02, -.07, .1), (.2, -.02, .08)], .035, (.07, 0, 0), b)
-    up([(.1 + .11 * math.cos(a * math.pi / 12), .18 + .13 * math.sin(a * math.pi / 12)) for a in range(13)][::-1], .06, b, .02)
-    for x, y, k in ((-.23, -.15, .85), (.02, -.21, 1), (.25, -.14, .85)):
-        up([(x - .035 * k, y + .03), (x + .035 * k, y + .03), (x + .065 * k, y - .03 * k), (x - .065 * k, y - .03 * k)], .08, b, .006)
-        up([(x - .06 * k, y - .04 * k), (x + .06 * k, y - .04 * k), (x + .075 * k, y - .1 * k), (x, y - .29 * k), (x - .075 * k, y - .1 * k)], .04, flame, .012)
+    cut_stone([(-.47, .2), (-.45, .34), (-.37, .45), (-.27, .47), (-.2, .39), (-.08, .36), (.04, .28), (.1, .2)], [(-.36, .32, .07), (-.24, .33, .08), (-.08, .27, .05)], .02, (.07, 0, 0), side)
+    cut_stone([(-.49, .2), (-.36, .1), (-.1, .06), (.14, .07), (.38, .11), (.49, .2), (.47, .06), (.4, -.02), (.33, -.05), (.27, -.14), (.17, -.18), (.09, -.28), (-.03, -.3), (-.11, -.2), (-.25, -.15), (-.31, -.05), (-.41, -.01), (-.48, .08)],
+              [(-.37, .04, .04), (-.2, -.03, .08), (-.02, -.1, .1), (.18, -.04, .08), (.37, .05, .04)], .02, (.07, 0, 0), side)
+    up([(-.5, .2), (-.45, .26), (-.2, .275), (.2, .27), (.44, .27), (.5, .2), (.39, .1), (.15, .055), (-.11, .045), (-.37, .09)], .055, top, .015)
+    up([(.02, .145), (.38, .145), (.38, .175), (.02, .175)], .1, b, .012); lathe([(.155 * math.cos(a * math.pi / 24), .175 * math.sin(a * math.pi / 24)) for a in range(13)], (.12, .2, .172), plain('#4fcfee', 0, .12, Coat_Weight=1.0), 48, sharp=80)
+    for x, y, k in ((-.33, -.1, .9), (.03, -.27, .95), (.35, -.1, .9)):
+        up([(x - .035 * k, y + .06), (x + .035 * k, y + .06), (x + .045 * k, y), (x + .08 * k, y - .05 * k), (x - .08 * k, y - .05 * k), (x - .045 * k, y)], .11, b, .008)
+        up([(x + k * px, y - k * (.075 + py)) for px, py in ((-.05, 0), (.05, 0), (.078, .05), (.045, .115), (0, .175), (-.045, .115), (-.078, .05))], .05, flame, .012)
 def wreck():
     """The end of a small boat, torn open to the sky on the right. Everything that was in it has gone out of it, but for one lamp."""
     q = random.Random(9); plate = [paint(c, .5, .5, 1.0, '#8d95a4', .8) for c in ('#46566a', '#3b4a5e', '#526072')]; rib, d = paint('#5b4a3c', .6, .45), DARK(); z = -.1
