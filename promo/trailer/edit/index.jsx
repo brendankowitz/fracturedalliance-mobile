@@ -72,9 +72,9 @@ const Shot = ({ shot, len }) => { const f = useCurrentFrame() * 30 / FPS, low = 
 
 const Tagline = () => <div style={{ position: 'absolute', left: 0, right: 0, bottom: 14, textAlign: 'center', fontSize: 32, fontWeight: 500, opacity: go(useCurrentFrame(), 58, 67, 0, 1) }}>Everyone was there. Everyone kept quiet.</div>;
 
-/** What is being said, a sentence or two at a time, for whoever watches without sound. */
-const Words = ({ line, len }) => { const f = useCurrentFrame(), bits = line.match(/[^.?!]+[.?!]+/g).reduce((all, s) => { const last = all.at(-1); if (last && (last + s).length < 46) all[all.length - 1] = last + s; else all.push(s.trim()); return all; }, []), total = bits.join('').length;
-  let end = 0; const now = bits.find((b) => { end += b.length / total * len; return f < end; }) ?? bits.at(-1);
+/** What is being said, a sentence or two at a time (`turn` in mix.json: when, in seconds, the second is heard), for whoever watches without sound. */
+const Words = ({ line, len, turn }) => { const f = useCurrentFrame(), bits = line.match(/[^.?!]+[.?!]+/g).reduce((all, s) => { const last = all.at(-1); if (last && (last + s).length < 46) all[all.length - 1] = last + s; else all.push(s.trim()); return all; }, []), total = bits.join('').length;
+  let end = 0; const now = turn ? bits[f / FPS < turn ? 0 : 1] : bits.find((b) => { end += b.length / total * len; return f < end; }) ?? bits.at(-1);
   return <div style={{ position: 'absolute', left: 60, right: 60, bottom: 7, textAlign: 'center' }}><span style={{ fontSize: 31, fontWeight: 500, padding: '5px 16px', background: '#000a', borderRadius: 6, WebkitBoxDecorationBreak: 'clone', lineHeight: 1.5 }}>{now}</span></div>; };
 
 const Sound = ({ cue, quiet = [] }) => { const f = useCurrentFrame(), t = cue.from + f / FPS, len = cue.to - cue.from;
@@ -88,12 +88,12 @@ const Trailer = ({ shots, mix, spoken, poses }) => {
   SHOT = poses;
   let t = 0; const starts = Object.fromEntries(shots.map((s) => { const start = t; t += s.d; return [s.n, start]; }));
   const lines = shots.flatMap((s) => s.say.map(([who, line]) => ({ n: s.n, who: who.toLowerCase(), line })));
-  const voices = mix.voices.map((v) => { const from = starts[v.shot] + v.at, [n, who] = v.file.split('-'); return { file: v.file, from, to: from + spoken[v.file], gain: Math.min(1, 0.8 * (v.gain ?? 1)), line: lines.find((l) => l.n === Number(n) && l.who === who).line }; });
+  const voices = mix.voices.map((v) => { const from = starts[v.shot] + v.at, [n, who] = v.file.split('-'); return { file: v.file, turn: v.turn, from, to: from + spoken[v.file], gain: Math.min(1, 0.8 * (v.gain ?? 1)), line: lines.find((l) => l.n === Number(n) && l.who === who).line }; });
   return <AbsoluteFill style={{ background: '#000', color: '#f4ead2', fontFamily: 'Chakra' }}>
     {shots.map((s) => <Sequence key={s.n} from={at(starts[s.n])} durationInFrames={at(s.d)}><Shot shot={s} len={s.d * 30} /></Sequence>)}
     {[{ top: 0 }, { bottom: 0 }].map((side, i) => <div key={i} style={{ position: 'absolute', left: 0, right: 0, height: BAR, background: '#000', ...side }} />)}
     <Sequence from={at(starts[27])} durationInFrames={at(shots.find((s) => s.n === 27).d)}><Tagline /></Sequence>
-    {voices.map((v) => <React.Fragment key={v.file}><Cue cue={v} /><Sequence from={at(v.from)} durationInFrames={Math.min(at(v.to) + 6, ...voices.filter((o) => o.from > v.from).map((o) => at(o.from))) - at(v.from)}><Words line={v.line} len={at(v.to) - at(v.from)} /></Sequence></React.Fragment>)}
+    {voices.map((v) => <React.Fragment key={v.file}><Cue cue={v} /><Sequence from={at(v.from)} durationInFrames={Math.min(at(v.to) + 6, ...voices.filter((o) => o.from > v.from).map((o) => at(o.from))) - at(v.from)}><Words line={v.line} turn={v.turn} len={at(v.to) - at(v.from)} /></Sequence></React.Fragment>)}
     {mix.music.map((m, i) => <Cue key={i} cue={m} quiet={voices.map((v) => [v.from, v.to])} />)}
     {mix.sounds.map((m, i) => <Cue key={i} cue={m} />)}
   </AbsoluteFill>;
