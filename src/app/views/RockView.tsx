@@ -7,6 +7,7 @@ import { canBuild, costOf, costToBuild, daysLeft, digging, digs, effectHere, fit
 import { BUILDINGS, DAY, DRILL, ORE, type Kind } from '@game/content';
 import { talkedTo, talkers } from '@game/care';
 import { isAllOut, markOn, stuck } from '@game/glue';
+import { pieceOf, placeOf } from '@game/pieces';
 import { canUpgrade, copyCost, isComing, landsIn, sellsCopy, upgradeCost, upgradeLacks } from '@game/plans';
 import { canDeepen, drillCost } from '@game/quick';
 import { hasAgents } from '@game/relations';
@@ -14,7 +15,6 @@ import { wallsOf } from '@game/sides';
 import { at, colonyAt, contractOf, finished, underAttack, type Building, type Colony, type GameState } from '@game/state';
 import { hasPlans, isTurret, plansCost } from '@game/turrets';
 import type { Board } from '@render/Board';
-import { joined, pieceOf, placeOf } from '@render/joining/pieces';
 import { mapArt, urlOf } from '@render/pictures';
 import type { CueName } from '../audio/cues';
 import { useSure } from '../components/useSure';
@@ -249,7 +249,7 @@ function Hop({ session }: { readonly session: Session }): ReactElement | null {
       onPointerUp={(event) => { const from = start.current; if (from?.id !== event.pointerId) return; start.current = null; const next = turned(session, event.clientX - from.x); swiped.current = next !== null; if (next !== null) session.visit(next.rock); }}
       onPointerCancel={(event) => { if (start.current?.id === event.pointerId) start.current = null; }}
       onClickCapture={(event) => { if (event.detail > 0 && swiped.current) event.stopPropagation(); }}>
-      {before !== after && to(before, true)}<h2>{nameOf(session.state, session.rock)}</h2>{placeOf(session.rock) !== null && <button type="button" className="both" data-testid="all" onClick={() => { stepBack(session); }}>See all</button>}{to(after, false)}
+      {before !== after && to(before, true)}<h2>{nameOf(session.state, session.rock)}</h2>{placeOf(session.state, session.rock) !== null && <button type="button" className="both" data-testid="all" onClick={() => { stepBack(session); }}>See all</button>}{to(after, false)}
     </div>
   );
 }
@@ -304,7 +304,7 @@ function RockPanel({ session }: { readonly session: Session }): ReactElement {
 /** People for a rock that lies beside Anvil, as long as there is work there and nobody to do it. */
 function Movers({ session }: { readonly session: Session }): ReactElement | null {
   const { asked, ask } = useSure<'move'>(), { state, colony, rock } = session, trip = moveTrip(state, 0, rock);
-  if (rock === 0 || placeOf(rock) === null || isStaffed(colony)) return null;
+  if (rock === 0 || placeOf(state, rock) === null || isStaffed(colony)) return null;
   const coming = areComing(state, rock) ? 'On their way' : trip.trouble;
   return (
     <button type="button" className={`card ${coming !== null ? 'off' : ''}`} data-testid="movers" disabled={coming !== null} onClick={() => {
@@ -320,16 +320,16 @@ function Movers({ session }: { readonly session: Session }): ReactElement | null
 const living = (people: number): ReactElement => (people === 0 ? <span className="red">Nobody lives here</span> : <span>{people} {people === 1 ? 'person' : 'people'}</span>);
 /** All the rocks that lie together, from left to right as they are on the screen, each a way down to it. */
 function AllPanel({ session }: { readonly session: Session }): ReactElement {
-  const { state } = session, rocks = [{ rock: 0, at: { x: 0, y: 0 } }, ...joined.now].sort((a, b) => a.at.x - b.at.x);
+  const { state } = session, rocks = [{ rock: 0, at: { x: 0, y: 0 } }, ...state.joining.pieces].sort((a, b) => a.at.x - b.at.x);
   return (
     <div className="together" role="group" aria-label="Rocks">
       {rocks.map(({ rock }) => {
-        const colony = colonyAt(state, rock), spot = beltRock(state, rock);
+        const colony = colonyAt(state, rock), who = pieceOf(state, rock)?.who;
         if (colony === undefined) return null;
         const trouble = inTrouble(state, colony);
         return (
           <button type="button" key={rock} className={`card ${trouble ? 'trouble' : ''} ${colony.people === 0 ? 'empty' : ''}`} data-testid={`to-${rock}`} onClick={() => { session.visit(rock); }}>
-            <img src={urlOf(pieceOf(rock)?.look.replace('rival-', 'map-') ?? (spot === undefined ? 'map-anvil' : mapArt(spot)))} alt="" draggable={false} /><b>{trouble && '! '}{nameOf(state, rock)}</b>{living(colony.people)}
+            <img src={urlOf(who === undefined ? 'map-anvil' : `map-${who}`)} alt="" draggable={false} /><b>{trouble && '! '}{nameOf(state, rock)}</b>{living(colony.people)}
           </button>
         );
       })}

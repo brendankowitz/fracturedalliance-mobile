@@ -1,16 +1,16 @@
 /** What holds two rocks together: a bridge that both sides built, or a seam of broken stone with plates and clamps over it. The pieces are modelled in tools/models/joints.py. Drawn from the middle of Anvil. */
 import { Container, Sprite, Texture } from 'pixi.js';
+import type { Mood } from '@game/approach';
 import type { Point } from '@game/board';
-import type { Ore } from '@game/content';
+import { CROSSING } from '@game/joining';
+import type { Cart } from '@game/pieces';
 import { place, seamArt, type Art } from '../art';
 import { Lights } from '../Lights';
 import { motion } from '../motion';
-import type { Mood } from './model';
 
 /** Where the way begins on Anvil. A rock that lies to the left of us has the same on the other side. */
 const HINGE: Point = { x: 134, y: -14 };
-/** Seconds a cart takes to cross, and somebody on foot. */
-export const CROSSING = 4.5;
+/** Seconds that somebody on foot takes to cross. */
 const WALK = 9;
 /** The rows of pieces: how many there are, and the frame of each on the board, with its origin. */
 const ROWS = {
@@ -41,7 +41,7 @@ export const seamAt = (p: number): Point => ({ x: 72 + p * 126, y: -94 + p * 98 
 
 interface Laid { readonly views: readonly Sprite[]; readonly at: Point; readonly middle: Point; readonly begin: number; readonly end: number; down: boolean }
 interface Stone { readonly view: Sprite; readonly y: number; readonly size: number; readonly from: number }
-interface Cart { readonly view: Container; readonly tub: Sprite; age: number }
+interface Load { readonly view: Container; readonly tub: Sprite }
 interface Walker { readonly age: number; readonly lane: number }
 
 export class Joint {
@@ -55,7 +55,8 @@ export class Joint {
   readonly #laid: Laid[] = [];
   readonly #stones: Stone[] = [];
   readonly #shadow: Sprite;
-  #going: Cart[] = [];
+  /** By the tick each of them set out. */
+  readonly #going = new Map<number, Load>();
   #walkers: Walker[] = [];
 
   /** `at` is where the other rock lies from ours. */
@@ -121,8 +122,19 @@ export class Joint {
     this.view.addChild(pile);
   }
 
-  /** Sends a cart with one crate from their side to ours. */
-  send(ore: Ore): void {
+  /** Shows the carts between their side and ours, at the tick `now` and its part. Where each of them is by then is a matter of the rules. */
+  carry(carts: readonly Cart[], now: number): void {
+    for (const [left, { view }] of this.#going) if (!carts.some((cart) => cart.left === left)) { view.destroy({ children: true }); this.#going.delete(left); }
+    for (const cart of carts) {
+      const { view, tub } = this.#going.get(cart.left) ?? this.#load(cart), p = Math.max(0, Math.min(1, (now - cart.left) / CROSSING[this.#mood])), q = 1.2 - 1.4 * p, at = this.#top(q), next = this.#top(q - 0.02);
+      tub.scale.set(this.#unit(tub, 'cart') * 0.94);
+      view.position.set(at.x, at.y);
+      // Its picture is taken on level ground. On the way up and down it leans with the planks.
+      view.rotation = Math.atan2(at.y - next.y, at.x - next.x) - Math.atan2(-20, 32);
+      view.alpha = Math.min(1, p * 9, (1 - p) * 9);
+    }
+  }
+  #load({ ore, left }: Cart): Load {
     const view = new Container(), shadow = new Sprite(this.#art.glow), name = seamArt(ore), load = place(new Sprite(this.#art.still(name)), name);
     shadow.anchor.set(0.5);
     shadow.tint = 0;
@@ -133,9 +145,10 @@ export class Joint {
     view.addChild(shadow);
     const tub = this.#piece('cart', 0, view);
     view.addChild(load);
-    view.alpha = 0;
     this.#carts.addChild(view);
-    this.#going.push({ view, tub, age: 0 });
+    const made = { view, tub };
+    this.#going.set(left, made);
+    return made;
   }
   /** Somebody comes over with a lantern. */
   walk(lane: number): void { this.#walkers.push({ age: 0, lane }); }
@@ -165,17 +178,6 @@ export class Joint {
       if (p >= 1 && !laid.down) { laid.down = true; came.push(laid.middle); }
     }
     this.#shadow.alpha = 0.4 * ease(down);
-    this.#going = this.#going.filter((cart) => {
-      cart.age += dt;
-      const p = cart.age / CROSSING, q = 1.2 - 1.4 * p, at = this.#top(q), next = this.#top(q - 0.02);
-      if (p >= 1) { cart.view.destroy({ children: true }); return false; }
-      cart.tub.scale.set(this.#unit(cart.tub, 'cart') * 0.94);
-      cart.view.position.set(at.x, at.y);
-      // Its picture is taken on level ground. On the way up and down it leans with the planks.
-      cart.view.rotation = Math.atan2(at.y - next.y, at.x - next.x) - Math.atan2(-20, 32);
-      cart.view.alpha = Math.min(1, p * 9, (1 - p) * 9);
-      return true;
-    });
     this.#lights.begin();
     const lit = Math.max(0, Math.min(1, down * 6 - 5));
     for (const [along, across, up] of LAMPS[this.#mood]) {

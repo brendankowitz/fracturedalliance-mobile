@@ -1,9 +1,11 @@
-/** The trial's picture of the last minute before two rocks are one place. The thumb steers ours, the other one has a will of its own. */
+/** The picture of the last minute before two rocks are one place. The thumb steers ours, the other one has a will of its own. It reads the run and never changes it. */
 import { Container, Graphics, Sprite, type Application } from 'pixi.js';
+import { between, BRIDGE, CROSS, crossing, homeward, isStraight, offOf, offsetOf, pressed, restOf, SLOW, wayOf, type Approach, type Boat } from '@game/approach';
 import { FLAT, ground, row, SIZE, type Point } from '@game/board';
 import type { Kind } from '@game/content';
+import type { Coming } from '@game/joining';
 import { inPicture } from '@game/raid';
-import type { Colony } from '@game/state';
+import type { Building, Colony } from '@game/state';
 import { place, type Art, type Turning } from '../art';
 import { Effects } from '../Effects';
 import { Lights } from '../Lights';
@@ -13,7 +15,6 @@ import { RockPicture } from '../Rock';
 import { Turned } from '../Turned';
 import { dim, DUSK } from '../gloom';
 import { Joint, seamAt } from './Joint';
-import { advance, BRIDGE, CROSS, crossing, isStraight, offOf, offsetOf, pressed, restOf, SLOW, wayOf, type Approach, type Boat } from './model';
 import { fitAll } from './pieces';
 
 /** What is to be heard. */
@@ -43,13 +44,14 @@ const JETS = {
 /** One of those that leave. */
 interface Leaving { readonly ship: Turned; readonly from: Point; readonly out: Point; readonly at: number; age: number }
 /** One of those that cross in front of us, and where it was when it turned round. */
-interface Crosser { readonly boat: Boat; readonly ship: Turned; readonly size: number; was: Boat['state']; turned: { readonly x: number; readonly y: number; readonly heading: number } | null }
+interface Crosser { readonly ship: Turned; readonly size: number; was: Boat['state']; turned: { readonly x: number; readonly y: number; readonly heading: number } | null }
 /** Who is in them, the largest last. */
 const CROSSERS = [['scout', 1.35], ['odo', 0.92], ['grund', 0.78]] as const;
 interface Sinking { readonly sprite: Sprite; readonly from: Point; readonly theirs: boolean; readonly lean: number; age: number }
 
-export class Joining {
-  readonly approach: Approach;
+export class Meeting {
+  /** As it is right now, between the last tick and the next. */
+  approach: Approach;
   readonly #app: Application;
   readonly #art: Art;
   readonly #sky: Sprite;
@@ -62,7 +64,9 @@ export class Joining {
   readonly #far = new Container();
   readonly #ours: RockPicture;
   readonly #theirs: RockPicture;
-  readonly #colonies: { readonly ours: Colony; readonly theirs: Colony };
+  /** What still stands on either, as far as anybody has seen. */
+  #colonies: { readonly ours: Colony; readonly theirs: Colony };
+  readonly #gone = new Set<number>();
   readonly #nozzles = new Graphics();
   /** Under our rock, on the ground, and over everything. */
   readonly #below: Lights;
@@ -74,14 +78,14 @@ export class Joining {
   readonly #boats: Leaving[] = [];
   readonly #crossers: readonly Crosser[];
   readonly #sinking: Sinking[] = [];
-  readonly #lost: { readonly id: number; readonly theirs: boolean; readonly at: number }[] = [];
+  /** Whatever has to go, and when. Those that have had their turn stay in `#doomed`. */
+  readonly #lost: { readonly building: Building; readonly theirs: boolean; readonly at: number }[] = [];
+  readonly #doomed = new Set<number>();
   #joint: Joint | null = null;
   #noises: Noise[] = [];
   #room = { top: 0, bottom: 0 };
   /** How much the panel below covers, as far as the view has followed it. */
   #low = -1;
-  #going = false;
-  #home = 0;
   #age = 0;
   #passed = 0;
   /** How hot the seam still is. */
@@ -90,13 +94,13 @@ export class Joining {
   #hold = 0;
   #shove = 0;
   #due = { roar: 0, siren: 0.5, grind: 0, spark: 0, walk: 0 };
-  /** Ledges and buildings that have given way as far as anybody has seen. */
+  /** Ledges that have given way as far as anybody has seen. */
   #broke = 0;
-  #burnt = 0;
   /** Each street of theirs, from the edge that meets ours inwards: how bright it is. */
   readonly #streets = Array.from({ length: SIZE }, () => 0);
 
-  constructor(app: Application, art: Art, approach: Approach, colonies: { readonly ours: Colony; readonly theirs: Colony }) {
+  /** It may be opened again from a save in the middle of it. What was lost by then is not seen to go a second time. */
+  constructor(app: Application, art: Art, approach: Coming, colonies: { readonly ours: Colony; readonly theirs: Colony }) {
     this.#app = app;
     this.#art = art;
     this.approach = approach;
@@ -114,7 +118,7 @@ export class Joining {
     // Dust of stone, and not steam.
     this.#effects.view.tint = 0xead2bd;
     this.#ferries = approach.mood === 'asked' ? (['scout', 'scout'] as const).map((name) => new Turned(art, name, 0.7)) : [];
-    this.#crossers = approach.boats.map((boat, n) => { const [name, size] = CROSSERS[n % CROSSERS.length] ?? CROSSERS[0], ship = new Turned(art, name, size); ship.view.visible = false; return { boat, ship, size, was: 'waiting', turned: null }; });
+    this.#crossers = approach.boats.map((boat, n) => { const [name, size] = CROSSERS[n % CROSSERS.length] ?? CROSSERS[0], ship = new Turned(art, name, size); ship.view.visible = false; return { ship, size, was: boat.state, turned: null }; });
     // Small jets that the two sides and the front of the rock have for steering and for slowing down.
     for (const { x, y, wide } of [...JETS.left, ...JETS.right, ...JETS.front]) this.#nozzles.roundRect(x - (wide ? 9 : 5), y - (wide ? 5 : 8), wide ? 18 : 10, wide ? 10 : 16, 4).fill(0x3c424d).stroke({ color: 0xd8703a, width: 2 });
     this.#far.addChild(this.#theirs.view);
@@ -122,6 +126,9 @@ export class Joining {
     this.#world.addChild(this.#far, this.#below.view, this.#near, this.#lamps.view, this.#guides, ...this.#ferries.map(({ view }) => view), ...this.#crossers.map(({ ship }) => ship.view), this.#effects.view, this.#above.view);
     app.stage.addChild(this.#sky, this.#dawn, this.#shade, this.#dust, this.#world);
     if (approach.mood === 'pushed') this.#man();
+    for (const id of [...approach.lost.ours, ...approach.lost.theirs]) { this.#gone.add(id); this.#doomed.add(id); }
+    this.#broke = approach.ledges;
+    if (approach.phase !== 'closing') this.#meet();
   }
 
   /** Everybody who lives there has a place in a boat, and all of them are away long before we are there. */
@@ -152,18 +159,15 @@ export class Joining {
     // At first we are seen to go sideways. The nearer they are, the more the view keeps the pair in the middle.
     const { x } = offsetOf(this.approach), ours = -118 + this.approach.x, middle = (ours + x / 2) * ease(gap, 330, 0);
     // In the end it goes to where the rock view has the two of them a moment later.
-    const p = ease(this.#home), fit = fitAll([offsetOf(this.approach)], width, height, ROOM.top, ROOM.bottom), mix = (from: number, to: number): number => from + (to - from) * p, now = mix(scale, fit.scale);
+    const p = ease(this.#home()), fit = fitAll([offsetOf(this.approach)], width, height, ROOM.top, ROOM.bottom), mix = (from: number, to: number): number => from + (to - from) * p, now = mix(scale, fit.scale);
     this.#world.scale.set(now);
     this.#world.position.set(mix(width / 2 - middle * scale, fit.x - ours * fit.scale), mix(height - bottom - over / 2 - 262 * scale, fit.y));
   }
-  /** Goes over to the rock view, while the day comes. Nothing else is to be done here after that. */
-  goHome(): void { this.#going = true; }
-  /** Whether it is there. */
-  get isHome(): boolean { return this.#home >= 1; }
-  #dayBreaks(dt: number): void {
-    if (!this.#going) return;
-    this.#home = motion.calm ? 1 : Math.min(1, this.#home + dt / 1.5);
-    const p = ease(this.#home), { mood } = this.approach, blend = (from: number, to: number): number => [16, 8, 0].reduce((sum, shift) => { const c = (from >> shift) & 255; return sum + (Math.round(c + (((to >> shift) & 255) - c) * p) << shift); }, 0), tint = blend(EVENING[mood], 0xffffff);
+  /** How far the view has gone over to the rock view, while the day comes. Whoever wants less motion waits here, and is there at once. */
+  #home(): number { return motion.calm ? 0 : homeward(this.approach); }
+  #dayBreaks(): void {
+    if (this.#home() === 0) return;
+    const p = ease(this.#home()), { mood } = this.approach, blend = (from: number, to: number): number => [16, 8, 0].reduce((sum, shift) => { const c = (from >> shift) & 255; return sum + (Math.round(c + (((to >> shift) & 255) - c) * p) << shift); }, 0), tint = blend(EVENING[mood], 0xffffff);
     this.#ours.view.tint = tint;
     // No day comes where nobody lives.
     this.#theirs.view.tint = mood === 'asked' ? tint : blend(EVENING.pushed, dim(DUSK.ground, 1));
@@ -182,18 +186,23 @@ export class Joining {
     return { ours: { x: ours.x, y: Math.sin(this.#age * 0.5) * 2 * free }, theirs: { x: ours.x + at.x, y: at.y + Math.sin(this.#age * 0.41 + 2) * 2.4 * free } };
   }
 
-  /** Returns what has just begun to be heard. */
-  update(dt: number): Noise[] {
-    const a = this.approach, before = a.phase;
+  /** From now on there is something between them. */
+  #meet(): void {
+    const { mood } = this.approach;
+    this.#joint = new Joint(this.#art, mood, restOf(this.approach));
+    this.#joint.view.tint = EVENING[mood];
+    this.#near.addChild(this.#joint.view);
+  }
+
+  /** Goes on to where the run is by now, `part` of the way to its next tick. Returns what has just begun to be heard. */
+  update(run: Coming, colonies: { readonly ours: Colony; readonly theirs: Colony }, part: number): Noise[] {
+    const { phase: before, age } = this.approach, a = this.approach = between(run, part), dt = Math.max(0, a.age - age), standing = (colony: Colony): Colony => ({ ...colony, buildings: colony.buildings.filter(({ id }) => !this.#gone.has(id)) });
+    this.#colonies = { ours: standing(colonies.ours), theirs: standing(colonies.theirs) };
     this.#noises = [];
     this.#age += dt;
-    advance(a, dt);
-    if (before === 'closing' && a.phase === 'pressing') {
-      this.#joint = new Joint(this.#art, a.mood, restOf(a));
-      this.#joint.view.tint = EVENING[a.mood];
-      this.#near.addChild(this.#joint.view);
-      this.#touch();
-    }
+    if (before === 'closing' && a.phase === 'pressing') { this.#meet(); this.#touch(); }
+    this.#doom(false, run.lost.ours);
+    this.#doom(true, run.lost.theirs);
     if (before === 'pressing' && a.phase === 'bridging') this.#noises.push('bridge');
     this.#cooling = a.phase === 'pressing' ? Math.max(a.heat, 0.25 * a.worked) : a.phase === 'closing' ? 0 : this.#cooling * Math.exp(-dt / 9);
     if (before === 'bridging' && a.phase === 'resting') this.#noises.push('done');
@@ -208,11 +217,11 @@ export class Joining {
     this.#burn(ours, theirs, dt);
     this.#light(ours, theirs, dt);
     this.#guide(ours, theirs);
-    if (a.mood === 'asked') { this.#ferry(theirs); this.#cross(ours, theirs, dt); } else { this.#leave(theirs, dt); this.#alarm(theirs, dt); }
+    if (a.mood === 'asked') { this.#ferry(theirs); this.#cross(ours, theirs); } else { this.#leave(theirs, dt); this.#alarm(theirs, dt); }
     if (a.phase === 'pressing') this.#press(ours, dt);
     if (a.phase !== 'closing') this.#give(ours, theirs);
     this.#sink(dt);
-    this.#dayBreaks(dt);
+    this.#dayBreaks();
     this.#bind(ours, dt);
     this.#below.end();
     this.#lamps.end();
@@ -255,7 +264,7 @@ export class Joining {
     jet({ x: theirs.x - 196, y: theirs.y + 22 }, -1, 0, Math.max(0, theirsPush) * 0.8, 0x5cffc8);
     jet({ x: theirs.x + 190, y: theirs.y + 22 }, 1, 0, Math.max(0, -theirsPush) * 0.8, 0x5cffc8);
     this.#due.roar -= dt;
-    if (this.#push + this.#hold > 0.35 && this.#due.roar <= 0 && a.phase !== 'resting') { this.#due.roar = 1; this.#noises.push('roar'); }
+    if (this.#push + this.#hold > 0.35 && this.#due.roar <= 0 && a.phase !== 'resting' && a.phase !== 'leaving') { this.#due.roar = 1; this.#noises.push('roar'); }
   }
 
   /** The lamps along the streets, and the windows. */
@@ -326,7 +335,7 @@ export class Joining {
     return [{ x: theirs.x - 128, y: theirs.y - 46 }, mid(-0.85), mid(1.15), { x: ours.x + 150, y: ours.y + 2 }];
   }
   /** Their boats go over between us, one at a time, and need room for it. */
-  #cross(ours: Point, theirs: Point, dt: number): void {
+  #cross(ours: Point, theirs: Point): void {
     const a = this.approach, lane = this.#lane(ours, theirs), next = a.boats.find(({ state, at }) => state === 'waiting' && a.gap < at + 62) ?? crossing(a);
     // Its way is marked out before it comes, and while it is on it.
     if (next !== undefined && a.phase === 'closing') {
@@ -339,17 +348,18 @@ export class Joining {
         this.#above.spot(p.x, p.y + 8, 9, 0xffffff, shine * wave);
       }
     }
-    for (const crosser of this.#crossers) {
-      const { boat, ship, size } = crosser;
+    for (const [n, crosser] of this.#crossers.entries()) {
+      const { ship, size } = crosser, boat = a.boats[n];
+      if (boat === undefined) continue;
       if (boat.state !== crosser.was) {
         if (boat.state === 'crossing') this.#noises.push('boat');
         if (boat.state === 'over') this.#noises.push('over');
-        if (boat.state === 'back') { this.#noises.push('back'); crosser.turned = { x: ship.view.x - theirs.x, y: ship.view.y - theirs.y, heading: this.#heading(lane, crosser.boat, theirs) }; }
+        if (boat.state === 'back') { this.#noises.push('back'); crosser.turned = { x: ship.view.x - theirs.x, y: ship.view.y - theirs.y, heading: this.#heading(lane, ship.view) }; }
         crosser.was = boat.state;
       }
       let there = 0, pose = { x: 0, y: 0, heading: 0 };
       if (boat.state === 'crossing') { const q = ease(boat.age / CROSS); pose = along(...lane, q); there = Math.min(1, boat.age * 2.5); }
-      else if (boat.state === 'over') { boat.age += dt; pose = along(...lane, 1); there = 1 - ease(boat.age - CROSS, 0.6, 2); }
+      else if (boat.state === 'over') { pose = along(...lane, 1); there = 1 - ease(boat.age - CROSS, 0.6, 2); }
       else if (boat.state === 'back' && crosser.turned !== null) {
         // Round in a curve, and home the way it came.
         const { x, y, heading } = crosser.turned, from = { x: theirs.x + x, y: theirs.y + y }, p = boat.age / 4.5;
@@ -365,9 +375,8 @@ export class Joining {
       this.#above.spot(bow.x, bow.y, 26, 0xfff0c0, 0.75 * there);
     }
   }
-  #heading(lane: readonly [Point, Point, Point, Point], boat: Boat, theirs: Point): number {
-    // The model has set its clock back already, so it is found by where it is.
-    const crosser = this.#crossers.find((one) => one.boat === boat), at = crosser?.ship.view ?? theirs;
+  /** The way that one was going. The run has set its clock back already, so it is found by where it is. */
+  #heading(lane: readonly [Point, Point, Point, Point], at: Point): number {
     let best = 0, near = Infinity;
     for (let n = 0; n <= 40; n += 1) { const p = along(...lane, n / 40), far = (p.x - at.x) ** 2 + (p.y - at.y) ** 2; if (far < near) { near = far; best = p.heading; } }
     return best;
@@ -412,21 +421,21 @@ export class Joining {
   #seam(ours: Point, p: number): Point { const { x, y } = seamAt(p); return { x: ours.x + x, y: ours.y + y }; }
 
   #touch(): void {
-    const { landed, mood } = this.approach, { ours } = this.#middles();
+    const { landed } = this.approach, { ours } = this.#middles();
     if (landed === null) return;
     this.#noises.push('touch');
     const hard = Math.min(1, landed.speed / (2 * SLOW));
     for (let n = 0; n < 9; n += 1) { const p = this.#seam(ours, n / 8); this.#effects.puff(p.x, p.y, 60 + hard * 70, 2.6 + chance(n), 26, (n % 2 === 0 ? -1 : 1) * 24); if (landed.speed > SLOW) this.#effects.sparks(p.x, p.y, 7, 70, 0xffc46a); }
     this.#effects.debris(ours.x + 140, ours.y - 40, Math.round(4 + hard * 10), 60 + hard * 50);
-    // What stands nearest to the edge goes first. Nothing that a rock cannot do without is taken.
-    this.#doom(false, landed.ours, 1.2, mood === 'pushed' ? 1.7 : 0.55);
-    this.#doom(true, landed.theirs, 0.4, mood === 'pushed' ? 1.7 : 0.55);
   }
-  /** Marks the buildings nearest to the seam to go, the first after `wait` seconds. */
-  #doom(theirs: boolean, count: number, wait: number, every: number): void {
-    const far = (cell: number): number => (theirs ? SIZE - 1 - row(cell) : row(cell)), going = new Set(this.#lost.filter((lost) => lost.theirs === theirs).map(({ id }) => id));
-    [...(theirs ? this.#colonies.theirs : this.#colonies.ours).buildings].filter(({ id, kind }) => kind !== 'command' && !going.has(id)).sort((one, two) => far(one.cell) - far(two.cell)).slice(0, count)
-      .forEach(({ id }, n) => { this.#lost.push({ id, theirs, at: this.approach.since + wait + n * every }); });
+  /** What has not stood through it goes one after the other: soon after they touch, and at once when it was the heat. */
+  #doom(theirs: boolean, lost: readonly number[]): void {
+    const { since, burnt, mood } = this.approach, wait = burnt > 0 ? 0 : theirs ? 0.4 : 1.2, every = mood === 'pushed' ? 1.7 : 0.55;
+    lost.filter((id) => !this.#doomed.has(id)).forEach((id, n) => {
+      const building = (theirs ? this.#colonies.theirs : this.#colonies.ours).buildings.find((b) => b.id === id);
+      this.#doomed.add(id);
+      if (building !== undefined) this.#lost.push({ building, theirs, at: since + wait + n * every });
+    });
   }
 
   /** Stone on stone. Nothing shakes: it is slow, and it throws dust and sparks for as long as somebody pushes. */
@@ -449,7 +458,6 @@ export class Joining {
       this.#above.spot(at.x, at.y, 13 + 12 * a.heat, a.heat > 0.7 ? 0xfff0d0 : 0xffd890, wave * glow * 0.9);
     }
     if (a.ledges > this.#broke) { this.#broke = a.ledges; this.#crack(ours); }
-    if (a.burnt > this.#burnt) { this.#burnt = a.burnt; this.#doom(a.burnt % 2 === 1, 1, 0, 0); }
     this.#due.grind -= dt;
     if (this.#due.grind <= 0 && pushed && hard > 0.3) { this.#due.grind = 1.3; this.#noises.push('grind'); }
   }
@@ -472,7 +480,7 @@ export class Joining {
       if (mood === 'pushed') this.#effects.puff(ours.x + x, ours.y + y + 6, 52, 1.8, 14);
       this.#effects.sparks(ours.x + x, ours.y + y - 4, mood === 'pushed' ? 6 : 3, 26, 0xffd8a0);
     }
-    if (phase !== 'resting' || mood !== 'asked') return;
+    if (phase === 'pressing' || phase === 'bridging' || mood !== 'asked') return;
     // They come over with lanterns, in no hurry.
     this.#due.walk -= dt;
     if (this.#due.walk > 0) return;
@@ -486,21 +494,19 @@ export class Joining {
       const lost = this.#lost[n];
       if (lost === undefined || (this.approach.phase === 'pressing' && lost.at > this.approach.since)) continue;
       this.#lost.splice(n, 1);
-      this.#fall(lost.id, lost.theirs, lost.theirs ? theirs : ours);
+      this.#fall(lost.building, lost.theirs, lost.theirs ? theirs : ours);
     }
   }
 
   /** It gives way slowly, into its own dust. Nobody was in it. */
-  #fall(id: number, theirs: boolean, at: Point): void {
-    const colony = theirs ? this.#colonies.theirs : this.#colonies.ours, n = colony.buildings.findIndex((b) => b.id === id), b = colony.buildings[n];
-    if (b === undefined) return;
-    colony.buildings.splice(n, 1);
+  #fall(b: Building, theirs: boolean, at: Point): void {
+    this.#gone.add(b.id);
     const p = inPicture(ground(b.cell)), sprite = new Sprite();
     this.#art.later(b.kind).then((texture) => { if (!sprite.destroyed) { sprite.texture = texture; place(sprite, b.kind); } }, () => undefined);
     sprite.position.set(p.x, p.y);
     sprite.tint = 0x8d8494;
     (theirs ? this.#far : this.#near).addChild(sprite);
-    this.#sinking.push({ sprite, from: p, theirs, lean: chance(id) < 0.5 ? -1 : 1, age: 0 });
+    this.#sinking.push({ sprite, from: p, theirs, lean: chance(b.id) < 0.5 ? -1 : 1, age: 0 });
     this.#effects.puff(at.x + p.x, at.y + p.y, 80, 3, 24);
     this.#noises.push('fall');
   }

@@ -1,19 +1,23 @@
-import { afterEach, expect, it } from 'vitest';
-import { fitAll, joined, placeOf, rockAt, wayBetween, type Piece } from './pieces';
+import { expect, it } from 'vitest';
+import type { Point } from '@game/board';
+import { placeOf, wayBetween, type Piece } from '@game/pieces';
+import type { GameState } from '@game/state';
+import { fitAll, rockAt } from './pieces';
 
-const piece = (rock: number, x: number, y: number): Piece => ({ rock, mood: 'asked', at: { x, y }, look: 'home', sent: [] });
-afterEach(() => { joined.now = []; });
+const piece = (rock: number, x: number, y: number): Piece => ({ rock, who: 'grund', how: 'asked', at: { x, y }, carts: [] });
+/** As much of a game as these questions need. */
+const lying = (...pieces: Piece[]): GameState => ({ joining: { pieces } }) as unknown as GameState;
 
 it('knows nothing of a place while rocks lie alone', () => {
-  expect(placeOf(0)).toBeNull();
-  expect(wayBetween(0, 4)).toBeNull();
+  expect(placeOf(lying(), 0)).toBeNull();
+  expect(wayBetween(lying(), 0, 4)).toBeNull();
 });
 it('finds the way between any two of three, and which of them a finger means', () => {
-  joined.now = [piece(4, 246, -154), piece(7, -246, -154)];
-  expect(wayBetween(4, 7)).toEqual({ x: -492, y: 0 });
-  expect(wayBetween(4, 0)).toEqual({ x: -246, y: 154 });
-  expect(wayBetween(4, 5)).toBeNull();
-  expect([rockAt({ x: 10, y: 20 }), rockAt({ x: 200, y: -120 }), rockAt({ x: -260, y: -200 })]).toEqual([0, 4, 7]);
+  const all = [piece(4, 246, -154), piece(7, -246, -154)], state = lying(...all), means = (p: Point): number => rockAt(all, p);
+  expect(wayBetween(state, 4, 7)).toEqual({ x: -492, y: 0 });
+  expect(wayBetween(state, 4, 0)).toEqual({ x: -246, y: 154 });
+  expect(wayBetween(state, 4, 5)).toBeNull();
+  expect([means({ x: 10, y: 20 }), means({ x: 200, y: -120 }), means({ x: -260, y: -200 })]).toEqual([0, 4, 7]);
 });
 it.each([[390, 844, 146, 325], [360, 640, 146, 294]])('gets all of them on a screen of %i by %i', (width, height, top, bottom) => {
   for (const ats of [[{ x: 246, y: -154 }], [{ x: 246, y: -154 }, { x: -246, y: -154 }]]) {

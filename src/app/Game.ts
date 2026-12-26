@@ -12,6 +12,7 @@ import {
   blueprintsFor, choicesOf, choose, deal, isAhead, isNewer, isUntouched, joined, lasting, mustName, name, newCharter, newProfile, nextTale, openProfile, parseOther, pick, settle, unseenFrom,
   type Friend, type Profile, type ProfileStore, type Settings,
 } from '@progress/profile';
+import type { Noise } from '@render/joining/Meeting';
 import { motion } from '@render/motion';
 import type { SceneName, Scenes, Stage } from '@render/Stage';
 import type { CaptainId } from '../story/captains';
@@ -30,7 +31,7 @@ import { whyLost } from './why';
 import type { Drag, ViewId } from './views/view';
 
 export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'lost' | 'over' | 'choice'
-  | 'captain' | 'name' | 'finale' | 'blueprint' | 'belt' | 'beltOver' | 'archive' | 'settings' | 'guest';
+  | 'captain' | 'name' | 'finale' | 'blueprint' | 'belt' | 'beltOver' | 'archive' | 'settings';
 /** What the last contract came to, for the screens after it. */
 export interface Outcome { readonly contract: ContractId; readonly day: number; readonly goal: Progress; readonly reason: 'late' | 'command' | 'gaveUp';
   /** Somebody's last word on it. Nobody has one for a captain who gave up. */
@@ -45,6 +46,8 @@ export interface BeltOutcome { readonly state: GameState; readonly best: number;
 
 /** Always one that has a belt code. */
 export const freshSeed = (): number => (crypto.getRandomValues(new Uint32Array(1))[0] ?? 1) % CODES;
+/** What is heard while two rocks are brought together. */
+const NOISES: Readonly<Record<Noise, CueName>> = { roar: 'roar', siren: 'siren', grind: 'grind', touch: 'thud', crack: 'thud', fall: 'thud', bridge: 'dock', laid: 'place', done: 'gate', boat: 'whoosh', over: 'built', back: 'refuse' };
 const LESS_MOTION = '(prefers-reduced-motion: reduce)';
 const ENDING_SECONDS = 1.8;
 /** A finger that moves less than this has only trembled. */
@@ -159,8 +162,6 @@ export class Game {
     if (this.#demo === null) { this.#demo = new Show(freshSeed()); this.#settled(); this.#stage?.show('board'); }
     this.#go('title');
   }
-  /** Puts something on the canvas that no contract knows of. Whoever does so draws the interface for it. */
-  receive(make: Parameters<Stage['showGuest']>[0]): void { this.session = null; this.#demo = null; this.#stage?.showGuest(make); this.#go('guest'); }
   archive(): void { this.#go('archive'); }
   settings(): void { this.#go('settings'); }
 
@@ -300,7 +301,7 @@ export class Game {
   /** Spares the battery while nothing happens that a player would see. */
   #hasten(): void {
     const { session, screen } = this, unseen = this.#broken || this.sideways || document.visibilityState === 'hidden';
-    const busy = this.#finger !== null || this.#ending > 0 || screen === 'flight' || screen === 'finale' || screen === 'guest' || screen === 'title' || (screen === 'play' && session?.stopped === false);
+    const busy = this.#finger !== null || this.#ending > 0 || screen === 'flight' || screen === 'finale' || screen === 'title' || (screen === 'play' && session?.stopped === false);
     this.#stage?.hurry(unseen ? 'none' : busy ? 'full' : 'half');
   }
 
@@ -317,7 +318,6 @@ export class Game {
       return;
     }
     if (stage.finale !== null) { stage.finale.update(dt); return; }
-    if (this.screen === 'guest') { stage.guest?.update(dt); return; }
     const { session } = this;
     if (session !== null) {
       session.advance(seconds);
@@ -329,6 +329,7 @@ export class Game {
       // The picture may have moved under a finger that keeps still.
       if (this.#finger?.dragging === true) this.#drag(this.#finger, 'move');
       stage.scene?.draw(session.state, session.rock, session.looks[scene], session.part, dt);
+      for (const noise of stage.scene?.heard?.() ?? []) this.cue(NOISES[noise]);
       if (this.#ending > 0) { this.#ending -= seconds; if (this.#ending <= 0) this.#finish(session.state); }
     } else if (this.#demo !== null) {
       const show = this.#demo;

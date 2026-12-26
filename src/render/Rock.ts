@@ -3,14 +3,18 @@ import { Container, Sprite, Texture, type Renderer } from 'pixi.js';
 import { CRATERS, ground, type Point } from '@game/board';
 import { inPicture } from '@game/raid';
 import { beltRock } from '@game/belt';
+import { pieceOf } from '@game/pieces';
 import type { Building, Colony, GameState } from '@game/state';
 import { isLate, place, seamArt, type Art } from './art';
 import { Bells, firesOf } from './Bells';
 import { gunOf, headOf, pointHead, type Gun } from './guns';
 import { Shards } from './Shards';
 
-/** The picture of the ground of a rock. The courthouse stands on its own, whoever holds it. */
-export const landOf = (state: GameState, { rock, owner }: Colony): string => (owner === 'us' ? 'home' : isTribunal(state, rock) ? 'tribunal' : `rival-${owner}`);
+/** The picture of the ground of a rock. The courthouse stands on its own, whoever holds it, and a rock that joined ours still looks like whoever brought it. */
+export function landOf(state: GameState, { rock, owner }: Colony): string {
+  const who = pieceOf(state, rock)?.who ?? owner;
+  return who === 'us' ? 'home' : isTribunal(state, rock) ? 'tribunal' : `rival-${who}`;
+}
 export const isTribunal = (state: GameState, rock: number): boolean => beltRock(state, rock)?.look === 'map-tribunal';
 
 interface Stood { readonly view: Container; readonly body: Sprite; readonly gun: Gun | undefined; readonly head: Sprite | null; readonly at: Point }

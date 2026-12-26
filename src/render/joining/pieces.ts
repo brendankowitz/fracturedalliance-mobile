@@ -1,33 +1,11 @@
-/** The rocks that have become one place with Anvil, and how to get all of them on the screen. There can be more than two. */
+/** How to get all the rocks of one place on the screen, and which of them a finger means. */
 import { FLAT, type Point } from '@game/board';
-import type { Ore } from '@game/content';
-import type { Mood } from './model';
+import type { Piece } from '@game/pieces';
 
-export interface Piece {
-  readonly rock: number;
-  readonly mood: Mood;
-  /** Where the middle of it lies from the middle of Anvil. */
-  readonly at: Point;
-  /** The picture of its ground. */
-  readonly look: string;
-  /** Crates that set out for Anvil since the last frame. */
-  readonly sent: Ore[];
-}
-/** Only ever set by the trial. The game knows nothing of joined rocks yet, and its saves have no word for them. */
-export const joined: { now: readonly Piece[] } = { now: [] };
-
-export const pieceOf = (rock: number): Piece | undefined => joined.now.find((piece) => piece.rock === rock);
-/** Where a rock lies from Anvil, or null when it is no part of the place. */
-export const placeOf = (rock: number): Point | null => (joined.now.length === 0 ? null : rock === 0 ? { x: 0, y: 0 } : pieceOf(rock)?.at ?? null);
-/** From one rock to another, or null when they do not lie together. */
-export function wayBetween(from: number, to: number): Point | null {
-  const a = placeOf(from), b = placeOf(to);
-  return a === null || b === null || from === to ? null : { x: b.x - a.x, y: b.y - a.y };
-}
 /** The rock that a finger means when all of them are on the screen. `p` is seen from Anvil. */
-export function rockAt(p: Point): number {
+export function rockAt(pieces: readonly Piece[], p: Point): number {
   const far = ({ x, y }: Point): number => (x - p.x) ** 2 + ((y - p.y) / FLAT) ** 2;
-  return joined.now.reduce((best, { rock, at }) => (far(at) < far(best.at) ? { rock, at } : best), { rock: 0, at: { x: 0, y: 0 } }).rock;
+  return pieces.reduce((best, { rock, at }) => (far(at) < far(best.at) ? { rock, at } : best), { rock: 0, at: { x: 0, y: 0 } }).rock;
 }
 
 /** How far a rock reaches from its middle, down to where its keel gets thin. */
