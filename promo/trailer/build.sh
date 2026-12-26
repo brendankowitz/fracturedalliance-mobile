@@ -9,9 +9,9 @@ for shot in $(sed -n 's/^def \([a-z]*\)_s().*/\1/p' "$here/cine.py"); do
   [ "$shot" = tribunal ] || [ -f "$out/stills/$shot.png" ] || SPP=${SPP:-32} W=${W:-1120} "$1" "$here/cine.py" "$out/stills" "$shot"
 done
 # The opening has no stills of its own. A pose from each of its scenes does.
-for pose in room:60 plan:68 failure:40 handset:30 apart:40 drift:40 smile:60; do
-  scene=${pose%%:*}; at=${pose##*:}
-  [ -f "$out/poses/$scene/00$at.webp" ] || SPP=${SPP:-32} W=${W:-1120} "$1" "$here/opening.py" "$out" "$scene" "--at=$at"
+for pose in opening/plan:68 opening/failure:40 opening/apart:40 opening/drift:40 opening/wake:80 screen/room:60 screen/nobody:30; do
+  scene=${pose#*/}; at=${scene##*:}; scene=${scene%%:*}
+  [ -f "$out/poses/$scene/00$at.webp" ] || SPP=${SPP:-32} W=${W:-1120} "$1" "$here/${pose%%/*}.py" "$out" "$scene" "--at=$at"
 done
 node "$here/boards.mjs" "$out"
 "$1" "$here/script.py"

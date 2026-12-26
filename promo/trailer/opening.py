@@ -1,6 +1,6 @@
 """The opening, as the engine desk saw it: the control room, the plan of the great move, and the end of Concord. Stop motion like puppets.py, which this uses.
 
-Usage: opening.py <media dir> <scene> ... [--at 0,12,24]     room, plan, failure, apart, drift, wake and order. The calls are in screen.py. Writes <media dir>/poses/<scene>, as puppets.py does."""
+Usage: opening.py <media dir> <scene> ... [--at 0,12,24]     plan, failure, apart, drift, wake and order. The control room and the calls are in screen.py. Writes <media dir>/poses/<scene>, as puppets.py does."""
 import os, sys, math, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import puppets as P
@@ -83,7 +83,7 @@ class Room:
         box((.34, 5.0, .82), (WALL + .3, 0, 3.71), DARK(), bevel=.03); self.lights.append(light(words(text, (WALL + .49, 0, 4.12), .46, lamp(RED, 11)), 11)); self.beams = []
         for y in (-2.85, 2.85): cyl(.15, .1, (WALL + .4, y, 4.05), BRONZE()); self.lights.append(light(ball(.17, (WALL + .4, y, 4.24), lamp(RED, 16)), 16)); self.beams.append(lit(RED, (WALL + 1.1, y, 4.2), 130, .4))
         self.fill = lit('#8fb8ff', (-1.7, -.6, 1.9), 60, .7)
-        # The desk: dials, switches, and a telephone.
+        # The desk: dials and switches. screen.py puts the glass on it.
         for y in (-3.3, -2.1, -.9, .3):
             box((.62, 1.0, .5), (-.55, y, -.13), shell, bevel=.03)
             for i in range(3):
@@ -103,22 +103,6 @@ class Falling:
         q = random.Random(7); m = clay.clay('#8a7a68', '#4c433f'); self.bits = [(Rig(new(P.rock.boulder, (0, 0, 0), q.uniform(*size), m, i, 3, .7)), Vector(middle) + Vector((q.uniform(-1, 1) * wide[0], q.uniform(-1, 1) * wide[1], 0)), q.randrange(16), q.uniform(-3, 3)) for i in range(count)]; self.high = high
     def __call__(self, n, since=0):
         for r, at, late, spin in self.bits: a = (n - since - late) % 18; t = a / 12; ok = n - since >= late and .5 * 5.5 * t * t < self.high; show(r.things, ok); r.set(at + Vector((0, 0, self.high - .5 * 5.5 * t * t)), (spin * t, spin * t * .7, 0))
-def phone(off=False):
-    keep = cine.handset; hs = new(keep); cine.handset = lambda: None; cine.phone(); cine.handset = keep; bulb = lamp(RED, 30).node_tree.nodes['Principled BSDF'].inputs['Emission Strength']; r = Rig(hs, (-.12, 1.75, .3))
-    if off:
-        pts = [Vector((-.1, 2.05, -.06)), Vector((.3, 2.2, -.1)), Vector((.72, 1.75, -.1)), Vector((.55, 1.5, -.06))]; curl = []
-        for i in range(150): t = i / 149; a, b, c, d = pts; s = 1 - t; p = a * s ** 3 + b * 3 * s * s * t + c * 3 * s * t * t + d * t ** 3; curl.append(tuple(p + Vector((0, .035 * math.cos(i * .8), .035 + .035 * math.sin(i * .8)))))
-        tube(curl, .012, DARK())
-    return r, bulb
-
-def room(shot=1):
-    """All is well. Then the sign comes on."""
-    it = Room('ENGINE 4: OFF COURSE'); _, bulb = phone(); once = []; since = 8
-    def pose(n):
-        on = flash(n, since); it(n, on, key(n, (since, .0), (since + 10, .35), (130, .55))); it.plan(None if n < 40 else 0, 0, on, key(n, (0, 0.), (130, .2))); bulb.default_value = 30 if (n // 5) % 2 and n > since else 2
-        cam((key(n, (0, 5.7), (131, 3.5)), key(n, (0, 1.6), (131, .5)), key(n, (0, 1.75), (131, 1.85))), (-3.6, key(n, (0, .1), (131, -.05)), key(n, (0, 1.75), (131, 1.95))), 27, .35)
-        if not once: once.append(1); night(.08); glow((1.4, 2.5, 2.2), '#ffb070', 30, .5)
-    return pose
 def plan(shot=2):
     """Along the promised road, the wrong way: from the orbit nobody reached, back to the world, and to engine four."""
     it = Room('ENGINE 4: OFF COURSE'); once = []
@@ -231,7 +215,7 @@ def order(shot=34):
         under[0].data.energy = 9 * (1 - n / 90) * (1 + jog('u', n, .2)); cam((3.9 - n * .007, -.55 + n * .003, .12), (0, 0, .2), 42, .3, roll=.04)
         if not once: once.append(1); night(.4); glow((2.4, -2.0, 1.9), '#ffd8a8', 170, .5)
     return pose
-P.SCENES = {'room': (room, 1, 0, .8), 'plan': (plan, 2, 0, .8), 'failure': (failure, 3, 0, .8), 'apart': (apart, 5, 0, 1), 'drift': (drift, 30, 0, 1), 'wake': (wake, 36, 0, 1), 'order': (order, 34, 0, .8), }
+P.SCENES = {'plan': (plan, 2, 0, .8), 'failure': (failure, 3, 0, .8), 'apart': (apart, 5, 0, 1), 'drift': (drift, 30, 0, 1), 'wake': (wake, 36, 0, 1), 'order': (order, 34, 0, .8), }
 if __name__ == '__main__':
     at = next((a[5:] for a in sys.argv if a.startswith('--at=')), None)
     for name in P.ARGS[1:] or P.SCENES: P.shoot(name, [int(v) for v in at.split(',')] if at else None)

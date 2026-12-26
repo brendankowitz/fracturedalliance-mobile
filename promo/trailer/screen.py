@@ -1,5 +1,6 @@
 """The calls. Everybody in the belt has the same thing for them: a pane of glass on a brass foot. Stop motion like puppets.py, which this uses.
 
+    room     the control room of the great move, before anybody calls
     nobody   the engine desk calls, on the last night, and gets no answer
     news     what the belt is told about Odo
     sos      Odo calls, and we answer
@@ -81,6 +82,14 @@ def press(hand, n, at, up):
     tip = on_glass(at); k = key(n, (up - 13, 1.), (up - 3, .12), (up, 0.), (up + 2, 0.), (up + 13, 1.)); hand.set(tuple(tip + Vector((1.1 * k, .75 * k, -.55 * k)))); show(hand.things, up - 13 < n < up + 13)
 
 # ---------------------------------------------------------------- the calls
+def room(shot=1):
+    """All is well, and the line is open. Then the sign comes on."""
+    it = Room('ENGINE 4: OFF COURSE'); g = Glass((.0, 1.55, -.16), .2, .8); im = Image.new('RGB', (WIDE, TALL)); d = ImageDraw.Draw(im); d.ellipse((WIDE // 2 - 110, 170, WIDE // 2 + 110, 390), outline=rgb(CYAN, .8), width=8); d.text((WIDE // 2, 530), 'LINE OPEN', font=face(150), fill=rgb(CYAN), anchor='mm'); im = glowing(im, .5); once = []; since = 8
+    def pose(n):
+        on = flash(n, since); it(n, on, key(n, (since, .0), (since + 10, .35), (130, .55))); it.plan(None if n < 40 else 0, 0, on, key(n, (0, 0.), (130, .2))); g.show(lines(im, n // 3), .2, CYAN, .35)
+        cam((key(n, (0, 5.7), (131, 3.5)), key(n, (0, 1.6), (131, .5)), key(n, (0, 1.75), (131, 1.85))), (-3.6, key(n, (0, .1), (131, -.05)), key(n, (0, 1.75), (131, 1.95))), 27, .35)
+        if not once: once.append(1); night(.08); glow((1.4, 2.5, 2.2), '#ffb070', 30, .5)
+    return pose
 def nobody(shot=4):
     it = Room('STABILITY CRITICAL'); g = Glass((.2, 1.4, -.12), .2, .9); dust = O.Falling(26, (.1, 1.4, -.1), (.9, 1.3), 1.9); once = []
     def pose(n):
@@ -119,7 +128,7 @@ def end(shot=32):
         red[0].data.energy = red[1] * on; rim[0].data.energy = rim[1] * key(n, (0, .3), (54, 1.), (off, 1.), (off + 2, .45)); cool[0].data.energy = cool[1] * key(n, (0, .4), (54, .8)); cam((4.7 - n * .006, -.3, -.55), (0, -.1, -.62), 58, .35)
         if not once: once.append(1); night(.03)
     return pose
-P.SCENES = {'nobody': (nobody, 4, 0, .8), 'news': (news, 33, 0, .8), 'sos': (sos, 35, 0, .8), 'again': (again, 29, 0, .8), 'end': (end, 32, 0, .8)}
+P.SCENES = {'room': (room, 1, 0, .8), 'nobody': (nobody, 4, 0, .8), 'news': (news, 33, 0, .8), 'sos': (sos, 35, 0, .8), 'again': (again, 29, 0, .8), 'end': (end, 32, 0, .8)}
 if __name__ == '__main__':
     at = next((a[5:] for a in sys.argv if a.startswith('--at=')), None)
     for name in P.ARGS[1:] or P.SCENES: P.shoot(name, [int(v) for v in at.split(',')] if at else None)
