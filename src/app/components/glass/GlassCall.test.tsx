@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { DAY } from '@game/content';
 import { newGame } from '@game/newGame';
 import { Session } from '../../Session';
 import type { Call } from '../../story';
@@ -62,6 +63,20 @@ it('never loses an ignored call', () => {
   expect(session.call).toBeNull();
   for (let n = 0; n < 20; n += 1) session.advance(0.1);
   expect(session.call).toMatchObject({ id: first.id });
+});
+it('lets others ring while an ignored caller keeps quiet', () => {
+  const state = newGame('1', 3), session = new Session(state, [], false), first = session.call;
+  if (first === null) throw new Error('Nobody rang');
+  session.call = null;
+  // Two calls are due at once: the hello, and the one about the red ship.
+  state.tick = 80 * DAY;
+  session.advance(0.1);
+  expect(session.call).toMatchObject({ id: first.id });
+  session.call = { ...first, rings: true };
+  session.ignore();
+  session.advance(0.1);
+  expect(session.call).not.toBeNull();
+  expect(session.call).not.toMatchObject({ id: first.id });
 });
 it('does not cut into whatever a finger is doing', () => {
   const session = new Session(newGame('1', 3), [], false), first = session.call;
