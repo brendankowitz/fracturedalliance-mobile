@@ -29,7 +29,7 @@ import { whyLost } from './why';
 import type { Drag, ViewId } from './views/view';
 
 export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'lost' | 'over' | 'choice'
-  | 'captain' | 'name' | 'finale' | 'blueprint' | 'belt' | 'beltOver' | 'archive' | 'settings';
+  | 'captain' | 'name' | 'finale' | 'blueprint' | 'belt' | 'beltOver' | 'archive' | 'settings' | 'guest';
 /** What the last contract came to, for the screens after it. */
 export interface Outcome { readonly contract: ContractId; readonly day: number; readonly goal: Progress; readonly reason: 'late' | 'command' | 'gaveUp';
   /** Somebody's last word on it. Nobody has one for a captain who gave up. */
@@ -158,6 +158,8 @@ export class Game {
     if (this.#demo === null) { this.#demo = new Show(freshSeed()); this.#settled(); this.#stage?.show('board'); }
     this.#go('title');
   }
+  /** Puts something on the canvas that no contract knows of. Whoever does so draws the interface for it. */
+  receive(make: Parameters<Stage['showGuest']>[0]): void { this.session = null; this.#demo = null; this.#stage?.showGuest(make); this.#go('guest'); }
   archive(): void { this.#go('archive'); }
   settings(): void { this.#go('settings'); }
 
@@ -297,7 +299,7 @@ export class Game {
   /** Spares the battery while nothing happens that a player would see. */
   #hasten(): void {
     const { session, screen } = this, unseen = this.#broken || this.sideways || document.visibilityState === 'hidden';
-    const busy = this.#finger !== null || this.#ending > 0 || screen === 'flight' || screen === 'finale' || screen === 'title' || (screen === 'play' && session?.stopped === false);
+    const busy = this.#finger !== null || this.#ending > 0 || screen === 'flight' || screen === 'finale' || screen === 'guest' || screen === 'title' || (screen === 'play' && session?.stopped === false);
     this.#stage?.hurry(unseen ? 'none' : busy ? 'full' : 'half');
   }
 
@@ -314,6 +316,7 @@ export class Game {
       return;
     }
     if (stage.finale !== null) { stage.finale.update(dt); return; }
+    if (this.screen === 'guest') { stage.guest?.update(dt); return; }
     const { session } = this;
     if (session !== null) {
       session.advance(seconds);

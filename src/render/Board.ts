@@ -29,6 +29,7 @@ import { Tide } from './Tide';
 import type { Scene } from './scene';
 import { CLOSER, Ships } from './Ships';
 import { Turned } from './Turned';
+import { Beside, joined, wayBetween } from './joining/Beside';
 
 export interface Look {
   /** The building being placed, and where. */
@@ -132,6 +133,10 @@ export class Board implements Scene<Look> {
   /** Dust that falls behind while we fly. */
   readonly #dust = new Graphics();
   #room = { top: 0, bottom: 0 };
+  /** Only in the trial of joined rocks: the one next to this, and how far the view still has to go from there to here. */
+  #beside: Beside | null = null;
+  #shown: number | null = null;
+  #pan: Point = { x: 0, y: 0 };
   /** From the usual view, at 0, to that of a battle, at 1. */
   #up = 0;
 
@@ -300,6 +305,7 @@ export class Board implements Scene<Look> {
     if (colony === undefined) return;
     this.#time += dt;
     this.#layRock(state, colony);
+    this.#beside?.update(state, dt);
     this.#shards?.prepare();
     this.#shards?.pose(1, dt);
     this.#layTiles(state, colony, look);
@@ -324,8 +330,11 @@ export class Board implements Scene<Look> {
     this.#drift(rock === 0 && state.burn.flight !== null, dt);
     this.#tide.update(rock === 0 ? state : null, this.#sky, this.#app, { top: this.#room.top, free: this.#app.screen.height - this.#room.top - this.#room.bottom }, dt, this.#fresh, (state.tick + part) / TICKS_PER_SECOND);
     this.#world.rotation = this.#tide.lean;
+    const go = Math.exp(-dt * 4.5);
+    this.#pan = { x: this.#pan.x * go, y: this.#pan.y * go };
+    this.#world.x = this.#app.screen.width / 2 + this.#pan.x * this.#world.scale.x;
     this.#fresh = false;
-    this.#world.y = this.#middle - LIFT * this.#away * this.#world.scale.y + Math.sin(this.#time * 60) * (motion.calm ? 0 : this.#shake * 4);
+    this.#world.y = this.#middle - LIFT * this.#away * this.#world.scale.y + Math.sin(this.#time * 60) * (motion.calm ? 0 : this.#shake * 4) + this.#pan.y * this.#world.scale.y;
   }
 
   /** The fire in the engines of the great tide, seen from above, because the bells under the rock are often out of sight. It is steady: only burning hard makes it larger. */
@@ -401,7 +410,8 @@ export class Board implements Scene<Look> {
     for (const stood of this.#stood.values()) stood.view.destroy({ children: true });
     this.#seams.clear();
     this.#stood.clear();
-    const look = landOf(state, colony), holes = colony.site.craters.filter((c) => !CRATERS.includes(c));
+    this.#join(state, colony);
+    const look = joined.now?.rock === colony.rock ? joined.now.look : landOf(state, colony), holes = colony.site.craters.filter((c) => !CRATERS.includes(c));
     this.#show(this.#rock, look, 'home', laid);
     for (const old of this.#craters.removeChildren()) old.destroy();
     this.#shards?.destroy();
@@ -427,6 +437,20 @@ export class Board implements Scene<Look> {
       this.#things.addChild(sprite);
       this.#seams.set(cell, sprite);
     });
+  }
+
+  /** Lays the other half of a joined place next to this one. Whoever crosses over sees the view glide there, and no cut. */
+  #join(state: GameState, { rock }: Colony): void {
+    const from = this.#shown === null ? null : wayBetween(this.#shown, rock), { now } = joined;
+    this.#shown = rock;
+    if (from !== null && !motion.calm) this.#pan = from;
+    this.#beside?.destroy();
+    this.#beside = now === null || (rock !== 0 && rock !== now.rock) ? null : new Beside(this.#art, state, rock, now);
+    if (this.#beside === null) return;
+    const { behind, between, before } = this.#beside;
+    this.#world.addChildAt(behind, this.#world.getChildIndex(this.#rock));
+    this.#world.addChildAt(between, this.#world.getChildIndex(this.#tiles));
+    this.#world.addChildAt(before, this.#world.getChildIndex(this.#things) + 1);
   }
 
   /** Puts a picture on a sprite once it is here, unless another rock has been laid out in the meantime. */

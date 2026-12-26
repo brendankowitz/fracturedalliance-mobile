@@ -10,9 +10,16 @@ import './app/app.css';
 
 const root = document.getElementById('root');
 if (root === null) throw new Error('The page has no #root');
-const game = new Game(browserStore);
-// Everything a phone needs to start without a net is fetched once the title is up. `vite dev` has no worker.
-if (import.meta.env.PROD) {
-  const quiet = game.watch(() => { if (game.screen === 'title') { quiet(); void offline.start(); } });
+// Only for whoever knows the address: a trial that is no part of the game, and keeps nothing.
+const trial = new URLSearchParams(window.location.search).get('join');
+if (trial !== null) void import('./app/join/JoinTrial').then(({ JoinTrial }) => { createRoot(root).render(<JoinTrial asked={trial} />); });
+else begin(root);
+
+function begin(host: HTMLElement): void {
+  const game = new Game(browserStore);
+  // Everything a phone needs to start without a net is fetched once the title is up. `vite dev` has no worker.
+  if (import.meta.env.PROD) {
+    const quiet = game.watch(() => { if (game.screen === 'title') { quiet(); void offline.start(); } });
+  }
+  createRoot(host).render(<Boundary broke={() => { game.broke(); }} clear={() => { game.clear(); }}><App game={game} /></Boundary>);
 }
-createRoot(root).render(<Boundary broke={() => { game.broke(); }} clear={() => { game.clear(); }}><App game={game} /></Boundary>);
