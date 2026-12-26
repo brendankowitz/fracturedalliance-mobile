@@ -1,6 +1,7 @@
 /** The nine contracts as data. What people say in them is in src/story, and when they say it in src/app/story. */
 import type { BeltPlan } from './belt';
 import type { Kind, Ore } from './content';
+import type { JoinPlan } from './joining';
 import type { OrderPlan } from './orders';
 import type { Rival } from './state';
 import type { Tale } from './tale';
@@ -21,7 +22,9 @@ export type Goal =
   | { readonly kind: 'barrage'; readonly buildings: number }
   /** Break the command of either of the two, or reach this much trust with both. */
   | { readonly kind: 'breakOrPeace'; readonly trust: number }
-  | { readonly kind: 'reach'; readonly place: string };
+  | { readonly kind: 'reach'; readonly place: string }
+  /** Make somebody's rock a part of ours. Who, and what it takes, is in `joins`. */
+  | { readonly kind: 'join' };
 
 export interface Raid {
   readonly day: number;
@@ -61,6 +64,7 @@ export interface ContractDef {
     /** The hits that the walls round each command take before it feels one. */
     readonly walls: Readonly<Record<'hollum' | 'grund', number>>;
   };
+  readonly joins?: JoinPlan;
   /** The most trust that they start with, however well we parted. Whoever was made a friend by a blueprint is one all the same. */
   readonly mostTrust?: Readonly<Partial<Record<Rival, number>>>;
   /** Buildings that cannot be built from the first day, and the day from which they can. */

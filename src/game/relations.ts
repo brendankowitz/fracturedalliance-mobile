@@ -9,6 +9,7 @@ import { bank, supply } from './colony';
 import { DAY, ORES, TANK, type Ore } from './content';
 import { sendOff } from './journeys';
 import { clearDay, isWar, planRaid, warning, type Coming } from './raid';
+import { isPart } from './pieces';
 import { createRng } from './rng';
 import { isLast } from './court';
 import { enemyOf, refusedBy } from './sides';
@@ -179,7 +180,8 @@ export function wouldTrust(state: GameState, who: Rival): boolean {
 
 /** Whether a truce holds with them. */
 export const atPeace = (state: GameState, who: Rival): boolean => state.relations.truce[who] !== null;
-export const isBroken = (state: GameState, who: Rival): boolean => state.relations.broken.includes(who);
+/** Whether nobody is left to talk to, or to send ships: their command is gone, or they have become a part of us. */
+export const isBroken = (state: GameState, who: Rival): boolean => state.relations.broken.includes(who) || isPart(state, who);
 /** Ticks until a truce runs out. */
 export function truceLeft(state: GameState, who: Rival): number | null {
   const signed = state.relations.truce[who];

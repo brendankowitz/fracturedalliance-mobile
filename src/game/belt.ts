@@ -11,6 +11,7 @@ import { DAY, ORES, RESERVE_DAYS, type Ore, type Seam } from './content';
 import { lateFeeOf, lateFeeStays } from './fleet';
 import { ambush, freightTrip, halve, newRoute, resale, route, runFreight, type Ambush, type Cargo, type Route } from './freight';
 import { journey, moveJourneys, sendOff, type Journey } from './journeys';
+import { pieceOf, wayBetween } from './pieces';
 import { newRival, rebuild } from './rival';
 import { mixSeed } from './rng';
 import { seek, seeker, type Seeker } from './seeker';
@@ -139,7 +140,7 @@ export function siteOf(state: GameState, { id, rich, ice }: BeltRock): Site {
 /** The minefields on a straight way from one rock to another. */
 export function minesBetween(state: GameState, from: number, to: number): Point[] {
   const a = beltRock(state, from), b = beltRock(state, to);
-  if (a === undefined || b === undefined) return [];
+  if (a === undefined || b === undefined || wayBetween(state, from, to) !== null) return [];
   const x = b.x - a.x, y = b.y - a.y, long = x * x + y * y;
   return state.belt.mines.filter((mine) => {
     const along = Math.max(0, Math.min(1, ((mine.x - a.x) * x + (mine.y - a.y) * y) / long));
@@ -149,13 +150,13 @@ export function minesBetween(state: GameState, from: number, to: number): Point[
 
 /** What to say of mines on the way. On a slow orbit the way moves while a ship is on it, so nobody can be sure. */
 export const mineRisk = (state: GameState, from: number, to: number, cost: string): string | null =>
-  state.belt.mines.length === 0 ? null : state.belt.shape === 'orbit' ? 'There may be mines on the way' : minesBetween(state, from, to).length > 0 ? `Mines on the way: ${cost}` : null;
+  state.belt.mines.length === 0 || wayBetween(state, from, to) !== null ? null : state.belt.shape === 'orbit' ? 'There may be mines on the way' : minesBetween(state, from, to).length > 0 ? `Mines on the way: ${cost}` : null;
 
 /** The rock in the middle of a long drift, when it is somebody's and lies between these two. It stays the same one when Anvil moves. */
 function gate(state: GameState, from: number, to: number): BeltRock | null {
   const { shape: kind, map } = state.belt, a = beltRock(state, from), b = beltRock(state, to);
-  if (kind !== 'drift' || a === undefined || b === undefined) return null;
-  const middle = map.filter(({ id }) => id !== 0).sort((one, other) => one.y - other.y)[Math.floor(map.length / 2)];
+  if (kind !== 'drift' || a === undefined || b === undefined || wayBetween(state, from, to) !== null) return null;
+  const others = map.filter(({ id }) => id !== 0 && pieceOf(state, id) === undefined).sort((one, other) => one.y - other.y), middle = others[Math.floor((others.length + 1) / 2)];
   return middle === undefined || middle.owner === null || (middle.y - a.y) * (middle.y - b.y) >= 0 ? null : middle;
 }
 

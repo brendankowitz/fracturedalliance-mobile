@@ -9,6 +9,7 @@ import { sendOff } from './journeys';
 import { isWar } from './raid';
 import { isSpared, provoke } from './relations';
 import { garrison } from './rival';
+import { barred } from './joining';
 import { onOurSide, OUR_SIDE } from './sides';
 import { colonyAt, contractOf, underAttack, type Colony, type GameState, type Ship } from './state';
 import type { Command, GameEvent, System } from './systems';
@@ -190,6 +191,7 @@ export function stuck(state: GameState, from: number, to: number): string | null
   const target = colonyAt(state, to);
   if (target === undefined || from === to || inPieces(state, to)) return 'Nobody lives there';
   if (onOurSide(state, to)) return OUR_SIDE;
+  if (barred(state, to) !== null) return barred(state, to);
   if (guardsRecord(state, to)) return RECORD;
   if (sailors(state, from).length === 0) return 'No ship is ready to go';
   return colonyAt(state, from)?.ships.some((ship) => ship.side === 'us') === true ? 'The fleet is in a battle' : null;

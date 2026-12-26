@@ -13,6 +13,7 @@ import type { SidesState } from './sides';
 import type { FindsState } from './finds';
 import type { FleetState } from './fleet';
 import type { Hull, Part } from './hulls';
+import type { JoiningState } from './joining';
 import type { OrdersState } from './orders';
 import type { PlansState } from './plans';
 import type { QuickState } from './quick';
@@ -187,6 +188,7 @@ export interface Slices {
   crisis: CrisisState;
   sides: SidesState;
   court: CourtState;
+  joining: JoiningState;
 }
 
 export interface GameState extends Slices {

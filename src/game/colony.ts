@@ -4,6 +4,7 @@ import { CELLS, COMMAND_CELL, CRATERS, ENGINE_CELLS, dealSite, touches, type Poi
 import { SMALL_ENGINE, BUILD_TICKS, BUILDINGS, CANTEEN, COMFORT, COMMAND, DAY, DRILL, HOUSING, ORES, REFINERY_REACH, RENT, TAB, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
 import { isRich } from './finds';
 import { isAllOut, markOn, stuck } from './glue';
+import { isKept } from './pieces';
 import { createRng } from './rng';
 import { at, colonyAt, contractOf, dayOf, deadlineOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
 import type { Command, GameEvent, System } from './systems';
@@ -158,7 +159,7 @@ export const daysLeft = (state: GameState, colony: Colony, cell: number): number
 /** Whether the ground suits a building, whatever it costs. */
 export function fits(state: GameState, colony: Colony, kind: Kind, cell: number): boolean {
   const seam = colony.site.seams[cell];
-  if (at(colony, cell) !== undefined || colony.site.craters.includes(cell)) return false;
+  if (at(colony, cell) !== undefined || colony.site.craters.includes(cell) || isKept(state, colony.rock, cell)) return false;
   if (kind === 'mine') return oreUnder(colony, cell) !== null;
   // It sits right on top of its bell, whatever lies there. No other rock has bells.
   if (kind === 'engine') return colony.rock === 0 && ENGINE_CELLS.includes(cell);

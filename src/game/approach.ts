@@ -1,7 +1,12 @@
 /**
- * A trial of two rocks becoming one place: how they close in, and what a crooked or a fast arrival costs.
- * It is not part of the game's rules, and nothing here is saved. The same steps always lead to the same arrival.
+ * The last minute before two rocks are one place: how they close in, and what a crooked or a fast arrival costs.
+ * The rest of the belt holds its breath meanwhile, as it does during a ramming run. Times are in seconds.
  */
+import { cos } from './angle';
+import type { Point } from './board';
+import { count, flag, list, number, one, orNull, shape } from './check';
+import { TICKS_PER_SECOND } from './content';
+
 export type Mood = 'asked' | 'pushed';
 export interface Landed {
   readonly speed: number;
@@ -31,7 +36,7 @@ export interface Approach {
   held: boolean;
   /** Theirs, that want to cross in front of us. Only those who were asked still have any going our way. */
   readonly boats: Boat[];
-  phase: 'closing' | 'pressing' | 'bridging' | 'resting';
+  phase: (typeof PHASES)[number];
   since: number;
   /** The thumb pushes, stone against stone: how hard by now, how much of it is done, and how hot the seam is. All but `pushing` go from 0 to 1. */
   pushing: boolean;
@@ -45,6 +50,17 @@ export interface Approach {
   landed: Landed | null;
 }
 
+const PHASES = ['closing', 'pressing', 'bridging', 'resting', 'leaving'] as const;
+export const wholeApproach = {
+  mood: one('asked', 'pushed'), age: number, gap: number, speed: number, aim: number, x: number, drift: number, shove: number, theirs: number, theirDrift: number, held: flag,
+  boats: list(shape<Boat>({ at: number, state: one('waiting', 'crossing', 'over', 'back'), age: number })), phase: one(...PHASES), since: number, pushing: flag, push: number, worked: number, heat: number,
+  ledges: count, burnt: count, scorch: number, landed: orNull(shape<Landed>({ speed: number, off: number, ours: count, theirs: count })),
+};
+
+const TICK = 1 / TICKS_PER_SECOND;
+/** The part of the way to somewhere that is done in one tick, for whatever needs about this many seconds to get there. */
+const towards = (seconds: number): number => TICK / (TICK + seconds);
+
 export const START = 460;
 /** How far to each side we can go. */
 export const SIDE = 92;
@@ -53,6 +69,8 @@ export const SLOW = 11, STRAIGHT = 14;
 const FAST = 19, CREEP = 7.5;
 /** Seconds that stone needs to come to rest against stone, and that the way across takes to be laid. Those who are pushed only move while they are pushed. */
 export const PRESS = { asked: 4, pushed: 9 } as const, BRIDGE = 6;
+/** Seconds that the view needs to go over to both rocks as they lie from now on. */
+const LEAVES = 1.5;
 /** How crooked they may stay. More than that slides back while they press. */
 const KEPT = 26;
 /** How far apart we are when each boat sets out, how long it takes to get over, and how much nearer we may come meanwhile. */
@@ -86,31 +104,30 @@ function arrive(a: Approach): Landed {
 }
 
 /** Their boats come and go in front of us. One that finds us too near turns round, and comes by the bridge later. */
-function ferry(a: Approach, dt: number): void {
+function ferry(a: Approach): void {
   for (const boat of a.boats) {
     if (boat.state === 'waiting' && a.gap <= boat.at) boat.state = 'crossing';
-    if (boat.state !== 'crossing') { if (boat.state === 'back') boat.age += dt; continue; }
-    boat.age += dt;
+    if (boat.state !== 'waiting') boat.age += TICK;
+    if (boat.state !== 'crossing') continue;
     if (boat.age >= CROSS) boat.state = 'over';
     // Past the middle it is quicker to go on.
     else if (a.gap < boat.at - SPARE && boat.age < CROSS * 0.55) { boat.state = 'back'; boat.age = 0; }
   }
 }
 
-function close(a: Approach, dt: number): void {
+function close(a: Approach): void {
   const waits = a.held && crossing(a) !== undefined;
   // Both rocks hold back for a boat, and then they really stop.
-  a.speed += ((waits ? 0 : a.held ? CREEP : FAST) - a.speed) * (1 - Math.exp(-dt / (waits ? 1.5 : a.held ? 3.4 : 5)));
+  a.speed += ((waits ? 0 : a.held ? CREEP : FAST) - a.speed) * towards(waits ? 1.5 : a.held ? 3.4 : 5);
   // A rock answers late, and never overshoots.
   a.shove = 1.7 * (a.aim - a.x) - 2.6 * a.drift;
-  a.drift += a.shove * dt;
-  a.x += a.drift * dt;
+  a.drift += a.shove * TICK;
+  a.x += a.drift * TICK;
   // Those who were asked steer towards us. Those who were not try to get out of the way, until there is no more room for it.
-  const wish = a.mood === 'asked' ? (a.x - a.theirs) / 34 : 7.4 * Math.cos(a.age * 0.17 + 0.5) * Math.min(1, a.gap / 90);
-  a.theirDrift += (wish - a.theirDrift) * (1 - Math.exp(-dt / 1.5));
-  a.theirs += a.theirDrift * dt;
-  a.gap = Math.max(0, a.gap - a.speed * dt);
-  ferry(a, dt);
+  const wish = a.mood === 'asked' ? (a.x - a.theirs) / 34 : 7.4 * cos(a.age * 0.17 + 0.5) * Math.min(1, a.gap / 90);
+  a.theirDrift += (wish - a.theirDrift) * towards(1.5);
+  a.theirs += a.theirDrift * TICK;
+  a.gap = Math.max(0, a.gap - a.speed * TICK);
   if (a.gap > 0) return;
   a.landed = arrive(a);
   a.phase = 'pressing';
@@ -119,13 +136,13 @@ function close(a: Approach, dt: number): void {
 }
 
 /** Stone against stone, as long as the thumb is down. It never slides back, and nobody can lose it: whoever does not let it rest only pays for that. */
-function grind(a: Approach, dt: number): void {
-  a.push += (Number(a.pushing) - a.push) * (1 - Math.exp(-dt / 0.45));
+function grind(a: Approach): void {
+  a.push += (Number(a.pushing) - a.push) * towards(0.45);
   const ledge = LEDGES[a.ledges], hard = ledge === undefined ? 0 : Math.max(0, 1 - Math.abs(ledge - a.worked) / 0.05);
-  a.worked = Math.min(1, a.worked + (dt * a.push * (1 - 0.72 * hard)) / PRESS.pushed);
+  a.worked = Math.min(1, a.worked + (TICK * a.push * (1 - 0.72 * hard)) / PRESS.pushed);
   if (ledge !== undefined && a.worked >= ledge) a.ledges += 1;
-  a.heat = Math.max(0, Math.min(1, a.heat + dt * (0.27 * a.push - 0.42 * (1 - a.push))));
-  a.scorch = a.heat < 1 ? 0 : a.scorch + dt;
+  a.heat = Math.max(0, Math.min(1, a.heat + TICK * (0.27 * a.push - 0.42 * (1 - a.push))));
+  a.scorch = a.heat < 1 ? 0 : a.scorch + TICK;
   if (a.scorch < SCORCH || a.landed === null || a.burnt >= MOST_BURNT) return;
   a.scorch = 0;
   a.burnt += 1;
@@ -133,13 +150,15 @@ function grind(a: Approach, dt: number): void {
   a.landed = a.burnt % 2 === 1 ? { ...a.landed, theirs: a.landed.theirs + 1 } : { ...a.landed, ours: a.landed.ours + 1 };
 }
 
-export function advance(a: Approach, dt: number): void {
-  a.age += dt;
-  a.since += dt;
-  if (a.phase === 'closing') { close(a, dt); return; }
+/** Goes on by one tick. */
+export function advance(a: Approach): void {
+  a.age += TICK;
+  a.since += TICK;
+  ferry(a);
+  if (a.phase === 'closing') { close(a); return; }
   a.shove = 0;
   if (a.phase === 'pressing') {
-    if (a.mood === 'pushed') grind(a, dt);
+    if (a.mood === 'pushed') grind(a);
     // Whatever is too crooked slides back while they press: it begins slowly, ends slowly, and is done when they are.
     const from = a.landed?.off ?? 0, kept = Math.max(-KEPT, Math.min(KEPT, from)), p = pressed(a), back = (offOf(a) - (from + (kept - from) * p * p * (3 - 2 * p))) / 2;
     a.theirs -= back;
@@ -147,15 +166,22 @@ export function advance(a: Approach, dt: number): void {
     if (p >= 1) { a.phase = 'bridging'; a.since = 0; a.pushing = false; }
   } else if (a.phase === 'bridging' && a.since >= BRIDGE) { a.phase = 'resting'; a.since = 0; }
 }
+/** How far the view has gone over to the two as they lie from now on, from 0 to 1. */
+export const homeward = (a: Approach): number => (a.phase === 'leaving' ? Math.min(1, a.since / LEAVES) : 0);
+/** A little after the last tick, for drawing it between that one and the next. */
+export function between(a: Approach, part: number): Approach {
+  const dt = part * TICK, on = a.phase === 'closing' ? dt : 0;
+  return { ...a, age: a.age + dt, since: a.since + dt, gap: Math.max(0, a.gap - a.speed * on), x: a.x + a.drift * on, theirs: a.theirs + a.theirDrift * on, boats: a.boats.map((boat) => (boat.state === 'waiting' ? boat : { ...boat, age: boat.age + dt })) };
+}
 
 /** Where the middle of the other rock lies from the middle of ours. Side by side, their edges run along one line. */
 const APART = { asked: { x: 246, y: -154 }, pushed: { x: 214, y: -132 } } as const, TOUCH = { x: 246, y: -154 } as const;
 /** The same once everything has come to rest. */
-export function restOf(a: Approach): { readonly x: number; readonly y: number } {
+export function restOf(a: Approach): Point {
   const { x, y } = APART[a.mood], off = Math.max(-KEPT, Math.min(KEPT, offOf(a)));
   return { x: x + off, y: y + off * 0.625 };
 }
-export function offsetOf(a: Approach): { readonly x: number; readonly y: number } {
+export function offsetOf(a: Approach): Point {
   const p = pressed(a), q = p * p * (3 - 2 * p), rest = APART[a.mood], off = offOf(a);
   return { x: TOUCH.x + (rest.x - TOUCH.x) * q + off, y: TOUCH.y + (rest.y - TOUCH.y) * q + off * 0.625 - a.gap };
 }
