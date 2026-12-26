@@ -17,7 +17,7 @@ const WINDOW = { x: 28, y: -27, radius: 15.5 } as const, HATCH = { x: 0, y: 25 }
 /** The light as it is drawn: a little wider than what they see by it, so that nobody is caught by light that is not there. */
 const WIDE = BEAM.half + 0.045, RAYS = 56, LAMP = 0xfff0c4;
 /** How much closer the picture comes at the wreck. */
-const CLOSER = 0.42;
+const CLOSER = 0.42, CLOSER_CALM = 0.12;
 const DUST = 90, FADES = 1.3, SHIP = 1.15;
 const DIM = 0x8f9abc;
 /** Where the first three rounds hit. The fourth is the end of it. */
@@ -234,7 +234,7 @@ export class Adrift {
   #look(r: Rescue, dt: number): void {
     const { width, height } = this.#app.screen, unit = width / 390, tall = height / unit, room = this.#top / unit;
     const close = r.phase === 'aboard' ? 1 : r.phase === 'fly' ? Math.max(0, Math.min(1, (300 - distance(r.ship, BOAT)) / 190)) : 0, soft = close * close * (3 - 2 * close);
-    const zoom = 1 + CLOSER * soft, k = Math.min(1, dt * 2.6), leaving = r.phase === 'away' || r.phase === 'done';
+    const zoom = 1 + (motion.calm ? CLOSER_CALM : CLOSER) * soft, k = Math.min(1, dt * 2.6), leaving = r.phase === 'away' || r.phase === 'done';
     this.#cam.zoom += (zoom - this.#cam.zoom) * Math.min(1, dt * 1.8);
     // The place in the world that is at the middle of the screen. We are low on it, lower on a short one, so that the warship is seen above us.
     const over = leaving ? BOAT.y + tall / 2 - room - 222 : mix(r.ship.y - (tall < 760 ? 0.24 : 0.2) * tall, BOAT.y + 26 - room * 0.3, soft);
@@ -337,7 +337,7 @@ export class Adrift {
       if (since === null) continue;
       const far = 95 * (1 - Math.exp(-since * 0.9)) + since * 5;
       view.position.set(BOAT.x + from.x + out.x * far, BOAT.y + from.y + out.y * far);
-      view.rotation = spin * (1 - Math.exp(-since * 0.7)) * 1.6;
+      view.rotation = motion.calm ? 0 : spin * (1 - Math.exp(-since * 0.7)) * 1.6;
       view.tint = blend(0xffd0a0, 0x6f7690, Math.min(1, since * 0.8));
       const ember = Math.max(0, 1 - since / 3.6);
       this.#lights.spot(BOAT.x + from.x * 0.6 + out.x * far, BOAT.y + from.y * 0.6 + out.y * far, 60, 0xff6a20, 0.8 * ember);

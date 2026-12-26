@@ -3,6 +3,7 @@ import { Container, Texture, TextureSource, type Application } from 'pixi.js';
 import { newRescue, type Rescue } from '@game/rescue';
 import { Adrift } from './Adrift';
 import type { Art } from './art';
+import { motion } from './motion';
 
 const picture = (): Texture => new Texture({ source: new TextureSource({ width: 200, height: 150 }) });
 const generateTexture = vi.fn(picture);
@@ -44,4 +45,23 @@ it('has a plain hull to come apart when the picture of the boat does not load', 
   expect(boat?.width).toBeGreaterThan(200);
   flight.draw(burst(), 1 / 60, null);
   expect(pieces(world, cut).filter(({ visible }) => visible)).toHaveLength(5);
+});
+
+it('comes only a little closer and turns no pieces for whoever wants less motion', async () => {
+  const looks = async (calm: boolean): Promise<{ readonly zoom: number; readonly turned: number }> => {
+    motion.calm = calm;
+    generateTexture.mockClear();
+    const { flight, world } = await adrift(Promise.resolve(picture())), r = newRescue(3, 0);
+    Object.assign(r, { phase: 'aboard' });
+    for (let n = 0; n < 300; n += 1) flight.draw(r, 1 / 60, null);
+    const zoom = world.scale.x;
+    flight.draw(burst(), 1 / 60, null);
+    return { zoom, turned: pieces(world, madeSoFar()).reduce((sum, { rotation }) => sum + Math.abs(rotation), 0) };
+  };
+  const lively = await looks(false), calm = await looks(true);
+  motion.calm = false;
+  expect(lively.zoom).toBeGreaterThan(1.35);
+  expect(calm.zoom).toBeLessThan(1.15);
+  expect(lively.turned).toBeGreaterThan(1);
+  expect(calm.turned).toBe(0);
 });
