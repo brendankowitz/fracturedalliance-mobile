@@ -213,13 +213,15 @@ export function settleTrip(state: GameState, from: number, to: number): Trip {
     : home.people < people + stay ? `Needs ${people + stay - home.people} more people here first` : short(state, credits);
   return { days: inDays(ticksTo(state, from, to, SETTLERS.speed)), credits, people, trouble, risk: mineRisk(state, from, to, 'we will lose 1') };
 }
+/** What can be in the way of moving people, besides money. */
+export const NO_ROOM = 'No room for more people there', NONE_SPARE = 'Too few people here to spare any';
 /** Moving people between two rocks of ours: as many as there is room for, up to a shipload. */
 export function moveTrip(state: GameState, from: number, to: number): Trip {
   const home = colonyAt(state, from), there = colonyAt(state, to), toll = tollFor(state, from, to);
   const spare = Math.max(0, (home?.people ?? 0) - SETTLERS.stay), room = there === undefined ? 0 : Math.max(0, roomIn(supply(state, there)) - there.people - coming(state, to));
   return {
     days: inDays(ticksTo(state, from, to, SETTLERS.speed)), credits: toll, people: Math.min(SETTLERS.people, spare, room), risk: mineRisk(state, from, to, 'we will lose 1'),
-    trouble: there?.owner !== 'us' || home?.owner !== 'us' ? 'Not our rock' : room === 0 ? 'No room for more people there' : spare === 0 ? 'Too few people here to spare any' : short(state, toll),
+    trouble: there?.owner !== 'us' || home?.owner !== 'us' ? 'Not our rock' : room === 0 ? NO_ROOM : spare === 0 ? NONE_SPARE : short(state, toll),
   };
 }
 

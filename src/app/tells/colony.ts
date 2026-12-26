@@ -1,4 +1,4 @@
-import { beltRock } from '@game/belt';
+import { beltRock, homes, moveTrip, NO_ROOM, NONE_SPARE } from '@game/belt';
 import { isComfortable, lacking, rentsOf, roomIn, supply, tightest } from '@game/colony';
 import { BUILD_TICKS, BUILDINGS, DAY, ORE, type Kind } from '@game/content';
 import { markOn } from '@game/glue';
@@ -15,6 +15,16 @@ import { days, people } from './words';
 export const areComing = (state: GameState, rock: number): boolean => state.belt.journeys.some(({ kind, side, to }) => kind === 'settlers' && side === 'us' && to === rock);
 /** Whether nothing here stands still for want of people. */
 export const isStaffed = ({ buildings, people: there }: Colony): boolean => there > 0 && buildings.every(({ built, hurt, on }) => built < BUILD_TICKS || hurt || on);
+
+/** How more people get to a rock of ours where the hauler brings nobody: what can be done about it now, or what is in the way. */
+function peopleFor(state: GameState, { rock, people: there }: Colony): string {
+  if (areComing(state, rock)) return there === 0 ? 'Our people are on their way over.' : 'More of our people are on their way over.';
+  const troubles = homes(state).filter((home) => home.rock !== rock).map((home) => moveTrip(state, home.rock, rock).trouble);
+  if (troubles.includes(null)) return `Send ${there === 0 ? 'people' : 'more'} over${placeOf(state, rock) === null ? ', in Scan' : ''}.`;
+  if (troubles.includes(NO_ROOM)) return `There is no room for ${there === 0 ? 'anybody' : 'more people'} yet.`;
+  const [money] = troubles.filter((trouble) => trouble !== NONE_SPARE);
+  return typeof money === 'string' ? `Sending people over costs a toll. ${money}.` : 'No other rock of ours can spare anybody yet.';
+}
 
 export const colonyTells: Tells = {
   notes: {
@@ -42,11 +52,11 @@ export const colonyTells: Tells = {
       const need = now.air < now.water ? 'air' : 'water';
       return `Not enough ${need}. ${glued(MAKES[need]) ? first(MAKES[need]) : 'People will leave on the next hauler.'}`;
     }
-    if (colony.rock !== 0 && colony.people === 0) return areComing(state, colony.rock) ? 'Our people are on their way over.' : `Nobody lives here. Send people over${placeOf(state, colony.rock) === null ? ', in Scan' : ''}.`;
+    if (colony.rock !== 0 && colony.people === 0) return areComing(state, colony.rock) ? peopleFor(state, colony) : `Nobody lives here. ${peopleFor(state, colony)}`;
     if (colony.buildings.some((b) => b.built >= DAY && !b.hurt && !b.on && markOn(state, b) !== 'glue')) {
       if (now.powerUsed + 1 > now.power) return `Some buildings have no power. ${glued('solar') ? first('solar') : 'Add solar.'}`;
       // The hauler only ever brings people to the first of our rocks.
-      return colony.rock !== 0 && roomIn(now) > colony.people ? `Too few workers here. Send more over${placeOf(state, colony.rock) === null ? ', in Scan' : ''}.` : 'Some buildings have no workers. Make room for more people.';
+      return colony.rock !== 0 && roomIn(now) > colony.people ? `Too few workers here. ${peopleFor(state, colony)}` : 'Some buildings have no workers. Make room for more people.';
     }
     // Before a full store, which is the same thing said without the way out.
     return state.credits < 1 ? broke(state) : null;
@@ -63,7 +73,7 @@ export const colonyTells: Tells = {
     if (lacking(state, colony, 'mine')?.includes('power') === true && canAdd(state, colony, 'solar')) return 'More power would run another mine. Add solar.';
     if (money !== null) return money;
     if (lacking(state, colony, 'mine')?.includes('worker') === true) {
-      if (roomIn(plan) > colony.people) return `More people arrive on the next hauler, in ${days(clock.docked ? state.rules.haulerEvery * DAY - clock.ticks : clock.ticks)}.`;
+      if (roomIn(plan) > colony.people) return colony.rock !== 0 ? `Another mine needs more people. ${peopleFor(state, colony)}` : `More people arrive on the next hauler, in ${days(clock.docked ? state.rules.haulerEvery * DAY - clock.ticks : clock.ticks)}.`;
       const need = tightest(plan);
       return `The colony is out of ${need}. ${toAdd(state, colony, MAKES[need]) ?? ''}`.trimEnd();
     }
