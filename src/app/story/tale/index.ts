@@ -16,6 +16,9 @@ import { contract7 } from './contract-7';
 
 export { TALE_STORY } from '../../../story/tale/contracts';
 export { TALE_FORKS } from '../../../story/tale/forks';
+export { TALE_COPY_CALLS } from '../../../story/tale/copies';
+export * as PARTING from '../../../story/tale/parting';
+export { FURNACE, RECORDINGS } from '../../../story/tale/recordings';
 export { TALE_PEOPLE } from '../../../story/tale/people';
 export const TALE_CALLS: Readonly<Record<ContractId, ContractCalls>> = {
   '1': contract1, '2': contract2, '3a': contract3a, '3b': contract3b, '4': contract4, '5a': contract5a, '5b': contract5b, '6': contract6, '7': contract7,

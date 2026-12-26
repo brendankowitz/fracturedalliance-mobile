@@ -19,6 +19,7 @@ import type { CueName } from '../audio/cues';
 import { useSure } from '../components/useSure';
 import { rockName } from '../rockName';
 import type { Session } from '../Session';
+import { shortOf } from '../story/who';
 import { nameOf } from '../tells/belt';
 import { days, guns } from '../tells/words';
 import type { Drag, View } from './view';
@@ -189,7 +190,7 @@ function Plans({ session, kind }: { readonly session: Session; readonly kind: Ki
         <div className={`actions plans ${copy ? 'two' : ''}`}>
           <button type="button" className="go dim" onClick={() => { putDown(session); }}>{coming ? 'Close' : 'Cancel'}</button>
           {coming ? <button type="button" className="go" data-testid="plans" disabled>Plans ordered<small>{lands}</small></button> : way('plans', copy ? 'Order' : 'Order the plans', 'buyPlans', lands)}
-          {copy && way('copy', 'Odo’s copy', 'copyPlans', 'Now')}
+          {copy && way('copy', `${shortOf('hollum', state)}’s copy`, 'copyPlans', 'Now')}
         </div>
       )}
     </section>

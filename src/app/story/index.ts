@@ -56,11 +56,11 @@ function remembered(state: GameState, heard: readonly string[], { before, path }
   const n = ENDINGS[before].next.calls.findIndex((_, each) => !heard.includes(REMEMBERED + String(each)) && dayOf(state) >= 1 + each * 5), talk = ENDINGS[before].next.calls[n];
   return talk === undefined ? null : toCall(state, { id: REMEMBERED + String(n), ...talk, replies: [{ text: 'It is good to be back' }] });
 }
-/** Once in a charter somebody says something about plans from Odo: he does, and later Marlow. */
+/** Once in a charter somebody says something about plans that were copied: whoever sold them, and later Marlow. */
 function copyCall(state: GameState, heard: readonly string[]): Call | null {
-  const { copied } = state.plans;
+  const { tale, plans: { copied } } = state;
   if (copied === null) return null;
-  const { sold, noticed } = COPY_CALLS, due = [sold, ...(state.tick >= copied + 10 * DAY ? [noticed] : [])].map((call) => ({ ...call, id: LASTING + call.id })).find(({ id, who }) => !heard.includes(id) && !isSilent(state, who));
+  const { sold, noticed } = tale === null ? COPY_CALLS : taleWords().TALE_COPY_CALLS, due = [sold, ...(state.tick >= copied + 10 * DAY ? [noticed] : [])].map((call) => ({ ...call, id: LASTING + call.id })).find(({ id, who }) => !heard.includes(id) && !isSilent(state, who));
   return due === undefined ? null : toCall(state, due);
 }
 /** What the story rings by itself. The contract's own calls come first, then what gives the truth away. */
