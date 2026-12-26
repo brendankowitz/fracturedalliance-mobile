@@ -28,9 +28,7 @@
 {"n":23,"d":6,"img":"ram","src":"blender","sky":"tribunal","pic":"The poster shot. Anvil, burning, tips toward Tribunal and the courthouse on top of it.","say":[["Vex","You are approaching a court of law with an asteroid."]],"snd":"The theme at its biggest."},
 {"n":24,"d":6,"img":"g:ram","src":"game","pic":"Real play. Impact in six seconds. Then shorter and shorter looks at everybody in it, and back to the rocks.","say":[],"snd":"No words. Everything climbs in pitch."},
 {"n":25,"d":4,"img":"black","src":"titles","pic":"Cut to black one frame before contact. Do not show the hit. That is what the game is for.","say":[["Marlow","Lovely flying... Your Majesty."]],"snd":"Nothing. Then Marlow, trying to sound cheerful."},
-{"act":"Somebody answers","note":"Title, invitation, and the call from the opening again. This time somebody answers."},
+{"act":"The title","note":"The name, and where to play it."},
 {"n":27,"d":5,"img":"title","src":"titles","pic":"The title over the belt. The tagline lands two seconds later.","say":[],"snd":"The theme, once, on a single trumpet.","title":"Asteroid Alliance"},
-{"n":28,"d":5,"img":"cta","src":"titles","pic":"Three phones, three moments, one address.","say":[],"snd":"The alarm is now unmistakable."},
-{"n":29,"d":4,"img":"again","src":"screen","pic":"The glass again, in a darker room. SOS. INCOMING CALL. A finger presses ANSWER.","say":[],"snd":"The alarm. The line opens."},
-{"n":32,"label":"29b","d":8,"img":"end","src":"screen","pic":"In the dark, only a mouth, lit red by the call. It finds the corner of a smile. Then the call is ended, and the light with it. We never see who it is: it is the player.","say":[["Caller","Please! Stop the engines! Is anybody there?"],["You","Yes."]],"snd":"The caller is on a bad line. A click. Engines, louder, cut off."}
+{"n":28,"d":5,"img":"cta","src":"titles","pic":"Three phones, three moments, one address.","say":[],"snd":"The theme, quietly, to its last note."}
 ]

@@ -6,7 +6,7 @@ clock = lambda s: f'{int(s) // 60}:{int(s) % 60:02d}'
 shots = json.load(open(f'{HERE}/shots.json', encoding='utf-8'))
 total = sum(s.get('d', 0) for s in shots)
 out = ['# The announcement trailer', '', '<!-- Written by promo/trailer/script.py from shots.json. Change that, not this. -->', '',
-       f"Script and shot list, {clock(total)} long, for a wide screen. Spoken lines are the game's own, some of them shortened, except in the opening, the neighbours, the Elder's in shots 5c and 21b, and the ending.", '',
+       f"Script and shot list, {clock(total)} long, for a wide screen. Spoken lines are the game's own, some of them shortened, except in the opening, the neighbours, the Elder's in shots 5c and 21b, and the threat in 21b.", '',
        '`promo/trailer/build.sh` makes every board again. Shots marked *play* are filmed from the game.', '',
        '**Do not give away:** who did it, who did not answer, the red handle on the engine desk, or which ending is chosen.']
 at = 0

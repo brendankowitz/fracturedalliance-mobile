@@ -2,7 +2,7 @@
 
 <!-- Written by promo/trailer/script.py from shots.json. Change that, not this. -->
 
-Script and shot list, 2:34 long, for a wide screen. Spoken lines are the game's own, some of them shortened, except in the opening, the neighbours, the Elder's in shots 5c and 21b, and the ending.
+Script and shot list, 2:22 long, for a wide screen. Spoken lines are the game's own, some of them shortened, except in the opening, the neighbours, the Elder's in shots 5c and 21b, and the threat in 21b.
 
 `promo/trailer/build.sh` makes every board again. Shots marked *play* are filmed from the game.
 
@@ -67,16 +67,14 @@ The offer, and the wrong answer.
 | 24 | 2:02 | *play* | Real play. Impact in six seconds. Then shorter and shorter looks at everybody in it, and back to the rocks. |  | No words. Everything climbs in pitch. |
 | 25 | 2:08 | titles | Cut to black one frame before contact. Do not show the hit. That is what the game is for. | **Marlow:** "Lovely flying... Your Majesty." | Nothing. Then Marlow, trying to sound cheerful. |
 
-## Somebody answers
+## The title
 
-Title, invitation, and the call from the opening again. This time somebody answers.
+The name, and where to play it.
 
 | Shot | Time | Made from | Picture | Words | Sound |
 |---|---|---|---|---|---|
 | 27 | 2:12 | titles | The title over the belt. The tagline lands two seconds later. | On screen: Asteroid Alliance. | The theme, once, on a single trumpet. |
-| 28 | 2:17 | titles | Three phones, three moments, one address. |  | The alarm is now unmistakable. |
-| 29 | 2:22 | `screen.py again` | The glass again, in a darker room. SOS. INCOMING CALL. A finger presses ANSWER. |  | The alarm. The line opens. |
-| 29b | 2:26 | `screen.py end` | In the dark, only a mouth, lit red by the call. It finds the corner of a smile. Then the call is ended, and the light with it. We never see who it is: it is the player. | **Caller:** "Please! Stop the engines! Is anybody there?" **You:** "Yes." | The caller is on a bad line. A click. Engines, louder, cut off. |
+| 28 | 2:17 | titles | Three phones, three moments, one address. |  | The theme, quietly, to its last note. |
 
 ## Before it is published
 

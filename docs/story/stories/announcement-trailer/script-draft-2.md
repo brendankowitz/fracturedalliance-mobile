@@ -1,6 +1,6 @@
 # The announcement trailer, draft 2
 
-**Superseded.** After seeing the rough version, the owner took Odo's death and his call out of the trailer: it now goes from the Elder straight to the gunship. That is about the trailer only. The game's story still has both. The script in use is `promo/trailer/script.md`. What follows is kept for its reasons. 2:56, wide screen. The timings below are from paper: the ones in use are in the game repository, in `promo/trailer/shots.json`.
+**Superseded.** After seeing the rough version, the owner took Odo's death and his call out of the trailer: it now goes from the Elder straight to the gunship, and it ends on the game, without the last call. That is about the trailer only. The game's story still has both. The script in use is `promo/trailer/script.md`. What follows is kept for its reasons. 2:56, wide screen. The timings below are from paper: the ones in use are in the game repository, in `promo/trailer/shots.json`.
 
 ## The idea: one telephone, three calls
 
