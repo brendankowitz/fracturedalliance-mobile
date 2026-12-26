@@ -1,0 +1,7 @@
+{
+  "name": "fractured-alliance-trailer",
+  "private": true,
+  "description": "Cuts the trailer. Kept apart so that the game does not depend on it. Remotion is free for companies of up to three people.",
+  "type": "module",
+  "dependencies": { "@remotion/cli": "4.0.551", "react": "^19.2.8", "react-dom": "^19.2.8", "remotion": "4.0.551" }
+}

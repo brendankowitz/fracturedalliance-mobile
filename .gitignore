@@ -436,3 +436,16 @@ FodyWeavers.xsd
 # Browser test records
 /test-results/
 /playwright-report/
+
+# Trailer renders, made again by promo/trailer/build.sh
+/promo/media/stills/
+/promo/media/opening/
+# Its sound, its pictures and its cuts. See promo/README.md for which of these cannot be made again
+/promo/media/film
+/promo/media/clips
+/promo/media/voices
+/promo/media/music
+/promo/media/sfx
+/promo/media/cut
+/promo/media/poses
+*.trailer.mp4
