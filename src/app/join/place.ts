@@ -41,7 +41,7 @@ function newPlace(mood: Mood, after: boolean): GameState {
   state.rocks = [ours];
   // Nobody comes of their own accord, and nobody counts the days.
   state.raid.sent = contractOf(state).raids.length;
-  state.rules = { ...state.rules, deadline: 9999 };
+  state.rules = { ...state.rules, deadline: 7 };
   state.credits = 1400;
   state.tick = 3 * DAY;
   Object.assign(spot, { name: 'Kettle', seen: true, find: false });
@@ -65,8 +65,9 @@ function newPlace(mood: Mood, after: boolean): GameState {
 
 /** A profile that stands in the middle of that game, with every call heard already. */
 function profileFor(state: GameState): Profile {
-  const heard: string[] = [], later = structuredClone(state);
-  for (let day = 0; day < 40; day += 1) {
+  const heard: string[] = [];
+  // Once we have a second rock there is more to say.
+  for (const later of [structuredClone(state), newPlace('asked', true)]) for (let day = 0; day < 40; day += 1) {
     later.tick = day * DAY;
     for (let call = nextCall(later, heard, NO_CHARTER); call !== null && !heard.includes(call.id); call = nextCall(later, heard, NO_CHARTER)) heard.push(call.id);
   }
