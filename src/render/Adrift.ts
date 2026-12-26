@@ -46,10 +46,12 @@ function cone(): Texture {
   return Texture.from(canvas);
 }
 
-/** Half a boat, for when its picture does not load: a round hull with a hatch, torn off at the left. */
+/** Half a boat, for when its picture does not load: a round hull with a hatch and a window, torn off at the left. */
 function standIn(renderer: Renderer): Texture {
-  const hull = new Graphics().moveTo(48, 30).lineTo(120, 26).quadraticCurveTo(182, 34, 186, 76).quadraticCurveTo(182, 116, 120, 124).lineTo(52, 122).lineTo(64, 106).lineTo(44, 92).lineTo(60, 74).lineTo(42, 58).lineTo(58, 44).closePath()
-    .fill(0x8b93a8).stroke({ color: 0x3a4054, width: 3 }).moveTo(92, 28).lineTo(92, 123).moveTo(150, 33).lineTo(150, 118).stroke({ color: 0x5c647a, width: 2 }).roundRect(88, 90, 24, 16, 5).fill(0x4a5166).stroke({ color: 0x2c3142, width: 2 });
+  const hull = new Graphics().moveTo(64, 47).lineTo(112, 44).quadraticCurveTo(150, 48, 153, 78).quadraticCurveTo(150, 107, 112, 110).lineTo(66, 109).lineTo(74, 98).lineTo(60, 88).lineTo(71, 77).lineTo(59, 66).lineTo(70, 57).closePath()
+    .fill(0xa8662c).stroke({ color: 0x4a2a14, width: 2 }).moveTo(88, 46).lineTo(88, 109).moveTo(137, 52).lineTo(137, 102).stroke({ color: 0x74441e, width: 1.5 })
+    .circle(HALF.x + WINDOW.x / HALF.scale, HALF.y + WINDOW.y / HALF.scale, WINDOW.radius / HALF.scale + 1.5).fill(0x141824).stroke({ color: 0xd09a4c, width: 2.5 })
+    .ellipse(HALF.x + HATCH.x, HALF.y + HATCH.y / HALF.scale, 10, 6).fill(0x2f6b58).stroke({ color: 0xd09a4c, width: 2 });
   const texture = renderer.generateTexture({ target: hull, frame: new Rectangle(0, 0, HALF.width, HALF.height), resolution: 2, antialias: true });
   hull.destroy();
   return texture;
