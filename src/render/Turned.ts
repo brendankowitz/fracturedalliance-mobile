@@ -1,6 +1,6 @@
 /** Anything baked from every side: ships, haulers and missiles. It points where it is going to a hair, though its picture only turns in steps. */
 import { Container, Sprite, Texture } from 'pixi.js';
-import { FLAT, TAU, type Point } from '@game/board';
+import { FLAT, TAU, turnBetween, type Point } from '@game/board';
 import { DOCKING, frameFor, TURNING, type Art, type Turning } from './art';
 import type { Lights } from './Lights';
 
@@ -60,9 +60,10 @@ export class Turned {
 
   /** Points it along a heading on the ground, as it looks from where we are. */
   pose(x: number, y: number, heading: number): void { this.point(x, y, Math.atan2(Math.sin(heading) * FLAT, Math.cos(heading))); }
-  /** Points it along an angle in the picture. */
-  point(x: number, y: number, angle: number): void {
-    const size = TURNING[this.name], frames = this.#art.turning(this.name), { frame, taken } = pictureOf(this.name, Math.atan2(Math.sin(angle) / SQUASH, Math.cos(angle)));
+  /** Points it along an angle in the picture. With `slack` it holds on to the picture it has for so much longer, so that one that hardly turns does not flicker between two. */
+  point(x: number, y: number, angle: number, slack = 0): void {
+    const size = TURNING[this.name], frames = this.#art.turning(this.name), heading = Math.atan2(Math.sin(angle) / SQUASH, Math.cos(angle));
+    const { frame, taken } = pictureOf(this.name, slack > 0 && Math.abs(turnBetween(this.#taken, heading)) < STEP / 2 + slack ? this.#taken : heading);
     this.#taken = taken;
     const off = angle - Math.atan2(Math.sin(this.#taken) * SQUASH, Math.cos(this.#taken));
     this.#tilt = Math.atan2(Math.sin(off), Math.cos(off));
