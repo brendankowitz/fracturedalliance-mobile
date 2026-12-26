@@ -40,9 +40,9 @@ body = body.replace('<!-- maps -->', '<div class="maps">' + ''.join(shape(*s) fo
 body = re.sub(r'<h3>(\d)\. ', r'<h3 class="stage"><span>\1</span>', body)
 css = (pathlib.Path(__file__).parent / 'page.css').read_text()
 script = "new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})"
-(out / 'index.html').write_text(f'''<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Fractured Alliance design</title>
+(out / 'index.html').write_text(f'''<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Asteroid Alliance design</title>
 <meta name="claude:search" content="Functional design for a portrait asteroid colony game: story, characters, nine contracts, a mystery with six solutions, colony needs, battles, rules and a quick game. A long illustrated page to read, dark, with rendered asteroids, ships and alien portraits. Also called a game design document or GDD.">
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Chakra+Petch:wght@600;700&display=swap">
 <style>{css}</style><script>{script}</script></head><body>
-<header><div><h1>Fractured Alliance</h1>{markdown.markdown(intro)}</div></header>
+<header><div><h1>Asteroid Alliance</h1>{markdown.markdown(intro)}</div></header>
 <nav class="scroll">{''.join(f'<a href="#{slug(s)}">{s}</a>' for s in sections)}</nav><main>{body}</main></body></html>''')

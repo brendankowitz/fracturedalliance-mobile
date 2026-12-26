@@ -14,7 +14,7 @@ import { battleLine } from './fleet';
 import type { Tells } from './tells';
 import { days } from './words';
 
-const NAMES: Readonly<Record<Side, string>> = { us: 'Our', kryll: 'Kryll', hollum: 'Hollum', grund: 'Grund', helion: 'Helion' };
+const NAMES: Readonly<Record<Side, string>> = { us: 'Our', kryll: 'Chelk', hollum: 'Hollum', grund: 'Grund', helion: 'Helion' };
 /** Whose ships they are. Whoever can be talked to under Comms is called by their name, and before that nobody knows it. */
 const whose = (state: GameState, side: Side): string => (side === 'us' || side === 'helion' || !contractOf(state).views.includes('comms') ? NAMES[side] : `${atStart(SHORT[side])}’s`);
 

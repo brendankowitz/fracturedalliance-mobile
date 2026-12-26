@@ -47,7 +47,7 @@ export const PEOPLE: Readonly<Record<Rival, Person>> = {
         refuse: { text: 'Take our word for it', likely: 'Costs 1 trust with Vex, and brings a raid of 2.', effects: [{ trust: { who: 'kryll', n: -1 } }, { raid: { who: 'kryll', ships: 2 } }] },
       },
       {
-        id: 'vex-3', lines: ['Your rock casts a shadow on Kryll ground for nine minutes a day.', 'We have measured the shadow. We have priced the shadow. It is 110 credits.'],
+        id: 'vex-3', lines: ['Your rock casts a shadow on Chelk ground for nine minutes a day.', 'We have measured the shadow. We have priced the shadow. It is 110 credits.'],
         meet: { text: 'Pay for the shadow', likely: 'Costs 110 credits. Vex trusts us more.', effects: [{ credits: -110 }, { trust: { who: 'kryll', n: 1 } }] },
         refuse: { text: 'Keep the shadow', likely: 'Costs 1 trust with Vex, and brings a raid of 3.', effects: [{ trust: { who: 'kryll', n: -1 } }, { raid: { who: 'kryll', ships: 3 } }] },
       },
@@ -156,7 +156,7 @@ export const PEOPLE: Readonly<Record<Rival, Person>> = {
       ],
       help: [
         ['You are under attack, and nobody has applied for a permit. Hold on. We are coming to complain.'],
-        ['Kryll ships are on their way to you. This is not friendship. It is jurisdiction.'],
+        ['Chelk ships are on their way to you. This is not friendship. It is jurisdiction.'],
         ['I have checked, and there is no rule against helping. I was as surprised as you are.'],
       ],
     },
