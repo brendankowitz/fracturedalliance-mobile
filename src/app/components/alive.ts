@@ -1,5 +1,5 @@
 /**
- * The nine faces are puppets, moved by hand: 12 poses a second, on every phone, each held until the next. They breathe,
+ * The faces are puppets, moved by hand: 12 poses a second, on every phone, each held until the next. They breathe,
  * sway, blink, look aside, and each has a habit of their own. Whatever moves slowly has few poses, clear ones, with a
  * rest between. Nothing goes one way and straight back again, because that trembles.
  */
@@ -17,6 +17,9 @@ const move = (piece: string, at: number, ...beats: readonly Beat[]): Move => ({ 
 const as = (wrap: (n: number) => string) => (piece: string, at: number, ...beats: readonly (readonly [n: number, poses: number])[]): Move => move(piece, at, ...beats.map(([n, poses]) => [wrap(n), poses] as const));
 const turn = as((n) => `rotate(${n}deg)`), lift = as((n) => `translateY(${n}%)`), grow = as((n) => `scale(${n})`), slip = as((n) => `translateY(${n}%) rotate(${n}deg)`), rattle = as((n) => `translateX(${n}%) rotate(${n}deg)`);
 export const lengthOf = (moves: readonly Move[]): number => Math.max(...moves.map(({ at, beats }) => beats.reduce((sum, [, poses]) => sum + poses, at)));
+
+/** The hat settles, the monocle goes, and dignity is restored. */
+const odo = (monocle: Move): readonly Move[] => [turn('hat', 0, [1.5, 2], [-6, 2], [-4.5, 15], [2.5, 2], [-0.8, 2]), monocle, move('left', 7, [1, 10]), move('half', 19, [1, 2]), turn('bob', 17, [0.8, 2], [-1.4, 2], [0.5, 2])];
 
 /** What each does now and then. A little the other way first, then too far, and then right. */
 export const HABITS: Readonly<Record<FigureId, readonly Move[]>> = {
@@ -49,9 +52,12 @@ export const HABITS: Readonly<Record<FigureId, readonly Move[]>> = {
   kryll: [
     turn('feeler1', 0, [4, 2], [-11, 2], [-5, 2], [-12, 2], [-5, 2]), turn('feeler2', 4, [-4, 2], [12, 2], [5, 2], [13, 2], [5, 2]), rattle('collar', 12, [0.9, 2], [-0.9, 2], [0.7, 2], [-0.5, 2]), turn('bob', 10, [-0.9, 2], [1.4, 3], [0.6, 3]),
   ],
-  // The hat settles, the monocle goes, and dignity is restored.
-  motkaj: [
-    turn('hat', 0, [1.5, 2], [-6, 2], [-4.5, 15], [2.5, 2], [-0.8, 2]), slip('monocle', 5, [1.8, 1], [6.4, 2], [4.8, 11], [-1.8, 2], [0.6, 2]), move('left', 7, [1, 10]), move('half', 19, [1, 2]), turn('bob', 17, [0.8, 2], [-1.4, 2], [0.5, 2]),
+  motkaj: odo(slip('monocle', 5, [1.8, 1], [6.4, 2], [4.8, 11], [-1.8, 2], [0.6, 2])),
+  // Without its chain the monocle is a smaller piece, so it goes further for its size.
+  odo_hiding: odo(lift('monocle', 5, [3, 1], [12, 2], [9, 11], [-3, 2], [1, 2])),
+  // The coat over his arm hangs a little askew, and is put right.
+  wren: [
+    turn('coat', 0, [1.2, 3], [4, 17], [2.4, 3], [-1.2, 3], [-0.5, 3]), move('down', 7, [1, 25]), turn('bob', 7, [0.7, 2], [1.8, 20], [0.8, 3]), turn('hand', 11, [0.6, 2], [-2.4, 3], [-3.4, 4], [-0.8, 3], [1.4, 5], [0.6, 3]), move('half', 32, [1, 3]),
   ],
   // Something older than all of this is thinking.
   brakkat: [move('glow', 0, [0.15, 3], [0.4, 3], [0.7, 3], [1, 22], [0.75, 3], [0.5, 3], [0.25, 3])],
@@ -59,11 +65,19 @@ export const HABITS: Readonly<Record<FigureId, readonly Move[]>> = {
 
 /** The shortest and the longest wait between blinks, in poses. */
 const BLINKS: Readonly<Record<FigureId, readonly [min: number, max: number]>> = {
-  racer: [26, 66], union: [36, 84], smuggler: [30, 74], botanist: [28, 70], cartographer: [33, 77], debtor: [38, 90], kryll: [50, 114], motkaj: [26, 62], brakkat: [70, 150],
+  racer: [26, 66], union: [36, 84], smuggler: [30, 74], botanist: [28, 70], cartographer: [33, 77], debtor: [38, 90], kryll: [50, 114], motkaj: [26, 62], odo_hiding: [26, 62], brakkat: [70, 150], wren: [34, 80],
 };
+/** The shortest and the longest wait from one habit to the next, in poses. Wren straightens things, but rarely. */
+export const waitOf = (who: FigureId): readonly [min: number, max: number] => (who === 'wren' ? [240, 420] : [72, 144]);
 const between = (min: number, max: number): number => Math.round(min + Math.random() * (max - min));
 /** Open, half, shut, half, open: a pose each. */
 const blink = (at: number, twice: boolean): Move[] => [move('half', at, [1, 3], ...(twice ? [[null, 2], [1, 3]] as const : [])), move('shut', at + 1, [1, 1], ...(twice ? [[null, 4], [1, 1]] as const : []))];
+
+/** A few syllables, through a mouth half open, and a breath. */
+function talk(): Move[] {
+  const words = Array.from({ length: between(2, 5) }, () => between(2, 4)), beats = (piece: string, wide: boolean): Move => move(piece, 0, ...words.flatMap((long) => [[wide ? null : 1, 2], [1, long], [wide ? null : 1, 2], [null, 2]] as const), [null, between(3, 12)]);
+  return [beats('say1', false), beats('say2', true)];
+}
 
 /** The shoulders rise, are held, and sink, and carry the head with them. */
 function breathe(): Move[] {
@@ -85,8 +99,8 @@ function wind(): void {
 }
 document.addEventListener('visibilitychange', wind);
 
-/** Sets a face going, until the function it returns is called. `habit` is whether they show it. Whoever stares does not blink, and leans in. */
-export function enliven(face: HTMLElement, who: FigureId, habit: boolean, stares: boolean): () => void {
+/** Sets a face going, until the function it returns is called. `habit` is whether they show it. Whoever stares does not blink, and leans in. Whoever talks moves their mouth, if they were baked with one that opens. */
+export function enliven(face: HTMLElement, who: FigureId, habit: boolean, stares: boolean, talks: boolean): () => void {
   /** What moves now, by the piece and by what of it changes. */
   const moving = new Map<string, { readonly style: CSSStyleDeclaration; readonly what: 'transform' | 'opacity'; readonly from: number; readonly looks: readonly Look[] }>();
   /** The pose they are in, and when the eyes, the scarf and the habit are done. When the next habit is due, nothing small begins before it. */
@@ -107,9 +121,10 @@ export function enliven(face: HTMLElement, who: FigureId, habit: boolean, stares
     const [soonest, latest] = BLINKS[who];
     const add = (due: number, free: () => boolean, act: () => number): Chore => ({ due: now + due, free, act }), always = (): boolean => true, idle = (): boolean => now >= busy && now < next, rested = (): boolean => idle() && now >= eyes;
     chores = [add(between(0, 16), always, () => go(breathe())), add(between(0, 16), always, sway)];
+    if (talks) chores.push(add(0, always, () => go(talk())));
     if (stares) { chores.push(add(6, always, () => go([grow('lean', 0, [1.13, 3], [1.18, 3], [1.17, between(40, 70)], [1.14, 3], [1.1, between(24, 40)])]))); return; }
     next = habit ? now + first : Infinity;
-    if (habit) chores.push(add(first, () => now >= Math.max(eyes, scarf), () => { const wait = between(72, 144); busy = now + go(HABITS[who]) + 3; next = now + wait; return wait; }));
+    if (habit) chores.push(add(first, () => now >= Math.max(eyes, scarf), () => { const wait = between(...waitOf(who)); busy = now + go(HABITS[who]) + 3; next = now + wait; return wait; }));
     if (who === 'racer') chores.push(add(habit ? first + 1 : 0, idle, () => { const long = go([turn('scarf', 0, [1.5, 3], [3, between(3, 8)], [1, 3], [-1.2, between(3, 8)])]); scarf = now + long; return long; }));
     chores.push(add(between(8, latest), rested, () => { eyes = now + go(blink(0, Math.random() < 0.18)) + 2; return between(soonest, latest); }));
     chores.push(add(between(40, 110), rested, () => { eyes = now + go([move(Math.random() < 0.5 ? 'left' : 'right', 1, [1, between(6, 18)]), ...(Math.random() < 0.4 ? blink(0, false) : [])]) + 2; return between(54, 132); }));

@@ -1,6 +1,7 @@
 """The ambassadors, seen on the comms screen. The viewer stands at +x; +y is the viewer's right."""
 from forge import *
-from forge import _hex, _mix, _ramp, _noise, _new
+from forge import _hex, _mix, _ramp, _noise, _new, _obj
+from mathutils import Matrix
 import os
 from figures import FIGURES, frame
 # What is different in the pose that is being baked. Empty at rest.
@@ -10,9 +11,9 @@ def part(name):
     for o in bpy.context.scene.objects:
         if o.type in ('MESH', 'CURVE') and 'part' not in o: o['part'] = name
 def lid(s): return POSE.get('lid', 0) if POSE.get('side', s) == s else 0
-def lids(p, r, mat, s, scale=(1, 1, 1)):
-    """For whoever has none to be seen while their eyes are open."""
-    k = lid(s)
+def lids(p, r, mat, s, scale=(1, 1, 1), rest=0):
+    """For whoever has none to be seen while their eyes are open. `rest` is how far they hang when somebody is tired."""
+    k = max(rest, lid(s))
     for way, amax in ((1, .85 + 1.1 * k), (-1, .8 + .5 * k)) if k else ():
         axis = Vector((.12, 0, way)).normalized(); o = lathe([(r * 1.24 * math.sin(amax * i / 14), r * 1.24 * math.cos(amax * i / 14)) for i in range(15)] + [(r * 1.08 * math.sin(amax), r * 1.08 * math.cos(amax))], p, mat, 40, axis.to_track_quat('Z', 'Y').to_euler(), sharp=60); o.scale = scale
 def layer(who, name):
@@ -54,17 +55,39 @@ def kryll():
         lathe([(.62, -.18), (.7, 0), (.56, .16), (.2, .24)], (-.2, s * 1.28, -1.45), g, sharp=50); torus(.6, .04, (-.2, s * 1.28, -1.4), COPPER()); part('body')
     box((.12, .3, .1), (.92, 0, -.56), plain('#0a0204', 0, .4), bevel=.03); part('head'); robe = plain('#2a1338', 0, .75, Sheen_Weight=.6); lathe([(1.7, -3.2), (1.55, -1.9), (1.05, -1.45), (.72, -1.2)], (-.15, 0, 0), robe, 64, sharp=80); part('body')
     ring(26, .8, lambda x, y, a: box((.3, .12, .34), (x - .1, y, -1.36), plain('#e6dcc4', 0, .7, Subsurface_Weight=.2), (0, .55, a), .035)); part('collar'); cyl(.2, .09, (.98, 0, -1.72), g, rot=(0, 1.3, 0)); ball(.11, (1.08, 0, -1.7), plain('#c01838', .1, .08, Coat_Weight=1.0)); tube([(.7, -.65, -1.4), (1.0, -.3, -1.66), (1.0, .3, -1.66), (.7, .65, -1.4)], .035, g, True)
-def motkaj():
+def clear(color, much):
+    """Lets whatever is behind it through, in whichever layer that is."""
+    m, t, b = _new('clear'); b.inputs['Base Color'].default_value = (0, 0, 0, 1); b.inputs['Emission Color'].default_value = _hex(color); b.inputs['Emission Strength'].default_value = 1; b.inputs['Alpha'].default_value = much; return m
+def motkaj(hiding=False):
     m = hide('#a9622c', '#3f1c0c', .5, .15, 11, .03, .25); p = hide('#c98f5e', '#5a2c18', .5, .15, 14, .02, .3); g = BRONZE(); k = plain('#e8dcc0', 0, .25, Subsurface_Weight=.3, Coat_Weight=.6)
     flesh([(1, (0, 0, .1), (.88, .98, .95)), (.62, (.1, .5, -.5), (1, .9, .8)), (.62, (.1, -.5, -.5), (1, .9, .8)), (.7, (0, 0, -.95), (1, 1.35, .7)), (.24, (.72, .44, .42), (1, 1.3, .55)), (.24, (.72, -.44, .42), (1, 1.3, .55))], m); flesh([(.4, (.8, .27, -.32), (.9, 1, .75)), (.4, (.8, -.27, -.32), (.9, 1, .75)), (.26, (.85, 0, -.66), (.9, 1.5, .7))], p); ball(.19, (1.14, 0, -.05), plain('#3a120c', 0, .22, Coat_Weight=1.0), (.8, 1.35, .8))
     for s in (-1, 1):
-        eye((.74, s * .37, .2), .2, '#d8a020' if s > 0 else '#3fb8a0', .4, (1, -s * .04, -.02)); lids((.74, s * .37, .2), .2, m, s); flesh([(.17, (.84, s * .25, .35 - (s < 0) * .03), (.9, 1.2, .5)), (.17, (.8, s * .46, .37 - (s < 0) * .03), (.9, 1.2, .5))], m, .022, 5); tube([(1.02, s * .3, -.52), (1.14, s * .34, -.85), (1.2, s * .3, -1.15), (1.24, s * .24, -1.32)], .085, k, True); torus(.09, .025, (1.08, s * .31, -.62), g, (0, .2, 0))
+        big = .225 if hiding and s < 0 else .2; eye((.74, s * .37, .2), big, '#d8a020' if s > 0 else '#3fb8a0', .4, (1, -s * .04, -.02)); lids((.74, s * .37, .2), big, m, s); flesh([(.17, (.84, s * .25, .35 - (s < 0) * .03), (.9, 1.2, .5)), (.17, (.8, s * .46, .37 - (s < 0) * .03), (.9, 1.2, .5))], m, .022, 5); tube([(1.02, s * .3, -.52), (1.14, s * .34, -.85), (1.2, s * .3, -1.15), (1.24, s * .24, -1.32)], .085, k, True); torus(.09, .025, (1.08, s * .31, -.62), g, (0, .2, 0))
         flesh([(.27, (-.05, s * 1.0, .1), (.35, .8, 1.15)), (.2, (.02, s * 1.12, -.1), (.35, .6, 1))], m, .025, 6); [torus(.09 + i * .02, .02, (.08, s * (1.18 - i * .02), -.34 - i * .1), g, (0, .3, s * .4)) for i in range(2)]
         for i in range(3): tube([(1.1, s * (.3 + i * .09), -.25 - i * .06), (1.3, s * (.62 + i * .1), -.28 - i * .12), (1.2, s * (.95 + i * .06), -.45 - i * .16)], .013, plain('#1a0d08', 0, .5), True)
-    part('head'); torus(.245, .03, (.94, -.37, .2), g, (0, math.pi / 2, 0)); tube([(.92, -.6, .15), (.7, -.9, -.4), (.8, -.8, -1.2)], .012, g, True); part('monocle'); cap = plain('#0d4a4a', 0, .7, Sheen_Weight=.8); lathe([(.72, 0), (.76, .08), (.7, .12), (.56, .6), (.5, .66), (0, .68)], (-.12, 0, .82), cap, 64, (0, -.12, 0), sharp=50); torus(.72, .045, (-.11, 0, .92), g, (0, -.12, 0)); ball(.12, (.58, 0, 1.0), plain('#7a1fc0', .1, .08, Coat_Weight=1.0)); part('hat')
-    lathe([(1.95, -3.2), (1.75, -1.95), (1.2, -1.4), (.8, -1.25)], (-.15, 0, 0), plain('#0f5a5a', 0, .7, Sheen_Weight=.7), 64, sharp=80); fur = plain('#d9c39a', 0, .9, Sheen_Weight=.9)
-    for i in range(30): a = math.tau * i / 30; o = ball(.25, (-.12 + 1.03 * math.cos(a), 1.12 * math.sin(a), -1.5), fur, (1, 1, .85), 14)
+    part('head'); rim = torus(.245, .03, (.94, -.37, .2), g, (0, math.pi / 2, 0)); glare = clear('#ffffff', .85)
+    if hiding:   # without the chain it has to be plain that this is a glass
+        for o in (rim, ball(.235, (.95, -.37, .2), clear('#bfe6ff', .1), (.12, 1, 1)), *(prism([(q * math.cos(a), q * math.sin(a)) for q, way in ((far, 1), (near, -1)) for a in [math.radians(mid + way * (k - 4) * wide / 8) for k in range(9)]], .01, (1.0, -.37, .2), glare, (math.pi / 2, 0, math.pi / 2), 0) for far, near, mid, wide in ((.2, .135, 138, 62), (.19, .155, -42, 34)))): o.visible_shadow = False
+    else: tube([(.92, -.6, .15), (.7, -.9, -.4), (.8, -.8, -1.2)], .012, g, True)
+    part('monocle'); cap = plain('#0d4a4a', 0, .7, Sheen_Weight=.8); lathe([(.72, 0), (.76, .08), (.7, .12), (.56, .6), (.5, .66), (0, .68)], (-.12, 0, .82), cap, 64, (0, -.12, 0), sharp=50); torus(.72, .045, (-.11, 0, .92), g, (0, -.12, 0)); ball(.12, (.58, 0, 1.0), plain('#7a1fc0', .1, .08, Coat_Weight=1.0)); part('hat')
+    lathe([(1.95 - .2 * hiding, -3.2), (1.75 - .2 * hiding, -1.95), (1.2, -1.4), (.8, -1.25)], (-.15, 0, 0), plain('#0f5a5a', 0, .7, Sheen_Weight=.7), 64, sharp=80); fur = plain('#d9c39a', 0, .9, Sheen_Weight=.9)
+    if hiding: blanket()
+    else:
+        for i in range(30): a = math.tau * i / 30; o = ball(.25, (-.12 + 1.03 * math.cos(a), 1.12 * math.sin(a), -1.5), fur, (1, 1, .85), 14)
     for i in range(3): ball(.1, (1.22 + i * .1, 0, -1.85 - i * .28), g)
+def blanket():
+    """Round the shoulders, open in front."""
+    bm = bmesh.new(); g = []
+    for i in range(121):
+        u = i / 120; g.append([])
+        for j in range(33):
+            v = j / 32; a = .05 + .3 * v * v + (math.tau - .1 - .6 * v * v) * u; q = .95 + .92 * v ** .72 + .045 * math.sin(i * .52 + math.sin(i * .17) * 1.5) * (.35 + v)
+            g[-1].append(bm.verts.new((-.15 + q * math.cos(a) * .97, q * math.sin(a), -1.2 - .1 * math.cos(a) - .95 * v ** 1.7 + .1 * math.sin(math.pi * min(1, v * 4)))))
+    for a, b in zip(g, g[1:]):
+        for j in range(32): bm.faces.new((a[j], b[j], b[j + 1], a[j + 1]))
+    o = _obj(bm, plain('#c4ab84', 0, .9, Sheen_Weight=.9), bevel=0, sharp=80); [o.data.materials.append(plain(c, 0, .9, Sheen_Weight=.9)) for c in ('#a5745c', '#7d9086')]; o.modifiers.new('s', 'SOLIDIFY').thickness = .09
+    for n, f in enumerate(o.data.polygons): f.material_index = 1 if n // 32 % 8 == 1 or n % 32 % 7 == 2 else 2 if n // 32 % 8 == 5 or n % 32 % 7 == 5 else 0
+def odo_hiding(): motkaj(True)
 def brakkat():
     from rock import stone, boulder; m = stone('#77629c', '#2c2044', '#a08cc4'); i = SLATE(); c = plain('#0fae9c', .05, .1, Transmission_Weight=.4, Coat_Weight=1.0, Emission_Color=_hex('#0fae9c'), Emission_Strength=.15 + .4 * POSE.get('glow', 0)); B = lambda p, r, k, sc=(1, 1, 1), amp=.16: setattr(boulder(p, r, m, k, 5, amp), 'scale', sc)
     B((0, 0, .15), 1.0, 5.2, (.88, 1.02, 1.05), .14); B((.35, 0, -.62), .72, 9.1, (.9, 1.2, .72)); B((.68, 0, .5), .4, 2, (.85, 2.15, .52), .2); B((.98, 0, .02), .19, 7, (.9, 1, 1.7)); B((-.1, 0, -1.15), .8, 4, (1, 1.2, .8))
@@ -74,7 +97,33 @@ def brakkat():
     for k in range(13): y = (k - 6) * .125; h = .62 - abs(k - 6) * .05 + r.random() * .15; lathe([(.1, -.3), (.11, h * .65), (.02, h), (0, h * 1.01)], (.05 + r.random() * .2, y, 1.02 - abs(y) * .45), c, 6, (-y * .8, .1 + r.random() * .25, r.random()), sharp=8, bevel=.005)
     part('head')
     lathe([(1.7, -3.2), (1.5, -1.8), (.95, -1.25)], (-.2, 0, 0), DARK(), 48); lathe([(.24, 0), (.2, .08), (0, .1)], (1.0, 0, -1.85), BRONZE(), 8, (0, 1.25, 0)); ball(.1, (1.1, 0, -1.82), c)
-MOOD = {'kryll': '#ff2a3a', 'motkaj': '#ff9a3a', 'brakkat': '#7a5aff'}
+def wren():
+    m = hide('#a3b1ba', '#46525e', .5, .15, 11, .022, .2); p = hide('#d9cabb', '#8a7a70', .5, .15, 14, .015, .3); hair = plain('#424b5c', 0, .5, Sheen_Weight=.5); white = plain('#f1eadc', 0, .6, Sheen_Weight=.4); wool = plain('#34507e', 0, .75, Sheen_Weight=.6); horn = plain('#c9b590', 0, .4, Coat_Weight=.3); say = POSE.get('say', 0)
+    flesh([(1, (0, 0, .1), (.88, .95, .95)), (.62, (.1, .5, -.48), (1, .9, .85)), (.62, (.1, -.5, -.48), (1, .9, .85)), (.8, (-.05, 0, -1.0), (1, 1.1, .9))], m); flesh([(.38, (.8, .25, -.28), (.9, 1, .78)), (.38, (.8, -.25, -.28), (.9, 1, .78))], p); flesh([(.27, (.8, 0, -.54 - .2 * say), (.9, 1.25, .6))], p); ball(.2, (.84, 0, -.52), plain('#3a1517', 0, .5), (.8, 1.1, .7)); ball(.16, (1.12, 0, -.03), plain('#4a3a3c', 0, .25, Coat_Weight=1.0), (.8, 1.35, .75))
+    for i in range(24):   # parted on one side, and brushed flat
+        for end in (-1.15 + i * .012, 1.1 - i * .015):
+            way = [(-.55 + i * .046 - .22 * j / 8, -.42 + (end + .42) * j / 8) for j in range(9)]; tube([(x, .96 * c * math.sin(a), .1 + .96 * c * math.cos(a)) for x, a in way for c in [math.sqrt(1 - (x / .88) ** 2)]], .036, hair, True, .3)
+    for s in (-1, 1):
+        eye((.74, s * .36, .18), .19, '#4d2f1c', .08, (1, -s * .04, -.02)); lids((.74, s * .36, .18), .19, m, s, rest=.24); flesh([(.1 - k * .006, (.9 - .012 * k * k, s * (.16 + k * .075), .5 - .008 * k * k), (.9, 1.1, .6)) for k in range(6)], white, .02, 5)
+        tube([(1.0, s * .25, -.5), (1.1, s * .28, -.8), (1.14, s * .25, -1.12)], .075, white, True, .6)
+        for i in range(15): y = i / 14; tube([(1.13 - y * .1, s * (.05 + y * .33), -.17 - y * .03), (1.21 - y * .14, s * (.14 + y * .56), -.33 - y * .05), (1.14 - y * .22, s * (.2 + y * .7), -.7 + y * .06)], .03, white, True, .35)
+    for o in bpy.context.scene.objects: o.matrix_world = Matrix.Translation((0, 0, .24)) @ Matrix.Rotation(.06, 4, 'Y') @ Matrix.Scale(.9, 4) @ o.matrix_basis   # smaller than Odo, and a little bowed
+    part('head'); lathe([(1.72, -3.2), (1.7, -2.4), (1.63, -2.05), (1.5, -1.75), (1.33, -1.5), (1.13, -1.3), (.9, -1.14), (.7, -1.05)], (-.2, 0, 0), wool, 64, sharp=80); lathe([(.93, -1.3), (.85, -1.0), (.79, -.98), (.76, -1.25)], (-.12, 0, 0), white, 64, sharp=50); [prism([(0, .12), (s * .34, .1), (s * .3, -.12), (s * .13, -.27)], .05, (.8, 0, -1.12), white, (math.pi / 2 - .5, 0, math.pi / 2), .02) for s in (-1, 1)]
+    for i in range(3): [ball(.065, (1.0 + i * .16, y, -1.32 - i * .2), horn, (.7, 1, 1)) for y in (-.25, .25)]
+    part('body')
+    # One arm carries somebody's coat, and the other hand keeps it straight.
+    had = set(bpy.context.scene.objects)
+    tube([(.1 + 1.45 * math.sin(a), 1.42 * math.cos(a), -1.6 - .36 * math.sin(2 * a)) for i in range(33) for a in [i * math.pi / 66]], .23, wool, True); part('body')
+    oil = plain('#d2ac2c', 0, .5, Coat_Weight=.35); cord = plain('#5a3820', 0, .85, Sheen_Weight=.7); bm = bmesh.new(); g = []
+    for i in range(45):
+        u = i / 44; g.append([bm.verts.new((1.56 - .16 * u + dx + .075 * math.sin(i * .62 + math.sin(i * .3)) * (.15 - 1.8 * min(0, dz)), .1 + 1.02 * u + (u - .4) * -.5 * min(0, dz), -1.6 - .16 * u * u + dz + .03 * math.sin(i * .4))) for j in range(27) for dx, dz in [(-.3 * math.cos(math.pi * j / 10), .3 * math.sin(math.pi * j / 10)) if j < 11 else (.3 + .006 * (j - 10), -.05 * (j - 10))]])
+    for a, b in zip(g, g[1:]):
+        for j in range(26): bm.faces.new((a[j], b[j], b[j + 1], a[j + 1]))
+    _obj(bm, oil, bevel=0, sharp=80).modifiers.new('s', 'SOLIDIFY').thickness = .05
+    flesh([(.15, (1.62 + .3 * math.sin(k * .3), .2 + .045 * k, -1.36 - .3 * (1 - math.cos(k * .3))), (.7, 1, .8)) for k in range(5)], cord, .025, 8); tube([(1.72, .98, -1.42), (1.9, .95, -1.62), (1.98, 1.02, -2.4)], .1, oil, True, 1.4); [ball(.045, (1.97, .6, -1.72 - i * .24), cord, (.6, 1, 1)) for i in range(2)]; part('coat')
+    tube([(.8, -1.5, -2.5), (1.5, -.95, -2.05), (1.8, -.38, -1.76)], .21, wool, True); lathe([(.235, 0), (.235, .13), (.2, .13)], (1.78, -.42, -1.78), white, 40, Vector((.25, .6, .3)).to_track_quat('Z', 'Y').to_euler()); flesh([(.2, (1.9, -.14, -1.6), (.8, 1.2, .9)), (.19, (1.96, .08, -1.49), (.7, 1.2, .75)), (.14, (1.98, .28, -1.44), (.6, 1.2, .7))], m, .022, 6); part('hand')
+    for o in set(bpy.context.scene.objects) - had: o.location += Vector((.04, -.1, .16)); o.visible_shadow = o['part'] != 'hand'   # its shadow would stay behind when it moves
+MOOD = {'kryll': '#ff2a3a', 'motkaj': '#ff9a3a', 'brakkat': '#7a5aff', 'odo_hiding': '#ff9a3a', 'wren': '#ffc890'}
 def setup(name):
     name, _, what = name.partition('@'); pose(name, what); globals()[name](); w, h, ox, oy, px, scale = frame(name); stage(w, h, ox, oy, elev=math.radians(5), azim=0, samples=int(os.environ.get('SPP', 160)), scale=scale, ground=False, px=px, sun=2.6, exposure=.25)
     if what: layer(name, what)
