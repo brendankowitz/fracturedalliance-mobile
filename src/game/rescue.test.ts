@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { distance, type Point } from './board';
 import { createRng, mixSeed } from './rng';
-import { BOAT, DOCK, HULL, isLit, lampOf, newRescue, SIDE, stepRescue, type Kindness, type Piece, type Rescue, type RescueEvent } from './rescue';
+import { BOAT, DOCK, HULL, isLit, lampOf, newRescue, SIDE, stepRescue, TOP, type Kindness, type Piece, type Rescue, type RescueEvent } from './rescue';
 
 type Thumb = (r: Rescue) => Point | null;
 const SEEDS = Array.from({ length: 40 }, (_, n) => n * 7919 + 3), FRAME = 1 / 60;
@@ -103,6 +103,19 @@ describe('the rescue', () => {
     expect(r.phase).toBe('fly');
     while (r.phase === 'fly' && r.time < 20) events.push(...stepRescue(r, { x: 0, y: -0.35 }, FRAME));
     expect(r.phase).toBe('aboard');
+  });
+  it('has an upper edge just above the wreck, and a way back from there', () => {
+    for (const x of [-130, 90, 150]) {
+      const r = newRescue(1, 2);
+      Object.assign(r.ship, { x, y: BOAT.y + 200 });
+      while (r.time < 60) stepRescue(r, { x: 0, y: -1 }, FRAME);
+      expect(r.phase).toBe('fly');
+      expect(r.ship.y).toBeCloseTo(TOP);
+      const dock = { x: BOAT.x + DOCK.x, y: BOAT.y + DOCK.y }, aside = r.ship.x < 0 ? -110 : 110;
+      while (r.ship.y < dock.y + 30 && r.time < 80) stepRescue(r, toward(r, { x: aside, y: r.ship.y + (Math.abs(r.ship.x) < 90 ? 0 : 50) }), FRAME);
+      while (r.phase === 'fly' && r.time < 95) stepRescue(r, toward(r, dock, 0.35), FRAME);
+      expect(r.phase).toBe('aboard');
+    }
   });
   it('ends with the empty wreck destroyed and us away from it, also when nobody touches it any more', () => {
     for (const seed of SEEDS.slice(0, 8)) {

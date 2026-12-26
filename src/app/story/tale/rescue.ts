@@ -61,6 +61,7 @@ export class Fetching {
     if (!this.steered) return 'Put your thumb down, and push it the way to go';
     if (phase !== 'fly') return phase === 'away' && shots === 0 ? 'Down, and away from here' : null;
     if (lit) return 'The light is on you! Get behind the wreckage';
+    if (ship.y < BOAT.y) return 'Too far! The green lamps are under the wreck';
     if (near && distance(ship, BOAT) < 190) return 'Push only a little, up to the green lamps';
     return air < 0.3 ? 'His air is running out' : null;
   }

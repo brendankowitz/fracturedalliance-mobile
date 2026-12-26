@@ -19,6 +19,8 @@ export type RescueEvent = 'pass' | 'seen' | 'hidden' | 'bump' | 'hard' | 'near' 
 export type Kindness = 0 | 1 | 2;
 
 export const SIDE = 172, BOAT = { x: 0, y: -1640, r: 54 } as const;
+/** How far up we can go: there is room to come back round the wreck, and nothing beyond it. */
+export const TOP = BOAT.y - 115;
 /** Where our own middle is when we hold on to the wreck, from the wreck's. */
 export const DOCK = { x: 0, y: 62 } as const;
 /** Ours, for touching things and for being seen. */
@@ -161,7 +163,7 @@ function steer(r: Rescue, push: Point | null, dt: number, events: RescueEvent[])
   if (r.phase === 'fly' && left < SOFTLY) wanted = Math.min(wanted, r.kindness === 0 ? 62 : GENTLE - 6);
   ship.speed += (wanted - ship.speed) * Math.min(1, dt * (wanted > ship.speed ? 2.6 : 1.9));
   ship.x = Math.max(-SIDE, Math.min(SIDE, ship.x + cos(ship.heading) * ship.speed * dt));
-  ship.y = Math.min(60, ship.y + sin(ship.heading) * ship.speed * dt);
+  ship.y = Math.max(TOP, Math.min(60, ship.y + sin(ship.heading) * ship.speed * dt));
   for (const block of blocksOf(r)) {
     const boat = block === BOAT, room = (boat ? DOCK.y - 3 - HULL : block.r * 0.86) + HULL, off = apart(ship, block);
     if (off >= room || off === 0) continue;
