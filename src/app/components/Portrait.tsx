@@ -1,18 +1,18 @@
 /**
- * A rival on the screen, alive but calm. Somebody who is hiding something changes: they stare and do not blink, and Odo
+ * Somebody on the screen, alive but calm. Somebody who is hiding something changes: they stare and do not blink, and Odo
  * cannot look at you.
  */
 import type { ReactElement } from 'react';
-import type { Rival } from '@game/state';
 import type { FigureId } from '@render/figures';
+import type { Face } from '../story/who';
 import { Figure } from './Figure';
 import './portrait.css';
 
 /** The first bakes were named before the people were. */
-const FACES: Readonly<Record<Rival, FigureId>> = { kryll: 'kryll', hollum: 'motkaj', grund: 'brakkat' };
+const FACES: Readonly<Record<Face, FigureId>> = { vex: 'kryll', odo: 'motkaj', 'odo-hiding': 'odo_blanket', elder: 'brakkat', wren: 'wren' };
 
 export function Portrait({ who, odd = false, close = false, sour = false }: {
-  readonly who: Rival;
+  readonly who: Face;
   /** They are hiding something. */
   readonly odd?: boolean;
   /** Only the head, for a small picture. */

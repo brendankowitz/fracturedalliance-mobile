@@ -6,6 +6,7 @@ import type { CaptainId } from '../story/captains';
 import type { Rival } from '../story/types';
 import type { Carry } from './carry';
 import type { ShapeId } from './shapes';
+import type { Tale } from './tale';
 import { BUILDINGS, HAULER, NOISY_HOUSING, RAID_WARNING_DAYS, REPAIR, SOLAR_POWER, START, SUPPLY } from './content';
 
 export const STANDARD = {
@@ -171,8 +172,10 @@ export interface Setup {
   readonly shape: ShapeId | null;
   /** What the contracts before this one left behind. It changes no rule: each system takes its own part. */
   readonly carry: Carry | null;
+  /** What is settled so far in the new story, or null for the old one. It changes no rule either. */
+  readonly tale: Tale | null;
 }
-export const PLAIN: Setup = { captain: null, blueprints: [], friend: null, condition: null, terms: [], shape: null, carry: null };
+export const PLAIN: Setup = { captain: null, blueprints: [], friend: null, condition: null, terms: [], shape: null, carry: null, tale: null };
 
 export function rulesFor(setup: Setup): Rules {
   const rules = { ...STANDARD };

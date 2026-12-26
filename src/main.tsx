@@ -1,10 +1,10 @@
 import '@fontsource/chakra-petch/latin-600.css';
 import '@fontsource/chakra-petch/latin-700.css';
 import { createRoot } from 'react-dom/client';
-import { browserStore } from '@progress/profile';
+import { onward, storeFor } from '@progress/address';
 import { App } from './app/App';
 import { Boundary } from './app/components/Boundary';
-import { Game } from './app/Game';
+import { freshSeed, Game } from './app/Game';
 import { offline } from './app/offline';
 import './app/app.css';
 
@@ -16,7 +16,8 @@ if (trial !== null) void import('./app/join/JoinTrial').then(({ JoinTrial }) => 
 else begin(root);
 
 function begin(host: HTMLElement): void {
-  const game = new Game(browserStore);
+  const game = new Game(storeFor(location.search, freshSeed())), stays = onward(location.search);
+  if (stays !== null) history.replaceState(null, '', stays);
   // Everything a phone needs to start without a net is fetched once the title is up. `vite dev` has no worker.
   if (import.meta.env.PROD) {
     const quiet = game.watch(() => { if (game.screen === 'title') { quiet(); void offline.start(); } });

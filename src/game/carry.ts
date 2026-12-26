@@ -2,6 +2,7 @@
 import type { Rival } from '../story/types';
 import type { Kind } from './content';
 import type { Flagship } from './fleet';
+import type { Joined } from './joining';
 import type { GameState } from './state';
 import { SYSTEMS } from './systems';
 
@@ -19,6 +20,8 @@ export interface Carry {
   readonly plans: readonly Kind[];
   /** Whether any of them are a copy from Odo, which Marlow will notice in time. */
   readonly copied: boolean;
+  /** The rock that has become one with ours. */
+  readonly joined: Joined | null;
   readonly unlocks: readonly string[];
   /** How many hints about the truth have been heard. */
   readonly hints: number;

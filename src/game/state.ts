@@ -1,6 +1,6 @@
 import { COMMAND_CELL, type Point, type Site } from './board';
 import { BUILD_TICKS, DAY, ORES, type Kind, type Ore } from './content';
-import { CONTRACTS, FALLING_BELT, OPEN_BELT, type ContractDef, type ContractId } from './contracts';
+import { contractsOf, FALLING_BELT, OPEN_BELT, type ContractDef, type ContractId } from './contracts';
 import type { ConditionId, Rules } from './rules';
 import type { CaptainId } from '../story/captains';
 import type { Rival } from '../story/types';
@@ -18,6 +18,7 @@ import type { PlansState } from './plans';
 import type { QuickState } from './quick';
 import type { RaidState } from './raid';
 import type { RelationsState } from './relations';
+import type { Tale } from './tale';
 import { isTide } from './tide';
 
 export type { Rival };
@@ -193,6 +194,8 @@ export interface GameState extends Slices {
   readonly mode: 'contract' | 'quick';
   readonly contract: ContractId;
   readonly seed: number;
+  /** What has been settled in the new story. Null all through a charter of the old one, and in the open belt. */
+  tale: Tale | null;
   /** Who the captain is and what the sky is like, for the picture and for whoever calls. What they change is in `rules`. */
   readonly captain: CaptainId | null;
   readonly condition: ConditionId | null;
@@ -230,7 +233,7 @@ export function newColony(rock: number, owner: Owner, site: Site, people: number
   };
 }
 
-export const contractOf = (state: GameState): ContractDef => (state.mode === 'quick' ? (isTide(state) ? FALLING_BELT : OPEN_BELT) : CONTRACTS[state.contract]);
+export const contractOf = (state: GameState): ContractDef => (state.mode === 'quick' ? (isTide(state) ? FALLING_BELT : OPEN_BELT) : contractsOf(state.tale)[state.contract]);
 /** Whoever has got as far as the courthouse is in time, and nobody counts the days after that. */
 export const lastDay = (state: GameState): number => Math.round(contractOf(state).deadline * state.rules.deadline);
 export const deadlineOf = (state: GameState): number => (state.court.phase === 'way' && !state.court.reached ? lastDay(state) : Infinity);

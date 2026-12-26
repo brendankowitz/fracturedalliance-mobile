@@ -11,7 +11,8 @@ import { hauler, staysFor } from '@game/trade';
 import { banked, dueOf, howToRaise, ours, rate, signed, whyRent, worstOff } from '../money';
 import { CONDITIONS } from '../names';
 import type { Session } from '../Session';
-import { atStart, SHORT } from '../story/people';
+import { atStart } from '../story/people';
+import { shortOf } from '../story/who';
 import { days } from '../tells/words';
 import { fromTop, useSheet } from './useSheet';
 
@@ -49,12 +50,12 @@ function AtHauler({ state }: { readonly state: GameState }): ReactElement {
     <ul className="sums">
       <Sum name="Ore in store" of={`${count(crates, 'crate', 'crates')}${claim}${bonus > 0 ? `. ${bonus} of it for a full hold` : ''}`} n={Math.round(store)} about={store > 0} />
       {relations.deals.map(({ who, sent }, n) => {
-        const terms = DEALS[who], name = `Deal with ${SHORT[who]}`, credits = Math.round(deals[n]?.credits ?? 0);
+        const terms = DEALS[who], name = `Deal with ${shortOf(who, state)}`, credits = Math.round(deals[n]?.credits ?? 0);
         return 'crates' in terms ? <Sum key={who} name={name} of={sent >= terms.crates ? 'All aboard' : `${terms.crates - sent} ${ORE[terms.ore].name.toLowerCase()} to go, you have ${anvil.stores[terms.ore]}`} n={credits} about={credits > 0} />
           : <Sum key={who} name={name} of={`Needs water for ${terms.spare} to spare, you ${hauler(state).docked ? '' : 'will '}have ${Math.max(0, waterLeft(state))}`} n={credits} />;
       })}
       {state.tab > 0 && <Sum name="To Helion’s tab" of={`You owe ${Math.ceil(state.tab)}. It takes half of these sales`} n={-Math.round(tab)} about={tab > 0} />}
-      {orders.open.map((order) => <Sum key={order.id} name={`${atStart(SHORT[order.who])}’s order`} of={`${order.crates - order.sent} ${ORE[order.ore].name.toLowerCase()} to go, at any time${state.tab > 0 ? '. Half goes to the tab' : ''}`} n={payFor(order)} />)}
+      {orders.open.map((order) => <Sum key={order.id} name={`${atStart(shortOf(order.who, state))}’s order`} of={`${order.crates - order.sent} ${ORE[order.ore].name.toLowerCase()} to go, at any time${state.tab > 0 ? '. Half goes to the tab' : ''}`} n={payFor(order)} />)}
     </ul>
   );
 }
