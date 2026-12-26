@@ -51,16 +51,23 @@ function News({ call }: { readonly call: Call }): ReactElement {
     </div>
   );
 }
-function Picture({ look, call, talks, still }: { readonly look: GlassLook; readonly call: Call; readonly talks: boolean; readonly still: boolean }): ReactElement {
+function Picture({ look, call, talks, still, odd, sour }: {
+  readonly look: GlassLook; readonly call: Call; readonly talks: boolean; readonly still: boolean;
+  /** They are hiding something, or are about to break with us: they stare. */
+  readonly odd: boolean;
+  /** With no trust at all, they narrow their eyes. */
+  readonly sour: boolean;
+}): ReactElement {
   const { shows, face, room } = LOOKS[look];
+  if (call.scene !== undefined) return <img className="scene" src={urlOf(call.scene.art)} alt="" />;
   if (shows === 'voice') return <Voice look={look} />;
   if (shows === 'news') return <News call={call} />;
   if (shows === 'recording') return <Snow of="somebody" still={still} />;
   if (face === undefined) return <></>;
-  const wreck = shows === 'wreck', wall = { className: `portrait room-${room ?? ''} ${call.odd === true ? 'odd' : ''}`, ...(wreck ? { style: { backgroundImage: `url(${urlOf('glass-wreck')})` } } : {}) };
+  const wreck = shows === 'wreck', wall = { className: `portrait room-${room ?? ''} ${odd ? 'odd' : ''} ${sour ? 'sour' : ''}`, ...(wreck ? { style: { backgroundImage: `url(${urlOf('glass-wreck')})` } } : {}) };
   return (
     <>
-      <div {...wall}><Figure who={face} stares={call.odd === true} talks={talks} />{wreck && <i className="breath" />}</div>
+      <div {...wall}><Figure who={face} stares={odd} talks={talks} />{wreck && <i className="breath" />}</div>
       {/* Where the picture tears, a strip of it is out of place for a moment. */}
       {wreck && !still && ['high', 'low'].map((where) => <div key={where} className={`torn ${where} calm`}><div {...wall}><Figure who={face} habit={false} /></div></div>)}
       {wreck && <Snow of="crackle" still={still} />}
@@ -113,18 +120,20 @@ export function GlassCall({ session, call, answer, cue, calm }: { readonly sessi
     pane.current?.parentElement?.animate([{ transform: `translateY(${String(from - to)}px)` }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2, .8, .25, 1)' });
   }, [open, calm]);
 
-  const level = trust === undefined ? null : session.state.relations.trust[trust];
+  const { relations } = session.state, level = trust === undefined ? null : relations.trust[trust], odd = call.odd === true || (trust !== undefined && relations.breaking[trust] !== null);
+  // A find has a name and a place of its own.
+  const { title, where } = open && call.scene !== undefined ? call.scene : { title: name, where: from };
   return (
-    <div className={`over glassy of-${shows} ${open ? 'open' : 'ringing'} ${talks ? 'talking' : ''}`} style={{ '--light': light } as CSSProperties} ref={fromTop} role="dialog" aria-modal="true" aria-label={`Call from ${name}`} onClick={open || rings ? undefined : connect}>
+    <div className={`over glassy of-${shows} ${open ? 'open' : 'ringing'} ${talks ? 'talking' : ''}`} style={{ '--light': light } as CSSProperties} ref={fromTop} role="dialog" aria-modal="true" aria-label={call.scene?.title ?? `Call from ${name}`} onClick={open || rings ? undefined : connect}>
       <div className="standing">
         <div className="pane" ref={pane}>
-          <div className="picture">{open ? <Picture look={look} call={call} talks={talks} still={calm} /> : sos && <Snow of="crackle" still={calm} />}</div>
+          <div className="picture">{open ? <Picture look={look} call={call} talks={talks} still={calm} odd={odd} sour={level === 0} /> : sos && <Snow of="crackle" still={calm} />}</div>
           <div className="shine" aria-hidden="true" />
           {!open && <div className="rings" aria-hidden="true"><i /><i /><i /><Emblem look={look} /></div>}
           {!open && <div className="who"><small>Incoming call</small><h2>{sos ? from : name}</h2>{!sos && <p>{from}</p>}</div>}
-          {open && <div className="status"><span className="lamp" />{sos ? 'SOS' : shows === 'recording' ? 'Line open' : shows === 'news' ? 'Belt News' : 'On the line'}<Meter /></div>}
+          {open && <div className="status"><span className="lamp" />{sos ? 'SOS' : shows === 'recording' ? 'Line open' : call.scene !== undefined ? 'Found' : shows === 'news' ? 'Belt News' : 'On the line'}<Meter /></div>}
           {open && sos && <div className="plaque weak"><p>Signal weak</p><b>Air 2%<i /></b></div>}
-          {open && !sos && shows !== 'news' && <div className="plaque"><div><h2>{name}</h2><p>{from}</p></div>{level !== null && <div className="mood"><Trust trust={level} /><small>{moodOf(level)}</small></div>}</div>}
+          {open && !sos && shows !== 'news' && <div className="plaque"><div><h2>{title}</h2><p>{where}</p></div>{level !== null && <div className="mood"><Trust trust={level} /><small>{moodOf(level)}</small></div>}</div>}
         </div>
         <div className="brass" style={{ backgroundImage: `url(${urlOf('glass-foot')})` }} aria-hidden="true"><i /><i /><i /></div>
       </div>

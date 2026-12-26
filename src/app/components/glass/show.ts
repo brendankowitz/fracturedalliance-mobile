@@ -9,7 +9,13 @@ import { Game } from '../../Game';
 import type { Call, GlassLook } from '../../story';
 
 const reply = (text: string, more: Partial<Call['replies'][number]> = {}): Call['replies'][number] => ({ text, then: [], ...more });
-const SAMPLES: Readonly<Partial<Record<GlassLook, Omit<Call, 'id'>>>> = {
+const SAMPLES: Readonly<Partial<Record<GlassLook | 'demand' | 'find', Omit<Call, 'id'>>>> = {
+  // The most that is ever said and asked at once.
+  demand: {
+    who: 'vex', waits: true, until: 'Answer by day 9, or it counts as a no.', lines: ['There is an unpaid fine for noise. It is thirty-one years old, and it has grown up.', 'This court would like it settled before anybody has to come and look at you.'],
+    replies: [reply('Pay the fine', { likely: 'Costs 40 credits. Vex trusts us a little more.', cost: [{ credits: -40 }] }), reply('Send crates instead', { likely: 'Costs 10 greyline. Vex trusts us as before.' }), reply('We make no noise', { likely: 'Costs 1 trust with Vex. Two more ships in the next raid.' })],
+  },
+  find: { who: 'crew', scene: { art: 'find-ferry', title: 'A ferry with its lights on', where: 'Rock 4' }, lines: ['The lights are on, and nobody is in. There is a queue painted on the floor.'], replies: [reply('Go aboard'), reply('Leave it there')] },
   vex: { who: 'vex', lines: ['Your existence was not applied for.', 'This court will attack on day 9. You will find the notice attached. It is a very good notice.'], replies: [reply('Pay the fine', { likely: 'Costs 40 cr. Vex trusts you a little more.', cost: [{ credits: -40 }] }), reply('I will see you on day 9', { likely: 'Costs nothing. Vex sends 2 more ships.' })] },
   odo: { who: 'odo', lines: ['My friend! You are new. How wonderful. Nobody here is angry with you yet.', 'I have sent you a present. It is mostly my own old stock.'], replies: [reply('You are very kind')] },
   elder: { who: 'elder', lines: ['You are digging quickly. The rock has been here for a long time. It can wait for lunch.'], replies: [reply('Lunch sounds good'), reply('I have a deadline')] },
@@ -38,7 +44,7 @@ function atWork(): GameState {
 
 /** The game with somebody on the line, or null when nobody is asked for. They call again a moment after they are gone. */
 export function glassGame(search: string): Game | null {
-  const asked = new URLSearchParams(search).get('glass'), sample = asked === null ? undefined : SAMPLES[asked as GlassLook];
+  const asked = new URLSearchParams(search).get('glass'), sample = asked === null ? undefined : SAMPLES[asked as keyof typeof SAMPLES];
   if (sample === undefined) return null;
   let text: string | null = JSON.stringify({ ...newProfile(11), captain: 'union', contract: '2', path: ['1'], flown: true, run: atWork(), heard: ['notice', 'guard'] });
   const store: ProfileStore = { read: () => text, write: (next) => { text = next; } };

@@ -2,6 +2,8 @@
 .fa .over.glassy { padding: calc(8px + env(safe-area-inset-top)) 0 0; background: linear-gradient(180deg, rgba(3, 4, 9, .3), rgba(3, 4, 9, .5)); overflow-x: hidden; }
 /* The rock is seen through the glass. What the dock says is not, because it would be read. */
 .play:has(> .glassy) > .bottom { visibility: hidden; }
+/* With four buttons under it the pane reaches over the readouts, and they would be read through it as well. */
+.play:has(> .glassy .go + .go + .go + .go) > :not(.glassy, .footprint) { visibility: hidden; }
 .glassy .standing { flex: 1 1 auto; min-height: 250px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; animation: glass-stands .26s cubic-bezier(.2, .9, .3, 1.12); }
 @keyframes glass-stands { from { transform: translateY(46px); opacity: 0; } }
 /* The body of the glass. Its rim is left clear, and is as thick as a finger. */
@@ -80,6 +82,9 @@
 @keyframes glass-tears { 0% { opacity: 0; } 71% { opacity: 1; } 77% { opacity: 0; } 84% { opacity: 1; } 88% { opacity: 0; } }
 .glassy .snow { position: absolute; inset: 0; width: 100%; height: 100%; }
 .glassy.of-recording .picture { background: #140c03; }
+
+/* Something found, instead of a caller. */
+.glassy .scene { object-fit: cover; }
 
 /* A voice, and nothing else. */
 .glassy .voice { display: grid; place-items: center; background: radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--light) 30%, transparent), color-mix(in srgb, color-mix(in srgb, var(--light) 12%, #05060a) 82%, transparent) 50%, rgba(8, 8, 14, .92)); }

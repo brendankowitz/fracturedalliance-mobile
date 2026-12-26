@@ -116,3 +116,21 @@ it('does not cut into whatever a finger is doing', () => {
   session.advance(0.1);
   expect(session.call).toMatchObject({ id: first?.id });
 });
+it('shows on their face what they think of us, and a find instead of a face', () => {
+  const session = new Session(newGame('4', 3), [], false), { relations } = session.state, call = said('one', { who: 'vex' });
+  const face = (now: Call): Element | null => {
+    const { container, unmount } = render(<GlassCall session={session} call={now} answer={vi.fn()} cue={vi.fn()} calm />);
+    later(PUT_THROUGH);
+    const shown = container.querySelector('.portrait, .scene')?.cloneNode() as Element | null;
+    if (now.scene !== undefined) expect(screen.getByRole('dialog', { name: 'A ferry' }).textContent).toContain('A ferry');
+    unmount();
+    return shown;
+  };
+  relations.trust.kryll = 2;
+  expect(face(call)?.className).not.toMatch(/odd|sour/);
+  relations.trust.kryll = 0;
+  expect(face(call)?.className).toMatch(/sour/);
+  relations.breaking.kryll = { due: 5, ships: 2 };
+  expect(face(call)?.className).toMatch(/odd/);
+  expect(face(said('two', { who: 'crew', scene: { art: 'find-ferry', title: 'A ferry', where: 'Rock 4' } }))?.getAttribute('src')).toContain('find-ferry');
+});

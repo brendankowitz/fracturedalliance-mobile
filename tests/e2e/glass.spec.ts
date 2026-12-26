@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const CALLERS = ['vex', 'odo', 'hiding', 'elder', 'wren', 'marlow', 'advisor', 'crew', 'news', 'sos', 'recording', 'somebody'];
+const CALLERS = ['vex', 'odo', 'hiding', 'elder', 'wren', 'marlow', 'advisor', 'crew', 'news', 'sos', 'recording', 'somebody', 'demand', 'find'];
 /** Those that wait for somebody to answer. */
 const RINGS = ['sos', 'somebody'];
 async function call(page: Page, who: string): Promise<void> {
