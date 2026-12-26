@@ -1,5 +1,7 @@
 # Fifteen mini stories
 
+> Six of these have since been written out in [prose](prose/README.md), and changed on the way. Where an outline and its story disagree, the story wins.
+
 **Contains spoilers.**
 
 All of them follow [the main story](../lore/08-main-story.md) and [the rules for every script](../lore/03-story-bible.md#10-rules-for-every-script). In each one **somebody calls, and somebody decides whether to answer.**

@@ -2,6 +2,7 @@
 
 Fifteen short stories for films and comics, set around the game. **They contain spoilers.**
 
+- **[prose/](prose/README.md)**: six of them, written out to be read.
 - **[mini-stories.md](mini-stories.md)**: all fifteen, one page each.
 - Written in full:
   - **[holding-on/](holding-on/script.md)**: film, 2:36. The last ordinary day.

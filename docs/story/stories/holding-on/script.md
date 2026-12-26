@@ -52,7 +52,7 @@ The theme, slowly, in a major key: a music box and a plucked bass, then a fuller
 
 ## Every line, for recording
 
-Ten lines, 97 words. At the pace of our calmest voice (about two words a second) that is 48 seconds.
+Ten lines, 98 words. At the pace of our calmest voice (about two words a second) that is 49 seconds.
 
 | Line | Shot | Words | Needs | Has |
 |---|---|---|---|---|
