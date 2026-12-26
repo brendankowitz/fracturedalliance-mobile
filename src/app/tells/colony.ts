@@ -1,14 +1,20 @@
 import { beltRock } from '@game/belt';
 import { isComfortable, lacking, rentsOf, roomIn, supply, tightest } from '@game/colony';
-import { BUILDINGS, DAY, ORE, type Kind } from '@game/content';
+import { BUILD_TICKS, BUILDINGS, DAY, ORE, type Kind } from '@game/content';
 import { markOn } from '@game/glue';
 import { landsIn } from '@game/plans';
-import { at, colonyAt } from '@game/state';
+import { at, colonyAt, type Colony, type GameState } from '@game/state';
 import { canBorrow, hauler } from '@game/trade';
+import { placeOf } from '@render/joining/pieces';
 import { broke, MAKES, moneyAdvice, runsOut } from '../money';
 import { canAdd, refineryPays, toAdd } from './build';
 import type { Tells } from './tells';
 import { days, people } from './words';
+
+/** Whether anybody of ours is on the way there. */
+export const areComing = (state: GameState, rock: number): boolean => state.belt.journeys.some(({ kind, side, to }) => kind === 'settlers' && side === 'us' && to === rock);
+/** Whether nothing here stands still for want of people. */
+export const isStaffed = ({ buildings, people: there }: Colony): boolean => there > 0 && buildings.every(({ built, hurt, on }) => built < BUILD_TICKS || hurt || on);
 
 export const colonyTells: Tells = {
   notes: {
@@ -36,7 +42,12 @@ export const colonyTells: Tells = {
       const need = now.air < now.water ? 'air' : 'water';
       return `Not enough ${need}. ${glued(MAKES[need]) ? first(MAKES[need]) : 'People will leave on the next hauler.'}`;
     }
-    if (colony.buildings.some((b) => b.built >= DAY && !b.hurt && !b.on && markOn(state, b) !== 'glue')) return now.powerUsed + 1 > now.power ? `Some buildings have no power. ${glued('solar') ? first('solar') : 'Add solar.'}` : 'Some buildings have no workers. Make room for more people.';
+    if (colony.rock !== 0 && colony.people === 0) return areComing(state, colony.rock) ? 'Our people are on their way over.' : `Nobody lives here. Send people over${placeOf(colony.rock) === null ? ', in Scan' : ''}.`;
+    if (colony.buildings.some((b) => b.built >= DAY && !b.hurt && !b.on && markOn(state, b) !== 'glue')) {
+      if (now.powerUsed + 1 > now.power) return `Some buildings have no power. ${glued('solar') ? first('solar') : 'Add solar.'}`;
+      // The hauler only ever brings people to the first of our rocks.
+      return colony.rock !== 0 && roomIn(now) > colony.people ? `Too few workers here. Send more over${placeOf(colony.rock) === null ? ', in Scan' : ''}.` : 'Some buildings have no workers. Make room for more people.';
+    }
     // Before a full store, which is the same thing said without the way out.
     return state.credits < 1 ? broke(state) : null;
   },

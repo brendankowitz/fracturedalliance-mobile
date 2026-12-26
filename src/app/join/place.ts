@@ -6,7 +6,7 @@ import { cellOf } from '@game/board';
 import { newGame } from '@game/newGame';
 import { newBuilding, newColony, type Colony, type GameState } from '@game/state';
 import { newProfile, type Profile } from '@progress/profile';
-import { joined } from '@render/joining/Beside';
+import { pieceOf } from '@render/joining/pieces';
 import type { Mood } from '@render/joining/model';
 import { NO_CHARTER, nextCall } from '../story';
 
@@ -46,7 +46,9 @@ export function newPlace(mood: Mood): Place {
   state.rules = { ...state.rules, deadline: Infinity };
   state.credits = 1400;
   state.tick = 3 * DAY;
-  Object.assign(spot, { name: 'Kettle' });
+  // It lies beside Anvil, so nobody is long on the way.
+  const [anvil] = state.belt.map;
+  Object.assign(spot, { name: 'Kettle', seen: true, find: false, x: (anvil?.x ?? 0) + 5, y: (anvil?.y ?? 0) - 5 });
   const theirs = newColony(spot.id, 'us', siteOf(state, spot), mood === 'asked' ? 12 : 0, state.nextId);
   state.nextId += 1;
   addColony(state, theirs);
@@ -82,6 +84,6 @@ export class Carts {
     if (ore === undefined || stored(ours) >= storeSize(ours)) return;
     theirs.stores[ore] -= 1;
     ours.stores[ore] += 1;
-    joined.now?.sent.push(ore);
+    pieceOf(theirs.rock)?.sent.push(ore);
   }
 }

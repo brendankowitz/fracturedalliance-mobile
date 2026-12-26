@@ -29,7 +29,9 @@ import { Tide } from './Tide';
 import type { Scene } from './scene';
 import { CLOSER, Ships } from './Ships';
 import { Turned } from './Turned';
-import { Beside, joined, wayBetween } from './joining/Beside';
+import { dim, DUSK, Gloom, isDark } from './gloom';
+import { Beside } from './joining/Beside';
+import { fitAll, joined, pieceOf, placeOf, rockAt, wayBetween } from './joining/pieces';
 
 export interface Look {
   /** The building being placed, and where. */
@@ -39,6 +41,8 @@ export interface Look {
   readonly title?: TitleLook;
   /** It was built a moment ago and only stayed in hand. */
   readonly again?: true;
+  /** From so far back that all the rocks that lie together are on the screen. */
+  readonly all?: true;
 }
 /** Somebody who passes behind the rock, always at the same size. It is only a picture, and not in the game. */
 export interface Passer extends Pose { readonly look: Turning; readonly size: number }
@@ -57,12 +61,11 @@ const AIMING = 122;
 const BURNS = 6, SCORCHED = 12;
 /** The same during a battle, which needs more sky, and how much of the way the view moves there in a second. */
 const BATTLE = 322, ZOOM = 1.6;
+/** The same between one rock and all that lie together. */
+const CLOSES = 1.25;
 
-/** What dusk does to the light on the ground, and to the sky. */
-const DUSK = { ground: [0x74, 0x72, 0xa8], sky: [0x8a, 0x6c, 0x9c] } as const;
 /** Where somebody lives or works there is light in the windows, this high above the ground. */
 const WINDOWS: Partial<Readonly<Record<Kind, number>>> = { command: 22, habitat: 26, life: 16, refinery: 18, vault: 12, water: 16 };
-const dim = (by: readonly [number, number, number], dusk: number): number => by.reduce((tint, full) => tint * 256 + Math.round(255 + (full - 255) * dusk), 0);
 interface Ash { readonly x: number; readonly y: number; readonly size: number; readonly mark: Sprite; age: number; smoke: number; burst: number }
 /** Where the cloth of the caretakers' flag hangs, from the middle of its building's square, with a little to spare for a finger. */
 const CLOTH = { x: -8, y: -30, half: { x: 23, y: 15 } } as const;
@@ -133,10 +136,14 @@ export class Board implements Scene<Look> {
   /** Dust that falls behind while we fly. */
   readonly #dust = new Graphics();
   #room = { top: 0, bottom: 0 };
-  /** Only in the trial of joined rocks: the one next to this, and how far the view still has to go from there to here. */
+  /** The rocks that are one place with this one, how far the view still has to go from there to here, and how far back it is, from 0 to 1. */
   #beside: Beside | null = null;
   #shown: number | null = null;
   #pan: Point = { x: 0, y: 0 };
+  #all = 0;
+  #aside = 0;
+  /** How dark it is where nobody lives. */
+  #gloom = new Gloom(false);
   /** From the usual view, at 0, to that of a battle, at 1. */
   #up = 0;
 
@@ -180,9 +187,13 @@ export class Board implements Scene<Look> {
     this.#room = { top, bottom };
     const { width, height } = this.#app.screen, free = height - top - bottom, ease = this.#up * this.#up * (3 - 2 * this.#up), close = this.#in * this.#in * (3 - 2 * this.#in), overhead = OVERHEAD + (BATTLE - OVERHEAD) * ease + (AIMING - OVERHEAD) * close * (1 - ease);
     const scale = Math.min(width / WIDE, Math.max(0.6 - 0.08 * ease, free / (overhead + BELOW)));
-    this.#world.scale.set(scale);
-    this.#world.x = width / 2;
-    this.#middle = top + Math.min(Math.max(free / 2, overhead * scale), free - BELOW * scale * (1 - 0.3 * ease));
+    const middle = top + Math.min(Math.max(free / 2, overhead * scale), free - BELOW * scale * (1 - 0.3 * ease)), here = this.#shown === null ? null : placeOf(this.#shown);
+    // From here to all of them, and back.
+    const p = here === null ? 0 : this.#all * this.#all * (3 - 2 * this.#all), fit = fitAll(joined.now.map(({ at }) => at), width, height, top, bottom), mix = (from: number, to: number): number => from + (to - from) * p;
+    this.#world.scale.set(mix(scale, fit.scale));
+    this.#aside = here === null ? 0 : mix(0, fit.x + here.x * fit.scale - width / 2);
+    this.#world.x = width / 2 + this.#aside;
+    this.#middle = here === null ? middle : mix(middle, fit.y + here.y * fit.scale);
     this.#world.y = this.#middle;
   }
 
@@ -190,6 +201,12 @@ export class Board implements Scene<Look> {
   place({ x, y }: Point): Point {
     const { scale, rotation } = this.#world, dx = (x - this.#world.x) / scale.x, dy = (y - this.#world.y) / scale.y, c = Math.cos(rotation), s = Math.sin(rotation);
     return { x: dx * c + dy * s, y: dy * c - dx * s };
+  }
+
+  /** Which of the rocks that lie together a finger means, when all of them are on the screen. */
+  rockAt(x: number, y: number): number {
+    const p = this.place({ x, y }), here = (this.#shown === null ? null : placeOf(this.#shown)) ?? { x: 0, y: 0 };
+    return rockAt({ x: p.x + here.x, y: p.y + here.y });
   }
 
   /** The closing ship of a recall is as easy to hit as it is big. */
@@ -306,6 +323,8 @@ export class Board implements Scene<Look> {
     this.#time += dt;
     this.#layRock(state, colony);
     this.#beside?.update(state, dt);
+    this.#stepBack(look.all === true, dt);
+    this.#darken(colony, dt);
     this.#shards?.prepare();
     this.#shards?.pose(1, dt);
     this.#layTiles(state, colony, look);
@@ -332,7 +351,7 @@ export class Board implements Scene<Look> {
     this.#world.rotation = this.#tide.lean;
     const go = Math.exp(-dt * 4.5);
     this.#pan = { x: this.#pan.x * go, y: this.#pan.y * go };
-    this.#world.x = this.#app.screen.width / 2 + this.#pan.x * this.#world.scale.x;
+    this.#world.x = this.#app.screen.width / 2 + this.#aside + this.#pan.x * this.#world.scale.x;
     this.#fresh = false;
     this.#world.y = this.#middle - LIFT * this.#away * this.#world.scale.y + Math.sin(this.#time * 60) * (motion.calm ? 0 : this.#shake * 4) + this.#pan.y * this.#world.scale.y;
   }
@@ -381,6 +400,20 @@ export class Board implements Scene<Look> {
     this.#flames.end();
   }
 
+  /** Back until everything that lies together is on the screen, and forward again to one of them. */
+  #stepBack(all: boolean, dt: number): void {
+    const to = all ? 1 : 0;
+    if (this.#all === to) return;
+    // Whoever arrives there is there at once.
+    this.#all = motion.calm || this.#time === dt ? to : to > this.#all ? Math.min(to, this.#all + dt * CLOSES) : Math.max(to, this.#all - dt * CLOSES);
+    this.resize(this.#room.top, this.#room.bottom);
+  }
+  /** Nobody lives there: no light in any window, until somebody comes and turns the lamps on again. */
+  #darken(colony: Colony, dt: number): void {
+    const dark = isDark(colony), gloom = this.#gloom.update(dark, dt);
+    this.#rock.tint = this.#things.tint = this.#craters.tint = dim(DUSK.ground, gloom);
+  }
+
   /** Leans back for a battle, and forward again when it is over. */
   #watch(state: GameState, colony: Colony, wide: boolean, dt: number): void {
     const to = wide || (isWar(state) && colony.ships.length + colony.missiles.length > 0) ? 1 : 0, close = this.near && colony.owner !== 'us' ? 1 : 0;
@@ -411,7 +444,7 @@ export class Board implements Scene<Look> {
     this.#seams.clear();
     this.#stood.clear();
     this.#join(state, colony);
-    const look = joined.now?.rock === colony.rock ? joined.now.look : landOf(state, colony), holes = colony.site.craters.filter((c) => !CRATERS.includes(c));
+    const look = pieceOf(colony.rock)?.look ?? landOf(state, colony), holes = colony.site.craters.filter((c) => !CRATERS.includes(c));
     this.#show(this.#rock, look, 'home', laid);
     for (const old of this.#craters.removeChildren()) old.destroy();
     this.#shards?.destroy();
@@ -439,13 +472,18 @@ export class Board implements Scene<Look> {
     });
   }
 
-  /** Lays the other half of a joined place next to this one. Whoever crosses over sees the view glide there, and no cut. */
-  #join(state: GameState, { rock }: Colony): void {
-    const from = this.#shown === null ? null : wayBetween(this.#shown, rock), { now } = joined;
+  /** Lays the others next to this one, when they are one place. Whoever crosses over sees the view glide there, and no cut. */
+  #join(state: GameState, colony: Colony): void {
+    const { rock } = colony;
+    const from = this.#shown === null ? null : wayBetween(this.#shown, rock), p = this.#all * this.#all * (3 - 2 * this.#all);
+    if (this.#shown !== rock) this.#gloom = new Gloom(isDark(colony));
     this.#shown = rock;
-    if (from !== null && !motion.calm) this.#pan = from;
+    // Seen from far enough back nothing has to move at all.
+    if (from !== null && !motion.calm) this.#pan = { x: from.x * (1 - p), y: from.y * (1 - p) };
+    if (placeOf(rock) === null) this.#all = 0;
+    this.resize(this.#room.top, this.#room.bottom);
     this.#beside?.destroy();
-    this.#beside = now === null || (rock !== 0 && rock !== now.rock) ? null : new Beside(this.#art, state, rock, now);
+    this.#beside = placeOf(rock) === null ? null : new Beside(this.#art, state, rock, joined.now);
     if (this.#beside === null) return;
     const { behind, between, before } = this.#beside;
     this.#world.addChildAt(behind, this.#world.getChildIndex(this.#rock));
@@ -562,7 +600,7 @@ export class Board implements Scene<Look> {
       stood.deep.tint = stood.body.tint;
       const tag = markOn(state, b);
       if (tag !== (stood.tag?.is ?? null)) this.#tag(stood, tag);
-      stood.mark.visible = ready && !b.hurt && !b.on && tag !== 'glue';
+      stood.mark.visible = ready && !b.hurt && !b.on && tag !== 'glue' && !isDark(colony);
       if (b.hurt) {
         stood.smoke += dt * 2.6;
         if (stood.smoke > 1) { stood.smoke = 0; const p = this.#top(b.cell); this.#effects.puff(p.x + 2, p.y - 6, 40, 1.9); this.#effects.flash(p.x, p.y + 6, 40, 0xff6a20, 0.45); }

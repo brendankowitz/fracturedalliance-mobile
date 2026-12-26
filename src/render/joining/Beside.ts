@@ -1,56 +1,55 @@
-/** The other half of a place made of two rocks, seen from the one that is on the screen. */
+/** The other parts of a place that is made of several rocks, seen from the one that is on the screen. */
 import { Container } from 'pixi.js';
 import type { Point } from '@game/board';
-import type { Ore } from '@game/content';
 import { colonyAt, type GameState } from '@game/state';
 import type { Art } from '../art';
+import { dim, DUSK, Gloom, isDark } from '../gloom';
 import { RockPicture } from '../Rock';
 import { Joint } from './Joint';
-import type { Mood } from './model';
+import { placeOf, type Piece } from './pieces';
 
-export interface Joined {
-  readonly rock: number;
-  readonly mood: Mood;
-  /** Where the middle of it lies from the middle of Anvil. */
-  readonly at: Point;
-  readonly look: string;
-  /** Crates that set out since the last frame. */
-  readonly sent: Ore[];
-}
-/** Only ever set by the trial. The game knows nothing of joined rocks, and its saves have no word for them. */
-export const joined: { now: Joined | null } = { now: null };
-/** From the rock on the screen to the other one, or null when they do not lie together. */
-export function wayBetween(from: number, to: number): Point | null {
-  const { now } = joined;
-  return now === null ? null : from === 0 && to === now.rock ? now.at : from === now.rock && to === 0 ? { x: -now.at.x, y: -now.at.y } : null;
-}
+interface Near { readonly rock: number; readonly picture: RockPicture; readonly gloom: Gloom }
 
 export class Beside {
   /** Behind the rock on the screen, right on its ground, and in front of everything on it. */
   readonly behind = new Container();
   readonly between = new Container();
   readonly before = new Container();
-  readonly #rock: number;
-  readonly #joined: Joined;
-  readonly #picture: RockPicture | null;
-  readonly #joint: Joint;
+  readonly #near: Near[] = [];
+  readonly #joints: { readonly piece: Piece; readonly joint: Joint }[] = [];
 
-  constructor(art: Art, state: GameState, rock: number, now: Joined) {
-    this.#joined = now;
-    const home = rock === 0, colony = colonyAt(state, home ? now.rock : 0), { x, y } = now.at;
-    this.#rock = colony?.rock ?? 0;
-    this.#picture = colony === undefined ? null : new RockPicture(art, colony, home ? now.look : 'home');
-    this.#joint = new Joint(art, now.mood, now.at);
-    // Anvil always lies nearer to us than the other one.
-    if (this.#picture !== null) { this.#picture.view.position.set(home ? x : -x, home ? y : -y); (home ? this.behind : this.before).addChild(this.#picture.view); }
-    if (!home) this.#joint.view.position.set(-x, -y);
-    (home ? this.between : this.before).addChild(this.#joint.view);
+  constructor(art: Art, state: GameState, rock: number, pieces: readonly Piece[]) {
+    const here = placeOf(rock) ?? { x: 0, y: 0 }, seen = ({ x, y }: Point): Point => ({ x: x - here.x, y: y - here.y });
+    // Whatever lies lower on the screen is nearer to us.
+    const all = [{ rock: 0, at: { x: 0, y: 0 }, look: 'home' }, ...pieces].filter((one) => one.rock !== rock).sort((a, b) => a.at.y - b.at.y);
+    const joint = (piece: Piece, on: Container): void => {
+      const laid = new Joint(art, piece.mood, piece.at), { x, y } = seen({ x: 0, y: 0 });
+      laid.view.position.set(x, y);
+      on.addChild(laid.view);
+      this.#joints.push({ piece, joint: laid });
+    };
+    for (const { rock: other, at, look } of all) {
+      const colony = colonyAt(state, other);
+      if (colony === undefined) continue;
+      const picture = new RockPicture(art, colony, look), { x, y } = seen(at);
+      picture.view.position.set(x, y);
+      (at.y < here.y ? this.behind : this.before).addChild(picture.view);
+      this.#near.push({ rock: other, picture, gloom: new Gloom(isDark(colony)) });
+      if (other === 0) for (const piece of pieces) joint(piece, this.before);
+    }
+    if (rock === 0) for (const piece of pieces) joint(piece, this.between);
   }
   update(state: GameState, dt: number): void {
-    const colony = colonyAt(state, this.#rock);
-    if (colony !== undefined) this.#picture?.update(colony, dt);
-    for (const ore of this.#joined.sent.splice(0)) this.#joint.send(ore);
-    this.#joint.update(dt);
+    for (const { rock, picture, gloom } of this.#near) {
+      const colony = colonyAt(state, rock);
+      if (colony === undefined) continue;
+      picture.update(colony, dt);
+      picture.view.tint = dim(DUSK.ground, gloom.update(isDark(colony), dt));
+    }
+    for (const { piece, joint } of this.#joints) {
+      for (const ore of piece.sent.splice(0)) joint.send(ore);
+      joint.update(dt);
+    }
   }
   destroy(): void { for (const view of [this.behind, this.between, this.before]) view.destroy({ children: true }); }
 }

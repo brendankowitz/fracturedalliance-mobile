@@ -11,11 +11,13 @@ import { motion } from '../motion';
 import { along } from '../paths';
 import { RockPicture } from '../Rock';
 import { Turned } from '../Turned';
-import { Joint } from './Joint';
-import { advance, BRIDGE, isStraight, offOf, offsetOf, PRESS, restOf, SLOW, wayOf, type Approach } from './model';
+import { dim, DUSK } from '../gloom';
+import { Joint, seamAt } from './Joint';
+import { advance, BRIDGE, CROSS, crossing, isStraight, offOf, offsetOf, pressed, restOf, SLOW, wayOf, type Approach, type Boat } from './model';
+import { fitAll } from './pieces';
 
 /** What is to be heard. */
-export type Noise = 'roar' | 'siren' | 'grind' | 'touch' | 'fall' | 'bridge' | 'done' | 'boat';
+export type Noise = 'roar' | 'siren' | 'grind' | 'touch' | 'crack' | 'fall' | 'bridge' | 'laid' | 'done' | 'boat' | 'over' | 'back';
 
 const ease = (p: number, from = 0, to = 1): number => { const q = Math.max(0, Math.min(1, (p - from) / (to - from))); return q * q * (3 - 2 * q); };
 const chance = (n: number): number => { const far = Math.sin(n * 127.1 + 311.7) * 43758.5453; return far - Math.floor(far); };
@@ -27,8 +29,8 @@ const AMBER = 0xffb45a, GREEN = 0x6dffb0;
 const MARKS = [0.16, 0.5, 0.84] as const;
 const ourMark = (p: number): Point => ({ x: 58 + p * 140, y: -100 + p * 100 });
 const theirMark = (p: number): Point => ({ x: -188 + p * 140, y: 12 + p * 94 });
-/** What the panels of the rock view leave of the screen, and how much of the rock it fits in there. */
-const ROOM = { top: 146, bottom: 325, high: 364 } as const;
+/** What the panels of the rock view leave of the screen. */
+const ROOM = { top: 146, bottom: 325 } as const;
 /** How long a building takes to go down, and when each of those that go does. */
 const SINKING = 3.2;
 
@@ -38,7 +40,12 @@ const JETS = {
   front: [{ x: -122, y: -54, wide: true }, { x: 126, y: -58, wide: true }],
 } as const;
 
-interface Boat { readonly ship: Turned; readonly from: Point; readonly out: Point; readonly at: number; age: number }
+/** One of those that leave. */
+interface Leaving { readonly ship: Turned; readonly from: Point; readonly out: Point; readonly at: number; age: number }
+/** One of those that cross in front of us, and where it was when it turned round. */
+interface Crosser { readonly boat: Boat; readonly ship: Turned; readonly size: number; was: Boat['state']; turned: { readonly x: number; readonly y: number; readonly heading: number } | null }
+/** Who is in them, the largest last. */
+const CROSSERS = [['scout', 1.35], ['odo', 0.92], ['grund', 0.78]] as const;
 interface Sinking { readonly sprite: Sprite; readonly from: Point; readonly theirs: boolean; readonly lean: number; age: number }
 
 export class Joining {
@@ -64,7 +71,8 @@ export class Joining {
   readonly #guides = new Graphics();
   readonly #effects: Effects;
   readonly #ferries: readonly Turned[];
-  readonly #boats: Boat[] = [];
+  readonly #boats: Leaving[] = [];
+  readonly #crossers: readonly Crosser[];
   readonly #sinking: Sinking[] = [];
   readonly #lost: { readonly id: number; readonly theirs: boolean; readonly at: number }[] = [];
   #joint: Joint | null = null;
@@ -81,7 +89,10 @@ export class Joining {
   #push = 1;
   #hold = 0;
   #shove = 0;
-  #due = { roar: 0, siren: 0.5, grind: 0, spark: 0 };
+  #due = { roar: 0, siren: 0.5, grind: 0, spark: 0, walk: 0 };
+  /** Ledges and buildings that have given way as far as anybody has seen. */
+  #broke = 0;
+  #burnt = 0;
   /** Each street of theirs, from the edge that meets ours inwards: how bright it is. */
   readonly #streets = Array.from({ length: SIZE }, () => 0);
 
@@ -102,12 +113,13 @@ export class Joining {
     this.#effects = new Effects(art);
     // Dust of stone, and not steam.
     this.#effects.view.tint = 0xead2bd;
-    this.#ferries = approach.mood === 'asked' ? (['scout', 'odo', 'scout'] as const).map((name) => new Turned(art, name, name === 'odo' ? 0.62 : 0.8)) : [];
+    this.#ferries = approach.mood === 'asked' ? (['scout', 'scout'] as const).map((name) => new Turned(art, name, 0.7)) : [];
+    this.#crossers = approach.boats.map((boat, n) => { const [name, size] = CROSSERS[n % CROSSERS.length] ?? CROSSERS[0], ship = new Turned(art, name, size); ship.view.visible = false; return { boat, ship, size, was: 'waiting', turned: null }; });
     // Small jets that the two sides and the front of the rock have for steering and for slowing down.
     for (const { x, y, wide } of [...JETS.left, ...JETS.right, ...JETS.front]) this.#nozzles.roundRect(x - (wide ? 9 : 5), y - (wide ? 5 : 8), wide ? 18 : 10, wide ? 10 : 16, 4).fill(0x3c424d).stroke({ color: 0xd8703a, width: 2 });
     this.#far.addChild(this.#theirs.view);
     this.#near.addChild(this.#ours.view, this.#nozzles);
-    this.#world.addChild(this.#far, this.#below.view, this.#near, this.#lamps.view, this.#guides, ...this.#ferries.map(({ view }) => view), this.#effects.view, this.#above.view);
+    this.#world.addChild(this.#far, this.#below.view, this.#near, this.#lamps.view, this.#guides, ...this.#ferries.map(({ view }) => view), ...this.#crossers.map(({ ship }) => ship.view), this.#effects.view, this.#above.view);
     app.stage.addChild(this.#sky, this.#dawn, this.#shade, this.#dust, this.#world);
     if (approach.mood === 'pushed') this.#man();
   }
@@ -126,7 +138,8 @@ export class Joining {
 
   /** Keeps both rocks between the panels: ours low at first, and the pair in the middle at the end. */
   resize(top: number, bottom: number): void {
-    this.#room = { top, bottom };
+    // With no panel there for a moment, the view waits for the next one and does not go down and up again.
+    this.#room = { top, bottom: bottom > 0 ? bottom : this.#room.bottom };
     if (this.approach.phase === 'closing') this.#low = bottom;
     const { width, height } = this.#app.screen, cover = Math.max(width / 390, height / 844);
     for (const sky of [this.#sky, this.#dawn]) { sky.width = 390 * cover; sky.height = 844 * cover; sky.x = (width - sky.width) / 2; }
@@ -138,21 +151,22 @@ export class Joining {
     const scale = Math.min(width / 640, free / (590 + 0.5 * gap)), over = Math.max(0, free - (590 + gap) * scale);
     // At first we are seen to go sideways. The nearer they are, the more the view keeps the pair in the middle.
     const { x } = offsetOf(this.approach), ours = -118 + this.approach.x, middle = (ours + x / 2) * ease(gap, 330, 0);
-    // In the end it goes down to our own rock, to where the rock view will have it a moment later.
-    const p = ease(this.#home), room = height - ROOM.top - ROOM.bottom, near = Math.min(width / 390, Math.max(0.6, room / ROOM.high)), low = ROOM.top + Math.min(Math.max(room / 2, 246 * near), room - 118 * near);
-    const mix = (from: number, to: number): number => from + (to - from) * p, now = mix(scale, near), centre = mix(middle, ours);
+    // In the end it goes to where the rock view has the two of them a moment later.
+    const p = ease(this.#home), fit = fitAll([offsetOf(this.approach)], width, height, ROOM.top, ROOM.bottom), mix = (from: number, to: number): number => from + (to - from) * p, now = mix(scale, fit.scale);
     this.#world.scale.set(now);
-    this.#world.position.set(width / 2 - centre * now, mix(height - bottom - over / 2 - 262 * scale, low));
+    this.#world.position.set(mix(width / 2 - middle * scale, fit.x - ours * fit.scale), mix(height - bottom - over / 2 - 262 * scale, fit.y));
   }
-  /** Goes over to the rock view: down to our own ground, while the day comes. Nothing else is to be done here after that. */
+  /** Goes over to the rock view, while the day comes. Nothing else is to be done here after that. */
   goHome(): void { this.#going = true; }
   /** Whether it is there. */
   get isHome(): boolean { return this.#home >= 1; }
   #dayBreaks(dt: number): void {
     if (!this.#going) return;
     this.#home = motion.calm ? 1 : Math.min(1, this.#home + dt / 1.5);
-    const p = ease(this.#home), from = EVENING[this.approach.mood], part = (shift: number): number => { const c = (from >> shift) & 255; return Math.round(c + (255 - c) * p) << shift; }, tint = part(16) + part(8) + part(0);
-    this.#ours.view.tint = this.#theirs.view.tint = tint;
+    const p = ease(this.#home), { mood } = this.approach, blend = (from: number, to: number): number => [16, 8, 0].reduce((sum, shift) => { const c = (from >> shift) & 255; return sum + (Math.round(c + (((to >> shift) & 255) - c) * p) << shift); }, 0), tint = blend(EVENING[mood], 0xffffff);
+    this.#ours.view.tint = tint;
+    // No day comes where nobody lives.
+    this.#theirs.view.tint = mood === 'asked' ? tint : blend(EVENING.pushed, dim(DUSK.ground, 1));
     if (this.#joint !== null) this.#joint.view.tint = tint;
     this.#dawn.alpha = p;
     this.#shade.alpha = this.#lamps.view.alpha = this.#dust.alpha = 1 - p;
@@ -181,7 +195,7 @@ export class Joining {
       this.#touch();
     }
     if (before === 'pressing' && a.phase === 'bridging') this.#noises.push('bridge');
-    this.#cooling = a.phase === 'pressing' ? a.since / PRESS[a.mood] : a.phase === 'closing' ? 0 : this.#cooling * Math.exp(-dt / 9);
+    this.#cooling = a.phase === 'pressing' ? Math.max(a.heat, 0.25 * a.worked) : a.phase === 'closing' ? 0 : this.#cooling * Math.exp(-dt / 9);
     if (before === 'bridging' && a.phase === 'resting') this.#noises.push('done');
     this.#low += (this.#room.bottom - this.#low) * (1 - Math.exp(-dt * 3));
     this.#frame();
@@ -194,12 +208,12 @@ export class Joining {
     this.#burn(ours, theirs, dt);
     this.#light(ours, theirs, dt);
     this.#guide(ours, theirs);
-    if (a.mood === 'asked') this.#ferry(ours, theirs); else { this.#leave(theirs, dt); this.#alarm(theirs, dt); }
+    if (a.mood === 'asked') { this.#ferry(theirs); this.#cross(ours, theirs, dt); } else { this.#leave(theirs, dt); this.#alarm(theirs, dt); }
     if (a.phase === 'pressing') this.#press(ours, dt);
     if (a.phase !== 'closing') this.#give(ours, theirs);
     this.#sink(dt);
     this.#dayBreaks(dt);
-    this.#joint?.update(dt, a.phase === 'pressing' ? 0 : a.phase === 'bridging' ? ease(a.since / BRIDGE, 0.05, 0.92) : 1, a.phase === 'pressing' ? a.since / PRESS[a.mood] : 1, a.mood === 'pushed' ? this.#cooling : 0);
+    this.#bind(ours, dt);
     this.#below.end();
     this.#lamps.end();
     this.#above.end();
@@ -222,7 +236,7 @@ export class Joining {
   #burn(ours: Point, theirs: Point, dt: number): void {
     const a = this.approach, closing = a.phase === 'closing', slide = 1 - Math.exp(-dt * 2.4), flicker = motion.calm ? 0 : 0.1 * Math.sin(this.#age * 31);
     // The three bells push. Held back they go down to a pilot light, and the jets in front push the other way.
-    this.#push += ((closing ? (a.held ? 0 : 1) : a.mood === 'pushed' && a.phase === 'pressing' ? 0.75 : 0) - this.#push) * slide;
+    this.#push += ((closing ? (a.held ? 0 : 1) : a.mood === 'pushed' && a.phase === 'pressing' ? 1.15 * a.push : 0) - this.#push) * slide;
     this.#hold += ((closing && a.held ? 1 : 0) - this.#hold) * slide;
     this.#shove += (Math.max(-1, Math.min(1, a.shove / 26)) - this.#shove) * (1 - Math.exp(-dt * 6));
     for (const p of this.#ours.update(this.#colonies.ours, dt, this.#push < 0.03 ? 0 : this.#push)) if (Math.random() < dt * 2) this.#effects.puff(ours.x + p.x, ours.y + p.y, 34, 1.6);
@@ -241,7 +255,7 @@ export class Joining {
     jet({ x: theirs.x - 196, y: theirs.y + 22 }, -1, 0, Math.max(0, theirsPush) * 0.8, 0x5cffc8);
     jet({ x: theirs.x + 190, y: theirs.y + 22 }, 1, 0, Math.max(0, -theirsPush) * 0.8, 0x5cffc8);
     this.#due.roar -= dt;
-    if (this.#push + this.#hold > 0.35 && this.#due.roar <= 0) { this.#due.roar = 1; this.#noises.push('roar'); }
+    if (this.#push + this.#hold > 0.35 && this.#due.roar <= 0 && a.phase !== 'resting') { this.#due.roar = 1; this.#noises.push('roar'); }
   }
 
   /** The lamps along the streets, and the windows. */
@@ -276,7 +290,7 @@ export class Joining {
 
   /** Three lamps on our edge, three on theirs, and a dotted line down from each of theirs to where it will land. */
   #guide(ours: Point, theirs: Point): void {
-    const a = this.approach, clear = this.#guides.clear(), shown = a.phase === 'closing' ? 1 - ease(this.approach.gap, 24, 0) : 0, tint = isStraight(a) ? GREEN : AMBER, off = offOf(a);
+    const a = this.approach, clear = this.#guides.clear(), shown = (a.phase === 'closing' ? 1 - ease(this.approach.gap, 24, 0) : 0) * (crossing(a) === undefined ? 1 : 0.28), tint = isStraight(a) ? GREEN : AMBER, off = offOf(a);
     if (shown <= 0) return;
     for (const p of MARKS) {
       const lamp = ourMark(p), high = theirMark(p), from = { x: theirs.x + high.x, y: theirs.y + high.y }, to = { x: ours.x + lamp.x + off, y: ours.y + lamp.y + off * FLAT };
@@ -293,22 +307,70 @@ export class Joining {
     }
   }
 
-  /** Boats that go round and round between the two, over one rock and then over the other, always bow first. */
-  #ferry(ours: Point, theirs: Point): void {
-    const a = this.approach, dx = theirs.x - ours.x, dy = (theirs.y - ours.y) / FLAT, long = Math.sqrt(dx * dx + dy * dy), ux = dx / long, uy = dy / long, reach = long / 2 + 18;
-    const at = (turn: number, wide: number): Point => {
-      const c = Math.cos(turn) * reach, s = Math.sin(turn) * wide;
-      return { x: (ours.x + theirs.x) / 2 + c * ux - s * uy, y: (ours.y + theirs.y) / 2 - 34 + (c * uy + s * ux) * FLAT };
-    };
+  /** Two small ones that go round over their rock and light the way, always bow first. */
+  #ferry(theirs: Point): void {
+    const at = (turn: number, wide: number): Point => ({ x: theirs.x + Math.cos(turn) * wide, y: theirs.y - 78 + Math.sin(turn) * wide * 0.42 });
     this.#ferries.forEach((ship, n) => {
-      const pace = 0.3 - n * 0.045, turn = this.#age * pace + 2.6 + n * 2.1, wide = 62 + n * 26, p = at(turn, wide), q = at(turn + 0.02, wide), there = ease(this.#age, 1 + n * 5, 3 + n * 5);
+      const pace = 0.27 - n * 0.06, turn = this.#age * pace + 2.6 + n * 3.1, wide = 120 + n * 44, p = at(turn, wide), q = at(turn + 0.02, wide), there = ease(this.#age, 1 + n * 3, 3 + n * 3);
       ship.view.alpha = there;
       ship.pose(p.x, p.y, Math.atan2((q.y - p.y) / FLAT, q.x - p.x));
       ship.burn(this.#above, 0.75 * there, motion.calm ? 0 : 0.12 * Math.sin(this.#age * 27 + n));
       const bow = ship.spot(0.5, 0, 0.1);
       this.#above.spot(bow.x, bow.y, 20, 0xfff0c0, 0.7 * there);
     });
-    if (Math.floor(this.#age / 11) !== Math.floor((this.#age - 1 / 60) / 11) && a.phase === 'closing') this.#noises.push('boat');
+  }
+
+  /** The way that a boat takes over to us: out over the side of their rock, along between the two, and down on our front corner. */
+  #lane(ours: Point, theirs: Point): readonly [Point, Point, Point, Point] {
+    const mid = (p: number): Point => { const a = ourMark(p), b = theirMark(p); return { x: (ours.x + a.x + theirs.x + b.x) / 2, y: (ours.y + a.y + theirs.y + b.y) / 2 - 12 }; };
+    return [{ x: theirs.x - 128, y: theirs.y - 46 }, mid(-0.85), mid(1.15), { x: ours.x + 150, y: ours.y + 2 }];
+  }
+  /** Their boats go over between us, one at a time, and need room for it. */
+  #cross(ours: Point, theirs: Point, dt: number): void {
+    const a = this.approach, lane = this.#lane(ours, theirs), next = a.boats.find(({ state, at }) => state === 'waiting' && a.gap < at + 62) ?? crossing(a);
+    // Its way is marked out before it comes, and while it is on it.
+    if (next !== undefined && a.phase === 'closing') {
+      const waits = a.speed < 5, tint = waits ? GREEN : AMBER, done = next.age / CROSS;
+      for (let n = 1; n < 22; n += 1) {
+        const q = n / 22, p = along(...lane, q), shine = next.state === 'waiting' ? 0.55 : q > done ? 0.85 : 0;
+        if (shine === 0) continue;
+        const wave = motion.calm ? 1 : 0.65 + 0.35 * Math.sin(this.#age * 5 - n * 0.7);
+        this.#above.spot(p.x, p.y + 8, 30, tint, shine * wave);
+        this.#above.spot(p.x, p.y + 8, 9, 0xffffff, shine * wave);
+      }
+    }
+    for (const crosser of this.#crossers) {
+      const { boat, ship, size } = crosser;
+      if (boat.state !== crosser.was) {
+        if (boat.state === 'crossing') this.#noises.push('boat');
+        if (boat.state === 'over') this.#noises.push('over');
+        if (boat.state === 'back') { this.#noises.push('back'); crosser.turned = { x: ship.view.x - theirs.x, y: ship.view.y - theirs.y, heading: this.#heading(lane, crosser.boat, theirs) }; }
+        crosser.was = boat.state;
+      }
+      let there = 0, pose = { x: 0, y: 0, heading: 0 };
+      if (boat.state === 'crossing') { const q = ease(boat.age / CROSS); pose = along(...lane, q); there = Math.min(1, boat.age * 2.5); }
+      else if (boat.state === 'over') { boat.age += dt; pose = along(...lane, 1); there = 1 - ease(boat.age - CROSS, 0.6, 2); }
+      else if (boat.state === 'back' && crosser.turned !== null) {
+        // Round in a curve, and home the way it came.
+        const { x, y, heading } = crosser.turned, from = { x: theirs.x + x, y: theirs.y + y }, p = boat.age / 4.5;
+        pose = along(from, { x: from.x + Math.cos(heading) * 95, y: from.y + Math.sin(heading) * 95 * FLAT }, { x: theirs.x - 250, y: theirs.y + 40 }, lane[0], ease(p));
+        there = 1 - ease(p, 0.85, 1);
+      }
+      ship.view.visible = there > 0;
+      if (there <= 0) continue;
+      ship.view.alpha = there;
+      ship.pose(pose.x, pose.y, pose.heading);
+      ship.burn(this.#above, 0.7, motion.calm ? 0 : 0.12 * Math.sin(this.#age * 27));
+      const bow = ship.spot(0.45 / size, 0, 0.15);
+      this.#above.spot(bow.x, bow.y, 26, 0xfff0c0, 0.75 * there);
+    }
+  }
+  #heading(lane: readonly [Point, Point, Point, Point], boat: Boat, theirs: Point): number {
+    // The model has set its clock back already, so it is found by where it is.
+    const crosser = this.#crossers.find((one) => one.boat === boat), at = crosser?.ship.view ?? theirs;
+    let best = 0, near = Infinity;
+    for (let n = 0; n <= 40; n += 1) { const p = along(...lane, n / 40), far = (p.x - at.x) ** 2 + (p.y - at.y) ** 2; if (far < near) { near = far; best = p.heading; } }
+    return best;
   }
 
   /** Theirs go one after the other, up and away to both sides. None comes back. */
@@ -331,7 +393,7 @@ export class Joining {
 
   /** Two red lights that go round, on their command and at their edge, until there is no power left to turn them. */
   #alarm(theirs: Point, dt: number): void {
-    const a = this.approach, way = a.phase === 'closing' ? wayOf(a) : 1, power = a.phase === 'closing' ? 1 - 0.35 * ease(way, 0.75, 1) : a.phase === 'pressing' ? 0.65 * (1 - ease(a.since, 5, 9)) : 0;
+    const a = this.approach, way = a.phase === 'closing' ? wayOf(a) : 1, power = a.phase === 'closing' ? 1 - 0.35 * ease(way, 0.75, 1) : a.phase === 'pressing' ? 0.65 * (1 - ease(pressed(a), 0.4, 0.85)) : 0;
     if (power <= 0.02) return;
     for (const [n, p] of [{ x: 0, y: -62 }, { x: -146, y: -26 }, { x: 146, y: -26 }].entries()) {
       const turn = motion.calm ? 0.6 : this.#age * 1.7 + n * 2.1, x = theirs.x + p.x, y = theirs.y + p.y;
@@ -347,7 +409,7 @@ export class Joining {
   }
 
   /** Where along the line that they meet, from the back to the front. */
-  #seam(ours: Point, p: number): Point { return { x: ours.x + 74 + p * 128, y: ours.y - 98 + p * 104 }; }
+  #seam(ours: Point, p: number): Point { const { x, y } = seamAt(p); return { x: ours.x + x, y: ours.y + y }; }
 
   #touch(): void {
     const { landed, mood } = this.approach, { ours } = this.#middles();
@@ -357,33 +419,65 @@ export class Joining {
     for (let n = 0; n < 9; n += 1) { const p = this.#seam(ours, n / 8); this.#effects.puff(p.x, p.y, 60 + hard * 70, 2.6 + chance(n), 26, (n % 2 === 0 ? -1 : 1) * 24); if (landed.speed > SLOW) this.#effects.sparks(p.x, p.y, 7, 70, 0xffc46a); }
     this.#effects.debris(ours.x + 140, ours.y - 40, Math.round(4 + hard * 10), 60 + hard * 50);
     // What stands nearest to the edge goes first. Nothing that a rock cannot do without is taken.
-    const nearest = (colony: Colony, far: (cell: number) => number, count: number, isTheirs: boolean): void => {
-      [...colony.buildings].filter(({ kind }) => kind !== 'command').sort((one, two) => far(one.cell) - far(two.cell)).slice(0, count)
-        .forEach(({ id }, n) => { this.#lost.push({ id, theirs: isTheirs, at: 0.4 + n * (mood === 'pushed' ? 1.7 : 0.55) + (isTheirs ? 0 : 0.8) }); });
-    };
-    nearest(this.#colonies.ours, (cell) => row(cell), landed.ours, false);
-    nearest(this.#colonies.theirs, (cell) => SIZE - 1 - row(cell), landed.theirs, true);
+    this.#doom(false, landed.ours, 1.2, mood === 'pushed' ? 1.7 : 0.55);
+    this.#doom(true, landed.theirs, 0.4, mood === 'pushed' ? 1.7 : 0.55);
+  }
+  /** Marks the buildings nearest to the seam to go, the first after `wait` seconds. */
+  #doom(theirs: boolean, count: number, wait: number, every: number): void {
+    const far = (cell: number): number => (theirs ? SIZE - 1 - row(cell) : row(cell)), going = new Set(this.#lost.filter((lost) => lost.theirs === theirs).map(({ id }) => id));
+    [...(theirs ? this.#colonies.theirs : this.#colonies.ours).buildings].filter(({ id, kind }) => kind !== 'command' && !going.has(id)).sort((one, two) => far(one.cell) - far(two.cell)).slice(0, count)
+      .forEach(({ id }, n) => { this.#lost.push({ id, theirs, at: this.approach.since + wait + n * every }); });
   }
 
-  /** Stone on stone. Nothing shakes: it is slow, it throws dust and sparks, and it does not stop. */
+  /** Stone on stone. Nothing shakes: it is slow, and it throws dust and sparks for as long as somebody pushes. */
   #press(ours: Point, dt: number): void {
-    const a = this.approach, p = a.since / PRESS[a.mood], hard = a.mood === 'pushed' ? Math.min(1, (1 - p) * 4) : Math.max(0, 0.35 - p * 0.35);
+    const a = this.approach, pushed = a.mood === 'pushed', hard = pushed ? a.push : Math.max(0, 0.35 - pressed(a) * 0.35);
     this.#due.spark -= dt;
-    if (this.#due.spark <= 0 && hard > 0) {
-      this.#due.spark = a.mood === 'pushed' ? 0.09 : 0.3;
+    if (this.#due.spark <= 0 && hard > 0.08) {
+      this.#due.spark = pushed ? 0.1 - 0.05 * a.heat : 0.3;
       const at = this.#seam(ours, Math.random());
-      if (a.mood === 'pushed') { this.#effects.sparks(at.x, at.y, 4, 52, 0xffb050); if (Math.random() < 0.35) this.#effects.ember(at.x, at.y, 64, 0xff6a20, 0.9); }
+      if (pushed) { this.#effects.sparks(at.x, at.y, 3 + Math.round(3 * a.heat), 52, 0xffb050); if (Math.random() < 0.2 + 0.4 * a.heat) this.#effects.ember(at.x, at.y, 64, 0xff6a20, 0.9); }
       if (Math.random() < 0.6) this.#effects.puff(at.x, at.y + 6, 54 + Math.random() * 50, 2.8, 30, (Math.random() - 0.5) * 60);
-      if (a.mood === 'pushed' && Math.random() < 0.3) this.#effects.debris(at.x, at.y, 2, 44);
+      if (pushed && Math.random() < 0.3) this.#effects.debris(at.x, at.y, 2, 44);
     }
-    // The line glows where it grinds, a bright place wandering along it.
-    if (a.mood === 'pushed') for (let n = 0; n < 9; n += 1) {
-      const at = this.#seam(ours, (n + 0.5) / 9), wave = 0.45 + 0.4 * Math.sin(this.#age * 1.3 - n * 0.9);
-      this.#above.spot(at.x, at.y, 46, 0xff5a1c, wave * hard * 0.5);
-      this.#above.spot(at.x, at.y, 13, 0xffd890, wave * hard * 0.7);
+    // While it rests it steams, and gets darker.
+    if (pushed && a.push < 0.3 && a.heat > 0.15 && Math.random() < dt * 5 * a.heat) { const at = this.#seam(ours, Math.random()); this.#effects.puff(at.x, at.y, 40 + 30 * a.heat, 2.2, 34); }
+    // The line glows as hot as it is, a bright place wandering along it, and white where it is too hot.
+    if (pushed) for (let n = 0; n < 9; n += 1) {
+      const at = this.#seam(ours, (n + 0.5) / 9), wave = motion.calm ? 0.6 : 0.6 + 0.4 * Math.sin(this.#age * 1.3 - n * 0.9), glow = 0.12 * hard + 0.88 * a.heat;
+      this.#above.spot(at.x, at.y, 46 + 34 * a.heat, 0xff5a1c, wave * glow * 0.75);
+      this.#above.spot(at.x, at.y, 13 + 12 * a.heat, a.heat > 0.7 ? 0xfff0d0 : 0xffd890, wave * glow * 0.9);
     }
+    if (a.ledges > this.#broke) { this.#broke = a.ledges; this.#crack(ours); }
+    if (a.burnt > this.#burnt) { this.#burnt = a.burnt; this.#doom(a.burnt % 2 === 1, 1, 0, 0); }
     this.#due.grind -= dt;
-    if (this.#due.grind <= 0 && a.mood === 'pushed' && p < 0.85) { this.#due.grind = 1.3; this.#noises.push('grind'); }
+    if (this.#due.grind <= 0 && pushed && hard > 0.3) { this.#due.grind = 1.3; this.#noises.push('grind'); }
+  }
+  /** A ledge breaks, and they go on with a jerk of dust and none of their own. */
+  #crack(ours: Point): void {
+    this.#noises.push('crack');
+    const at = 0.2 + 0.3 * (this.#broke % 3);
+    for (let n = 0; n < 5; n += 1) { const p = this.#seam(ours, at + (n - 2) * 0.09); this.#effects.puff(p.x, p.y, 74, 2.8, 30, (n - 2) * 16); this.#effects.sparks(p.x, p.y, 7, 78, 0xffd08a); }
+    const p = this.#seam(ours, at);
+    this.#effects.flash(p.x, p.y, 150, 0xffb060, 0.35);
+    this.#effects.debris(p.x, p.y, 12, 84);
+  }
+
+  /** The way across, piece by piece, and whoever has waited to use it. */
+  #bind(ours: Point, dt: number): void {
+    const a = this.approach, { phase, mood } = a;
+    if (this.#joint === null) return;
+    for (const { x, y } of this.#joint.update(dt, phase === 'pressing' ? 0 : phase === 'bridging' ? a.since / BRIDGE : 1, pressed(a), mood === 'pushed' ? this.#cooling : 0)) {
+      this.#noises.push('laid');
+      if (mood === 'pushed') this.#effects.puff(ours.x + x, ours.y + y + 6, 52, 1.8, 14);
+      this.#effects.sparks(ours.x + x, ours.y + y - 4, mood === 'pushed' ? 6 : 3, 26, 0xffd8a0);
+    }
+    if (phase !== 'resting' || mood !== 'asked') return;
+    // They come over with lanterns, in no hurry.
+    this.#due.walk -= dt;
+    if (this.#due.walk > 0) return;
+    this.#due.walk = 0.9 + Math.random() * 1.1;
+    this.#joint.walk((Math.random() - 0.5) * 0.46);
   }
 
   /** Whatever could not stand it goes, one after the other. */
