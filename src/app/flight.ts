@@ -1,5 +1,5 @@
 /** The way to each new place: where the beacons hang, who goes by, and what is said before Anvil gets there. */
-import { CONTRACTS } from '@game/contracts';
+import { contractsOf } from '@game/contracts';
 import { goalLine } from '@game/goal';
 import { mixSeed } from '@game/rng';
 import { conditionOf, type Profile } from '@progress/profile';
@@ -42,10 +42,12 @@ export class Voyage {
   #praise = 0;
 
   constructor(profile: Profile) {
-    const { contract, charter, seed } = profile, { name, goal, deadline } = CONTRACTS[contract], number = Number.parseInt(contract), first = charter === 1 && contract === '1';
+    const { tale, contract, charter, seed } = profile, { name, goal, deadline } = contractsOf(tale)[contract], number = Number.parseInt(contract), first = charter === 1 && contract === '1';
     const roll = mixSeed(mixSeed(seed, number), 31), side = (roll & 8) === 0 ? 1 : -1, condition = conditionOf(profile), sky = condition === null ? QUIET : CONDITIONS[condition];
     const { start, step, lands } = first ? FIRST : LATER, across = first ? FIRST.across : (WAYS[(roll >>> 4) % WAYS.length] ?? WAYS[0]).map((x) => x * side);
-    const at = start + step * 1.15, passer = PASSERS[(number + charter - 2) % PASSERS.length] ?? PASSERS[0];
+    // In the new story nobody meets Odo out there once his boat is lost.
+    const passes = tale !== null && number >= 3 ? PASSERS.filter(({ ship }) => ship !== 'odo') : PASSERS;
+    const at = start + step * 1.15, passer = passes[(number + charter - 2) % passes.length] ?? PASSERS[0];
     this.way = { war: contract === '1', condition, gates: across.map((x, n) => ({ x, at: start + n * step })), over: start + 2 * step + lands, passer: { ship: passer.ship, many: passer.many, at, side } };
     this.contract = number;
     this.place = name;

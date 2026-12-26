@@ -19,6 +19,7 @@ import type { CueName } from '../audio/cues';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
 import { hasWhat, nameOf } from '../tells/belt';
+import { ownerOf, shortOf } from '../story/who';
 import { days as inDays, guns } from '../tells/words';
 import { Card } from './Card';
 import { BuyerCard, CourtCard } from './court';
@@ -26,9 +27,9 @@ import { MoveButton, MoveCard, RamButton, RamWords, UnderWay, canMove, planMove 
 import type { Drag, View } from './view';
 import './scan.css';
 
-const LIVES: Readonly<Record<Owner, string>> = { us: 'Ours', kryll: 'Vex lives here.', hollum: 'Uncle Odo lives here.', grund: 'The Elder lives here.' };
+const livesIn = (state: GameState, owner: Owner): string => (owner === 'us' ? 'Ours' : `${ownerOf(owner, state)} lives here.`);
 /** Who that is, and whether we stand with them. */
-const lives = ({ sides: { ally } }: GameState, owner: Owner): string => (ally === owner ? `${LIVES[owner]} We stand with them.` : LIVES[owner]);
+const lives = (state: GameState, owner: Owner): string => `${livesIn(state, owner)}${state.sides.ally === owner ? ' We stand with them.' : ''}`;
 const away = (days: number): string => `${days} ${days === 1 ? 'day' : 'days'}`;
 const price = (credits: number): string => (credits === 0 ? 'free' : `${credits} cr`);
 
@@ -86,7 +87,7 @@ function pull(session: Session, map: BeltMap, { held: from, to: finger, phase }:
   // Between the rocks there is room for ours, when it can fly.
   const open = !flies || near !== null ? null : phase === 'drop' ? last?.open ?? null : map.placeAt(finger), flight = open === null ? null : flightPlan(state, open, null);
   if (phase === 'move') {
-    const more = flight !== null ? flight.trouble ?? `${away(flight.days)}, ${flight.ember === 0 ? 'no' : flight.ember} ember${flight.lasts < flight.days ? ', which we have not' : ''}` : offer === null ? (to === null ? 'Pull it to a rock' : beltRock(state, to)?.broken === true ? 'Broken. Nobody is there' : LIVES[beltRock(state, to)?.owner ?? 'us']) : offer.trip.trouble ?? `${away(offer.trip.days)}${offer.send?.type === 'sendFleet' ? '' : `, ${price(offer.trip.credits)}`}${offer.trip.risk === null ? '' : state.belt.shape === 'orbit' ? ', maybe mines' : ', mines'}`;
+    const more = flight !== null ? flight.trouble ?? `${away(flight.days)}, ${flight.ember === 0 ? 'no' : flight.ember} ember${flight.lasts < flight.days ? ', which we have not' : ''}` : offer === null ? (to === null ? 'Pull it to a rock' : beltRock(state, to)?.broken === true ? 'Broken. Nobody is there' : livesIn(state, beltRock(state, to)?.owner ?? 'us')) : offer.trip.trouble ?? `${away(offer.trip.days)}${offer.send?.type === 'sendFleet' ? '' : `, ${price(offer.trip.credits)}`}${offer.trip.risk === null ? '' : state.belt.shape === 'orbit' ? ', maybe mines' : ', mines'}`;
     // While it is pulled, no card covers the map.
     const before = session.looks.map.pull, now = { from, to, finger, open, says: flight !== null ? 'Move the rock here' : offer?.says ?? (to === null ? nameOf(state, from) : nameOf(state, to)), more: to !== null && offer === null && beltRock(state, to)?.owner === null ? 'Nothing left to do there' : more, able: flight !== null ? flight.trouble === null : offer !== null && offer.trip.trouble === null };
     session.looks.map = { ...session.looks.map, rock: null, from: null, pull: now, spot: null };
@@ -347,7 +348,7 @@ function hint({ state, looks }: Session): string | null {
     if (lacks === null) return `We lie beside ${name}. Tap it to ram it.`;
     if (daysTo(state, 0, home.rock, 1) > RUN_UP) return `Pull a line from Anvil to ${name}, and the whole rock flies there.`;
   }
-  if (home !== undefined && hasDock(state) && sailors(state, 0).length > 0) return `Pull a line from Anvil to ${nameOf(state, home.rock)} to attack ${foe === 'hollum' ? 'Odo' : 'the Elder'}.`;
+  if (foe !== null && home !== undefined && hasDock(state) && sailors(state, 0).length > 0) return `Pull a line from Anvil to ${nameOf(state, home.rock)} to attack ${shortOf(foe, state)}.`;
   const { goal } = contractOf(state), { map, journeys, ambush } = state.belt, wanted = goal.kind === 'shipOre' ? map.filter(({ rich }) => rich.includes(goal.ore)) : [];
   // For the gunship and for the Annex, the first thing to do is not on the map at all.
   if (goal.kind === 'destroyShip' && state.fleet.ships.every(isFlagship)) return `Build fighters under Fleet, for the gunship.${map.some(({ id, seen }) => !seen && scoutTrip(state, 0, id).trouble === null) ? ' Late Fee can scout meanwhile.' : ''}`;

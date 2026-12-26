@@ -9,8 +9,8 @@ import { WHOLE_NIGHT } from '../../story/plates';
 import { TRUTHS } from '../../story/truths';
 import { called } from '../rockName';
 import type { Session } from '../Session';
-import { SPEAKERS } from '../story';
 import { voice } from '../story/contract-7';
+import { speakerOf } from '../story/who';
 import { guns } from '../tells/words';
 import { Pages, talks } from './Pages';
 import './ending.css';
@@ -74,5 +74,5 @@ export const DoorButton = ({ session }: { readonly session: Session }): ReactEle
 /** Over the rock it goes away again after a while, because there are raiders to be seen behind it. */
 export function Voices({ state }: { readonly state: GameState }): ReactElement | null {
   const talk = voice(state);
-  return talk === null ? null : <div className={`led voices ${state.court.phase === 'ram' ? '' : 'passing'}`} role="status" key={talk.lines[0]} data-testid="voices"><b className="blue">{SPEAKERS[talk.who].name}</b>{talk.lines.map((line) => <p key={line}>{called(line)}</p>)}</div>;
+  return talk === null ? null : <div className={`led voices ${state.court.phase === 'ram' ? '' : 'passing'}`} role="status" key={talk.lines[0]} data-testid="voices"><b className="blue">{speakerOf(talk.who, state).name}</b>{talk.lines.map((line) => <p key={line}>{called(line)}</p>)}</div>;
 }

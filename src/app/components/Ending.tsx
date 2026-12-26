@@ -10,8 +10,8 @@ import type { Speaker, TruthId } from '../../story/types';
 import type { Game } from '../Game';
 import { called, rockName } from '../rockName';
 import { oddThings } from '../story/clues';
-import { SPEAKERS } from '../story';
-import { Badge, RIVAL } from './Calling';
+import { faceOf, OLD, speakerOf } from '../story/who';
+import { Badge } from './Calling';
 import { Deck, Tabs } from './Deck';
 import { Naming } from './Naming';
 import { Pages, talks } from './Pages';
@@ -23,8 +23,8 @@ const SHELVES = { name: 'Names', plates: 'Plates', heard: 'Odd things' } as cons
 const SUSPECTS = TRUTHS.map(({ id }) => id);
 const FACE: Readonly<Partial<Record<TruthId, Speaker>>> = { engineer: 'marlow', clerk: 'vex', seller: 'odo', vote: 'elder' };
 function Face({ of }: { readonly of: TruthId }): ReactElement {
-  const who = FACE[of], rival = who === undefined ? undefined : RIVAL[who];
-  return rival !== undefined ? <Portrait who={rival} close /> : who !== undefined ? <Badge /> : <img src={urlOf(of === 'family' ? 'map-concord' : 'map-helion')} alt="" />;
+  const who = FACE[of], face = who === undefined ? null : faceOf(who, OLD);
+  return face !== null ? <Portrait who={face} close /> : who !== undefined ? <Badge /> : <img src={urlOf(of === 'family' ? 'map-concord' : 'map-helion')} alt="" />;
 }
 
 function Table({ game }: { readonly game: Game }): ReactElement {
@@ -40,7 +40,7 @@ function Table({ game }: { readonly game: Game }): ReactElement {
           {plate !== undefined && <article className="plate"><h2>{plate.title}</h2>{plate.lines.map((line) => <p key={line}>{line}</p>)}<p className="faint">{plate.after}</p></article>}
         </> : shelf === 'heard' ? <>
           <p className="aside">{odd.length === 0 ? 'The crew kept a list of odd things people said on the radio. It is empty. They were busy.' : 'The crew wrote down whatever sounded odd on the radio.'}</p>
-          {odd.map(({ id, who: from, lines }) => <div className="led quote" key={id}><b className="blue">{SPEAKERS[from].name}</b>{lines.map((line) => <p key={line}>{line}</p>)}</div>)}
+          {odd.map(({ id, who: from, lines }) => <div className="led quote" key={id}><b className="blue">{speakerOf(from, OLD).name}</b>{lines.map((line) => <p key={line}>{line}</p>)}</div>)}
         </> : SUSPECTS.map((id) => {
           const cleared = clears.find(({ suspect }) => suspect === id);
           return <button type="button" key={id} className={`option suspect ${cleared === undefined ? '' : 'cleared'} ${id === who ? 'on' : ''}`} aria-pressed={id === who} data-testid={`name-${id}`} onClick={() => { forget(); setWho(id); }}><Face of={id} /><span><b>{ACCUSATIONS[id].name}</b>{cleared?.because}</span></button>;

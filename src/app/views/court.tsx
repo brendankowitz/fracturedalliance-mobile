@@ -5,17 +5,17 @@ import { beltRock } from '@game/belt';
 import type { GameState, Rival } from '@game/state';
 import { mapArt } from '@render/pictures';
 import type { Session } from '../Session';
-import { SHORT } from '../story/people';
+import { shortOf } from '../story/who';
 import { Card } from './Card';
 import { canMove, MoveButton } from './moving';
 
-const names = (who: readonly Rival[]): string => who.map((each) => SHORT[each]).join(' and ');
+const names = (state: GameState, who: readonly Rival[]): string => who.map((each) => shortOf(each, state)).join(' and ');
 /** Who will be there, on which side, as things stand. */
 function awaits(state: GameState): readonly ReactElement[] {
   const { beside, against } = whoComes(state), foes = against.filter((who) => who !== 'kryll');
   return [
-    <p key="guard" className="amber">{guardShips(state)} of Vex’s ships guard it{foes.length === 0 ? '' : `, and ${names(foes)} will come to stop us`}.</p>,
-    <p key="friends" className={beside.length === 0 ? '' : 'green'}>{beside.length === 0 ? 'Nobody will come to help. Friends trust us 3 or more.' : `${names(beside).replace(/^the/, 'The')} will come to help.`}</p>,
+    <p key="guard" className="amber">{guardShips(state)} of Vex’s ships guard it{foes.length === 0 ? '' : `, and ${names(state, foes)} will come to stop us`}.</p>,
+    <p key="friends" className={beside.length === 0 ? '' : 'green'}>{beside.length === 0 ? 'Nobody will come to help. Friends trust us 3 or more.' : `${names(state, beside).replace(/^the/, 'The')} will come to help.`}</p>,
   ];
 }
 

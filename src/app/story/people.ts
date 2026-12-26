@@ -6,21 +6,20 @@ import { DAY, ORE } from '@game/content';
 import { haulerPays, orderOf } from '@game/orders';
 import { atPeace, firstCall, ifMet, MOST_TRUST, shipsIfMet, TRUCE, type Waiting } from '@game/relations';
 import { dayOf, type GameState, type Rival } from '@game/state';
-import { PEOPLE, type Situation } from '../../story/people';
+import type { Situation } from '../../story/people';
 import type { Reply as Written, Speaker } from '../../story/types';
 import { days } from '../tells/words';
 import { toCall, type Call, type Reply } from './call';
+import { peopleOf, shortOf } from './who';
 
-/** What each is called in the middle of a sentence. */
-export const SHORT: Readonly<Record<Rival, string>> = { kryll: 'Vex', hollum: 'Odo', grund: 'the Elder' };
 export const atStart = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** Whether somebody's command is broken. They do not ring any more, not even in the story. */
-export const isSilent = (state: GameState, speaker: Speaker): boolean => state.relations.broken.some((who) => PEOPLE[who].speaker === speaker);
+export const isSilent = (state: GameState, speaker: Speaker): boolean => state.relations.broken.some((who) => peopleOf(state)[who].speaker === speaker);
 
 /** One of the ways to say something. `line` only ever counts up. */
 export function linesFor(state: GameState, who: Rival, about: Situation, line: number): readonly string[] {
-  const ways = PEOPLE[who].says[about], order = orderOf(state, who), said = ways[line % ways.length] ?? [];
+  const ways = peopleOf(state)[who].says[about], order = orderOf(state, who), said = ways[line % ways.length] ?? [];
   if (order === undefined) return said;
   const left = Math.ceil((order.due - state.tick) / DAY);
   return said.map((words) => words.replace('{n}', String(order.crates)).replace('{ore}', ORE[order.ore].name.toLowerCase()).replace('{days}', String(left)).replace('{pay}', String(order.pay)));
@@ -38,10 +37,10 @@ const TOO_WILLING: readonly (readonly string[])[] = [
   ['You did not even argue. I have made a note of that.', 'Pay the next one as nicely, and I shall come and see what else you have.'],
 ];
 function demandCall(state: GameState, { id, who }: Waiting): Call | null {
-  const { made, due } = state.relations.demands, asked = PEOPLE[who].demands[made - 1], then = ifMet(state);
+  const { made, due } = state.relations.demands, asked = peopleOf(state)[who].demands[made - 1], then = ifMet(state);
   if (asked === undefined || due === null) return null;
   const { replies, ...call } = toCall(state, {
-    id: `people-${id}`, who: PEOPLE[who].speaker, lines: asked.lines,
+    id: `people-${id}`, who: peopleOf(state)[who].speaker, lines: asked.lines,
     replies: [demandReply(then === 'raid' ? { ...asked.meet, likely: withRaid(asked.meet.likely ?? '', shipsIfMet(state)) } : asked.meet), demandReply(asked.refuse, atPeace(state, who) ? ' It ends our truce.' : '')],
   });
   const after: Call = { id: `people-${id}-met`, who: call.who, lines: TOO_WILLING[Math.floor(made / 2) % TOO_WILLING.length] ?? [], waits: true, replies: [{ text: 'I see', then: [] }] };
@@ -54,7 +53,7 @@ function demandCall(state: GameState, { id, who }: Waiting): Call | null {
 
 /** What a call that is not a demand can be answered with. */
 function repliesTo(state: GameState, { id, who, about }: Waiting): readonly Reply[] {
-  const heard = { type: 'heard', call: id } as const, name = SHORT[who];
+  const heard = { type: 'heard', call: id } as const, name = shortOf(who, state);
   if (about === 'truceOffer') return [
     { text: 'Sign the truce', likely: `Holds for ${TRUCE.days} days. If we attack first, ${name}’s trust drops to 0 and the others take away 1.`, then: [heard, { type: 'truce', who }] },
     { text: 'Not now', likely: 'Costs nothing. You can still sign it under Comms.', then: [heard] },
@@ -72,7 +71,7 @@ export function waitingCall(state: GameState, who: Rival): Call | null {
   const waiting = firstCall(state, who);
   if (waiting === undefined) return null;
   if (waiting.about === 'demand') return demandCall(state, waiting);
-  return { id: `people-${waiting.id}`, who: PEOPLE[who].speaker, lines: linesFor(state, who, waiting.about, waiting.line), waits: true, replies: repliesTo(state, waiting), ...(waiting.about === 'breakingWarning' ? { odd: true } : {}) };
+  return { id: `people-${waiting.id}`, who: peopleOf(state)[who].speaker, lines: linesFor(state, who, waiting.about, waiting.line), waits: true, replies: repliesTo(state, waiting), ...(waiting.about === 'breakingWarning' ? { odd: true } : {}) };
 }
 
 /** What they last said, for under their name in Comms. Before that, a greeting that changes with the days. */

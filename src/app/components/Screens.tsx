@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { codeOf } from '@game/code';
-import { CONTRACTS } from '@game/contracts';
+import { contractsOf } from '@game/contracts';
 import { goalLine, goalOf } from '@game/goal';
 import { contractOf, dayOf, deadlineOf } from '@game/state';
+import type { Tale } from '@game/tale';
 import { blueprintsFor, canSkipAhead, choicesOf, LICENCES, mustName, type Profile } from '@progress/profile';
 import { CAPTAINS } from '../../story/captains';
 import { ENDINGS } from '../../story/endings';
@@ -73,18 +74,18 @@ export function HopelessSheet({ game, session, why }: { readonly game: Game; rea
 
 /** One line on what the big button leads to. */
 function waiting(profile: Profile): { readonly line: string; readonly button: string } {
-  const { contract, run, licences, ending } = profile;
+  const { tale, contract, run, licences, ending } = profile, { goal, deadline } = contractsOf(tale)[contract];
   if (licences <= 0) return { line: 'Your charter is over. There is always another.', button: 'See how it ended' };
   if (run !== null) return { line: `${goalOf(run).text}, day ${dayOf(run)}.`, button: 'Carry on' };
   if (ending !== null) return { line: `${ENDINGS[ending].name}: that is how it ended.`, button: 'See it again' };
   if (blueprintsFor(profile).length > 0) return { line: 'A blueprint is waiting to be chosen.', button: 'Choose it' };
   if (mustName(profile)) return { line: 'Six plates are on the table. Somebody can be named.', button: 'Sit down' };
   if (choicesOf(profile).length > 0) return { line: 'Two contracts are waiting. You can take one.', button: 'Choose' };
-  return { line: `${goalLine(CONTRACTS[contract].goal)} by day ${CONTRACTS[contract].deadline}.`, button: 'Start' };
+  return { line: `${goalLine(goal)} by day ${deadline}.`, button: 'Start' };
 }
 
 export function Title({ game }: { readonly game: Game }): ReactElement {
-  const { profile } = game, { line, button } = waiting(profile), fork = choicesOf(profile).length > 0, open = profile.plates.includes(OPENS_BELT), leaving = useLeaving();
+  const { profile } = game, { line, button } = waiting(profile), fork = choicesOf(profile).length > 0, open = profile.plates.includes(OPENS_BELT) || profile.taleBest[OPENS_BELT] !== undefined, leaving = useLeaving();
   const name = useRef<HTMLHeadingElement>(null), foot = useRef<HTMLDivElement>(null);
   // The show plays between the name of the game and the panel.
   useLayoutEffect(() => {
@@ -100,7 +101,7 @@ export function Title({ game }: { readonly game: Game }): ReactElement {
         <div className="spacer" />
         <NewVersion />
         <div ref={foot} className="metal sheet foot">
-          <div className="led center"><p className="amber">{fork ? `Contract ${Number.parseInt(profile.contract) + 1}` : `Contract ${Number.parseInt(profile.contract)}: ${CONTRACTS[profile.contract].name}`}</p><p>{line}</p><Licences left={profile.licences} /></div>
+          <div className="led center"><p className="amber">{fork ? `Contract ${Number.parseInt(profile.contract) + 1}` : `Contract ${Number.parseInt(profile.contract)}: ${contractsOf(profile.tale)[profile.contract].name}`}</p><p>{line}</p><Licences left={profile.licences} /></div>
           <button type="button" className="go whole" data-testid="start" onClick={() => { game.play(); }}>{button}</button>
           {!game.kept && <p className="aside">Your save is from a newer version of the game. It is safe, but nothing you do here will be kept. Close it everywhere and open it again to get the new version.</p>}
           <nav className="nav">
@@ -140,19 +141,21 @@ export function FlightOver({ game }: { readonly game: Game }): ReactElement | nu
 }
 
 export function PlateScreen({ game }: { readonly game: Game }): ReactElement | null {
-  const { outcome } = game;
+  const { outcome, profile: { tale, truth, best, taleBest } } = game;
   if (outcome === null) return null;
-  const plate = plateOf(outcome.contract, game.profile.truth), shipped = CONTRACTS[outcome.contract].goal.kind === 'ship';
+  const { contract } = outcome, plate = tale === null ? plateOf(contract, truth) : null, shipped = contractsOf(tale)[contract].goal.kind === 'ship';
   return (
     <div className="over solid" ref={fromTop}>
       <div className="metal sheet">
-        <div className="led center"><p className="green">Contract complete</p><h2>{shipped ? `${outcome.goal.done} crates` : outcome.goal.text}, day {outcome.day}</h2><p>Best: day {game.profile.best[outcome.contract] ?? outcome.day}</p></div>
-        <article className="plate">
-          <h2>{plate.title}</h2><p className="faint">Your miners found this.</p>
-          {plate.lines.map((line) => <p key={line}>{line}</p>)}
-        </article>
-        <p className="aside">{plate.after}</p>
-        {outcome.said !== null && <Said talk={outcome.said} />}
+        <div className="led center"><p className="green">Contract complete</p><h2>{shipped ? `${outcome.goal.done} crates` : outcome.goal.text}, day {outcome.day}</h2><p>Best: day {(tale === null ? best : taleBest)[contract] ?? outcome.day}</p></div>
+        {plate !== null && <>
+          <article className="plate">
+            <h2>{plate.title}</h2><p className="faint">Your miners found this.</p>
+            {plate.lines.map((line) => <p key={line}>{line}</p>)}
+          </article>
+          <p className="aside">{plate.after}</p>
+        </>}
+        {outcome.said !== null && <Said talk={outcome.said} at={{ tale, contract }} />}
         <button type="button" className="go whole stays" data-testid="onward" autoFocus onClick={() => { game.play(); }}>Next contract</button>
       </div>
     </div>
@@ -160,25 +163,25 @@ export function PlateScreen({ game }: { readonly game: Game }): ReactElement | n
 }
 
 /** How far it got, as a reason to have another go. */
-function howClose({ goal, reason, contract, day }: Outcome): string {
-  const left = goal.of - goal.done, small = goal.text.charAt(0).toLowerCase() + goal.text.slice(1);
+function howClose({ goal, reason, contract, day }: Outcome, tale: Tale | null): string {
+  const { kind } = contractsOf(tale)[contract].goal, left = goal.of - goal.done, small = goal.text.charAt(0).toLowerCase() + goal.text.slice(1);
   // These two say what to do, or where we were, and not how much of it was done.
-  if (['reach', 'destroyShip'].includes(CONTRACTS[contract].goal.kind)) return /^(At|On) /.test(goal.text) ? `Day ${day}, ${small}.` : `Day ${day}. Still to do: ${small}.`;
+  if (['reach', 'destroyShip'].includes(kind)) return /^(At|On) /.test(goal.text) ? `Day ${day}, ${small}.` : `Day ${day}. Still to do: ${small}.`;
   if (reason === 'command') return `Day ${day}, and ${goal.text.startsWith('Odo') ? goal.text : small}.`;
-  return CONTRACTS[contract].goal.kind === 'ship' && left <= goal.of / 4 ? `Only ${left} ${left === 1 ? 'crate' : 'crates'} short. So close.` : `${goal.text}.`;
+  return kind === 'ship' && left <= goal.of / 4 ? `Only ${left} ${left === 1 ? 'crate' : 'crates'} short. So close.` : `${goal.text}.`;
 }
 
 export function LostScreen({ game }: { readonly game: Game }): ReactElement {
-  const { outcome, profile } = game, over = profile.licences <= 0, talk = outcome?.said ?? null;
+  const { outcome, profile } = game, { tale } = profile, over = profile.licences <= 0, talk = outcome?.said ?? null;
   const known = profile.plates.length;
   return (
     <div className="over solid" ref={fromTop}>
       <div className="metal sheet">
-        <div className="led center"><h2 className="red">{over ? 'Your charter is over' : 'Contract lost'}</h2>{outcome !== null && <p>{howClose(outcome)}</p>}{typeof outcome?.why === 'string' && <p data-testid="why">{outcome.why}</p>}<Licences left={profile.licences} /></div>
-        {talk !== null && <Said talk={talk} />}
+        <div className="led center"><h2 className="red">{over ? 'Your charter is over' : 'Contract lost'}</h2>{outcome !== null && <p>{howClose(outcome, tale)}</p>}{typeof outcome?.why === 'string' && <p data-testid="why">{outcome.why}</p>}<Licences left={profile.licences} /></div>
+        {talk !== null && <Said talk={talk} at={{ tale, contract: outcome?.contract ?? profile.contract }} />}
         <p className="aside">
           {!over ? 'The next rock has its ore in different places. Your blueprints come with you.'
-            : `You keep ${known === 0 ? 'all you have learned' : known === 1 ? 'your plate' : `your ${known} plates`}. The next charter has other captains, other rocks and another truth.${canSkipAhead(profile) ? ' It may even start at contract 4, with two blueprints.' : ''}`}
+            : `You keep ${known === 0 ? 'all you have learned' : known === 1 ? 'your plate' : `your ${known} plates`}. The next charter has other captains${tale === null ? ', other rocks and another truth' : ' and other rocks'}.${canSkipAhead(profile) ? ' It may even start at contract 4, with two blueprints.' : ''}`}
         </p>
         <button type="button" className="go whole" data-testid="again" autoFocus onClick={() => { if (over) game.offerCharter(); else game.play(); }}>{over ? 'Choose a new captain' : 'Try again'}</button>
         <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Title</button>

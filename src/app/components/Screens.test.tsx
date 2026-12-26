@@ -23,7 +23,7 @@ it('says so when nothing will be saved, and only then', () => {
   const { unmount } = render(<Title game={gameWith('null')} />);
   expect(screen.queryByText(/newer version/)).toBeNull();
   unmount();
-  render(<Title game={gameWith('{"version":4}')} />);
+  render(<Title game={gameWith('{"version":5}')} />);
   screen.getByText(/newer version/);
 });
 

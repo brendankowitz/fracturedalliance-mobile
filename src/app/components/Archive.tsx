@@ -17,12 +17,13 @@ const EVERY_ENDING = Object.keys(ENDINGS) as EndingId[];
 
 /** The plates from 5 on read differently in each truth, so each truth that is known has its own. */
 function platesFound({ profile }: Game): readonly { readonly key: string; readonly number: number; readonly plate: Plate }[] {
+  // Plates are of the old story, whichever is being played.
   const contracts = Object.keys(CONTRACTS) as ContractId[];
   return [...profile.plates].sort((a, b) => a - b).flatMap((number) => {
     const contract = contracts.find((id) => CONTRACTS[id].plate === number);
     if (contract === undefined) return [];
     if (number < 5) return [{ key: String(number), number, plate: plateOf(contract, profile.truth) }];
-    const now = profile.path.some((id) => CONTRACTS[id].plate === number) ? [profile.truth] : [];
+    const now = profile.tale === null && profile.path.some((id) => CONTRACTS[id].plate === number) ? [profile.truth] : [];
     return [...new Set([...profile.truthsSeen, ...now])].map((truth) => ({ key: `${number} ${truth}`, number, plate: plateOf(contract, truth) }));
   });
 }

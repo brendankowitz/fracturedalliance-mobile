@@ -30,7 +30,7 @@ function playable(profile: Profile): void {
 describe('a save of the released game', () => {
   it('keeps everything it had', () => {
     expect(parseProfile(JSON.stringify(saved('between')))).toMatchObject({
-      version: 3, seed: 77, charter: 2, licences: 2, contract: '1', attempts: 1, plates: [1, 2], best: { 1: 83, 2: 101 }, flown: true, settings: { sound: false }, path: [], run: null,
+      version: 4, seed: 77, charter: 2, licences: 2, contract: '1', attempts: 1, plates: [1, 2], best: { 1: 83, 2: 101 }, flown: true, settings: { sound: false }, path: [], run: null,
     });
     expect(parseProfile(JSON.stringify(saved('raid')))).toMatchObject({ contract: '2', path: ['1'], plates: [1], best: { 1: 83 }, run: { version: 2, contract: '2' } });
   });
