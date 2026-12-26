@@ -22,8 +22,21 @@ def lit(c, at, energy, size): return next(o for o in new(glow, at, c, energy, si
 def flash(n, since=0):
     """A warning lamp goes round once a second."""
     return 0 if n < since else (.7, 1, 1, 1, .8, .45, .2, .1, .08, .08, .15, .4)[(n - since) % 12]
+class Flame:
+    """A flame as somebody would model it for a plan: one long tongue and two short ones, each in three layers. No two poses are the same."""
+    def __init__(self, seed, looks):
+        self.seed = seed; self.layers = [(new(tube, [(0, 0, i) for i in range(17)], 1, m)[0], k, j) for k in range(3) for j, m in enumerate(looks)]
+    def __call__(self, n, path, wide):
+        """path: where the flame is, from 0 at the engine to 1 at its tip."""
+        n //= 2
+        for o, k, j in self.layers:
+            side = (0, 1, -1)[k]; long = (1, .6, .52)[k] * (1 + jog(f'{self.seed}l{k}', n, .14)); lean = jog(f'{self.seed}w{k}', n); thick = wide * (1, .6, .55)[k] * (1, .62, .3)[j]
+            for i, p in enumerate(o.data.splines[0].points):
+                t = i / 16; u = (.03 * j + t * (1, .68, .4)[j]) * long; at = path(u); on = path(u + .02) - at; on.normalize()      # The layers share one bend, so that they stay inside each other.
+                sway = wide * (side * (.35 + 1.5 * u) + 1.5 * u * math.sin(u * 6 + lean * 1.6 + self.seed) + .5 * u * lean)
+                p.co = (*(at + Vector((0, -on.z, on.y)) * sway + Vector((.02 + .06 * j - .025 * abs(side), 0, 0))), 1); p.radius = max(.001, thick * (1 - t) ** .85 * (.6 + 2.3 * t))
 class Plan:
-    """The plan of the great move. The gold line is what was promised. The red one is engine four, now."""
+    """The plan of the great move. The gold line is what was promised. The red flame is engine four, now."""
     def __init__(self):
         x = WALL + .24; blue = clay.clay('#24507c', '#173654'); chalk = lamp('#bcd8ee', .35); gold = lamp('#ffc04a', 2.2); red = lamp(RED, 14)
         box((.12, 6.0, 3.3), (WALL + .16, 0, .1), blue, bevel=.02)
@@ -36,13 +49,12 @@ class Plan:
         road = [Vector((x + .06, -.72 + 2.75 * t, 1.78 + 1.05 * math.sin(t * 1.45))) for t in (i / 24 for i in range(25))]; self.road = [ball(.05, tuple(road[0]), lamp('#fff1c8', 12), n=14)]; self.way = road
         for a, b in list(zip(road, road[1:]))[::2]: tube([tuple(a), tuple(b)], .022, gold)
         e = road[-1]; [torus(r, .014, (x + .05, e.y + .3, e.z), gold, (0, math.pi / 2, 0)) for r in (.2, .3)]
+        fire = [lamp('#ff5200', .75), lamp('#ff9a08', 1.0), lamp('#ffdc70', 1.5)]; hot = [lamp('#ff0a00', .95), lamp('#ff4a00', 1.0), lamp('#ffb020', 1.5)]; self.fires = []; self.n = 0
         for i in range(7):
             a = math.radians(150 + i * 20); d = Vector((0, math.cos(a), math.sin(a))); p = c + d * .6 + Vector((.08, 0, 0)); q = d.to_track_quat('Z', 'Y').to_euler()
             o = lathe([(.03, 0), (.045, .05), (.085, .17), (.06, .17), (.02, .05)], (0, 0, 0), BRONZE(), 24, sharp=50); o.location = p; o.rotation_euler = q; tip = p + d * .2
-            if i != 3: tube([tuple(tip), tuple(tip + d * .36)], .012, gold); continue
-            self.good = new(tube, [tuple(tip), tuple(tip + d * .36)], .012, gold); self.bends = []
-            for k in range(13):
-                b = k / 12; self.bends.append(new(tube, [tuple(tip + (d * .36 * t).lerp(Vector((.03, 1.21 * t * t, -.95 * t + .1 * t * t)), b)) for t in (j / 10 for j in range(11))], .02 + .014 * b, red))
+            self.fires.append((Flame(i, hot if i == 3 else fire), tip, d))
+            if i != 3: continue
             self.ring = new(torus, .17, .016, tuple(p + d * .1 + Vector((.08, 0, 0))), red, (0, math.pi / 2, 0)); self.hot = lit(RED, tuple(tip + Vector((.45, .2, -.3))), 5, .2)
         q = random.Random(4); y, z = c.y - .12, c.z + .5; line = []; self.cracks = []
         while z > c.z - .52: line.append((x + .27 - .5 * ((y - c.y) ** 2 + (z - c.z) ** 2), y, z)); z -= .13; y += q.uniform(-.13, .17)
@@ -52,8 +64,10 @@ class Plan:
         words('CONCORD', (x + .02, -1.35, 2.55), .24, lamp('#e8f2fa', .9)); words('THE GREAT MOVE', (x + .02, 1.45, .92), .2, lamp('#e8f2fa', .7)); words('NEW ORBIT', (x + .02, e.y - .12, e.z - .48), .15, gold)
     def __call__(self, bend=None, crack=0, on=1, along=0):
         """bend: how far engine four has gone, from 0 to 1, or None while nobody has noticed. crack: how much of the world has gone."""
-        show(self.good, bend is None); show(self.ring, bend is not None and on > .3); self.hot[0].data.energy = 0 if bend is None else self.hot[1] * bend
-        for k, b in enumerate(self.bends): show(b, bend is not None and k == round(bend * 12))
+        show(self.ring, bend is not None and on > .3); self.hot[0].data.energy = 0 if bend is None else self.hot[1] * bend
+        for i, (f, tip, d) in enumerate(self.fires):
+            b = (bend or 0) if i == 3 else 0
+            f(self.n, lambda t: tip + (d * .42 * t).lerp(Vector((.05, 1.15 * t * t, -.95 * t + .12 * t * t)), b), .062 + .05 * b)
         for k, b in enumerate(self.cracks): show(b, k + 1 == round(crack * len(self.cracks)))
         self.road[0].location = self.way[min(24, int(along * 24))]
 class Room:
@@ -76,6 +90,7 @@ class Room:
             for i in range(6): s = .04 * (-1) ** (i * 3 // 2); tube([(-.5, y - .4 + i * .16, .35), (-.5 + s, y - .4 + i * .16, .47)], .016, STEEL()); ball(.028, (-.5 + s, y - .4 + i * .16, .48), DARK())
     def __call__(self, n, on, worry):
         """on: how bright the warning is. worry: how bad things are, from 0 to 1."""
+        self.plan.n = n
         for i, (e, full) in enumerate(self.lights): e.default_value = full * (.04 + .96 * on) if on else full * .004
         for o, e in self.beams: o.data.energy = e * on
         self.fill[0].data.energy = self.fill[1] * (1 - .45 * worry)
@@ -119,9 +134,9 @@ def failure(shot=3):
         if not once: once.append(1); night(.08); glow((-1.6, .4, 2.4), '#ffd8a0', 28, .6)
     return pose
 def handset(shot=4):
-    it = Room('STABILITY CRITICAL'); hs, bulb = phone(True); it.plan(1, 1); dust = Falling(26, (.1, 1.4, -.1), (.9, 1.3), 1.9); red = lit(RED, (1.4, .2, 1.5), 26, .3); once = []
+    it = Room('STABILITY CRITICAL'); hs, bulb = phone(True); dust = Falling(26, (.1, 1.4, -.1), (.9, 1.3), 1.9); red = lit(RED, (1.4, .2, 1.5), 26, .3); once = []
     def pose(n):
-        w = key(n, (0, .5), (60, 1.), (71, 1.7)); on = flash(n + 5); it(n, on, 1); bulb.default_value = 30 if (n // 3) % 2 else 3; red[0].data.energy = 26 * (.25 + .75 * on); dust(n)
+        w = key(n, (0, .5), (60, 1.), (71, 1.7)); on = flash(n + 5); it(n, on, 1); it.plan(1, 1); bulb.default_value = 30 if (n // 3) % 2 else 3; red[0].data.energy = 26 * (.25 + .75 * on); dust(n)
         hs.set((.62 + jog('x', n, .012 * w), -.5 + jog('y', n, .014 * w), -.36 + abs(jog('z', n, .02 * w))), (jog('q', n, .05 * w), -1.45 + jog('p', n, .04 * w), .5 + jog('s', n, .035 * w))); k = .016 * w
         cam((key(n, (0, 2.7), (71, 2.2)) + jog('a', n, k), 1.9 + jog('b', n, k), .64 + jog('c', n, k)), (-.3, 1.35 + jog('d', n, k), .22 + jog('e', n, k)), 34, .4, roll=-.05 + jog('r', n, .01 * w), dof=2.3, f=2.2)
         if not once: once.append(1); night(.08); glow((.8, 2.9, 1.3), '#ffb070', 14, .3)
