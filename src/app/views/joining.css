@@ -2,7 +2,9 @@
 /* While the way across is laid there is nothing to do but look. */
 .on-joining .bottom:empty { display: none; }
 .play.on-joining .footprint { height: calc(218px + env(safe-area-inset-bottom)); }
-.join { display: grid; gap: 10px; } .join .row { display: flex; gap: 10px; } .join .led p + p { margin-top: 3px; }
+.join { display: grid; gap: 10px; } .join .row { display: flex; gap: 10px; } .join .led p + p { margin-top: 3px; } .join .led h2 + p { margin-top: 6px; }
+/* Nothing comes out of the sky until it is over. */
+.on-joining .alarm-glow { display: none; }
 .tell { flex: 1; min-width: 0; padding: 4px 10px 5px; display: grid; } .tell small { font-size: 12px; line-height: 1.1; color: #aeb6c8; text-shadow: none; } .tell b { font-size: 18px; line-height: 1.15; white-space: nowrap; }
 .wheel { position: relative; height: 46px; border-radius: 23px; touch-action: none; background: linear-gradient(180deg, #05060a, #121724); box-shadow: inset 0 3px 9px #000, 0 0 0 2px #20242c, 0 0 0 3px rgba(255, 255, 255, .2); }
 .wheel::before { content: ''; position: absolute; left: 5%; right: 5%; top: 22px; height: 2px; background: #3a4358; }

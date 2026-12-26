@@ -28,16 +28,16 @@ function Promise({ state, who, how }: { readonly state: GameState; readonly who:
   const ember = burnsADay(state);
   if (how === 'asked') return [<p key="what">They bring their rock to ours, and stay. We steer for a minute.</p>, <p key="trust" className="green">{trusts(state, who, how)}</p>];
   return [
-    <p key="what">Their people leave in boats. The rock is ours, and empty.{ember === 0 ? '' : ` Costs ${ember} ember.`}</p>,
+    <p key="what">Their people leave in boats. We get the rock, empty.{ember === 0 ? '' : ` Costs ${ember} ember.`}</p>,
     <p key="trust" className="amber">{trusts(state, who, how)}</p>,
-    ...(state.tale !== null && !canCall({ ...state.tale, elder: 'pushed' }) ? [<p key="last" className="red">We stormed the court too. After this nobody is left to make the call with us, and only force remains.</p>] : []),
+    ...(state.tale !== null && !canCall({ ...state.tale, elder: 'pushed' }) ? [<p key="last" className="red">After the court, nobody is left to make the call with us. Only force remains.</p>] : []),
   ];
 }
 
 export function WinCard({ session, rock, who }: { readonly session: Session; readonly rock: number; readonly who: Party }): ReactElement {
   const { state } = session, { asked, ask } = useSure<How>(), [askLacks, pushLacks] = [joinLacks(state, rock, 'asked'), joinLacks(state, rock, 'pushed')], far = canMove(state) && daysTo(state, 0, rock, 1) > RUN_UP;
   const button = (how: How, lacks: string | null, name: string, sure: string): ReactElement => (
-    <button type="button" className={`go ${asked === how ? 'hot' : how === 'asked' ? '' : 'dim'}`} data-testid={how} disabled={lacks !== null} onClick={() => { ask(how, () => { session.send({ type: 'join', rock, how }); }); }}>{asked === how ? sure : name}</button>
+    <button type="button" className={`go ${asked === how ? 'hot' : how === 'asked' ? '' : 'dim'}`} data-testid={how} disabled={lacks !== null} onClick={() => { ask(how, () => { if (session.send({ type: 'join', rock, how })) session.setSpeed(1); }); }}>{asked === how ? sure : name}</button>
   );
   return (
     <Card tall look={`map-${who}`} title={nameOf(state, rock)} actions={

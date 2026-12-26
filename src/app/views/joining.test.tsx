@@ -60,7 +60,8 @@ it('asks first and says what it does, and then they come', () => {
   Object.assign(state.relations.trust, { grund: 4 });
   state.joining.held = 3;
   expect(advice(state, state.rocks[0])).toMatch(/^The Elder would come if we asked\. Open Scan, and tap .+\.$/);
-  show(state);
+  const session = show(state);
+  session.setSpeed(0);
   tap('asked');
   expect(sent).toEqual([]);
   expect(text()).toContain('They bring their rock to ours, and stay.');
@@ -68,6 +69,8 @@ it('asks first and says what it does, and then they come', () => {
   tap('asked');
   expect(sent).toEqual(['join']);
   expect(state.joining.run).toMatchObject({ mood: 'asked', who: 'grund' });
+  // It has been asked twice, so it does not wait for another tap.
+  expect(session.speed).toBe(1);
 });
 it.each([['&by=3b,5b&vex=asked', false], ['&by=3b,5b&vex=stormed', true]] as const)('says what a push costs before it is done, and that it closes the last peaceful way when it does: %s', (past, closes) => {
   const state = begin(past);
@@ -76,8 +79,8 @@ it.each([['&by=3b,5b&vex=asked', false], ['&by=3b,5b&vex=stormed', true]] as con
   show(state);
   tap('pushed');
   expect(sent).toEqual([]);
-  expect(text()).toContain(`Their people leave in boats. The rock is ours, and empty. Costs ${burnsADay(state)} ember.`);
-  expect(text().includes('only force remains')).toBe(closes);
+  expect(text()).toContain(`Their people leave in boats. We get the rock, empty. Costs ${burnsADay(state)} ember.`);
+  expect(text().includes('Only force remains')).toBe(closes);
   const { ember } = state.rocks[0].stores, needs = burnsADay(state);
   tap('pushed');
   expect(sent).toEqual(['join']);
