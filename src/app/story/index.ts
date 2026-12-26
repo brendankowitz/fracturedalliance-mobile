@@ -33,7 +33,7 @@ export { NO_CHARTER, useless, type Call, type Charter, type Reply } from './call
 
 export const SPEAKERS: Readonly<Record<Speaker, { readonly name: string; readonly from: string }>> = {
   marlow: { name: 'Marlow', from: 'Helion head office' },
-  vex: { name: 'Magistrate Vex', from: 'The Kryll' },
+  vex: { name: 'Magistrate Vex', from: 'The Chelk' },
   odo: { name: 'Uncle Odo', from: 'The Hollum' },
   elder: { name: 'The Elder', from: 'The Grund' },
   crew: { name: 'Your crew', from: 'Anvil' },

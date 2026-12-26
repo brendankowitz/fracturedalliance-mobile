@@ -1,6 +1,6 @@
 {
-  "name": "Fractured Alliance",
-  "short_name": "Fractured",
+  "name": "Asteroid Alliance",
+  "short_name": "Alliance",
   "description": "Run a mining colony on an asteroid.",
   "start_url": "./",
   "scope": "./",

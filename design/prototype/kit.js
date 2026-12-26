@@ -1,4 +1,4 @@
-/* Fractured Alliance runtime art: baked sprites, the board's geometry, and the few things drawn live.
+/* Asteroid Alliance runtime art: baked sprites, the board's geometry, and the few things drawn live.
  * Sprites come from tools/models, already lit from the upper left. Nothing here paints a building. */
 (function (root) {
   const TW = 64, TH = 40, N = 6, TAU = Math.PI * 2;

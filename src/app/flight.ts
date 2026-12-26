@@ -15,10 +15,10 @@ const WAYS = [[56, -40, 30], [0, 62, -10], [-60, 8, 60], [44, 60, -34], [-20, -6
 /** Who goes by, and what the crew say of them. The first charter meets them in this order, and each one after it begins one further on. */
 const PASSERS = [
   { ship: 'hauler', many: 1, said: 'There goes the hauler. It never waves.' },
-  { ship: 'raider', many: 2, said: 'Two Kryll ships. They slowed down to count us.' },
+  { ship: 'raider', many: 2, said: 'Two Chelk ships. They slowed down to count us.' },
   { ship: 'odo', many: 1, said: 'Uncle Odo, going the same way. He says that he is not.' },
   { ship: 'helion', many: 1, said: 'A ship from head office. Everybody look busy.' },
-  { ship: 'raider', many: 3, said: 'Three Kryll ships, in a line. Even their engines are neat.' },
+  { ship: 'raider', many: 3, said: 'Three Chelk ships, in a line. Even their engines are neat.' },
   { ship: 'grund', many: 1, said: 'A Grund ship. It has been overtaking us since breakfast.' },
   { ship: 'gunship', many: 1, said: 'That was a gunship. It has right of way, because it is a gunship.' },
   { ship: 'freighter', many: 2, said: 'Two freighters, and nobody aboard. They fly better than we do.' },

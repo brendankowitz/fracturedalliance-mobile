@@ -1,4 +1,4 @@
-# Fractured Alliance: functional design
+# Asteroid Alliance: functional design
 
 <!-- hero -->
 
@@ -10,7 +10,7 @@ You run a mining charter in the wreck of a broken world. Dig, trade, talk, fight
 
 ### The world
 
-Thirty-one years ago four peoples shared one planet, **Concord**: the Kryll, the Hollum, the Grund and us. It was the capital of their Alliance, and it broke apart in a single night. Its pieces are the belt you now mine, and its frozen sea is the water you drink.
+Thirty-one years ago four peoples shared one planet, **Concord**: the Chelk, the Hollum, the Grund and us. It was the capital of their Alliance, and it broke apart in a single night. Its pieces are the belt you now mine, and its frozen sea is the water you drink.
 
 Nobody has ever admitted what happened. Each people blames another. The Alliance did not so much end as stop answering calls.
 
@@ -78,7 +78,7 @@ There are no cutscenes and no walls of text. The story arrives as calls of two o
 
 | Who | What they are like | What they want | How they fight |
 |---|---|---|---|
-| **Magistrate Vex**, the Kryll | A crab in a judge's collar. Accuses first, attacks second | Order, fines, and nobody digging near Tribunal | Announced raids, then a gunship |
+| **Magistrate Vex**, the Chelk | A crab in a judge's collar. Accuses first, attacks second | Order, fines, and nobody digging near Tribunal | Announced raids, then a gunship |
 | **Uncle Odo**, the Hollum | A walrus with a monocle. Everything is a favour | A cut of whatever you have | Hired raiders, and never admits it |
 | **The Elder**, the Grund | Living stone. Speaks rarely, forgets nothing | To be left alone with Concord's dead | Never first. Hits back twice as hard |
 | **Marlow**, Helion | Your cheerful handler. A voice, never a face | Ore on time, and no questions | Takes your licence |
@@ -516,7 +516,7 @@ The contracts and their goals keep their order, so you always know what you are 
 
 ### After an ending
 
-- **The belt remembers.** After *Ram it* the Kryll are scattered raiders who come with one ship fewer, and you name your new rock. After *Tell everyone* you start with a truce with everybody. After *Sell it* you start with 400 credits more, and everybody trusts you 1 less.
+- **The belt remembers.** After *Ram it* the Chelk are scattered raiders who come with one ship fewer, and you name your new rock. After *Tell everyone* you start with a truce with everybody. After *Sell it* you start with 400 credits more, and everybody trusts you 1 less.
 - **The archive** keeps every truth and ending you have found: six truths, three endings, eighteen to collect.
 - **Harder terms.** After your first finished charter you may sign extra clauses, such as shorter deadlines or no pausing. Each one unlocks something: a hull, a warhead, a blueprint or a paint scheme.
 - **Nothing makes you stronger outright.** Unlocks add choices, not power.
@@ -525,15 +525,27 @@ There are no adverts, no timers to pay past and no online account.
 
 ## Names
 
-The desktop game's *Motkaj* and *Brakkat* are close to the original's races *Mikotaj* and *Braccatia*, and its ores share the original's names. The original is still on sale, so I have renamed them here. *Kryll* does not come from the 1996 game, so it stays for now, but *Gears of War* has creatures with that name.
+The desktop game's *Motkaj* and *Brakkat* are close to the original's races *Mikotaj* and *Braccatia*, and its ores share the original's names. The original is still on sale, so I have renamed them here. *Kryll* does not come from the 1996 game, but *Gears of War* has creatures with that name, and there is a game called *Below Kryll*. So they are now the *Chelk*, from *chela*, a crab's claw.
 
 | Desktop | Mobile |
 |---|---|
 | Motkaj | Hollum |
 | Brakkat | Grund |
+| Kryll | Chelk |
 | Selenium, asteros, crystalite, quazinc | Greyline, ember, verdite, nightglass |
 
-The title *Fractured Alliance* also echoes *Fragile Allegiance*. Both names deserve a proper trademark check before a store release.
+The game was called *Fractured Alliance*, like the desktop one, until December 2026. Another studio, Tense Games, lists a strategy game of that name on Steam, so this one is now *Asteroid Alliance*. The name under the icon is *Alliance*, because *Asteroid* alone is one letter from Atari's *Asteroids*, a registered trademark for games.
+
+On 25 December 2026 I searched the web for the names in this game. That is not a trademark check, and a store release still needs one, above all for these:
+
+| Name | What else has it |
+|---|---|
+| Asteroid Alliance | No game that I found, but it begins like Atari's *Asteroids* |
+| Chelk | No game or story that I found. It is a rare surname |
+| Concord | Sony's shooter of 2024, and the police in *EVE Online*, which is also about mining asteroids. It is an ordinary word, and here it is only a place |
+| Odo | A main character in *Star Trek: Deep Space Nine*. It is also an old first name, and ours is nothing like him |
+
+I found no other game with *Hollum*, *Grund*, *Greyline*, *verdite* or *nightglass* in the same role. For *Helion* there is a small game called *Helion Strike*. None of the invented names is in what I could read about the 1996 game and *K240*, the game before it, but I could not read either manual. *Scatter* and the missile silo are in *K240* too, as ordinary words.
 
 ## Order of work
 

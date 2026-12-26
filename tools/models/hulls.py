@@ -1,6 +1,6 @@
 """The larger fleet: our freighter, Odo's hired hull, the Grund's stone ship, Vex's flagship and the company corvette.
 
-Every nose points to -x, as in ships.py, except the Contempt of Court, which is built on the Kryll gunship and points to +x.
+Every nose points to -x, as in ships.py, except the Contempt of Court, which is built on the Chelk gunship and points to +x.
 Lengths are written forwards: at(1, 0, 0) is one unit ahead of the middle.
 """
 from ships import *
@@ -86,7 +86,7 @@ def _grow(k):
         o.location *= k; o.scale *= k
 
 def contempt():
-    """The Contempt of Court. A Kryll gunship promoted far beyond its needs: a judge's ruff, a bench, and gilding."""
+    """The Contempt of Court. A Chelk gunship promoted far beyond its needs: a judge's ruff, a bench, and gilding."""
     gunship(); _grow(1.2); m = shell(); d = paint('#54132a', .4, .3); g = BRONZE(); ruff = plain('#e6dcc4', 0, .6, Subsurface_Weight=.2); robe = paint('#2a1338', .2, .5)
     rim = [(-.84, .42), (-.62, 1.27), (.12, 1.52), (1.15, 1.22), (1.45, .88)]; both(lambda s: tube([(x, s * y, .27) for x, y in rim], .03, g))
     # Aft wings, swept back, each tipped with a finial.

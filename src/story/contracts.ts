@@ -199,7 +199,7 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
     id: '5b', name: 'Answering fire',
     brief: ['Flatten six buildings in one barrage by day 150.', 'They have silos too.'],
     opening: [
-      { id: '5b-hello', who: 'marlow', when: 'At the start', lines: ['The Kryll have built something called the Annex, captain. It is a rock full of missiles and shelving.', 'Flatten six of its buildings in one barrage by day 150. Head office says five is just rude.'], replies: [{ text: 'And if they fire back?' }] },
+      { id: '5b-hello', who: 'marlow', when: 'At the start', lines: ['The Chelk have built something called the Annex, captain. It is a rock full of missiles and shelving.', 'Flatten six of its buildings in one barrage by day 150. Head office says five is just rude.'], replies: [{ text: 'And if they fire back?' }] },
       { id: '5b-silo', who: 'marlow', when: 'As soon as the first call is answered', lines: ['Then you will see it coming, with a ring wherever it lands. Turrets shoot missiles down, bless them.', 'Build silos, and fill them. Then draw a line across their rock: short hits hard, long hits wide.'], replies: REPLY.onIt },
       { id: '5b-truce', who: 'vex', when: 'Day 3 or later, only if there is a truce with Vex', lines: ['The Annex will be firing on you. It runs on a timetable, and the timetable is older than the truce.', 'I have asked it to stop. It has given me a number. I am ninth.'], replies: [{ text: 'So I may fire back?', likely: 'Yes. Firing on the Annex does not break the truce.', effects: [] }] },
     ],

@@ -69,7 +69,7 @@ it('calls raiders by the name of whoever sent them, once that is somebody we can
     while (anvil.ships.length === 0) step(state);
     return advice(state, anvil);
   };
-  expect(said('2')).toContain('Kryll raiders!');
+  expect(said('2')).toContain('Chelk raiders!');
   expect(said('4')).toContain('Vex’s raiders!');
 });
 describe('the threats of the war', () => {
@@ -187,7 +187,7 @@ describe('before and during a raid', () => {
     for (const guns of [0, 1]) {
       const state = guarded(30, guns), [anvil] = state.rocks;
       launch(state, anvil, { who: 'kryll', ships: 2, volleys: 1 }, []);
-      expect(said(state)).toBe(guns === 0 ? 'Kryll raiders! Tap one and every gun goes for it.' : 'Kryll raiders! Tap Alert: turrets fire twice as fast.');
+      expect(said(state)).toBe(guns === 0 ? 'Chelk raiders! Tap one and every gun goes for it.' : 'Chelk raiders! Tap Alert: turrets fire twice as fast.');
       anvil.alert = true;
       expect(said(state)).toBe('Red alert: turrets fire twice as fast, mines stop.');
     }
@@ -197,7 +197,7 @@ describe('before and during a raid', () => {
     launch(state, state.rocks[0], { who: 'kryll', ships: 2, volleys: 1 }, []);
     expect(raidTells.urgent?.(state, state.rocks[0])).toContain('Tap Alert');
     Object.assign(state.crisis, { now: 'tide', over: null });
-    expect(raidTells.urgent?.(state, state.rocks[0])).toBe('Kryll raiders! Tap one and every gun goes for it.');
+    expect(raidTells.urgent?.(state, state.rocks[0])).toBe('Chelk raiders! Tap one and every gun goes for it.');
   });
   it('asks for guns only after everything that cannot wait', () => {
     const smoking = guarded(20, 0), thirsty = guarded(20, 0), docked = guarded(20, 0), command = smoking.rocks[0].buildings.find(({ kind }) => kind === 'command');

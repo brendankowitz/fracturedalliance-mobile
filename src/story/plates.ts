@@ -19,7 +19,7 @@ export interface Evidence extends Plate {
 export const PLATES: Readonly<Record<1 | 2 | 3 | 4, Plate>> = {
   1: { title: 'Plate one', lines: ['"...eight. Seven. Six."', '"Is everybody holding on to something?"', '"Five. Four."'], after: 'A scorched piece of a flight recorder, thirty-one years old. The rest is burned away.' },
   2: { title: 'Plate two', lines: ['"Two. One."', '[Engines. Very large ones. Under the ground.]', '"Oh, that is lovely. Look at that. The whole sky is moving."'], after: 'Concord was a planet. Planets do not have engines.' },
-  3: { title: 'Plate three', lines: ['"The Kryll vote yes." "The Hollum vote yes, and there are sandwiches."', '"The Grund say yes." "And so do we. That makes four."', '[Applause. Somebody drops a sandwich.]'], after: 'Helion built the engines, to carry Concord to a richer orbit. Four leaders said everyone had agreed.' },
+  3: { title: 'Plate three', lines: ['"The Chelk vote yes." "The Hollum vote yes, and there are sandwiches."', '"The Grund say yes." "And so do we. That makes four."', '[Applause. Somebody drops a sandwich.]'], after: 'Helion built the engines, to carry Concord to a richer orbit. Four leaders said everyone had agreed.' },
   4: { title: 'Plate four', lines: ['"This is the engine desk. Engine four is pulling wide. I would like to stop, please."', '"Hello? I would like to stop, please."', '[Nobody answers. Somebody takes a kettle off the heat.]'], after: 'So somebody was in the room. The engines kept burning.' },
 };
 

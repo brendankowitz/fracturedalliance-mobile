@@ -35,9 +35,9 @@ export interface ContractDef {
   readonly deadline: number;
   readonly views: readonly NavView[];
   readonly buildings: readonly Kind[];
-  /** Kryll raids on Anvil, on days that never change. */
+  /** Chelk raids on Anvil, on days that never change. */
   readonly raids: readonly Raid[];
-  /** The day a Kryll ship comes to look, and only looks. */
+  /** The day a Chelk ship comes to look, and only looks. */
   readonly flyby?: number;
   /** Its map. Without one there is no belt to see. */
   readonly belt?: BeltPlan;

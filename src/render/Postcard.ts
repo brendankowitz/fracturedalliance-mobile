@@ -64,7 +64,7 @@ export async function postcard(state: GameState, { captain, shape, day, held }: 
     pen.fillText(words, x, y);
     pen.shadowBlur = 0;
   };
-  write('FRACTURED', WIDTH / 2, 96, 68, '#f4ead2', 'center');
+  write('ASTEROID', WIDTH / 2, 96, 82, '#f4ead2', 'center');
   write('ALLIANCE', WIDTH / 2, 180, 92, '#ffd992', 'center');
   if (held !== null) write(held, WIDTH / 2, 244, 44, '#7ff0b4', 'center');
   const { filled } = state.quick, code = codeOf(state.seed);
@@ -86,5 +86,5 @@ export async function postcard(state: GameState, { captain, shape, day, held }: 
 
   const blob = await new Promise<Blob | null>((done) => { canvas.toBlob(done, 'image/jpeg', 0.9); });
   if (blob === null) throw new Error('The picture could not be saved');
-  return new File([blob], `fractured-alliance-${(code ?? 'belt').toLowerCase().replaceAll(' ', '-')}.jpg`, { type: 'image/jpeg' });
+  return new File([blob], `asteroid-alliance-${(code ?? 'belt').toLowerCase().replaceAll(' ', '-')}.jpg`, { type: 'image/jpeg' });
 }

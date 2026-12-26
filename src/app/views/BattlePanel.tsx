@@ -7,7 +7,7 @@ import { isTurret } from '@game/turrets';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
 
-const NAMES: Readonly<Record<string, string>> = { kryll: 'Kryll', hollum: 'Hollum', grund: 'Grund', helion: 'Helion' };
+const NAMES: Readonly<Record<string, string>> = { kryll: 'Chelk', hollum: 'Hollum', grund: 'Grund', helion: 'Helion' };
 const strength = (ships: readonly Ship[]): number => ships.reduce((sum, ship) => sum + Math.max(0, ship.hp) + ship.shield, 0);
 
 /** One side's hull, all its ships together, in blocks that go out one by one. */

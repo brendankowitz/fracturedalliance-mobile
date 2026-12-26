@@ -65,7 +65,7 @@ export function odoPose(state: GameState, part: number): Pose | null {
   return p < 1 ? there : { ...there, y: there.y + Math.sin(((t - ODO_COMES) / 30) * 0.9) * 2.5, thrust: 0 };
 }
 
-/** The Kryll ship that comes, stops, takes a picture and leaves. */
+/** The Chelk ship that comes, stops, takes a picture and leaves. */
 export const FLYBY = { arrive: 110, wait: 60, leave: 100 } as const;
 export function flybyPose(state: GameState, part: number): (Pose & { readonly flash: boolean }) | null {
   const day = contractOf(state).flyby;

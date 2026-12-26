@@ -135,7 +135,7 @@ export const FINDS: readonly Find[] = [
   },
   {
     id: 'vault-vex', title: 'The second key', art: 'find-vault', startable: false, quick: false,
-    lines: ['Vex has the Kryll key in a drawer, in an envelope, in another envelope.', 'The deposit is 50 credits. Nobody has ever paid it. Nobody has ever got that far down the form.'],
+    lines: ['Vex has the Chelk key in a drawer, in an envelope, in another envelope.', 'The deposit is 50 credits. Nobody has ever paid it. Nobody has ever got that far down the form.'],
     choices: [
       { text: 'Pay the deposit', likely: 'Costs 50 credits.', effects: [{ credits: -50 }], next: { find: 'vault-keys', days: 6 } },
       { text: 'Give Vex our key instead', likely: 'It ends here. Vex will trust us more.', effects: [{ trust: { who: 'kryll', n: 1 } }] },
@@ -327,7 +327,7 @@ export const FINDS: readonly Find[] = [
   },
   {
     id: 'dumplings', title: 'Sixty dumplings', art: 'find-signal', startable: false, quick: true,
-    lines: ['It was a Kryll patrol, two weeks from anywhere. They ate all sixty and asked what was in them.', 'We said "love". They have asked for the exact amount.'],
+    lines: ['It was a Chelk patrol, two weeks from anywhere. They ate all sixty and asked what was in them.', 'We said "love". They have asked for the exact amount.'],
     choices: [
       { text: 'Send a bill', likely: 'Brings 110 credits, paid in full, in triplicate.', effects: [{ credits: 110 }] },
       { text: 'Say it was a gift', likely: 'Vex will be confused, and trust us more.', effects: [{ trust: { who: 'kryll', n: 1 } }] },
@@ -353,7 +353,7 @@ export const FINDS: readonly Find[] = [
   },
   {
     id: 'library', title: 'Overdue', art: 'find-ruin', startable: true, quick: true,
-    lines: ['A library, on its side. One book is out on loan. The desk has been working out the fine.', 'It is due from a Kryll called Vex, and it is a romance.'],
+    lines: ['A library, on its side. One book is out on loan. The desk has been working out the fine.', 'It is due from a Chelk called Vex, and it is a romance.'],
     choices: [
       { text: 'Pay the fine quietly', likely: 'Costs 40 credits. Vex will say nothing, and trust us more.', effects: [{ credits: -40 }, { trust: { who: 'kryll', n: 1 } }] },
       { text: 'Tell Odo', likely: 'Brings 90 credits, for the story. Costs 1 trust with Vex.', effects: [{ credits: 90 }, { trust: { who: 'kryll', n: -1 } }] },
@@ -379,7 +379,7 @@ export const FINDS: readonly Find[] = [
   },
   {
     id: 'bailiff', title: 'A stuck bailiff', art: 'find-stranger', startable: true, quick: true,
-    lines: ['A Kryll bailiff is wedged in a crack, holding a letter for us. It has been four days.', 'He would like it noted that he is not stuck. He is serving papers.'],
+    lines: ['A Chelk bailiff is wedged in a crack, holding a letter for us. It has been four days.', 'He would like it noted that he is not stuck. He is serving papers.'],
     choices: [
       { text: 'Pull him out', likely: 'Costs the 40 credits in the letter. Vex will trust us more.', effects: [{ credits: -40 }, { trust: { who: 'kryll', n: 1 } }] },
       { text: 'Pass him sandwiches', likely: 'He forgets the letter, and tells us where the patrols go. 2 rocks light up.', effects: [{ scan: 2 }] },
@@ -413,7 +413,7 @@ export const FINDS: readonly Find[] = [
   },
   {
     id: 'casefile', title: 'A lost case file', art: 'find-cache', startable: true, quick: false,
-    lines: ['A sealed court box, dropped by a Kryll ship. The label says "Do not lose".', 'It is about us. It is very thick, and some of it is nearly kind.'],
+    lines: ['A sealed court box, dropped by a Chelk ship. The label says "Do not lose".', 'It is about us. It is very thick, and some of it is nearly kind.'],
     choices: [
       { text: 'Hand it back unopened', likely: 'Costs nothing. Vex will trust us more.', effects: [{ trust: { who: 'kryll', n: 1 } }] },
       { text: 'Read it first', likely: 'It mentions the last night. Costs 20 credits in new sealing wax.', effects: [{ plateHint: true }, { credits: -20 }] },
