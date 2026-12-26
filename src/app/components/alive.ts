@@ -15,7 +15,7 @@ export interface Move { readonly piece: string; readonly at: number; readonly be
 
 const move = (piece: string, at: number, ...beats: readonly Beat[]): Move => ({ piece, at, beats });
 const as = (wrap: (n: number) => string) => (piece: string, at: number, ...beats: readonly (readonly [n: number, poses: number])[]): Move => move(piece, at, ...beats.map(([n, poses]) => [wrap(n), poses] as const));
-const turn = as((n) => `rotate(${n}deg)`), lift = as((n) => `translateY(${n}%)`), grow = as((n) => `scale(${n})`), slip = as((n) => `translateY(${n}%) rotate(${n}deg)`), rattle = as((n) => `translateX(${n}%) rotate(${n}deg)`);
+const turn = as((n) => `rotate(${n}deg)`), lift = as((n) => `translateY(${n}%)`), grow = as((n) => `scale(${n})`), slip = as((n) => `translateY(${n}%) rotate(${n}deg)`), rattle = as((n) => `translateX(${n}%) rotate(${n}deg)`), stroke = as((n) => `translateX(${n}%) rotate(${n / 2}deg)`);
 export const lengthOf = (moves: readonly Move[]): number => Math.max(...moves.map(({ at, beats }) => beats.reduce((sum, [, poses]) => sum + poses, at)));
 
 /** The hat settles, the monocle goes, and dignity is restored. */
@@ -57,7 +57,7 @@ export const HABITS: Readonly<Record<FigureId, readonly Move[]>> = {
   odo_blanket: odo(lift('monocle', 5, [3, 1], [12, 2], [9, 11], [-3, 2], [1, 2])),
   // The coat over his arm hangs a little askew, and is put right.
   wren: [
-    turn('coat', 0, [1.2, 3], [4, 17], [2.4, 3], [-1.2, 3], [-0.5, 3]), move('down', 7, [1, 25]), turn('bob', 7, [0.6, 2], [1.4, 20], [0.6, 3]), turn('hand', 11, [0.6, 2], [-2.4, 3], [-3.4, 4], [-0.8, 3], [1.4, 5], [0.6, 3]), move('half', 32, [1, 3]),
+    turn('coat', 0, [1.2, 3], [4, 17], [2.4, 3], [-1.2, 3], [-0.5, 3]), move('down', 7, [1, 25]), turn('bob', 7, [0.6, 2], [1.4, 20], [0.6, 3]), stroke('hand', 9, [-1, 2], [-2, 4], [0.5, 2], [3, 2], [4.5, 7], [3, 2], [1, 3]), move('half', 32, [1, 3]),
   ],
   // Something older than all of this is thinking.
   brakkat: [move('glow', 0, [0.15, 3], [0.4, 3], [0.7, 3], [1, 22], [0.75, 3], [0.5, 3], [0.25, 3])],

@@ -21,7 +21,7 @@ def layer(who, name):
     """Leaves only one layer to the camera. The others still throw their shadows."""
     part('body'); layers, looks = FIGURES[who]; mine = looks[name][0] if name in looks else name
     for o in bpy.context.scene.objects:
-        if 'part' in o: n = layers.index(o['part']) - layers.index(mine); o.is_holdout = n < 0; o.visible_camera = n <= 0
+        if 'part' in o: n = layers.index(o['part']) - layers.index(mine); o.is_holdout = n < 0; o.visible_camera = n == 0 or n < 0 and 'pane' not in o
     if name in looks:
         w, h, ox, oy, px, _ = frame(who); (l, r, lo, hi), s = looks[name][1], bpy.context.scene.render; s.use_border = True; c = math.cos(math.radians(5))
         s.border_min_x, s.border_max_x, s.border_min_y, s.border_max_y = (ox + l * px) / w, (ox + r * px) / w, 1 - (oy - lo * c * px) / h, 1 - (oy - hi * c * px) / h
@@ -59,6 +59,10 @@ def kryll():
 def clear(color, much):
     """Lets whatever is behind it through, in whichever layer that is."""
     m, t, b = _new('clear'); b.inputs['Base Color'].default_value = (0, 0, 0, 1); b.inputs['Emission Color'].default_value = _hex(color); b.inputs['Emission Strength'].default_value = 1; b.inputs['Alpha'].default_value = much; return m
+def shadow():
+    """Darkens what is behind it, most in the middle and not at all at the edge."""
+    m = clear('#000000', 0); t = m.node_tree; c = t.nodes.new('ShaderNodeTexCoord'); far = t.nodes.new('ShaderNodeVectorMath'); far.operation = 'LENGTH'; n = t.nodes.new('ShaderNodeVectorMath'); n.operation = 'MULTIPLY_ADD'; n.inputs[1].default_value = (0, 2, 2); n.inputs[2].default_value = (0, -1, -1)
+    t.links.new(c.outputs['Generated'], n.inputs[0]); t.links.new(n.outputs[0], far.inputs[0]); lit = _ramp(t, far.outputs['Value'], 1, .35); lit.node.inputs['To Max'].default_value = .4; lit.node.interpolation_type = 'SMOOTHSTEP'; t.links.new(lit, t.nodes['Principled BSDF'].inputs['Alpha']); return m
 def motkaj(wrapped=False):
     m = hide('#a9622c', '#3f1c0c', .5, .15, 11, .03, .25); p = hide('#c98f5e', '#5a2c18', .5, .15, 14, .02, .3); g = BRONZE(); k = plain('#e8dcc0', 0, .25, Subsurface_Weight=.3, Coat_Weight=.6)
     flesh([(1, (0, 0, .1), (.88, .98, .95)), (.62, (.1, .5, -.5), (1, .9, .8)), (.62, (.1, -.5, -.5), (1, .9, .8)), (.7, (0, 0, -.95), (1, 1.35, .7)), (.24, (.72, .44, .42), (1, 1.3, .55)), (.24, (.72, -.44, .42), (1, 1.3, .55))], m); flesh([(.4, (.8, .27, -.32), (.9, 1, .75)), (.4, (.8, -.27, -.32), (.9, 1, .75)), (.26, (.85, 0, -.66), (.9, 1.5, .7))], p); ball(.19, (1.14, 0, -.05), plain('#3a120c', 0, .22, Coat_Weight=1.0), (.8, 1.35, .8))
@@ -67,8 +71,10 @@ def motkaj(wrapped=False):
         flesh([(.27, (-.05, s * 1.0, .1), (.35, .8, 1.15)), (.2, (.02, s * 1.12, -.1), (.35, .6, 1))], m, .025, 6); [torus(.09 + i * .02, .02, (.08, s * (1.18 - i * .02), -.34 - i * .1), g, (0, .3, s * .4)) for i in range(2)]
         for i in range(3): tube([(1.1, s * (.3 + i * .09), -.25 - i * .06), (1.3, s * (.62 + i * .1), -.28 - i * .12), (1.2, s * (.95 + i * .06), -.45 - i * .16)], .013, plain('#1a0d08', 0, .5), True)
     part('head'); rim = torus(.245, .03, (.94, -.37, .2), g, (0, math.pi / 2, 0)); glare = clear('#ffffff', .85)
-    if wrapped:   # without the chain it has to be plain that this is a glass
-        for o in (rim, ball(.235, (.95, -.37, .2), clear('#bfe6ff', .1), (.12, 1, 1)), *(prism([(q * math.cos(a), q * math.sin(a)) for q, way in ((far, 1), (near, -1)) for a in [math.radians(mid + way * (k - 4) * wide / 8) for k in range(9)]], .01, (1.0, -.37, .2), glare, (math.pi / 2, 0, math.pi / 2), 0) for far, near, mid, wide in ((.2, .135, 138, 62), (.19, .155, -42, 34)))): o.visible_shadow = False
+    if wrapped:
+        # Without a pane and its glints the ring looks like a mark on his face. The head is baked as if there were none.
+        for o in (ball(.235, (.95, -.37, .2), clear('#bfe6ff', .1), (.12, 1, 1)), *(prism([(q * math.cos(a), q * math.sin(a)) for q, way in ((far, 1), (near, -1)) for a in [math.radians(mid + way * (k - 4) * wide / 8) for k in range(9)]], .01, (1.0, -.37, .2), glare, (math.pi / 2, 0, math.pi / 2), 0) for far, near, mid, wide in ((.2, .135, 138, 62), (.19, .155, -42, 34)))): o.visible_shadow = o.visible_diffuse = o.visible_glossy = o.visible_transmission = False; o['pane'] = 1
+        rim.visible_shadow = False
     else: tube([(.92, -.6, .15), (.7, -.9, -.4), (.8, -.8, -1.2)], .012, g, True)
     part('monocle'); cap = plain('#0d4a4a', 0, .7, Sheen_Weight=.8); lathe([(.72, 0), (.76, .08), (.7, .12), (.56, .6), (.5, .66), (0, .68)], (-.12, 0, .82), cap, 64, (0, -.12, 0), sharp=50); torus(.72, .045, (-.11, 0, .92), g, (0, -.12, 0)); ball(.12, (.58, 0, 1.0), plain('#7a1fc0', .1, .08, Coat_Weight=1.0)); part('hat')
     lathe([(1.95 - .2 * wrapped, -3.2), (1.75 - .2 * wrapped, -1.95), (1.2, -1.4), (.8, -1.25)], (-.15, 0, 0), plain('#0f5a5a', 0, .7, Sheen_Weight=.7), 64, sharp=80); fur = plain('#d9c39a', 0, .9, Sheen_Weight=.9)
@@ -118,19 +124,27 @@ def wren():
     part('body')
     # One arm carries somebody's coat, and the other hand keeps it straight.
     had = set(bpy.context.scene.objects)
-    tube([(.1 + 1.45 * math.sin(a), 1.42 * math.cos(a), -1.6 - .36 * math.sin(2 * a)) for i in range(33) for a in [i * math.pi / 66]], .23, wool, True); part('body')
+    tube([(-.1, .9, -1.55), (.4, 1.42, -1.72), (.85, 1.6, -1.84), (1.25, 1.3, -1.8), (1.42, .6, -1.67), (1.44, .02, -1.6)], .21, wool, True); part('body')
     oil = plain('#d2ac2c', 0, .5, Coat_Weight=.35); cord = plain('#5a3820', 0, .85, Sheen_Weight=.7); bm = bmesh.new(); g = []
     for i in range(45):
-        u = i / 44; g.append([bm.verts.new((1.56 - .16 * u + dx + .075 * math.sin(i * .62 + math.sin(i * .3)) * (.15 - 1.8 * min(0, dz)), .1 + 1.02 * u + (u - .4) * -.5 * min(0, dz), -1.6 - .16 * u * u + dz + .03 * math.sin(i * .4))) for j in range(27) for dx, dz in [(-.3 * math.cos(math.pi * j / 10), .3 * math.sin(math.pi * j / 10)) if j < 11 else (.3 + .006 * (j - 10), -.05 * (j - 10))]])
+        u = i / 44; g.append([bm.verts.new((1.56 - .16 * u + dx + .075 * math.sin(i * .62 + math.sin(i * .3)) * (.15 - 1.8 * min(0, dz)), .1 + .84 * u + (u - .4) * -.5 * min(0, dz), -1.6 - .16 * u * u + dz + .03 * math.sin(i * .4))) for j in range(27) for dx, dz in [(-.3 * math.cos(math.pi * j / 10), .3 * math.sin(math.pi * j / 10)) if j < 11 else (.3 + .006 * (j - 10), -.05 * (j - 10))]])
     for a, b in zip(g, g[1:]):
         for j in range(26): bm.faces.new((a[j], b[j], b[j + 1], a[j + 1]))
     _obj(bm, oil, bevel=0, sharp=80).modifiers.new('s', 'SOLIDIFY').thickness = .05
-    flesh([(.15, (1.62 + .3 * math.sin(k * .3), .2 + .045 * k, -1.36 - .3 * (1 - math.cos(k * .3))), (.7, 1, .8)) for k in range(5)], cord, .025, 8); tube([(1.72, .98, -1.42), (1.9, .95, -1.62), (1.98, 1.02, -2.4)], .1, oil, True, 1.4); [ball(.045, (1.97, .6, -1.72 - i * .24), cord, (.6, 1, 1)) for i in range(2)]; part('coat')
-    tube([(.8, -1.5, -2.5), (1.5, -.95, -2.05), (1.8, -.38, -1.76)], .21, wool, True); lathe([(.235, 0), (.235, .13), (.2, .13)], (1.78, -.42, -1.78), white, 40, Vector((.25, .6, .3)).to_track_quat('Z', 'Y').to_euler()); flesh([(.2, (1.9, -.14, -1.6), (.8, 1.2, .9)), (.19, (1.96, .08, -1.49), (.7, 1.2, .75)), (.14, (1.98, .28, -1.44), (.6, 1.2, .7))], m, .022, 6); part('hand')
-    for o in set(bpy.context.scene.objects) - had: o.location += Vector((.04, -.1, .16)); o.visible_shadow = o['part'] != 'hand'   # its shadow would stay behind when it moves
+    tube([(1.72, .81, -1.42), (1.95, .8, -1.62), (2.05, .86, -2.4)], .1, oil, True, 1.4); [ball(.045, (1.98, .66, -1.66 - i * .24), cord, (.6, 1, 1)) for i in range(2)]; part('coat')
+    for o in set(bpy.context.scene.objects) - had: o.location += Vector((.04, -.1, .16))
+    # It lies on the front of the cloth, fingers along the folds and the thumb over the edge. Its shadow is a piece of the same layer, so that it goes where the hand goes.
+    tube([(1.2, -1.75, -2.95), (1.75, -.95, -2.2), (1.98, -.42, -1.76)], .2, wool, True); lathe([(.2, 0), (.225, .02), (.22, .14), (.17, .14)], (1.97, -.44, -1.78), white, 40, Vector((.12, .62, .48)).to_track_quat('Z', 'Y').to_euler())
+    skin = m.copy(); next(n for n in skin.node_tree.nodes if n.type == 'AMBIENT_OCCLUSION').only_local = True   # or the shadow would leave specks on it
+    flesh([(.17, (2.0, -.3, -1.64), (.8, 1, 1)), (.23, (2.04, -.12, -1.57), (.6, 1.1, 1)), (.23, (2.05, .02, -1.57), (.55, 1, 1.05)),
+        *((.102 - .012 * t, (2.1 - .1 * t * t, .06 + long * t * math.cos(tilt), z + long * t * math.sin(tilt)), (.9, 1, .92)) for z, tilt, long in ((-1.4, .0, .31), (-1.575, -.13, .36), (-1.745, -.3, .29)) for t in [k / 11 for k in range(12)]),
+        *((.092 - .01 * t, (2.06 - .1 * t, -.12 + .2 * t, -1.42 + .2 * t), (.9, 1, 1)) for t in [k / 7 for k in range(8)])], skin, .014, 7)
+    shade = ball(1, (2.05, .2, -1.66), shadow(), (.01, .46, .38)); shade.visible_shadow = shade.visible_diffuse = shade.visible_glossy = False; part('hand')
+    for o in bpy.context.scene.objects:
+        if o.get('part') == 'hand': o.visible_shadow = False
 MOOD = {'kryll': '#ff2a3a', 'motkaj': '#ff9a3a', 'brakkat': '#7a5aff', 'odo_blanket': '#ff9a3a', 'wren': '#ffc890'}
 def setup(name):
-    name, _, what = name.partition('@'); pose(name, what); globals()[name](); w, h, ox, oy, px, scale = frame(name); stage(w, h, ox, oy, elev=math.radians(5), azim=0, samples=int(os.environ.get('SPP', 160)), scale=scale, ground=False, px=px, sun=2.6, exposure=.25)
+    name, _, what = name.partition('@'); pose(name, what); globals()[name](); w, h, ox, oy, px, scale = frame(name); stage(w, h, ox, oy, elev=math.radians(5), azim=0, samples=int(os.environ.get('SPP', 160)) * (8 if what == 'hand' else 1), scale=scale, ground=False, px=px, sun=2.6, exposure=.25)
     if what: layer(name, what)
     for p, col, e, z in (((-3, 3.4, 2.2), MOOD[name], 420, 1.6), ((-3, -3.4, .5), '#3a7aff', 160, 1.6), ((5, -3.5, 3), '#ffe2bd', 190, 2.0)):
         l = bpy.data.lights.new('a', 'AREA'); l.energy = e; l.color = _hex(col)[:3]; l.size = z; o = bpy.data.objects.new('a', l); bpy.context.collection.objects.link(o); o.location = p; o.rotation_euler = (-Vector(p)).to_track_quat('-Z', 'Y').to_euler()
