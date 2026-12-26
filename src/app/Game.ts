@@ -9,10 +9,11 @@ import { setupOf } from '@game/quick';
 import type { BlueprintId } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
 import {
-  blueprintsFor, choicesOf, choose, deal, isAhead, isNewer, isUntouched, joined, lasting, mustName, name, newCharter, newProfile, nextTale, openProfile, parseOther, pick, settle, unseenFrom,
+  blueprintsFor, choicesOf, choose, deal, decide, isAhead, isNewer, isParting, isUntouched, joined, lasting, mustName, name, newCharter, newProfile, nextTale, openProfile, parseOther, part, pick, settle, undecided, unseenFrom,
   type Friend, type Profile, type ProfileStore, type Settings,
 } from '@progress/profile';
 import { motion } from '@render/motion';
+import { PARTING } from '@render/paths';
 import type { SceneName, Scenes, Stage } from '@render/Stage';
 import type { CaptainId } from '../story/captains';
 import type { EndingId } from '../story/endings';
@@ -29,7 +30,7 @@ import { VIEWS } from './views';
 import { whyLost } from './why';
 import type { Drag, ViewId } from './views/view';
 
-export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'lost' | 'over' | 'choice'
+export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'recording' | 'parting' | 'lost' | 'over' | 'choice'
   | 'captain' | 'name' | 'finale' | 'blueprint' | 'belt' | 'beltOver' | 'archive' | 'settings';
 /** What the last contract came to, for the screens after it. */
 export interface Outcome { readonly contract: ContractId; readonly day: number; readonly goal: Progress; readonly reason: 'late' | 'command' | 'gaveUp';
@@ -59,7 +60,7 @@ const SIDEWAYS = '(pointer: coarse) and (orientation: landscape) and (min-width:
 
 /** The screens that ask something, and whether a charter still waits for the answer. */
 const ASKED: Partial<Record<Screen, (profile: Profile) => boolean>> = {
-  captain: isUntouched, blueprint: (profile) => blueprintsFor(profile).length > 0, choice: (profile) => choicesOf(profile).length > 0, name: mustName, flight: ({ run, flown }) => run === null && !flown,
+  captain: isUntouched, recording: (profile) => undecided(profile) !== null, parting: isParting, blueprint: (profile) => blueprintsFor(profile).length > 0, choice: (profile) => choicesOf(profile).length > 0, name: mustName, flight: ({ run, flown }) => run === null && !flown,
 };
 
 export class Game {
@@ -70,6 +71,8 @@ export class Game {
   profile: Profile;
   session: Session | null = null;
   outcome: Outcome | null = null;
+  /** Where we are with Odo's last visit: what he says, seconds since he cast off, or what comes after. */
+  parting: 'goodbye' | number | 'news' = 'news';
   belt: BeltOutcome | null = null;
   /** The seed of the charter or the belt that is being offered. */
   offer = 0;
@@ -228,6 +231,9 @@ export class Game {
     if (profile.licences <= 0) { this.#go('over'); return; }
     if (profile.ending !== null) { this.#last(profile.ending); return; }
     if (!flown && isUntouched(profile)) { this.offerCharter(profile.seed); return; }
+    if (undecided(profile) !== null) { this.#go('recording'); return; }
+    // Whoever has just won it still has the colony to see his boat leave from.
+    if (isParting(profile)) { this.parting = this.session?.state.result === 'won' ? 'goodbye' : 'news'; this.session?.visit(0); this.#go('parting'); return; }
     if (run === null && blueprintsFor(profile).length > 0) { this.#go('blueprint'); return; }
     if (choicesOf(profile).length > 0) { this.#go('choice'); return; }
     if (mustName(profile)) { this.#go('name'); return; }
@@ -244,6 +250,10 @@ export class Game {
     this.play();
   }
   pick(id: BlueprintId, friend: Friend | null): void { if (!this.#catchUp()) return; this.profile = pick(this.profile, id, friend); this.#save(); this.play(); }
+  decide(what: 'kept' | 'burned'): void { if (!this.#catchUp()) return; this.profile = decide(this.profile, what); this.#save(); this.play(); }
+  castOff(): void { this.parting = 0; this.#changed(); }
+  hearNews(): void { this.parting = 'news'; this.#changed(); }
+  parted(): void { if (!this.#catchUp()) return; this.profile = part(this.profile); this.#save(); this.play(); }
   /** Names the rock of the next charter. False when that one has begun in another tab, and the title is here instead. */
   callRock(name: string): boolean { if (!this.#catchUp()) return false; this.named = true; this.profile = { ...this.profile, rock: name.trim() === '' ? ANVIL : name.trim() }; this.#settled(); this.#save(); return true; }
   /** Names whoever did it, or nobody. What they say to that is on the same screen, which goes on by itself. */
@@ -298,7 +308,7 @@ export class Game {
   /** Spares the battery while nothing happens that a player would see. */
   #hasten(): void {
     const { session, screen } = this, unseen = this.#broken || this.sideways || document.visibilityState === 'hidden';
-    const busy = this.#finger !== null || this.#ending > 0 || screen === 'flight' || screen === 'finale' || screen === 'title' || (screen === 'play' && session?.stopped === false);
+    const busy = this.#finger !== null || this.#ending > 0 || screen === 'flight' || screen === 'finale' || screen === 'title' || screen === 'parting' || (screen === 'play' && session?.stopped === false);
     this.#stage?.hurry(unseen ? 'none' : busy ? 'full' : 'half');
   }
 
@@ -318,6 +328,7 @@ export class Game {
     const { session } = this;
     if (session !== null) {
       session.advance(seconds);
+      if (this.screen === 'parting') this.#sail(session, dt);
       // Another tab has gone further.
       if (this.session !== session) return;
       stage.warm(session.state);
@@ -334,6 +345,18 @@ export class Game {
       for (this.#owed += dt * TICKS_PER_SECOND; this.#owed >= 1; this.#owed -= 1) stage.scene?.events(show.state, 0, show.step((sheets) => stage.hold(sheets)));
       stage.scene?.draw(show.state, 0, { kind: null, cell: null, title: show.look(this.#owed, this.screen === 'title') }, this.#owed, dt);
     }
+  }
+
+  /** His boat goes on, and the interface hears of it when there is something else to say. */
+  #sail(session: Session, dt: number): void {
+    const before = this.parting;
+    if (typeof before === 'string') return;
+    const now = before + dt, passes = (at: number): boolean => before < at && now >= at;
+    this.parting = now > PARTING.over ? 'news' : now;
+    session.looks.board = { kind: null, cell: null, parting: now };
+    if (PARTING.shots.some(passes)) this.cue('zap');
+    if (passes(PARTING.hit)) this.cue('wreck');
+    if (passes(PARTING.hit + 1) || this.parting === 'news') this.#changed();
   }
 
   #settle(state: GameState, gaveUp = false): void {

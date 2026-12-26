@@ -1,7 +1,9 @@
 /** Everything found so far, in every charter. What has not been found is only counted, and never named. */
 import { useState, type ReactElement } from 'react';
-import { CONTRACTS, type ContractId } from '@game/contracts';
+import { CONTRACTS, contractsOf, type ContractId } from '@game/contracts';
 import { SEEN } from '@game/finds';
+import { FURNACE_PAYS, type Tale } from '@game/tale';
+import type { Profile } from '@progress/profile';
 import { urlOf } from '@render/pictures';
 import { ENDINGS, type EndingId } from '../../story/endings';
 import { FINDS } from '../../story/finds';
@@ -9,10 +11,12 @@ import type { Plate } from '../../story/plates';
 import { TRUTHS } from '../../story/truths';
 import type { Game } from '../Game';
 import { plateOf } from '../story';
+import { taleWords } from '../story/told';
 import { Deck, Tabs } from './Deck';
 
 const SHELVES = { plates: 'Plates', endings: 'Endings', finds: 'Finds' } as const;
-type Shelf = keyof typeof SHELVES;
+/** In the new story. Whoever has never been in the old one has nothing from it. */
+const NOW = { evidence: 'Evidence', finds: 'Finds' } as const, BEFORE = { ...NOW, before: 'Old talk' } as const;
 const EVERY_ENDING = Object.keys(ENDINGS) as EndingId[];
 
 /** The plates from 5 on read differently in each truth, so each truth that is known has its own. */
@@ -58,7 +62,7 @@ function Endings({ game }: { readonly game: Game }): ReactElement {
           ))}
         </tbody>
       </table>
-      <p className="aside">{endings.length} of {TRUTHS.length * EVERY_ENDING.length}. No truth comes twice until all six are known.</p>
+      <p className="aside">{endings.length} of {TRUTHS.length * EVERY_ENDING.length}.{game.profile.tale === null && ' No truth comes twice until all six are known.'}</p>
     </>
   );
 }
@@ -76,13 +80,52 @@ function Finds({ game }: { readonly game: Game }): ReactElement {
   );
 }
 
+/** The recordings of this charter. One that was burned leaves its place empty for good. */
+function Evidence({ profile, tale }: { readonly profile: Profile; readonly tale: Tale }): ReactElement {
+  const { RECORDINGS } = taleWords(), burned = (n: number): boolean => tale.burned.some((each) => each === n), kept = (n: number): boolean => tale.kept.some((each) => each === n) || (n >= 5 && profile.path.some((id) => contractsOf(tale)[id].plate === n));
+  const have = ([1, 2, 3, 4, 5, 6, 7] as const).flatMap((n) => { const plate = RECORDINGS[n]; return plate !== undefined && (kept(n) || burned(n)) ? [{ n, plate }] : []; });
+  const [open, setOpen] = useState<number | null>((have.filter(({ n }) => !burned(n)).at(-1) ?? have[0])?.n ?? null), shown = have.find(({ n }) => n === open), count = have.filter(({ n }) => !burned(n)).length;
+  return (
+    <>
+      <div className="slots" role="group" aria-label="Recordings">
+        {([1, 2, 3, 4, 5, 6, 7] as const).map((n) => (have.some((each) => each.n === n)
+          ? <button type="button" key={n} className={`${n === open ? 'on' : ''} ${burned(n) ? 'burned' : ''}`} aria-pressed={n === open} aria-label={`Recording ${n}${burned(n) ? ', burned' : ''}`} onClick={() => { setOpen(n); }}>{n}</button>
+          : <span key={n} aria-hidden="true">?</span>))}
+      </div>
+      {shown === undefined ? <p className="aside">Every contract you win turns up a piece of a very old recorder. You have none yet.</p>
+        : burned(shown.n) ? <article className="plate ash"><h2>{shown.plate.title}</h2><p>Burned. Helion paid {FURNACE_PAYS} credits for it, and nobody will ever hear it again.</p></article>
+          : <article className="plate"><h2>{shown.plate.title}</h2>{shown.plate.lines.map((line) => <p key={line}>{line}</p>)}<p className="faint">{shown.plate.after}</p></article>}
+      {have.length > 0 && <p className="aside">{count === 0 ? 'You have no evidence of what happened that night.' : `You have ${count === 1 ? 'one recording' : `${count} recordings`} to show as evidence.`}</p>}
+    </>
+  );
+}
+
+const hasOldTalk = ({ plates, truthsSeen, endings }: Profile): boolean => plates.length + truthsSeen.length + endings.length > 0;
+/** What charters of the old story found out. It was a different answer every time. */
+function OldTalk({ game }: { readonly game: Game }): ReactElement {
+  const [part, setPart] = useState<'plates' | 'endings'>('plates');
+  return (
+    <>
+      <p className="aside"><b>What people used to say.</b> It is from your charters before this one, and they cannot all have been right.</p>
+      <Tabs names={{ plates: 'Plates', endings: 'Endings' }} open={part} choose={setPart} />
+      {part === 'plates' ? <Plates game={game} /> : <Endings game={game} />}
+    </>
+  );
+}
+
+/** The shelves of a story, with one of them open. */
+function Shelves<Id extends string>({ names, first, show }: { readonly names: Readonly<Record<Id, string>>; readonly first: Id; readonly show: (id: Id) => ReactElement }): ReactElement {
+  const [shelf, setShelf] = useState(first);
+  return <><Tabs names={names} open={shelf} choose={setShelf} /><div className="shelf" key={shelf}>{show(shelf)}</div></>;
+}
+
 export function ArchiveScreen({ game }: { readonly game: Game }): ReactElement {
-  const [shelf, setShelf] = useState<Shelf>('plates');
+  const { profile } = game, { tale } = profile;
   return (
     <Deck game={game} label="Archive">
       <div className="led center"><h2>The archive</h2></div>
-      <Tabs names={SHELVES} open={shelf} choose={setShelf} />
-      <div className="shelf" key={shelf}>{shelf === 'plates' ? <Plates game={game} /> : shelf === 'endings' ? <Endings game={game} /> : <Finds game={game} />}</div>
+      {tale === null ? <Shelves<keyof typeof SHELVES> names={SHELVES} first="plates" show={(shelf) => (shelf === 'plates' ? <Plates game={game} /> : shelf === 'endings' ? <Endings game={game} /> : <Finds game={game} />)} />
+        : <Shelves<keyof typeof BEFORE> names={hasOldTalk(profile) ? BEFORE : NOW as typeof BEFORE} first="evidence" show={(shelf) => (shelf === 'evidence' ? <Evidence profile={profile} tale={tale} /> : shelf === 'finds' ? <Finds game={game} /> : <OldTalk game={game} />)} />}
       <button type="button" className="go whole" onClick={() => { game.title(); }}>Back</button>
     </Deck>
   );

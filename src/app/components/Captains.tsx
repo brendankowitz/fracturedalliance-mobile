@@ -38,7 +38,7 @@ export function CaptainScreen({ game }: { readonly game: Game }): ReactElement {
           <button type="button" className={`go whole ${asked === 'leave' ? 'hot' : ''}`} data-testid="sign" onClick={() => { go(false); }}>
             {asked === 'leave' ? ENDS : `Sign on as ${captain.name.replace('The', 'the')}`}
           </button>
-          {ahead && <button type="button" className={`go whole ${asked === 'ahead' ? 'hot' : 'dim'}`} onClick={() => { go(true); }}>{asked === 'ahead' ? ENDS : <>Start at contract 4<small>With two blueprints, because you have been there</small></>}</button>}
+          {ahead && <button type="button" className={`go whole ${asked === 'ahead' ? 'hot' : 'dim'}`} onClick={() => { go(true); }}>{asked === 'ahead' ? ENDS : game.profile.tale === null ? <>Start at contract 4<small>With two blueprints, because you have been there</small></> : <>Start at contract 3<small>Two blueprints. Recordings one and two are kept</small></>}</button>}
           <div className="actions">
             <button type="button" className="go dim" onClick={() => { game.title(); }}>Back</button>
             <button type="button" className="go dim" onClick={() => { setTyping(true); }}>Belt code<small>{codeOf(game.offer) ?? 'Use a friend\'s'}</small></button>

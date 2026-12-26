@@ -4,13 +4,14 @@ import { contractsOf } from '@game/contracts';
 import { goalLine, goalOf } from '@game/goal';
 import { contractOf, dayOf, deadlineOf } from '@game/state';
 import type { Tale } from '@game/tale';
-import { blueprintsFor, canSkipAhead, choicesOf, LICENCES, mustName, type Profile } from '@progress/profile';
+import { blueprintsFor, canSkipAhead, choicesOf, isParting, LICENCES, mustName, undecided, type Profile } from '@progress/profile';
 import { CAPTAINS } from '../../story/captains';
 import { ENDINGS } from '../../story/endings';
 import type { Game, Outcome } from '../Game';
-import { BLUEPRINTS, CONDITIONS, QUIET } from '../names';
+import { blueprintOf, CONDITIONS, QUIET } from '../names';
 import type { Session } from '../Session';
 import { plateOf } from '../story';
+import { shortOf } from '../story/who';
 import { Said } from './Calling';
 import { Flaw, Tabs } from './Deck';
 import { Icon } from './icons';
@@ -40,10 +41,10 @@ export function MenuSheet({ game, session }: { readonly game: Game; readonly ses
         <Tabs names={{ here: quick ? 'This belt' : 'This charter', settings: 'Settings' }} open={side} choose={setSide} />
         {side === 'settings' ? <div className="side"><Switches game={game} /></div> : (
           <div className="led side about">
-            {captain !== null && <><h3>{CAPTAINS[captain].name}</h3><p><span className="green">{CAPTAINS[captain].gift}</span> <Flaw captain={captain} quick={quick} contract={state.contract} /></p></>}
+            {captain !== null && <><h3>{CAPTAINS[captain].name}</h3><p><span className="green">{CAPTAINS[captain].gift.replace('Odo', shortOf('hollum', state))}</span> <Flaw captain={captain} quick={quick} contract={state.contract} /></p></>}
             <h3>{sky.name}</h3><p>{sky.line}</p>
             <h3>{held.length === 0 ? 'No blueprints yet' : held.length === 1 ? 'One blueprint' : `${held.length} blueprints`}</h3>
-            {held.map((id) => <p key={id}><b>{BLUEPRINTS[id].name}.</b> {BLUEPRINTS[id].gain} {BLUEPRINTS[id].price !== undefined && <span className="red">{BLUEPRINTS[id].price}</span>}</p>)}
+            {held.map((id) => { const { name, gain, price } = blueprintOf(id, state.tale); return <p key={id}><b>{name}.</b> {gain} {price !== undefined && <span className="red">{price}</span>}</p>; })}
           </div>
         )}
         <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Save and leave</button>
@@ -78,6 +79,8 @@ function waiting(profile: Profile): { readonly line: string; readonly button: st
   if (licences <= 0) return { line: 'Your charter is over. There is always another.', button: 'See how it ended' };
   if (run !== null) return { line: `${goalOf(run).text}, day ${dayOf(run)}.`, button: 'Carry on' };
   if (ending !== null) return { line: `${ENDINGS[ending].name}: that is how it ended.`, button: 'See it again' };
+  if (undecided(profile) !== null) return { line: 'Your miners have found a recording.', button: 'Listen to it' };
+  if (isParting(profile)) return { line: 'Somebody is on the line.', button: 'Answer' };
   if (blueprintsFor(profile).length > 0) return { line: 'A blueprint is waiting to be chosen.', button: 'Choose it' };
   if (mustName(profile)) return { line: 'Six plates are on the table. Somebody can be named.', button: 'Sit down' };
   if (choicesOf(profile).length > 0) return { line: 'Two contracts are waiting. You can take one.', button: 'Choose' };
@@ -156,7 +159,7 @@ export function PlateScreen({ game }: { readonly game: Game }): ReactElement | n
           <p className="aside">{plate.after}</p>
         </>}
         {outcome.said !== null && <Said talk={outcome.said} at={{ tale, contract }} />}
-        <button type="button" className="go whole stays" data-testid="onward" autoFocus onClick={() => { game.play(); }}>Next contract</button>
+        <button type="button" className="go whole stays" data-testid="onward" autoFocus onClick={() => { game.play(); }}>{undecided(game.profile) === null ? 'Next contract' : 'See what they found'}</button>
       </div>
     </div>
   );
@@ -167,13 +170,13 @@ function howClose({ goal, reason, contract, day }: Outcome, tale: Tale | null): 
   const { kind } = contractsOf(tale)[contract].goal, left = goal.of - goal.done, small = goal.text.charAt(0).toLowerCase() + goal.text.slice(1);
   // These two say what to do, or where we were, and not how much of it was done.
   if (['reach', 'destroyShip'].includes(kind)) return /^(At|On) /.test(goal.text) ? `Day ${day}, ${small}.` : `Day ${day}. Still to do: ${small}.`;
-  if (reason === 'command') return `Day ${day}, and ${goal.text.startsWith('Odo') ? goal.text : small}.`;
+  if (reason === 'command') return `Day ${day}, and ${/^(Odo|Wren)/.test(goal.text) ? goal.text : small}.`;
   return kind === 'ship' && left <= goal.of / 4 ? `Only ${left} ${left === 1 ? 'crate' : 'crates'} short. So close.` : `${goal.text}.`;
 }
 
 export function LostScreen({ game }: { readonly game: Game }): ReactElement {
   const { outcome, profile } = game, { tale } = profile, over = profile.licences <= 0, talk = outcome?.said ?? null;
-  const known = profile.plates.length;
+  const known = tale === null ? profile.plates.length : 0;
   return (
     <div className="over solid" ref={fromTop}>
       <div className="metal sheet">
@@ -181,7 +184,7 @@ export function LostScreen({ game }: { readonly game: Game }): ReactElement {
         {talk !== null && <Said talk={talk} at={{ tale, contract: outcome?.contract ?? profile.contract }} />}
         <p className="aside">
           {!over ? 'The next rock has its ore in different places. Your blueprints come with you.'
-            : `You keep ${known === 0 ? 'all you have learned' : known === 1 ? 'your plate' : `your ${known} plates`}. The next charter has other captains${tale === null ? ', other rocks and another truth' : ' and other rocks'}.${canSkipAhead(profile) ? ' It may even start at contract 4, with two blueprints.' : ''}`}
+            : `You keep ${known === 0 ? 'all you have learned' : known === 1 ? 'your plate' : `your ${known} plates`}. The next charter has other captains${tale === null ? ', other rocks and another truth' : ' and other rocks'}.${canSkipAhead(profile) ? ` It may even start at contract ${tale === null ? 4 : 3}, with two blueprints.` : ''}`}
         </p>
         <button type="button" className="go whole" data-testid="again" autoFocus onClick={() => { if (over) game.offerCharter(); else game.play(); }}>{over ? 'Choose a new captain' : 'Try again'}</button>
         <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Title</button>

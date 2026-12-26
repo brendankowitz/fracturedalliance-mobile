@@ -55,14 +55,30 @@ export function berth(clock: HaulerClock, now: number, part: number, low = false
   return { ...pose, y: pose.y + ride(now) * last, thrust: Math.min(1, left / LIGHT), moored: last };
 }
 
-/** Where Odo waits, when he deals with this captain or in this belt. He comes on the first day, and stays. */
+/** Where Odo waits. He comes on the first day, when he deals with this captain or in this belt, or else on the day that the contract says, and he stays. */
 export const MOORING: Point = { x: -150, y: -118 };
 const ODO_COMES = DAY * 1.2;
 export function odoPose(state: GameState, part: number): Pose | null {
-  if (!odoBuys(state) && state.mode !== 'quick') return null;
-  const t = state.tick + part, p = t / ODO_COMES;
+  const { guest } = contractOf(state), comes = odoBuys(state) || state.mode === 'quick' ? 0 : guest === undefined ? Infinity : (guest - 1) * DAY;
+  if (state.tick < comes) return null;
+  const t = state.tick - comes + part, p = t / ODO_COMES;
   const there = along({ x: -340, y: -20 }, { x: -290, y: -60 }, { x: -210, y: -100 }, MOORING, easeOut(Math.min(1, p)));
   return p < 1 ? there : { ...there, y: there.y + Math.sin(((t - ODO_COMES) / 30) * 0.9) * 2.5, thrust: 0 };
+}
+
+/** Days that the gunship takes to go by, behind the rock. */
+const PASSES = 2.4;
+export function gunshipPose(state: GameState, part: number): Pose | null {
+  const { gunship } = contractOf(state), p = gunship === undefined ? -1 : (state.tick + part - (gunship - 1) * DAY) / (PASSES * DAY);
+  return p < 0 || p > 1 ? null : { ...along({ x: 300, y: -96 }, { x: 110, y: -190 }, { x: -110, y: -190 }, { x: -300, y: -120 }, p), thrust: 0.55 };
+}
+
+/** The day the Elder's halls first shine in our sky, and how many days that takes. */
+const HALLS = { day: 28, takes: 3 } as const;
+/** How bright they are, in the two contracts in which everybody looks up at them. */
+export function hallsLight({ tale, contract, tick }: GameState): number {
+  if (tale === null || (contract !== '1' && contract !== '2')) return 0;
+  return contract === '2' ? 1 : Math.max(0, Math.min(1, (tick / DAY - HALLS.day + 1) / HALLS.takes));
 }
 
 /** The Chelk ship that comes, stops, takes a picture and leaves. */
@@ -80,3 +96,6 @@ export function flybyPose(state: GameState, part: number): (Pose & { readonly fl
   const p = ((t - FLYBY.arrive - FLYBY.wait) / FLYBY.leave) ** 1.9;
   return { ...along(stop, { x: -20, y: -108 }, { x: -170, y: -110 }, { x: -340, y: -300 }, p), flash: false };
 }
+
+/** Odo's last visit, in seconds: from casting off to the shots, to the blow, and to the end of it. */
+export const PARTING = { shots: [3.5, 3.85, 4.2], hit: 4.5, over: 9.5 } as const;
