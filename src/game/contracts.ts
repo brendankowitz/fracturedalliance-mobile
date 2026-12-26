@@ -3,6 +3,7 @@ import type { BeltPlan } from './belt';
 import type { Kind, Ore } from './content';
 import type { OrderPlan } from './orders';
 import type { Rival } from './state';
+import type { Tale } from './tale';
 
 export type ContractId = '1' | '2' | '3a' | '3b' | '4' | '5a' | '5b' | '6' | '7';
 /** The five buttons under the thumb. */
@@ -163,5 +164,12 @@ export const OPEN_BELT: ContractDef = {
 /** The same with the great tide on its way, or here. What holds the rock comes first. */
 export const FALLING_BELT: ContractDef = { ...OPEN_BELT, buildings: ['engine', ...OPEN_BELT.buildings] };
 
+/**
+ * The contracts of the new story. One that is not named here is still the old one. Its last contract is not written yet,
+ * and must not end in the old way, so until then its charts end before it.
+ */
+const TALE_CONTRACTS: typeof CONTRACTS = { ...CONTRACTS, '7': { ...CONTRACTS['7'], ready: false } };
+/** The contracts of the story that is being played. Whoever wants to know anything of one asks here. */
+export const contractsOf = (tale: Tale | null): typeof CONTRACTS => (tale === null ? CONTRACTS : TALE_CONTRACTS);
 /** What can really be played after a contract. */
-export const nextContracts = (id: ContractId): readonly ContractId[] => CONTRACTS[id].next.filter((next) => CONTRACTS[next].ready);
+export const nextContracts = (id: ContractId, tale: Tale | null): readonly ContractId[] => contractsOf(tale)[id].next.filter((next) => contractsOf(tale)[next].ready);

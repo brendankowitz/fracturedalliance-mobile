@@ -177,7 +177,7 @@ it('turning the phone on its side pauses and saves, and turning it back leaves i
 });
 
 it('never writes over a save from a later version, unless it is asked to clear it', () => {
-  const store = keep(newProfile(3)), later = '{"version":4,"seed":1}';
+  const store = keep(newProfile(3)), later = '{"version":5,"seed":1}';
   store.text = later;
   const game = new Game(store);
   game.title();
@@ -186,11 +186,11 @@ it('never writes over a save from a later version, unless it is asked to clear i
   expect(store.text).toBe(later);
   expect(game.kept).toBe(false);
   game.clear();
-  expect(store.saved.version).toBe(3);
+  expect(store.saved.version).toBe(4);
 });
 
 it('never writes over a later save that appears while it is open', () => {
-  const { game, store } = playing(nearlyWon()), later = '{"version":4,"seed":1}';
+  const { game, store } = playing(nearlyWon()), later = '{"version":5,"seed":1}';
   expect(game.kept).toBe(true);
   store.text = later;
   window.dispatchEvent(new Event('pagehide'));
@@ -198,7 +198,7 @@ it('never writes over a later save that appears while it is open', () => {
   expect(store.text).toBe(later);
   expect(game.kept).toBe(false);
   game.clear();
-  expect(store.saved.version).toBe(3);
+  expect(store.saved.version).toBe(4);
 });
 
 it('leaves the save of the released game where it is', () => {
@@ -209,7 +209,7 @@ it('leaves the save of the released game where it is', () => {
   game.title();
   expect(game.profile.licences).toBe(2);
   expect(localStorage.getItem('fractured-alliance.profile')).toBe(old);
-  expect(JSON.parse(localStorage.getItem('fractured-alliance.profile.2') ?? '{}')).toMatchObject({ version: 3, seed: 77 });
+  expect(JSON.parse(localStorage.getItem('fractured-alliance.profile.2') ?? '{}')).toMatchObject({ version: 4, seed: 77 });
 });
 
 describe('a charter', () => {
@@ -537,16 +537,16 @@ describe('an older tab with the same save', () => {
       // It has the same contract, but from a day before, and its own settings.
       store.text = then({ run: { ...run, tick: run.tick - DAY }, settings: { ...now.settings, sound: false } });
       game.title();
-      expect(store.saved).toMatchObject({ version: 3, run: { tick: run.tick }, settings: { sound: false } });
+      expect(store.saved).toMatchObject({ version: 4, run: { tick: run.tick }, settings: { sound: false } });
       // And here it is the one that is further on.
       store.text = then({ run: { ...run, tick: run.tick + DAY } });
       game.title();
-      expect(store.saved).toMatchObject({ version: 3, run: { tick: run.tick + DAY } });
+      expect(store.saved).toMatchObject({ version: 4, run: { tick: run.tick + DAY } });
       // Nor to one from before the contract had begun, or with everything cleared there.
       for (const none of [then({ run: null }), JSON.stringify({ ...newProfile(8), version: 2 })]) {
         store.text = none;
         game.title();
-        expect(store.saved).toMatchObject({ version: 3, seed: 3, contract: '7', run: { tick: run.tick + DAY } });
+        expect(store.saved).toMatchObject({ version: 4, seed: 3, contract: '7', run: { tick: run.tick + DAY } });
       }
     }
   });

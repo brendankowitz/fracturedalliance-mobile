@@ -9,7 +9,7 @@ import { setupOf } from '@game/quick';
 import type { BlueprintId } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
 import {
-  blueprintsFor, choicesOf, choose, deal, isAhead, isNewer, isUntouched, joined, lasting, mustName, name, newCharter, newProfile, openProfile, parseOther, pick, settle, unseenFrom,
+  blueprintsFor, choicesOf, choose, deal, isAhead, isNewer, isUntouched, joined, lasting, mustName, name, newCharter, newProfile, nextTale, openProfile, parseOther, pick, settle, unseenFrom,
   type Friend, type Profile, type ProfileStore, type Settings,
 } from '@progress/profile';
 import { motion } from '@render/motion';
@@ -214,7 +214,7 @@ export class Game {
     this.#catchUp();
     this.kept = true;
     this.session = null;
-    this.profile = { ...newProfile(freshSeed()), cleared: this.profile.cleared + 1 };
+    this.profile = { ...newProfile(freshSeed()), tale: nextTale(this.profile), cleared: this.profile.cleared + 1 };
     this.#write();
     this.#settled();
     this.#changed();
