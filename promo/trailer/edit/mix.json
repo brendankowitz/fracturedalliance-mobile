@@ -2,8 +2,8 @@
   "voices": [
     { "file": "01-elder-2", "shot": 1, "at": 4.1 },
     { "file": "02-elder-2", "shot": 2, "at": 0.35 },
-    { "file": "03-desk-2", "shot": 3, "at": 0.1, "gain": 1.15 },
-    { "file": "04-desk-2", "shot": 4, "at": 0.6, "gain": 1.15 },
+    { "file": "03-desk-2", "line": true, "shot": 3, "at": 0.1, "gain": 1.45 },
+    { "file": "04-desk-2", "line": true, "shot": 4, "at": 0.6, "gain": 1.45 },
     { "file": "05-elder-2", "shot": 5, "at": 1.1, "gain": 1.1 },
     { "file": "07-marlow-1", "shot": 7, "at": 0.6 },
     { "file": "08-marlow-1", "shot": 8, "at": 0.8 },
