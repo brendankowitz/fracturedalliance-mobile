@@ -293,8 +293,8 @@ export function makeWay(state: GameState, who: Rival, due: number, own: readonly
 /** At no trust at all they come, again and again. */
 function angers(state: GameState, who: Rival, events: GameEvent[]): void {
   const { sent, last } = state.relations.raids[who];
-  // Whoever is at war over us has a timetable, and needs no other reason. Whoever we stand with needs us, however little they like it. A timetable has also everybody on the way to the courthouse.
-  if (isLast(state) || who === refusedBy(state) || who === state.sides.ally || (state.sides.ally === 'nobody' && who !== 'kryll') || state.relations.trust[who] > 0 || state.tick < (last === null || sent === 0 || who === 'grund' ? PEACE_DAYS[who] * DAY : last + (ANGRY_DAYS - ANNOUNCED_DAYS) * DAY)) return;
+  // Whoever is at war over us has a timetable, and needs no other reason. Whoever we stand with needs us, however little they like it. A timetable has also everybody on the way to the courthouse, and whoever minds whom we want beside us.
+  if (isLast(state) || signsNothing(state, who) || who === refusedBy(state) || who === state.sides.ally || (state.sides.ally === 'nobody' && who !== 'kryll') || state.relations.trust[who] > 0 || state.tick < (last === null || sent === 0 || who === 'grund' ? PEACE_DAYS[who] * DAY : last + (ANGRY_DAYS - ANNOUNCED_DAYS) * DAY)) return;
   if (!atPeace(state, who)) ring(state, who, 'attack', events);
   comeFor(state, who, 2 + Math.min(3, sent), events);
 }
@@ -366,7 +366,9 @@ function breakTruces(state: GameState, events: GameEvent[]): void {
 export const isRaiding = (state: GameState, who: Rival): boolean =>
   raidsBy(state, who).length > 0 || state.rocks.some(({ owner, ships }) => owner === 'us' && ships.some(({ side }) => side === who) && !ships.some(({ side, hull }) => side === who && hull === 'contempt'));
 /** What has been announced still comes. A truce is for afterwards. */
-export const canSign = (state: GameState, who: Rival): boolean => state.relations.trust[who] >= TRUCE_TRUST && !atPeace(state, who) && !isBroken(state, who) && !isRaiding(state, who);
+/** Whoever comes for us because of whom we want beside us signs nothing before that is settled. */
+export const signsNothing = (state: GameState, who: Rival): boolean => { const { joins } = contractOf(state); return joins?.against.who === who && !isPart(state, joins.who); };
+export const canSign = (state: GameState, who: Rival): boolean => !signsNothing(state, who) && state.relations.trust[who] >= TRUCE_TRUST && !atPeace(state, who) && !isBroken(state, who) && !isRaiding(state, who);
 /** An offer that can no longer be signed is taken back, and may be made again. */
 function takeBack(state: GameState): void {
   for (const who of RIVALS) if (!canSign(state, who)) {
@@ -644,12 +646,14 @@ export const relations: System = {
     };
   },
   carryIn(state, { trust, grudge }) {
-    const { relations: now, rules } = state, { demands, mostTrust } = contractOf(state);
+    const { relations: now, rules } = state, { demands, mostTrust, joins } = contractOf(state);
     now.grudge = { ...grudge };
     if (trust !== null) now.trust = { ...trust };
     for (const who of RIVALS) now.trust[who] = Math.min(now.trust[who], mostTrust?.[who] ?? MOST_TRUST);
     now.trust.hollum = Math.max(now.trust.hollum, rules.leastHollum);
     now.trust.grund = Math.max(now.trust.grund, rules.leastGrund);
+    // Whoever is to be won over listens at least, whatever has been.
+    if (joins !== undefined) { now.trust[joins.who] = Math.max(now.trust[joins.who], 1); now.grudge[joins.who] = Math.min(now.grudge[joins.who], 1); }
     if (demands !== undefined) now.trust[demands.who] = Math.min(now.trust[demands.who], demands.mostTrust);
   },
   carryOut: ({ relations: { trust, grudge } }) => ({ trust: { ...trust }, grudge: { ...grudge } }),

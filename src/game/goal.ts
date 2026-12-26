@@ -24,7 +24,7 @@ export function goalLine(goal: Goal): string {
     case 'barrage': return `Flatten ${goal.buildings} buildings in one barrage`;
     case 'breakOrPeace': return `Break one side, or reach trust ${goal.trust} with both`;
     case 'reach': return `Reach the ${goal.place}`;
-    case 'join': return 'Win the Elder, asked or pushed';
+    case 'join': return 'Bring the Elder’s rock to ours';
   }
 }
 

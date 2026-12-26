@@ -8,6 +8,7 @@ import { canVisit, homeOf, isSpared, MOST_TRUST, raidsBy, truceLeft } from '@gam
 import { DAY, ORE, ORES } from '@game/content';
 import { breaksTruce, fleetDays, hasDock, isFlagship, isHome, sailors, stuck, type FleetCommand } from '@game/fleet';
 import { FREIGHTER, flightOf, freightTrip, resale, waitsFor, type Cargo, type Route } from '@game/freight';
+import { barred, wouldCome } from '@game/joining';
 import { enginesOn, flightPlan } from '@game/move';
 import { RUN_UP, runLacks } from '@game/ram';
 import { onOurSide, refusedBy, wallsOf } from '@game/sides';
@@ -19,10 +20,12 @@ import type { CueName } from '../audio/cues';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
 import { hasWhat, nameOf } from '../tells/belt';
+import { atStart } from '../story/people';
 import { ownerOf, shortOf } from '../story/who';
 import { days as inDays, guns } from '../tells/words';
 import { Card } from './Card';
 import { BuyerCard, CourtCard } from './court';
+import { WinCard } from './joining';
 import { MoveButton, MoveCard, RamButton, RamWords, UnderWay, canMove, planMove } from './moving';
 import type { Drag, View } from './view';
 import './scan.css';
@@ -54,7 +57,7 @@ function offersOf(state: GameState, from: number, to: number, fleet = false): Of
   const rock = beltRock(state, to), name = nameOf(state, to);
   if (rock === undefined) return [];
   if (rock.broken) return [];
-  if (rock.owner !== null && rock.owner !== 'us') return hasDock(state) && !onOurSide(state, to) && !guardsRecord(state, to) ? [{ says: `Attack ${name}`, trip: fleetTrip(state, from, to), send: { type: 'sendFleet', from, to } }] : [];
+  if (rock.owner !== null && rock.owner !== 'us') return hasDock(state) && !onOurSide(state, to) && !guardsRecord(state, to) && barred(state, to) === null ? [{ says: `Attack ${name}`, trip: fleetTrip(state, from, to), send: { type: 'sendFleet', from, to } }] : [];
   if (rock.owner === 'us' && fleet) return [{ says: `The fleet to ${name}`, trip: fleetTrip(state, from, to), send: { type: 'sendFleet', from, to } }];
   if (rock.owner === 'us') return [{ says: `A freighter to ${name}`, trip: { ...freightTrip(state, from, to, 'ore'), trouble: null }, send: null }];
   const scout: Offer = { says: rock.seen ? `Late Fee to ${name}` : 'Late Fee into the dark', trip: scoutTrip(state, from, to), send: { type: 'scout', rock: from, to } }, offers: Offer[] = [];
@@ -330,7 +333,7 @@ function ScanPanel({ session }: { readonly session: Session }): ReactElement | n
   );
   if (spot !== null) return <>{list}<div className="slot" key="move"><MoveCard session={session} spot={spot} back={() => { hold(session, spot.beside, spot.beside === null ? null : 0); }} gone={() => { hold(session, null); }} /></div></>;
   if (rock === null) return list;
-  return <>{list}<div className="slot" key={rock}>{isCourt ? <CourtCard session={session} rock={rock} close={close} /> : look === 'map-helion' ? <BuyerCard session={session} rock={rock} close={close} /> : owner === 'us' ? <Ours session={session} rock={rock} /> : owner === null ? <Free session={session} rock={rock} /> : <Theirs session={session} rock={rock} owner={owner} />}</div></>;
+  return <>{list}<div className="slot" key={rock}>{isCourt ? <CourtCard session={session} rock={rock} close={close} /> : look === 'map-helion' ? <BuyerCard session={session} rock={rock} close={close} /> : owner === 'us' ? <Ours session={session} rock={rock} /> : owner === null ? <Free session={session} rock={rock} /> : owner === contractOf(session.state).joins?.who ? <WinCard session={session} rock={rock} who={owner} /> : <Theirs session={session} rock={rock} owner={owner} />}</div></>;
 }
 
 /** The day after which there is time for scouting in a contract that is about crates. */
@@ -342,6 +345,8 @@ function hint({ state, looks }: Session): string | null {
   if (looks.map.fleet === true) return 'Pull a line to where the fleet should go.';
   if (isLast(state) && state.court.phase === 'way' && canMove(state)) return `Tap ${courtRock(state)?.name ?? 'Tribunal'} to take the whole rock there.`;
   if (state.court.phase === 'sell' && canMove(state)) return 'Tap Helion’s ship to take the record there.';
+  const whom = contractOf(state).joins?.who, theirs = whom === undefined ? undefined : homeOf(state, whom);
+  if (whom !== undefined && theirs !== undefined) return wouldCome(state) ? `Tap ${nameOf(state, theirs.rock)}, and ask them.` : `${atStart(shortOf(whom, state))} lives on ${nameOf(state, theirs.rock)}. Tap it to see what it takes.`;
   const foe = refusedBy(state), home = foe === null ? undefined : homeOf(state, foe);
   if (home !== undefined && canMove(state)) {
     const lacks = runLacks(state, home.rock), name = nameOf(state, home.rock);

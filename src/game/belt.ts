@@ -24,7 +24,7 @@ export interface BeltPlan {
   /** How many, with Anvil and the rivals'. A wreck field has some wrecks besides. */
   readonly rocks: number;
   /** How well built each of them is, from 1 to 5. */
-  readonly rivals: readonly { readonly who: Rival; readonly strength: number; /** Whether the courthouse stands on it. */ readonly court?: true }[];
+  readonly rivals: readonly { readonly who: Rival; readonly strength: number; /** Whether the courthouse stands on it. */ readonly court?: true; /** About how far from Anvil they live, where it matters. */ readonly away?: number }[];
   /** Left to the seed when it is not given. */
   readonly shape?: ShapeId;
   /** An ore that Anvil has none of, so that it has to be found. */

@@ -184,7 +184,20 @@ const TALE_5A: ContractDef = CONTRACTS['5a'];
 
 const TALE_5B: ContractDef = CONTRACTS['5b'];
 
-const TALE_6: ContractDef = CONTRACTS['6'];
+// Won by bringing the Elder's rock to ours. The harbour comes for that again and again, and will sign nothing until it is done.
+const TALE_6: ContractDef = {
+  name: 'Crossfire', grant: 1800, goal: { kind: 'join' }, deadline: 110, plate: 6, next: ['7'], ready: true,
+  views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine'], raids: [], deals: true,
+  later: { engine: 8 }, mostTrust: { kryll: 3, hollum: 2, grund: 2 },
+  joins: { who: 'grund', trust: 4, held: 3, engines: 2, against: { who: 'hollum', first: 24, every: 18, ships: [2, 3, 5, 5, 6] } },
+  orders: [
+    { day: 12, who: 'grund', ore: 'greyline', crates: 26, days: 26 },
+    { day: 36, who: 'grund', ore: 'verdite', crates: 26, days: 26 },
+    { day: 60, who: 'grund', ore: 'ember', crates: 26, days: 26 },
+    { day: 80, who: 'grund', ore: 'verdite', crates: 26, days: 26 },
+  ],
+  belt: { rocks: 9, rivals: [{ who: 'hollum', strength: 3 }, { who: 'grund', strength: 3, away: 55 }] },
+};
 
 // Not written yet. It must not end in the old way, so until then the charts end before it.
 const TALE_7: ContractDef = { ...CONTRACTS['7'], ready: false };

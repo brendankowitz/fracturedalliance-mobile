@@ -83,14 +83,17 @@ export const CROSSING = { asked: 135, pushed: 81 } as const;
 const NEXT_TO = 5;
 
 const engine = (n: number): string => `${n} ${n === 1 ? 'engine' : 'engines'}`;
-/** Who does not want it to happen, in a contract that is about winning somebody. */
-export const foeOf = (state: GameState): Party | null => contractOf(state).joins?.against.who ?? null;
 /** Why nothing of ours is fired at a rock, or flown into it, where somebody is to be won over. Null when it may be. */
 export function barred(state: GameState, rock: number): string | null {
   const plan = contractOf(state).joins, owner = colonyAt(state, rock)?.owner;
   return plan === undefined ? null : owner === plan.who ? 'We want them beside us, not in pieces' : owner === plan.against.who ? 'Far too strong for us. We can only hold them off' : null;
 }
 
+/** Whether they would hear us, whatever is in the sky just now. */
+export function wouldCome(state: GameState): boolean {
+  const { joins } = contractOf(state);
+  return joins !== undefined && !isPart(state, joins.who) && state.relations.trust[joins.who] >= joins.trust && state.joining.held >= joins.held;
+}
 /** What it still takes before they can be asked, or pushed, in words for the player. Null when it can begin. */
 export function joinLacks(state: GameState, rock: number, how: 'asked' | 'pushed'): string | null {
   const plan = contractOf(state).joins, there = colonyAt(state, rock), [anvil] = state.rocks, need = burnsADay(state);
@@ -269,7 +272,8 @@ export const joining: System = {
     whole: (value) => shape<JoiningState>({ run: orNull(shape<Coming>({ ...wholeApproach, rock: count, who: one('hollum', 'grund'), lost: isLost })), pieces: list(isPiece), held: count, spoiled: flag })(value),
   },
   start(state) { state.joining = { run: null, pieces: [], held: 0, spoiled: false }; },
-  carryIn(state, { joined }) { if (joined !== null) bring(state, joined); },
+  // Whoever is still to be won over in this contract cannot have come along already.
+  carryIn(state, { joined }) { if (joined !== null && joined.who !== contractOf(state).joins?.who) bring(state, joined); },
   carryOut: (state) => ({ joined: leave(state) }),
   apply(state, command, events) {
     const { run } = state.joining;
