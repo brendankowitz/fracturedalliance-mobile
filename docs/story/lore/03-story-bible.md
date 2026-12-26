@@ -28,13 +28,13 @@ That gives us one simple rule that ties every story together:
 
 > **In every story, somebody calls, and somebody has to decide whether to answer.**
 
-A call can be a telephone, a letter, a knock, a bell, a name said out loud, a table laid for a guest. Sometimes the answer comes in time. Often it comes thirty-one years late. Sometimes it never comes, and somebody has to live with that. That is the shape of the whole series, and it gives nothing away, because the trailer already shows the ringing telephone.
+A call can be a pane of glass lighting up, a letter, a knock, a bell, a name said out loud, a table laid for a guest. Sometimes the answer comes in time. Often it comes thirty-one years late. Sometimes it never comes, and somebody has to live with that. That is the shape of the whole series, and it gives nothing away, because the trailer already shows a call that nobody answers.
 
 ### Themes
 
 | Theme | What it means here | How it looks on screen |
 |---|---|---|
-| **Answering** | The opposite of evil in this world is not goodness. It is picking up. | Phones, bells, doors, lights left on |
+| **Answering** | The opposite of evil in this world is not goodness. It is picking up. | Glass that lights up, bells, doors, lights left on |
 | **Wanting a bit more** | Concord was fine where it was | The empty better orbit |
 | **Surviving, mending, searching** | It took thirty-one years to be strong enough to look for each other | A patched dome, a school, a light far off |
 | **Asking** | You can bring people together, or keep them apart, for their own good. It is the same mistake. Did you ask them? | Engines, a locked harbour, an open door |
@@ -215,7 +215,7 @@ For each: what they say they want, what they really want, the wound, and the voi
 - **How he sees himself:** the only sensible person in the belt, and an unlucky one.
 - **Wound:** Odo thanks him. Every day.
 - **Voice:** quiet, exact, kind. Never raises it. Uses more words when he is in trouble. *"Somebody else is already coming."*
-- **Look:** a large walrus, neatly brushed, no jewellery. Stands one step behind Odo, holds the coats, and straightens things. **He must not look like a villain [DECIDED].** He still needs to be designed.
+- **Look:** a large walrus, neatly brushed, no jewellery. Stands one step behind Odo, holds the coats, and straightens things. **He must not look like a villain [DECIDED].** He has been designed; his hand was remade, and waits for the owner's word.
 - **Never:** laughs at a victim, or explains his plan with pleasure. He is never clever in a way that we admire. He is covering up.
 - *"I have never raised my voice in my life. Look how far it has got me."*
 
@@ -267,7 +267,7 @@ For each: what they say they want, what they really want, the wound, and the voi
 - **Really wants:** to be asked.
 - **Wound:** was on the engine desk. Could stop one engine, and not seven. Rang the leaders' room, and waited.
 - **The years after [PROPOSED]:** the desk was gone, and so was the room Marlow had rung. Helion needed a voice that could talk to captains all day. Marlow took it. A voice with no face was easier than a room where somebody might ask what the desk had done. They have not stood at an engine desk since.
-- **In the story:** passes on the client's orders without knowing whose they are, until Vex's court. Then resigns from Helion, and advises you **[DECIDED]**. For the whole game they ask you to burn the proof that they did the right thing.
+- **In the story:** passes on the client's orders without knowing whose they are, until Vex's court. Then resigns from Helion, and advises you **[DECIDED]**. Until then they ask you to burn the proof that they did the right thing.
 - **Voice:** a radio presenter reading out their own eviction notice. Sentences start happy and end somewhere else.
 - **Never:** has a face. No hand, no shadow, no back of a head.
 - *"Head office is delighted. I know because they have stopped writing."*

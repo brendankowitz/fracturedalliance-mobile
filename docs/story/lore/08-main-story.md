@@ -40,7 +40,7 @@ The four leaders who announced the move were lost with Concord. The people we kn
 |---|---|---|
 | **What he wanted** | Power **[DECIDED]**. The leaders would have one bad night and be shamed, and there would be room at the top for him. It was one moment's idea, and hardly a plan. **[PROPOSED]** | Odo dead, Vex blamed, and his people alone with him in charge **[DECIDED]** |
 | **What he did** | Blocked one call from the engine desk **[DECIDED]** | Sent one forged order **[PROPOSED]** |
-| **What went wrong** | It was not a bad night. It was the end of the world. | Odo lived **[DECIDED]**. The gunship and the missile base, which he sent false orders to, no longer take orders from anybody, and have begun to hit his own people. **[PROPOSED]** |
+| **What went wrong** | It was not a bad night. It was the end of the world. | Odo lived **[DECIDED]**. The gunship and the missile base, which he sent false orders to, hold two sets of orders with the same seal, cannot tell which is real, and obey neither **[DECIDED]**. They have begun to hit his own people. **[PROPOSED]** |
 | **How he covered it up** | Blocked every other call. The first he put off for one minute, to get his story straight. After that, each caller he had lied to was somebody who could say so. The Elder's people were left calling all night, and **some were never reached. Nobody knows how many.** | Closed the harbour, and hired Helion to burn the recordings. The war he is starting is meant to flatten the courthouse, and the record under it. **[PROPOSED]** |
 
 **And he did not even get the power [PROPOSED].** After the break, the frightened survivors turned to the person who had gone out in a boat and brought them soup. That was Odo. So Wren became his second, and has stood one step behind him for thirty-one years, being thanked.
@@ -136,13 +136,13 @@ It is also why joining the pieces is possible at all: they are already drifting 
 
 | | What stands in the way | What wins them over | What it unlocks |
 |---|---|---|---|
-| **1. Vex** | Accused of killing Odo. Vex denied it once, in writing, and nobody believed it. | You bring the proof that the order is forged. Then Odo walks into the courtroom, alive. | The stairs down to the record. It shows one call, received and never connected, and the Elder's calls for help, all night long, each with the same answer: *"Somebody else is already coming."* **Odo sits down. It is what he was told in the wreck.** |
+| **1. Vex** | Accused of killing Odo. Vex denied it once, in writing, and nobody believed it. | You bring the orders and ask, when Odo wants to storm in **[DECIDED]**. There are no copies, so they are forged. Then Odo walks into the courtroom, alive. | The stairs down to the record. It shows one call, received and never connected, and the Elder's calls for help, all night long, each with the same answer: *"Somebody else is already coming."* **Odo sits down. It is what he was told in the wreck.** |
 | **2. The Elder** | *"We called for help all night. Nobody came."* They have not trusted anybody since. | You bring the record. Nobody ignored them. Nobody was ever told. | **A witness.** A log shows a desk, and not a hand, and Wren's people will not take a court's paper against their own man. The Elder was on the other end of the line, and never forgets a voice: *"A young one answered. He said that somebody else was already coming."* They have heard it again this week, on the harbour's line. It is Wren. |
 | **3. Wren** | Holds the harbour and the switchboard. Tells his people that the others left them to die. | The proof that nobody abandoned anybody. He did it. | The ending |
 
 **Why this order:** Vex has the record, which shows *what* was done. **Vex has never read it [PROPOSED]:** a witness may not read the evidence in their own case. It takes somebody neutral, whom Vex trusts, to go down the stairs. The Elder needs to see it, and can swear to *who* did it. Only then will Wren's own people listen.
 
-**The secret ends in step 1.** Odo alive in Vex's court is the big turn in the middle of the story. From then on Wren knows, and he is in a hurry.
+**The secret ends in step 1.** Odo alive in Vex's court is the big turn in the middle of the story. From then on Wren knows, and he is in a hurry. **He tells the harbour that Odo is Vex's prisoner, and that the voice is a trick [DECIDED].** So Odo cannot simply call home. His own people raid us to get him back, and it takes the evidence and the Elder to convince them.
 
 **Force is open at every step.** You can push Vex or the Elder instead of asking. It is quicker, but you go to the next one with fewer friends, and the ending by choice gets harder to reach.
 
@@ -210,7 +210,7 @@ Vex and Marlow each believe it was their fault, and act guilty. They are the fal
 
 Settled by the owner since the first draft: pushing both Vex and the Elder closes the ending by choice, selling the record is dropped, and Marlow finds out about Odo in Vex's court and then leaves Helion. How they play is in [document 9](09-story-in-the-game.md).
 
-Still open: Wren's design. He must not look like a villain.
+Wren has been designed, and does not look like a villain. The owner: *"He's ok, his hand is odd."* The hand has been remade since, and the owner has not passed it yet.
 
 ## What this replaces
 
