@@ -10,6 +10,7 @@ export PY OUT SPP
 # Each line: samples, script, names. The faces that move are baked in pieces, which figures.py lists.
 { cat <<'BAKES'
 0 fx.py
+96 joints.py
 96 bake.py building:command building:habitat building:life building:water building:solar building:reactor building:mine building:refinery building:vault building:canteen building:canteen_dark building:turret building:turret_base building:popgun building:popgun_base building:catcher building:catcher_base building:shield building:silo building:engine building:scaffold ships:scout ships:fighter ships:bastion ships:raider ships:gunship ships:hauler ships:blast ships:scatter ships:burner ships:breaker ships:decoy ships:bell rock:seam-selenium rock:seam-asteros rock:seam-crystalite rock:seam-quazinc rock:seam-ice rock:pebble-wild rock:pebble-ally rock:pebble-kryll rock:pebble-motkaj
 64 bake.py rock:home rock:rival
 40 turn.py turret popgun catcher raider hauler docking scout gunship fighter bastion freighter odo grund contempt helion blast scatter burner breaker decoy

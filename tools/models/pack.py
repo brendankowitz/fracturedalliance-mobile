@@ -4,7 +4,7 @@ import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter
 from figures import FIGURES, frame
 
-EFFECTS = {'boom': 12, 'smoke': 1, 'flame': 8, 'trail': 8, 'fire': 8}  # and how many frames lie side by side
+EFFECTS = {'boom': 12, 'smoke': 1, 'flame': 8, 'trail': 8, 'fire': 8, 'bridge': 7, 'bridge_rail': 7, 'plates': 4, 'clamps': 2, 'rubble': 8, 'cart': 1}  # and how many frames lie side by side
 # Px in the file for each board px. The larger ships are drawn smaller on the phone, and a sheet must stay under 400 kB.
 DENSITY = {'turn-fighter': 2, 'turn-odo': 2, 'turn-bastion': 1.7, 'turn-freighter': 1.7, 'turn-grund': 1.7, 'turn-contempt': 1.6, 'turn-helion': 2,
            'turn-blast': 2, 'turn-scatter': 2, 'turn-burner': 2, 'turn-breaker': 2, 'turn-decoy': 2}
