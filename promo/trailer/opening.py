@@ -1,14 +1,15 @@
 """The opening, as the engine desk saw it: the control room, the plan of the great move, and the end of Concord. Stop motion like puppets.py, which this uses.
 
-Usage: opening.py <media dir> <scene> ... [--at 0,12,24]     room, plan, failure, handset, apart, drift. Writes <media dir>/poses/<scene>, as puppets.py does."""
+Usage: opening.py <media dir> <scene> ... [--at 0,12,24]     room, plan, failure, handset, apart, drift, and smile, which is the end. Writes <media dir>/poses/<scene>, as puppets.py does."""
 import os, sys, math, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import puppets as P
+import numpy as np
 import bpy, bmesh, clay, cine, forge, maprocks, ships
 from mathutils import Matrix, Vector, noise
 from forge import ball, box, tube, cyl, lathe, lamp, torus, BRONZE, DARK, STEEL
 from cine import cam, night, glow, group
-from puppets import Rig, key, jog, new, show
+from puppets import Rig, key, jog, new, show, heard
 FONT = os.path.join(P.MEDIA, 'poses/title/font.ttf'); WALL = -4.0; RED, AMBER = '#ff2a1a', '#ffb84a'
 
 def words(text, at, size, mat, deep=.006):
@@ -181,7 +182,44 @@ def drift(shot=30):
         e = key(n, (0, 0.), (70, 1.), (95, 1.12)); cam((52 - 26 * e, -1.5 - 2 * e, 2.6 + .3 * e), (0, .3 * e, -.6), 38, .3)
         if not once: once.append(1); night(.5)
     return pose
-P.SCENES = {'room': (room, 1, 0, .8), 'plan': (plan, 2, 0, .8), 'failure': (failure, 3, 0, .8), 'handset': (handset, 4, 0, .8), 'apart': (apart, 5, 0, 1), 'drift': (drift, 30, 0, 1)}
+class Mouth:
+    """The lower half of a human face, in one piece of clay, that can smile with one corner and say a word."""
+    UP = 380; ACROSS = 300
+    def __init__(self, skin, lip, dark):
+        self.z = np.concatenate([np.linspace(.95, -.98, self.UP - 16), np.linspace(-.99, -1.16, 16)]); self.t = np.radians(np.linspace(-115, 115, self.ACROSS)); n, m = self.UP, self.ACROSS
+        me = bpy.data.meshes.new('mouth'); me.from_pydata([(0, 0, 0)] * (n * m), [], [(r * m + c, (r + 1) * m + c, (r + 1) * m + c + 1, r * m + c + 1) for r in range(n - 1) for c in range(m - 1)]); [me.materials.append(x) for x in (skin, lip, dark)]; me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); self.o = bpy.data.objects.new('mouth', me); bpy.context.collection.objects.link(self.o); self(0, 0)
+    def __call__(self, smirk, open_):
+        z = self.z[:, None]; t = self.t[None, :]; at = lambda *ks: np.interp(z, *zip(*sorted(ks)))
+        w = at((.95, .74), (.3, .77), (0, .755), (-.42, .67), (-.7, .55), (-.86, .44), (-.98, .33), (-1.08, .25), (-1.16, .2)); d = at((.95, .74), (.3, .76), (-.12, .77), (-.42, .8), (-.64, .755), (-.84, .80), (-.94, .77), (-.99, .68), (-1.08, .42), (-1.16, .1))
+        soft = np.ones(9) / 9; w, d = (np.convolve(np.pad(v[:, 0], 4, 'edge'), soft, 'valid')[:, None] for v in (w, d))
+        y = w * np.sin(t); x = d * np.sign(np.cos(t)) * np.abs(np.cos(t)) ** .8; front = np.clip(np.cos(t) * 1.6, 0, 1); z = z + 0 * t
+        bump = lambda cy, cz, sy, sz, much: much * np.exp(-((y - cy) / sy) ** 2 - ((z - cz) / sz) ** 2)
+        x = x + bump(0, .5, .1, .34, .16) + bump(0, .1, .105, .1, .24) + bump(0, .02, .16, .05, .05) + sum(bump(q * .135, .05, .055, .07, .1) + bump(q * .065, -.035, .035, .022, -.1) for q in (-1, 1))      # The nose.
+        x = x + bump(0, -.86, .2, .12, .05) + bump(0, -.2, .025, .07, -.018) + bump(.45, -.02, .2, .2, .05 + .05 * smirk) + bump(-.45, -.02, .2, .2, .05)      # Chin, the groove under the nose, and cheeks.
+        wide = .255 + .045 * smirk; mid = .022 * smirk; u = (y - mid) / wide; inside = np.clip(1 - u * u, 0, 1); line = -.43 + smirk * (.115 * np.clip(u, 0, 1.25) ** 1.7 + .012 * u) - .012 * (1 - smirk) * u * u; gap = open_ * .055 * inside ** .8
+        top = (.062 - .012 * np.exp(-(u / .13) ** 2) + .010 * np.exp(-((np.abs(u) - .28) / .16) ** 2)) * inside ** .6; low = .085 * inside ** .65; v = z - line; lips = inside > 0
+        x = x + np.where(lips, .052 * inside ** .5 * np.exp(-((v - gap - top * .5) / (top * .62 + .006)) ** 2) + .068 * inside ** .5 * np.exp(-((v + gap + low * .5) / (low * .62 + .006)) ** 2), 0) - .05 * np.exp(-(v / (.011 + gap)) ** 2) * np.clip(1.12 - u * u, 0, 1) ** .4 - bump(0, -.6, .2, .05, .022)
+        cy = mid + wide; cz = -.43 + smirk * .127; x = x - np.exp(-((y - cy - .012) / .024) ** 2 - ((z - cz) / .035) ** 2) * (.02 + .035 * smirk) - np.exp(-((y - 2 * mid + cy) / .024) ** 2 - ((z + .43) / .035) ** 2) * .02
+        for q, much in ((1, .008 + .022 * smirk), (-1, .010)):      # The fold from the nose to the corner of the mouth.
+            h = np.clip((.06 - z) / .5, 0, 1); fold = q * (.2 + (.18 + .03 * smirk) * h ** .8); x = x - much * np.exp(-((y - fold) / .022) ** 2) * np.sin(math.pi * np.clip((.1 - z) / .56, 0, 1)) ** .8 + much * .7 * np.exp(-((y - fold - q * .07) / .06) ** 2) * np.sin(math.pi * np.clip((.1 - z) / .56, 0, 1))
+        x = np.where(front > 0, x, d * np.cos(t)); me = self.o.data; me.vertices.foreach_set('co', np.stack([x, y, z], -1).astype('f').ravel())
+        red = lips & (v < gap + top) & (v > -gap - low); dark = lips & (np.abs(v) < np.maximum(gap, .007)); kind = np.where(dark, 2, np.where(red, 1, 0))[:-1, :-1]; me.polygons.foreach_set('material_index', kind.astype('i').ravel()); me.update()
+def smile(shot=32):
+    """Whoever picked it up. Only ever this much of them: it is the player, so it could be anybody."""
+    skin = clay.clay('#b98468', '#8a5a44'); lip = clay.clay('#a45a50', '#7a3e38'); coat = clay.clay('#26304a', '#121828'); nail = clay.clay('#d8a890', '#b98468'); face = Mouth(skin, lip, clay.clay('#160606', '#080303'))
+    cyl(.4, 1.3, (-.2, 0, -2.0), skin, n=48); [ball(.21, (-.02, q * .79, .2), skin, (.75, .32, 1.1), n=32) for q in (-1, 1)]; [tube([(.05, q * .77, .02), (.0, q * .82, .0), (-.06, q * .88, .12), (-.08, q * .91, .28), (-.04, q * .89, .4), (.04, q * .8, .42)], .035, skin, True) for q in (-1, 1)]
+    lathe([(.47, .1), (.56, .12), (.62, 0), (.95, -.22), (1.6, -.42), (1.6, -.6), (.6, -.4)], (-.2, 0, -1.36), coat, 64); torus(.565, .022, (-.2, 0, -1.235), BRONZE())
+    hs = Rig(new(cine.handset), (-.12, 1.75, .28)); parts = []
+    for i, z in enumerate((-.3, -.1, .1, .29)): parts += new(tube, [(.30, -1.16, z - .02), (.62, -1.2, z), (.80, -1.06, z + .01), (.80, -.9, z + .02), (.70, -.8, z + .02)], .088 - .006 * abs(i - 1.2), skin, True) + new(ball, .045, (.79, -.835, z + .02), nail, (.5, 1, .8))
+    hand = Rig(parts, (.5, -1.0, 0)); red = lit('#ff5a3c', (2.3, 1.5, -.9), 70, .4); rim = lit('#ff8a4a', (-.9, 1.9, .5), 40, .3); cool = lit('#7aa4e0', (2.2, -2.4, -.2), 18, .8); say = heard(shot, who='you'); once = []
+    def pose(n):
+        k = key(n, (36, 0.), (54, 1.)); word = min(1, say(n)) if n < 71 else 0; face(k, 0 if word < .15 else .45 if word < .5 else .9)
+        away = key(n, (73, 0.), (83, 1.)); hs.set((.80 + jog('x', n // 2, .004), -2.72 - .9 * away, -.32 - .9 * away), (math.pi / 2, 0, -.12), 2.3); hand.set((0, -.9 * away, -.9 * away))
+        glowing = key(n, (0, .1), (34, .16), (56, 1.), (72, 1.), (95, 1.5)) * (1 if (n // 4) % 2 or n > 40 else .6); red[0].data.energy = red[1] * glowing; rim[0].data.energy = rim[1] * key(n, (0, .4), (54, 1.)); cool[0].data.energy = cool[1] * key(n, (0, .5), (54, .8))
+        cam((4.5 - n * .006, -.35, -.42), (0, -.1, -.45), 50, .35)
+        if not once: once.append(1); night(.03)
+    return pose
+P.SCENES = {'room': (room, 1, 0, .8), 'plan': (plan, 2, 0, .8), 'failure': (failure, 3, 0, .8), 'handset': (handset, 4, 0, .8), 'apart': (apart, 5, 0, 1), 'drift': (drift, 30, 0, 1), 'smile': (smile, 32, 0, 1)}
 if __name__ == '__main__':
     at = next((a[5:] for a in sys.argv if a.startswith('--at=')), None)
     for name in P.ARGS[1:] or P.SCENES: P.shoot(name, [int(v) for v in at.split(',')] if at else None)

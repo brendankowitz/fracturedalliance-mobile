@@ -315,7 +315,7 @@ def title(shot=27):
 # name: (what builds it, its shot, how many poses if not the whole shot, how big the set is against a thumb)
 SCENES = {'engines': (engines, 3, 72, 1), 'gone': (gone, 5, 60, .9), 'fee': (fee, 6, 0, .45), 'anvil': (anvil, 7, 0, .9), 'surface': (surface, 9, 0, .4), 'raider': (raider, 10, 0, .5),
           'vex': (vex, 11, 0, 1), 'odo': (odo, 12, 0, 1), 'elder': (elder, 13, 0, 1), 'ferry': (ferry, 14, 20, .7), 'playground': (playground, 14, 20, .7), 'ruin': (ruin, 14, 20, .7), 'contempt': (contempt, 16, 0, .6), 'bastion': (bastion, 17, 0, .5),
-          'elder2': (elder, 20, 0, 1), 'odo2': (odo, 20, 0, 1), 'bell': (bell, 22, 0, .7), 'ram': (ram, 23, 0, 1), 'doors': (doors, 26, 0, .6), 'title': (title, 27, 0, .8), 'phone2': (telephone, 29, 0, .6)}
+          'elder2': (elder, 20, 0, 1), 'odo2': (odo, 20, 0, 1), 'bell': (bell, 22, 0, .7), 'ram': (ram, 23, 0, 1), 'doors': (doors, 26, 60, .6), 'title': (title, 27, 0, .8), 'phone2': (telephone, 29, 0, .6)}
 def shoot(name, only=None):
     make, shot, count, size = SCENES[name]; out = f'{MEDIA}/poses/{name}'; os.makedirs(out, exist_ok=True); todo = [n for n in (only or range(count or LONG[shot])) if not os.path.exists(f'{out}/{n:04d}.webp')]
     if not todo: return

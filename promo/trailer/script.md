@@ -2,7 +2,7 @@
 
 <!-- Written by promo/trailer/script.py from shots.json. Change that, not this. -->
 
-Script and shot list, 2:40 long, for a wide screen. Spoken lines are the game's own, some of them shortened, except in the opening, the Elder's in shot 16 and the last.
+Script and shot list, 2:48 long, for a wide screen. Spoken lines are the game's own, some of them shortened, except in the opening, the Elder's in shots 16 and 21b, and the ending.
 
 `promo/trailer/build.sh` makes every board again. Shots marked *play* are filmed from the game.
 
@@ -58,27 +58,28 @@ Cuts get shorter. The drums double.
 | 20 | 1:49 | `cine.py elder odo` | Split screen. Both of them call you at the same moment. | **Elder:** "Stand with us." **Odo:** "Stand with me, my friend." | Two phones ring, a half-tone apart. |
 | 21 | 1:53 | titles | Six names on scorched plates. Lines cross them out, then un-cross them. It never settles on one. |  | A stamp for each name. The count from the opening, run backwards. |
 
-## The rock flies
+## By choice, or by force
 
-The best idea you ever had.
+The offer, and the wrong answer.
 
 | Shot | Time | Made from | Picture | Words | Sound |
 |---|---|---|---|---|---|
-| 22 | 1:58 | `cine.py bell` | Under Anvil. Three engine bells catch, one, two, three, and fill the frame. | **Marlow:** "With those you can fly the rock. You can also fly it into somebody." | Each engine is a rising chord. Choir at full height. |
-| 23 | 2:05 | `cine.py ram` | The poster shot. Anvil, burning, tips toward Tribunal and the courthouse on top of it. | **Vex:** "You are approaching a court of law with an asteroid." | The theme at its biggest. |
-| 24 | 2:11 | *play* | Real play. Impact in six seconds. Then shorter and shorter looks at everybody in it, and back to the rocks. |  | No words. Everything climbs in pitch. |
-| 25 | 2:17 | titles | Cut to black one frame before contact. Do not show the hit. That is what the game is for. |  | Nothing. Then a telephone, a long way off. |
-| 26 | 2:19 | `cine.py doors` | The courthouse, up close, crooked and still lit. We drift toward the door. | **Crew:** "The door is open. There is a light on downstairs." | Solo voice. Wind. The telephone is louder here. |
+| 21b | 1:58 | `opening.py drift` | The drifting pieces of Concord, coming back to each other. | **Elder:** "We are forging the alliance that unites our people. By choice..." | The music stops. One low note. |
+| 22 | 2:05 | `cine.py bell` | Under Anvil. Three engine bells catch, one, two, three, and fill the frame. | **You:** "...or by force." | Each engine is a rising chord. The music comes back at full height. |
+| 23 | 2:10 | `cine.py ram` | The poster shot. Anvil, burning, tips toward Tribunal and the courthouse on top of it. | **Vex:** "You are approaching a court of law with an asteroid." | The theme at its biggest. |
+| 24 | 2:16 | *play* | Real play. Impact in six seconds. Then shorter and shorter looks at everybody in it, and back to the rocks. |  | No words. Everything climbs in pitch. |
+| 25 | 2:22 | titles | Cut to black one frame before contact. Do not show the hit. That is what the game is for. | **Marlow:** "Lovely flying... Your Majesty." | Nothing. Then Marlow, trying to sound cheerful. |
 
 ## Somebody answers
 
-Title, invitation, last joke.
+Title, invitation, and the call from the opening again. This time it is answered.
 
 | Shot | Time | Made from | Picture | Words | Sound |
 |---|---|---|---|---|---|
-| 27 | 2:24 | titles | The title over the belt. The tagline lands two seconds later. | On screen: Asteroid Alliance. | The theme, once, on a single trumpet. |
-| 28 | 2:29 | titles | Three phones, three moments, one address. |  | The ringing is now unmistakable. |
-| 29 | 2:34 | `cine.py phone` | Back to the telephone from the opening, still ringing. The red lamp goes out. Somebody has picked up. | **You:** "Hello?" | A click. Breathing on the line. Cut to black. |
+| 27 | 2:26 | titles | The title over the belt. The tagline lands two seconds later. | On screen: Asteroid Alliance. | The theme, once, on a single trumpet. |
+| 28 | 2:31 | titles | Three phones, three moments, one address. |  | The ringing is now unmistakable. |
+| 29 | 2:36 | `cine.py phone` | Back to the telephone from the opening, still ringing. The red lamp goes out. Somebody has picked up. |  | It rings. Somebody picks it up. |
+| 29b | 2:40 | `opening.py smile` | In the dark, only a mouth and the telephone. Red light finds the corner of a smile. The receiver goes down. We never see who it is: it is the player. | **Caller:** "Please! Stop the engines! Is anybody there?" **You:** "Yes." | The caller is on a bad line. A click. Engines, louder, cut off. |
 
 ## Before it is published
 

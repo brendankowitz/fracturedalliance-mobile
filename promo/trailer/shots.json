@@ -25,14 +25,15 @@
 {"n":19,"d":4,"img":"g:barrage","src":"game","pic":"Real play. A thumb draws a line across an enemy rock. Launch. The missiles arc over and land along it.","say":[],"snd":"Drums, brass and rockets, with nobody talking over them."},
 {"n":20,"d":4,"img":"split","src":"blender","pic":"Split screen. Both of them call you at the same moment.","say":[["Elder","Stand with us."],["Odo","Stand with me, my friend."]],"snd":"Two phones ring, a half-tone apart."},
 {"n":21,"d":5,"img":"six","src":"titles","pic":"Six names on scorched plates. Lines cross them out, then un-cross them. It never settles on one.","say":[],"snd":"A stamp for each name. The count from the opening, run backwards."},
-{"act":"The rock flies","note":"The best idea you ever had."},
-{"n":22,"d":7,"img":"bell","src":"blender","sky":"war","pic":"Under Anvil. Three engine bells catch, one, two, three, and fill the frame.","say":[["Marlow","With those you can fly the rock. You can also fly it into somebody."]],"snd":"Each engine is a rising chord. Choir at full height."},
+{"act":"By choice, or by force","note":"The offer, and the wrong answer."},
+{"n":31,"label":"21b","d":7,"img":"gather","src":"opening","pic":"The drifting pieces of Concord, coming back to each other.","say":[["Elder","We are forging the alliance that unites our people. By choice..."]],"snd":"The music stops. One low note."},
+{"n":22,"d":5,"img":"bell","src":"blender","sky":"war","pic":"Under Anvil. Three engine bells catch, one, two, three, and fill the frame.","say":[["You","...or by force."]],"snd":"Each engine is a rising chord. The music comes back at full height."},
 {"n":23,"d":6,"img":"ram","src":"blender","sky":"tribunal","pic":"The poster shot. Anvil, burning, tips toward Tribunal and the courthouse on top of it.","say":[["Vex","You are approaching a court of law with an asteroid."]],"snd":"The theme at its biggest."},
 {"n":24,"d":6,"img":"g:ram","src":"game","pic":"Real play. Impact in six seconds. Then shorter and shorter looks at everybody in it, and back to the rocks.","say":[],"snd":"No words. Everything climbs in pitch."},
-{"n":25,"d":2,"img":"black","src":"titles","pic":"Cut to black one frame before contact. Do not show the hit. That is what the game is for.","say":[],"snd":"Nothing. Then a telephone, a long way off."},
-{"n":26,"d":5,"img":"doors","src":"blender","sky":"tribunal","pic":"The courthouse, up close, crooked and still lit. We drift toward the door.","say":[["Crew","The door is open. There is a light on downstairs."]],"snd":"Solo voice. Wind. The telephone is louder here."},
-{"act":"Somebody answers","note":"Title, invitation, last joke."},
+{"n":25,"d":4,"img":"black","src":"titles","pic":"Cut to black one frame before contact. Do not show the hit. That is what the game is for.","say":[["Marlow","Lovely flying... Your Majesty."]],"snd":"Nothing. Then Marlow, trying to sound cheerful."},
+{"act":"Somebody answers","note":"Title, invitation, and the call from the opening again. This time it is answered."},
 {"n":27,"d":5,"img":"title","src":"titles","pic":"The title over the belt. The tagline lands two seconds later.","say":[],"snd":"The theme, once, on a single trumpet.","title":"Asteroid Alliance"},
 {"n":28,"d":5,"img":"cta","src":"titles","pic":"Three phones, three moments, one address.","say":[],"snd":"The ringing is now unmistakable."},
-{"n":29,"d":6,"img":"lastphone","src":"blender","pic":"Back to the telephone from the opening, still ringing. The red lamp goes out. Somebody has picked up.","say":[["You","Hello?"]],"snd":"A click. Breathing on the line. Cut to black."}
+{"n":29,"d":4,"img":"lastphone","src":"blender","pic":"Back to the telephone from the opening, still ringing. The red lamp goes out. Somebody has picked up.","say":[],"snd":"It rings. Somebody picks it up."},
+{"n":32,"label":"29b","d":8,"img":"smile","src":"opening","pic":"In the dark, only a mouth and the telephone. Red light finds the corner of a smile. The receiver goes down. We never see who it is: it is the player.","say":[["Caller","Please! Stop the engines! Is anybody there?"],["You","Yes."]],"snd":"The caller is on a bad line. A click. Engines, louder, cut off."}
 ]

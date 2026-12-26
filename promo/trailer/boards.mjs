@@ -8,11 +8,11 @@ import { chromium } from '@playwright/test';
 const H=dirname(fileURLToPath(import.meta.url)),R=resolve(H,'../..'),S=resolve(process.argv[2]??H+'/../media'),A=`file://${R}/design/art/`;
 const data=JSON.parse(readFileSync(H+'/shots.json','utf8')).filter(x=>x.n);
 const only=process.argv.slice(3).map(Number);
-const POSE={room:60,plan:68,failure:40,handset:30,apart:40}; // The opening's boards are poses of its scenes.
+const POSE={room:60,plan:68,failure:40,handset:30,apart:40,drift:40,smile:60}; // The opening's boards are poses of its scenes.
 const f=n=>POSE[n]?`file://${S}/poses/${n}/00${POSE[n]}.webp`:`file://${S}/stills/${n}.png`,g=n=>`file://${R}/test-results/shots/${n}.png`;
 const sky=(n,p='50% 20%')=>`<i class=sky style="background-image:url(${A}sky-${n}.jpg);background-position:${p}"></i>`;
 const pic=(n,x='')=>`<img class=full src="${f(n)}" style="${x}"><img class="full bloom" src="${f(n)}" style="${x}">`;
-const SK={apart:'war',engines:'home',gone:'war',fee:'home',anvil:'home',surface:'home',raider:'home',bastion:'war',ferry:'home',playground:'frost',ruin:'home'};
+const SK={apart:'war',drift:'war',engines:'home',gone:'war',fee:'home',anvil:'home',surface:'home',raider:'home',bastion:'war',ferry:'home',playground:'frost',ruin:'home'};
 const phone=(n,x='')=>`<img class=ph src="${g(n)}" style="${x}">`;
 const shot=x=>{const i=x.img;
  if(i=='lastphone')return `<div style="position:absolute;inset:0;filter:saturate(.75) brightness(1.1)">${pic('phone')}</div><i class=dust></i>`;
@@ -20,6 +20,7 @@ const shot=x=>{const i=x.img;
  if(i=='trip')return ['ferry','playground','ruin'].map((n,k)=>`<div class=third style="left:${k*33.34}%">${sky(SK[n])}<img src="${f(n)}" style="object-position:${['42%','50%','62%'][k]} 50%"></div>`).join('');
  if(i=='split')return `<div class=half>${sky('frost')}<img src="${f('elder')}" style="object-position:52% 50%"></div><div class=half style="left:50%;border-left:6px solid #0b0a10">${sky('dust')}<img src="${f('odo')}" style="object-position:52% 50%"></div>`;
  if(i=='six')return `<i class=bg style="background-image:url(${f('gone')});opacity:.5"></i><div class=six>${['The engineer','The clerk','The ticket seller','The false vote','The prospectus','The family name'].map((t,k)=>`<b class="${[0,1,3].includes(k)?'x':''}" style="transform:rotate(${[-2,1.4,-.8,1.6,-1.5,2][k]}deg)">${t}</b>`).join('')}</div><p class=under>Somebody kept them burning.</p>`;
+ if(i=='gather')return shot({...x,img:'drift'});
  if(i=='black')return '';
  if(i=='title')return `${sky('tribunal','50% 0')}<img class=full src="${f('gone')}" style="opacity:.55;transform:scale(1.25)"><div class=title>${x.title.toUpperCase().replace(' ','<br><em>')}</em><small>Everyone was there. Everyone kept quiet.</small></div>`;
  if(i=='cta')return `${sky('home')}${phone('build','left:21%;transform:translate(-50%,-46%) rotate(-5deg) scale(.86)')}${phone('ram','left:79%;transform:translate(-50%,-46%) rotate(5deg) scale(.86)')}${phone('call','')}<p class=url>Play it free in your browser</p>`;

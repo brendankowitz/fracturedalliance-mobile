@@ -17,15 +17,18 @@
     { "file": "16-elder-2", "shot": 16, "at": 0.9, "gain": 1.2 },
     { "file": "20-elder-1", "shot": 20, "at": 0.2, "gain": 1.15 },
     { "file": "20-odo-1", "shot": 20, "at": 1.9, "gain": 1.15 },
-    { "file": "22-marlow-1", "shot": 22, "at": 0.4, "skip": [4.7, 99], "gain": 1.2 },
+    { "file": "31-elder-1", "shot": 31, "at": 0.3, "gain": 1.15 },
+    { "file": "22-you-2", "shot": 31, "at": 5.9, "gain": 1.25 },
     { "file": "23-vex-1", "shot": 23, "at": 0.7, "gain": 1.25 },
-    { "file": "26-crew-1", "shot": 26, "at": 0.7 },
-    { "file": "29-you-1", "shot": 29, "at": 3.9 }
+    { "file": "25-marlow-1", "shot": 25, "at": 0.6, "gain": 1.1 },
+    { "file": "32-caller-1", "line": true, "shot": 32, "at": 0.3, "gain": 1.1 },
+    { "file": "32-you-2", "shot": 32, "at": 3.4, "gain": 1.25 }
   ],
   "music": [
     { "file": "part1", "from": 40, "to": 91.4, "gain": 0.8, "in": 0.3, "out": 0.3 },
-    { "file": "part2", "from": 92.2, "to": 137, "gain": 0.95, "in": 0, "out": 0 },
-    { "file": "part1", "from": 144, "to": 154.5, "gain": 0.55, "in": 0.2, "out": 2.5 }
+    { "file": "part2", "from": 92.2, "to": 118.8, "gain": 0.95, "in": 0, "out": 0.5 },
+    { "file": "part2", "from": 125, "to": 142, "gain": 0.95, "skip": 27.8, "in": 0, "out": 0 },
+    { "file": "part1", "from": 146, "to": 156.5, "gain": 0.55, "in": 0.2, "out": 2.5 }
   ],
   "sounds": [
     { "file": "boop", "from": 0.1, "to": 1.8, "gain": 0.62 },
@@ -50,9 +53,6 @@
     { "file": "hit", "from": 76.2, "to": 81, "gain": 0.6, "out": 1 },
     { "file": "hit", "from": 92.2, "to": 97, "gain": 1, "out": 1 },
     { "file": "hit", "from": 98, "to": 102, "gain": 0.7, "out": 1 },
-    { "file": "hit", "from": 125.2, "to": 130, "gain": 1, "out": 1 },
-    { "file": "riser", "from": 132.5, "to": 137, "gain": 0.85 },
-    { "file": "hit", "from": 144, "to": 149, "gain": 1, "out": 1 },
     { "file": "engines", "from": 42.6, "to": 47, "gain": 0.35, "skip": 4, "in": 0.6, "out": 1.2 },
     { "file": "shutter", "from": 58.3, "to": 59.8, "gain": 0.9 },
     { "file": "gavel", "from": 64, "to": 66, "gain": 0.6 },
@@ -67,12 +67,18 @@
     { "file": "stamp", "from": 114.6, "to": 115.6, "gain": 0.7 },
     { "file": "stamp", "from": 115.1, "to": 116.1, "gain": 0.7 },
     { "file": "stamp", "from": 115.6, "to": 116.6, "gain": 0.8 },
-    { "file": "engines", "from": 117.8, "to": 131, "gain": 0.6, "in": 0.3, "out": 0.8 },
-    { "file": "engines", "from": 129.6, "to": 137, "gain": 0.7, "skip": 5, "in": 1 },
-    { "file": "phone", "from": 138.9, "to": 144.8, "gain": 0.22 },
-    { "file": "phone", "from": 148.6, "to": 151, "gain": 0.45 },
-    { "file": "phone", "from": 151.4, "to": 153.9, "gain": 0.6 },
-    { "file": "phone", "from": 153.9, "to": 156.3, "gain": 0.9 },
-    { "file": "pickup", "from": 156.3, "to": 160, "gain": 0.9, "out": 0.5 }
+    { "file": "drone", "from": 117.6, "to": 125.6, "gain": 0.32, "in": 1, "out": 0.8 },
+    { "file": "engines", "from": 125.6, "to": 137, "gain": 0.6, "in": 0.2, "out": 0.8 },
+    { "file": "hit", "from": 130.2, "to": 135, "gain": 1, "out": 1 },
+    { "file": "riser", "from": 137.5, "to": 142, "gain": 0.85 },
+    { "file": "engines", "from": 134.6, "to": 142, "gain": 0.7, "skip": 5, "in": 1 },
+    { "file": "hit", "from": 146, "to": 151, "gain": 1, "out": 1 },
+    { "file": "phone", "from": 150.6, "to": 153, "gain": 0.45 },
+    { "file": "phone", "from": 153.4, "to": 155.9, "gain": 0.6 },
+    { "file": "phone", "from": 155.9, "to": 158.3, "gain": 0.9 },
+    { "file": "pickup", "from": 158.3, "to": 162, "gain": 0.9, "out": 0.5 },
+    { "file": "drone", "from": 160, "to": 168, "gain": 0.3, "in": 1 },
+    { "file": "pickup", "from": 166.15, "to": 166.6, "gain": 1 },
+    { "file": "engines", "from": 164.5, "to": 168, "gain": 0.75, "skip": 6, "in": 2.6 }
   ]
 }

@@ -502,5 +502,100 @@
         "seconds": 1.6
       }
     ]
+  },
+  {
+    "shot": 31,
+    "who": "Elder",
+    "line": "We are forging the alliance that unites our people. By choice...",
+    "direction": "[deep voice] [slowly] [hopeful, solemn] We are forging the alliance that unites our people. [pause] [gently] By choice...",
+    "voice": "Romulus - Deep, Mysterious",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "DAhv1DNHgY1EOnd0Y8Ll",
+        "seconds": 5.6
+      },
+      {
+        "id": "5WuLkcHudWncw4tZcnrz",
+        "seconds": 5.5
+      }
+    ]
+  },
+  {
+    "shot": 22,
+    "who": "You",
+    "line": "...or by force.",
+    "direction": "[low, close to the microphone] [calm, cold, faintly amused] ...or by force.",
+    "voice": "Susan - Conversational and Outgoing",
+    "voice_id": "lbTRyHxEsc1cLSDZGLHW",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "4jFsZWN4cugAgSfuY9FL",
+        "seconds": 1.9
+      },
+      {
+        "id": "4UwNDQkK22MASBliFkbG",
+        "seconds": 1.8
+      }
+    ]
+  },
+  {
+    "shot": 25,
+    "who": "Marlow",
+    "line": "Lovely flying... Your Majesty.",
+    "direction": "[trying to sound cheerful] Lovely flying... [nervous swallow] [quietly] Your Majesty.",
+    "voice": "Nick - Pro British Radio Presenter",
+    "voice_id": "vItZUgtAwH5NTIeIf5al",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "JxNYEnNzDhaQ6aM6VXiT",
+        "seconds": 3.5
+      },
+      {
+        "id": "XchUFGeUfWyTTjRmJueI",
+        "seconds": 3.5
+      }
+    ]
+  },
+  {
+    "shot": 32,
+    "who": "Caller",
+    "line": "Please! Stop the engines! Is anybody there?",
+    "direction": "[terrified] [breathless] [shouting] Please! Stop the engines! [voice breaking] Is anybody there?",
+    "voice": "Stefanie - Friendly and Empathetic",
+    "voice_id": "D6tGpoePstC7ykbpPX5q",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "BJp1eZIFLDqZdrN1hQxp",
+        "seconds": 3.8
+      },
+      {
+        "id": "6774kiGLk28C7giwGDlA",
+        "seconds": 3.9
+      }
+    ]
+  },
+  {
+    "shot": 32,
+    "who": "You",
+    "line": "Yes.",
+    "direction": "[slow quiet breath] [low, very calm] [smiling, cold] Yes.",
+    "voice": "Susan - Conversational and Outgoing",
+    "voice_id": "lbTRyHxEsc1cLSDZGLHW",
+    "model": "eleven_v4",
+    "takes": [
+      {
+        "id": "M2mqo5aaAZvmhwAbAplA",
+        "seconds": 4.1
+      },
+      {
+        "id": "et2biMoVh64ZuHWPlcCV",
+        "seconds": 2.8
+      }
+    ]
   }
 ]
