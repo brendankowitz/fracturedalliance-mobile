@@ -71,10 +71,9 @@ def motkaj(wrapped=False):
         flesh([(.27, (-.05, s * 1.0, .1), (.35, .8, 1.15)), (.2, (.02, s * 1.12, -.1), (.35, .6, 1))], m, .025, 6); [torus(.09 + i * .02, .02, (.08, s * (1.18 - i * .02), -.34 - i * .1), g, (0, .3, s * .4)) for i in range(2)]
         for i in range(3): tube([(1.1, s * (.3 + i * .09), -.25 - i * .06), (1.3, s * (.62 + i * .1), -.28 - i * .12), (1.2, s * (.95 + i * .06), -.45 - i * .16)], .013, plain('#1a0d08', 0, .5), True)
     part('head'); rim = torus(.245, .03, (.94, -.37, .2), g, (0, math.pi / 2, 0)); glare = clear('#ffffff', .85)
-    if wrapped:
-        # Without a pane and its glints the ring looks like a mark on his face. The head is baked as if there were none.
-        for o in (ball(.235, (.95, -.37, .2), clear('#bfe6ff', .1), (.12, 1, 1)), *(prism([(q * math.cos(a), q * math.sin(a)) for q, way in ((far, 1), (near, -1)) for a in [math.radians(mid + way * (k - 4) * wide / 8) for k in range(9)]], .01, (1.0, -.37, .2), glare, (math.pi / 2, 0, math.pi / 2), 0) for far, near, mid, wide in ((.2, .135, 138, 62), (.19, .155, -42, 34)))): o.visible_shadow = o.visible_diffuse = o.visible_glossy = o.visible_transmission = False; o['pane'] = 1
-        rim.visible_shadow = False
+    # Without a pane and its glints the ring looks like a mark on his face. The head is baked as if there were none.
+    for o in (ball(.235, (.95, -.37, .2), clear('#bfe6ff', .1), (.12, 1, 1)), *(prism([(q * math.cos(a), q * math.sin(a)) for q, way in ((far, 1), (near, -1)) for a in [math.radians(mid + way * (k - 4) * wide / 8) for k in range(9)]], .01, (1.0, -.37, .2), glare, (math.pi / 2, 0, math.pi / 2), 0) for far, near, mid, wide in ((.2, .135, 138, 62), (.19, .155, -42, 34)))): o.visible_shadow = o.visible_diffuse = o.visible_glossy = o.visible_transmission = False; o['pane'] = 1
+    if wrapped: rim.visible_shadow = False
     else: tube([(.92, -.6, .15), (.7, -.9, -.4), (.8, -.8, -1.2)], .012, g, True)
     part('monocle'); cap = plain('#0d4a4a', 0, .7, Sheen_Weight=.8); lathe([(.72, 0), (.76, .08), (.7, .12), (.56, .6), (.5, .66), (0, .68)], (-.12, 0, .82), cap, 64, (0, -.12, 0), sharp=50); torus(.72, .045, (-.11, 0, .92), g, (0, -.12, 0)); ball(.12, (.58, 0, 1.0), plain('#7a1fc0', .1, .08, Coat_Weight=1.0)); part('hat')
     lathe([(1.95 - .2 * wrapped, -3.2), (1.75 - .2 * wrapped, -1.95), (1.2, -1.4), (.8, -1.25)], (-.15, 0, 0), plain('#0f5a5a', 0, .7, Sheen_Weight=.7), 64, sharp=80); fur = plain('#d9c39a', 0, .9, Sheen_Weight=.9)
