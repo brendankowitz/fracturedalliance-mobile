@@ -2,7 +2,7 @@
 
 Usage: puppets.py <media dir> <scene> ... [--at 0,12,24]     Scenes are listed at the end. A pose that is already there is kept.
 Writes <media dir>/poses/<scene>/0000.webp and so on, without a sky. SPP is samples and W the width in px.
-Mouths follow the recorded voices, the telephone rattles when it is heard to ring. For that
+Mouths follow the recorded voices, the calls ring when they are heard to. For that
 <media dir>/cut/audio must be there, which cut.mjs makes. Everything else is decided here, and comes out the same every time."""
 import os, sys, json, math, random, time, wave
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
@@ -159,16 +159,6 @@ def elder(shot=13):
         cam((6.4, 1.9 - n * .006, -.9), (0, 0, .2), key(n, (0, 44.), (60, 50.)), .2 if not two else .3)
     return pose
 
-def telephone(shot=29):
-    """The end: the same telephone, a long time later. Somebody picks it up."""
-    cine.desk(); [bpy.data.objects.remove(o) for o in SEEN['lever']]; hs = Rig(SEEN['handset'], (-.1, 1.75, .2)); base = Rig([o for o in SEEN['phone'] if o not in SEEN['handset'] and o.type != 'LIGHT'], (-.1, 1.75, -.1)); light = next(o for o in SEEN['bulb'] if o.type == 'LIGHT'); bulb = lamp('#ff2a1a', 30).node_tree.nodes['Principled BSDF'].inputs['Emission Strength']; ring = heard(shot, 'phone'); once = []; up = round((next(c['from'] for c in MIX['sounds'] if c['file'] == 'pickup') - STARTS[shot]) * RATE)
-    def pose(n):
-        r = 1 if ring(n) > .3 else 0; on = 0 if n >= up else (1 if (n // 4) % 2 == 0 or r else .12); bulb.default_value = 26 * on; light.data.energy = 1.4 * on; rise = key(n, (up - 1, 0.), (up + 3, .12), (up + 14, 1.7))
-        hs.set((rise * -.25, jog('hy', n, .012 * r), rise + (r * (.035 if n % 2 else .008))), (jog('hs', n, .09 * r) + rise * .5, 0, jog('hz', n, .06 * r) + rise * .3)); base.set((0, 0, 0), (jog('bx', n, .02 * r), 0, jog('bz', n, .03 * r)))
-        cam((key(n, (0, 1.9), (72, 2.2)), 2.9, .75), (-.05, 1.72, .12), 45, .8, dof=2.35, f=2.8)
-        if not once: once.append(1); night(.1); glow((1.2, .6, 1.4), '#ffb070', 34, .3)
-    return pose
-
 def engines(shot=3):
     maprocks.concord(); bells, fires, smoke = [], [], []; order = [1, 5, 2, 0, 6, 3, 4]
     for i in range(7):
@@ -315,7 +305,7 @@ def title(shot=27):
 # name: (what builds it, its shot, how many poses if not the whole shot, how big the set is against a thumb)
 SCENES = {'engines': (engines, 3, 72, 1), 'gone': (gone, 5, 60, .9), 'fee': (fee, 6, 0, .45), 'anvil': (anvil, 7, 0, .9), 'surface': (surface, 9, 0, .4), 'raider': (raider, 10, 0, .5),
           'vex': (vex, 11, 0, 1), 'odo': (odo, 12, 0, 1), 'elder': (elder, 13, 0, 1), 'ferry': (ferry, 14, 20, .7), 'playground': (playground, 14, 20, .7), 'ruin': (ruin, 14, 20, .7), 'contempt': (contempt, 16, 0, .6), 'bastion': (bastion, 17, 0, .5),
-          'elder2': (elder, 20, 0, 1), 'odo2': (odo, 20, 0, 1), 'bell': (bell, 22, 0, .7), 'ram': (ram, 23, 0, 1), 'doors': (doors, 26, 60, .6), 'title': (title, 27, 0, .8), 'phone2': (telephone, 29, 0, .6)}
+          'elder2': (elder, 20, 0, 1), 'odo2': (odo, 20, 0, 1), 'bell': (bell, 22, 0, .7), 'ram': (ram, 23, 0, 1), 'doors': (doors, 26, 60, .6), 'title': (title, 27, 0, .8)}
 def shoot(name, only=None):
     make, shot, count, size = SCENES[name]; out = f'{MEDIA}/poses/{name}'; os.makedirs(out, exist_ok=True); todo = [n for n in (only or range(count or LONG[shot])) if not os.path.exists(f'{out}/{n:04d}.webp')]
     if not todo: return

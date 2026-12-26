@@ -103,11 +103,11 @@ It is also why joining the pieces is possible at all: they are already drifting 
 | 2 | Odo's ship is destroyed. The order carries Vex's seal. | DECIDED (Vex framed); the ship and seal are PROPOSED |
 | 3 | Wren takes the harbour and closes it to the other peoples. | PROPOSED |
 | 4 | Trust between Odo and Vex falls apart. Their peoples move towards war. | DECIDED |
-| 5 | Your telephone rings. *"My friend. I am told I am dead."* | DECIDED (he survives and trusts you); the line is PROPOSED |
+| 5 | An SOS lights up your glass. *"My friend. I am told I am dead."* | DECIDED (he survives and trusts you); the line is PROPOSED |
 | 6 | Odo hides on Anvil in secret, and becomes your advisor. He will not go home until he knows the truth. | DECIDED |
 | 7 | Together you uncover the truth. | DECIDED |
 
-**Why Odo trusts you:** you are new, you were nowhere near Concord, and you pick up the telephone.
+**Why Odo trusts you:** you are new, you were nowhere near Concord, and you answer when somebody calls.
 
 **Odo as advisor:** warm, useful, and **wrong about Vex**. He believes the forged seal. You have to find out that your best friend's best advice is the trap.
 
@@ -136,7 +136,7 @@ Players will suspect Wren as soon as he closes the harbour. **Let them.** You ca
 1. The gunship tears his boat in half. Odo is alone on board. He spent the night Concord broke pulling people out of wrecks, so he knows what to do. He shuts himself in the one compartment that still holds air.
 2. Almost at once, a ship stops outside. He cannot see whose. He knocks on the hull. The ship leaves. *(It was Wren's, and it was there before anybody had called for help.)*
 3. He has a radio, and about two days of air. He calls the harbour. A voice he trusts tells him: ***"Somebody else is already coming."*** Nobody comes. Then, on the news, he hears that he is dead.
-4. With the last of the battery he sends an SOS on the old rescue channel, the one he used on the night Concord broke. Wren's switchboard does not carry it, and nobody listens to it any more. On Anvil the radio is wired to the telephone, because of the rule: *if it rings, somebody picks up.*
+4. With the last of the battery he sends an SOS on the old rescue channel, the one he used on the night Concord broke. Wren's switchboard does not carry it, and nobody listens to it any more. On Anvil it still comes up on the glass, SOS, INCOMING CALL, because of the rule: *if it rings, somebody picks up.*
 5. **You pick up [DECIDED: an SOS, and only you hear it].** *"My friend. I am told I am dead."* A pause. *"I would like to be fetched before it is true."*
 6. **You fly out and get him**, through the gunship's patrol, against his air. It is a short rescue that the player plays. Behind you the gunship destroys the empty wreck, so Wren believes that it is finished.
 
@@ -170,7 +170,7 @@ The choice is the trailer's: *"By choice... or by force."*
 2. It is slow and grinding, with warning and time to get clear. **It is never a killing blow.** It breaks homes, and it breaks trust.
 3. Wren falls. His last words are the worst ones: *"You see? Nobody asked them. You did it my way."*
 4. Odo gets his piece back, with your flag on it. He stops calling you "my friend".
-5. One small piece is left, and it has not agreed to anything. The telephone rings. *"Please! Stop the engines! Is anybody there?"* **"Yes."** You hang up.
+5. One small piece is left, and it has not agreed to anything. The glass lights up. *"Please! Stop the engines! Is anybody there?"* **"Yes."** You end the call.
 
 Then Concord is whole, and it is yours.
 

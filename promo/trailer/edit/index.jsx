@@ -11,7 +11,7 @@ if (typeof document !== 'undefined') {
   Promise.all([500, 700].map((w) => new FontFace('Chakra', `url(${staticFile(`art/${w}.woff2`)})`, { weight: String(w) }).load().then((f) => document.fonts.add(f)))).then(() => continueRender(wait));
 }
 
-const SKY = { apart: 'war', drift: 'war', engines: 'home', boat: 'home', gone: 'war', fee: 'home', anvil: 'home', surface: 'home', raider: 'home', bastion: 'war', ferry: 'home', playground: 'frost', ruin: 'home', contempt: 'war', bell: 'home', ram: 'tribunal', doors: 'tribunal' };
+const SKY = { apart: 'war', drift: 'war', engines: 'home', gone: 'war', fee: 'home', anvil: 'home', surface: 'home', wake: 'war', raider: 'home', bastion: 'war', ferry: 'home', playground: 'frost', ruin: 'home', contempt: 'war', bell: 'home', ram: 'tribunal', doors: 'tribunal' };
 
 const Sky = ({ name, k, x = 0 }) => <AbsoluteFill style={{ transform: `scale(${1.12 + k * 0.05}) translate(${x * 0.2}%,0)`, backgroundImage: `url(${staticFile(`art/sky-${name}.jpg`)})`, backgroundSize: 'cover', backgroundPosition: '50% 20%' }} />;
 /** Dust and small rocks that go by, nearer than everything else. */
@@ -57,13 +57,12 @@ const Picture = ({ shot, f, len }) => {
   if (img === 'title') return <Title />;
   if (img === 'cta') return <><Sky name="home" k={f / len} /><Play back={false} name="build" high={600} eye={0.55} skip={60} x={-390} turn={-5} /><Play back={false} name="ram" high={600} eye={0.55} x={390} turn={5} rate={0.7} /><Play back={false} name="battle" high={680} eye={0.54} />
     <p style={{ position: 'absolute', left: 0, right: 0, bottom: 0, margin: 0, padding: `80px 0 ${BAR + 18}px`, textAlign: 'center', fontSize: 46, fontWeight: 700, background: 'linear-gradient(#0000,#000e 60%)', opacity: go(f, 8, 20, 0, 1) }}>Play it free in your browser</p></>;
-  if (img === 'lastphone') return <><Poses name="phone2" sky={null} count={count} /><Dust seed="k" f={f} n={22} speed={0.3} /></>;
-  if (['order', 'call'].includes(img)) return <Poses name={img} sky={null} count={count} />;
-  if (img === 'smile') return <Poses name="smile" sky={null} count={count} />;
+  if (['nobody', 'news', 'order', 'sos', 'again'].includes(img)) return <Poses name={img} sky={null} count={count} />;
+  if (img === 'end') return <Poses name="end" sky={null} count={count} />;
   // The pieces that drifted apart, the other way round.
   if (img === 'gather') return <><Poses name="drift" count={96} from={74} back /><Dust seed="drift" f={f} speed={0.6} /></>;
   const sky = shot.sky ?? SKY[img], white = img === 'raider' ? go(f, 38, 40, 0, 0.6) * go(f, 40, 50, 1, 0) : img === 'apart' ? go(f, 4, 6, 0, 0.75) * go(f, 6, 18, 1, 0) : 0;
-  return <><Poses name={img} sky={sky} count={count} />{sky && sky !== 'curtain' && <Dust seed={img} f={f} speed={img === 'apart' || img === 'drift' ? 0.6 : 2} />}{white > 0 && <AbsoluteFill style={{ background: '#fff', opacity: white }} />}</>;
+  return <><Poses name={img} sky={sky} count={count} />{sky && sky !== 'curtain' && <Dust seed={img} f={f} speed={['apart', 'drift', 'wake'].includes(img) ? 0.6 : 2} />}{white > 0 && <AbsoluteFill style={{ background: '#fff', opacity: white }} />}</>;
 };
 /** f and len are in thirtieths of a second, which is how play is filmed. */
 const Shot = ({ shot, len }) => { const f = useCurrentFrame() * 30 / FPS, low = shot.n === 6;

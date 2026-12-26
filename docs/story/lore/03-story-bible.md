@@ -295,7 +295,7 @@ Small people, close to the ground. Four more live on Anvil: Hobb, Mirrel, Quill 
 
 | Place | What it is | What it feels like | Built already? |
 |---|---|---|---|
-| **The control room** | Where the great move was run | Brass, bakelite, one telephone | Yes |
+| **The control room** | Where the great move was run | Brass, dials, one pane of glass | Yes |
 | **Tribunal** | The largest piece, with a crooked courthouse. The record is in the basement. | A light on downstairs | Yes, the outside |
 | **Anvil** | Your rock, with three engine bells | A village bolted to a firework | Yes |
 | **The ferry** | Still running its route, still lit | A warm window in the dark | Yes |
@@ -313,7 +313,7 @@ Keep it heavy and hand-made. **If you could not mend it with a spanner and some 
 
 - **Ships** are tugs, ferries and vans. They clank.
 - **Engines** are huge bells. A rock with engines is a vehicle, and a bad idea.
-- **Telephones** are the soul of the look. They have cords, even where a cord makes no sense.
+- **Calls are video calls [DECIDED].** Everybody has the same thing for them: a pane of clear glass on a low brass foot. Its edge glows in the colour of the call. An SOS is red, and has two buttons, IGNORE and ANSWER. Older things may still have a bell, a cord or a switchboard, because nobody in the belt throws anything away.
 - **Messages** travel slowly and get lost. A call can take thirty-one years to arrive **[CANON]**.
 - **Air and water** come in tanks, and you can hear them.
 - **[NEW] The recorder** wrote its log on pieces of metal, as it went. The recorder itself broke, and the pieces fell across the belt. We call them **recordings**, and never plates. The court has a complete record. **Do not say how it got there.** If the court had been listening that night, we would be saying who did not answer.

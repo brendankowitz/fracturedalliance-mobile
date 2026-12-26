@@ -677,5 +677,25 @@
         "seconds": 5.8
       }
     ]
+  },
+  {
+    "shot": 36,
+    "who": "Elder",
+    "line": "Surviving. Repairing. And now, we are ready to begin our search for the truth.",
+    "direction": "[deep voice] [slowly] [weary, remembering] Surviving. [pause] Repairing. [long pause] [quietly resolute, hope returning] And now... we are ready to begin our search for the truth.",
+    "voice": "Romulus - Deep, Mysterious",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "model": "eleven_v4",
+    "flow": "eTz8PbStYWKQ7Hs7d90o",
+    "takes": [
+      {
+        "id": "Vg9jHTNB0IGR6oUWQyVC",
+        "seconds": 7.9
+      },
+      {
+        "id": "mlBKamY0d9r9aJwD0hEO",
+        "seconds": 8.5
+      }
+    ]
   }
 ]
