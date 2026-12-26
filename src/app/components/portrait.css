@@ -8,7 +8,7 @@
 .of-odo { background: radial-gradient(ellipse at 50% 30%, rgba(255, 196, 92, .5), transparent 62%), repeating-linear-gradient(0deg, #4a2c0c 0 30px, #2d1905 31px 33px), #4a2c0c; }
 .of-elder { background: radial-gradient(ellipse at 24% 18%, rgba(126, 134, 255, .5), transparent 52%), linear-gradient(200deg, #2b2f66, #0d0f26 70%); }
 /* The harbour office after hours: shelves of files, and one green lamp. */
-.of-wren { background: radial-gradient(ellipse at 74% 16%, rgba(150, 226, 186, .42), transparent 50%), repeating-linear-gradient(0deg, transparent 0 54px, #0a1716 55px 59px), repeating-linear-gradient(90deg, #17302d 0 9px, #1d3a35 10px 21px, #122724 22px 29px); }
+.of-wren { background: radial-gradient(ellipse at 76% 14%, rgba(158, 232, 190, .4), transparent 48%), linear-gradient(180deg, transparent 55%, rgba(4, 12, 12, .6)), repeating-linear-gradient(180deg, transparent 0 86px, #3b2f22 87px 88px, #1c1510 89px 96px, rgba(0, 0, 0, .5) 97px 104px), repeating-linear-gradient(90deg, #1f3f39 0 13px, #0d1c1a 14px 15px, #2a4a40 16px 25px, #0d1c1a 26px 27px, #1a332f 28px 46px, #0d1c1a 47px 48px, #37463a 49px 56px, #0d1c1a 57px 58px, #22423c 59px 71px, #0d1c1a 72px 73px); }
 /* A store room on Anvil, and the little light that he is allowed. */
 .of-odo-hiding { background: radial-gradient(ellipse at 28% 20%, rgba(255, 190, 110, .34), transparent 46%), repeating-linear-gradient(90deg, #22242c 0 46px, #15171e 47px 50px), #1b1d25; }
 

@@ -22,7 +22,7 @@ export function taleFrom(address: URLSearchParams, seed: number): Profile {
   const burned = (address.get('burned') ?? '').split(',').map(Number).filter((n) => past(n)), kept = [1, 2, 3, 4].filter((n) => past(n) && !burned.includes(n));
   const tale = mendTale({ kept, burned, vex: past(5) ? address.get('vex') ?? 'asked' : null, elder: past(6) ? address.get('elder') ?? 'asked' : null });
   return {
-    ...fresh, tale, contract, path, attempts: path.length, captain: captainsFor(seed)[0] ?? null, plans: past(2) ? ['turret'] : [],
+    ...fresh, tale, contract, path, taleBest: Object.fromEntries(path.map((id) => [id, contractsOf(NEW_TALE)[id].deadline])), attempts: path.length, captain: captainsFor(seed)[0] ?? null, plans: past(2) ? ['turret'] : [],
     joined: tale.elder === null ? null : { who: 'grund', how: tale.elder },
   };
 }
