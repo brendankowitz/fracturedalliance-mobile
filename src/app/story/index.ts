@@ -11,7 +11,6 @@ import { ENDINGS } from '../../story/endings';
 import { EVIDENCE, PLATES, WHOLE_NIGHT, type Plate } from '../../story/plates';
 import { COPY_CALLS } from '../../story/copies';
 import { TAB_CALL } from '../../story/tab';
-import { TALE_STORY } from '../../story/tale/contracts';
 import type { Speaker, Talk, TruthId } from '../../story/types';
 import { CONDITIONS } from '../names';
 import { toCall, type Call, type Charter, type ContractCalls } from './call';
@@ -29,7 +28,7 @@ import { crisisCall } from './crisis';
 import { findCall } from './finds';
 import { isSilent } from './people';
 import { quickCall } from './quick';
-import { TALE_CALLS } from './tale';
+import { taleWords } from './told';
 import type { Chapter } from './who';
 
 export { NO_CHARTER, useless, type Call, type Charter, type Reply } from './call';
@@ -37,8 +36,8 @@ export { NO_CHARTER, useless, type Call, type Charter, type Reply } from './call
 export const CONTRACT_CALLS: Readonly<Record<ContractId, ContractCalls>> = {
   '1': contract1, '2': contract2, '3a': contract3a, '3b': contract3b, '4': contract4, '5a': contract5a, '5b': contract5b, '6': contract6, '7': contract7,
 };
-export const callsOf = ({ tale, contract }: Chapter): ContractCalls => (tale === null ? CONTRACT_CALLS : TALE_CALLS)[contract];
-export const storyOf = ({ tale, contract }: Chapter): ContractStory => (tale === null ? CONTRACT_STORY : TALE_STORY)[contract];
+export const callsOf = ({ tale, contract }: Chapter): ContractCalls => (tale === null ? CONTRACT_CALLS : taleWords().TALE_CALLS)[contract];
+export const storyOf = ({ tale, contract }: Chapter): ContractStory => (tale === null ? CONTRACT_STORY : taleWords().TALE_STORY)[contract];
 
 /** What each of them says the first time they speak to this captain. */
 function helloFrom(who: Speaker, { captain }: GameState, heard: readonly string[]): Call | null {

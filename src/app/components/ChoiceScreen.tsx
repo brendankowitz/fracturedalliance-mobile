@@ -6,10 +6,10 @@ import { goalLine } from '@game/goal';
 import { choicesOf, conditionOf, type Profile } from '@progress/profile';
 import { urlOf } from '@render/pictures';
 import { FORKS } from '../../story/contracts';
-import { TALE_FORKS } from '../../story/tale/contracts';
 import type { Game } from '../Game';
 import { CONDITIONS, NEW_THINGS } from '../names';
 import { storyOf } from '../story';
+import { taleWords } from '../story/told';
 import { speakerOf } from '../story/who';
 import { Deck } from './Deck';
 
@@ -22,7 +22,7 @@ function newIn(id: ContractId, { path, tale }: Profile): readonly (NavView | Kin
 
 export function ChoiceScreen({ game }: { readonly game: Game }): ReactElement {
   const { profile } = game, { tale } = profile, contracts = contractsOf(tale), choices = choicesOf(profile), [chosen, setChosen] = useState<ContractId | null>(null);
-  const fork = Object.values(tale === null ? FORKS : TALE_FORKS).find(({ paths }) => paths.every(({ to }) => choices.includes(to)));
+  const fork = Object.values(tale === null ? FORKS : taleWords().TALE_FORKS).find(({ paths }) => paths.every(({ to }) => choices.includes(to)));
   return (
     <Deck game={game} label="Choose the next contract">
       {fork !== undefined && <div className="led speech"><p className="amber">{speakerOf(fork.talk.who, profile).name}</p>{fork.talk.lines.map((line) => <p key={line}>{line}</p>)}</div>}

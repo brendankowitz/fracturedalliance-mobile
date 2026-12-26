@@ -1,6 +1,6 @@
 /** Who calls in the new story, with which face, and that nothing of the old one is heard in it. */
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { CONTRACTS, type ContractId } from '@game/contracts';
 import { DAY } from '@game/content';
 import { newGame } from '@game/newGame';
@@ -16,12 +16,14 @@ import { Game } from '../../Game';
 import { relationsTells } from '../../tells/relations';
 import { Session } from '../../Session';
 import { nextCall } from '..';
+import { loadTale } from '../told';
 import { CLUES } from '../clues';
 import { quote, waitingCall } from '../people';
 import { faceOf, rivalOf, shortOf, speakerOf } from '../who';
 import { TALE_CALLS } from '.';
 
 vi.stubGlobal('matchMedia', () => new EventTarget());
+beforeAll(loadTale);
 const IDS = Object.keys(CONTRACTS) as ContractId[];
 const game = (contract: ContractId, tale: Tale | null = NEW_TALE): GameState => newGame(contract, 4, { ...PLAIN, tale });
 

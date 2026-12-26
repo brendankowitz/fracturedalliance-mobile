@@ -164,11 +164,28 @@ export const OPEN_BELT: ContractDef = {
 /** The same with the great tide on its way, or here. What holds the rock comes first. */
 export const FALLING_BELT: ContractDef = { ...OPEN_BELT, buildings: ['engine', ...OPEN_BELT.buildings] };
 
-/**
- * The contracts of the new story. One that is not named here is still the old one. Its last contract is not written yet,
- * and must not end in the old way, so until then its charts end before it.
- */
-const TALE_CONTRACTS: typeof CONTRACTS = { ...CONTRACTS, '7': { ...CONTRACTS['7'], ready: false } };
+// The contracts of the new story, each by itself. One that is still the old one is written so.
+
+const TALE_1: ContractDef = CONTRACTS['1'];
+
+const TALE_2: ContractDef = CONTRACTS['2'];
+
+const TALE_3A: ContractDef = CONTRACTS['3a'];
+
+const TALE_3B: ContractDef = CONTRACTS['3b'];
+
+const TALE_4: ContractDef = CONTRACTS['4'];
+
+const TALE_5A: ContractDef = CONTRACTS['5a'];
+
+const TALE_5B: ContractDef = CONTRACTS['5b'];
+
+const TALE_6: ContractDef = CONTRACTS['6'];
+
+// Not written yet. It must not end in the old way, so until then the charts end before it.
+const TALE_7: ContractDef = { ...CONTRACTS['7'], ready: false };
+
+const TALE_CONTRACTS: typeof CONTRACTS = { '1': TALE_1, '2': TALE_2, '3a': TALE_3A, '3b': TALE_3B, '4': TALE_4, '5a': TALE_5A, '5b': TALE_5B, '6': TALE_6, '7': TALE_7 };
 /** The contracts of the story that is being played. Whoever wants to know anything of one asks here. */
 export const contractsOf = (tale: Tale | null): typeof CONTRACTS => (tale === null ? CONTRACTS : TALE_CONTRACTS);
 /** What can really be played after a contract. */

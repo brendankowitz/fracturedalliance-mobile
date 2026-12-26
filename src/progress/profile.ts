@@ -103,7 +103,9 @@ export function unseenFrom(seed: number, { truthsSeen }: Profile): number {
 
 /**
  * The one switch between the two stories: what a new charter begins with. Null is the old story. `NEW_TALE` lets everybody
- * into the new one, and there is no way back from that, because saves will have charters of it.
+ * into the new one, and there is no way back from that, because saves will have charters of it. Raise `VERSION` in the same
+ * change. A game with version 4 and the switch off takes a tale for its own, and drops what it does not know of it. Only
+ * if no release with version 4 ever went out can the number stay, and the test that watches over this be let go.
  */
 const BEGINS: Tale | null = null;
 /** What the charter after this one begins with. Whoever has been in the new story stays there. */

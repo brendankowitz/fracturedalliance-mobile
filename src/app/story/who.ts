@@ -3,8 +3,8 @@ import type { ContractId } from '@game/contracts';
 import type { Rival } from '@game/state';
 import type { Tale } from '@game/tale';
 import { PEOPLE, type Person } from '../../story/people';
-import { TALE_PEOPLE } from '../../story/tale/people';
 import type { Speaker } from '../../story/types';
+import { taleWords } from './told';
 
 /** Where we are in which story. A state and a profile both say so. */
 export interface Chapter { readonly tale: Tale | null; readonly contract: ContractId }
@@ -37,7 +37,7 @@ export function faceOf(who: Speaker, at: Chapter): Face | null {
   return who === 'vex' || who === 'elder' || who === 'wren' ? who : null;
 }
 
-export const peopleOf = ({ tale }: Pick<Chapter, 'tale'>): Readonly<Record<Rival, Person>> => (tale === null ? PEOPLE : TALE_PEOPLE);
+export const peopleOf = ({ tale }: Pick<Chapter, 'tale'>): Readonly<Record<Rival, Person>> => (tale === null ? PEOPLE : taleWords().TALE_PEOPLE);
 /** Who speaks for one of the three. */
 export const personOf = (who: Rival, at: Chapter): Named => speakerOf(peopleOf(at)[who].speaker, at);
 /** Whoever a rock on the map belongs to, at the start of a sentence. */

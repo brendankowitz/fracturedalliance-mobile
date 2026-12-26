@@ -1,7 +1,7 @@
 import '@fontsource/chakra-petch/latin-600.css';
 import '@fontsource/chakra-petch/latin-700.css';
 import { createRoot } from 'react-dom/client';
-import { storeFor } from '@progress/address';
+import { onward, storeFor } from '@progress/address';
 import { App } from './app/App';
 import { Boundary } from './app/components/Boundary';
 import { freshSeed, Game } from './app/Game';
@@ -11,8 +11,8 @@ import './app/app.css';
 const root = document.getElementById('root');
 if (root === null) throw new Error('The page has no #root');
 const game = new Game(storeFor(location.search, freshSeed()));
-// Loading the page again goes on with what was begun, and does not begin it again.
-if (location.search.startsWith('?tale=')) history.replaceState(null, '', '?tale');
+const stays = onward(location.search);
+if (stays !== null) history.replaceState(null, '', stays);
 // Everything a phone needs to start without a net is fetched once the title is up. `vite dev` has no worker.
 if (import.meta.env.PROD) {
   const quiet = game.watch(() => { if (game.screen === 'title') { quiet(); void offline.start(); } });
