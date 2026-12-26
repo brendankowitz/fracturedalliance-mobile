@@ -5,7 +5,7 @@ import type { Point } from '@game/board';
 import { beltRock, homes } from '@game/belt';
 import { canBuild, costOf, costToBuild, daysLeft, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, openTo, oreUnder, refundOf, ruleOf, supply } from '@game/colony';
 import { BUILDINGS, DAY, DRILL, ORE, type Kind } from '@game/content';
-import { talkedTo, talkers } from '@game/care';
+import { comesLate, talkedTo, talkers, talkTicks } from '@game/care';
 import { isAllOut, markOn, stuck } from '@game/glue';
 import { canUpgrade, copyCost, isComing, landsIn, sellsCopy, upgradeCost, upgradeLacks } from '@game/plans';
 import { canDeepen, drillCost } from '@game/quick';
@@ -95,7 +95,7 @@ const drying = (state: GameState, colony: Colony, cell: number): string => { con
 function tidying(state: GameState, b: Building): string | null {
   const { marks } = state.crisis, mark = marks.find(({ id }) => id === b.id);
   if (mark === undefined) return null;
-  const many = talkers(state), wait = mark.left / many, late = !mark.glued && state.tick + wait > mark.due;
+  const many = talkers(state), wait = talkTicks(mark.left, many), late = !mark.glued && comesLate(state, mark, wait);
   const talk = talkedTo(state) !== mark ? 'Others come first: tap it again to change that.' : late ? `${many} talk to them, but will not be in time.` : `${many} talk to them: ${mark.glued ? 'free' : 'safe'} in ${days(wait)}.`;
   return `${mark.glued ? 'Glued by the caretakers.' : `Flagged: glued in ${days(mark.due - state.tick)}.`} ${talk}`;
 }

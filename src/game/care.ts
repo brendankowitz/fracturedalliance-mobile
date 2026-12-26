@@ -78,13 +78,17 @@ export function stepCare(state: GameState, events: GameEvent[]): 'held' | 'lost'
   return gluedNow(state) >= CARE.most ? 'lost' : null;
 }
 
+/** How many ticks so many people need for what is left. They start on the next thing with the tick after. */
+export const talkTicks = (left: number, people: number): number => Math.ceil(left / people);
+/** Whether a flag is glue by the time they have talked it away. On its last tick the glue comes first. */
+export const comesLate = ({ tick }: GameState, { due }: Mark, ticks: number): boolean => tick + ticks >= due;
 /** Whether some flag turns to glue before those who have no job get to it. */
 export function isFlagLate(state: GameState): boolean {
   const pace = talkers(state, false);
-  let work = 0;
+  let ticks = 0;
   // In the order in which they talk: what the player chose, which can be a glued one, and then the flags.
   const { marks, first } = state.crisis, chosen = marks.filter(({ id }) => id === first), flags = marks.filter(({ id, glued }) => id !== first && !glued);
-  return [...chosen, ...flags].some(({ glued, due, left }) => { work += left; return !glued && state.tick + work / pace > due; });
+  return [...chosen, ...flags].some((mark) => { ticks += talkTicks(mark.left, pace); return !mark.glued && comesLate(state, mark, ticks); });
 }
 /** Whether those who have no job are too few: a flag is late, or half of what we may lose is glued already. */
 export const areBehind = (state: GameState): boolean => gluedNow(state) >= CARE.most / 2 || isFlagLate(state);
