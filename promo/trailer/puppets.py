@@ -94,7 +94,7 @@ def fire(at, way, long, wide, seed=0, light=90):
 class Face:
     """One of the three ambassadors, on a table: eyes, lids, brows, a jaw, and whatever else of theirs can be moved."""
     def __init__(self, who):
-        self.who = who; eyes, brows, jaws, shut, half = [], [], [], [], []; made = (faces.eye, faces.lids, faces.flesh)
+        clay.PRINT = 0; self.who = who; eyes, brows, jaws, shut, half = [], [], [], [], []; made = (faces.eye, faces.lids, faces.flesh)
         def eye(p, *a, **k): o = new(made[0], p, *a, **k); eyes.append((p, o[1:-1]))
         def lids(p, r, mat, s, *a):
             for keep, much in ((shut, 1), (half, .6)): faces.POSE.update(lid=much); keep.extend(new(made[1], p, r, mat, s, *a))
@@ -109,9 +109,13 @@ class Face:
             [bpy.data.objects.remove(o) for o in near((.92, 0, -.56))]; things = [o for o in bpy.data.objects if o.type in ('MESH', 'CURVE') and o not in shut + half]; self.mouth = Rig(new(lambda: ball(.2, (.86, 0, -.56), clay.clay('#1c0408'), (.8, 1.1, .5))), (.86, 0, -.47)); m = faces.hide('#a81f34', '#2e0710'); self.jaw = Rig(new(lambda: (made[2]([(.24, (.78, 0, -.8), (1, 1.3, .55)), (.17, (.8, .2, -.76), (1, 1, .6)), (.17, (.8, -.2, -.76), (1, 1, .6))], m), [lathe([(.035, 0), (.03, .05), (0, .1)], (.93, y, -.72), clay.clay('#e9dcc2'), 10) for y in (-.16, -.06, .06, .16)])), (.4, 0, -.6))
             for s in (-1, 1): self.bits[f'claw{s}'] = Rig([o for o in things if abs(first(o).z + .36) < .01 and first(o).y * s > 0], (.75, s * .3, -.36)); self.bits[f'feeler{s}'] = Rig(part('feeler1' if s < 0 else 'feeler2'), (.35, s * .45, .8))
         if who == 'motkaj': self.jaw = Rig(jaws, (.45, 0, -.5)); self.bits['hat'] = Rig(part('hat'), (-.1, 0, .85)); self.bits['monocle'] = Rig(part('monocle'), (.9, -.6, .15))
-        if who == 'brakkat': [bpy.data.objects.remove(o) for o in near((.98, 0, -.58))]; things = [o for o in bpy.data.objects if o.type in ('MESH', 'CURVE') and o not in shut + half]; self.mouth = Rig(new(lambda: ball(.27, (.93, 0, -.57), clay.clay('#0d0812'), (.55, 1, .16))), (.93, 0, -.57)); self.jaw = Rig(near((.35, 0, -.62)) + [o for s in (-1, 1) for o in near((1.0, s * .2, -.72))], (.1, 0, -.5)); self.lamps = lamp('#ff9a14', 1.8); self.crest = [m for k, m in forge._mats.items() if k[:2] == ('clay', '#0fae9c')]
+        if who == 'brakkat': [bpy.data.objects.remove(o) for o in near((.98, 0, -.58))]; things = [o for o in bpy.data.objects if o.type in ('MESH', 'CURVE') and o not in shut + half]; cut = new(lambda: ball(.27, (.93, 0, -.57), clay.clay('#0d0812'), (.95, 1, .16))); self.mouth = Rig(cut, (.93, 0, -.57)); self.carve(near((.35, 0, -.62)), cut[0]); self.jaw = Rig(near((.35, 0, -.62)) + [o for s in (-1, 1) for o in near((1.0, s * .2, -.72))], (.1, 0, -.5)); self.lamps = lamp('#ff9a14', 1.8); self.crest = [m for k, m in forge._mats.items() if k[:2] == ('clay', '#0fae9c')]
         free = [o for o in bpy.data.objects if o.parent is None and o.type in ('MESH', 'CURVE', 'EMPTY')]; body = [o for o in free if o.get('part') in ('body', 'collar') or (o.type != 'EMPTY' and 'part' not in o and o not in shut + half and o not in things)]; body += [o for o in free if o.type != 'EMPTY' and 'part' not in o and o in things]
         self.collar = Rig([o for o in body if o.get('part') == 'collar'], (0, 0, -1.36)); self.body = Rig([o for o in body if o.get('part') != 'collar'], (0, 0, -3)); self.head = Rig([o for o in free if o not in body and o.name != 'handle'], (-.1, 0, -1.0)); self.all = Rig([self.collar, self.body, self.head], (0, 0, -3))
+    def carve(self, stones, cut):
+        """A mouth is a hole in the stone, and dark inside."""
+        cut.hide_render = True; cut.display_type = 'WIRE'
+        for o in stones: m = o.modifiers.new('mouth', 'BOOLEAN'); m.object = cut; m.solver = 'EXACT'; m.material_mode = 'TRANSFER'
     def pose(self, n, talk=0, look=(0, 0), turn=0, nod=0, tilt=0, brow=0, rise=0, lean=0, blinks=(), step=1):
         k = n // step; m = mouth(talk); lid = next((('half', 'shut', 'half')[n - b] for b in blinks if 0 <= n - b < 3), None)
         show(self.shut, lid == 'shut'); show(self.half, lid == 'half'); show(self.irises, lid != 'shut')

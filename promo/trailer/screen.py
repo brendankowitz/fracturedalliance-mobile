@@ -84,7 +84,7 @@ def press(hand, n, at, up):
 # ---------------------------------------------------------------- the calls
 def room(shot=1):
     """All is well, and the line is open. Then the sign comes on."""
-    it = Room('ENGINE 4: OFF COURSE'); g = Glass((.0, 1.55, -.16), .2, .8); im = Image.new('RGB', (WIDE, TALL)); d = ImageDraw.Draw(im); d.ellipse((WIDE // 2 - 110, 170, WIDE // 2 + 110, 390), outline=rgb(CYAN, .8), width=8); d.text((WIDE // 2, 530), 'LINE OPEN', font=face(150), fill=rgb(CYAN), anchor='mm'); im = glowing(im, .5); once = []; since = 8
+    it = Room('ENGINE 4: OFF COURSE'); g = Glass((.0, 1.5, -.16), .2, 1.); im = Image.new('RGB', (WIDE, TALL)); d = ImageDraw.Draw(im); d.ellipse((WIDE // 2 - 110, 400, WIDE // 2 + 110, 620), outline=rgb(CYAN, .8), width=8); d.text((WIDE // 2, 210), 'LINE OPEN', font=face(170), fill=rgb(CYAN), anchor='mm'); im = glowing(im, .5); once = []; since = 8
     def pose(n):
         on = flash(n, since); it(n, on, key(n, (since, .0), (since + 10, .35), (130, .55))); it.plan(None if n < 40 else 0, 0, on, key(n, (0, 0.), (130, .2))); g.show(lines(im, n // 3), .2, CYAN, .35)
         cam((key(n, (0, 5.7), (131, 3.5)), key(n, (0, 1.6), (131, .5)), key(n, (0, 1.75), (131, 1.85))), (-3.6, key(n, (0, .1), (131, -.05)), key(n, (0, 1.75), (131, 1.95))), 27, .35)
