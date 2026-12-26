@@ -190,28 +190,29 @@ class Mouth:
         me = bpy.data.meshes.new('mouth'); me.from_pydata([(0, 0, 0)] * (n * m), [], [(r * m + c, (r + 1) * m + c, (r + 1) * m + c + 1, r * m + c + 1) for r in range(n - 1) for c in range(m - 1)]); [me.materials.append(x) for x in (skin, lip, dark)]; me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); self.o = bpy.data.objects.new('mouth', me); bpy.context.collection.objects.link(self.o); self(0, 0)
     def __call__(self, smirk, open_):
         z = self.z[:, None]; t = self.t[None, :]; at = lambda *ks: np.interp(z, *zip(*sorted(ks)))
-        w = at((.95, .74), (.3, .77), (0, .755), (-.42, .67), (-.7, .55), (-.86, .44), (-.98, .33), (-1.08, .25), (-1.16, .2)); d = at((.95, .74), (.3, .76), (-.12, .77), (-.42, .8), (-.64, .755), (-.84, .80), (-.94, .77), (-.99, .68), (-1.08, .42), (-1.16, .1))
+        w = at((.95, .74), (.3, .77), (0, .755), (-.42, .69), (-.7, .6), (-.86, .5), (-.98, .38), (-1.08, .27), (-1.16, .2)); d = at((.95, .74), (.3, .76), (-.12, .77), (-.42, .8), (-.64, .755), (-.84, .80), (-.94, .77), (-.99, .68), (-1.08, .42), (-1.16, .1))
         soft = np.ones(9) / 9; w, d = (np.convolve(np.pad(v[:, 0], 4, 'edge'), soft, 'valid')[:, None] for v in (w, d))
         y = w * np.sin(t); x = d * np.sign(np.cos(t)) * np.abs(np.cos(t)) ** .8; front = np.clip(np.cos(t) * 1.6, 0, 1); z = z + 0 * t
         bump = lambda cy, cz, sy, sz, much: much * np.exp(-((y - cy) / sy) ** 2 - ((z - cz) / sz) ** 2)
-        x = x + bump(0, .5, .1, .34, .16) + bump(0, .1, .105, .1, .24) + bump(0, .02, .16, .05, .05) + sum(bump(q * .135, .05, .055, .07, .1) + bump(q * .065, -.035, .035, .022, -.1) for q in (-1, 1))      # The nose.
-        x = x + bump(0, -.86, .2, .12, .05) + bump(0, -.2, .025, .07, -.018) + bump(.45, -.02, .2, .2, .05 + .05 * smirk) + bump(-.45, -.02, .2, .2, .05)      # Chin, the groove under the nose, and cheeks.
-        wide = .255 + .045 * smirk; mid = .022 * smirk; u = (y - mid) / wide; inside = np.clip(1 - u * u, 0, 1); line = -.43 + smirk * (.115 * np.clip(u, 0, 1.25) ** 1.7 + .012 * u) - .012 * (1 - smirk) * u * u; gap = open_ * .055 * inside ** .8
+        out = at((.95, .1), (.6, .14), (.22, .26), (.08, .3), (.01, .285), (-.04, .22), (-.085, .11), (-.13, 0)); thick = at((.95, .1), (.45, .105), (.2, .12), (.05, .125), (-.05, .11), (-.13, .09)); soften = lambda v: np.apply_along_axis(lambda c: np.convolve(np.pad(c, 5, 'edge'), np.ones(11) / 11, 'valid'), 0, v)
+        x = x + soften(out) * np.exp(-(np.abs(y) / soften(thick)) ** 2.3) + sum(bump(q * .135, -.02, .055, .06, .13) + bump(q * .072, -.095, .034, .014, -.03) + bump(q * .215, -.02, .025, .06, -.012) for q in (-1, 1))      # The nose: a ridge, a tip, two wings, and nostrils underneath, where they belong.
+        x = x + bump(0, -.86, .2, .12, .05) + bump(0, -.22, .03, .06, -.012) + bump(.45, -.02, .2, .2, .05 + .05 * smirk) + bump(-.45, -.02, .2, .2, .05)      # Chin, the groove under the nose, and cheeks.
+        wide = .27 + .04 * smirk; mid = .022 * smirk; u = (y - mid) / wide; inside = np.clip(1 - u * u, 0, 1); line = -.38 + smirk * (.115 * np.clip(u, 0, 1.25) ** 1.7 + .012 * u) - .012 * (1 - smirk) * u * u; gap = open_ * .055 * inside ** .8
         top = (.062 - .012 * np.exp(-(u / .13) ** 2) + .010 * np.exp(-((np.abs(u) - .28) / .16) ** 2)) * inside ** .6; low = .085 * inside ** .65; v = z - line; lips = inside > 0
         x = x + np.where(lips, .052 * inside ** .5 * np.exp(-((v - gap - top * .5) / (top * .62 + .006)) ** 2) + .068 * inside ** .5 * np.exp(-((v + gap + low * .5) / (low * .62 + .006)) ** 2), 0) - .05 * np.exp(-(v / (.011 + gap)) ** 2) * np.clip(1.12 - u * u, 0, 1) ** .4 - bump(0, -.6, .2, .05, .022)
-        cy = mid + wide; cz = -.43 + smirk * .127; x = x - np.exp(-((y - cy - .012) / .024) ** 2 - ((z - cz) / .035) ** 2) * (.02 + .035 * smirk) - np.exp(-((y - 2 * mid + cy) / .024) ** 2 - ((z + .43) / .035) ** 2) * .02
-        for q, much in ((1, .008 + .022 * smirk), (-1, .010)):      # The fold from the nose to the corner of the mouth.
-            h = np.clip((.06 - z) / .5, 0, 1); fold = q * (.2 + (.18 + .03 * smirk) * h ** .8); x = x - much * np.exp(-((y - fold) / .022) ** 2) * np.sin(math.pi * np.clip((.1 - z) / .56, 0, 1)) ** .8 + much * .7 * np.exp(-((y - fold - q * .07) / .06) ** 2) * np.sin(math.pi * np.clip((.1 - z) / .56, 0, 1))
+        cy = mid + wide; cz = -.38 + smirk * .127; x = x - np.exp(-((y - cy - .012) / .024) ** 2 - ((z - cz) / .035) ** 2) * (.014 + .014 * smirk) - np.exp(-((y - 2 * mid + cy) / .024) ** 2 - ((z + .38) / .035) ** 2) * .02
+        for q, much in ((1, .004 + .013 * smirk), (-1, .004)):      # The fold from the nose to the corner of the mouth.
+            h = np.clip((.04 - z) / .4, 0, 1); fold = q * (.21 + (.16 + .03 * smirk) * h ** .9); x = x - much * np.exp(-((y - fold) / .034) ** 2) * np.sin(math.pi * np.clip((.06 - z) / .44, 0, 1)) ** .8 + much * .7 * np.exp(-((y - fold - q * .07) / .06) ** 2) * np.sin(math.pi * np.clip((.06 - z) / .44, 0, 1))
         x = np.where(front > 0, x, d * np.cos(t)); me = self.o.data; me.vertices.foreach_set('co', np.stack([x, y, z], -1).astype('f').ravel())
         red = lips & (v < gap + top) & (v > -gap - low); dark = lips & (np.abs(v) < np.maximum(gap, .007)); kind = np.where(dark, 2, np.where(red, 1, 0))[:-1, :-1]; me.polygons.foreach_set('material_index', kind.astype('i').ravel()); me.update()
 def smile(shot=32):
     """Whoever picked it up. Only ever this much of them: it is the player, so it could be anybody."""
     skin = clay.clay('#b98468', '#8a5a44'); lip = clay.clay('#a45a50', '#7a3e38'); coat = clay.clay('#26304a', '#121828'); nail = clay.clay('#d8a890', '#b98468'); face = Mouth(skin, lip, clay.clay('#160606', '#080303'))
-    cyl(.4, 1.3, (-.2, 0, -2.0), skin, n=48); [ball(.21, (-.02, q * .79, .2), skin, (.75, .32, 1.1), n=32) for q in (-1, 1)]; [tube([(.05, q * .77, .02), (.0, q * .82, .0), (-.06, q * .88, .12), (-.08, q * .91, .28), (-.04, q * .89, .4), (.04, q * .8, .42)], .035, skin, True) for q in (-1, 1)]
+    cyl(.46, 1.3, (-.2, 0, -2.0), skin, n=48); [ball(.21, (-.02, q * .79, .2), skin, (.75, .32, 1.1), n=32) for q in (-1, 1)]; [tube([(.05, q * .77, .02), (.0, q * .82, .0), (-.06, q * .88, .12), (-.08, q * .91, .28), (-.04, q * .89, .4), (.04, q * .8, .42)], .035, skin, True) for q in (-1, 1)]
     lathe([(.47, .1), (.56, .12), (.62, 0), (.95, -.22), (1.6, -.42), (1.6, -.6), (.6, -.4)], (-.2, 0, -1.36), coat, 64); torus(.565, .022, (-.2, 0, -1.235), BRONZE())
     hs = Rig(new(cine.handset), (-.12, 1.75, .28)); parts = []
     for i, z in enumerate((-.3, -.1, .1, .29)): parts += new(tube, [(.30, -1.16, z - .02), (.62, -1.2, z), (.80, -1.06, z + .01), (.80, -.9, z + .02), (.70, -.8, z + .02)], .088 - .006 * abs(i - 1.2), skin, True) + new(ball, .045, (.79, -.835, z + .02), nail, (.5, 1, .8))
-    hand = Rig(parts, (.5, -1.0, 0)); red = lit('#ff5a3c', (2.3, 1.5, -.9), 70, .4); rim = lit('#ff8a4a', (-.9, 1.9, .5), 40, .3); cool = lit('#7aa4e0', (2.2, -2.4, -.2), 18, .8); say = heard(shot, who='you'); once = []
+    hand = Rig(parts, (.5, -1.0, 0)); red = lit('#ff5a3c', (2.0, 2.0, -.1), 95, .5); rim = lit('#ff8a4a', (-.9, 1.9, .5), 40, .3); cool = lit('#7aa4e0', (3.6, -1.3, .5), 12, .9); say = heard(shot, who='you'); once = []
     def pose(n):
         k = key(n, (36, 0.), (54, 1.)); word = min(1, say(n)) if n < 71 else 0; face(k, 0 if word < .15 else .45 if word < .5 else .9)
         away = key(n, (73, 0.), (83, 1.)); hs.set((.80 + jog('x', n // 2, .004), -2.72 - .9 * away, -.32 - .9 * away), (math.pi / 2, 0, -.12), 2.3); hand.set((0, -.9 * away, -.9 * away))
