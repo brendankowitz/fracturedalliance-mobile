@@ -163,8 +163,15 @@ export class Game {
     if (this.#demo === null) { this.#demo = new Show(freshSeed()); this.#settled(); this.#stage?.show('board'); }
     this.#go('title');
   }
-  /** Puts something on the canvas that no contract knows of. Whoever does so draws the interface for it. */
-  receive(make: Parameters<Stage['showGuest']>[0]): void { this.session = null; this.#demo = null; this.#stage?.showGuest(make); this.#go('guest'); }
+  /** Puts something on the canvas that no contract knows of. Whoever does so draws the interface for it. False when the title is up instead. */
+  receive(make: Parameters<Stage['showGuest']>[0]): boolean {
+    // The contract that is open here is kept as it is, unless another tab is further on.
+    if (!this.#catchUp()) return false;
+    this.#save();
+    this.session = null; this.#demo = null; this.#stage?.showGuest(make);
+    this.#go('guest');
+    return true;
+  }
   archive(): void { this.#go('archive'); }
   settings(): void { this.#go('settings'); }
 

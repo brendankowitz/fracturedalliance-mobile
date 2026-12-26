@@ -499,6 +499,22 @@ describe('an older tab with the same save', () => {
     old.title();
     expect(done).toHaveBeenCalledTimes(1);
   });
+  it('keeps the contract as it is before the flight for Odo, and does not open that over another screen', async () => {
+    const store = keep(before()), old = new Game(store), done = vi.fn();
+    old.play();
+    old.session?.setSpeed(1);
+    for (let n = 0; n < 40; n += 1) old.session?.advance(0.1);
+    const tick = old.session?.state.tick ?? 0;
+    expect(store.saved.run?.tick).toBeLessThan(tick);
+    await openRescue(old, { seed: 3, seen: false, done });
+    expect([old.screen, store.saved.run?.tick]).toEqual(['guest', tick]);
+
+    const other = new Game(keep(before()));
+    const opening = openRescue(other, { seed: 3, seen: false, done });
+    other.settings();
+    await opening;
+    expect([other.screen, other.rescue, done.mock.calls]).toEqual(['settings', null, [['brokenOff']]]);
+  });
   it('shows the title, and no belt, when the contract was over elsewhere', () => {
     const store = keep(before()), old = new Game(store);
     old.play();

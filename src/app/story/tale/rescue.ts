@@ -161,16 +161,19 @@ export class Fetching {
  * then another screen is up already, and the flight starts from the beginning the next time.
  */
 export async function openRescue(game: Game, { seed, seen, done }: { readonly seed: number; readonly seen: boolean; readonly done: (how: HowEnded) => void }): Promise<void> {
-  const end = (how: HowEnded): void => { game.rescue = null; done(how); };
+  const end = (how: HowEnded): void => { game.rescue = null; done(how); }, { screen, session } = game;
   try {
     const { Adrift } = await import('@render/Adrift');
+    // Whoever has gone elsewhere while it was loading is not fetched back.
+    if (game.screen !== screen || game.session !== session) { end('brokenOff'); return; }
     const rescue = new Fetching(mixSeed(seed, 303), seen, { cue: (name, how) => { game.cue(name, how); }, changed: () => { game.redraw(); }, done: end });
     game.rescue = rescue;
-    game.receive((app, art) => {
+    const shown = game.receive((app, art) => {
       const picture = new Adrift(app, art);
       rescue.show(picture);
       return { resize: (top) => { picture.resize(top); }, update: (dt) => { rescue.update(dt); }, destroy: () => { picture.destroy(); } };
     });
+    if (!shown) rescue.breakOff();
   } catch (error) {
     // Without the picture nobody can fly, and nobody may be kept from the rest of the story by that.
     console.error(error);
