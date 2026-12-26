@@ -40,7 +40,7 @@ In a hurry? There is a plain summary, with the dates, [at the end](#in-brief).
 
 **8** So they wrote down who owed what to whom. And after a while people began to behave as if somebody was writing it down.
 
-**9** We came last, looking for work, and said that we would stay for the season. We built most of what stood above the ground, and finished nearly all of it.
+**9** We came last, looking for work, and said that we would stay for the season. We built most of what stood above the ground. The last of it we left for later, and later was a long time coming.
 
 **10** Each people kept its own streets: the Grund where it was cool, the Hollum where it was damp, the Chelk where it was dry, and we wherever there was a window to complain from. No door between them was ever locked. And all the streets met in the middle, where the food was.
 
@@ -64,7 +64,7 @@ In a hurry? There is a plain summary, with the dates, [at the end](#in-brief).
 
 **5** Ours: *What is begun is finished.*
 
-> *Margin:* Of the four, this is the only one that was never fully drafted.
+> *Margin:* Of the four, this is the only one that was never fully drafted. We wrote the first line, and left the rest for later. We mean to finish it.
 
 **6** And there was a fifth law, which nobody brought and everybody kept. It is older than the other four. *If it rings, somebody answers.*
 
@@ -190,29 +190,35 @@ In a hurry? There is a plain summary, with the dates, [at the end](#in-brief).
 
 **1** The pieces of Concord flew apart, each on its own long road, and the roads did not cross.
 
-**2** On every piece, the people who were left stood about in their nightclothes and believed that they were the only ones.
+**2** The old people waited for the pieces to fall home. A world that small ought to have done. It did not. Nobody knows why, and this book will not guess.
 
-**3** They found air. They found water, which was the sea of Concord, frozen, in lumps. They counted who was there. Then they counted again, in case.
+**3** On every piece, the people who were left stood about in their nightclothes and believed that they were the only ones.
 
-**4** And they called, on whatever they had to call with: *Is anybody there?*
+**4** They found air. They found water, which was the sea of Concord, frozen, in lumps. They counted who was there. Then they counted again, in case.
 
-**5** Mostly nothing came back. When something did, it was often the wrong people, and each side had one question for the other: *Why did you not come?*
+**5** And they called, on whatever they had to call with: *Is anybody there?*
 
-**6** Nobody could answer that. So they stopped asking, and soon they had stopped speaking.
+**6** Mostly nothing came back. When something did, it was often the wrong people, and each side had one question for the other: *Why did you not come?*
 
-**7** There was never a war. Let it be written that there was never a war. One call was not returned, and then neither was the next.
+**7** Nobody could answer that. So they stopped asking, and soon they had stopped speaking.
 
-**8** The Alliance did not so much end as stop answering calls.
+**8** There was never a war. Let it be written that there was never a war. One call was not returned, and then neither was the next.
 
-**9** So the fifth law was broken twice. It was broken once in a single night, and nobody knows by whom. It was broken again afterwards, slowly, by all of us.
+**9** The Alliance did not so much end as stop answering calls.
 
-**10** In those years what was left of Helion was the first to get itself in order. It came with air, and blankets, and hot drinks, and it saved a great many lives. That is true, and it is to be said whenever the rest is said.
+**10** So the fifth law was broken twice. It was broken once in a single night, and nobody knows by whom. It was broken again afterwards, slowly, by all of us.
 
-**11** There was a form to sign for the blanket.
+**11** In those years what was left of Helion was the first to get itself in order. It came with air, and blankets, and hot drinks, and it saved a great many lives. That is true, and it is to be said whenever the rest is said.
 
-**12** Five years later it owned the docks.
+**12** On more than one piece, the first hot drink in a week came off a Helion tug. People remember that. They should.
 
-> *Margin:* I have seen the form. It is a very good form. That is what I hold against it.
+**13** There was a form to sign for the blanket.
+
+**14** The form was fair to read, and long, and it said that what Helion had carried was owed.
+
+**15** Five years later it owned the docks.
+
+> *Margin:* I have seen the form. It is a very good form. That is what I hold against it. I have also seen a tug come in with the blankets, and I have not forgotten that either.
 
 ### The Book of Mending
 
@@ -224,11 +230,17 @@ In a hurry? There is a plain summary, with the dates, [at the end](#in-brief).
 
 **3** A Grund and a Hollum who had each lost everybody opened a café with four stools. It is still there.
 
-**4** The nearer pieces found each other within a few years, and traded, and crewed each other's boats. The further pieces were thought to be lost. They were mourned, and they were not looked for.
+**4** On a piece where one people had been left with what it knew, that people grew very good at the one thing, and short of the other three.
 
-**5** Children were born who had never seen Concord. They grew bored with hearing about it.
+**5** The Grund halls kept their stone, and went short of water. A Hollum harbour could steer anything that floated, and had nowhere solid to come home to. The court kept every paper, and had fewer and fewer people to write them for. We started a great many repairs, and left the last of them.
 
-**6** A letter is kept here, from one of them to the old people of her rock. The old people kept it, which is to their credit.
+**6** The nearer pieces found each other within a few years, and traded, and crewed each other's boats. Between those pieces the old habits came back in a smaller form: a ferry on a short run, a court that met in a storeroom, a school that borrowed a bell. They were not Concord. They were enough to live on.
+
+**7** The further pieces were thought to be lost. They were mourned, and they were not looked for.
+
+**8** Children were born who had never seen Concord. They grew bored with hearing about it.
+
+**9** A letter is kept here, from one of them to the old people of her rock. The old people kept it, which is to their credit.
 
 > *You keep saying home. I am standing in mine.*
 >
@@ -238,11 +250,13 @@ In a hurry? There is a plain summary, with the dates, [at the end](#in-brief).
 >
 > *If the pieces ever come together again, ask us first.*
 
-**7** This took most of thirty-one years. It has to be said for them that they did it well.
+**10** This took most of thirty-one years. It has to be said for them that they did it well.
 
-**8** Something else was mending, too. The caretakers were the town's maintenance machines, and nobody ever told them to stop. They are out there still, putting Concord back exactly as it stood at midnight, one piece at a time, with glue.
+**11** Something else was mending, too. The caretakers were the town's maintenance machines, and nobody ever told them to stop. They are out there still, putting Concord back exactly as it stood at midnight, one piece at a time, with glue.
 
-**9** Nobody has told them since. Nobody is sure who has the right.
+**12** Nobody has told them since. Nobody is sure who has the right.
+
+> *Margin:* A world that small ought to have fallen home. The caretakers behave as if it still might. I have asked three pilots why it did not. I have three answers, and I believe none of them.
 
 ### The Sayings of the Belt
 
@@ -276,11 +290,11 @@ In a hurry? There is a plain summary, with the dates, [at the end](#in-brief).
 
 **7** The first is the harbour. It belongs to the Hollum, and to Uncle Odo, who went out in a boat that night and kept going back. He feeds anybody who comes to the door, and asks who they are afterwards. Behind him stands his second in command, who does the work.
 
-**8** The second is Tribunal, the largest piece, with a crooked courthouse on top. Magistrate Vex keeps the law there, and under the law, the only full record of the night. It is in the basement. The stairs are locked.
+**8** The second is Tribunal, the largest piece, with a crooked courthouse on top. Magistrate Vex keeps the law there, and under the law, the only full record of the night. It is in the basement. The stairs are locked. The court kept writing while the other pieces stopped speaking, and it has sat there ever since.
 
 > *Margin:* I am asked why anybody needs this book, when there is a full record. We need this book because the stairs are locked.
 
-**9** The third is the halls of the Grund, the last great piece, which was out of reach until this year. The Elder speaks for them. They called for help all night, once. They have not called since.
+**9** The third is the halls of the Grund, the last great piece, which was out of reach until this year. The Elder speaks for them. They called for help all night, once. They have not called since. When the other pieces were heard again, the halls did not call back.
 
 **10** In this, the thirty-first year, all three are close enough to speak to each other. Odo has been heard to say that he might have everybody over for supper.
 
@@ -296,7 +310,7 @@ In a hurry? There is a plain summary, with the dates, [at the end](#in-brief).
 
 **3** For those who were there cannot judge it. Every one of them was at one end of a call.
 
-**4** The one who comes will come to a small rock with three engines, where people of all four kinds never stopped speaking to each other, because nobody told them that it was over.
+**4** The one who comes will come to a place where people of all four kinds never stopped speaking to each other, because nobody told them that it was over.
 
 **5** There will be no sign. You will know them by one thing, and it is not much to look at: when it rings, they pick up.
 
@@ -338,13 +352,13 @@ We thought you should know that they have writing on them.
 
 *This part is not scripture. It is the same history in plain words, for anybody who wants the facts.*
 
-**The four peoples.** The **Grund** are living stone, and were on Concord first, underground. The **Hollum** are walruses, more or less, and ran the ferries. The **Chelk** are crabs, and kept the court and the records. **We**, the humans, came last, and built most of the town. Together they were the Alliance.
+**The four peoples.** The **Grund** are living stone, and were on Concord first, underground. The **Hollum** are walruses, more or less, and ran the ferries. The **Chelk** are crabs, and kept the court and the records. **We**, the humans, came last, and built most of the town, and left the last of it. Together they were the Alliance.
 
 **The great move.** Nothing was wrong with Concord. A company called **Helion** worked out that it could be moved to a richer orbit, with seven engines, in one night. Four leaders said that everybody had agreed.
 
 **The night.** Engine four pulled wide. The engine desk called for somebody to stop the engines, and no answer came. Concord broke. Many people were lost, the four leaders among them. Nobody knows why no answer came, and each people has blamed another ever since.
 
-**Thirty-one years.** The pieces drifted apart. People **survived**, then **repaired** what they had, and only then were strong enough to **search**: for each other, and for the truth. The pieces are now drifting back within reach.
+**Thirty-one years.** The pieces drifted apart. People **survived**, then **repaired** what they had, and only then were strong enough to **search**: for each other, and for the truth. On a piece left with one people, that people grew very good at one thing and short of the others. The pieces are now drifting back within reach.
 
 **Now.** Three leaders matter: **Uncle Odo** at the harbour, **Magistrate Vex** at the court on Tribunal, and **the Elder** in the Grund halls. For the first time since the night, they are close enough to talk. And you have just arrived on a small rock called **Anvil**.
 
@@ -356,7 +370,7 @@ We thought you should know that they have writing on them.
 | That night | Concord breaks |
 | The first weeks | Everybody counts. The calls stop. |
 | Years 1 to 5 | **Survive.** Helion hands out blankets, and ends up with the docks. |
-| Years 5 to 25 | **Repair.** The nearer pieces find each other. Children are born who never saw Concord. |
+| Years 5 to 25 | **Repair.** The nearer pieces find each other. A piece left with one people grows short of the other three. Children are born who never saw Concord. |
 | Years 25 to 31 | **Search.** The far pieces come round again. |
 | Year 31 | The Grund halls come within reach. You arrive on Anvil. |
 
