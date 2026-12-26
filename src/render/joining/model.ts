@@ -37,14 +37,14 @@ export const START = 460;
 export const SIDE = 92;
 /** Up to this speed, and this far off, everything stays up. */
 export const SLOW = 11, STRAIGHT = 14;
-const FAST = 23, CREEP = 7.5;
+const FAST = 19, CREEP = 7.5;
 /** Seconds that stone needs to come to rest against stone, and that the way across takes to be laid. */
 export const PRESS = { asked: 3, pushed: 11 } as const, BRIDGE = 6;
 /** How crooked they may stay. More than that slides back while they press. */
 const KEPT = 26;
 
 export const newApproach = (mood: Mood): Approach => ({
-  mood, age: 0, gap: START, speed: 13, aim: 0, x: 0, drift: 0, shove: 0, theirs: mood === 'asked' ? 58 : 40, theirDrift: 0, held: false, phase: 'closing', since: 0, landed: null,
+  mood, age: 0, gap: START, speed: 11, aim: 0, x: 0, drift: 0, shove: 0, theirs: mood === 'asked' ? 58 : 40, theirDrift: 0, held: false, phase: 'closing', since: 0, landed: null,
 });
 /** How far they are out of line. More than 0 is to the right of us. */
 export const offOf = (a: Approach): number => a.theirs - a.x;
@@ -81,7 +81,8 @@ export function advance(a: Approach, dt: number): void {
   }
   a.shove = 0;
   if (a.phase === 'pressing') {
-    const off = offOf(a), kept = Math.max(-KEPT, Math.min(KEPT, off)), back = (off - kept) * (1 - Math.exp(-dt / 1.6)) / 2;
+    // So much stone does not start to slide all at once.
+    const off = offOf(a), kept = Math.max(-KEPT, Math.min(KEPT, off)), back = (off - kept) * (1 - Math.exp((-dt * Math.min(1, a.since / 1.5)) / 1.4)) / 2;
     a.theirs -= back;
     a.x += back;
     if (a.since >= PRESS[a.mood]) { a.phase = 'bridging'; a.since = 0; }

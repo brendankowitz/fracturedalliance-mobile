@@ -27,6 +27,8 @@ const AMBER = 0xffb45a, GREEN = 0x6dffb0;
 const MARKS = [0.16, 0.5, 0.84] as const;
 const ourMark = (p: number): Point => ({ x: 58 + p * 140, y: -100 + p * 100 });
 const theirMark = (p: number): Point => ({ x: -188 + p * 140, y: 12 + p * 94 });
+/** What the panels of the rock view leave of the screen, and how much of the rock it fits in there. */
+const ROOM = { top: 146, bottom: 325, high: 364 } as const;
 /** How long a building takes to go down, and when each of those that go does. */
 const SINKING = 3.2;
 
@@ -44,6 +46,8 @@ export class Joining {
   readonly #app: Application;
   readonly #art: Art;
   readonly #sky: Sprite;
+  /** The sky over the rock view, which this one turns into at the end. */
+  readonly #dawn: Sprite;
   readonly #shade = new Graphics();
   readonly #dust = new Graphics();
   readonly #world = new Container();
@@ -66,6 +70,10 @@ export class Joining {
   #joint: Joint | null = null;
   #noises: Noise[] = [];
   #room = { top: 0, bottom: 0 };
+  /** How much the panel below covers, as far as the view has followed it. */
+  #low = -1;
+  #going = false;
+  #home = 0;
   #age = 0;
   #passed = 0;
   /** How hot the seam still is. */
@@ -83,6 +91,8 @@ export class Joining {
     this.approach = approach;
     this.#colonies = colonies;
     this.#sky = new Sprite(art.still(approach.mood === 'asked' ? 'sky-home' : 'sky-war'));
+    this.#dawn = new Sprite(art.still('sky-home'));
+    this.#dawn.alpha = 0;
     this.#ours = new RockPicture(art, colonies.ours, 'home');
     this.#theirs = new RockPicture(art, colonies.theirs, 'rival-grund');
     this.#ours.view.tint = this.#theirs.view.tint = EVENING[approach.mood];
@@ -98,7 +108,7 @@ export class Joining {
     this.#far.addChild(this.#theirs.view);
     this.#near.addChild(this.#ours.view, this.#nozzles);
     this.#world.addChild(this.#far, this.#below.view, this.#near, this.#lamps.view, this.#guides, ...this.#ferries.map(({ view }) => view), this.#effects.view, this.#above.view);
-    app.stage.addChild(this.#sky, this.#shade, this.#dust, this.#world);
+    app.stage.addChild(this.#sky, this.#dawn, this.#shade, this.#dust, this.#world);
     if (approach.mood === 'pushed') this.#man();
   }
 
@@ -117,18 +127,37 @@ export class Joining {
   /** Keeps both rocks between the panels: ours low at first, and the pair in the middle at the end. */
   resize(top: number, bottom: number): void {
     this.#room = { top, bottom };
+    if (this.approach.phase === 'closing') this.#low = bottom;
     const { width, height } = this.#app.screen, cover = Math.max(width / 390, height / 844);
-    this.#sky.width = 390 * cover; this.#sky.height = 844 * cover; this.#sky.x = (width - this.#sky.width) / 2;
+    for (const sky of [this.#sky, this.#dawn]) { sky.width = 390 * cover; sky.height = 844 * cover; sky.x = (width - sky.width) / 2; }
     this.#shade.clear().rect(0, 0, width, height).fill({ color: 0x05060d, alpha: 0.3 });
     this.#frame();
   }
   #frame(): void {
-    const { width, height } = this.#app.screen, { top, bottom } = this.#room, free = Math.max(200, height - top - bottom), { gap } = this.approach;
+    const { width, height } = this.#app.screen, { top } = this.#room, bottom = this.#low, free = Math.max(200, height - top - bottom), { gap } = this.approach;
     const scale = Math.min(width / 640, free / (590 + 0.5 * gap)), over = Math.max(0, free - (590 + gap) * scale);
-    this.#world.scale.set(scale);
     // At first we are seen to go sideways. The nearer they are, the more the view keeps the pair in the middle.
-    const { x } = offsetOf(this.approach), middle = (-118 + this.approach.x + x / 2) * ease(gap, 330, 0);
-    this.#world.position.set(width / 2 - middle * scale, height - bottom - over / 2 - 262 * scale);
+    const { x } = offsetOf(this.approach), ours = -118 + this.approach.x, middle = (ours + x / 2) * ease(gap, 330, 0);
+    // In the end it goes down to our own rock, to where the rock view will have it a moment later.
+    const p = ease(this.#home), room = height - ROOM.top - ROOM.bottom, near = Math.min(width / 390, Math.max(0.6, room / ROOM.high)), low = ROOM.top + Math.min(Math.max(room / 2, 246 * near), room - 118 * near);
+    const mix = (from: number, to: number): number => from + (to - from) * p, now = mix(scale, near), centre = mix(middle, ours);
+    this.#world.scale.set(now);
+    this.#world.position.set(width / 2 - centre * now, mix(height - bottom - over / 2 - 262 * scale, low));
+  }
+  /** Goes over to the rock view: down to our own ground, while the day comes. Nothing else is to be done here after that. */
+  goHome(): void { this.#going = true; }
+  /** Whether it is there. */
+  get isHome(): boolean { return this.#home >= 1; }
+  #dayBreaks(dt: number): void {
+    if (!this.#going) return;
+    this.#home = motion.calm ? 1 : Math.min(1, this.#home + dt / 1.5);
+    const p = ease(this.#home), from = EVENING[this.approach.mood], part = (shift: number): number => { const c = (from >> shift) & 255; return Math.round(c + (255 - c) * p) << shift; }, tint = part(16) + part(8) + part(0);
+    this.#ours.view.tint = this.#theirs.view.tint = tint;
+    if (this.#joint !== null) this.#joint.view.tint = tint;
+    this.#dawn.alpha = p;
+    this.#shade.alpha = this.#lamps.view.alpha = this.#dust.alpha = 1 - p;
+    this.#nozzles.alpha = 1 - p;
+    for (const { view } of this.#ferries) view.alpha *= 1 - p;
   }
 
   /** Where the middle of each rock is, in the picture. */
@@ -154,6 +183,7 @@ export class Joining {
     if (before === 'pressing' && a.phase === 'bridging') this.#noises.push('bridge');
     this.#cooling = a.phase === 'pressing' ? a.since / PRESS[a.mood] : a.phase === 'closing' ? 0 : this.#cooling * Math.exp(-dt / 9);
     if (before === 'bridging' && a.phase === 'resting') this.#noises.push('done');
+    this.#low += (this.#room.bottom - this.#low) * (1 - Math.exp(-dt * 3));
     this.#frame();
     const { ours, theirs } = this.#middles();
     this.#near.position.set(ours.x, ours.y);
@@ -168,6 +198,7 @@ export class Joining {
     if (a.phase === 'pressing') this.#press(ours, dt);
     if (a.phase !== 'closing') this.#give(ours, theirs);
     this.#sink(dt);
+    this.#dayBreaks(dt);
     this.#joint?.update(dt, a.phase === 'pressing' ? 0 : a.phase === 'bridging' ? ease(a.since / BRIDGE, 0.05, 0.92) : 1, a.phase === 'pressing' ? a.since / PRESS[a.mood] : 1, a.mood === 'pushed' ? this.#cooling : 0);
     this.#below.end();
     this.#lamps.end();
@@ -396,6 +427,6 @@ export class Joining {
   }
 
   destroy(): void {
-    for (const view of [this.#sky, this.#shade, this.#dust, this.#world]) { this.#app.stage.removeChild(view); view.destroy({ children: true }); }
+    for (const view of [this.#sky, this.#dawn, this.#shade, this.#dust, this.#world]) { this.#app.stage.removeChild(view); view.destroy({ children: true }); }
   }
 }

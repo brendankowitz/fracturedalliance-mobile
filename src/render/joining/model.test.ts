@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { advance, isStraight, newApproach, offOf, SIDE, type Approach, type Mood } from './model';
+import { advance, isStraight, newApproach, offOf, offsetOf, restOf, SIDE, type Approach, type Mood } from './model';
 
 const DT = 1 / 60;
 function fly(mood: Mood, pilot: (a: Approach) => void): Approach {
@@ -27,4 +27,18 @@ it('takes 30 to 60 seconds, however it is flown', () => {
     expect(a.age).toBeGreaterThan(30);
     expect(a.age).toBeLessThan(62);
   }
+});
+it.each(['asked', 'pushed'] as const)('%s: nothing jumps when they touch, however crooked', (mood) => {
+  const a = newApproach(mood);
+  let before = offsetOf(a);
+  while (a.phase !== 'resting') {
+    a.aim = -SIDE;
+    advance(a, DT);
+    const now = offsetOf(a);
+    // Long after the swing to the side, which is meant to be seen.
+    if (a.gap < 40) expect(Math.abs(now.x - before.x) + Math.abs(now.y - before.y)).toBeLessThan(0.75);
+    before = now;
+  }
+  const rest = restOf(a);
+  expect(Math.abs(before.x - rest.x)).toBeLessThan(0.5);
 });

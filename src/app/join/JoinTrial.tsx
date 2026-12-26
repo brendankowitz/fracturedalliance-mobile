@@ -23,6 +23,7 @@ class Trial {
   readonly place: Place;
   readonly approach: Approach;
   readonly #carts = new Carts();
+  #picture: Joining | null = null;
   #then = 0;
   #watching: (() => void) | null = null;
 
@@ -35,14 +36,18 @@ class Trial {
   begin(): void {
     const { game, place: { ours, theirs }, approach } = this;
     game.receive((app, art) => {
-      const picture = new Joining(app, art, approach, { ours, theirs });
+      const picture = this.#picture = new Joining(app, art, approach, { ours, theirs });
       return {
         resize(top, bottom) { picture.resize(top, bottom); },
-        update(dt) { for (const noise of picture.update(dt)) game.cue(CUES[noise]); },
+        update: (dt) => {
+          for (const noise of picture.update(dt)) game.cue(CUES[noise]);
+          if (picture.isHome) this.settle();
+        },
         destroy() { picture.destroy(); },
       };
     });
   }
+  goHome(): void { this.#picture?.goHome(); }
   /** `aim` is how far to the right of where we began. */
   steer(aim: number): void { this.approach.aim = Math.max(-SIDE, Math.min(SIDE, aim)); }
   hold(on: boolean): void { this.approach.held = on && this.approach.phase === 'closing'; }
@@ -80,7 +85,7 @@ const wordsFor = (a: Approach): string => {
   if (a.phase === 'bridging') return a.mood === 'asked' ? 'The bridge is coming down.' : 'It has stopped. Somebody lays plates over the seam.';
   if (a.phase === 'resting') return a.mood === 'asked' ? 'The Elder: “Come over. There is soup left.”' : 'One half is lit, and the other is dark.';
   if (a.mood === 'asked') return way < 0.3 ? 'The Elder: “You read it to the end. We will come and stand by you.”' : way < 0.65 ? 'Boats go over and back. One of them brings soup.' : 'The Elder: “Gently now. My teapot is still on its shelf.”';
-  return way < 0.2 ? 'They said no. Their sirens have started.' : way < 0.68 ? 'Their lights go out, street by street. Their boats are leaving.' : 'The last boat is away. Nobody is there now.';
+  return way < 0.2 ? 'They said no. Their sirens have started.' : way < 0.8 ? 'Their lights go out, street by street. Their boats are leaving.' : 'The last boat is away. Nobody is there now.';
 };
 const buildings = (n: number): string => (n === 0 ? 'no building' : `${n} ${n === 1 ? 'building' : 'buildings'}`);
 
@@ -158,7 +163,7 @@ function Running({ trial, straightOn }: { readonly trial: Trial; readonly straig
     if (straightOn) trial.skip(); else trial.begin();
   }, [screen, trial, straightOn]);
   useEffect(() => () => { trial.end(); }, [trial]);
-  return <><App game={game} />{screen === 'guest' && <div className="fa join-over"><Flying trial={trial} on={() => { trial.settle(); }} /></div>}</>;
+  return <><App game={game} />{screen === 'guest' && <div className="fa join-over"><Flying trial={trial} on={() => { trial.goHome(); }} /></div>}</>;
 }
 
 const MOODS: readonly Mood[] = ['asked', 'pushed'];
