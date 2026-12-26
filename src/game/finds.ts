@@ -37,7 +37,7 @@ export type FindsCommand =
 export type FindsEvent = { readonly type: 'find'; readonly rock: number; readonly id: string };
 
 export const RICH_DAYS = 40;
-/** A truth has this many hints. After that, papers from the last night are only worth something to a collector. */
+/** A truth has this many hints. After that, and in the new story, papers from the last night are only worth something to a collector. */
 const HINTS = 4, SPARE_HINT = 40;
 
 export const findOf = (id: string): Find | undefined => FINDS.find((find) => find.id === id);
@@ -98,7 +98,7 @@ export const finds: System = {
       if (effect.rich) mine.rich.push({ rock, until: state.tick + RICH_DAYS * DAY });
     } else if ('unlock' in effect) mine.unlocks = [...new Set([...mine.unlocks, effect.unlock])];
     else if ('plateHint' in effect) {
-      if (mine.hints < HINTS) { mine.hints += 1; mine.hinting = true; } else state.credits += SPARE_HINT;
+      if (state.tale === null && mine.hints < HINTS) { mine.hints += 1; mine.hinting = true; } else state.credits += SPARE_HINT;
     } else return false;
     events.push(command);
     return true;

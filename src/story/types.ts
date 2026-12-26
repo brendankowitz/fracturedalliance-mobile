@@ -1,6 +1,6 @@
 /** The shape of everything written for the game. Data only: what it does is decided by whoever reads it. */
 
-export type Speaker = 'marlow' | 'vex' | 'odo' | 'elder' | 'crew' | 'helion';
+export type Speaker = 'marlow' | 'vex' | 'odo' | 'elder' | 'wren' | 'crew' | 'helion';
 export type Rival = 'kryll' | 'hollum' | 'grund';
 export type Ore = 'greyline' | 'ember' | 'verdite' | 'nightglass';
 export type TruthId = 'engineer' | 'clerk' | 'seller' | 'vote' | 'prospectus' | 'family';

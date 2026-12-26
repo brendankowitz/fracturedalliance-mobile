@@ -1,4 +1,5 @@
 /** Contract 4: Vex asks for more each time, and Odo says no each time. He is wrong, and only Vex's trust says so. */
+import { CONTRACT_STORY, type ContractStory } from '../contracts';
 import type { TaleContract } from './types';
 
 /** What Odo says of each demand, by its id in ../people.ts. The demands themselves are the same as ever. */
@@ -83,3 +84,6 @@ export const CONTRACT_4: TaleContract = {
     command: [{ who: 'vex', lines: ['Your command building has been closed by the court. And by the ships. It was mainly the ships.'] }],
   },
 };
+
+/** The old words, which are played until the calls above have their days in src/app/story/tale/contract-4.ts. */
+export const contract4: ContractStory = CONTRACT_STORY['4'];

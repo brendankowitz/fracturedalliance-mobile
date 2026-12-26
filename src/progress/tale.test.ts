@@ -1,0 +1,132 @@
+/** The new story in the save: how a charter of it begins, what it carries, and that the old one is never touched by it. */
+import { afterEach, describe, expect, it } from 'vitest';
+import { contractsOf, nextContracts, type ContractId } from '@game/contracts';
+import { newGame } from '@game/newGame';
+import { contractOf } from '@game/state';
+import { step } from '@game/step';
+import { NEW_TALE, type Tale } from '@game/tale';
+import { onward, storeFor, taleFrom } from './address';
+import { afterWin, canSkipAhead, choicesOf, deal, isNewer, joined, lasting, mustName, newCharter, newProfile, nextTale, parseOther, parseProfile, settle, taleStore, type Profile } from './profile';
+
+const at = (words: string): Profile => taleFrom(new URLSearchParams(words), 5);
+const saved = (profile: object): Profile | null => parseProfile(JSON.stringify(profile));
+const ASKED: Tale = { kept: [1, 2, 3, 4], burned: [], vex: 'asked', elder: null };
+
+describe('which story a charter is of', () => {
+  it('is the old one, until the switch is turned', () => {
+    expect(newProfile(5).tale).toBeNull();
+    expect(newCharter(newProfile(5), 6, 'union').tale).toBeNull();
+    expect(newGame('2', 5).tale).toBeNull();
+  });
+  it('is never let in by a release whose saves an earlier one would take for its own', () => {
+    // See `BEGINS` for what to do when this fails.
+    const fresh = newProfile(5), { version }: { readonly version: number } = fresh;
+    expect(nextTale(fresh) === null || version > 4).toBe(true);
+  });
+  it('is the new one again after the new one, with nothing settled and nothing of how the old one ended', () => {
+    const next = newCharter({ ...at('tale=6&vex=stormed&burned=2'), ending: 'sell' }, 9, 'union', true);
+    expect(next).toMatchObject({ tale: NEW_TALE, contract: '1', path: [], joined: null, before: null, blueprints: [], picks: 0 });
+    expect(canSkipAhead(at('tale=6'))).toBe(false);
+  });
+  it('picks the contracts, and goes with the run from one to the next', () => {
+    const profile = at('tale=4&burned=2'), run = deal(profile);
+    expect(run.tale).toEqual({ kept: [1, 3], burned: [2], vex: null, elder: null });
+    expect(contractOf(run)).toBe(contractsOf(NEW_TALE)['4']);
+    run.tale = { ...NEW_TALE, vex: 'stormed' };
+    expect(settle(profile, { ...run, result: 'won' })).toMatchObject({ contract: '4', path: ['1', '2', '3a', '4'], tale: { vex: 'stormed' } });
+    // Whatever was settled in a contract that is lost is still to be settled.
+    expect(settle(profile, { ...run, result: 'lost' }).tale).toEqual(profile.tale);
+  });
+  it('ends where its charts end, and the old one goes on', () => {
+    expect([nextContracts('6', null), nextContracts('6', NEW_TALE)]).toEqual([['7'], []]);
+    expect(choicesOf(at('tale=2'))).toEqual([]);
+    expect(choicesOf(afterWin(at('tale=2'), '2', 90))).toEqual(['3a', '3b']);
+  });
+  it('gives nothing to the old plates, and has its own best days', () => {
+    const before: Profile = { ...at('tale=1'), plates: [1, 2], best: { 1: 70 } }, won = afterWin(before, '1', 90);
+    expect(won).toMatchObject({ plates: [1, 2], best: { 1: 70 }, taleBest: { 1: 90 }, contract: '2' });
+    expect(afterWin({ ...newProfile(5), taleBest: { 1: 90 } }, '1', 80)).toMatchObject({ plates: [1], best: { 1: 80 }, taleBest: { 1: 90 } });
+  });
+  it('names nobody, and has no truth in its runs', () => { expect(mustName({ ...at('tale=6'), contract: '7' })).toBe(false); });
+});
+
+describe('a save of the new story', () => {
+  it('comes back as it was, with a contract half played', () => {
+    const profile: Profile = { ...at('tale=6&vex=asked&burned=3'), joined: { who: 'grund', how: 'pushed' } }, run = deal(profile);
+    for (let n = 0; n < 700; n += 1) step(run);
+    expect(saved({ ...profile, run })).toEqual({ ...profile, run });
+  });
+  it('stays in the new story however damaged, and keeps every choice that can still be read', () => {
+    const profile = at('tale=6'), run = deal(profile), read = (tale: unknown): unknown => saved({ ...profile, run, tale })?.tale;
+    expect(read({ kept: [1, 'x', 9], burned: [1, 2, 2], vex: 'asked', elder: 4 })).toEqual({ kept: [1], burned: [2], vex: 'asked', elder: null });
+    expect(read({})).toEqual(NEW_TALE);
+    expect(read(undefined)).toEqual(ASKED);
+    expect(saved({ ...profile, joined: { who: 'us', how: 'asked' } })?.joined).toBeNull();
+    // A run is of the same story as its charter, or it is no run of it.
+    expect(saved({ ...profile, run: { ...run, tale: null } })).toMatchObject({ tale: ASKED, run: null });
+    expect(saved({ ...profile, run: { ...run, tale: { kept: [7] } } })).toMatchObject({ tale: ASKED, run: null });
+  });
+  it('is left alone on a contract that this game has not got yet', () => {
+    const last = { ...at('tale=6'), contract: '7' };
+    expect(isNewer(JSON.stringify(last))).toBe(true);
+    expect(isNewer(JSON.stringify({ ...last, tale: null }))).toBe(false);
+  });
+});
+
+describe('two windows', () => {
+  const old = (change: object): string => {
+    return JSON.stringify({ ...newProfile(5), version: 3, ...change, tale: undefined, joined: undefined, taleBest: undefined });
+  };
+  const same = { seed: 5, charter: 1, captain: 'union' as const };
+  it('do not turn the old story of an older one into the new one, nor the other way round', () => {
+    const mine: Profile = { ...at('tale=1'), ...same };
+    // Both began the same charter. Ours is the later game, and it goes on.
+    expect(parseOther(old({ ...same, plates: [3] }), mine)).toMatchObject({ tale: NEW_TALE, plates: [3] });
+    // That one got further in it before ours was written.
+    expect(parseOther(old({ ...same, contract: '2', path: ['1'], attempts: 1 }), mine)).toMatchObject({ tale: null, contract: '2' });
+    const further = parseOther(old({ ...same, contract: '2', path: ['1'], attempts: 1 }), { ...newProfile(5), ...same });
+    expect(further).toMatchObject({ tale: null, contract: '2' });
+  });
+  it('keep the best days of both stories', () => {
+    const mine: Profile = { ...at('tale=2'), taleBest: { 1: 80, 2: 100 } }, theirs: Profile = { ...at('tale=2'), taleBest: { 1: 70 }, best: { 4: 9 } };
+    expect(joined(mine, theirs, null)).toMatchObject({ taleBest: { 1: 70, 2: 100 }, best: { 4: 9 } });
+  });
+});
+
+describe('the address', () => {
+  it.each(Object.keys(contractsOf(NEW_TALE)).filter((id) => id !== '7') as ContractId[])('begins at contract %s, and can be played from there', (contract) => {
+    const profile = at(`tale=${contract}`), run = deal(profile);
+    expect(saved(profile)).toEqual(profile);
+    expect(run).toMatchObject({ contract, result: null });
+    for (let n = 0; n < 400; n += 1) step(run);
+    expect(saved({ ...profile, run })?.run).toEqual(run);
+  });
+  it('says what was chosen, as far as anybody can have chosen it', () => {
+    expect(at('tale=6&vex=stormed&burned=1,3,9')).toMatchObject({ path: ['1', '2', '3a', '4', '5a'], tale: { kept: [2, 4], burned: [1, 3], vex: 'stormed', elder: null } });
+    expect(at('tale=3a&vex=stormed&burned=4')).toMatchObject({ path: ['1', '2'], plans: ['turret'], tale: { kept: [1, 2], burned: [], vex: null } });
+    for (const words of ['tale', 'tale=', 'tale=7', 'tale=nonsense']) expect(at(words)).toEqual({ ...newProfile(5), tale: NEW_TALE });
+  });
+  it('leads by the other roads when it says so', () => {
+    expect(at('tale=6&by=3b,5b').path).toEqual(['1', '2', '3b', '4', '5b']);
+    expect(at('tale=6&by=5b').path).toEqual(['1', '2', '3a', '4', '5b']);
+    expect(at('tale=4&by=nonsense').path).toEqual(['1', '2', '3a']);
+  });
+  describe('in a browser', () => {
+    afterEach(() => { localStorage.clear(); });
+    it('begins once, and goes on from there wherever it stands among the rest', () => {
+      storeFor('?glass=wren&tale=4&vex=asked', 5);
+      const begun = taleStore.read(), stays = onward('?glass=wren&tale=4&vex=asked');
+      expect(parseProfile(begun)).toMatchObject({ contract: '4' });
+      expect(stays).toBe('?glass=wren&tale=');
+      storeFor(stays ?? '', 6);
+      expect(taleStore.read()).toBe(begun);
+      expect([onward('?tale'), onward('?fresh'), onward('')]).toEqual([null, null, null]);
+    });
+    it('writes over nothing that a later game has kept', () => {
+      const later = '{"version":99,"seed":1}';
+      taleStore.write(later);
+      for (const search of ['?tale', '?tale=4']) { storeFor(search, 5); expect(taleStore.read()).toBe(later); }
+    });
+  });
+  it('leaves the captain to be chosen when nothing else is asked for', () => { expect([at('tale').captain, lasting(at('tale').heard)]).toEqual([null, []]); });
+});

@@ -3,7 +3,7 @@ import type { Call, Deed, Reply, Speaker, Talk } from '../types';
 import type { ContractStory, StoryContractId } from '../contracts';
 
 /** `somebody` is a voice from far away, that nobody here has ever heard. */
-export type TaleSpeaker = Speaker | 'wren' | 'somebody';
+export type TaleSpeaker = Speaker | 'somebody';
 /** Who or what is on the glass, when it is not simply whoever is speaking. */
 export type TaleLook = 'hiding' | 'sos' | 'news' | 'recording' | 'advisor';
 /** What the big choices set in motion: the flight to fetch Odo, the two ways into the court, the two ways to the Elder, and the two endings. */
@@ -29,6 +29,8 @@ export interface TaleTalk extends Omit<Talk, 'who'> {
 }
 export interface TaleReply extends Omit<Reply, 'deed'> {
   readonly deed?: TaleDeed;
+  /** Shown between the two taps, for what cannot be taken back. */
+  readonly sure?: string;
   /** What is said to that, at once, one after another. */
   readonly after?: readonly TaleTalk[];
 }

@@ -8,6 +8,7 @@ import type { CueName } from '../../audio/cues';
 import { called } from '../../rockName';
 import type { Session } from '../../Session';
 import type { Call, GlassLook, Reply } from '../../story';
+import { rivalOf } from '../../story/who';
 import { Replies } from '../Calling';
 import { Figure } from '../Figure';
 import { moodOf, Trust } from '../Trust';
@@ -76,7 +77,7 @@ function Picture({ look, call, talks, still, odd, sour }: {
 }
 
 export function GlassCall({ session, call, answer, cue, calm }: { readonly session: Session; readonly call: Call; readonly answer: (reply: Reply) => void; readonly cue: (name: CueName) => void; readonly calm: boolean }): ReactElement {
-  const look = lookFor(call), { name, from, light, trust, shows } = LOOKS[look], rings = call.rings === true, sos = look === 'sos';
+  const { state } = session, look = lookFor(call, state), { name, from, light, shows } = LOOKS[look], rings = call.rings === true, sos = look === 'sos';
   // Whoever goes on speaking is still on the line.
   const [line, setLine] = useState<GlassLook | null>(null), open = line === look, pane = useRef<HTMLDivElement>(null), stood = useRef<number | null>(null), [awake, setAwake] = useState<string | null>(null), offered = `${call.id} ${open ? 'open' : 'rings'}`, deaf = awake !== offered, [silent, setSilent] = useState<string | null>(null), talks = open && silent !== call.id;
   // Whether the finger went down before the buttons listened. Then it was not meant for them, however late it lifts.
@@ -120,7 +121,7 @@ export function GlassCall({ session, call, answer, cue, calm }: { readonly sessi
     pane.current?.parentElement?.animate([{ transform: `translateY(${String(from - to)}px)` }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2, .8, .25, 1)' });
   }, [open, calm]);
 
-  const { relations } = session.state, level = trust === undefined ? null : relations.trust[trust], odd = call.odd === true || (trust !== undefined && relations.breaking[trust] !== null);
+  const { relations } = state, rival = rivalOf(call.who, state), level = rival === null ? null : relations.trust[rival], odd = call.odd === true || (rival !== null && relations.breaking[rival] !== null);
   // A find has a name and a place of its own.
   const { title, where } = open && call.scene !== undefined ? call.scene : { title: name, where: from };
   return (

@@ -8,7 +8,8 @@ import { isTide } from '@game/tide';
 import { hauler } from '@game/trade';
 import { shootsShips } from '@game/turrets';
 import { MAKES } from '../money';
-import { atStart, SHORT } from '../story/people';
+import { atStart } from '../story/people';
+import { shortOf } from '../story/who';
 import { hasCrew, toAdd } from './build';
 import { battleLine } from './fleet';
 import type { Tells } from './tells';
@@ -16,7 +17,7 @@ import { days } from './words';
 
 const NAMES: Readonly<Record<Side, string>> = { us: 'Our', kryll: 'Chelk', hollum: 'Hollum', grund: 'Grund', helion: 'Helion' };
 /** Whose ships they are. Whoever can be talked to under Comms is called by their name, and before that nobody knows it. */
-const whose = (state: GameState, side: Side): string => (side === 'us' || side === 'helion' || !contractOf(state).views.includes('comms') ? NAMES[side] : `${atStart(SHORT[side])}’s`);
+const whose = (state: GameState, side: Side): string => (side === 'us' || side === 'helion' || !contractOf(state).views.includes('comms') ? NAMES[side] : `${atStart(shortOf(side, state))}’s`);
 
 /** How many days before a raid the crew asks for guns. */
 const ASKS_FOR_GUNS = 8;

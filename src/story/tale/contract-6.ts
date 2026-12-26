@@ -1,4 +1,5 @@
 /** Contract 6: win the Elder, by asking or by pushing. Nobody employs us any more. The harbour raids us, and means well. */
+import { CONTRACT_STORY, type ContractStory } from '../contracts';
 import type { Step } from './court';
 import type { TaleCall, TaleContract } from './types';
 
@@ -96,3 +97,6 @@ export const CONTRACT_6: TaleContract = {
     command: [{ who: 'crew', lines: ['Command is down, captain. The harbour\'s people came in to free Odo, and he gave them soup.', 'They said that it was a very good trick. They took him home for it, and he walked back.'] }],
   },
 };
+
+/** The old words, which are played until the calls above have their days in src/app/story/tale/contract-6.ts. */
+export const contract6: ContractStory = CONTRACT_STORY['6'];

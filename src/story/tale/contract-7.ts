@@ -1,4 +1,5 @@
 /** Contract 7: the harbour, and everybody we asked. The choice at its gate, and what follows, are in endings.ts. */
+import { CONTRACT_STORY, type ContractStory } from '../contracts';
 import type { Step } from './court';
 import type { TaleContract } from './types';
 
@@ -66,3 +67,6 @@ export const THE_CHOICE: Readonly<Record<'both' | 'force', Step>> = {
   both: { who: 'marlow', look: 'advisor', lines: ['There are two ways to do this, captain. One of them is to ring him up, and not put it down again.', 'The other one is a handle. I have sat beside a handle. I would only say that it does not feel like much.'] },
   force: { who: 'marlow', look: 'advisor', lines: ['There is only one way left, captain. I did look for the other one.', 'It was two people, and we pushed them both.'] },
 };
+
+/** The old words, which are played until the calls above have their days in src/app/story/tale/contract-7.ts. */
+export const contract7: ContractStory = CONTRACT_STORY['7'];

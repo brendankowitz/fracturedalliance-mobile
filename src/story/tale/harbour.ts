@@ -5,9 +5,9 @@
  * `HARBOUR_KNOWN` is for contracts 6 and 7, once we know what he did: there is no trade and no trust with him then.
  */
 import type { Person, Situation } from '../people';
-import type { TaleSpeaker, TaleTalk } from './types';
+import type { TaleTalk } from './types';
 
-export const HARBOUR: Omit<Person, 'speaker'> & { readonly speaker: TaleSpeaker } = {
+export const HARBOUR: Person = {
   speaker: 'wren',
   demands: [
     {

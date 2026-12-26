@@ -33,7 +33,7 @@ export class Session {
   readonly looks: Looks = { board: { kind: null, cell: null }, map: { rock: null, from: null, pull: null, spot: null }, barrage: { from: null, to: null, kept: [] }, burn: null };
   call: Call | null = null;
   /** Whether calls come on the pane of glass, as in the new story. */
-  glass = false;
+  glass: boolean;
   /** Whether a finger is on the screen. Nobody comes on the glass while it is, or they would cut into whatever it is doing. */
   touched = false;
   note = '';
@@ -58,6 +58,7 @@ export class Session {
 
   constructor(state: GameState, heard: readonly string[], paused: boolean, charter: Charter = NO_CHARTER) {
     this.state = state;
+    this.glass = state.tale !== null;
     this.#charter = charter;
     this.heard = heard;
     if (paused) this.speed = 0;

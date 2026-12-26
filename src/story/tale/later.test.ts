@@ -6,20 +6,24 @@ import * as contract6 from './contract-6';
 import * as contract7 from './contract-7';
 import * as court from './court';
 import * as endings from './endings';
+import { TALE_FINDS } from './finds';
+import { TALE_FORKS } from './forks';
 import * as harbour from './harbour';
 import * as later from './later';
 import * as recordings from './recordings';
 import { isFor, type Only, type SoFar, type TaleCall, type TaleTalk } from './types';
+import { FINDS } from '../finds';
 import { PEOPLE } from '../people';
 
-const EVERYTHING = { contract3, contract4, contract5, contract6, contract7, court, endings, harbour, later, recordings };
+const EVERYTHING = { contract3, contract4, contract5, contract6, contract7, court, endings, harbour, later, recordings, TALE_FINDS, TALE_FORKS };
 type Thing = Readonly<Record<string, unknown>>;
 function* objects(value: unknown, path: string): Generator<readonly [string, Thing]> {
   if (typeof value !== 'object' || value === null) return;
   yield [path, value as Thing];
   for (const [key, inner] of Object.entries(value)) yield* objects(inner, `${path}.${key}`);
 }
-const ALL = [...objects(EVERYTHING, 'tale')];
+/** Not the old words, which some of these files still hand on. */
+const ALL = [...objects(EVERYTHING, 'tale')].filter(([at]) => !/\.contract\d\.contract/.test(at));
 /** Everything written, but for the notes to whoever wires it up. */
 const TEXTS = ALL.flatMap(([at, object]) => Object.entries(object).flatMap(([key, text]) => (typeof text === 'string' && key !== 'when' ? [[`${at}.${key}`, text] as const] : [])));
 const isTalk = (object: Thing): object is Thing & TaleTalk => 'who' in object && Array.isArray(object['lines']);
@@ -111,6 +115,27 @@ describe('who says what', () => {
       expect(heard(court.GUNSHIP, way), name).toBe(1);
       expect(heard(court.COURT, way), name).toBeGreaterThan(8);
       for (const ending of Object.values(endings.TALE_ENDINGS)) expect(heard(ending.during, way), name).toBeGreaterThanOrEqual(4);
+    }
+  });
+});
+
+describe('what the crew find', () => {
+  /** A find as the new story tells it. */
+  const told = FINDS.map(({ id, lines, choices }) => ({ id, lines: TALE_FINDS[id]?.lines ?? lines, choices: choices.map((choice, n) => ({ ...choice, ...TALE_FINDS[id]?.choices?.[n] })) }));
+
+  it('is told of finds and choices that there are', () => {
+    for (const [id, { choices = {} } = {}] of Object.entries(TALE_FINDS)) for (const n of Object.keys(choices)) expect(FINDS.find((find) => find.id === id)?.choices[Number(n)], `${id} ${n}`).toBeDefined();
+  });
+  it('promises no clue about that night, and says what the papers bring', () => {
+    for (const { id, choices } of told) for (const { effects, likely, text } of choices) {
+      expect(`${text} ${likely}`, id).not.toMatch(/clue|that night|the last night/);
+      if (effects.some((effect) => 'plateHint' in effect)) expect(likely, id).toContain('40 credits');
+    }
+  });
+  it('never has Odo do or think anything, and names Wren wherever the harbour\'s trust changes', () => {
+    for (const { id, choices } of told) for (const { effects, likely, text } of choices) {
+      expect(`${text} ${likely}`, id).not.toContain('Odo');
+      if (effects.some((effect) => 'trust' in effect && effect.trust.who === 'hollum')) expect(likely, id).toContain('Wren');
     }
   });
 });

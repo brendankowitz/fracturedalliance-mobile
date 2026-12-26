@@ -1,20 +1,21 @@
 /** Whether a contract read from a save is whole. Every field is looked at, because one bad one can stop the game for good. */
 import { WARHEADS } from '@game/barrage';
 import { CELLS } from '@game/board';
-import { count, flag, isRecord, isWhole, list, number, one, orNull, shape, upTo, type Check, type Checks } from '@game/check';
+import { count, flag, isRecord, isWhole, list, number, one, orNull, shape, text, upTo, type Check, type Checks } from '@game/check';
 import { BUILD_TICKS, KINDS, LOAN, ORES, SHIELD, TAB, type Ore } from '@game/content';
-import { CONTRACTS, type ContractId } from '@game/contracts';
+import { contractsOf, type ContractId } from '@game/contracts';
 import { AMONG_BEFORE } from '@game/crisis';
 import { HULL_NAMES, HULLS, PART_NAMES } from '@game/hulls';
 import { newGame } from '@game/newGame';
-import { CAPTAIN_IDS, CONDITION_IDS, STANDARD } from '@game/rules';
+import { CAPTAIN_IDS, CONDITION_IDS, PLAIN, STANDARD } from '@game/rules';
 import { newBuilding, newColony, type Building, type Colony, type GameState, type Missile, type Price, type Rocket, type Ship, type Shot, type Slices } from '@game/state';
 import { SYSTEMS } from '@game/systems';
+import { isTale, type Tale } from '@game/tale';
 import { castOff, lastTied } from '@game/trade';
 
 export const isSeed = (value: unknown): value is number => isWhole(value, 0, 0xffffffff);
-/** A contract that can be played in this version of the game. */
-export const isContract = (value: unknown): value is ContractId => typeof value === 'string' && Object.hasOwn(CONTRACTS, value) && CONTRACTS[value as ContractId].ready;
+/** A contract that can be played in this version of the game. Each story has its own. */
+export const isContract = (value: unknown, tale: Tale | null): value is ContractId => typeof value === 'string' && Object.hasOwn(contractsOf(tale), value) && contractsOf(tale)[value as ContractId].ready;
 
 const perOre = (check: Check): Check => shape<Record<Ore, unknown>>({ greyline: check, ember: check, verdite: check, nightglass: check });
 const owner = one('us', 'kryll', 'hollum', 'grund'), side = one('us', 'kryll', 'hollum', 'grund', 'helion'), cell = upTo(CELLS - 1);
@@ -39,7 +40,7 @@ const colony = shape<Colony>({
   tanks: shape<Colony['tanks']>({ air: count, water: count }), alert: flag, crossUntil: count, worn: (value) => isRecord(value) && Object.values(value).every(count), focus: orNull(count), ships: list(ship), shots: list(shot), missiles: list(missile), rockets: list(rocket),
 });
 const run = shape<Omit<GameState, keyof Slices>>({
-  version: one(2), mode: one('contract', 'quick'), contract: isContract, seed: isSeed, rng: isSeed, tick: count, nextId: count, credits: number, captain: one(null, ...CAPTAIN_IDS), condition: one(null, ...CONDITION_IDS),
+  version: one(2), mode: one('contract', 'quick'), contract: text, tale: orNull(isTale), seed: isSeed, rng: isSeed, tick: count, nextId: count, credits: number, captain: one(null, ...CAPTAIN_IDS), condition: one(null, ...CONDITION_IDS),
   rules: shape({ ...Object.fromEntries(Object.entries(STANDARD).map(([key, usual]) => [key, typeof usual === 'boolean' ? flag : number])), haulerEvery: level, seats: count } as Checks<typeof STANDARD>),
   shipped: count, shippedOf: perOre(count), prices: perOre(price), loan: shape<GameState['loan']>({ taken: flag, owed: upTo(LOAN.crates) }), tab: (value) => number(value) && Number(value) >= 0 && Number(value) <= TAB.most, crewUnpaid: flag,
   rocks: (value) => list(colony)(value) && (value as unknown[]).length > 0, result: one(null, 'won', 'lost'),
@@ -50,8 +51,8 @@ const differ = (values: readonly number[]): boolean => new Set(values).size === 
 function isRun(value: unknown): value is GameState {
   if (!run(value) || !isRecord(value) || !SYSTEMS.every(({ slice }) => slice === undefined || slice.whole(value[slice.name]))) return false;
   const state = value as unknown as GameState, ids = [...state.rocks.flatMap((c) => [...c.buildings, ...c.ships, ...c.missiles, ...c.rockets]), ...state.belt.journeys].map((thing) => thing.id), [anvil] = state.rocks;
-  return differ(ids) && ids.every((id) => id < state.nextId) && differ(state.rocks.map((c) => c.rock)) && state.rocks.every((c) => differ(c.buildings.map((b) => b.cell)))
-    && state.raid.sent <= CONTRACTS[state.contract].raids.length && anvil.rock === 0 && anvil.owner === 'us'
+  return isContract(state.contract, state.tale) && differ(ids) && ids.every((id) => id < state.nextId) && differ(state.rocks.map((c) => c.rock)) && state.rocks.every((c) => differ(c.buildings.map((b) => b.cell)))
+    && state.raid.sent <= contractsOf(state.tale)[state.contract].raids.length && anvil.rock === 0 && anvil.owner === 'us'
     // Only a colony whose story is over has no command centre, or one that is still in the crash that took it. It can even have won in that crash.
     && (state.result !== null || state.burn.run?.phase === 'crash' || anvil.buildings.some((b) => b.kind === 'command'));
 }
@@ -83,11 +84,13 @@ function fillColony(saved: unknown, fresh: Colony): unknown {
 
 /** Reads a contract half played, or null when anything in it is wrong. */
 export function readRun(saved: unknown): GameState | null {
-  if (!isRecord(saved) || !isContract(saved['contract']) || !isSeed(saved['seed'])) return null;
-  const { rocks: [anvil], ...fresh } = newGame(saved['contract'], saved['seed']), whole = fill(saved, fresh) as Record<string, unknown>;
+  if (!isRecord(saved)) return null;
+  const tale = isTale(saved['tale']) ? saved['tale'] as Tale : null;
+  if (!isContract(saved['contract'], tale) || !isSeed(saved['seed'])) return null;
+  const { rocks: [anvil], ...fresh } = newGame(saved['contract'], saved['seed'], { ...PLAIN, tale }), whole = fill(saved, fresh) as Record<string, unknown>;
   whole['rocks'] = Array.isArray(saved['rocks']) ? saved['rocks'].map((colony) => fillColony(colony, anvil)) : null;
   // Before there were plans anybody could build the twin turret, so whoever was playing has them.
-  if (saved['plans'] === undefined && CONTRACTS[saved['contract']].buildings.includes('turret')) whole['plans'] = { ...fresh.plans, owned: ['turret'] };
+  if (saved['plans'] === undefined && contractsOf(tale)[saved['contract']].buildings.includes('turret')) whole['plans'] = { ...fresh.plans, owned: ['turret'] };
   // One from before the caretakers came keeps the crisis that its seed gave it then.
   if (isRecord(whole['crisis']) && !(isRecord(saved['crisis']) && 'among' in saved['crisis'])) whole['crisis']['among'] = AMONG_BEFORE;
   for (const { slice } of SYSTEMS) {

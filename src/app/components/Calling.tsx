@@ -1,19 +1,18 @@
 /** Somebody on the line. Whoever has a face fills the screen with it. */
 import type { ReactElement } from 'react';
 import { ORE } from '@game/content';
-import { colonyAt, type GameState, type Rival } from '@game/state';
+import { colonyAt, type GameState } from '@game/state';
 import { urlOf } from '@render/pictures';
-import type { Speaker, Talk } from '../../story/types';
+import type { Talk } from '../../story/types';
 import type { Session } from '../Session';
 import { called } from '../rockName';
-import { SPEAKERS, useless, type Call, type Reply } from '../story';
+import { useless, type Call, type Reply } from '../story';
+import { faceOf, OLD, rivalOf, speakerOf, type Chapter } from '../story/who';
 import { Portrait } from './Portrait';
 import { moodOf, Trust } from './Trust';
 import { fromTop } from './useSheet';
 import { useSure } from './useSure';
 import './calling.css';
-
-export const RIVAL: Readonly<Partial<Record<Speaker, Rival>>> = { vex: 'kryll', odo: 'hollum', elder: 'grund' };
 
 /** The company's badge, for somebody who only ever sends a voice. */
 export function Badge(): ReactElement {
@@ -27,12 +26,12 @@ export function Badge(): ReactElement {
 }
 
 /** Somebody's last word on a contract, under its result. */
-export function Said({ talk }: { readonly talk: Talk }): ReactElement {
-  const who = SPEAKERS[talk.who], rival = RIVAL[talk.who];
+export function Said({ talk, at = OLD }: { readonly talk: Talk; readonly at?: Chapter }): ReactElement {
+  const face = faceOf(talk.who, at);
   return (
     <div className="led said" data-testid="said">
-      {rival === undefined ? <Badge /> : <Portrait who={rival} close />}
-      <div><b className="blue">{who.name}</b>{talk.lines.map((line) => <p key={line}>{called(line)}</p>)}</div>
+      {face === null ? <Badge /> : <Portrait who={face} close />}
+      <div><b className="blue">{speakerOf(talk.who, at).name}</b>{talk.lines.map((line) => <p key={line}>{called(line)}</p>)}</div>
     </div>
   );
 }
@@ -66,7 +65,7 @@ export function Replies({ session, call, answer }: { readonly session: Session; 
 }
 
 export function Calling({ session, call, answer }: { readonly session: Session; readonly call: Call; readonly answer: (reply: Reply) => void }): ReactElement {
-  const who = SPEAKERS[call.who], rival = RIVAL[call.who], { relations } = session.state, { scene } = call;
+  const { state } = session, who = speakerOf(call.who, state), face = faceOf(call.who, state), rival = rivalOf(call.who, state), { scene } = call;
   const speech = <div className="led speech">{call.lines.map((line) => <p key={line}>{called(line)}</p>)}{call.plain !== undefined && <p className="amber until">{call.plain}</p>}{call.until !== undefined && <p className="amber until">{call.until}</p>}</div>;
   const replies = (
     <>
@@ -74,7 +73,7 @@ export function Calling({ session, call, answer }: { readonly session: Session; 
       {call.until !== undefined && <button type="button" className="go dim whole" onClick={() => { session.putOff(); }}>Let me think about it</button>}
     </>
   );
-  if (rival === undefined) return (
+  if (face === null) return (
     <div className="over" ref={fromTop} role="dialog" aria-modal="true" aria-label={scene?.title ?? `Call from ${who.name}`}>
       <div className="metal sheet call">
         {scene === undefined ? <div className="led caller"><Badge /><div><h2>{who.name}</h2><p className="blue">{called(who.from)}</p></div></div>
@@ -83,12 +82,13 @@ export function Calling({ session, call, answer }: { readonly session: Session; 
       </div>
     </div>
   );
-  const trust = relations.trust[rival];
+  // Not everybody who has a face has a say in how far we are trusted.
+  const trust = rival === null ? null : state.relations.trust[rival], breaking = rival !== null && state.relations.breaking[rival] !== null;
   return (
     <div className="over solid on-screen" ref={fromTop} role="dialog" aria-modal="true" aria-label={`Call from ${who.name}`}>
-      <Portrait who={rival} odd={call.odd === true || relations.breaking[rival] !== null} sour={trust === 0} />
+      <Portrait who={face} odd={call.odd === true || breaking} sour={trust === 0} />
       <div className="metal sheet call">
-        <div className="led caller"><div><h2>{who.name}</h2><p className="blue">{who.from}</p></div><div className="mood"><Trust trust={trust} /><small>{moodOf(trust)}</small></div></div>
+        <div className="led caller"><div><h2>{who.name}</h2><p className="blue">{who.from}</p></div>{trust !== null && <div className="mood"><Trust trust={trust} /><small>{moodOf(trust)}</small></div>}</div>
         {speech}{replies}
       </div>
     </div>
