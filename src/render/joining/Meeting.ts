@@ -131,6 +131,8 @@ export class Meeting {
     for (const id of [...approach.lost.ours, ...approach.lost.theirs]) { this.#gone.add(id); this.#doomed.add(id); }
     this.#broke = approach.ledges;
     if (approach.phase === 'closing') return;
+    // The engines are not what holds the two together.
+    this.#push = 0;
     this.#meet();
     // Nor are the pieces of the way across that lay there by then heard and seen to come down once more.
     this.#joint?.update(0, this.#across(), pressed(approach));
@@ -152,7 +154,7 @@ export class Meeting {
   resize(top: number, bottom: number): void {
     // With no panel there for a moment, the view waits for the next one and does not go down and up again.
     this.#room = { top, bottom: bottom > 0 ? bottom : this.#room.bottom };
-    if (this.approach.phase === 'closing') this.#low = bottom;
+    if (this.approach.phase === 'closing' || this.#low < 0) this.#low = bottom;
     const { width, height } = this.#app.screen, cover = Math.max(width / 390, height / 844);
     for (const sky of [this.#sky, this.#dawn]) { sky.width = 390 * cover; sky.height = 844 * cover; sky.x = (width - sky.width) / 2; }
     this.#shade.clear().rect(0, 0, width, height).fill({ color: 0x05060d, alpha: 0.3 });
