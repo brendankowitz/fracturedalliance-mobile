@@ -74,7 +74,7 @@ class Glass:
         """solid: how much of what is behind the glass the picture hides where it is dark."""
         a = np.asarray(im).astype(float); see = np.clip(a.max(2) / 150, solid, 1); self.count = getattr(self, 'count', 0) + 1; f = f'{P.MEDIA}/poses/.pane{os.getpid()}-{self.count}.png'; Image.fromarray(np.dstack([a, see * 255]).astype('uint8')).save(f)
         if self.last: os.remove(self.last)                                                              # The old file is kept until now: the renderer reads it late. Each has its own name, or the renderer shows the first one for ever.
-        self.last = f; self.tex.image = bpy.data.images.load(f); self.tex.id_data.update_tag(); k = tuple(((v / 255) ** 2.2) for v in rgb(c)); self.light[0].data.color = k; self.light[0].data.energy = 9 * power; self.edge['Emission Color'].default_value = (*k, 1); self.edge['Emission Strength'].default_value = 3 * power
+        self.last = f; old = self.tex.image; self.tex.image = bpy.data.images.load(f); old and bpy.data.images.remove(old); self.tex.id_data.update_tag(); k = tuple(((v / 255) ** 2.2) for v in rgb(c)); self.light[0].data.color = k; self.light[0].data.energy = 9 * power; self.edge['Emission Color'].default_value = (*k, 1); self.edge['Emission Strength'].default_value = 3 * power
 
 def finger():
     """A right hand with one finger out. The tip of the finger is at the origin, and it points along -x."""

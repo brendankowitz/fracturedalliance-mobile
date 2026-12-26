@@ -47,7 +47,7 @@ The four leaders who announced the move were lost with Concord. The people we kn
 
 **What this makes him [DECIDED]:** more ambitious than able. He causes far more harm than he means to, every time, and then tries to cover it up. He believes that he is the cleverest person in the belt, and that he has been unlucky.
 
-**And a coward, and selfish [DECIDED].** The moment that shows it: a lifeboat with thirty empty places and the people at the Elder's east door are on his board together, one cable apart. He does not join them, because they would tell people what he had told them. He says to himself that another boat will find them. He never wants anybody dead. He only wants, every time, to be safe himself, and other people pay for it. It is told in [Somebody Else Is Already Coming](../stories/prose/somebody-else-is-already-coming.md).
+**And a coward, and selfish [DECIDED].** The moment that shows it: a lifeboat with thirty empty places and the people at the Elder's east door are on his board together, one cable apart. He does not join them, because they would tell people what he had told them. He says to himself that another boat will find them. That night he wanted nobody dead. He wanted to be safe himself, and other people paid for it. Thirty-one years later it has brought him to where he does want somebody dead: Odo, who has never been anything but kind to him. It is told in [Somebody Else Is Already Coming](../stories/prose/somebody-else-is-already-coming.md).
 
 **His mistakes are the clues.** Nobody catches Wren by being brilliant. He gives himself away: a forged order with no copy, a wreck that he reached too early and never looked inside, and hired guns that stopped obeying him.
 

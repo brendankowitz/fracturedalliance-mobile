@@ -10,7 +10,7 @@
 {"act":"First rock","note":"The joke arrives. So does the music."},
 {"n":6,"d":4,"img":"fee","src":"blender","card":"Thirty-one years later","pic":"Late Fee, a battered little scout, potters through the wreckage.","say":[["Marlow","Lovely flying, captain!"]],"snd":"A crackle of radio. A plucked double bass, a bit cheeky."},
 {"n":7,"d":4,"img":"anvil","src":"blender","pic":"Anvil swings into frame: a colony on a rock, with three engines burning underneath it.","say":[["Marlow","That rock is yours now. Well, ours."]],"snd":"Engines roar, then cut on the word ours."},
-{"n":8,"d":6,"img":"g:build","src":"game","pic":"Real play. The ground lights up gold, and a habitat, a mine and a canteen drop in on the beat.","say":[["Marlow","Dig a bit, sell a bit. Nobody ever got hurt selling a bit."]],"snd":"The game's own build and coin sounds, in time with the music."},
+{"n":8,"d":6,"img":"g:build","src":"game","pic":"Real play. The ground lights up gold, and a habitat, a mine and a canteen drop in on the beat.","say":[["Marlow","Dig a bit, sell a bit. Nobody ever got hurt selling a bit."]],"snd":"Marlow, over the music."},
 {"n":9,"d":4,"img":"surface","src":"blender","pic":"Down at street level. Turrets search the sky, the canteen steams, a hauler's shadow slides over everything.","say":[],"snd":"The theme opens up: brass, choir, clanking metal percussion."},
 {"n":10,"d":4,"img":"raider","src":"blender","pic":"A red ship stops above the colony. A flash. It has taken a photograph. It leaves.","say":[],"snd":"Shutter click. Nobody says a word about it."},
 {"act":"The neighbours","note":"Three peoples who were there that night, and will not talk about it."},

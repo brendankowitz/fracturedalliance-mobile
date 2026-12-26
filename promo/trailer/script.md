@@ -30,7 +30,7 @@ The joke arrives. So does the music.
 |---|---|---|---|---|---|
 | 6 | 0:46 | `cine.py fee` | Late Fee, a battered little scout, potters through the wreckage. | On screen: Thirty-one years later. **Marlow:** "Lovely flying, captain!" | A crackle of radio. A plucked double bass, a bit cheeky. |
 | 7 | 0:50 | `cine.py anvil` | Anvil swings into frame: a colony on a rock, with three engines burning underneath it. | **Marlow:** "That rock is yours now. Well, ours." | Engines roar, then cut on the word ours. |
-| 8 | 0:54 | *play* | Real play. The ground lights up gold, and a habitat, a mine and a canteen drop in on the beat. | **Marlow:** "Dig a bit, sell a bit. Nobody ever got hurt selling a bit." | The game's own build and coin sounds, in time with the music. |
+| 8 | 0:54 | *play* | Real play. The ground lights up gold, and a habitat, a mine and a canteen drop in on the beat. | **Marlow:** "Dig a bit, sell a bit. Nobody ever got hurt selling a bit." | Marlow, over the music. |
 | 9 | 1:00 | `cine.py surface` | Down at street level. Turrets search the sky, the canteen steams, a hauler's shadow slides over everything. |  | The theme opens up: brass, choir, clanking metal percussion. |
 | 10 | 1:04 | `cine.py raider` | A red ship stops above the colony. A flash. It has taken a photograph. It leaves. |  | Shutter click. Nobody says a word about it. |
 

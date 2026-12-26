@@ -17,7 +17,7 @@ const length = (f) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entr
 for (const f of readdirSync(R + '/design/art').filter((n) => n.startsWith('sky-'))) copyFileSync(`${R}/design/art/${f}`, `${P}/art/${f}`);
 for (const w of [500, 700]) copyFileSync(`${R}/node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-${w}-normal.woff2`, `${P}/art/${w}.woff2`);
 // Play. The last frame is held, so that a shot can be longer than what was filmed.
-for (const n of readdirSync(M + '/film').filter((n) => existsSync(`${M}/film/${n}/0000.jpg`))) {
+if (process.env.POSES !== '0') for (const n of readdirSync(M + '/film').filter((n) => existsSync(`${M}/film/${n}/0000.jpg`))) {
   const first = `${M}/film/${n}/0000.jpg`;
   if (!fresh(`${P}/film/${n}.mp4`, first)) ff('-framerate', '30', '-i', `${M}/film/${n}/%04d.jpg`, '-vf', 'tpad=stop_mode=clone:stop_duration=6', '-c:v', 'libx264', '-crf', '14', '-g', '15', '-pix_fmt', 'yuv420p', `${P}/film/${n}.mp4`);
   ff('-i', first, '-vf', 'crop=780:440:0:330,scale=320:-1,gblur=sigma=10,eq=brightness=-0.12', '-frames:v', '1', `${P}/film/${n}-back.jpg`);
