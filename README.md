@@ -109,7 +109,7 @@ machines arrive to put everything back where it was, with glue. Hold out, and th
 
 After one visit it also plays without a connection. Add it to the home screen, and it fills the whole screen.
 
-The whole design is in [`docs/functional-design.md`](docs/functional-design.md).
+The whole design is in [`docs/functional-design.md`](docs/functional-design.md). The story behind it, **with every spoiler**, is in [`docs/story`](docs/story/README.md).
 
 ## Running it
 

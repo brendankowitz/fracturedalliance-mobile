@@ -20,6 +20,7 @@ import { FILLER, GOOD_TURRETS, MIX, talker } from '../balance/people';
 import { HABITS, playBelt } from '../balance/quick';
 import { fly, ready, STEADY } from '../balance/rammer';
 import { SENSIBLE, settle } from '../balance/settler';
+import { film, readyToFilm } from './film';
 
 const KEY = 'fractured-alliance.profile.2';
 /** A day on which the scripted player has two rocks and a freighter. */
@@ -35,6 +36,7 @@ function colony(contract: ContractId, day: number, heard: readonly string[] = al
 }
 async function open(page: Page, profile?: Profile): Promise<void> {
   if (profile !== undefined) await page.addInitScript(([key, save]) => { localStorage.setItem(key, save); }, [KEY, JSON.stringify(profile)] as const);
+  await readyToFilm(page);
   await page.goto('/');
   await expect(page.getByTestId('start')).toBeVisible({ timeout: 30_000 });
 }
@@ -46,6 +48,7 @@ async function carryOn(page: Page, profile: Profile, go = true): Promise<void> {
 }
 const snap = async (page: Page, name: string): Promise<void> => {
   await page.screenshot({ path: `test-results/shots/${name}.png` });
+  await film(page, name);
 };
 const raiders = (page: Page): ReturnType<Page['locator']> => page.getByTestId('note').filter({ hasText: /raiders|Red alert/ });
 

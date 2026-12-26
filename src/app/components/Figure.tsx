@@ -8,7 +8,7 @@ import './figure.css';
 /** Where a piece turns, as a share of the whole picture: where the scarf is tied, where the chain holds the lock. */
 const TURNS: Readonly<Record<string, readonly [x: number, y: number]>> = {
   scarf: [0.595, 0.753], leaves: [0.25, 0.797], sprout: [0.256, 0.785], lock: [0.5, 0.857], lit: [0.5, 0.857], tag: [0.307, 0.312],
-  collar: [0.5, 0.8], feeler1: [0.385, 0.306], feeler2: [0.615, 0.306], monocle: [0.405, 0.46], hat: [0.5, 0.31], lamp: [0.5, 0.31],
+  collar: [0.5, 0.8], coat: [0.67, 0.76], hand: [0.09, 1.04], feeler1: [0.385, 0.306], feeler2: [0.615, 0.306], monocle: [0.405, 0.46], hat: [0.5, 0.31], lamp: [0.5, 0.31],
 };
 const part = (share: number): string => `${(share * 100).toFixed(3)}%`;
 
@@ -21,17 +21,19 @@ function placed({ size: [across, down], frame: [wide, high] }: Baked, name: stri
   };
 }
 
-export function Figure({ who, habit = true, stares = false, name }: {
+export function Figure({ who, habit = true, stares = false, talks = false, name }: {
   readonly who: FigureId;
   /** Shows what is special about them now and then. */
   readonly habit?: boolean;
   /** Neither blinks nor looks aside, and leans in. */
   readonly stares?: boolean;
+  /** Moves their mouth, which only Wren can. */
+  readonly talks?: boolean;
   /** Said until the picture is there, which may be never. */
   readonly name?: string;
 }): ReactElement {
   const face = useRef<HTMLDivElement>(null), baked = FIGURES[who], picture = urlOf(`figure-${who}`), [there, setThere] = useState(false);
-  useEffect(() => (face.current === null ? undefined : enliven(face.current, who, habit, stares)), [who, habit, stares]);
+  useEffect(() => (face.current === null ? undefined : enliven(face.current, who, habit, stares, talks)), [who, habit, stares, talks]);
   const pieces = (names: readonly string[]): ReactElement[] => names.flatMap((piece) => {
     const place = baked.parts[piece];
     return place === undefined ? [] : [<i key={piece} data-piece={piece} className={PASSING.has(piece) ? 'passing' : undefined} style={placed(baked, piece, place, picture)} />];
