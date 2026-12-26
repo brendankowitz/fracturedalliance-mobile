@@ -21,7 +21,7 @@ There are nine contracts, and a player sees seven, because stages 3 and 5 are a 
 - **Story:** Helion gives you a rock. Marlow is cheerful. **Odo is the first neighbour to call**, with a present that is mostly his own old stock. Wren rings afterwards, politely, to give you the right delivery times.
 - **In the sky:** a new light. The last lost piece of Concord has drifted back within reach, and Odo is planning a supper for all four peoples. It is the Elder's halls, and nobody has seen them in thirty-one years.
 - **We should feel:** at home. Odo is good company.
-- **Recording 1:** a voice counting down, and a crowd. Marlow: *"Pop it in the furnace."* **You can burn it, and be paid, or keep it.** So with every recording. **[DECIDED]**
+- **Recording 1:** a voice counting down, and a crowd. Marlow: *"Pop it in the furnace."* **You can burn it, and be paid, or keep it.** So with the first four. **[DECIDED]**
 
 > **Odo:** "My friend! You are new. How wonderful. Nobody here is angry with you yet."
 >
@@ -30,7 +30,7 @@ There are nine contracts, and a player sees seven, because stages 3 and 5 are a 
 ## Stage 2. Company
 
 - **Vex is the bad guy at first [DECIDED].** Nobody asked the court before giving you this rock, so to Vex you are breaking the law. Vex attacks because Vex believes that this is enforcing it. It is done openly, with notice, and with the right form.
-- **Story:** a warning, in writing. Then three raids, and Vex's own gunship, the *Contempt of Court*, is sent to your part of the belt. Odo sends help, late. In the last scene his boat leaves your dock, and is destroyed. Wren is at the wreck at once, and announces that there were no survivors. The order carries **Vex's seal**, and Vex has been attacking you for weeks. Of course everybody believes it, and so do we.
+- **Story:** a warning, in writing. Then three raids, and Vex's own gunship, the *Contempt of Court*, is sent to your part of the belt. **We only see it go by. It is never fought here [DECIDED]:** all we have is pop guns. Odo sends help, late. In the last scene his boat leaves your dock, and is destroyed. Wren is at the wreck at once, and announces that there were no survivors. The order carries **Vex's seal**, and Vex has been attacking you for weeks. Of course everybody believes it, and so do we.
 - **Recording 2:** the count reaches zero, and engines start under the ground.
 
 > **Vex:** "This court signed no such thing."
@@ -58,10 +58,12 @@ There are nine contracts, and a player sees seven, because stages 3 and 5 are a 
 
 ## Stage 5. Dry dock, or Answering fire
 
-- **Story:** Vex agrees to a truce, and means it. The gunship, or a missile base, carries on. You stop it, and find **orders with the same forged seal, sent from the harbour**. That clears Vex.
-- **The big turn:** Vex's court. You bring the proof, and **Odo walks in, alive.** Vex thought that they were hated for a murder that never happened. Neither of them knows what to say.
+- **Story:** there is a truce, and Vex means it. If you refused every demand in stage 4, **Vex offers one anyway [DECIDED]:** the gunship has stopped answering, and that frightens Vex too. The gunship, or a missile base, carries on. You stop it, and find **orders with the same seal as the one against Odo, sent from the harbour**.
+- **The choice comes here, before anybody knows what the orders mean [DECIDED].** Odo sees Vex's seal, takes them as proof **against** Vex, and wants to storm the court. Or you can ask Vex about them. That takes longer, and costs more.
+- **The big turn, if you ask:** Vex's court. Vex looks for the court's copies, and there are none. The orders are forged, and Vex is cleared. **Odo walks in, alive.** Vex thought that they were hated for a murder that never happened. Neither of them knows what to say.
 - **Second clue:** Wren reached the wreck before the distress call was sent, and never looked inside. Odo heard him leave.
-- **Wren has lost control.** The gunship is Vex's, and the first attacks on you were Vex's own decision. Then Wren began to send it orders under a forged seal: Odo's boat was the first. By now it takes orders from nobody, Wren included. It is the same with the missile base.
+- **Wren has lost control.** The gunship is Vex's, and the first attacks on you were Vex's own decision. Then Wren began to send it orders under a forged seal: Odo's boat was the first. By now it holds two sets of orders with the same seal, cannot tell which is real, and obeys neither **[DECIDED]**. It is the same with the missile base.
+- **If you took the missile base path, you never meet the gunship [PROPOSED].** Once the forged orders are known, Vex flies out to it in person and shows the crew which ones are false. It comes home, very embarrassed, and fills in the form.
 - **Vex opens the record.** Vex has never read it. A witness may not read the evidence in their own case, and Vex was the clerk who stamped the order to carry on. Vex has waited thirty-one years for somebody neutral to go down those stairs, and is afraid of what it says.
 - **Odo understands.** The record gives the harbour's answer to every call that night: *"Somebody else is already coming."* Odo sits down. Then Marlow, quietly: *"Our client's address is the harbour. I thought it was Odo."* **You have been working for Wren since the day you arrived.**
 - **Recording 5:** the engineer's call again, with what comes after it. **A click.** Somebody picked up.
@@ -69,11 +71,13 @@ There are nine contracts, and a player sees seven, because stages 3 and 5 are a 
 > **Vex:** "Is it my signature that did it?" *(you read)* "...No. It never reached you."
 
 - **Marlow leaves Helion [DECIDED],** on the spot, and becomes your own advisor. *"I have resigned. I was not asked to. It was lovely."*
-- **If you push instead [DECIDED]:** you storm the courthouse with ships or missiles, because you have no engines yet. You read the record in the empty court, with Odo beside you, and the turn happens there. You get the record, some of the court's money, and no friend.
+- **If you push instead [DECIDED]:** you take Odo's word for it, and storm the courthouse with ships or missiles, because you have no engines yet. You read the record in the empty court, with Odo beside you, and the turn happens there. Vex was innocent, and you find out too late. You get the record, some of the court's money, and no friend.
 
 ## Stage 6. Crossfire
 
-- **Story:** Wren and the Elder are close to war. Both call you. You get your own engines. Vex pays for them, or the court's money does. The harbour raids you, and you hold it off. **It cannot be broken yet:** this stage is about the Elder.
+- **Story:** Wren and the Elder are close to war. Both call you. You get your own engines. Vex pays for them, or the court's money does. The harbour raids you, and you hold it off.
+- **Why Odo does not just call home [DECIDED]:** he does. Wren has already told the harbour that Odo is Vex's prisoner, and that the voice is a trick. So Odo's own people raid us, and believe that they are helping him. It takes the evidence, and the Elder, to change their minds. If you stormed the court, Wren says that Odo is *your* prisoner. **[PROPOSED]**
+- **The harbour cannot be broken yet.** This stage is about the Elder.
 - **By asking:** you bring the Elder the record. Nobody ignored them. Nobody was told. The Elder agrees to be the **witness**: they heard Wren's voice that night, and will say so in front of his own people.
 - **By pushing:** you light the engines and join the Elder's rock to yours. They are yours now. They do not speak to you, and **you have no witness.** It is slow, stone grinding against stone, in the toy style of the rest of the game: sirens, lights going out one by one, boats leaving. **[DECIDED]** We never show anybody hurt, or the dead.
 - **The first joining.** Whichever way, two pieces of Concord become one place. That is the new thing in play from here on.
@@ -116,9 +120,9 @@ There are nine contracts, and a player sees seven, because stages 3 and 5 are a 
 | 6 | "Somebody else is already coming" | Somebody lied, all night |
 | 7 | The whole night | Wren |
 
-**Burning or keeping [DECIDED]:** Helion pays for each one burned. Each one you kept is evidence at stage 7. Burn them all, and Wren's people take longer to believe you. It makes the peaceful ending harder, and never impossible. Recordings 5, 6 and 7 cannot be burned by accident.
+**Burning or keeping [DECIDED]:** this is for recordings 1 to 4 only. Helion pays for each one burned. After that Marlow has resigned and nobody is paying, so recordings 5, 6 and 7 are always kept. Each one you have is evidence at stage 7. Burn all four, and Wren's people take longer to believe you. It makes the peaceful ending harder, and never impossible.
 
-**Marlow's sad joke:** all this time they have been asking you to burn the proof that they did the right thing.
+**Marlow's sad joke:** until they resigned, they were asking you to burn the proof that they did the right thing.
 
 ## Playing again
 

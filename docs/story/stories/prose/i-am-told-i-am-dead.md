@@ -68,7 +68,7 @@ It chimed. Words came up in it, backwards from where she stood. HELION. INCOMING
 
 "That is the desk," she said. "For the captain."
 
-She could not leave it. Nobody on Anvil left a thing ringing. And if nobody answered in here, the desk would ring the dock and ask where everybody was. She was already looking at the room as the glass would see it. Two bowls on the table. The wireless. His monocle, on its chain, by the salt. "Get in," she said. "Shut the door."
+She could not leave it. Nobody on Anvil left a thing ringing. And if nobody answered in here, the desk would ring the dock and ask where everybody was. She was already looking at the room as the glass would see it. Two bowls on the table. The wireless. His monocle, which he was not supposed to be wearing, by the salt. "Get in," she said. "Shut the door."
 
 He went. She heard the sack take his weight. She put the monocle in her pocket and one bowl under the table. There was no time for the wireless.
 
