@@ -29,7 +29,7 @@ import { findCall } from './finds';
 import { isSilent } from './people';
 import { quickCall } from './quick';
 
-export { NO_CHARTER, useless, type Call, type Charter, type Reply } from './call';
+export { NO_CHARTER, useless, type Call, type Charter, type GlassLook, type Reply } from './call';
 
 export const SPEAKERS: Readonly<Record<Speaker, { readonly name: string; readonly from: string }>> = {
   marlow: { name: 'Marlow', from: 'Helion head office' },

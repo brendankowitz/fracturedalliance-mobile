@@ -1,0 +1,127 @@
+/**
+ * The new story's calls: a pane of clear glass on a brass foot, which comes up over the rock. An ordinary caller is put
+ * through by themselves after a moment, and a tap anywhere is quicker still. One that `rings` waits for an answer.
+ */
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
+import { urlOf } from '@render/pictures';
+import type { CueName } from '../../audio/cues';
+import { called } from '../../rockName';
+import type { Session } from '../../Session';
+import type { Call, GlassLook, Reply } from '../../story';
+import { Replies } from '../Calling';
+import { Figure } from '../Figure';
+import { moodOf, Trust } from '../Trust';
+import { fromTop } from '../useSheet';
+import { Emblem } from './Emblem';
+import { LOOKS, lookFor } from './looks';
+import { Snow } from './Snow';
+import '../calling.css';
+import './glass.css';
+
+/** Until an ordinary call is put through, in ms. */
+export const PUT_THROUGH = 700;
+/** From one ring to the next, in ms. */
+const RINGS = 2600;
+/** For how long replies do not listen once they are there, so that the tap before them can never be the answer, in ms. */
+export const DEAF = 300;
+/** A little longer than it takes to read a letter aloud, in ms. */
+const LETTER = 45;
+
+/** Little lights that go up and down while somebody speaks. */
+const Meter = (): ReactElement => <span className="meter" aria-hidden="true">{Array.from({ length: 5 }, (_, n) => <i key={n} />)}</span>;
+
+function Voice({ look }: { readonly look: GlassLook }): ReactElement {
+  return (
+    <div className="voice" aria-hidden="true">
+      {Array.from({ length: 36 }, (_, n) => <i key={n} style={{ rotate: `${String(n * 10)}deg`, animationDelay: `${String(-((n * 7) % 12) * 83)}ms` }}><b /></i>)}
+      {/* Marlow works late. There is always a moth. */}
+      {(look === 'marlow' || look === 'advisor') && <i className="moth"><svg viewBox="-10 -10 20 20"><path d="M0-1C-3-9-10-7-8-1c1 3 5 3 8 2z" /><path d="M0-1C3-9 10-7 8-1 7 2 3 2 0 1z" /><path d="M0-3v7" /></svg></i>}
+      {look === 'marlow' || look === 'helion' ? <img src={urlOf('glass-badge')} alt="" /> : <Emblem look={look} />}
+    </div>
+  );
+}
+/** What was on the news is a picture that does not move, and has no colour. */
+function News({ call }: { readonly call: Call }): ReactElement {
+  const { headline = '', under = '' } = call.news ?? {};
+  return (
+    <div className="news">
+      {call.news !== undefined && <div className="photo calm"><Figure who={call.news.of} habit={false} /></div>}
+      <h2>{headline}</h2><p>{under}</p>
+    </div>
+  );
+}
+function Picture({ look, call, talks, still }: { readonly look: GlassLook; readonly call: Call; readonly talks: boolean; readonly still: boolean }): ReactElement {
+  const { shows, face, room } = LOOKS[look];
+  if (shows === 'voice') return <Voice look={look} />;
+  if (shows === 'news') return <News call={call} />;
+  if (shows === 'recording') return <Snow of="somebody" still={still} />;
+  if (face === undefined) return <></>;
+  const wreck = shows === 'wreck', wall = { className: `portrait room-${room ?? ''} ${call.odd === true ? 'odd' : ''}`, ...(wreck ? { style: { backgroundImage: `url(${urlOf('glass-wreck')})` } } : {}) };
+  return (
+    <>
+      <div {...wall}><Figure who={face} stares={call.odd === true} talks={talks} />{wreck && <i className="breath" />}</div>
+      {/* Where the picture tears, a strip of it is out of place for a moment. */}
+      {wreck && !still && ['high', 'low'].map((where) => <div key={where} className={`torn ${where} calm`}><div {...wall}><Figure who={face} habit={false} /></div></div>)}
+      {wreck && <Snow of="crackle" still={still} />}
+    </>
+  );
+}
+
+export function GlassCall({ session, call, answer, cue, calm }: { readonly session: Session; readonly call: Call; readonly answer: (reply: Reply) => void; readonly cue: (name: CueName) => void; readonly calm: boolean }): ReactElement {
+  const look = lookFor(call), { name, from, light, trust, shows } = LOOKS[look], rings = call.rings === true, sos = look === 'sos';
+  // Whoever goes on speaking is still on the line.
+  const [line, setLine] = useState<GlassLook | null>(null), open = line === look, pane = useRef<HTMLDivElement>(null), stood = useRef<number | null>(null), [awake, setAwake] = useState<string | null>(null), deaf = !open || awake !== call.id, [silent, setSilent] = useState<string | null>(null), talks = open && silent !== call.id;
+  const connect = (): void => { stood.current = pane.current?.getBoundingClientRect().top ?? null; cue('answer'); setLine(look); };
+
+  useEffect(() => {
+    if (open) return undefined;
+    // The face is fetched while it rings.
+    const { face } = LOOKS[look];
+    if (face !== undefined) new Image().src = urlOf(`figure-${face}`);
+    const ring = (): void => { cue(sos ? 'sos' : rings ? 'ring' : 'chime'); };
+    ring();
+    const clock = rings ? setInterval(ring, RINGS) : setTimeout(connect, PUT_THROUGH);
+    return () => { clearInterval(clock); };
+    // Only a new caller rings anew.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, look]);
+  useEffect(() => {
+    if (!open) return undefined;
+    // Here, and nowhere else, is where the recorded voice of each line in `call.voiced` would begin, or else the caller's one short sound.
+    const clock = setTimeout(() => { setSilent(call.id); }, call.lines.join('').length * LETTER), listens = setTimeout(() => { setAwake(call.id); }, DEAF);
+    return () => { clearTimeout(clock); clearTimeout(listens); };
+  }, [open, call]);
+  // There is more to read once they are here, so the pane goes up. It is seen to go.
+  useLayoutEffect(() => {
+    const from = stood.current, to = pane.current?.getBoundingClientRect().top;
+    stood.current = null;
+    if (from === null || to === undefined || calm || Math.abs(from - to) < 2) return;
+    pane.current?.parentElement?.animate([{ transform: `translateY(${String(from - to)}px)` }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2, .8, .25, 1)' });
+  }, [open, calm]);
+
+  const level = trust === undefined ? null : session.state.relations.trust[trust];
+  return (
+    <div className={`over glassy of-${shows} ${open ? 'open' : 'ringing'} ${talks ? 'talking' : ''}`} style={{ '--light': light } as CSSProperties} ref={fromTop} role="dialog" aria-modal="true" aria-label={`Call from ${name}`} onClick={open || rings ? undefined : connect}>
+      <div className="standing">
+        <div className="pane" ref={pane}>
+          <div className="picture">{open ? <Picture look={look} call={call} talks={talks} still={calm} /> : sos && <Snow of="crackle" still={calm} />}</div>
+          <div className="shine" aria-hidden="true" />
+          {!open && <div className="rings" aria-hidden="true"><i /><i /><i /><Emblem look={look} /></div>}
+          {!open && <div className="who"><small>Incoming call</small><h2>{sos ? from : name}</h2>{!sos && <p>{from}</p>}</div>}
+          {open && <div className="status"><span className="lamp" />{sos ? 'SOS' : shows === 'recording' ? 'Line open' : shows === 'news' ? 'Belt News' : 'On the line'}<Meter /></div>}
+          {open && sos && <div className="plaque weak"><p>Signal weak</p><b>Air 2%<i /></b></div>}
+          {open && !sos && shows !== 'news' && <div className="plaque"><div><h2>{name}</h2><p>{from}</p></div>{level !== null && <div className="mood"><Trust trust={level} /><small>{moodOf(level)}</small></div>}</div>}
+        </div>
+        <div className="brass" style={{ backgroundImage: `url(${urlOf('glass-foot')})` }} aria-hidden="true"><i /><i /><i /></div>
+      </div>
+      <div className="metal sheet call">
+        {open || !rings ? <div className="says" key={call.id} inert={deaf}>
+          <div className="led speech">{call.lines.map((said) => <p key={said}>{called(said)}</p>)}{call.plain !== undefined && <p className="amber until">{call.plain}</p>}{call.until !== undefined && <p className="amber until">{call.until}</p>}</div>
+          <Replies key={String(deaf)} session={session} call={call} answer={answer} />
+          {call.until !== undefined && <button type="button" className="go dim whole" onClick={() => { session.putOff(); }}>Let me think about it</button>}
+        </div>
+          : <div className="pick"><button type="button" className="go dim" onClick={() => { cue('tap'); session.ignore(); }}>Ignore</button><button type="button" className="go take" autoFocus onClick={connect}>Answer</button></div>}
+      </div>
+    </div>
+  );
+}

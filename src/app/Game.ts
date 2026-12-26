@@ -120,11 +120,13 @@ export class Game {
     this.sideways = turned.matches;
     turned.addEventListener('change', () => { this.sideways = turned.matches; this.hold(); this.#hasten(); this.#changed(); });
     // Heard before the picture hears it, so that a finger that goes down on a button is not a tap on the rock later.
-    window.addEventListener('pointerdown', (event) => { this.#untouched = 0; if (event.pointerId === this.#finger?.id) this.#letGo(); }, true);
+    window.addEventListener('pointerdown', (event) => { this.#untouched = 0; this.#touch(true); if (event.pointerId === this.#finger?.id) this.#letGo(); }, true);
     // A browser only lets sound start inside a tap.
-    window.addEventListener('pointerup', () => { if (this.profile.settings.sound) this.#sound.unlock(); });
+    window.addEventListener('pointercancel', () => { this.#touch(false); });
+    window.addEventListener('pointerup', () => { this.#touch(false); if (this.profile.settings.sound) this.#sound.unlock(); });
   }
 
+  #touch(on: boolean): void { if (this.session !== null) this.session.touched = on; }
   readonly watch = (watcher: () => void): (() => void) => { this.#watchers.add(watcher); return () => { this.#watchers.delete(watcher); }; };
   #changed(): void { this.version += 1; for (const watcher of this.#watchers) watcher(); }
   #go(screen: Screen): void { this.#letGo(); this.screen = screen; this.#changed(); }

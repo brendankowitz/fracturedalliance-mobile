@@ -111,6 +111,15 @@ def scene(img, name):
     return Image.fromarray((np.asarray(back.convert('RGB')) * shade[..., None]).round().astype('uint8'))
 
 
+def wrecked(img):
+    """Half a boat over the stars, in the colours of a cold evening. It lies behind somebody, so it can do with few px."""
+    x, y = 60, 480
+    folder = src if (src / 'sky-home.jpg').exists() else dst
+    back = ImageEnhance.Brightness(Image.open(folder / 'sky-home.jpg').convert('RGB').crop((x, y, x + 364, y + 400)).resize(img.size, Image.LANCZOS)).enhance(1.25).convert('RGBA')
+    back.alpha_composite(bloom(img))
+    return back.convert('RGB').resize((728, 800), Image.LANCZOS)
+
+
 def cut(path, cols=1, rows=1):
     """Whether any frame of a packed picture still shows on its outermost px, where it would end in a hard line."""
     a = np.asarray(Image.open(path).convert('RGBA'))[..., 3]
@@ -196,6 +205,10 @@ for f in sorted(src.iterdir()):
                 small = {'quality': 82, 'alpha_quality': 85, 'method': 6}
         elif f.stem.startswith('find-'):
             img, small = scene(img, f.stem), {'quality': 80, 'method': 6}
+        elif f.stem == 'glass-wreck':
+            img, small = wrecked(img), {'quality': 78, 'method': 6}
+        elif f.stem.startswith('glass-'):
+            img = img.resize((img.width * 5 // 6, img.height * 5 // 6), Image.LANCZOS)
         elif f.stem.startswith('icon-'):
             img = icon(bloom(clean(img)))
         elif f.stem in ('trail', 'fire'):

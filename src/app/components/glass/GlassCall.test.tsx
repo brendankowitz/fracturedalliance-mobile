@@ -1,0 +1,75 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { newGame } from '@game/newGame';
+import { Session } from '../../Session';
+import type { Call } from '../../story';
+import { DEAF, GlassCall, PUT_THROUGH } from './GlassCall';
+
+const said = (id: string, more: Partial<Call> = {}): Call => ({ id, who: 'odo', lines: [`Hello from ${id}`], replies: [{ text: `Yes to ${id}`, then: [] }], ...more });
+function on(call: Call): { session: Session; answer: ReturnType<typeof vi.fn>; cue: ReturnType<typeof vi.fn>; next: (call: Call) => void } {
+  const session = new Session(newGame('1', 3), [], false), answer = vi.fn(), cue = vi.fn();
+  session.call = call;
+  const shown = (now: Call): React.ReactElement => <main className="calm"><GlassCall session={session} call={now} answer={answer} cue={cue} calm /></main>, { rerender } = render(shown(call));
+  return { session, answer, cue, next: (now) => { rerender(shown(now)); } };
+}
+const later = (ms: number): void => { act(() => { vi.advanceTimersByTime(ms); }); };
+const listens = (): boolean => screen.getByTestId('answer').closest('[inert]') === null;
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); });
+
+it('puts an ordinary caller through without a touch', () => {
+  const { cue } = on(said('one'));
+  expect(screen.getByText('Incoming call')).toBeTruthy();
+  expect(cue).toHaveBeenLastCalledWith('chime');
+  later(PUT_THROUGH);
+  expect(screen.queryByText('Incoming call')).toBeNull();
+  expect(cue).toHaveBeenLastCalledWith('answer');
+});
+it('is quicker with a tap, which can never be the answer as well', () => {
+  on(said('one'));
+  fireEvent.click(screen.getByRole('dialog'));
+  expect(screen.queryByText('Incoming call')).toBeNull();
+  expect(listens()).toBe(false);
+  later(DEAF);
+  expect(listens()).toBe(true);
+});
+it('keeps the line open for whoever goes on speaking, and rings for somebody else', () => {
+  const { next } = on(said('one'));
+  later(PUT_THROUGH + DEAF);
+  next(said('two'));
+  expect(screen.queryByText('Incoming call')).toBeNull();
+  // Two taps in a row must not answer twice.
+  expect(listens()).toBe(false);
+  later(DEAF);
+  expect(listens()).toBe(true);
+  next(said('three', { who: 'vex' }));
+  expect(screen.getByText('Incoming call')).toBeTruthy();
+});
+it('rings on until a call that waits for an answer is answered', () => {
+  const { cue } = on(said('help', { look: 'sos', rings: true }));
+  later(9000);
+  expect(cue.mock.calls.filter(([name]) => name === 'sos').length).toBeGreaterThan(2);
+  fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
+  expect(screen.getByText('Hello from help')).toBeTruthy();
+});
+it('never loses an ignored call', () => {
+  const session = new Session(newGame('1', 3), [], false), first = session.call;
+  if (first === null) throw new Error('Nobody rang');
+  session.call = { ...first, rings: true };
+  session.ignore();
+  expect(session.call).toBeNull();
+  for (let n = 0; n < 140; n += 1) session.advance(0.1);
+  expect(session.call).toBeNull();
+  for (let n = 0; n < 20; n += 1) session.advance(0.1);
+  expect(session.call).toMatchObject({ id: first.id });
+});
+it('does not cut into whatever a finger is doing', () => {
+  const session = new Session(newGame('1', 3), [], false), first = session.call;
+  session.glass = session.touched = true;
+  session.call = null;
+  session.advance(0.1);
+  expect(session.call).toBeNull();
+  session.touched = false;
+  session.advance(0.1);
+  expect(session.call).toMatchObject({ id: first?.id });
+});
