@@ -218,7 +218,7 @@ For each: what they say they want, what they really want, the wound, and the voi
 - **Says they want:** order.
 - **Really wants:** for somebody to come down the stairs and read it to them.
 - **Wound:** was the clerk who stamped the order to carry on. Has sat above the record for thirty-one years, and has never read it.
-- **In the story:** framed for the attack on Odo. The first to be won over.
+- **In the story:** the bad guy at first **[DECIDED]**. Attacks you because nobody asked the court about you, and Vex believes that this is enforcing the law. Then framed for the attack on Odo, and easy to believe it of. The first to be won over.
 - **Soft spots:** an overdue romance novel. Sings the high part in a radio choir. Keeps a chair out for you.
 - **Voice:** full sentences. "This court." Threats phrased as admin. When moved, gets **shorter** and more exact.
 - **Never:** uses slang, or explains a joke.

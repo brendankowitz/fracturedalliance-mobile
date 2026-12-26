@@ -29,7 +29,8 @@ There are nine contracts, and a player sees seven, because stages 3 and 5 are a 
 
 ## Stage 2. Company
 
-- **Story:** Vex disapproves of you, in writing. Three raids. Odo sends help, late. In the last scene his boat leaves your dock, and is destroyed. Wren is at the wreck at once, and announces that there were no survivors. The order carries **Vex's seal**.
+- **Vex is the bad guy at first [DECIDED].** Nobody asked the court before giving you this rock, so to Vex you are breaking the law. Vex attacks because Vex believes that this is enforcing it. It is done openly, with notice, and with the right form.
+- **Story:** a warning, in writing. Then three raids, and Vex's own gunship, the *Contempt of Court*, is sent to your part of the belt. Odo sends help, late. In the last scene his boat leaves your dock, and is destroyed. Wren is at the wreck at once, and announces that there were no survivors. The order carries **Vex's seal**, and Vex has been attacking you for weeks. Of course everybody believes it, and so do we.
 - **Recording 2:** the count reaches zero, and engines start under the ground.
 
 > **Vex:** "This court signed no such thing."
@@ -57,10 +58,10 @@ There are nine contracts, and a player sees seven, because stages 3 and 5 are a 
 
 ## Stage 5. Dry dock, or Answering fire
 
-- **Story:** a gunship, or a missile base, ignores Vex's truce. You stop it, and find **orders with the same forged seal, sent from the harbour**. That clears Vex.
+- **Story:** Vex agrees to a truce, and means it. The gunship, or a missile base, carries on. You stop it, and find **orders with the same forged seal, sent from the harbour**. That clears Vex.
 - **The big turn:** Vex's court. You bring the proof, and **Odo walks in, alive.** Vex thought that they were hated for a murder that never happened. Neither of them knows what to say.
 - **Second clue:** Wren reached the wreck before the distress call was sent, and never looked inside. Odo heard him leave.
-- **Wren has lost control.** The gunship and the missile base were his idea. They no longer take orders from anybody.
+- **Wren has lost control.** The gunship is Vex's, and the first attacks on you were Vex's own decision. Then Wren began to send it orders under a forged seal: Odo's boat was the first. By now it takes orders from nobody, Wren included. It is the same with the missile base.
 - **Vex opens the record.** Vex has never read it. A witness may not read the evidence in their own case, and Vex was the clerk who stamped the order to carry on. Vex has waited thirty-one years for somebody neutral to go down those stairs, and is afraid of what it says.
 - **Odo understands.** The record gives the harbour's answer to every call that night: *"Somebody else is already coming."* Odo sits down. Then Marlow, quietly: *"Our client's address is the harbour. I thought it was Odo."* **You have been working for Wren since the day you arrived.**
 - **Recording 5:** the engineer's call again, with what comes after it. **A click.** Somebody picked up.

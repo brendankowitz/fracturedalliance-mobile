@@ -40,7 +40,7 @@ The four leaders who announced the move were lost with Concord. The people we kn
 |---|---|---|
 | **What he wanted** | Power **[DECIDED]**. The leaders would have one bad night and be shamed, and there would be room at the top for him. It was one moment's idea, and hardly a plan. **[PROPOSED]** | Odo dead, Vex blamed, and his people alone with him in charge **[DECIDED]** |
 | **What he did** | Blocked one call from the engine desk **[DECIDED]** | Sent one forged order **[PROPOSED]** |
-| **What went wrong** | It was not a bad night. It was the end of the world. | Odo lived **[DECIDED]**. The hired gunship and missile base no longer take orders from anybody, and have begun to hit his own people. **[PROPOSED]** |
+| **What went wrong** | It was not a bad night. It was the end of the world. | Odo lived **[DECIDED]**. The gunship and the missile base, which he sent false orders to, no longer take orders from anybody, and have begun to hit his own people. **[PROPOSED]** |
 | **How he covered it up** | Blocked every other call. The first he put off for one minute, to get his story straight. After that, each caller he had lied to was somebody who could say so. The Elder's people were left calling all night, and **some were never reached. Nobody knows how many.** | Closed the harbour, and hired Helion to burn the recordings. The war he is starting is meant to flatten the courthouse, and the record under it. **[PROPOSED]** |
 
 **And he did not even get the power [PROPOSED].** After the break, the frightened survivors turned to the person who had gone out in a boat and brought them soup. That was Odo. So Wren became his second, and has stood one step behind him for thirty-one years, being thanked.
@@ -102,12 +102,15 @@ It is also why joining the pieces is possible at all: they are already drifting 
 | # | What happens | Mark |
 |---|---|---|
 | 1 | You arrive. Odo is a noisy, generous neighbour, and we get to like him. | PROPOSED |
+| 1b | Nobody asked the court about you. Vex attacks you, and believes that this is enforcing the law. Vex is the bad guy, for now. | DECIDED |
 | 2 | Odo's ship is destroyed. The order carries Vex's seal. | DECIDED (Vex framed); the ship and seal are PROPOSED |
 | 3 | Wren takes the harbour and closes it to the other peoples. | PROPOSED |
 | 4 | Trust between Odo and Vex falls apart. Their peoples move towards war. | DECIDED |
 | 5 | An SOS lights up your glass. *"My friend. I am told I am dead."* | DECIDED (he survives and trusts you); the line is PROPOSED |
 | 6 | Odo hides on Anvil in secret, and becomes your advisor. He will not go home until he knows the truth. | DECIDED |
 | 7 | Together you uncover the truth. | DECIDED |
+
+**Why it works:** we have a real reason to suspect Vex. Vex did come after us, openly and by the rules. Vex never touched Odo. And Vex did not know who appointed us, because Wren did it, through Helion, and kept quiet.
 
 **Why Odo trusts you:** you are new, you were nowhere near Concord, and you answer when somebody calls.
 
