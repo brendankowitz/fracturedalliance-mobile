@@ -6,13 +6,14 @@ import type { Rival } from '@game/state';
 import { seamArt, urlOf } from '@render/pictures';
 import { Load } from '../components/Load';
 import type { Session } from '../Session';
-import { SHORT, atStart } from '../story/people';
+import { atStart } from '../story/people';
+import { shortOf } from '../story/who';
 import { days } from '../tells/words';
 
 /** As pleasant as Load in Trade, and it needs no hauler. */
 export function LoadOrder({ session, order }: { readonly session: Session; readonly order: Order }): ReactElement {
   const { state, rock } = session, { stores } = state.rocks[0];
-  return <Load session={session} missing={`No ${ORE[order.ore].name.toLowerCase()} in store`} label={`Load ${ORE[order.ore].name} for ${SHORT[order.who]}`} able={stores[order.ore] > 0} load={(crates) => session.send({ type: 'deliver', rock, order: order.id, crates })} />;
+  return <Load session={session} missing={`No ${ORE[order.ore].name.toLowerCase()} in store`} label={`Load ${ORE[order.ore].name} for ${shortOf(order.who, state)}`} able={stores[order.ore] > 0} load={(crates) => session.send({ type: 'deliver', rock, order: order.id, crates })} />;
 }
 
 /** The bar fills with each crate, and the crate can be seen to go. */
@@ -32,7 +33,7 @@ export function OrdersPanel({ session, who }: { readonly session: Session; reado
   const { state } = session, order = orderOf(state, who);
   if (order === undefined) return null;
   return (
-    <section className="order" aria-label={`${atStart(SHORT[who])}’s order`}>
+    <section className="order" aria-label={`${atStart(shortOf(who, state))}’s order`}>
       <div className="words">
         <p><b>{order.crates} {ORE[order.ore].name.toLowerCase()}</b> for <b className="green">{order.pay} cr</b>. Hauler: {haulerPays(state, order)}.</p>
         <OrderBar order={order} tick={state.tick} />

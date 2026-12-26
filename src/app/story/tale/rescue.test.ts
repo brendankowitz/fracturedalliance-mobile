@@ -1,9 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { BOAT, DOCK } from '@game/rescue';
 import { RESCUE_LINES } from '../../../story/tale/rescue';
+import { loadTale } from '../told';
 import { Fetching, spokenIn, THUMB } from './rescue';
 
 const FRAME = 1 / 60;
+beforeAll(loadTale);
 function begin(seen = false) {
   const cue = vi.fn(), done = vi.fn(), rescue = new Fetching(3, seen, { cue, changed: () => undefined, done });
   rescue.show({ draw: () => undefined, knock: () => undefined });

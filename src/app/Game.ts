@@ -9,7 +9,7 @@ import { setupOf } from '@game/quick';
 import type { BlueprintId } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
 import {
-  blueprintsFor, choicesOf, choose, deal, isAhead, isNewer, isUntouched, joined, lasting, mustName, name, newCharter, newProfile, openProfile, parseOther, pick, settle, unseenFrom,
+  blueprintsFor, choicesOf, choose, deal, isAhead, isNewer, isUntouched, joined, lasting, mustName, name, newCharter, newProfile, nextTale, openProfile, parseOther, pick, settle, unseenFrom,
   type Friend, type Profile, type ProfileStore, type Settings,
 } from '@progress/profile';
 import { motion } from '@render/motion';
@@ -25,6 +25,7 @@ import { ANVIL, rockName } from './rockName';
 import { Session } from './Session';
 import { lastWord } from './story';
 import type { Fetching } from './story/tale/rescue';
+import { loadTale } from './story/told';
 import { VIEWS } from './views';
 import { whyLost } from './why';
 import type { Drag, ViewId } from './views/view';
@@ -144,7 +145,7 @@ export class Game {
     this.#go('loading');
     try {
       // The renderer is the biggest part of the download, so the loading screen does not wait for it.
-      const { Stage: Canvas } = await import('@render/Stage');
+      const [{ Stage: Canvas }] = await Promise.all([import('@render/Stage'), nextTale(this.profile) === null ? null : loadTale()]);
       const stage = await Canvas.create(this.#host, (done) => { this.loaded = done; this.#changed(); });
       this.#stage = stage;
       stage.onFrame((seconds) => { this.#frame(seconds); this.#hasten(); });
@@ -222,7 +223,7 @@ export class Game {
     this.#catchUp();
     this.kept = true;
     this.session = null;
-    this.profile = { ...newProfile(freshSeed()), cleared: this.profile.cleared + 1 };
+    this.profile = { ...newProfile(freshSeed()), tale: nextTale(this.profile), cleared: this.profile.cleared + 1 };
     this.#write();
     this.#settled();
     this.#changed();

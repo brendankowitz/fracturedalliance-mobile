@@ -11,7 +11,7 @@ import { Figure } from './Figure';
 import { Naming } from './Naming';
 import { useSure } from './useSure';
 
-const ENDS = <>End the charter you are in?<small>You keep your plates, and lose the way you have come</small></>;
+const ENDS = <>End the charter you are in?<small>You keep what you have found, and lose the way you have come</small></>;
 
 export function CaptainScreen({ game }: { readonly game: Game }): ReactElement {
   const three = captainsFor(game.offer), [chosen, setChosen] = useState<CaptainId | null>(null), [typing, setTyping] = useState(false), { asked, ask, forget } = useSure<'leave' | 'ahead'>(), [name, setName] = useState(rockName.is);
