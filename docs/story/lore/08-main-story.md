@@ -41,7 +41,7 @@ The four leaders who announced the move were lost with Concord. The people we kn
 | **What he wanted** | Power **[DECIDED]**. The leaders would have one bad night and be shamed, and there would be room at the top for him. It was one moment's idea, and hardly a plan. **[PROPOSED]** | Odo dead, Vex blamed, and his people alone with him in charge **[DECIDED]** |
 | **What he did** | Blocked one call from the engine desk **[DECIDED]** | Sent one forged order **[PROPOSED]** |
 | **What went wrong** | It was not a bad night. It was the end of the world. | Odo lived **[DECIDED]**. The hired gunship and missile base no longer take orders from anybody, and have begun to hit his own people. **[PROPOSED]** |
-| **How he covered it up** | Blocked every other call, so that nobody could compare notes. The Elder's people were left calling all night, and **some were never reached. Nobody knows how many.** | Closed the harbour, and hired Helion to burn the plates. The war he is starting is meant to flatten the courthouse, and the record under it. **[PROPOSED]** |
+| **How he covered it up** | Blocked every other call, so that nobody could compare notes. The Elder's people were left calling all night, and **some were never reached. Nobody knows how many.** | Closed the harbour, and hired Helion to burn the recordings. The war he is starting is meant to flatten the courthouse, and the record under it. **[PROPOSED]** |
 
 **And he did not even get the power [PROPOSED].** After the break, the frightened survivors turned to the person who had gone out in a boat and brought them soup. That was Odo. So Wren became his second, and has stood one step behind him for thirty-one years, being thanked.
 
@@ -61,7 +61,7 @@ The four leaders who announced the move were lost with Concord. The people we kn
 ## Helion, hired by Wren
 
 - **[DECIDED]** Wren hires Helion.
-- **[PROPOSED] The job:** find the plates from Concord's recorder, and burn them. They are the only proof of the blocked call outside Vex's courthouse. Helion hires a new captain who will not know what they are: **you**.
+- **[PROPOSED] The job:** find the recordings, scorched metal pieces of Concord's recorder, and burn them. They are the only proof of the blocked call outside Vex's courthouse. Helion hires a new captain who will not know what they are: **you**.
 - **[PROPOSED] The price:** once every people is alone, all their trade goes through Wren's harbour, and Helion gets the contract to carry it.
 - **[PROPOSED] What Helion knows:** who is paying, and that it should not ask why. It is not in on the attack on Odo. It is a company with a customer.
 - **[PROPOSED] What Marlow knows:** only that the orders come from "a client". Marlow has been telling you to burn the evidence without knowing whose it was.
@@ -69,7 +69,9 @@ The four leaders who announced the move were lost with Concord. The people we kn
 
 **How he pays [PROPOSED]:** he signs harbour contracts over to Helion, in Odo's name.
 
-**The turn [PROPOSED]:** in Vex's court, once Odo has understood, Marlow speaks up, very quietly. *"Our client's address is the harbour. I thought it was Odo."* You have been working for Wren since the day you arrived. The plates you burned were your own evidence, and any you kept now count.
+**The turn [PROPOSED]:** in Vex's court, once Odo has understood, Marlow speaks up, very quietly. *"Our client's address is the harbour. I thought it was Odo."* You have been working for Wren since the day you arrived. The recordings you burned were your own evidence, and any you kept now count.
+
+**Marlow resigns [DECIDED],** there and then, and becomes your own advisor. From here on nobody is working for Helion.
 
 **Helion's ending [PROPOSED]:** by choice, the client is gone, so Helion politely closes the file and Marlow stays with you. By force, Helion sends its congratulations, and asks whether you will be renewing.
 
@@ -133,10 +135,10 @@ Players will suspect Wren as soon as he closes the harbour. **Let them.** You ca
 
 1. The gunship tears his boat in half. Odo is alone on board. He spent the night Concord broke pulling people out of wrecks, so he knows what to do. He shuts himself in the one compartment that still holds air.
 2. Almost at once, a ship stops outside. He cannot see whose. He knocks on the hull. The ship leaves. *(It was Wren's, and it was there before anybody had called for help.)*
-3. He has a hand radio, and about two days of air. He calls the harbour. A voice he trusts tells him: ***"Somebody else is already coming."*** Nobody comes. Then, on the news, he hears that he is dead.
-4. With the last of the battery he tries every number he knows. Nobody picks up. The last one is the new captain, who arrived a few weeks ago.
-5. **You pick up.** *"My friend. I am told I am dead."* A pause. *"I would like to be fetched before it is true."*
-6. **You fly out and get him**, through the gunship's patrol, against his air. It is a short rescue that the player plays.
+3. He has a radio, and about two days of air. He calls the harbour. A voice he trusts tells him: ***"Somebody else is already coming."*** Nobody comes. Then, on the news, he hears that he is dead.
+4. With the last of the battery he sends an SOS on the old rescue channel, the one he used on the night Concord broke. Wren's switchboard does not carry it, and nobody listens to it any more. On Anvil the radio is wired to the telephone, because of the rule: *if it rings, somebody picks up.*
+5. **You pick up [DECIDED: an SOS, and only you hear it].** *"My friend. I am told I am dead."* A pause. *"I would like to be fetched before it is true."*
+6. **You fly out and get him**, through the gunship's patrol, against his air. It is a short rescue that the player plays. Behind you the gunship destroys the empty wreck, so Wren believes that it is finished.
 
 **Why he still defends Wren:** he thinks that Wren was lied to as well. *"He told me that help was coming. He would never say that if it were not so."* The player understands before Odo does. When Odo finally does, in Vex's court, it is the saddest moment in the game.
 
@@ -187,10 +189,9 @@ Vex and Marlow each believe it was their fault, and act guilty. They are the fal
 
 ## Still to decide
 
-- How many leaders can be pushed before the ending by choice is closed. Suggested: one can be mended, two cannot.
-- Whether selling the record to Helion stays as a third way out. It would now mean selling it to Wren. Suggested: drop it.
-- Whether Marlow and Odo both advise you, and disagree. Suggested: yes, and Marlow must not find out about Odo until Vex's court.
-- What replaces the changing culprit as a reason to play again. The two endings, and who joins you, are the start of an answer.
+Settled by the owner since the first draft: pushing both Vex and the Elder closes the ending by choice, selling the record is dropped, and Marlow finds out about Odo in Vex's court and then leaves Helion. How they play is in [document 9](09-story-in-the-game.md).
+
+Still open: Wren's design. He must not look like a villain.
 
 ## What this replaces
 
@@ -201,7 +202,7 @@ Vex and Marlow each believe it was their fault, and act guilty. They are the fal
 | Odo may have known, and sold seats | Odo is innocent |
 | The Grund voted no, and the Elder lied about it | Dropped. The Elder called for help, and Wren blocked it. |
 | Wren acts out of grief, and never harms anybody (document 7) | Wren acts out of superiority, and tries to kill Odo |
-| Endings: ram the courthouse, tell everybody, sell the record | By choice, or by force. Selling is undecided. |
+| Endings: ram the courthouse, tell everybody, sell the record | By choice, or by force. Selling is dropped **[DECIDED]**. |
 | The four leaders might be Vex, Odo, the Elder and one unnamed human | The leaders were other people, and were lost that night **[PROPOSED]** |
 
 The short stories and scripts have been brought into line with this one.

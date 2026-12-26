@@ -209,7 +209,7 @@ For each: what they say they want, what they really want, the wound, and the voi
 - **How he sees himself:** the only sensible person in the belt, and an unlucky one.
 - **Wound:** Odo thanks him. Every day.
 - **Voice:** quiet, exact, kind. Never raises it. Uses more words when he is in trouble. *"Somebody else is already coming."*
-- **Look:** a large walrus, neatly brushed, no jewellery. Stands one step behind Odo, and holds the coats. **He needs to be designed.**
+- **Look:** a large walrus, neatly brushed, no jewellery. Stands one step behind Odo, holds the coats, and straightens things. **He must not look like a villain [DECIDED].** He still needs to be designed.
 - **Never:** laughs at a victim, or explains his plan with pleasure. He is never clever in a way that we admire. He is covering up.
 - *"I have never raised my voice in my life. Look how far it has got me."*
 
@@ -235,7 +235,7 @@ For each: what they say they want, what they really want, the wound, and the voi
 - **Voice:** warm, fast, generous with other people's things. Stories that change each time. When it is serious he runs out of adjectives.
 - **Never:** rubs his hands, hoards or sneers.
 - **Under the soup:** the best rescue pilot on Concord. When things are truly bad he is calm, quick and brave.
-- **In hiding:** cannot whisper, cannot sit still, and has opinions about your soup.
+- **In hiding:** looks only subtly different **[DECIDED]**. Cannot whisper, cannot sit still, and has opinions about your soup.
 - *"I will not take your money. Then what would we have to talk about?"*
 
 > In the game as it is now, Odo hires raiders and hides it. That has to go. If raiders come from his harbour, Wren sent them.
@@ -258,7 +258,7 @@ For each: what they say they want, what they really want, the wound, and the voi
 - **Says they want:** numbers that go up.
 - **Really wants:** to be asked.
 - **Wound:** was on the engine desk. Could stop one engine, and not seven. Rang the leaders' room, and waited.
-- **In the story:** passes on the client's orders without knowing whose they are. For the whole game they ask you to burn the proof that they did the right thing.
+- **In the story:** passes on the client's orders without knowing whose they are, until Vex's court. Then resigns from Helion, and advises you **[DECIDED]**. For the whole game they ask you to burn the proof that they did the right thing.
 - **Voice:** a radio presenter reading out their own eviction notice. Sentences start happy and end somewhere else.
 - **Never:** has a face. No hand, no shadow, no back of a head.
 - *"Head office is delighted. I know because they have stopped writing."*
@@ -316,7 +316,7 @@ Keep it heavy and hand-made. **If you could not mend it with a spanner and some 
 - **Telephones** are the soul of the look. They have cords, even where a cord makes no sense.
 - **Messages** travel slowly and get lost. A call can take thirty-one years to arrive **[CANON]**.
 - **Air and water** come in tanks, and you can hear them.
-- **[NEW] The recorder** wrote its log on metal plates, as it went. The recorder itself broke, and its plates fell across the belt. The court has a complete record. **Do not say how it got there.** If the court had been listening that night, we would be saying who did not answer.
+- **[NEW] The recorder** wrote its log on pieces of metal, as it went. The recorder itself broke, and the pieces fell across the belt. We call them **recordings**, and never plates. The court has a complete record. **Do not say how it got there.** If the court had been listening that night, we would be saying who did not answer.
 - **Machines** follow instructions. They are not characters, and they do not have opinions. Caretakers, ticket machines and announcements are all sad for the same reason: nobody told them to stop.
 
 ---
@@ -367,7 +367,7 @@ Check each one before anything is recorded.
 2. **Wren is quiet in public.** He may be in the picture, holding a coat. Nobody remarks on him.
 3. **Shame, not guilt.** Vex, Odo and Marlow think that they failed somebody, and the Elder is ashamed of never calling again. None of them did what they fear.
 4. **No people is one thing.** Wren's pride is his own. The others on his side of the harbour prove him wrong.
-5. **Force is never a killing blow.** It is slow, there are sirens, and there is time to get clear. It breaks homes and trust.
+5. **Force is never a killing blow.** It is slow, there are sirens, lights go out, and boats leave. It breaks homes and trust. Never show the dead **[DECIDED]**.
 6. **Somebody calls,** and somebody decides whether to answer.
 7. **It has to work alone.** Somebody who has never heard of the game should still feel something. If a story only works as a hint, it is an advert.
 8. **Not every story ends warmly,** and nobody in it knows that they are in a comedy.
