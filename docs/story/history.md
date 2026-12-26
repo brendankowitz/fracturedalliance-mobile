@@ -358,7 +358,7 @@ We thought you should know that they have writing on them.
 
 **The night.** Engine four pulled wide. The engine desk called for somebody to stop the engines, and no answer came. Concord broke. Many people were lost, the four leaders among them. Nobody knows why no answer came, and each people has blamed another ever since.
 
-**Thirty-one years.** The pieces drifted apart. A world that small ought to have fallen home, and it did not. People **survived**, then **repaired** what they had, and only then were strong enough to **search**: for each other, and for the truth. On a piece left with one people, that people grew very good at one thing and short of the others. The pieces are now drifting back within reach.
+**Thirty-one years.** The pieces drifted apart. People **survived**, then **repaired** what they had, and only then were strong enough to **search**: for each other, and for the truth. On a piece left with one people, that people grew very good at one thing and short of the others. The pieces are now drifting back within reach.
 
 **Now.** Three leaders matter: **Uncle Odo** at the harbour, **Magistrate Vex** at the court on Tribunal, and **the Elder** in the Grund halls. For the first time since the night, they are close enough to talk. And you have just arrived on a small rock called **Anvil**.
 
