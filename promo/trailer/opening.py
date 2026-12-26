@@ -63,8 +63,8 @@ def phone(off=False):
         tube(curl, .012, DARK())
 def room_s(): room('ENGINE 4: OFF COURSE'); phone(); cam((5.6, 1.5, 1.75), (-3.6, .1, 1.75), 27, .35); night(.08); glow((1.4, 2.5, 2.2), '#ffb070', 30, .5)
 def plan_s(): room('ENGINE 4: OFF COURSE', False, .0); cam((1.6, -.7, 1.9), (-3.8, -.1, 1.72), 30, .35); night(.1); glow((-1.4, 0, 3.4), '#ffd8a0', 110, .8)
-def failure_s(): room('STRUCTURAL FAILURE'); cam((1.2, -1.9, 1.35), (-3.8, -.55, 2.3), 27, .3, roll=.06); night(.08); glow((-1.6, .4, 2.4), '#ffd8a0', 28, .6)
-def handset_s(): room('STRUCTURAL FAILURE'); phone(True); cam((2.5, 1.9, .62), (-.3, 1.35, .22), 34, .35, roll=-.05, dof=2.3, f=2.2); night(.08); glow((1.4, .2, 1.5), RED, 26, .3); glow((.8, 2.9, 1.3), '#ffb070', 14, .3)
+def failure_s(): room('STABILITY CRITICAL'); cam((2.1, -1.9, 1.35), (-3.8, -.4, 2.45), 27, .3, roll=.06); night(.08); glow((-1.6, .4, 2.4), '#ffd8a0', 28, .6)
+def handset_s(): room('STABILITY CRITICAL'); phone(True); cam((2.5, 1.9, .62), (-.3, 1.35, .22), 34, .35, roll=-.05, dof=2.3, f=2.2); night(.08); glow((1.4, .2, 1.5), RED, 26, .3); glow((.8, 2.9, 1.3), '#ffb070', 14, .3)
 def apart_s():
     """Concord in three pieces, and what was inside it."""
     maprocks.concord(); o = max((o for o in bpy.data.objects if o.type == 'MESH'), key=lambda o: len(o.data.polygons)); others = [x for x in bpy.data.objects if x.type == 'MESH' and x is not o]; print('parts', len(others), 'faces', len(o.data.polygons))
