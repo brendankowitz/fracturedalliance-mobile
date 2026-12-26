@@ -17,6 +17,6 @@ for s in shots:
     words = ' '.join(f'**{who}:** "{line}"' for who, line in s['say'])
     if 'title' in s: words = f"On screen: {s['title']}. {words}".strip()
     if 'card' in s: words = f"On screen: {s['card'].rstrip('.')}. {words}".strip()
-    out.append(f"| {s['n']} | {clock(at)} | {made} | {s['pic']} | {words} | {s['snd']} |"); at += s['d']
+    out.append(f"| {s.get('label', s['n'])} | {clock(at)} | {made} | {s['pic']} | {words} | {s['snd']} |"); at += s['d']
 out += ['', '## Before it is published', '', '*Asteroid Alliance* and *Chelk* still need a proper trademark check. A trailer makes the name public, so that comes first.']
 open(f'{HERE}/script.md', 'w', encoding='utf-8').write('\n'.join(out) + '\n')

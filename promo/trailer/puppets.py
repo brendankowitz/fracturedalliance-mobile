@@ -228,7 +228,7 @@ def surface(shot=9):
         c.bop(n); c.aim(lambda i, at: -.8 + (-1) ** i * key(n % 48, (0, -.5), (8, .35), (18, .35), (24, -.3), (34, -.3), (40, .6), (48, .6))); steam(n); ship.set(a.lerp(b, (n + 1) / 48) + Vector((0, 0, .06 * math.sin(n / 3))), (.05 * math.sin(n / 5), 0, turn)); e = key(n, (0, 0.), (48, 1.)); cam((3.9 - .5 * e, -3.5 - .35 * e, 1.0 - .12 * e), (-.5, .5, .4), 26, .45, dof=4.6, f=2.8)
     return pose
 def raider(shot=10):
-    c = Colony(); at = (1.3, -1.6, 2.1); r = Rig(new(group, ships.raider, at, 2.3, (.1, .12), 1.5), at); flash = new(glow, (2.2, -2.6, 1.7), '#ffffff', 60, .1)[0]; snap = round((48.3 - STARTS[10]) * RATE)
+    c = Colony(); at = (1.3, -1.6, 2.1); r = Rig(new(group, ships.raider, at, 2.3, (.1, .12), 1.5), at); flash = new(glow, (2.2, -2.6, 1.7), '#ffffff', 60, .1)[0]; snap = round((56.3 - STARTS[10]) * RATE)
     def pose(n):
         d = key(n, (0, (-3.4, 2.6, 2.6)), (9, (.12, -.1, -.22)), (12, (0, 0, 0)), (snap - 3, (0, 0, 0)), (snap, (-.1, .1, -.3)), (snap + 4, (-.1, .1, -.25)), (snap + 8, (.1, 0, .12)), (snap + 11, (0, 0, .05)), (37, (0, 0, .05)), (52, (4.5, -.6, 3.6))); r.set(add(d, (0, 0, .05 * math.sin(n / 2))), (.1 * math.sin(n / 3) + key(n, (35, 0.), (43, -.5)), key(n, (snap - 4, 0.), (snap, .28), (snap + 6, .2), (snap + 10, 0.)), key(n, (0, -.4), (10, 0.), (35, 0.), (45, -1.4))))
         flash.data.energy = 900 if snap <= n < snap + 2 else 40; p = Vector(at) + Vector(d); c.bop(n, .03 if n < snap or n > snap + 8 else .07); c.aim(lambda i, g: math.atan2(p.y - g.y, p.x - g.x) + jog(f'g{i}', n, .04) if n > 6 + i * 2 else -.9); cam((5.6, -5.2, .9), (.2, -.2, 1.35), 30, .5)

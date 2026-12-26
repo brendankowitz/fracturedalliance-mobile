@@ -1,6 +1,6 @@
 """The opening, as the engine desk saw it: the control room, the plan of the great move, and the end of Concord. Stop motion like puppets.py, which this uses.
 
-Usage: opening.py <media dir> <scene> ... [--at 0,12,24]     room, plan, failure, handset, apart. Writes <media dir>/poses/<scene>, as puppets.py does."""
+Usage: opening.py <media dir> <scene> ... [--at 0,12,24]     room, plan, failure, handset, apart, drift. Writes <media dir>/poses/<scene>, as puppets.py does."""
 import os, sys, math, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import puppets as P
@@ -162,7 +162,26 @@ def apart(shot=5):
         cam((key(n, (0, 5.7), (47, 6.4)), key(n, (0, -5.0), (47, -5.6)), 2.3), (0, 0, -1.0), 38, .3)
         if not once: once.append(1); night(.55)
     return pose
-P.SCENES = {'room': (room, 1, 0, .8), 'plan': (plan, 2, 0, .8), 'failure': (failure, 3, 0, .8), 'handset': (handset, 4, 0, .8), 'apart': (apart, 5, 0, 1)}
+def drift(shot=30):
+    """What was left of it, for thirty-one years. The pieces go their own ways, with a few windows lit, until only one is left. Then somebody takes the wheel."""
+    c = P.Colony(True); q = random.Random(31); warm = lamp('#ffd48a', 7); rocks = []; start = 75
+    for i, (name, at, k) in enumerate((('rock1', (30, -5.2, 1.6), 1.5), ('rock5', (24, 5.6, -1.6), 1.7), ('rock2', (17, -7.0, -2.8), 1.6), ('rock4', (12, 7.4, 3.6), 1.9), ('rock6', (38, 3.0, 2.6), 1.0), ('rock3', (40, -2.6, -2.2), .9), ('rock1', (2, -11, 5.2), 2.2), ('rock5', (-8, 14, -3), 2.6))):
+        things = new(group, getattr(maprocks, name), at, i, k=k); bpy.context.view_layer.update(); spots = []
+        for o in things:
+            if o.type == 'MESH' and len(o.data.vertices) > 400: spots += [(o.matrix_world @ v.co, (o.matrix_world.to_3x3() @ v.normal).normalized()) for v in list(o.data.vertices)[::7]]
+        spots = [(p, d) for p, d in spots if d.x > .35 and abs(d.z) < .75]; home = q.choice(spots)[0]; near = sorted(spots, key=lambda s: (s[0] - home).length)[:max(12, len(spots) // 6)]
+        for p, d in q.sample(near, min(9, len(near))): things += new(box, (.05 * k, .075 * k, .1 * k), tuple(p + d * .01), warm)
+        rocks.append((Rig(things, at), Vector((q.uniform(-.2, .5), (1 if at[1] > 0 else -1) * q.uniform(1.6, 2.6) * (3 if at[0] < 5 else 1), (1 if at[2] > 0 else -1) * q.uniform(.5, 1.1))), [q.uniform(-.5, .5) for _ in range(3)]))
+    once = []
+    def pose(n):
+        t = n / 72
+        for rig, way, turn in rocks: rig.set(way * t * 1.5, tuple(v * t for v in turn))
+        power = key(n, (start, 0.), (start + 2, .5), (start + 3, .25), (start + 6, 1.), (96, 1.)); [f(n, power) for f in c.fires]; c.bop(n, .012)
+        c.all.set((0, key(n, (0, 0.), (start + 3, 0.), (95, 1.6)), key(n, (0, 0.), (start + 3, 0.), (95, 1.3))), (key(n, (0, .1), (start, -.1), (start + 5, -.08), (95, -.3)), key(n, (0, .06), (start, -.06), (95, .04)), key(n, (0, -.9), (start, -.35), (start + 4, -.35), (95, .35))))
+        e = key(n, (0, 0.), (70, 1.), (95, 1.12)); cam((52 - 26 * e, -1.5 - 2 * e, 2.6 + .3 * e), (0, .3 * e, -.6), 38, .3)
+        if not once: once.append(1); night(.5)
+    return pose
+P.SCENES = {'room': (room, 1, 0, .8), 'plan': (plan, 2, 0, .8), 'failure': (failure, 3, 0, .8), 'handset': (handset, 4, 0, .8), 'apart': (apart, 5, 0, 1), 'drift': (drift, 30, 0, 1)}
 if __name__ == '__main__':
     at = next((a[5:] for a in sys.argv if a.startswith('--at=')), None)
     for name in P.ARGS[1:] or P.SCENES: P.shoot(name, [int(v) for v in at.split(',')] if at else None)

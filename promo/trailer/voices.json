@@ -120,6 +120,26 @@
     ]
   },
   {
+    "shot": 30,
+    "who": "Elder",
+    "line": "For thirty-one years, we drifted among the stars. Alone.",
+    "direction": "[deep voice] [slowly] [weary, remembering] For thirty-one years, we drifted among the stars. [long pause] [quietly] Alone.",
+    "voice": "Romulus - Deep, Mysterious",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "model": "eleven_v4",
+    "flow": "eTz8PbStYWKQ7Hs7d90o",
+    "takes": [
+      {
+        "id": "dLvzwu4kgrL7oaeQN8sl",
+        "seconds": 6.3
+      },
+      {
+        "id": "G9JJhLK7iPsfqaD9VHQs",
+        "seconds": 6.2
+      }
+    ]
+  },
+  {
     "shot": 6,
     "who": "Marlow",
     "line": "Lovely flying, captain!",

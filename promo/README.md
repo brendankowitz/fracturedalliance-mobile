@@ -21,7 +21,7 @@ FILM=$PWD/promo/media/film npx playwright test --config playwright.screenshots.c
 (cd promo/trailer/edit && npm ci)
 POSES=0 node promo/trailer/edit/cut.mjs promo/media x             # the sound alone, which the puppets listen to
 SPP=14 W=960 <python with bpy> promo/trailer/puppets.py promo/media
-SPP=16 W=960 <python with bpy> promo/trailer/opening.py promo/media  # the first five shots. It wants the letters that puppets.py makes for the title
+SPP=16 W=960 <python with bpy> promo/trailer/opening.py promo/media  # the opening, shots 1 to 5b. It wants the letters that puppets.py makes for the title
 node promo/trailer/edit/cut.mjs promo/media trailer.mp4
 ```
 
