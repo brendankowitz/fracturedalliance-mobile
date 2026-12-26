@@ -23,12 +23,12 @@ for (const n of readdirSync(M + '/film').filter((n) => existsSync(`${M}/film/${n
   ff('-i', first, '-vf', 'crop=780:440:0:330,scale=320:-1,gblur=sigma=10,eq=brightness=-0.12', '-frames:v', '1', `${P}/film/${n}-back.jpg`);
 }
 // Voices, all as loud as each other, and with the silence before them taken off.
-// A voice with `line` comes down a bad telephone line, a little lower, so that nobody can say whose it is.
-const LINE = 'aresample=48000,asetrate=48000*0.95,aresample=48000,atempo=1.0526,highpass=f=380:p=2,lowpass=f=3300:p=2,lowpass=f=3300:p=2,acompressor=threshold=-24dB:ratio=5:attack=4:release=80:makeup=3,volume=5dB,asoftclip=type=tanh,equalizer=f=2000:t=q:w=1:g=4,';
+// A voice with `line` comes down a bad telephone line, a little lower, so that nobody can say whose it is. "known" is the same line, for a voice that is to be recognised.
+const LOWER = 'aresample=48000,asetrate=48000*0.95,aresample=48000,atempo=1.0526,', LINE = 'highpass=f=380:p=2,lowpass=f=3300:p=2,lowpass=f=3300:p=2,acompressor=threshold=-24dB:ratio=5:attack=4:release=80:makeup=3,volume=5dB,asoftclip=type=tanh,equalizer=f=2000:t=q:w=1:g=4,';
 const spoken = {};
 for (const { file, skip, line } of mix.voices) {
   const from = `${M}/voices/${file}.mp3`, to = `${P}/audio/${file}.wav`;
-  if (!fresh(to, from)) ff('-i', from, '-af', `${skip ? `aselect='not(between(t,${skip[0]},${skip[1]}))',asetpts=N/SR/TB,` : ''}silenceremove=start_periods=1:start_threshold=-45dB,${line ? LINE : ''}loudnorm=I=-16:TP=-1.5:LRA=11`, '-ar', '48000', '-ac', '2', to);
+  if (!fresh(to, from)) ff('-i', from, '-af', `${skip ? `aselect='not(between(t,${skip[0]},${skip[1]}))',asetpts=N/SR/TB,` : ''}silenceremove=start_periods=1:start_threshold=-45dB,${line === true ? LOWER : ''}${line ? LINE : ''}loudnorm=I=-16:TP=-1.5:LRA=11`, '-ar', '48000', '-ac', '2', to);
   spoken[file] = length(to);
 }
 for (const file of new Set(mix.music.map((c) => c.file))) ff('-i', `${M}/music/${file}.wav`, '-ar', '48000', '-ac', '2', `${P}/audio/${file}.wav`);
@@ -40,7 +40,8 @@ for (const file of new Set(mix.sounds.map((c) => c.file))) {
 }
 if (process.env.POSES === '0') process.exit(0);
 for (const scene of readdirSync(M + '/poses')) cpSync(`${M}/poses/${scene}`, `${P}/poses/${scene}`, { recursive: true, preserveTimestamps: true, filter: (from) => !/\/\.[^/]*$|ttf$/.test(from) });
-writeFileSync(P + '/props.json', JSON.stringify({ shots: JSON.parse(readFileSync(H + '/../shots.json', 'utf8')).filter((s) => s.n), mix, spoken }));
+const poses = Object.fromEntries(readdirSync(P + '/poses').map((s) => [s, readdirSync(`${P}/poses/${s}`).filter((f) => /^\d+\.webp$/.test(f)).map((f) => parseInt(f, 10)).sort((a, b) => a - b)]));
+writeFileSync(P + '/props.json', JSON.stringify({ shots: JSON.parse(readFileSync(H + '/../shots.json', 'utf8')).filter((s) => s.n), mix, spoken, poses }));
 
 const { status } = spawnSync('npx', ['remotion', 'render', 'index.jsx', 'trailer', resolve(out), `--props=${P}/props.json`, `--public-dir=${P}`, ...flags], { cwd: H, stdio: 'inherit' });
 process.exit(status ?? 1);

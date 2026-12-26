@@ -2,7 +2,7 @@
 
 <!-- Written by promo/trailer/script.py from shots.json. Change that, not this. -->
 
-Script and shot list, 2:48 long, for a wide screen. Spoken lines are the game's own, some of them shortened, except in the opening, the Elder's in shots 16 and 21b, and the ending.
+Script and shot list, 2:56 long, for a wide screen. Spoken lines are the game's own, some of them shortened, except in the opening, the neighbours, the lie, the second call, the Elder's in shot 21b, and the ending.
 
 `promo/trailer/build.sh` makes every board again. Shots marked *play* are filmed from the game.
 
@@ -40,23 +40,38 @@ Three peoples who were there that night, and will not talk about it.
 | Shot | Time | Made from | Picture | Words | Sound |
 |---|---|---|---|---|---|
 | 11 | 1:01 | `cine.py vex` | Vex rises into a red spotlight and looks down at us. | On screen: Magistrate Vex. **Vex:** "This is Magistrate Vex. Your existence has come to the attention of this court. It was not applied for." | A gavel on each full stop. |
-| 12 | 1:10 | `cine.py odo` | Odo polishes his monocle and looks away. Behind him, raiders go past a window. | On screen: Uncle Odo. **Odo:** "Raiders? Over you? Now? What a dreadful coincidence." | A wheezy accordion plays the theme. |
-| 13 | 1:16 | `cine.py elder` | A face of living stone. The eyes light last. | On screen: The Elder. **Elder:** "We have lost a world before. This is smaller." | Everything drops away except a low choir. |
-| 14 | 1:21 | `cine.py ferry playground ruin` | Three quick finds, two seconds each: a ferry with its lights on, a playground, half a stairway and a front door. | **Crew:** "Half of us are from down there, you know. We never said." | A music box version of the theme. One swing creaks. |
-| 15 | 1:26 | *play* | Real play. A contract ends, and a scorched plate comes up with a few words on it. | **Marlow:** "If you dig up anything with writing on it, just pop it in the furnace." | Under Marlow, very faintly, a telephone. |
+| 12 | 1:10 | `cine.py odo` | Odo, delighted to see somebody new. He leans in for the second half, as if it were a secret. | On screen: Uncle Odo. **Odo:** "My friend! You are new. How wonderful. Nobody here is angry with you yet." | A wheezy accordion plays the theme. |
+| 13 | 1:17 | `cine.py elder` | A face of living stone. The eyes light last. | On screen: The Elder. **Elder:** "We called for help, all night. Nobody came." | Everything drops away except a low choir. |
+| 14 | 1:23 | `cine.py ferry playground ruin` | Three quick finds, two seconds each: a ferry with its lights on, a playground, half a stairway and a front door. | **Crew:** "Half of us are from down there, you know. We never said." | A music box version of the theme. One swing creaks. |
+| 15 | 1:28 | *play* | Real play. A contract ends, and a scorched plate comes up with a few words on it. | **Marlow:** "If you dig up anything with writing on it, just pop it in the furnace." | Under Marlow, very faintly, a telephone. |
 
-## The war
+## The lie
 
-Cuts get shorter. The drums double.
+The neighbour we liked is gone, and there is a paper to say who did it.
 
 | Shot | Time | Made from | Picture | Words | Sound |
 |---|---|---|---|---|---|
-| 16 | 1:32 | `cine.py contempt` | The gunship slides out of the dark, straight over the lens. | **Elder:** "Thirty-one years ago, a world was lost. Everyone was there. No one will say why." | A hit, and then drums. The Elder speaks over them, and over the next shot. |
-| 17 | 1:38 | `cine.py bastion` | Your answer: a bastion and two fighters break formation toward camera. |  | Full orchestra. Three hits, three cuts. |
-| 18 | 1:41 | *play* | Real play. A rocket volley bursts on the gunship while the turrets fire up. |  | Game guns and rockets, mixed loud. |
-| 19 | 1:45 | *play* | Real play. A thumb draws a line across an enemy rock. Launch. The missiles arc over and land along it. |  | Drums, brass and rockets, with nobody talking over them. |
-| 20 | 1:49 | `cine.py elder odo` | Split screen. Both of them call you at the same moment. | **Elder:** "Stand with us." **Odo:** "Stand with me, my friend." | Two phones ring, a half-tone apart. |
-| 21 | 1:53 | titles | Six names on scorched plates. Lines cross them out, then un-cross them. It never settles on one. |  | A stamp for each name. The count from the opening, run backwards. |
+| 15b | 1:34 | `opening.py boat` | Odo's round little boat, lit like a café, chugs away from our dock. He waves from the window. It gets small. A flash. |  | The music has run out. The boat's small engine, further and further off. The flash makes no sound. |
+| 15c | 1:38 | `opening.py order` | A sheet of paper, half burned, its edge still glowing. The court's red seal. | **Vex:** "This court signed no such thing." | A stamp comes down, once. Then nothing behind the voice. |
+
+## The war
+
+Nobody believes anybody. Cuts get shorter. The drums double.
+
+| Shot | Time | Made from | Picture | Words | Sound |
+|---|---|---|---|---|---|
+| 16 | 1:43 | `cine.py contempt` | The gunship slides over the lens, and blots out the light. |  | The war theme comes in with a blow. No words. |
+| 17 | 1:47 | `cine.py bastion` | Your answer: a bastion and two fighters break formation toward camera. |  | Full orchestra. Three hits, three cuts. |
+| 18 | 1:50 | *play* | Real play. A rocket volley bursts on the gunship while the turrets fire up. |  | Game guns and rockets, mixed loud. |
+| 19 | 1:53 | *play* | Real play. A thumb draws a line across an enemy rock. Launch. The missiles arc over and land along it. |  | Drums, brass and rockets, with nobody talking over them. |
+
+## You pick up
+
+The second of three calls. The first was not answered. The third is cut off.
+
+| Shot | Time | Made from | Picture | Words | Sound |
+|---|---|---|---|---|---|
+| 20 | 1:57 | `opening.py call` | The war stops dead. The same telephone, on your rock, in warm light. It rings. It rings again. A hand lifts it. | **Odo:** "My friend. I am told I am dead." | Two rings in silence. A click, a bad line, and somebody short of breath. |
 
 ## By choice, or by force
 
@@ -64,11 +79,11 @@ The offer, and the wrong answer.
 
 | Shot | Time | Made from | Picture | Words | Sound |
 |---|---|---|---|---|---|
-| 21b | 1:58 | `opening.py drift` | The drifting pieces of Concord, coming back to each other. | **Elder:** "We are forging the alliance that unites our people. By choice..." | The music stops. One low note. |
-| 22 | 2:05 | `cine.py bell` | Under Anvil. Three engine bells catch, one, two, three, and fill the frame. | **You:** "...or by force." | Each engine is a rising chord. The music comes back at full height. |
-| 23 | 2:10 | `cine.py ram` | The poster shot. Anvil, burning, tips toward Tribunal and the courthouse on top of it. | **Vex:** "You are approaching a court of law with an asteroid." | The theme at its biggest. |
-| 24 | 2:16 | *play* | Real play. Impact in six seconds. Then shorter and shorter looks at everybody in it, and back to the rocks. |  | No words. Everything climbs in pitch. |
-| 25 | 2:22 | titles | Cut to black one frame before contact. Do not show the hit. That is what the game is for. | **Marlow:** "Lovely flying... Your Majesty." | Nothing. Then Marlow, trying to sound cheerful. |
+| 21b | 2:06 | `opening.py drift` | The drifting pieces of Concord, coming back to each other. | **Elder:** "We are forging the alliance that unites our people. By choice..." | The music stops. One low note. |
+| 22 | 2:13 | `cine.py bell` | Under Anvil. Three engine bells catch, one, two, three, and fill the frame. | **You:** "...or by force." | Each engine is a rising chord. The music comes back at full height. |
+| 23 | 2:18 | `cine.py ram` | The poster shot. Anvil, burning, tips toward Tribunal and the courthouse on top of it. | **Vex:** "You are approaching a court of law with an asteroid." | The theme at its biggest. |
+| 24 | 2:24 | *play* | Real play. Impact in six seconds. Then shorter and shorter looks at everybody in it, and back to the rocks. |  | No words. Everything climbs in pitch. |
+| 25 | 2:30 | titles | Cut to black one frame before contact. Do not show the hit. That is what the game is for. | **Marlow:** "Lovely flying... Your Majesty." | Nothing. Then Marlow, trying to sound cheerful. |
 
 ## Somebody answers
 
@@ -76,10 +91,10 @@ Title, invitation, and the call from the opening again. This time it is answered
 
 | Shot | Time | Made from | Picture | Words | Sound |
 |---|---|---|---|---|---|
-| 27 | 2:26 | titles | The title over the belt. The tagline lands two seconds later. | On screen: Asteroid Alliance. | The theme, once, on a single trumpet. |
-| 28 | 2:31 | titles | Three phones, three moments, one address. |  | The ringing is now unmistakable. |
-| 29 | 2:36 | `cine.py phone` | Back to the telephone from the opening, still ringing. The red lamp goes out. Somebody has picked up. |  | It rings. Somebody picks it up. |
-| 29b | 2:40 | `opening.py smile` | In the dark, only a mouth and the telephone. Red light finds the corner of a smile. The receiver goes down. We never see who it is: it is the player. | **Caller:** "Please! Stop the engines! Is anybody there?" **You:** "Yes." | The caller is on a bad line. A click. Engines, louder, cut off. |
+| 27 | 2:34 | titles | The title over the belt. The tagline lands two seconds later. | On screen: Asteroid Alliance. | The theme, once, on a single trumpet. |
+| 28 | 2:39 | titles | Three phones, three moments, one address. |  | The ringing is now unmistakable. |
+| 29 | 2:44 | `cine.py phone` | Back to the telephone from the opening, still ringing. The red lamp goes out. Somebody has picked up. |  | It rings. Somebody picks it up. |
+| 29b | 2:48 | `opening.py smile` | In the dark, only a mouth and the telephone. Red light finds the corner of a smile. The receiver goes down. We never see who it is: it is the player. | **Caller:** "Please! Stop the engines! Is anybody there?" **You:** "Yes." | The caller is on a bad line. A click. Engines, louder, cut off. |
 
 ## Before it is published
 

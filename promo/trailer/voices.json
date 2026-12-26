@@ -597,5 +597,85 @@
         "seconds": 2.8
       }
     ]
+  },
+  {
+    "shot": 12,
+    "who": "Odo",
+    "line": "My friend! You are new. How wonderful. Nobody here is angry with you yet.",
+    "direction": "[delighted] [warmly] My friend! You are new. How wonderful. [confidingly] Nobody here is angry with you yet.",
+    "voice": "Mick - Warm Geordie Narrator",
+    "voice_id": "QMTUFSCSJ3j0mUEqU3BQ",
+    "model": "eleven_v4",
+    "flow": "eTz8PbStYWKQ7Hs7d90o",
+    "takes": [
+      {
+        "id": "omXnTkmPqi7NDkOsrdD8",
+        "seconds": 6.2
+      },
+      {
+        "id": "glhb9XNJcRuwAOaYVDre",
+        "seconds": 6.2
+      }
+    ]
+  },
+  {
+    "shot": 13,
+    "who": "Elder",
+    "line": "We called for help, all night. Nobody came.",
+    "direction": "[deep voice] [slowly] [old grief, held in] We called for help, all night. [pause] [quietly] Nobody came.",
+    "voice": "Romulus - Deep, Mysterious",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
+    "model": "eleven_v4",
+    "flow": "eTz8PbStYWKQ7Hs7d90o",
+    "takes": [
+      {
+        "id": "JmqYj2RH5QYE4ApKUd3X",
+        "seconds": 5.1
+      },
+      {
+        "id": "2y9M99I4VYvS9EIySGVy",
+        "seconds": 4.9
+      }
+    ]
+  },
+  {
+    "shot": 34,
+    "who": "Vex",
+    "line": "This court signed no such thing.",
+    "direction": "[raspy] [shaken, very controlled] This court... signed no such thing.",
+    "voice": "Medraut - Theatrical Villain & Sardonic Sovereign",
+    "voice_id": "dG7SBJDxDoZkQUrwvqrD",
+    "model": "eleven_v4",
+    "flow": "eTz8PbStYWKQ7Hs7d90o",
+    "takes": [
+      {
+        "id": "8Y0B4ql9IFNnnVdYigMS",
+        "seconds": 3.7
+      },
+      {
+        "id": "GJSPO2WFzhaJnbgUMeRK",
+        "seconds": 3.4
+      }
+    ]
+  },
+  {
+    "shot": 35,
+    "who": "Odo",
+    "line": "My friend. I am told I am dead.",
+    "direction": "[weak, short of breath] [quietly] My friend. [long pause] [dry, exhausted] I am told... I am dead.",
+    "voice": "Mick - Warm Geordie Narrator",
+    "voice_id": "QMTUFSCSJ3j0mUEqU3BQ",
+    "model": "eleven_v4",
+    "flow": "eTz8PbStYWKQ7Hs7d90o",
+    "takes": [
+      {
+        "id": "e2W5C204z25zeHGqhe60",
+        "seconds": 5.8
+      },
+      {
+        "id": "WgEr1Py8ZvEZePhE6iZ7",
+        "seconds": 5.8
+      }
+    ]
   }
 ]

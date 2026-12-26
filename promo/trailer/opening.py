@@ -7,7 +7,7 @@ import puppets as P
 import numpy as np
 import bpy, bmesh, clay, cine, forge, maprocks, ships
 from mathutils import Matrix, Vector, noise
-from forge import ball, box, tube, cyl, lathe, lamp, torus, BRONZE, DARK, STEEL
+from forge import ball, box, tube, cyl, lathe, lamp, torus, prism, BRONZE, DARK, STEEL
 from cine import cam, night, glow, group
 from puppets import Rig, key, jog, new, show, heard
 FONT = os.path.join(P.MEDIA, 'poses/title/font.ttf'); WALL = -4.0; RED, AMBER = '#ff2a1a', '#ffb84a'
@@ -228,7 +228,59 @@ def smile(shot=32):
         cam((4.7 - n * .006, -.5, -.42), (0, -.32, -.47), 46, .35)
         if not once: once.append(1); night(.03)
     return pose
-P.SCENES = {'room': (room, 1, 0, .8), 'plan': (plan, 2, 0, .8), 'failure': (failure, 3, 0, .8), 'handset': (handset, 4, 0, .8), 'apart': (apart, 5, 0, 1), 'drift': (drift, 30, 0, 1), 'smile': (smile, 32, 0, 1)}
+def boat(shot=33):
+    """Odo's boat: as round as he is, and lit like a café. It leaves our dock, and does not get far."""
+    green = clay.clay('#2f7a66', '#123a30'); cream = clay.clay('#ecdcb4', '#b89a66'); red = clay.clay('#b5402c', '#6a1c14'); fur = clay.clay('#b8622a', '#7a3c18'); rock = clay.clay('#7d7468', '#3c352e'); wood = clay.clay('#7a5230', '#4a2e18'); warm = lamp('#ffb85a', 5)
+    def build():
+        ball(1, (0, 0, 0), green, (1.1, 1, .72), n=48); torus(1.02, .06, (0, 0, .02), BRONZE()); cyl(.66, .5, (0, 0, .55), cream, n=48); lathe([(.95, 0), (.9, .06), (.3, .36), (0, .4)], (0, 0, 1.05), red, 48); torus(.94, .03, (0, 0, 1.05), cream)
+        for i in range(12): a = i * math.tau / 12; ball(.085, (1.08 * math.cos(a), .98 * math.sin(a), .16), warm, n=14); ball(.045, (.96 * math.cos(a + .2), .96 * math.sin(a + .2), 1.0), lamp(('#ffd24a', '#ff7a5a', '#8affc0')[i % 3], 7), n=12)
+        box((.05, .74, .36), (.655, 0, .82), warm, bevel=.03); cyl(.1, .5, (-.35, .3, 1.3), STEEL()); torus(.1, .02, (-.35, .3, 1.78), BRONZE()); [cyl(.16, .3, (-1.15, y, -.1), STEEL(), rot=(0, math.pi / 2, 0)) for y in (-.35, .35)]
+        ball(.23, (.74, -.08, .82), fur, (.6, 1, 1)); ball(.11, (.88, -.08, .76), clay.clay('#e0b890', '#b98468'), (.6, 1.3, .8)); ball(.045, (.94, -.08, .81), DARK()); [ball(.032, (.87, -.08 + q * .09, .89), DARK(), n=12) for q in (-1, 1)]; [tube([(.92, -.08 + q * .06, .72), (.94, -.08 + q * .06, .6)], .02, cream) for q in (-1, 1)]; cyl(.13, .15, (.74, -.08, 1.0), green)
+    ship = new(build); arm = Rig(new(lambda: (tube([(.76, .16, .74), (.9, .34, .86), (.92, .4, 1.08)], .055, fur, True), ball(.075, (.92, .4, 1.1), fur))), (.8, .16, .76)); inside = lit('#ffb060', (1.5, 0, .9), 22, .4); at = (1.2, .2, 0); whole = Rig(ship + [arm] + [inside[0]], (0, 0, 0))
+    ball(1, (4.4, 2.6, -2.35), rock, (3.2, 3.4, 1.35), n=64); [ball(.3 + .1 * i, (3.0 + i * .5, 1.2 + i * .8, -1.15 - .05 * i), rock, (1.2, 1, .6)) for i in range(3)]
+    for i in range(6): box((.24, .8, .07), (2.9 - i * .3, 1.5, -.92 + jog('w', i, .012)), wood, (0, 0, jog('v', i, .04)))
+    for x in (2.9, 1.4): cyl(.05, 1.2, (x, 1.95, -1.4), wood); tube([(x, 1.95, -.4), (x, 1.95, .2)], .03, BRONZE()); ball(.08, (x, 1.95, .24), warm); lit('#ffb060', (x, 1.8, .2), 12, .2)
+    bang = lit('#fff0d0', (-19, -3.4, 2.4), 9000, 1.5); star = Rig(new(lambda: (ball(1, (-19, -3.4, 2.4), lamp('#fff4dc', 30)), [tube([(-19, -3.4, 2.4), (-19, -3.4 + 2.6 * math.cos(a), 2.4 + 2.6 * math.sin(a))], .13, lamp('#ffd890', 14), tip=.05) for a in (.3, 1.2, 2.2, 3.1, 4.3, 5.4)])), (-19, -3.4, 2.4)); bits = [Rig(new(box, (.3, .24, .1), (-19, -3.4, 2.4), (green, cream, red)[i % 3]), (-19, -3.4, 2.4)) for i in range(9)]; once = []
+    def pose(n):
+        far = key(n, (3, 0.), (36, 1.)) ** 1.5; show([o for o in ship], n < 37); show(arm.things, n < 37); whole.set((-20 * far, -3.6 * far + .04 * math.sin(n / 2), .1 * math.sin(n / 3) + 1.6 * far), (.05 * math.sin(n / 3), .04 * math.sin(n / 4), -.1 + .12 * far)); arm.set(r=(-.5 * (n // 2 % 2), 0, 0)); inside[0].data.energy = 22 * (n < 37)
+        b = (0, 1.3, 1.0, .55, .25, .1)[n - 36] if 37 <= n < 42 else 0; show(star.things, b > 0); star.set(s=max(.01, b)); bang[0].data.energy = 9000 * b
+        for i, r in enumerate(bits): show(r.things, n >= 38); g = max(0, n - 37) * .16; r.set((jog('bx', i) * g, 1.6 * math.cos(i * .7) * g, 1.6 * math.sin(i * .7) * g), (i + n * .2, i * 2 + n * .15, 0))
+        cam((6.2, -1.2, .75), (0, .15, .2), 34, .35)
+        if not once: once.append(1); night(.5)
+    return pose
+def order(shot=34):
+    """The paper that is to blame. It faces +x."""
+    q = random.Random(4); back = clay.clay('#3c2a22', '#1c120e'); ink = clay.clay('#2a1a14', '#120a08'); wax = clay.clay('#a01c1c', '#5a0c0e'); face = (math.pi / 2, 0, math.pi / 2)
+    edge = [(-.95 + i * .19, -.62 + .24 * math.sin(i * .9) + q.uniform(-.09, .09)) for i in range(11)]
+    def sheet(grow, x, mat): prism([(a, b - grow) for a, b in edge] + [(.95, 1.25), (-.95, 1.25)], .02, (x, 0, 0), mat, face, .004)
+    cyl(9, .3, (-.4, 0, 0), back, rot=(0, math.pi / 2, 0), n=48); sheet(.075, .0, clay.clay('#1a0e08', '#080402')); sheet(.0, .025, clay.clay('#e2cfa0', '#b08c58')); w = .055
+    words('BY ORDER OF THE COURT', (w, 0, 1.02), .125, ink); box((.012, 1.5, .012), (w, 0, .9), ink, bevel=.002)
+    for i, l in enumerate((1.45, 1.3, 1.5, 1.38, 1.46, .7)): z = .74 - i * .135; [box((.01, u, .03), (w, -.74 + v + u / 2, z), ink, bevel=.004) for v, u in [(k * .19, .15 * q.uniform(.7, 1.1)) for k in range(int(l / .19))]]
+    cyl(.235, .06, (.05, .5, -.2), wax, rot=(0, math.pi / 2, 0)); [ball(.075, (.06, .5 + .22 * math.cos(a), -.2 + .22 * math.sin(a)), wax, (.6, 1, 1)) for a in (.4, 1.5, 2.3, 3.6, 4.6, 5.7)]; torus(.165, .016, (.115, .5, -.2), wax, (0, math.pi / 2, 0))
+    box((.02, .02, .2), (.12, .5, -.2), wax); box((.02, .22, .018), (.12, .5, -.12), wax); [ball(.036, (.12, .5 + s * .1, -.19), wax, (.5, 1, .5)) for s in (-1, 1)]                                     # The court's scales.
+    embers = [light(ball(.02 + .012 * q.random(), (.045, a + q.uniform(-.06, .06), b - .035 + q.uniform(-.03, .03)), lamp('#ff5a1a', 8)), 8) for a, b in edge for _ in range(3)]; under = lit('#ff5a20', (.7, 0, -1.15), 9, .3); once = []
+    def pose(n):
+        for i, (o, e) in enumerate(embers): o.default_value = e * max(.05, (1 - n / 80) * (.4 + .6 * random.Random(f'{i} {n // 2}').random()))
+        under[0].data.energy = 9 * (1 - n / 90) * (1 + jog('u', n, .2)); cam((3.9 - n * .007, -.55 + n * .003, .12), (0, 0, .2), 42, .3, roll=.04)
+        if not once: once.append(1); night(.4); glow((2.4, -2.0, 1.9), '#ffd8a8', 170, .5)
+    return pose
+def call(shot=35):
+    """The telephone again, at home, in warm light. This time somebody picks it up."""
+    skin = clay.clay('#b98468', '#8a5a44'); coat = clay.clay('#26304a', '#121828'); wood = clay.clay('#8a5a34', '#55341c'); cyl(6, .1, (0, 0, -.2), wood, n=64); hs, bulb = phone(); base = hs.at
+    box((.1, 9, 5), (-2.6, 0, 1.5), clay.clay('#6a5240', '#3e2e24'))
+    def hand():
+        for i, (y, w) in enumerate(((1.6, .036), (1.69, .04), (1.78, .041), (1.87, .037))): tube([(-.24, y, .52), (-.12, y, .5), (-.03, y, .45), (-.025, y, .355), (-.075, y, .3)], w, skin, True); ball(w * 1.12, (-.05, y, .465), skin); ball(w, (-.075, y, .3), skin)
+        ball(1, (-.27, 1.735, .5), skin, (.15, .185, .075), n=36, rot=(0, -.25, 0)); tube([(-.3, 1.6, .47), (-.26, 1.53, .4), (-.2, 1.56, .33)], .045, skin, True); ball(.045, (-.2, 1.56, .33), skin)
+        tube([(-.34, 1.73, .53), (-.6, 1.68, .72), (-.9, 1.6, .95)], .092, skin, True); d = Vector((-.6, -.16, .46)).normalized(); r = d.to_track_quat('Z', 'Y').to_euler(); lathe([(.12, 0), (.15, .01), (.165, .15), (.21, 1.8)], (-.62, 1.675, .735), coat, 40, r); torus(.148, .014, (-.625, 1.674, .74), BRONZE(), r)
+    h = Rig(new(hand), (-.2, 1.735, .5)); ring = heard(shot, 'phone'); up = round((max(c['from'] for c in P.MIX['sounds'] if c['file'] == 'pickup' and c['from'] < P.STARTS[shot] + 9) - P.STARTS[shot]) * P.RATE); once = []
+    def pose(n):
+        r = 1 if ring(n) > .3 else 0; bulb.default_value = 0 if n >= up else 22 if r or n % 8 < 4 else 2; rise = key(n, (up, 0.), (up + 12, 1.)); come = key(n, (up - 14, 1.), (up - 3, 0.))
+        go = (-.55 * rise, -.1 * rise, 1.35 * rise); hs.set(add3(go, (0, jog('hy', n, .01 * r), r * (.03 if n % 2 else .008))), (jog('hs', n, .08 * r) - .3 * rise, 0, .3 * rise)); h.set(add3(go, (-1.5 * come, -.3 * come, 1.0 * come)), (-.3 * rise, 0, .3 * rise)); show(h.things, n > up - 15)
+        cam((2.35 - n * .003, 2.75, .8), (-.12, 1.68, .2), 45, .45, dof=2.6, f=3.2)
+        if not once: once.append(1); night(.22); glow((1.5, .5, 1.6), '#ffb878', 60, .4); glow((-1.4, 3.2, 1.6), '#ff9a50', 40, .3)
+    return pose
+add3 = P.add
+P.SCENES = {'room': (room, 1, 0, .8), 'plan': (plan, 2, 0, .8), 'failure': (failure, 3, 0, .8), 'handset': (handset, 4, 0, .8), 'apart': (apart, 5, 0, 1), 'drift': (drift, 30, 0, 1), 'smile': (smile, 32, 0, 1), 'boat': (boat, 33, 0, .8), 'order': (order, 34, 0, .8), 'call': (call, 35, 0, .8)}
 if __name__ == '__main__':
     at = next((a[5:] for a in sys.argv if a.startswith('--at=')), None)
     for name in P.ARGS[1:] or P.SCENES: P.shoot(name, [int(v) for v in at.split(',')] if at else None)
