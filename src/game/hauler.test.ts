@@ -114,10 +114,12 @@ describe('Two raids in one visit', () => {
   });
 });
 
-it('knows from an older save, which kept no `tied`, whether the hauler had been here in this visit', () => {
+/** One test for each set of raids, so that a busy machine has time for every one of them. */
+describe('An older save, which kept no `tied`', () => {
   // With a second raid while it is on its way back in, the older save cannot tell a hauler that casts off from one that turns round. All that counts is the same.
   const counts = (seen: readonly Seen[]): Seen[] => seen.filter(({ type }) => type !== 'undocked');
-  for (const raids of [[], [[200, 400]], [[200, 800]], [[-20, 300]], [[-20, 800]], [[540, 640], [700, 800]], [[100, 120], [400, 420]]] satisfies Raids[]) {
+  const visits: Raids[] = [[], [[200, 400]], [[200, 800]], [[-20, 300]], [[-20, 800]], [[540, 640], [700, 800]], [[100, 120], [400, 420]]];
+  it.each(visits.map((raids) => [JSON.stringify(raids), raids] as const))('knows whether the hauler had been here in this visit, with raids %s', (_, raids) => {
     for (let at = -100; at < 1000; at += 50) for (const later of [0, 1]) {
       const kept = quiet(['kryll']);
       run(kept, at + later, raids);
@@ -125,9 +127,9 @@ it('knows from an older save, which kept no `tied`, whether the hauler had been 
       old.fleet.tied = null;
       old.fleet.tied = lastTied(old);
       const rest = run(kept, EVERY - 10, raids), again = run(old, EVERY - 10, raids);
-      expect(raids.length > 1 ? counts(again) : again, `${JSON.stringify(raids)} saved at ${at + later}`).toEqual(raids.length > 1 ? counts(rest) : rest);
+      expect(raids.length > 1 ? counts(again) : again, `saved at ${at + later}`).toEqual(raids.length > 1 ? counts(rest) : rest);
     }
-  }
+  });
 });
 
 describe('The water that is left when the hauler goes', () => {
