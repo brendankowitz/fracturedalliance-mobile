@@ -12,7 +12,7 @@ import { apply } from '@game/step';
 import { mixSeed } from '@game/rng';
 import { BLUEPRINT_IDS, CAPTAIN_IDS, type BlueprintId, type ConditionId } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
-import { mendTale, NEW_TALE, type Tale } from '@game/tale';
+import { FURNACE_PAYS, mendTale, NEW_TALE, type Burnable, type Tale } from '@game/tale';
 import { PLANNED } from '@game/turrets';
 import type { CaptainId } from '../story/captains';
 import type { EndingId } from '../story/endings';
@@ -155,6 +155,7 @@ export function deal(profile: Profile, again: Pick<GameState, 'seed' | 'conditio
   const [anvil] = state.belt.map;
   if (anvil !== undefined) state.belt.map[0] = { ...anvil, name: profile.rock };
   remember(state, profile);
+  if (isPaid(profile)) state.credits += FURNACE_PAYS;
   // Whoever was named for nothing still thinks about it, every time that the contract begins.
   for (const effect of wrongly(profile)) apply(state, { type: 'effect', rock: 0, effect });
   return state;
@@ -184,6 +185,25 @@ function after(won: ContractId, tale: Tale | null): ContractId {
   const next = nextContracts(won, tale);
   return next.length === 1 ? next[0] ?? won : won;
 }
+const plateFrom = (id: ContractId, tale: Tale): number => contractsOf(tale)[id].plate;
+/** The recording that was won, and that nobody has burned or kept yet. */
+export function undecided({ tale, run, path }: Profile): Burnable | null {
+  if (tale === null || run !== null) return null;
+  return ([1, 2, 3, 4] as const).find((n) => path.some((id) => plateFrom(id, tale) === n) && !tale.kept.includes(n) && !tale.burned.includes(n)) ?? null;
+}
+export function decide(profile: Profile, what: 'kept' | 'burned'): Profile {
+  const { tale } = profile, n = undecided(profile);
+  return tale === null || n === null ? profile : { ...profile, tale: { ...tale, [what]: [...tale[what], n] } };
+}
+/** Whether what was won last has been burned. The money comes with the next contract, and again when that has to be begun again. */
+function isPaid({ tale, path }: Profile): boolean {
+  const last = path.at(-1);
+  return tale !== null && last !== undefined && tale.burned.some((n) => n === plateFrom(last, tale));
+}
+/** What happens to Odo's boat comes after contract 2, before anything else is chosen. */
+const PARTED = '2-parted';
+export const isParting = ({ tale, run, contract, path, heard }: Profile): boolean => tale !== null && run === null && contract === '2' && path.includes('2') && !heard.includes(PARTED);
+export const part = (profile: Profile): Profile => (isParting(profile) ? { ...profile, heard: [...profile.heard, PARTED] } : profile);
 /** The contracts the player has to choose between before going on. Empty when there is nothing to choose. */
 export function choicesOf({ tale, run, path, contract }: Profile): readonly ContractId[] {
   const next = run === null && path.includes(contract) ? nextContracts(contract, tale) : [];
@@ -252,13 +272,15 @@ export function settle(profile: Profile, run: GameState): Profile {
 }
 /** Whether nothing has been done in this charter yet, not even a captain chosen. */
 export const isUntouched = ({ captain, contract, attempts, run, path }: Profile): boolean => captain === null && contract === '1' && attempts === 0 && run === null && path.length === 0;
-/** A charter that got as far as contract 4 lets the next one start there, with two blueprints. The new story cannot be entered in the middle, where nothing is settled. */
-export const canSkipAhead = (profile: Profile): boolean => matters('4') && nextTale(profile) === null && Number.parseInt(profile.contract) >= 4;
+/** A charter that got as far as contract 4 lets the next one start past what teaches the game, with two blueprints. Whoever comes from the old story has the new one to hear from the start. */
+export const canSkipAhead = (profile: Profile): boolean => matters('4') && (profile.tale !== null || nextTale(profile) === null) && Number.parseInt(profile.contract) >= 4;
 /** As if by way of 3b, so that head office still lends the rock and the freighter that 3a would have shown them. Whoever comes this far has plans for the twin turret. */
 const HEAD_START = { contract: '4', path: ['1', '2', '3b'], picks: 2, plans: ['turret'] } as const;
+/** In the new story contracts 1 and 2 are won, and what happens to Odo after them is still to be heard. Nobody was asked about the two recordings, so both are kept. */
+const TALE_START = { contract: '2', path: ['1', '2'], picks: 2, plans: ['turret'], tale: { ...NEW_TALE, kept: [1, 2] } } as const;
 /** What was found and unlocked is kept. The rocks, and the truth, are dealt afresh. */
 export const newCharter = (profile: Profile, seed: number, captain: CaptainId | null = null, ahead = false): Profile => ({
-  ...profile, seed, charter: profile.charter + (isUntouched(profile) ? 0 : 1), ...freshCharter(seed), tale: nextTale(profile), before: nextTale(profile) === null ? profile.ending : null, rock: profile.rock, captain, ...(ahead && canSkipAhead(profile) ? HEAD_START : {}),
+  ...profile, seed, charter: profile.charter + (isUntouched(profile) ? 0 : 1), ...freshCharter(seed), tale: nextTale(profile), before: nextTale(profile) === null ? profile.ending : null, rock: profile.rock, captain, ...(ahead && canSkipAhead(profile) ? nextTale(profile) === null ? HEAD_START : TALE_START : {}),
 });
 
 /** How far a save is: how often everything was forgotten, the charter, the contracts won in it, and then those played at all, because trying the same one again and again is no way forward. None of these ever goes back. */
