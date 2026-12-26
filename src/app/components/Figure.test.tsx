@@ -131,6 +131,26 @@ it('says the name until the picture is there', () => {
   if (picture !== null) fireEvent.load(picture);
   expect(queryByText('The racer')).toBeNull();
 });
+it('keeps the mouth shut while nobody talks', () => {
+  const { container } = render(<Figure who="wren" />);
+  expect([...container.querySelectorAll<HTMLElement>('i:not(.passing)')].map((piece) => piece.dataset['piece'])).toEqual(['body', 'coat', 'hand', 'head']);
+});
+it('lets Wren straighten his coat only rarely', () => {
+  render(<Figure who="wren" />);
+  const begins = starts(film(Math.round(180_000 / POSE)), SIGN.wren);
+  expect(begins.length).toBeGreaterThan(3);
+  // In poses: never twice within 15 seconds.
+  for (const [n, at] of begins.entries()) if (n > 0) expect(at - (begins[n - 1] ?? 0)).toBeGreaterThan(15_000 / POSE);
+});
+it('has every head on its shoulders, and nothing of the chest baked into it', () => {
+  for (const who of everybody) {
+    const { frame: [, high], parts: { body, head } } = FIGURES[who];
+    if (body === undefined || head === undefined) throw new Error(`${who} has no body or no head`);
+    const chin = head[1] + head[3];
+    expect(chin, who).toBeGreaterThan(body[1]);
+    expect(chin, who).toBeLessThan(body[1] + body[3] - high / 10);
+  }
+});
 it('has a face at rest without anything that passes', () => {
   for (const who of everybody) expect(Object.keys(FIGURES[who].parts).filter((piece) => !PASSING.has(piece))).toEqual(expect.arrayContaining(['body', 'head']));
 });

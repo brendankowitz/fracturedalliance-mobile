@@ -138,7 +138,7 @@ def wren():
     flesh([(.17, (2.0, -.3, -1.64), (.8, 1, 1)), (.23, (2.04, -.12, -1.57), (.6, 1.1, 1)), (.23, (2.05, .02, -1.57), (.55, 1, 1.05)),
         *((.102 - .012 * t, (2.1 - .1 * t * t, .06 + long * t * math.cos(tilt), z + long * t * math.sin(tilt)), (.9, 1, .92)) for z, tilt, long in ((-1.4, .0, .31), (-1.575, -.13, .36), (-1.745, -.3, .29)) for t in [k / 11 for k in range(12)]),
         *((.092 - .01 * t, (2.06 - .1 * t, -.12 + .2 * t, -1.42 + .2 * t), (.9, 1, 1)) for t in [k / 7 for k in range(8)])], skin, .014, 7)
-    shade = ball(1, (2.05, .2, -1.66), shadow(), (.01, .46, .38)); shade.visible_shadow = shade.visible_diffuse = shade.visible_glossy = False; part('hand')
+    shade = ball(1, (2.05, .2, -1.66), shadow(), (.01, .46, .38)); shade.visible_shadow = shade.visible_diffuse = shade.visible_glossy = False; shade['pane'] = 1; part('hand')
     for o in bpy.context.scene.objects:
         if o.get('part') == 'hand': o.visible_shadow = False
 MOOD = {'kryll': '#ff2a3a', 'motkaj': '#ff9a3a', 'brakkat': '#7a5aff', 'odo_blanket': '#ff9a3a', 'wren': '#ffc890'}
