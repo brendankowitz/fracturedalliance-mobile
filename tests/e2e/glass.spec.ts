@@ -1,9 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const CALLERS = ['vex', 'odo', 'hiding', 'elder', 'wren', 'marlow', 'advisor', 'crew', 'news', 'sos', 'recording', 'somebody'];
+/** Those that wait for somebody to answer. */
+const RINGS = ['sos', 'somebody'];
 async function call(page: Page, who: string): Promise<void> {
   await page.goto(`/?glass=${who}`);
-  if (who === 'sos') await page.getByRole('button', { name: 'Answer' }).tap();
+  if (RINGS.includes(who)) await page.getByRole('button', { name: 'Answer' }).tap();
   await expect(page.locator('.glassy.open')).toBeVisible({ timeout: 20_000 });
 }
 
