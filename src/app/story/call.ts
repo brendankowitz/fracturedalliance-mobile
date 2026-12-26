@@ -22,7 +22,7 @@ export interface Reply {
   readonly after?: Call;
 }
 /** Who or what is on the glass, in the new story. src/app/components/glass/looks.ts says how each of them looks. */
-export type GlassLook = 'vex' | 'odo' | 'hiding' | 'elder' | 'wren' | 'marlow' | 'advisor' | 'helion' | 'crew' | 'news' | 'sos' | 'recording';
+export type GlassLook = 'vex' | 'odo' | 'hiding' | 'elder' | 'wren' | 'marlow' | 'advisor' | 'helion' | 'crew' | 'news' | 'sos' | 'recording' | 'somebody';
 
 export interface Call {
   readonly id: string;

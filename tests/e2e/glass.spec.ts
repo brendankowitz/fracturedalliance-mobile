@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const CALLERS = ['vex', 'odo', 'hiding', 'elder', 'wren', 'marlow', 'advisor', 'news', 'sos', 'recording'];
+const CALLERS = ['vex', 'odo', 'hiding', 'elder', 'wren', 'marlow', 'advisor', 'news', 'sos', 'recording', 'somebody'];
 async function call(page: Page, who: string): Promise<void> {
   await page.goto(`/?glass=${who}`);
   if (who === 'sos') await page.getByRole('button', { name: 'Answer' }).tap();

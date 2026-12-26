@@ -20,6 +20,8 @@ const SIGNS: Readonly<Record<Exclude<GlassLook, 'sos'>, ReactElement>> = {
   crew: <><path d="M22 60a28 28 0 0 1 56 0z" /><path d="M14 60h72" /><path d="M43 33v-6h14v6" /><path d="M34 74h32" /></>,
   news: <><path d="M50 50v36M38 86h24" /><circle cx="50" cy="42" r="6" /><path d="M35 57a21 21 0 0 1 0-30M65 57a21 21 0 0 0 0-30M24 67a36 36 0 0 1 0-50M76 67a36 36 0 0 0 0-50" /></>,
   recording: <><circle cx="29" cy="46" r="17" /><circle cx="71" cy="46" r="17" /><circle cx="29" cy="46" r="5" /><circle cx="71" cy="46" r="5" /><path d="M20 70h60" /></>,
+  // One light, a long way off.
+  somebody: <><circle cx="50" cy="50" r="5" /><path d="M50 22v12M50 66v12M22 50h12M66 50h12" /></>,
 };
 
 export const Emblem = ({ look }: { readonly look: GlassLook }): ReactElement => (look === 'sos' ? <b className="sos">SOS</b> : <svg className="emblem" viewBox="0 0 100 100" aria-hidden="true">{SIGNS[look]}</svg>);
