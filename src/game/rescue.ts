@@ -19,6 +19,8 @@ export type RescueEvent = 'pass' | 'seen' | 'hidden' | 'bump' | 'hard' | 'near' 
 export type Kindness = 0 | 1 | 2;
 
 export const SIDE = 172, BOAT = { x: 0, y: -1640, r: 54 } as const;
+/** How far up we can go: there is room to come back round the wreck, and nothing beyond it. */
+export const TOP = BOAT.y - 115;
 /** Where our own middle is when we hold on to the wreck, from the wreck's. */
 export const DOCK = { x: 0, y: 62 } as const;
 /** Ours, for touching things and for being seen. */
@@ -34,8 +36,10 @@ const NEAR = 430, SOFTLY = 110;
 /** The warship: how far above us it goes by, how fast, how far out it turns round, where nobody sees it, and from where on its lamp is lit. */
 const PASS = { above: 330, speed: 80, out: 300, lamp: 215, first: 3.8, bow: 26, rise: 24 } as const;
 const ABOARD = 3.4, HOLDS = 0.55;
-/** After we have left: when the light has found the wreck, when the guns begin at the earliest and the latest, how far apart they are, how long the light stays on what is left, and how long the end is. */
-const END = { found: 2.8, soon: 3.4, late: 6.2, apart: 0.34, shots: 4, after: 5.6, looks: 1.5, clear: 190 } as const;
+/** While nobody has failed yet, a hard knock throws us off for so many seconds, half of them without an engine, and the hatch takes nobody who still pushes harder than SOFT. Whom it holds may tremble a little. */
+const THROWN = 1.1, SOFT = 0.5, TREMBLES = 0.12;
+/** After we have left: how long the warship takes to turn round where nobody sees it, and then when the light has found the wreck, when the guns begin at the earliest and the latest, how far apart they are, how long the light stays on what is left, and how long the end is. */
+const END = { turns: 0.8, found: 2.8, soon: 3.4, late: 6.2, apart: 0.34, shots: 4, after: 5.6, looks: 1.5, clear: 190 } as const;
 
 interface Ease { /** Seconds of air. */ readonly air: number; /** Seconds in the light until they know us. */ readonly eyes: number; /** Seconds between one time that the warship goes by and the next. */ readonly gap: number; /** Seconds for the light to swing there and back. */ readonly swing: number; /** How fast the lamp can turn, in radians a second. */ readonly turn: number }
 const EASE: Readonly<Record<Kindness, Ease>> = {
@@ -63,9 +67,13 @@ export interface Rescue {
   near: boolean;
   /** How long we have lain still against the hatch. */
   holding: number;
+  /** Seconds until the hatch would hold us again, after a hard knock. */
+  thrown: number;
   shots: number;
   /** When the last of the guns went off, in seconds of this phase. */
   fired: number;
+  /** From when on the warship comes back to the wreck, in seconds since we left: whatever pass it is on, it first goes on to the end of that. */
+  back: number;
   /** Which way the warship goes by, how high up, and when it set out. */
   pass: { side: 1 | -1; line: number; from: number } | null;
   next: number;
@@ -94,7 +102,7 @@ function wreckage(seed: number): Piece[] {
 export function newRescue(seed: number, kindness: Kindness): Rescue {
   return {
     kindness, pieces: wreckage(seed), phase: 'fly', since: 0, time: 0, air: 1, ship: { x: 0, y: 0, heading: -Math.PI / 2, speed: 0 },
-    guard: { x: 0, y: -9999, heading: 0, aim: Math.PI / 2, here: false, lamp: false }, lit: false, seen: 0, near: false, holding: 0, shots: 0, fired: 0, pass: null, next: PASS.first, side: (seed & 1) === 0 ? 1 : -1, idle: 0,
+    guard: { x: 0, y: -9999, heading: 0, aim: Math.PI / 2, here: false, lamp: false }, lit: false, seen: 0, near: false, holding: 0, thrown: 0, shots: 0, fired: 0, back: 0, pass: null, next: PASS.first, side: (seed & 1) === 0 ? 1 : -1, idle: 0,
   };
 }
 
@@ -148,8 +156,9 @@ function patrol(r: Rescue, dt: number, events: RescueEvent[]): void {
   guard.aim = first ? search : guard.aim + Math.max(-most, Math.min(most, between(guard.aim, wanted)));
 }
 
+const strength = (push: Point | null): number => (push === null ? 0 : Math.min(1, Math.sqrt(push.x * push.x + push.y * push.y)));
 function steer(r: Rescue, push: Point | null, dt: number, events: RescueEvent[]): void {
-  const { ship } = r, hard = push === null ? 0 : Math.min(1, Math.sqrt(push.x * push.x + push.y * push.y)), dock = { x: BOAT.x + DOCK.x, y: BOAT.y + DOCK.y }, left = apart(ship, dock);
+  const { ship } = r, hard = strength(push), dock = { x: BOAT.x + DOCK.x, y: BOAT.y + DOCK.y }, left = apart(ship, dock);
   let wanted = 0;
   if (push !== null && hard > 0.08) {
     const off = between(ship.heading, headingOf(push.y, push.x)), most = TURNING * dt;
@@ -159,9 +168,11 @@ function steer(r: Rescue, push: Point | null, dt: number, events: RescueEvent[])
   }
   // Near the wreck everything goes more softly, but whoever pushes with all their might still arrives too fast.
   if (r.phase === 'fly' && left < SOFTLY) wanted = Math.min(wanted, r.kindness === 0 ? 62 : GENTLE - 6);
+  r.thrown = Math.max(0, r.thrown - dt);
+  if (r.thrown > THROWN / 2) wanted = 0;
   ship.speed += (wanted - ship.speed) * Math.min(1, dt * (wanted > ship.speed ? 2.6 : 1.9));
   ship.x = Math.max(-SIDE, Math.min(SIDE, ship.x + cos(ship.heading) * ship.speed * dt));
-  ship.y = Math.min(60, ship.y + sin(ship.heading) * ship.speed * dt);
+  ship.y = Math.max(TOP, Math.min(60, ship.y + sin(ship.heading) * ship.speed * dt));
   for (const block of blocksOf(r)) {
     const boat = block === BOAT, room = (boat ? DOCK.y - 3 - HULL : block.r * 0.86) + HULL, off = apart(ship, block);
     if (off >= room || off === 0) continue;
@@ -169,7 +180,10 @@ function steer(r: Rescue, push: Point | null, dt: number, events: RescueEvent[])
     ship.x = block.x + nx * room;
     ship.y = block.y + ny * room;
     // Wreckage gives way a little, and we slide along it. The wreck pushes back, so that nobody docks at full speed.
-    if (boat && into > GENTLE) { events.push('hard'); ship.speed *= -0.45; } else if (!boat && into > 50) { events.push('bump'); ship.speed *= 0.6; }
+    if (boat && into > GENTLE) {
+      events.push('hard');
+      if (r.kindness === 0) { ship.speed = -80; r.thrown = THROWN; } else ship.speed *= -0.45;
+    } else if (!boat && into > 50) { events.push('bump'); ship.speed *= 0.6; }
   }
 }
 
@@ -190,7 +204,7 @@ export function stepRescue(r: Rescue, push: Point | null, dt: number): RescueEve
     r.seen = Math.max(0, Math.min(r.kindness === 2 ? 0.9 : 1, r.seen + (r.lit ? dt / ease.eyes * (push === null ? 0.6 : 1) : -dt / 5)));
     r.air = Math.max(r.kindness === 2 ? 0.04 : 0, r.air - dt / ease.air);
     if (!r.near && left < NEAR) { r.near = true; events.push('near'); }
-    const lies = left < 24 && ship.speed < GENTLE;
+    const lies = left < 24 && ship.speed < GENTLE && (r.kindness > 0 || (r.thrown === 0 && strength(push) <= SOFT + (r.holding > 0 ? TREMBLES : 0)));
     if (lies) {
       if (r.holding === 0) events.push('held');
       r.holding += dt;
@@ -210,7 +224,7 @@ export function stepRescue(r: Rescue, push: Point | null, dt: number): RescueEve
     ship.y += (BOAT.y + DOCK.y - ship.y) * Math.min(1, dt * 5);
     ship.heading += between(ship.heading, -Math.PI / 2) * Math.min(1, dt * 6);
     ship.speed = 0;
-    if (r.since >= ABOARD) { go('away'); r.pass = null; events.push('away'); }
+    if (r.since >= ABOARD) { go('away'); events.push('away'); }
   } else if (r.phase === 'away') leave(r, push, dt, events, go);
   else if (r.phase === 'lost') {
     ship.speed *= Math.max(0, 1 - dt * 2);
@@ -228,12 +242,14 @@ function wayOut({ ship, pieces }: Rescue): number {
 }
 /** The warship comes back, and its light finds the wreck. We are not in it any more. */
 function leave(r: Rescue, push: Point | null, dt: number, events: RescueEvent[], go: (phase: RescuePhase) => void): void {
-  const { guard, ship } = r, end = r.shots >= END.shots;
+  if (r.pass !== null) { patrol(r, dt, events); r.back = r.since + END.turns; }
+  const { guard, ship } = r, end = r.shots >= END.shots, t = r.since - r.back;
   // Whoever lets go, or stays to watch, is flown out of there.
-  const flown = r.idle > 1.1 || (r.since > END.late - 2.2 && ship.y < BOAT.y + END.clear) || end;
+  const flown = r.idle > 1.1 || (t > END.late - 2.2 && ship.y < BOAT.y + END.clear) || end;
   steer(r, flown ? { x: wayOut(r), y: 1 } : push, dt, events);
-  const share = Math.min(1, r.since / END.soon), left = (1 - share) * (1 - share), side = r.side === 1 ? -1 : 1;
-  const before = r.since - dt;
+  if (t < 0) return;
+  // It comes back from where it went.
+  const share = Math.min(1, t / END.soon), left = (1 - share) * (1 - share), { side } = r;
   guard.here = true;
   guard.lamp = !end || r.since - r.fired < END.looks;
   // When there is nothing left to shoot at it puts its lamp out and goes on, the way it is pointing.
@@ -241,11 +257,11 @@ function leave(r: Rescue, push: Point | null, dt: number, events: RescueEvent[],
   guard.x = side * (70 + 260 * left - 45 * gone * gone);
   guard.y = BOAT.y - 150 - 30 * left + 2.7 * gone * gone;
   guard.heading = headingOf(0.24 * left + 0.06, -side);
-  const lamp = lampOf(guard), wreck = headingOf(BOAT.y - lamp.y, BOAT.x - lamp.x), lost = Math.max(0, 1 - r.since / END.found);
-  guard.aim = wreck + side * 0.9 * lost * cos(r.since * 2.1);
-  if (before < END.found && r.since >= END.found) events.push('found');
-  const next = (r.shots === 0 ? END.soon : r.fired + END.apart);
-  if (!end && r.since >= next && (r.shots > 0 || ship.y > BOAT.y + END.clear || r.since >= END.late)) {
+  const lamp = lampOf(guard), wreck = headingOf(BOAT.y - lamp.y, BOAT.x - lamp.x), lost = Math.max(0, 1 - t / END.found);
+  guard.aim = wreck + side * 0.9 * lost * cos(t * 2.1);
+  if (t - dt < END.found && t >= END.found) events.push('found');
+  const next = (r.shots === 0 ? r.back + END.soon : r.fired + END.apart);
+  if (!end && r.since >= next && (r.shots > 0 || ship.y > BOAT.y + END.clear || t >= END.late)) {
     r.fired = r.since;
     r.shots += 1;
     events.push('shot');

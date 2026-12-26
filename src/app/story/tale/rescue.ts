@@ -21,7 +21,9 @@ const CUES: Partial<Readonly<Record<RescueEvent, CueName>>> = { seen: 'glare', b
 const LINES: Partial<Readonly<Record<RescueEvent, RescueLine>>> = { near: 'rescue-near', hard: 'rescue-hard', aboard: 'rescue-aboard', away: 'rescue-away', burst: 'rescue-burst' };
 const KNOCKS = 3;
 
-type Told = Pick<Game, 'cue'> & { readonly changed: () => void; readonly done: () => void };
+/** `skipped` also when it could not be shown. Whoever had it broken off, because the game has gone elsewhere, has yet to fly it. */
+export type HowEnded = 'finished' | 'skipped' | 'brokenOff';
+type Told = Pick<Game, 'cue'> & { readonly changed: () => void; readonly done: (how: HowEnded) => void };
 
 export class Fetching {
   flight: Rescue;
@@ -62,6 +64,7 @@ export class Fetching {
     if (!this.steered) return 'Put your thumb down, and push it the way to go';
     if (phase !== 'fly') return phase === 'away' && shots === 0 ? 'Down, and away from here' : null;
     if (lit) return 'The light is on you! Get behind the wreckage';
+    if (ship.y < BOAT.y) return 'Too far! The green lamps are under the wreck';
     if (near && distance(ship, BOAT) < 190) return 'Push only a little, up to the green lamps';
     return air < 0.3 ? 'His air is running out' : null;
   }
@@ -100,7 +103,7 @@ export class Fetching {
     if (this.#over) return;
     if (!this.waits) this.#on(dt);
     this.#picture?.draw(this.flight, dt, this.thumb);
-    if (this.flight.phase === 'done') this.#end();
+    if (this.flight.phase === 'done') this.#end('finished');
   }
   #on(dt: number): void {
     const { flight } = this;
@@ -147,29 +150,35 @@ export class Fetching {
     this.waits = this.thumb === null;
     this.#told.changed();
   }
-  skip(): void { if (this.seen) this.#end(); }
-  #end(): void { if (this.#over) return; this.#over = true; this.#told.done(); }
+  skip(): void { if (this.seen) this.#end('skipped'); }
+  /** The game has gone elsewhere, and does not come back here by itself. */
+  breakOff(): void { this.#end('brokenOff'); }
+  #end(how: HowEnded): void { if (this.#over) return; this.#over = true; this.#told.done(how); }
 }
 
 /**
- * Opens the flight, and calls `done` once when Odo is safe with us, or when it was skipped. Whoever opens it keeps in
- * the save that it is done: until then it starts from the beginning, however often somebody leaves.
+ * Opens the flight, and calls `done` once: when Odo is safe with us, when it was skipped, or when it was broken off,
+ * because another tab is further on. Whoever opens it keeps in the save that it is done, but not after it was broken off:
+ * then another screen is up already, and the flight starts from the beginning the next time.
  */
-export async function openRescue(game: Game, { seed, seen, done }: { readonly seed: number; readonly seen: boolean; readonly done: () => void }): Promise<void> {
-  const end = (): void => { game.rescue = null; done(); };
+export async function openRescue(game: Game, { seed, seen, done }: { readonly seed: number; readonly seen: boolean; readonly done: (how: HowEnded) => void }): Promise<void> {
+  const end = (how: HowEnded): void => { game.rescue = null; done(how); }, { screen, session } = game;
   try {
     const [{ Adrift }] = await Promise.all([import('@render/Adrift'), loadTale()]);
+    // Whoever has gone elsewhere while it was loading is not fetched back.
+    if (game.screen !== screen || game.session !== session) { end('brokenOff'); return; }
     const rescue = new Fetching(mixSeed(seed, 303), seen, { cue: (name, how) => { game.cue(name, how); }, changed: () => { game.redraw(); }, done: end });
     game.rescue = rescue;
-    game.receive((app, art) => {
+    const shown = game.receive((app, art) => {
       const picture = new Adrift(app, art);
       rescue.show(picture);
-      return { resize: (top) => { picture.resize(top); }, update: (dt) => { rescue.update(dt); }, destroy: () => { picture.destroy(); } };
+      return { resize: (top) => { picture.resize(top); }, update: (dt) => { rescue.update(dt); }, restored: () => { picture.restored(); }, destroy: () => { picture.destroy(); } };
     });
+    if (!shown) rescue.breakOff();
   } catch (error) {
     // Without the picture nobody can fly, and nobody may be kept from the rest of the story by that.
     console.error(error);
-    end();
+    end('skipped');
   }
 }
 
@@ -179,6 +188,6 @@ export function tryRescue(game: Game): void {
   const stop = game.watch(() => {
     if (game.screen !== 'title') return;
     stop();
-    void openRescue(game, { seed: freshSeed(), seen, done: () => { game.title(); } });
+    void openRescue(game, { seed: freshSeed(), seen, done: (how) => { if (how !== 'brokenOff') game.title(); } });
   });
 }

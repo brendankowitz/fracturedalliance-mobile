@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { distance, type Point } from './board';
 import { createRng, mixSeed } from './rng';
-import { BOAT, DOCK, HULL, isLit, lampOf, newRescue, SIDE, stepRescue, type Kindness, type Piece, type Rescue, type RescueEvent } from './rescue';
+import { BOAT, DOCK, HULL, isLit, lampOf, newRescue, SIDE, stepRescue, TOP, type Kindness, type Piece, type Rescue, type RescueEvent } from './rescue';
 
 type Thumb = (r: Rescue) => Point | null;
 const SEEDS = Array.from({ length: 40 }, (_, n) => n * 7919 + 3), FRAME = 1 / 60;
@@ -43,7 +43,7 @@ function clumsy(seed: number): Thumb {
 /** Flies straight there, as if there were no light. */
 const heedless: Thumb = (r) => {
   const dock = { x: BOAT.x + DOCK.x, y: BOAT.y + DOCK.y };
-  return r.phase === 'fly' ? round(r, dock, distance(dock, r.ship) < 90 ? 0.35 : 1) : null;
+  return r.phase !== 'fly' ? null : distance(dock, r.ship) < 90 ? toward(r, dock, 0.35) : round(r, dock);
 };
 
 function fly(seed: number, kindness: Kindness, thumb: Thumb, dt = FRAME): { readonly r: Rescue; readonly events: RescueEvent[] } {
@@ -104,6 +104,43 @@ describe('the rescue', () => {
     while (r.phase === 'fly' && r.time < 20) events.push(...stepRescue(r, { x: 0, y: -0.35 }, FRAME));
     expect(r.phase).toBe('aboard');
   });
+  it('has an upper edge just above the wreck, and a way back from there', () => {
+    for (const x of [-130, 90, 150]) {
+      const r = newRescue(1, 2);
+      Object.assign(r.ship, { x, y: BOAT.y + 200 });
+      while (r.time < 60) stepRescue(r, { x: 0, y: -1 }, FRAME);
+      expect(r.phase).toBe('fly');
+      expect(r.ship.y).toBeCloseTo(TOP);
+      const dock = { x: BOAT.x + DOCK.x, y: BOAT.y + DOCK.y }, aside = r.ship.x < 0 ? -110 : 110;
+      while (r.ship.y < dock.y + 30 && r.time < 80) stepRescue(r, toward(r, { x: aside, y: r.ship.y + (Math.abs(r.ship.x) < 90 ? 0 : 50) }), FRAME);
+      while (r.phase === 'fly' && r.time < 95) stepRescue(r, toward(r, dock, 0.35), FRAME);
+      expect(r.phase).toBe('aboard');
+    }
+  });
+  it('never lets in whoever keeps pushing with all their might, until it has grown kinder', () => {
+    const ram = (kindness: Kindness, hard: number): Rescue => {
+      const r = newRescue(1, kindness);
+      Object.assign(r, { next: 999 });
+      Object.assign(r.ship, { x: 0, y: BOAT.y + DOCK.y + 90 });
+      while (r.phase === 'fly' && r.time < 30) stepRescue(r, { x: 0, y: -hard }, FRAME);
+      return r;
+    };
+    expect(ram(0, 1).phase).toBe('fly');
+    expect(ram(0, 0.7).phase).toBe('fly');
+    expect(ram(0, 0.4).phase).toBe('aboard');
+    expect(ram(1, 1).phase).toBe('aboard');
+    expect(ram(2, 1).phase).toBe('aboard');
+  });
+  it('throws us off after a hard knock, and holds nobody for a second', () => {
+    const r = newRescue(1, 0), dock = { x: BOAT.x + DOCK.x, y: BOAT.y + DOCK.y };
+    Object.assign(r.ship, { x: 0, y: dock.y + 90 });
+    while (!stepRescue(r, { x: 0, y: -1 }, FRAME).includes('hard') && r.time < 8);
+    const from = r.time;
+    let far = 0;
+    while (r.holding === 0 && r.time < 12) { stepRescue(r, { x: 0, y: -0.35 }, FRAME); far = Math.max(far, distance(r.ship, dock)); }
+    expect(r.time - from).toBeGreaterThan(1);
+    expect(far).toBeGreaterThan(18);
+  });
   it('ends with the empty wreck destroyed and us away from it, also when nobody touches it any more', () => {
     for (const seed of SEEDS.slice(0, 8)) {
       const r = newRescue(seed, 0), events: RescueEvent[] = [];
@@ -113,6 +150,22 @@ describe('the rescue', () => {
       expect(events.filter((e) => e !== 'pass' && e !== 'hidden' && e !== 'seen')).toEqual(['near', 'held', 'aboard', 'away', 'found', 'shot', 'shot', 'shot', 'shot', 'burst', 'done']);
       expect(far).toBeGreaterThan(150);
     }
+  });
+  it('never moves the warship by leaps where it can be seen', () => {
+    let finishes = 0;
+    for (const seed of SEEDS) for (const kindness of [0, 1, 2] as const) {
+      const r = newRescue(seed, kindness), thumb = clumsy(seed);
+      let last: { readonly x: number; readonly y: number } | null = null, most = 0;
+      while (r.phase !== 'done' && r.phase !== 'lost' && r.time < 200) {
+        const boards = r.phase === 'aboard';
+        stepRescue(r, thumb(r), FRAME);
+        if (boards && r.phase === 'away' && r.guard.here) finishes += 1;
+        if (r.guard.here && last !== null) most = Math.max(most, distance(r.guard, last));
+        last = r.guard.here ? { x: r.guard.x, y: r.guard.y } : null;
+      }
+      expect(most).toBeLessThan(8);
+    }
+    expect(finishes).toBeGreaterThan(30);
   });
   it('is lost to the light and to the air, and to neither at its kindest', () => {
     const idle = (kindness: Kindness): RescueEvent[] => fly(5, kindness, () => null).events;

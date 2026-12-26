@@ -25,7 +25,7 @@ const HALF = 32;
 export type Haste = 'full' | 'half' | 'none';
 
 /** A picture of its own that is no part of the game, such as a trial. It is made by whoever shows it. */
-export interface Guest { resize(top: number, bottom: number): void; update(dt: number): void; destroy(): void }
+export interface Guest { resize(top: number, bottom: number): void; update(dt: number): void; /** The graphics were gone, and with them every picture that was made here and not loaded. */ restored(): void; destroy(): void }
 
 /** One class to a scene, each in its own file. The flight to a new place and the last picture stand apart, because no contract is running. */
 const SCENES = { board: Board, map: BeltMap, barrage: Barrage, burn: Burn } as const;
@@ -97,6 +97,7 @@ export class Stage {
       // picture was in a later one would be a black block, as it is on a full rock.
       const { renderer } = this.#app;
       if (renderer instanceof WebGLRenderer) for (let unit = 0; unit < renderer.limits.maxTextures; unit += 1) { renderer.texture.bind(Texture.EMPTY, unit); renderer.texture.bind(Texture.WHITE, unit); }
+      this.guest?.restored();
       change(false);
     });
   }

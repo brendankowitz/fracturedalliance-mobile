@@ -1,5 +1,5 @@
 /** The picture of the flight in which we fetch somebody from half a boat: wreckage in the dark, a searchlight with real shadows, and one lit window. */
-import { Container, Graphics, Sprite, Texture, type Application } from 'pixi.js';
+import { Container, Graphics, Rectangle, Sprite, Texture, type Application, type Renderer } from 'pixi.js';
 import { distance, type Point } from '@game/board';
 import { BEAM, BOAT, blocksOf, burstOf, DOCK, isLit, lampOf, reachOf, type Piece, type Rescue } from '@game/rescue';
 import type { Art } from './art';
@@ -17,7 +17,7 @@ const WINDOW = { x: 28, y: -27, radius: 15.5 } as const, HATCH = { x: 0, y: 25 }
 /** The light as it is drawn: a little wider than what they see by it, so that nobody is caught by light that is not there. */
 const WIDE = BEAM.half + 0.045, RAYS = 56, LAMP = 0xfff0c4;
 /** How much closer the picture comes at the wreck. */
-const CLOSER = 0.42;
+const CLOSER = 0.42, CLOSER_CALM = 0.12;
 const DUST = 90, FADES = 1.3, SHIP = 1.15;
 const DIM = 0x8f9abc;
 /** Where the first three rounds hit. The fourth is the end of it. */
@@ -46,6 +46,17 @@ function cone(): Texture {
   return Texture.from(canvas);
 }
 
+/** Half a boat, for when its picture does not load: a round hull with a hatch and a window, torn off at the left. */
+function standIn(renderer: Renderer): Texture {
+  const hull = new Graphics().moveTo(64, 47).lineTo(112, 44).quadraticCurveTo(150, 48, 153, 78).quadraticCurveTo(150, 107, 112, 110).lineTo(66, 109).lineTo(74, 98).lineTo(60, 88).lineTo(71, 77).lineTo(59, 66).lineTo(70, 57).closePath()
+    .fill(0xa8662c).stroke({ color: 0x4a2a14, width: 2 }).moveTo(88, 46).lineTo(88, 109).moveTo(137, 52).lineTo(137, 102).stroke({ color: 0x74441e, width: 1.5 })
+    .circle(HALF.x + WINDOW.x / HALF.scale, HALF.y + WINDOW.y / HALF.scale, WINDOW.radius / HALF.scale + 1.5).fill(0x141824).stroke({ color: 0xd09a4c, width: 2.5 })
+    .ellipse(HALF.x + HATCH.x, HALF.y + HATCH.y / HALF.scale, 10, 6).fill(0x2f6b58).stroke({ color: 0xd09a4c, width: 2 });
+  const texture = renderer.generateTexture({ target: hull, frame: new Rectangle(0, 0, HALF.width, HALF.height), resolution: 2, antialias: true });
+  hull.destroy();
+  return texture;
+}
+
 interface Chunk { readonly view: Sprite; readonly glow: Sprite; readonly piece: Piece; light: number }
 
 export class Adrift {
@@ -64,7 +75,8 @@ export class Adrift {
   readonly #window = new Container();
   readonly #him = new Container();
   readonly #glass = new Graphics().circle(0, 0, WINDOW.radius).fill(0xffffff);
-  readonly #shards: { readonly view: Sprite; readonly out: Point; readonly spin: number; readonly from: Point }[] = [];
+  #half: (() => Texture) | null = null;
+  #shards: { readonly view: Sprite; readonly out: Point; readonly spin: number; readonly from: Point }[] = [];
   readonly #lights: Lights;
   readonly #trail = new Graphics();
   readonly #ship: Turned;
@@ -112,16 +124,26 @@ export class Adrift {
     this.#world.addChild(this.#dust.view, this.#beam, this.#shape, this.#trail, this.#wreckage, this.#boat, this.#ship.view, this.#lights.view, this.#marks, this.#effects.view, this.#guard.view);
     this.#view.addChild(this.#sky, this.#world, this.#veil, this.#stick);
     app.stage.addChild(this.#view);
-    art.later('half-boat').then((texture) => { if (!this.#view.destroyed) this.#moor(texture); }, () => undefined);
+    art.later('half-boat').then((texture) => { if (!this.#view.destroyed) this.#moor(() => texture); }, () => { if (!this.#view.destroyed) this.#moor(() => standIn(app.renderer)); });
     art.later('figure-odo_blanket').then((texture) => { if (!this.#view.destroyed) this.#board(texture); }, () => undefined);
     this.resize(0);
   }
 
-  #moor(texture: Texture): void {
+  /** `half` gives the picture of the boat, and makes it again if it was made here. */
+  #moor(half: () => Texture): void {
+    this.#half = half;
+    const texture = half();
     this.#hull.texture = texture;
     this.#hull.width = HALF.width * HALF.scale;
     this.#hull.height = HALF.height * HALF.scale;
     // It is cut into five now, while nobody is steering yet, so that the end does not stutter.
+    this.#cut(texture);
+  }
+  /** The pieces were made by the graphics chip, and go when it is taken away. */
+  restored(): void { if (this.#half !== null) this.#moor(this.#half); }
+  #cut(texture: Texture): void {
+    for (const { view } of this.#shards) view.destroy({ texture: true, textureSource: true });
+    this.#shards = [];
     const middle = { x: 6, y: 0 }, ends = Array.from({ length: 5 }, (_, n) => { const turn = n * 1.2566 + 0.5; return { x: middle.x + Math.cos(turn) * 170, y: middle.y + Math.sin(turn) * 170 }; });
     ends.forEach((end, n) => {
       const next = ends[(n + 1) % 5] ?? end, whole = new Sprite(texture);
@@ -214,7 +236,7 @@ export class Adrift {
   #look(r: Rescue, dt: number): void {
     const { width, height } = this.#app.screen, unit = width / 390, tall = height / unit, room = this.#top / unit;
     const close = r.phase === 'aboard' ? 1 : r.phase === 'fly' ? Math.max(0, Math.min(1, (300 - distance(r.ship, BOAT)) / 190)) : 0, soft = close * close * (3 - 2 * close);
-    const zoom = 1 + CLOSER * soft, k = Math.min(1, dt * 2.6), leaving = r.phase === 'away' || r.phase === 'done';
+    const zoom = 1 + (motion.calm ? CLOSER_CALM : CLOSER) * soft, k = Math.min(1, dt * 2.6), leaving = r.phase === 'away' || r.phase === 'done';
     this.#cam.zoom += (zoom - this.#cam.zoom) * Math.min(1, dt * 1.8);
     // The place in the world that is at the middle of the screen. We are low on it, lower on a short one, so that the warship is seen above us.
     const over = leaving ? BOAT.y + tall / 2 - room - 222 : mix(r.ship.y - (tall < 760 ? 0.24 : 0.2) * tall, BOAT.y + 26 - room * 0.3, soft);
@@ -275,7 +297,7 @@ export class Adrift {
     this.#lights.begin();
     this.#knocked += dt;
     this.#boat.visible = since === null;
-    this.#hull.tint = blend(DIM, 0xffffff, r.phase === 'away' ? Math.min(1, Math.max(0, r.since - 1)) : isLit(r, { x: BOAT.x, y: BOAT.y - 48 }) ? 1 : 0.35);
+    this.#hull.tint = blend(DIM, 0xffffff, r.phase === 'away' ? Math.min(1, Math.max(0, r.since - r.back - 1)) : isLit(r, { x: BOAT.x, y: BOAT.y - 48 }) ? 1 : 0.35);
     this.#him.visible = left > 0;
     this.#him.tint = blend(0x120d0a, 0xffe2b0, glows);
     if (this.#man !== null) {
@@ -317,7 +339,7 @@ export class Adrift {
       if (since === null) continue;
       const far = 95 * (1 - Math.exp(-since * 0.9)) + since * 5;
       view.position.set(BOAT.x + from.x + out.x * far, BOAT.y + from.y + out.y * far);
-      view.rotation = spin * (1 - Math.exp(-since * 0.7)) * 1.6;
+      view.rotation = motion.calm ? 0 : spin * (1 - Math.exp(-since * 0.7)) * 1.6;
       view.tint = blend(0xffd0a0, 0x6f7690, Math.min(1, since * 0.8));
       const ember = Math.max(0, 1 - since / 3.6);
       this.#lights.spot(BOAT.x + from.x * 0.6 + out.x * far, BOAT.y + from.y * 0.6 + out.y * far, 60, 0xff6a20, 0.8 * ember);
@@ -357,7 +379,7 @@ export class Adrift {
       // She goes by in a flat curve. One picture is enough for that, and leaned over smoothly it does not rock.
       this.#guard.point(guard.x, guard.y, guard.heading, 0.5);
       body.tint = 0xb4b9d0;
-      this.#guard.burn(this.#lights, r.phase === 'away' ? Math.max(0.15, 1 - r.since / 3.4, guard.lamp ? 0 : 1) : 0.8, motion.calm ? 0 : Math.random() * 0.15);
+      this.#guard.burn(this.#lights, r.phase === 'away' ? Math.max(0.15, 1 - (r.since - r.back) / 3.4, guard.lamp ? 0 : 1) : 0.8, motion.calm ? 0 : Math.random() * 0.15);
       const lamp = lampOf(guard);
       if (this.#lit > 0.02) { this.#lights.spot(lamp.x, lamp.y, 120, LAMP, 0.8 * this.#lit); this.#lights.spot(lamp.x, lamp.y, 34, 0xffffff, this.#lit); }
       if (this.#fired < 0.16) for (const side of [-5, 5]) this.#lights.beam({ x: lamp.x + side, y: lamp.y }, { x: BOAT.x + side * 2, y: BOAT.y }, 13, 0xff8a4a, 1 - this.#fired * 5);
