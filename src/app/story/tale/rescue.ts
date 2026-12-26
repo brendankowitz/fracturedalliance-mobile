@@ -171,7 +171,7 @@ export async function openRescue(game: Game, { seed, seen, done }: { readonly se
     const shown = game.receive((app, art) => {
       const picture = new Adrift(app, art);
       rescue.show(picture);
-      return { resize: (top) => { picture.resize(top); }, update: (dt) => { rescue.update(dt); }, destroy: () => { picture.destroy(); } };
+      return { resize: (top) => { picture.resize(top); }, update: (dt) => { rescue.update(dt); }, restored: () => { picture.restored(); }, destroy: () => { picture.destroy(); } };
     });
     if (!shown) rescue.breakOff();
   } catch (error) {

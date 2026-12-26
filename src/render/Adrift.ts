@@ -64,7 +64,8 @@ export class Adrift {
   readonly #window = new Container();
   readonly #him = new Container();
   readonly #glass = new Graphics().circle(0, 0, WINDOW.radius).fill(0xffffff);
-  readonly #shards: { readonly view: Sprite; readonly out: Point; readonly spin: number; readonly from: Point }[] = [];
+  #half: Texture | null = null;
+  #shards: { readonly view: Sprite; readonly out: Point; readonly spin: number; readonly from: Point }[] = [];
   readonly #lights: Lights;
   readonly #trail = new Graphics();
   readonly #ship: Turned;
@@ -118,10 +119,18 @@ export class Adrift {
   }
 
   #moor(texture: Texture): void {
+    this.#half = texture;
     this.#hull.texture = texture;
     this.#hull.width = HALF.width * HALF.scale;
     this.#hull.height = HALF.height * HALF.scale;
     // It is cut into five now, while nobody is steering yet, so that the end does not stutter.
+    this.#cut(texture);
+  }
+  /** The pieces were made by the graphics chip, and go when it is taken away. */
+  restored(): void { if (this.#half !== null) this.#cut(this.#half); }
+  #cut(texture: Texture): void {
+    for (const { view } of this.#shards) view.destroy({ texture: true, textureSource: true });
+    this.#shards = [];
     const middle = { x: 6, y: 0 }, ends = Array.from({ length: 5 }, (_, n) => { const turn = n * 1.2566 + 0.5; return { x: middle.x + Math.cos(turn) * 170, y: middle.y + Math.sin(turn) * 170 }; });
     ends.forEach((end, n) => {
       const next = ends[(n + 1) % 5] ?? end, whole = new Sprite(texture);
