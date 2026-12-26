@@ -47,7 +47,7 @@ const DARK = [11, 13, 16, 23];
 const Picture = ({ shot, f, len }) => {
   const { img } = shot;
   const count = Math.round(len / 2.5);
-  if (img === 'room') return <><Poses name="room" sky={null} count={count} /><AbsoluteFill style={{ background: '#000', opacity: go(f, 0, 14, 1, 0) }} /></>;
+  if (img === 'room') return <><AbsoluteFill style={{ transform: `translateY(${go(f, 0, 200, 0, 58)}px)` }}><Poses name="room" sky={null} count={count} /></AbsoluteFill><AbsoluteFill style={{ background: '#000', opacity: go(f, 0, 14, 1, 0) }} /></>;
   if (img === 'g:build') return <Play name="build" high={go(f, 0, len, 1080, 1300)} eye={go(f, 0, len, 0.48, 0.44)} />;
   if (img === 'g:plate') return <Play name="plate" high={go(f, 0, len, 1000, 1500)} eye={go(f, 0, len, 0.46, 0.4)} />;
   if (img === 'g:battle') return <Play name="battle" high={go(f, 0, len, 1400, 1250)} eye={0.29} />;
