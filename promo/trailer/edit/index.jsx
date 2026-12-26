@@ -35,7 +35,7 @@ const Six = ({ f, len }) => <AbsoluteFill><AbsoluteFill style={{ opacity: 0.4 }}
   <div style={{ position: 'absolute', inset: '105px 100px', display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '38px 34px' }}>{PLATES.map((t, i) => {
     const p = Math.floor(f / 2.5) * 2.5, on = p - 3 - i * 15, lines = p > 84 && random(`l${i}${Math.floor((p - 84) / 10)}`) > 0.45 && f < 142;
     return <b key={t} style={{ opacity: on >= 0 ? 1 : 0, transform: `rotate(${[-2, 1.4, -0.8, 1.6, -1.5, 2][i]}deg) scale(${go(on, 0, 4, 1.6, 1)})`, height: 172, display: 'grid', placeItems: 'center', fontSize: 34, color: '#2a1c10', background: 'radial-gradient(circle at 30% 30%,#d9c08c,#b2935c 70%,#5a4022)', borderRadius: 9, boxShadow: 'inset 0 0 26px #3a2410,0 12px 26px #000b', position: 'relative' }}>{t}{lines && <i style={{ position: 'absolute', left: '8%', right: '8%', top: '50%', height: 7, background: '#b3261c', transform: 'rotate(-5deg)', borderRadius: 3 }} />}</b>; })}</div></AbsoluteFill>;
-const Title = ({ f }) => <AbsoluteFill><Poses name="title" sky="tribunal" count={60} /><div style={{ position: 'absolute', left: 0, right: 0, top: 594, textAlign: 'center', fontSize: 36, fontWeight: 500, textShadow: '0 3px 16px #000', opacity: go(f, 72, 84, 0, 1) }}>Everyone was there. Everyone kept quiet.</div></AbsoluteFill>;
+const Title = () => <AbsoluteFill><Poses name="title" sky="tribunal" count={60} /></AbsoluteFill>;
 
 /** The last seconds before the two rocks meet: everybody in it, in shorter and shorter looks. When, in thirtieths, then who, and from which pose. */
 const RUSH = [[66, 'vex', 84], [82, 'engines', 30], [96, 'elder2', 20], [108, 'contempt', 40], [119, 'bastion', 18], [129, 'odo2', 20], [138, 'bell', 50], [146, 'ram', 50], [153, null]];
@@ -58,7 +58,7 @@ const Picture = ({ shot, f, len }) => {
   if (img === 'split') return ['elder2', 'odo2'].map((n, i) => <div key={n} style={{ position: 'absolute', top: 0, bottom: 0, left: i ? '50%' : 0, width: '50%', overflow: 'hidden', borderLeft: i ? '6px solid #0b0a10' : 0, transform: `translateX(${go(Math.floor(f / 2.5) * 2.5, 0, 10, i ? 100 : -100, 0)}%)` }}><Poses name={n} sky={i ? 'dust' : 'frost'} fit="50% 50%" count={count} /></div>);
   if (img === 'six') return <Six f={f} len={len} />;
   if (img === 'black') return null;
-  if (img === 'title') return <Title f={f} />;
+  if (img === 'title') return <Title />;
   if (img === 'cta') return <><Sky name="home" k={f / len} /><Play back={false} name="build" high={600} eye={0.55} skip={60} x={-390} turn={-5} /><Play back={false} name="ram" high={600} eye={0.55} x={390} turn={5} rate={0.7} /><Play back={false} name="battle" high={680} eye={0.54} />
     <p style={{ position: 'absolute', left: 0, right: 0, bottom: 0, margin: 0, padding: `80px 0 ${BAR + 18}px`, textAlign: 'center', fontSize: 46, fontWeight: 700, background: 'linear-gradient(#0000,#000e 60%)', opacity: go(f, 8, 20, 0, 1) }}>Play it free in your browser</p></>;
   if (img === 'kettlephone') return <><Poses name="phone2" sky={null} count={count} /><Dust seed="k" f={f} n={22} speed={0.3} /><AbsoluteFill style={{ background: '#000', opacity: go(f, 150, 176, 0, 1) }} /></>;
@@ -71,6 +71,8 @@ const Shot = ({ shot, len }) => { const f = useCurrentFrame() * 30 / FPS, low = 
   return <AbsoluteFill style={{ background: '#000' }}><Picture shot={shot} f={f} len={len} />{DARK.includes(shot.n) && f < 7 && <AbsoluteFill style={{ background: '#000' }} />}
     {shot.img !== 'black' && <AbsoluteFill style={{ boxShadow: 'inset 0 0 150px #000b' }} />}
     {shot.card && <div style={{ position: 'absolute', textShadow: '0 2px 14px #000,0 0 3px #000', opacity: go(f, 10, 22, 0, 1) * go(f, len - 10, len - 2, 1, 0), ...(low ? { left: 0, right: 0, top: shot.n === 5 ? '79%' : '14%', textAlign: 'center', fontSize: 52, fontWeight: 500 } : { left: 50, top: BAR + 22, fontSize: 40, fontWeight: 700 }) }}>{shot.card}</div>}</AbsoluteFill>; };
+
+const Tagline = () => <div style={{ position: 'absolute', left: 0, right: 0, bottom: 14, textAlign: 'center', fontSize: 32, fontWeight: 500, opacity: go(useCurrentFrame(), 58, 67, 0, 1) }}>Everyone was there. Everyone kept quiet.</div>;
 
 /** What is being said, a sentence or two at a time, for whoever watches without sound. */
 const Words = ({ line, len }) => { const f = useCurrentFrame(), bits = line.match(/[^.?!]+[.?!]+/g).reduce((all, s) => { const last = all.at(-1); if (last && (last + s).length < 46) all[all.length - 1] = last + s; else all.push(s.trim()); return all; }, []), total = bits.join('').length;
@@ -91,7 +93,8 @@ const Trailer = ({ shots, mix, spoken }) => {
   return <AbsoluteFill style={{ background: '#000', color: '#f4ead2', fontFamily: 'Chakra' }}>
     {shots.map((s) => <Sequence key={s.n} from={at(starts[s.n])} durationInFrames={at(s.d)}><Shot shot={s} len={s.d * 30} /></Sequence>)}
     {[{ top: 0 }, { bottom: 0 }].map((side, i) => <div key={i} style={{ position: 'absolute', left: 0, right: 0, height: BAR, background: '#000', ...side }} />)}
-    {voices.map((v) => <React.Fragment key={v.file}><Cue cue={v} /><Sequence from={at(v.from)} durationInFrames={at(v.to) - at(v.from) + 6}><Words line={v.line} len={at(v.to) - at(v.from)} /></Sequence></React.Fragment>)}
+    <Sequence from={at(starts[27])} durationInFrames={at(shots.find((s) => s.n === 27).d)}><Tagline /></Sequence>
+    {voices.map((v) => <React.Fragment key={v.file}><Cue cue={v} /><Sequence from={at(v.from)} durationInFrames={Math.min(at(v.to) + 6, ...voices.filter((o) => o.from > v.from).map((o) => at(o.from))) - at(v.from)}><Words line={v.line} len={at(v.to) - at(v.from)} /></Sequence></React.Fragment>)}
     {mix.music.map((m, i) => <Cue key={i} cue={m} quiet={voices.map((v) => [v.from, v.to])} />)}
     {mix.sounds.map((m, i) => <Cue key={i} cue={m} />)}
   </AbsoluteFill>;
