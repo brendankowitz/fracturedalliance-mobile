@@ -6,7 +6,7 @@ Script and shot list, 2:30 long, for a wide screen. Spoken lines are the game's 
 
 `promo/trailer/build.sh` makes every board again. Shots marked *play* are filmed from the game.
 
-**Do not give away:** who did it, whose voice is on the recorder, whose kettle it is, the red handle on the engine desk, or which ending is chosen.
+**Do not give away:** who did it, whose voice is on the recorder, whose hand it is, the red handle on the engine desk, or which ending is chosen.
 
 ## The last night
 
@@ -14,10 +14,10 @@ Thirty-one years ago. Told by a scorched flight recorder.
 
 | Shot | Time | Made from | Picture | Words | Sound |
 |---|---|---|---|---|---|
-| 1 | 0:00 | `cine.py kettle` | A copper kettle on a small ring, in a dark room full of indicator lamps. Slow push in. We never see whose room it is. |  | One old telephone, somewhere close. The kettle starts to hum. |
+| 1 | 0:00 | `cine.py phone` | A telephone, a cup of coffee, still hot, and a gloved hand, in a dark room full of indicator lamps. The fingers drum on the desk. Slow push in. We never see whose room it is. |  | The telephone rings. Four fingers on a desk, taking their time. |
 | 2 | 0:05 | `cine.py concord` | Concord, whole. Blue sea, a white city, embers in the rock below. The camera drops from the city to the underside. | **Recorder:** "Is everybody holding on to something? Five. Four." | The ringing goes on under the count, as if from the next room. |
 | 3 | 0:11 | `cine.py engines` | Under the ground, engines the size of cities light one after another. The fourth burns longer than the rest. | **Recorder:** "Two. One. Oh, that is lovely. Look at that. The whole sky is moving." | A rumble you feel first. One low string note joins it. |
-| 4 | 0:17 | `cine.py phone` | The telephone, its red lamp blinking. Behind it, somebody lifts the kettle off the heat. Only the kettle moves. No hand, no sleeve. | **Recorder:** "This is the engine desk. Engine four is pulling wide. I would like to stop, please. Hello?" | The kettle's whistle dies as it leaves the ring. The phone rings once more. |
+| 4 | 0:17 | `cine.py phone` | The telephone, its red lamp blinking. The hand reaches for it, and stops above it. It thinks about it. Then it picks up the coffee instead, and leaves the picture. | **Recorder:** "This is the engine desk. Engine four is pulling wide. I would like to stop, please. Hello?" | The fingers stop. The phone rings once more, to nobody. |
 | 5 | 0:24 | `cine.py gone` | No explosion. A white frame, then the bare core of the planet and pieces of it drifting past. | On screen: Nobody answered. | Total silence for five seconds. This is the biggest moment in the trailer, so let it be quiet. |
 
 ## First rock
@@ -66,7 +66,7 @@ The best idea you ever had.
 | 22 | 1:48 | `cine.py bell` | Under Anvil. Three engine bells catch, one, two, three, and fill the frame. | **Marlow:** "With those you can fly the rock. You can also fly it into somebody." | Each engine is a rising chord. Choir at full height. |
 | 23 | 1:55 | `cine.py ram` | The poster shot. Anvil, burning, tips toward Tribunal and the courthouse on top of it. | **Vex:** "You are approaching a court of law with an asteroid." | The theme at its biggest. |
 | 24 | 2:01 | *play* | Real play. Impact in six seconds. Then shorter and shorter looks at everybody in it, and back to the rocks. |  | No words. Everything climbs in pitch. |
-| 25 | 2:07 | titles | Cut to black one frame before contact. Do not show the hit. That is what the game is for. |  | Nothing. Then a kettle, starting to hum. |
+| 25 | 2:07 | titles | Cut to black one frame before contact. Do not show the hit. That is what the game is for. |  | Nothing. Then the same four fingers, on the same desk. |
 | 26 | 2:09 | `cine.py doors` | The courthouse, up close, crooked and still lit. We drift toward the door. | **Crew:** "The door is open. There is a light on downstairs." | Solo voice. Wind. The telephone is louder here. |
 
 ## Somebody answers
@@ -77,7 +77,7 @@ Title, invitation, last joke.
 |---|---|---|---|---|---|
 | 27 | 2:14 | titles | The title over the belt. The tagline lands two seconds later. | On screen: Asteroid Alliance. | The theme, once, on a single trumpet. |
 | 28 | 2:19 | titles | Three phones, three moments, one address. |  | The ringing is now unmistakable. |
-| 29 | 2:24 | `cine.py phone` | Back to the telephone from the opening, dusty, still ringing. The red lamp goes out. Somebody has picked up. | **You:** "Hello?" | A click. Breathing on the line. Cut to black. |
+| 29 | 2:24 | `cine.py phone` | Back to the telephone from the opening, still ringing. The cup is still there, and long cold. The red lamp goes out. Somebody has picked up. | **You:** "Hello?" | A click. Breathing on the line. Cut to black. |
 
 ## Before it is published
 

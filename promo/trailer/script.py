@@ -1,14 +1,14 @@
 """Writes promo/trailer/script.md from shots.json, so that the script is only ever changed in one place. Usage: script.py"""
 import json, os
 HERE = os.path.dirname(os.path.abspath(__file__))
-STILL = {'trip': 'ferry playground ruin', 'split': 'elder odo', 'kettlephone': 'phone'}
+STILL = {'trip': 'ferry playground ruin', 'split': 'elder odo', 'cup': 'phone', 'lastphone': 'phone'}
 clock = lambda s: f'{s // 60}:{s % 60:02d}'
 shots = json.load(open(f'{HERE}/shots.json', encoding='utf-8'))
 total = sum(s.get('d', 0) for s in shots)
 out = ['# The announcement trailer', '', '<!-- Written by promo/trailer/script.py from shots.json. Change that, not this. -->', '',
        f"Script and shot list, {clock(total)} long, for a wide screen. Spoken lines are the game's own, some of them shortened, except the Elder's in shot 16 and the last.", '',
        '`promo/trailer/build.sh` makes every board again. Shots marked *play* are filmed from the game.', '',
-       '**Do not give away:** who did it, whose voice is on the recorder, whose kettle it is, the red handle on the engine desk, or which ending is chosen.']
+       '**Do not give away:** who did it, whose voice is on the recorder, whose hand it is, the red handle on the engine desk, or which ending is chosen.']
 at = 0
 for s in shots:
     if 'act' in s:

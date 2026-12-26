@@ -38,7 +38,8 @@
       "flow": "rTlqQGqG6zFU7qNVhm7S",
       "id": "co6sThmVjsfx9mddQZiw",
       "seconds": 20,
-      "prompt": "Small copper kettle heating on a stove, low hum slowly rising towards a whistle, close, no music"
+      "prompt": "Small copper kettle heating on a stove, low hum slowly rising towards a whistle, close, no music",
+      "notUsed": true
     },
     {
       "file": "sfx/engines.mp3",
@@ -120,6 +121,21 @@
       "id": "GhsIVBX8itFVikSAfGmE",
       "seconds": 25,
       "prompt": "Low ominous deep space drone in D, slow dark swell of bowed double basses and distant metal, steady, cinematic tension, no melody, no drums"
+    },
+    {
+      "file": "sfx/taps.mp3",
+      "service": "ElevenLabs",
+      "model": "eleven_text_to_sound_v3",
+      "flow": "rTlqQGqG6zFU7qNVhm7S",
+      "id": "P7GJbIvCjwcjnb2CGYxZ",
+      "seconds": 3,
+      "prompt": "Gloved leather fingers drumming once on a heavy wooden desk: four quick soft taps in a row, starting instantly, close, quiet dark room, no music"
+    },
+    {
+      "file": "sfx/fingers.mp3",
+      "from": "sfx/taps.mp3",
+      "seconds": 1,
+      "made": "ffmpeg: the taps at 0.54, 1.04, 1.54 and 2.04 s, a twelfth of a second apart, at volumes .7, .7, .6 and .75, padded to 1 s. One tap for each pose of the hand."
     }
   ],
   "clips": [
@@ -131,7 +147,8 @@
       "id": "QvEAudfoOGaXQaojv1JV",
       "seconds": 5,
       "startsFrom": "boards/01.jpg",
-      "prompt": "Locked-off camera. Thin steam curls slowly up from the kettle's spout and drifts through the dark. The small indicator lamps behind it blink on and off gently, one at a time. The kettle stays perfectly still."
+      "prompt": "Locked-off camera. Thin steam curls slowly up from the kettle's spout and drifts through the dark. The small indicator lamps behind it blink on and off gently, one at a time. The kettle stays perfectly still.",
+      "notUsed": true
     }
   ]
 }

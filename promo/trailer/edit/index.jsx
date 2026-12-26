@@ -47,7 +47,7 @@ const DARK = [11, 13, 16, 23];
 const Picture = ({ shot, f, len }) => {
   const { img } = shot;
   const count = Math.round(len / 2.5);
-  if (img === 'kettle') return <><Poses name="kettle" sky={null} count={count} /><AbsoluteFill style={{ background: '#000', opacity: go(f, 0, 30, 1, 0) }} /></>;
+  if (img === 'cup') return <><Poses name="cup" sky={null} count={count} /><AbsoluteFill style={{ background: '#000', opacity: go(f, 0, 30, 1, 0) }} /></>;
   if (img === 'g:build') return <Play name="build" high={go(f, 0, len, 1080, 1300)} eye={go(f, 0, len, 0.48, 0.44)} />;
   if (img === 'g:plate') return <Play name="plate" high={go(f, 0, len, 1000, 1500)} eye={go(f, 0, len, 0.46, 0.4)} />;
   if (img === 'g:battle') return <Play name="battle" high={go(f, 0, len, 1400, 1250)} eye={0.29} />;
@@ -61,7 +61,7 @@ const Picture = ({ shot, f, len }) => {
   if (img === 'title') return <Title />;
   if (img === 'cta') return <><Sky name="home" k={f / len} /><Play back={false} name="build" high={600} eye={0.55} skip={60} x={-390} turn={-5} /><Play back={false} name="ram" high={600} eye={0.55} x={390} turn={5} rate={0.7} /><Play back={false} name="battle" high={680} eye={0.54} />
     <p style={{ position: 'absolute', left: 0, right: 0, bottom: 0, margin: 0, padding: `80px 0 ${BAR + 18}px`, textAlign: 'center', fontSize: 46, fontWeight: 700, background: 'linear-gradient(#0000,#000e 60%)', opacity: go(f, 8, 20, 0, 1) }}>Play it free in your browser</p></>;
-  if (img === 'kettlephone') return <><Poses name="phone2" sky={null} count={count} /><Dust seed="k" f={f} n={22} speed={0.3} /><AbsoluteFill style={{ background: '#000', opacity: go(f, 150, 176, 0, 1) }} /></>;
+  if (img === 'lastphone') return <><Poses name="phone2" sky={null} count={count} /><Dust seed="k" f={f} n={22} speed={0.3} /><AbsoluteFill style={{ background: '#000', opacity: go(f, 150, 176, 0, 1) }} /></>;
   if (img === 'phone') return <Poses name="phone" sky={null} count={count} />;
   const sky = shot.sky ?? SKY[img], white = img === 'raider' ? go(f, 38, 40, 0, 0.6) * go(f, 40, 50, 1, 0) : img === 'gone' ? go(f, 0, 36, 1, 0) : 0;
   return <><Poses name={img} sky={sky} count={count} />{sky && sky !== 'curtain' && <Dust seed={img} f={f} speed={img === 'gone' ? 0.6 : 2} />}{white > 0 && <AbsoluteFill style={{ background: '#fff', opacity: white }} />}</>;

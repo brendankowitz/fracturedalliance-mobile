@@ -14,7 +14,7 @@ const pic=(n,x='')=>`<img class=full src="${f(n)}" style="${x}"><img class="full
 const SK={concord:'home',engines:'home',gone:'war',fee:'home',anvil:'home',surface:'home',raider:'home',bastion:'war',ferry:'home',playground:'frost',ruin:'home'};
 const phone=(n,x='')=>`<img class=ph src="${g(n)}" style="${x}">`;
 const shot=x=>{const i=x.img;
- if(i=='kettlephone')return `<div style="position:absolute;inset:0;filter:saturate(.75) brightness(1.1)">${pic('phone')}</div><i class=dust></i>`;
+ if(i=='lastphone')return `<div style="position:absolute;inset:0;filter:saturate(.75) brightness(1.1)">${pic('phone')}</div><i class=dust></i>`;
  if(i.startsWith('g:')){const n=i.slice(2);return `<i class=bg style="background-image:url(${g(n)})"></i>${phone(n,{plate:'height:150%;top:46%',ram:'height:165%;top:80%'}[n]||'height:190%;top:91%')}`}
  if(i=='trip')return ['ferry','playground','ruin'].map((n,k)=>`<div class=third style="left:${k*33.34}%">${sky(SK[n])}<img src="${f(n)}" style="object-position:${['42%','50%','62%'][k]} 50%"></div>`).join('');
  if(i=='split')return `<div class=half>${sky('frost')}<img src="${f('elder')}" style="object-position:52% 50%"></div><div class=half style="left:50%;border-left:6px solid #0b0a10">${sky('dust')}<img src="${f('odo')}" style="object-position:52% 50%"></div>`;
