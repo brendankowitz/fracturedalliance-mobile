@@ -43,7 +43,7 @@ function clumsy(seed: number): Thumb {
 /** Flies straight there, as if there were no light. */
 const heedless: Thumb = (r) => {
   const dock = { x: BOAT.x + DOCK.x, y: BOAT.y + DOCK.y };
-  return r.phase === 'fly' ? round(r, dock, distance(dock, r.ship) < 90 ? 0.35 : 1) : null;
+  return r.phase !== 'fly' ? null : distance(dock, r.ship) < 90 ? toward(r, dock, 0.35) : round(r, dock);
 };
 
 function fly(seed: number, kindness: Kindness, thumb: Thumb, dt = FRAME): { readonly r: Rescue; readonly events: RescueEvent[] } {
@@ -116,6 +116,30 @@ describe('the rescue', () => {
       while (r.phase === 'fly' && r.time < 95) stepRescue(r, toward(r, dock, 0.35), FRAME);
       expect(r.phase).toBe('aboard');
     }
+  });
+  it('never lets in whoever keeps pushing with all their might, until it has grown kinder', () => {
+    const ram = (kindness: Kindness, hard: number): Rescue => {
+      const r = newRescue(1, kindness);
+      Object.assign(r, { next: 999 });
+      Object.assign(r.ship, { x: 0, y: BOAT.y + DOCK.y + 90 });
+      while (r.phase === 'fly' && r.time < 30) stepRescue(r, { x: 0, y: -hard }, FRAME);
+      return r;
+    };
+    expect(ram(0, 1).phase).toBe('fly');
+    expect(ram(0, 0.7).phase).toBe('fly');
+    expect(ram(0, 0.4).phase).toBe('aboard');
+    expect(ram(1, 1).phase).toBe('aboard');
+    expect(ram(2, 1).phase).toBe('aboard');
+  });
+  it('throws us off after a hard knock, and holds nobody for a second', () => {
+    const r = newRescue(1, 0), dock = { x: BOAT.x + DOCK.x, y: BOAT.y + DOCK.y };
+    Object.assign(r.ship, { x: 0, y: dock.y + 90 });
+    while (!stepRescue(r, { x: 0, y: -1 }, FRAME).includes('hard') && r.time < 8);
+    const from = r.time;
+    let far = 0;
+    while (r.holding === 0 && r.time < 12) { stepRescue(r, { x: 0, y: -0.35 }, FRAME); far = Math.max(far, distance(r.ship, dock)); }
+    expect(r.time - from).toBeGreaterThan(1);
+    expect(far).toBeGreaterThan(18);
   });
   it('ends with the empty wreck destroyed and us away from it, also when nobody touches it any more', () => {
     for (const seed of SEEDS.slice(0, 8)) {

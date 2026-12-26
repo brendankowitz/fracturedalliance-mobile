@@ -36,6 +36,8 @@ const NEAR = 430, SOFTLY = 110;
 /** The warship: how far above us it goes by, how fast, how far out it turns round, where nobody sees it, and from where on its lamp is lit. */
 const PASS = { above: 330, speed: 80, out: 300, lamp: 215, first: 3.8, bow: 26, rise: 24 } as const;
 const ABOARD = 3.4, HOLDS = 0.55;
+/** While nobody has failed yet, a hard knock throws us off for so many seconds, half of them without an engine, and the hatch takes nobody who still pushes harder than SOFT. Whom it holds may tremble a little. */
+const THROWN = 1.1, SOFT = 0.5, TREMBLES = 0.12;
 /** After we have left: when the light has found the wreck, when the guns begin at the earliest and the latest, how far apart they are, how long the light stays on what is left, and how long the end is. */
 const END = { found: 2.8, soon: 3.4, late: 6.2, apart: 0.34, shots: 4, after: 5.6, looks: 1.5, clear: 190 } as const;
 
@@ -65,6 +67,8 @@ export interface Rescue {
   near: boolean;
   /** How long we have lain still against the hatch. */
   holding: number;
+  /** Seconds until the hatch would hold us again, after a hard knock. */
+  thrown: number;
   shots: number;
   /** When the last of the guns went off, in seconds of this phase. */
   fired: number;
@@ -96,7 +100,7 @@ function wreckage(seed: number): Piece[] {
 export function newRescue(seed: number, kindness: Kindness): Rescue {
   return {
     kindness, pieces: wreckage(seed), phase: 'fly', since: 0, time: 0, air: 1, ship: { x: 0, y: 0, heading: -Math.PI / 2, speed: 0 },
-    guard: { x: 0, y: -9999, heading: 0, aim: Math.PI / 2, here: false, lamp: false }, lit: false, seen: 0, near: false, holding: 0, shots: 0, fired: 0, pass: null, next: PASS.first, side: (seed & 1) === 0 ? 1 : -1, idle: 0,
+    guard: { x: 0, y: -9999, heading: 0, aim: Math.PI / 2, here: false, lamp: false }, lit: false, seen: 0, near: false, holding: 0, thrown: 0, shots: 0, fired: 0, pass: null, next: PASS.first, side: (seed & 1) === 0 ? 1 : -1, idle: 0,
   };
 }
 
@@ -150,8 +154,9 @@ function patrol(r: Rescue, dt: number, events: RescueEvent[]): void {
   guard.aim = first ? search : guard.aim + Math.max(-most, Math.min(most, between(guard.aim, wanted)));
 }
 
+const strength = (push: Point | null): number => (push === null ? 0 : Math.min(1, Math.sqrt(push.x * push.x + push.y * push.y)));
 function steer(r: Rescue, push: Point | null, dt: number, events: RescueEvent[]): void {
-  const { ship } = r, hard = push === null ? 0 : Math.min(1, Math.sqrt(push.x * push.x + push.y * push.y)), dock = { x: BOAT.x + DOCK.x, y: BOAT.y + DOCK.y }, left = apart(ship, dock);
+  const { ship } = r, hard = strength(push), dock = { x: BOAT.x + DOCK.x, y: BOAT.y + DOCK.y }, left = apart(ship, dock);
   let wanted = 0;
   if (push !== null && hard > 0.08) {
     const off = between(ship.heading, headingOf(push.y, push.x)), most = TURNING * dt;
@@ -161,6 +166,8 @@ function steer(r: Rescue, push: Point | null, dt: number, events: RescueEvent[])
   }
   // Near the wreck everything goes more softly, but whoever pushes with all their might still arrives too fast.
   if (r.phase === 'fly' && left < SOFTLY) wanted = Math.min(wanted, r.kindness === 0 ? 62 : GENTLE - 6);
+  r.thrown = Math.max(0, r.thrown - dt);
+  if (r.thrown > THROWN / 2) wanted = 0;
   ship.speed += (wanted - ship.speed) * Math.min(1, dt * (wanted > ship.speed ? 2.6 : 1.9));
   ship.x = Math.max(-SIDE, Math.min(SIDE, ship.x + cos(ship.heading) * ship.speed * dt));
   ship.y = Math.max(TOP, Math.min(60, ship.y + sin(ship.heading) * ship.speed * dt));
@@ -171,7 +178,10 @@ function steer(r: Rescue, push: Point | null, dt: number, events: RescueEvent[])
     ship.x = block.x + nx * room;
     ship.y = block.y + ny * room;
     // Wreckage gives way a little, and we slide along it. The wreck pushes back, so that nobody docks at full speed.
-    if (boat && into > GENTLE) { events.push('hard'); ship.speed *= -0.45; } else if (!boat && into > 50) { events.push('bump'); ship.speed *= 0.6; }
+    if (boat && into > GENTLE) {
+      events.push('hard');
+      if (r.kindness === 0) { ship.speed = -80; r.thrown = THROWN; } else ship.speed *= -0.45;
+    } else if (!boat && into > 50) { events.push('bump'); ship.speed *= 0.6; }
   }
 }
 
@@ -192,7 +202,7 @@ export function stepRescue(r: Rescue, push: Point | null, dt: number): RescueEve
     r.seen = Math.max(0, Math.min(r.kindness === 2 ? 0.9 : 1, r.seen + (r.lit ? dt / ease.eyes * (push === null ? 0.6 : 1) : -dt / 5)));
     r.air = Math.max(r.kindness === 2 ? 0.04 : 0, r.air - dt / ease.air);
     if (!r.near && left < NEAR) { r.near = true; events.push('near'); }
-    const lies = left < 24 && ship.speed < GENTLE;
+    const lies = left < 24 && ship.speed < GENTLE && (r.kindness > 0 || (r.thrown === 0 && strength(push) <= SOFT + (r.holding > 0 ? TREMBLES : 0)));
     if (lies) {
       if (r.holding === 0) events.push('held');
       r.holding += dt;
