@@ -275,7 +275,7 @@ export class Adrift {
     this.#lights.begin();
     this.#knocked += dt;
     this.#boat.visible = since === null;
-    this.#hull.tint = blend(DIM, 0xffffff, r.phase === 'away' ? Math.min(1, Math.max(0, r.since - 1)) : isLit(r, { x: BOAT.x, y: BOAT.y - 48 }) ? 1 : 0.35);
+    this.#hull.tint = blend(DIM, 0xffffff, r.phase === 'away' ? Math.min(1, Math.max(0, r.since - r.back - 1)) : isLit(r, { x: BOAT.x, y: BOAT.y - 48 }) ? 1 : 0.35);
     this.#him.visible = left > 0;
     this.#him.tint = blend(0x120d0a, 0xffe2b0, glows);
     if (this.#man !== null) {
@@ -357,7 +357,7 @@ export class Adrift {
       // She goes by in a flat curve. One picture is enough for that, and leaned over smoothly it does not rock.
       this.#guard.point(guard.x, guard.y, guard.heading, 0.5);
       body.tint = 0xb4b9d0;
-      this.#guard.burn(this.#lights, r.phase === 'away' ? Math.max(0.15, 1 - r.since / 3.4, guard.lamp ? 0 : 1) : 0.8, motion.calm ? 0 : Math.random() * 0.15);
+      this.#guard.burn(this.#lights, r.phase === 'away' ? Math.max(0.15, 1 - (r.since - r.back) / 3.4, guard.lamp ? 0 : 1) : 0.8, motion.calm ? 0 : Math.random() * 0.15);
       const lamp = lampOf(guard);
       if (this.#lit > 0.02) { this.#lights.spot(lamp.x, lamp.y, 120, LAMP, 0.8 * this.#lit); this.#lights.spot(lamp.x, lamp.y, 34, 0xffffff, this.#lit); }
       if (this.#fired < 0.16) for (const side of [-5, 5]) this.#lights.beam({ x: lamp.x + side, y: lamp.y }, { x: BOAT.x + side * 2, y: BOAT.y }, 13, 0xff8a4a, 1 - this.#fired * 5);

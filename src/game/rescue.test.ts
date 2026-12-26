@@ -151,6 +151,22 @@ describe('the rescue', () => {
       expect(far).toBeGreaterThan(150);
     }
   });
+  it('never moves the warship by leaps where it can be seen', () => {
+    let finishes = 0;
+    for (const seed of SEEDS) for (const kindness of [0, 1, 2] as const) {
+      const r = newRescue(seed, kindness), thumb = clumsy(seed);
+      let last: { readonly x: number; readonly y: number } | null = null, most = 0;
+      while (r.phase !== 'done' && r.phase !== 'lost' && r.time < 200) {
+        const boards = r.phase === 'aboard';
+        stepRescue(r, thumb(r), FRAME);
+        if (boards && r.phase === 'away' && r.guard.here) finishes += 1;
+        if (r.guard.here && last !== null) most = Math.max(most, distance(r.guard, last));
+        last = r.guard.here ? { x: r.guard.x, y: r.guard.y } : null;
+      }
+      expect(most).toBeLessThan(8);
+    }
+    expect(finishes).toBeGreaterThan(30);
+  });
   it('is lost to the light and to the air, and to neither at its kindest', () => {
     const idle = (kindness: Kindness): RescueEvent[] => fly(5, kindness, () => null).events;
     expect(SEEDS.some((seed) => fly(seed, 0, heedless).events.at(-1) === 'caught')).toBe(true);
