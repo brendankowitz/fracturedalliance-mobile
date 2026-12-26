@@ -40,7 +40,7 @@ The four leaders who announced the move were lost with Concord. The people we kn
 |---|---|---|
 | **What he wanted** | Power **[DECIDED]**. The leaders would have one bad night and be shamed, and there would be room at the top for him. It was one moment's idea, and hardly a plan. **[PROPOSED]** | Odo dead, Vex blamed, and his people alone with him in charge **[DECIDED]** |
 | **What he did** | Blocked one call from the engine desk **[DECIDED]** | Sent one forged order **[PROPOSED]** |
-| **What went wrong** | It was not a bad night. It was the end of the world. | Odo lived **[DECIDED]**. The gunship and the missile base, which he sent false orders to, no longer take orders from anybody, and have begun to hit his own people. **[PROPOSED]** |
+| **What went wrong** | It was not a bad night. It was the end of the world. | Odo lived **[DECIDED]**. The gunship and the missile base, which he sent false orders to, hold two sets of orders with the same seal, cannot tell which is real, and obey neither **[DECIDED]**. They have begun to hit his own people. **[PROPOSED]** |
 | **How he covered it up** | Blocked every other call. The first he put off for one minute, to get his story straight. After that, each caller he had lied to was somebody who could say so. The Elder's people were left calling all night, and **some were never reached. Nobody knows how many.** | Closed the harbour, and hired Helion to burn the recordings. The war he is starting is meant to flatten the courthouse, and the record under it. **[PROPOSED]** |
 
 **And he did not even get the power [PROPOSED].** After the break, the frightened survivors turned to the person who had gone out in a boat and brought them soup. That was Odo. So Wren became his second, and has stood one step behind him for thirty-one years, being thanked.
@@ -59,6 +59,20 @@ The four leaders who announced the move were lost with Concord. The people we kn
 - **[PROPOSED]** Runs the harbour: ferries, parcels and the switchboard. Quiet, neat, helpful. Looks as if everything is under control, and hardly anything is. Other people fix it, and he thanks nobody.
 - **[PROPOSED]** For thirty-one years he has lost letters and dropped calls, so that no apology ever arrived.
 - **The belief is his, and not his people's.** Odo and Mirrel are Hollum too, and they are the ones who prove him wrong. Never let "hard-working" or "rich" become a fact about any people.
+
+## The years after the night **[PROPOSED]**
+
+The public history may show what the belt can see. This is what those years were for the people we know. None of Wren's part belongs in anything made to announce the game.
+
+**Vex.** The leaders were lost, and the clerk who had stamped the order was still at the desk. Tribunal was the largest piece left with its papers. Vex kept the forms, because a Chelk does not leave a file open, and in time the court had nobody else who would sit. The record of the night went into the basement. Vex locked the stairs. A witness may not read the evidence in their own case, and Vex has counted themselves a witness since the stamp. For thirty-one years the court has fined what it could reach, and has not gone down those stairs.
+
+**Marlow.** After the night the desk was gone, and so was the room Marlow had rung. Helion, getting itself in order, needed a voice that could talk to captains all day. Marlow took it. A voice with no face was easier than a room where somebody might ask what the desk had done. They have passed on orders, asked for ore, and told captains to burn what they find. They have not stood at an engine desk since.
+
+**The Elder.** The halls went out on the longest road. For years the Grund kept the names, and the Elder did not know whether any other piece had lived. When other voices were heard, the Elder did not call. They had called once. They fed their own people, and they were short with the three peoples who had not come down. They have sat with that.
+
+**Odo.** He brought people home, and then soup, and the harbour made him its own because of that. He kept the ferries going between the near pieces. He has thanked Wren every day.
+
+**Wren.** Odo's thanks kept him at the harbour. He stayed on the board, and then took the post, and then the rosters, because he did the work Odo would not sit still for. When a piece asked the harbour to try another, he said, kindly, that there was no answer. A letter that might have carried an apology went astray, or waited for a safer road, or was filed and not sent. He never raised his voice. The thirty-one years made the first lie into a habit. Mirrel wrote to Odo the week she left, and gave the letter in at the harbour post. Odo never had it. Wren did not need a new plan for that. The old one was enough.
 
 ## Helion, hired by Wren
 
@@ -122,13 +136,13 @@ It is also why joining the pieces is possible at all: they are already drifting 
 
 | | What stands in the way | What wins them over | What it unlocks |
 |---|---|---|---|
-| **1. Vex** | Accused of killing Odo. Vex denied it once, in writing, and nobody believed it. | You bring the proof that the order is forged. Then Odo walks into the courtroom, alive. | The stairs down to the record. It shows one call, received and never connected, and the Elder's calls for help, all night long, each with the same answer: *"Somebody else is already coming."* **Odo sits down. It is what he was told in the wreck.** |
+| **1. Vex** | Accused of killing Odo. Vex denied it once, in writing, and nobody believed it. | You bring the orders and ask, when Odo wants to storm in **[DECIDED]**. There are no copies, so they are forged. Then Odo walks into the courtroom, alive. | The stairs down to the record. It shows one call, received and never connected, and the Elder's calls for help, all night long, each with the same answer: *"Somebody else is already coming."* **Odo sits down. It is what he was told in the wreck.** |
 | **2. The Elder** | *"We called for help all night. Nobody came."* They have not trusted anybody since. | You bring the record. Nobody ignored them. Nobody was ever told. | **A witness.** A log shows a desk, and not a hand, and Wren's people will not take a court's paper against their own man. The Elder was on the other end of the line, and never forgets a voice: *"A young one answered. He said that somebody else was already coming."* They have heard it again this week, on the harbour's line. It is Wren. |
 | **3. Wren** | Holds the harbour and the switchboard. Tells his people that the others left them to die. | The proof that nobody abandoned anybody. He did it. | The ending |
 
 **Why this order:** Vex has the record, which shows *what* was done. **Vex has never read it [PROPOSED]:** a witness may not read the evidence in their own case. It takes somebody neutral, whom Vex trusts, to go down the stairs. The Elder needs to see it, and can swear to *who* did it. Only then will Wren's own people listen.
 
-**The secret ends in step 1.** Odo alive in Vex's court is the big turn in the middle of the story. From then on Wren knows, and he is in a hurry.
+**The secret ends in step 1.** Odo alive in Vex's court is the big turn in the middle of the story. From then on Wren knows, and he is in a hurry. **He tells the harbour that Odo is Vex's prisoner, and that the voice is a trick [DECIDED].** So Odo cannot simply call home. His own people raid us to get him back, and it takes the evidence and the Elder to convince them.
 
 **Force is open at every step.** You can push Vex or the Elder instead of asking. It is quicker, but you go to the next one with fewer friends, and the ending by choice gets harder to reach.
 
@@ -196,7 +210,7 @@ Vex and Marlow each believe it was their fault, and act guilty. They are the fal
 
 Settled by the owner since the first draft: pushing both Vex and the Elder closes the ending by choice, selling the record is dropped, and Marlow finds out about Odo in Vex's court and then leaves Helion. How they play is in [document 9](09-story-in-the-game.md).
 
-Still open: Wren's design. He must not look like a villain.
+Wren has been designed, and does not look like a villain. The owner: *"He's ok, his hand is odd."* The hand has been remade since, and the owner has not passed it yet.
 
 ## What this replaces
 
