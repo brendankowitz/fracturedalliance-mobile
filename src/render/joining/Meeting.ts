@@ -21,6 +21,8 @@ import { fitAll } from './pieces';
 export type Noise = 'roar' | 'siren' | 'grind' | 'touch' | 'crack' | 'fall' | 'bridge' | 'laid' | 'done' | 'boat' | 'over' | 'back';
 
 const ease = (p: number, from = 0, to = 1): number => { const q = Math.max(0, Math.min(1, (p - from) / (to - from))); return q * q * (3 - 2 * q); };
+/** Nothing here flashes more than three times a second: how fast a lamp flickers before it goes out, in radians a second, and the seconds between two showers of sparks. */
+const FLICKER = 14, SPARKS = 0.35;
 const chance = (n: number): number => { const far = Math.sin(n * 127.1 + 311.7) * 43758.5453; return far - Math.floor(far); };
 /** Evening on both rocks, so that every lamp counts. */
 const EVENING = { asked: 0xa9a3c9, pushed: 0x9c93b4 } as const;
@@ -275,7 +277,7 @@ export class Meeting {
     const a = this.approach, way = a.phase === 'closing' ? wayOf(a) : 1;
     for (let n = 0; n < SIZE; n += 1) {
       // Asked, they put a lamp out for us, one street after another. Pushed, each street goes dark when its people have gone.
-      const on = a.mood === 'asked' ? way > 0.04 + n * 0.12 : way < 0.12 + n * 0.115, flick = !on && (this.#streets[n] ?? 0) > 0.05 && !motion.calm && a.mood === 'pushed' ? 0.72 + 0.28 * Math.sin(this.#age * 19 + n) : 1;
+      const on = a.mood === 'asked' ? way > 0.04 + n * 0.12 : way < 0.12 + n * 0.115, flick = !on && (this.#streets[n] ?? 0) > 0.05 && !motion.calm && a.mood === 'pushed' ? 0.72 + 0.28 * Math.sin(this.#age * FLICKER + n) : 1;
       this.#streets[n] = (this.#streets[n] ?? 0) + (Number(on) - (this.#streets[n] ?? 0)) * (this.#age < 0.1 ? 1 : 1 - Math.exp(-dt * 1.5));
       this.#street(theirs, SIZE - 1 - n, (this.#streets[n] ?? 0) * flick, a.mood === 'asked' ? 0xffc06a : 0xffa65a);
       this.#street(ours, n, 1, AMBER);
@@ -446,11 +448,11 @@ export class Meeting {
     const a = this.approach, pushed = a.mood === 'pushed', hard = pushed ? a.push : Math.max(0, 0.35 - pressed(a) * 0.35);
     this.#due.spark -= dt;
     if (this.#due.spark <= 0 && hard > 0.08) {
-      this.#due.spark = pushed ? 0.1 - 0.05 * a.heat : 0.3;
+      this.#due.spark = SPARKS;
       const at = this.#seam(ours, Math.random());
-      if (pushed) { this.#effects.sparks(at.x, at.y, 3 + Math.round(3 * a.heat), 52, 0xffb050); if (Math.random() < 0.2 + 0.4 * a.heat) this.#effects.ember(at.x, at.y, 64, 0xff6a20, 0.9); }
-      if (Math.random() < 0.6) this.#effects.puff(at.x, at.y + 6, 54 + Math.random() * 50, 2.8, 30, (Math.random() - 0.5) * 60);
-      if (pushed && Math.random() < 0.3) this.#effects.debris(at.x, at.y, 2, 44);
+      if (pushed) { this.#effects.sparks(at.x, at.y, 6 + Math.round(8 * a.heat), 52, 0xffb050); if (Math.random() < 0.4 + 0.5 * a.heat) this.#effects.ember(at.x, at.y, 64, 0xff6a20, 0.9); }
+      this.#effects.puff(at.x, at.y + 6, 54 + Math.random() * 50, 2.8, 30, (Math.random() - 0.5) * 60);
+      if (pushed) this.#effects.debris(at.x, at.y, 2, 44);
     }
     // While it rests it steams, and gets darker.
     if (pushed && a.push < 0.3 && a.heat > 0.15 && Math.random() < dt * 5 * a.heat) { const at = this.#seam(ours, Math.random()); this.#effects.puff(at.x, at.y, 40 + 30 * a.heat, 2.2, 34); }
