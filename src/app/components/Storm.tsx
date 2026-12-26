@@ -7,7 +7,7 @@ import { taleWords } from '../story/told';
 
 export function StormSheet({ session }: { readonly session: Session }): ReactElement {
   const { state, weighing } = session, { ways, sure } = taleWords().STORM, arms = contractOf(state).storm ?? 'ships', noAsking = undecided(state, 'asked'), noStorm = undecided(state, 'stormed');
-  const decide = (type: 'askCourt' | 'stormCourt'): void => { session.weigh(null); session.send({ type }); if (session.speed === 0) session.setSpeed(1); };
+  const decide = (type: 'askCourt' | 'stormCourt'): void => { session.weigh(null); session.send({ type }); if (type === 'stormCourt' && state.storm.rock !== null) session.visit(state.storm.rock); if (session.speed === 0) session.setSpeed(1); };
   return (
     <div className="over door" role="dialog" aria-modal="true" aria-label={weighing === 'sure' ? sure.title : ways.title}>
       <div className="metal sheet call" key={weighing}>

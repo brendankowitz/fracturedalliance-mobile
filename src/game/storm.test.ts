@@ -11,7 +11,7 @@ import { RIVALS } from './relations';
 import { PLAIN } from './rules';
 import { colonyAt, deadlineOf, newBuilding, underAttack, type Colony, type GameState } from './state';
 import { apply, step } from './step';
-import { CASH_BOX, COURTHOUSE, HEARING, misdrawn, posts } from './storm';
+import { AROUND_POSTS, CASH_BOX, COURTHOUSE, GUARD, HEARING, misdrawn, posts, storm } from './storm';
 import type { GameEvent } from './systems';
 import { NEW_TALE } from './tale';
 
@@ -132,7 +132,7 @@ describe('storming', () => {
     expect(apply(state, { type: 'stormCourt' })).toEqual([]);
     expect(state.storm.phase).toBe('choice');
   });
-  it('sends up the guard in two halves, never more than four at once, and touches no building', () => {
+  it('sends up the guard in two halves, never all of it at once, and touches no building', () => {
     const state = met('5a');
     arm(state);
     apply(state, { type: 'stormCourt' });
@@ -141,8 +141,8 @@ describe('storming', () => {
     let most = 0;
     for (let n = 0; n < 60 * DAY && state.storm.phase === 'guard'; n += 1) { step(state); most = Math.max(most, court.ships.filter(({ side }) => side !== 'us').length); }
     expect(state.storm.phase).toBe('open');
-    expect(most).toBeGreaterThanOrEqual(3);
-    expect(most).toBeLessThanOrEqual(4);
+    expect(most).toBeGreaterThanOrEqual(GUARD.half);
+    expect(most).toBeLessThanOrEqual(GUARD.half + 1);
     expect(court.buildings).toHaveLength(stood);
     expect(court.buildings.every(({ hurt }) => !hurt)).toBe(true);
     // Ours are not left hanging about.
@@ -172,6 +172,8 @@ describe('storming', () => {
     run(state, 20 * DAY, () => courtOf(state).ships.length === 0);
     const { guards } = state.storm;
     expect(guards).toBeGreaterThan(0);
+    // One battle was lost and one left.
+    expect(guards).toBeLessThanOrEqual(GUARD.ships - 2 * GUARD.tire);
     run(state, 20 * DAY);
     expect(state.storm.guards).toBe(guards);
     expect(stuck(state, 0, 2)).toBeNull();
@@ -205,6 +207,24 @@ describe('a barrage at the court', () => {
     }
     expect(COURTHOUSE).toContain(COMMAND_CELL);
   }, 60_000);
+  it('sends one post home after every barrage that flattened none, the guns first, and never one of theirs or for a good one', () => {
+    const state = ready(), court = courtOf(state);
+    apply(state, { type: 'barrage', rock: 2, from: ground(cellOf(5, 2)), to: ground(cellOf(2, 5)), use: WARHEADS });
+    const salvo = state.barrage.salvos[0];
+    if (salvo === undefined) throw new Error('nothing flies');
+    const over = (flat: readonly number[], side: 'us' | 'kryll' = 'us'): string[] => {
+      const events: GameEvent[] = [{ type: 'salvoOver', rock: 2, salvo: { ...salvo, flat: [...flat], side } }];
+      storm.step(state, events);
+      return kinds(events);
+    };
+    expect(over([], 'kryll')).toEqual(['salvoOver']);
+    expect(over([cellOf(3, 3)])).toEqual(['salvoOver']);
+    expect(posts(state)).toBe(AROUND_POSTS);
+    expect(over([cellOf(5, 2)])).toContain('packedUp');
+    expect(court.buildings.map(({ kind }) => kind)).not.toContain('catcher');
+    for (let left = AROUND_POSTS - 1; left > 1; left -= 1) expect(over([])).toEqual(['salvoOver', 'packedUp']);
+    expect(over([])).toEqual(['salvoOver', 'packedUp', 'courtOpen']);
+  });
   it('opens the way once every post is down, and loses its shield with the shield posts', () => {
     const state = ready(), court = courtOf(state);
     const full = greatShield(state, 2);

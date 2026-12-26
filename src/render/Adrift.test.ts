@@ -45,6 +45,12 @@ it('has a plain hull to come apart when the picture of the boat does not load', 
   expect(boat?.width).toBeGreaterThan(200);
   flight.draw(burst(), 1 / 60, null);
   expect(pieces(world, cut).filter(({ visible }) => visible)).toHaveLength(5);
+  flight.restored();
+  const again = madeSoFar().slice(6);
+  expect(again).toHaveLength(6);
+  expect([hull, ...cut].every((texture) => texture?.destroyed)).toBe(true);
+  flight.destroy();
+  expect(again.every(({ destroyed }) => destroyed)).toBe(true);
 });
 
 it('comes only a little closer and turns no pieces for whoever wants less motion', async () => {

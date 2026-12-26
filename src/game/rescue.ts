@@ -36,8 +36,8 @@ const NEAR = 430, SOFTLY = 110;
 /** The warship: how far above us it goes by, how fast, how far out it turns round, where nobody sees it, and from where on its lamp is lit. */
 const PASS = { above: 330, speed: 80, out: 300, lamp: 215, first: 3.8, bow: 26, rise: 24 } as const;
 const ABOARD = 3.4, HOLDS = 0.55;
-/** While nobody has failed yet, a hard knock throws us off for so many seconds, half of them without an engine, and the hatch takes nobody who still pushes harder than SOFT. Whom it holds may tremble a little. */
-const THROWN = 1.1, SOFT = 0.5, TREMBLES = 0.12;
+/** While nobody has failed yet, a hard knock throws us off for so many seconds, half of them without an engine, and the hatch takes nobody who still pushes harder than SOFT, which is nearly all the way: nobody finds the middle with a thumb. Whom it holds may tremble a little. */
+const THROWN = 1.1, SOFT = 0.75, TREMBLES = 0.1;
 /** After we have left: how long the warship takes to turn round where nobody sees it, and then when the light has found the wreck, when the guns begin at the earliest and the latest, how far apart they are, how long the light stays on what is left, and how long the end is. */
 const END = { turns: 0.8, found: 2.8, soon: 3.4, late: 6.2, apart: 0.34, shots: 4, after: 5.6, looks: 1.5, clear: 190 } as const;
 
@@ -166,8 +166,8 @@ function steer(r: Rescue, push: Point | null, dt: number, events: RescueEvent[])
     // It goes where its nose points, and so it waits with the power until it has turned.
     wanted = hard * FASTEST * Math.max(0, cos(off));
   }
-  // Near the wreck everything goes more softly, but whoever pushes with all their might still arrives too fast.
-  if (r.phase === 'fly' && left < SOFTLY) wanted = Math.min(wanted, r.kindness === 0 ? 62 : GENTLE - 6);
+  // Near the wreck everything goes more softly by itself, but whoever pushes with all their might still arrives too fast.
+  if (r.phase === 'fly' && left < SOFTLY) wanted = Math.min(wanted, r.kindness === 0 && hard > SOFT ? 62 : GENTLE - 6);
   r.thrown = Math.max(0, r.thrown - dt);
   if (r.thrown > THROWN / 2) wanted = 0;
   ship.speed += (wanted - ship.speed) * Math.min(1, dt * (wanted > ship.speed ? 2.6 : 1.9));

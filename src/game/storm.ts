@@ -32,24 +32,29 @@ export interface StormState {
   up: readonly number[];
 }
 export type StormCommand = { readonly type: 'askCourt' | 'stormCourt' | 'readRecord' };
-export type StormEvent = { readonly type: 'choice' | 'courtAsked' | 'courtStormed' | 'courtOpen' | 'recordRead' };
+export type StormEvent = { readonly type: 'choice' | 'courtAsked' | 'courtStormed' | 'courtOpen' | 'recordRead' } | { readonly type: 'packedUp'; readonly rock: number; readonly cell: number };
 
 /** What a hearing costs in fees, and the days until there is one. */
 export const HEARING = { cost: 120, days: 10 } as const;
 /** What is in the court's cash box. */
 export const CASH_BOX = 500;
-/** The guard comes up in two halves. The second does not wait for the last ship of the first. */
-export const GUARD = { ships: 6, half: 3 } as const;
+/** The guard comes up in two halves. The second does not wait for the last ship of the first. `tire` is how many give up after each battle that we leave. */
+export const GUARD = { ships: 8, half: 4, tire: 2 } as const;
 
 /** The courthouse, with its wings and the steps in front of it. The record is under there, so nothing may come down on it. */
 export const COURTHOUSE: readonly number[] = [0, 1, 2].flatMap((j) => [0, 1, 2].map((i) => cellOf(i, j)));
 /** What stands round it. Against ships there are only pop guns, because the guard is the fight. */
 const AROUND: Readonly<Record<'ships' | 'missiles', readonly (readonly [Kind, number, number])[]>> = {
   ships: [['popgun', 4, 1], ['popgun', 1, 5], ['habitat', 3, 4], ['habitat', 5, 3], ['vault', 4, 4], ['solar', 3, 0], ['solar', 0, 3], ['water', 5, 5]],
-  missiles: [['shield', 4, 1], ['shield', 0, 4], ['shield', 4, 4], ['turret', 3, 3], ['catcher', 5, 2], ['catcher', 2, 5], ['habitat', 5, 4], ['vault', 3, 5], ['solar', 3, 0], ['solar', 0, 3]],
+  missiles: [['shield', 4, 1], ['shield', 1, 4], ['turret', 3, 3], ['catcher', 4, 4], ['habitat', 5, 2], ['habitat', 2, 5], ['vault', 5, 5], ['solar', 3, 0], ['solar', 0, 3]],
 };
 /** What keeps us out from the air: shield posts and guns. */
-const isPost = ({ kind }: Building): boolean => kind === 'shield' || kind === 'turret' || kind === 'catcher';
+const POSTS: readonly Kind[] = ['catcher', 'turret', 'shield'];
+/** Where they stood at first. */
+const WHERE: readonly number[] = AROUND.missiles.filter(([kind]) => POSTS.includes(kind)).map(([, i, j]) => cellOf(i, j));
+/** How many there are at first. */
+export const AROUND_POSTS = WHERE.length;
+const isPost = ({ kind }: Building): boolean => POSTS.includes(kind);
 
 /** Whether a rock is the one with the courthouse, in a contract that ends there. */
 export const isCourt = ({ storm }: GameState, rock: number): boolean => storm.rock === rock;
@@ -91,7 +96,7 @@ export function undecided(state: GameState, how: 'asked' | 'stormed'): string | 
 }
 const isPressed = (state: GameState): boolean => homes(state).some((home) => underAttack(home) || home.missiles.length > 0) || state.barrage.salvos.some(({ side }) => side !== 'us');
 
-function enter(state: GameState, phase: StormState['phase'], events: GameEvent[], type: StormEvent['type']): void {
+function enter(state: GameState, phase: StormState['phase'], events: GameEvent[], type: Exclude<StormEvent['type'], 'packedUp'>): void {
   state.storm.phase = phase;
   state.storm.since = state.tick;
   events.push({ type });
@@ -108,7 +113,7 @@ function standDown(state: GameState): void {
 
 /** What there is to do once the contract's own goal is met. Null before that, and in every contract that does not end at the court. */
 export function courtGoal(state: GameState): Progress | null {
-  const { storm: { phase, guards } } = state, left = posts(state), all = AROUND.missiles.filter(([kind]) => isPost({ kind } as Building)).length;
+  const { storm: { phase, guards } } = state, left = posts(state), all = AROUND_POSTS;
   switch (phase) {
     case 'shut': return null;
     case 'choice': return { done: 0, of: 1, text: 'Ask the court, or storm it' };
@@ -119,14 +124,25 @@ export function courtGoal(state: GameState): Progress | null {
   }
 }
 
+/** After every barrage that has flattened none of the posts, the clerks at one of them pack it up and go home, those with the guns first. So nobody is ever kept out for good. */
+function tire(colony: Colony, events: GameEvent[]): void {
+  for (const event of events) {
+    if (event.type !== 'salvoOver' || event.salvo.side !== 'us' || event.salvo.rock !== colony.rock || event.salvo.flat.some((cell) => WHERE.includes(cell))) continue;
+    const post = POSTS.flatMap((kind) => colony.buildings.filter((b) => b.kind === kind))[0];
+    if (post === undefined) return;
+    colony.buildings = colony.buildings.filter((b) => b !== post);
+    events.push({ type: 'packedUp', rock: colony.rock, cell: post.cell });
+    return;
+  }
+}
 /** Counts the guard down, and sends up the next half while somebody is there to be stopped. Whoever was not beaten is back for the next fleet. */
 function defend(state: GameState, colony: Colony, events: readonly GameEvent[]): void {
   const { storm: court } = state, isUp = colony.ships.filter(({ side }) => side !== 'us').length, challenged = colony.ships.some(({ side, mode }) => side === 'us' && mode !== 'leave');
   court.guards -= events.filter((event) => event.type === 'shipDown' && court.up.includes(event.ship)).length;
-  // They are clerks, and after every battle that we leave one of them has had enough. So nobody is ever kept out for good.
-  if (court.guards > 0 && events.some((event) => event.type === 'raidOver' && event.rock === colony.rock)) court.guards -= 1;
+  // They are clerks, and after every battle that we leave two of them have had enough. So nobody is ever kept out for good.
+  if (court.guards > 0 && events.some((event) => event.type === 'raidOver' && event.rock === colony.rock)) court.guards -= Math.min(GUARD.tire, court.guards);
   for (let n = 0; challenged && isUp <= 1 && n < Math.min(GUARD.half, court.guards - isUp); n += 1) {
-    colony.ships.push(newWarship(state, 'kryll', 'raider', { x: (n - 1) * 90, y: -470 - (n % 2) * 50, heading: Math.PI / 2 }));
+    colony.ships.push(newWarship(state, 'kryll', 'raider', { x: (n - 1.5) * 80, y: -470 - (n % 2) * 50, heading: Math.PI / 2 }, { parts: n === 1 ? ['shield'] : [] }));
   }
   court.up = colony.ships.filter(({ side }) => side !== 'us').map(({ id }) => id);
 }
@@ -184,7 +200,7 @@ export const storm: System = {
     // Nobody is called away from a raid to a hearing.
     if (phase === 'asked' && state.tick - since >= HEARING.days * DAY && !isPressed(state)) { standDown(state); enter(state, 'open', events, 'courtOpen'); }
     if (phase !== 'guard') return;
-    if (contractOf(state).storm === 'ships') defend(state, colony, events);
+    if (contractOf(state).storm === 'ships') defend(state, colony, events); else tire(colony, events);
     if (contractOf(state).storm === 'ships' ? state.storm.guards === 0 : posts(state) === 0) enter(state, 'open', events, 'courtOpen');
   },
 };
