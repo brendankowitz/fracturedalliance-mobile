@@ -43,6 +43,16 @@ def bulletin(pose, head, what):
     im = Image.new('RGB', (WIDE, TALL), (10, 16, 22)); im.paste(back.convert('L').convert('RGB').resize((int(w * k), 540)).crop((int(w * k / 2) - 270, 0, int(w * k / 2) + 270, 540)), (m - 270, 40)); d = ImageDraw.Draw(im); d.rectangle((m - 270, 40, m + 270, 580), outline=(200, 206, 210), width=6)
     d.text((60, 50), 'BELT', font=face(56), fill=rgb(CYAN)); d.text((60, 108), 'NEWS', font=face(56), fill=rgb(CYAN)); d.text((m, 645), head, font=face(88), fill=WHITE, anchor='mm'); d.text((m, 730), what, font=face(50), fill=rgb('#ff8a70'), anchor='mm'); return im
 
+def nobody_knows(n, loud, worse):
+    """Whoever is calling: a head and shoulders, dark against the snow of a very bad line. It must not be possible to say who it is, or of which people."""
+    r = np.random.default_rng(n); h, w = TALL // 5, WIDE // 5; snow = r.random((h, w)); y, x = np.mgrid[0:h, 0:w]; mx = w / 2 + 3 * math.sin(n / 5) + jog('nx', n, 2); my = h * .5 + jog('ny', n, 1.5) - 4 * loud
+    head = ((x - mx) / 27) ** 2 + ((y - my) / 33) ** 2; neck = np.where(y > my, ((x - mx) / 17) ** 2, 9); body = ((x - mx) / 74) ** 2 + ((y - h * 1.12) / 58) ** 2; edge = np.clip(1.35 - np.minimum(np.minimum(head, neck), body), 0, .7) / .7        # A soft edge, so that there is no outline to read.
+    a = (.34 + .5 * snow) * (1 - .92 * edge) + .1 * snow; a *= .8 + .2 * np.sin(y / 5 + n * 1.7); a = np.where(r.random((h, 1)) < .03 + .06 * worse, r.random((h, w)), a); a = np.asarray(Image.fromarray((a.clip(0, 1) * 255).astype('uint8')).resize((WIDE, TALL), Image.BILINEAR)).astype(float) / 255
+    im = Image.fromarray((a[..., None] * np.array(rgb(AMBER))).clip(0, 255).astype('uint8'))
+    if n % 17 in (11, 12): im = Image.fromarray((np.repeat(np.repeat(r.random((h, w)), 5, 0), 5, 1)[..., None] * np.array(rgb(AMBER, .8))).astype('uint8'))         # For a moment there is nothing but snow.
+    d = ImageDraw.Draw(im); d.rectangle((0, 0, WIDE, 150), fill=(16, 11, 4)); d.text((60, 76), 'LINE OPEN', font=face(84), fill=rgb(AMBER), anchor='lm'); d.text((WIDE - 60, 76), 'ENGINE DESK', font=face(62), fill=WHITE, anchor='rm')
+    return im
+
 # ---------------------------------------------------------------- the thing itself
 W_, H_, FOOT = 1.6, 1.0, .14
 def on_glass(at): return Vector((.03, (at[0] / WIDE - .5) * W_, FOOT + (1 - at[1] / TALL) * H_))
@@ -91,10 +101,10 @@ def room(shot=1):
         if not once: once.append(1); night(.08); glow((1.4, 2.5, 2.2), '#ffb070', 30, .5)
     return pose
 def nobody(shot=4):
-    it = Room('STABILITY CRITICAL'); g = Glass((.2, 1.4, -.12), .2, .9); dust = O.Falling(26, (.1, 1.4, -.1), (.9, 1.3), 1.9); once = []
+    it = Room('STABILITY CRITICAL'); g = Glass((.2, 1.4, -.12), .2, .9); dust = O.Falling(26, (.1, 1.4, -.1), (.9, 1.3), 1.9); say = heard(shot, who='desk'); once = []
     def pose(n):
         w = key(n, (0, .5), (60, 1.), (71, 1.7)); on = flash(n + 5); it(n, on, 1); it.plan(1, 1); dust(n); k = .016 * w
-        g.show(lines(ringing('CALLING', 'ENGINE DESK', 'NO ANSWER' if n // 5 % 2 else '', AMBER, n % 12 / 12), n // 2, int(w * 2)), .3, AMBER); g.shake((jog('x', n, .012 * w), jog('y', n, .014 * w), abs(jog('z', n, .02 * w))), (jog('q', n, .04 * w), jog('p', n, .03 * w), jog('s', n, .03 * w)))
+        g.show(lines(nobody_knows(n, min(1, say(n)), w - .5), n, 1 + int(w * 3)), .8, AMBER); g.shake((jog('x', n, .012 * w), jog('y', n, .014 * w), abs(jog('z', n, .02 * w))), (jog('q', n, .04 * w), jog('p', n, .03 * w), jog('s', n, .03 * w)))
         cam((key(n, (0, 3.5), (71, 2.9)) + jog('a', n, k), 1.7 + jog('b', n, k), .75 + jog('c', n, k)), (-.3, 1.32 + jog('d', n, k), .5 + jog('e', n, k)), 34, .4, roll=-.05 + jog('r', n, .01 * w), dof=3.1, f=2.6)
         if not once: once.append(1); night(.08); glow((1.3, 2.9, 1.3), '#ffb070', 14, .3)
     return pose
