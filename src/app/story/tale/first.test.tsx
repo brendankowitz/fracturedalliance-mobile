@@ -192,6 +192,17 @@ describe('the call that only we hear', () => {
     const lost = settle(again.game.profile, { ...deal(third(6)), result: 'lost' });
     expect([mustFetch(lost), lost.heard.includes(SOS_HEARD)]).toEqual([false, true]);
   });
+  it('gets through at the start of contract 5 to whoever has ignored it all along, and leads out and back', async () => {
+    const profile: Profile = { ...taleFrom(new URLSearchParams('tale=5a'), 5), flown: true, captain: 'union' }, late = playing({ ...profile, run: deal(profile), heard: [...['marlow', 'vex', 'odo', 'elder'].map((who) => LASTING + who), '5a-hello', '5a-dock'] });
+    act(() => { late.game.play(); });
+    const { session } = late.game;
+    act(() => { session?.setSpeed(1); for (let n = 0; n < 9; n += 1) session?.advance(0.1); });
+    expect([session?.call?.id, session?.call?.rings]).toEqual([SOS_HEARD, undefined]);
+    act(() => { session?.answer(); session?.answer(); });
+    await vi.waitFor(() => { expect(late.game.screen).toBe('guest'); }, SOON);
+    act(() => { for (let n = 0; n < 2 && late.game.rescue !== null; n += 1) { late.game.rescue.flight.phase = 'done'; late.game.rescue.update(0.01); } });
+    expect([late.game.screen, late.game.session?.state.contract, late.game.profile.heard.includes(FETCHED)]).toEqual(['play', '5a', true]);
+  });
   it('can be skipped by whoever has flown it before, whether that contract was won or not', async () => {
     const first = fetched({ ...third(6), heard: [...third(6).heard, SOS_HEARD] }, true), next = newCharter(settle(first, { ...deal(third(6)), result: 'lost' }), 9, 'union');
     expect([next.heard, next.taleBest['3a']]).toEqual([[], undefined]);

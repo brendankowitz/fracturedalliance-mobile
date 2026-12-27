@@ -8,7 +8,7 @@ import { PLAIN } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { NEW_TALE, type Tale } from '@game/tale';
-import { FETCHED, LASTING, newProfile, SOS_HEARD } from '@progress/profile';
+import { ABOARD, FETCHED, LASTING, newProfile, SOS_HEARD } from '@progress/profile';
 import { Said } from '../../components/Calling';
 import { GlassCall } from '../../components/glass/GlassCall';
 import { giftOf } from '../../names';
@@ -26,10 +26,10 @@ const own = (id: string): string => id.replace(LASTING, '');
 
 interface Rang { readonly id: string; readonly day: number; readonly call: Call }
 /** Everything that rings when each call is answered at once with its last reply. Odo is fetched as soon as he has asked for it. */
-function played(state: GameState, days: number, heard: string[] = []): readonly Rang[] {
+function played(state: GameState, days: number, heard: string[] = [], ignored: readonly string[] = []): readonly Rang[] {
   const rang: Rang[] = [];
   while (state.tick < days * DAY && state.result === null) {
-    for (let call = nextCall(state, heard, charter); call !== null; call = nextCall(state, heard, charter)) {
+    for (let call = nextCall(state, heard, charter, ignored); call !== null; call = nextCall(state, heard, charter, ignored)) {
       rang.push({ id: own(call.id), day: dayOf(state), call });
       heard.push(call.id, ...(call.id === SOS_HEARD ? [FETCHED] : []));
       for (const command of call.replies.at(-1)?.then ?? []) apply(state, command);
@@ -85,11 +85,11 @@ describe('contract 3', () => {
 
 describe('contracts 4 and 5', () => {
   it('talk about the recording that was kept or burned', () => {
-    const about = (contract: '4' | '5a' | '5b', tale: Partial<Tale>): readonly string[] => played(game(contract, { ...NEW_TALE, ...tale }), 6, [FETCHED]).map(({ id }) => id).filter((id) => id.startsWith('rec-'));
+    const about = (contract: '4' | '5a' | '5b', tale: Partial<Tale>): readonly string[] => played(game(contract, { ...NEW_TALE, ...tale }), 6, [...ABOARD]).map(({ id }) => id).filter((id) => id.startsWith('rec-'));
     expect([about('4', { kept: [3] }), about('4', { burned: [3] }), about('5a', { kept: [4] }), about('5b', { burned: [4] }), about('5a', { kept: [3] })]).toEqual([['rec-3-kept'], ['rec-3-burned'], ['rec-4-kept'], ['rec-4-burned'], []]);
   });
   it('offer a truce to whoever comes to the fifth without one, once it can be signed', () => {
-    const state = Object.assign(game('5a'), { tick: 2 * DAY }), next = (): Call | null => nextCall(state, ['5a-hello', '5a-dock'], charter);
+    const state = Object.assign(game('5a'), { tick: 2 * DAY }), next = (): Call | null => nextCall(state, [...ABOARD, '5a-hello', '5a-dock'], charter);
     state.relations.trust.kryll = 2;
     expect(next()?.id).not.toBe('5-truce');
     state.relations.trust.kryll = 3;
@@ -110,10 +110,30 @@ describe('contracts 4 and 5', () => {
   });
   it('leave Odo out of it until he has been fetched', () => {
     for (const contract of ['4', '5a', '5b'] as const) {
-      const said = (guest: boolean): string => JSON.stringify(played(game(contract), 100, guest ? [FETCHED] : []).map(({ call }) => call));
+      const said = (guest: boolean): string => JSON.stringify(played(game(contract), 100, guest ? [...ABOARD] : [], guest ? [] : [SOS_HEARD]).map(({ call }) => call));
       expect(said(true), contract).toMatch(/"look":"hiding"|"odo":/);
       expect(said(false), contract).not.toMatch(/"look":"hiding"|"odo":/);
     }
+  });
+  it('have him ring again for whoever never picked up, and lets everybody else through meanwhile', () => {
+    const session = new Session(game('4'), ['4-hello'], false, charter), ring = (): string | undefined => session.call?.id;
+    expect([ring(), session.call?.rings]).toEqual([SOS_HEARD, true]);
+    session.ignore();
+    session.state.tick = 5 * DAY;
+    session.advance(0.1);
+    expect(ring()).toBe('4-truce');
+    session.answer();
+    for (let n = 0; n < 200 && ring() !== SOS_HEARD; n += 1) { session.answer(); session.advance(0.1); }
+    expect(ring()).toBe(SOS_HEARD);
+    // What he has to say about the court waits until he is here, and then comes at once.
+    expect(session.heard).not.toContain('4-refuse');
+    expect(played(game('4'), 1).map(({ id }) => id)).toEqual(['4-hello', '3-sos', '3-aboard', '3-mirrel', '4-refuse']);
+  });
+  it.each([['5a', '5a-dock'], ['5b', '5b-silo']] as const)('have him get through by himself in the end: %s', (contract, last) => {
+    const rang = played(game(contract), 1), at = rang.findIndex(({ id }) => id === '3-sos');
+    expect(rang.slice(at - 1, at + 3).map(({ id }) => id)).toEqual([last, '3-sos', '3-aboard', '3-mirrel']);
+    expect(rang[at]?.call.rings).toBeUndefined();
+    expect(played(game(contract), 1, [...ABOARD]).map(({ id }) => id)).not.toContain('3-sos');
   });
   it('wait until a raid is over, but for the alarms', () => {
     const next = (contract: ContractId, days: number, heard: readonly string[], raided = true, tale: Tale | null = NEW_TALE): string | undefined => {
@@ -153,9 +173,9 @@ describe('contract 6', () => {
   const on = (tale: Partial<Tale> = {}, path: readonly ContractId[] = ['1', '2', '3a', '4', '5a']): { readonly state: GameState; readonly ids: () => readonly string[] } => {
     const state = game('6', { ...NEW_TALE, vex: 'asked', ...tale });
     return { state, ids: () => {
-      const heard: string[] = [FETCHED];
+      const heard: string[] = [...ABOARD];
       for (let call = nextCall(state, heard, { ...charter, path }); call !== null; call = nextCall(state, heard, { ...charter, path })) heard.push(call.id);
-      return heard.slice(1);
+      return heard.slice(ABOARD.length);
     } };
   };
   it('begins with whoever we asked, or with our own crew', () => {
@@ -186,14 +206,14 @@ describe('contract 6', () => {
   it('has Marlow, and not Helion, say that the purse is empty', () => {
     const { state } = on(), { opening, mid } = storyOf(state);
     state.crewUnpaid = true;
-    const heard = [FETCHED, ...[...opening, ...mid].map(({ id }) => id)], call = nextCall(state, heard, charter);
+    const heard = [...ABOARD, ...[...opening, ...mid].map(({ id }) => id)], call = nextCall(state, heard, charter);
     expect([call?.id, call?.look]).toEqual(['tab-full', 'advisor']);
   });
 });
 
 it('contract 7 lets only those speak who are still with us', () => {
   const heard = (vex: 'asked' | 'stormed', elder: 'asked' | 'pushed'): readonly string[] => {
-    const state = game('7', { ...NEW_TALE, vex, elder }), ids = [FETCHED];
+    const state = game('7', { ...NEW_TALE, vex, elder }), ids = [...ABOARD];
     state.tick = 40 * DAY;
     state.relations.raids.hollum.last = 30 * DAY;
     for (let call = nextCall(state, ids, charter); call !== null; call = nextCall(state, ids, charter)) ids.push(call.id);

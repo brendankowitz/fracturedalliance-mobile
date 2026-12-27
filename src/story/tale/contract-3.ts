@@ -9,8 +9,8 @@ export const CLOSED: TaleCall = {
   replies: [{ text: 'Poor Odo' }],
 };
 
-/** He rings, is fetched, and moves in. It comes early, because everything after it has him in it. */
-export const GUEST: readonly TaleCall[] = [
+/** He rings, is fetched, and moves in. Whoever has never picked up in contract 3 hears from him again at the start of 4 and 5. */
+export const FETCHING: readonly TaleCall[] = [
   {
     id: '3-sos', once: true, look: 'sos', rings: true, when: 'Day 2, once Marlow has said what the job is. Ignored, it rings again after a short while',
     ...spoken('odo', { 'sos-dead': 'My friend. I am told I am dead.', 'sos-fetched': 'I would like to be fetched before it is true.' }),
@@ -22,7 +22,7 @@ export const GUEST: readonly TaleCall[] = [
   },
   {
     id: '3-aboard', once: true, only: { guest: true }, look: 'hiding', when: 'As soon as he is safely home on Anvil',
-    ...spoken('odo', { 'home-called': 'I did call the harbour, you know. Two days ago.', 'home-coming': 'They told me that somebody else was already coming. So I waited. I am not good at it.' }),
+    ...spoken('odo', { 'home-called': 'I did call the harbour, you know. Straight away.', 'home-coming': 'They told me that somebody else was already coming. So I waited. I am not good at it.' }),
     replies: [
       { text: 'Was it Wren?', after: [{ look: 'hiding', ...spoken('odo', { 'home-wren': 'Wren? He told me that help was coming. He would never say that if it were not so.', 'home-seal': 'It was Vex, my friend. The seal was on the order. I heard it on the news.' }) }] },
       { text: 'Who would do this?', after: [{ look: 'hiding', ...spoken('odo', { 'home-vex': 'Vex! The seal was on the order. I heard it on the news.', 'home-chair': 'And I once lent that magistrate a chair.' }) }] },
@@ -34,6 +34,11 @@ export const GUEST: readonly TaleCall[] = [
     plain: 'Odo now has something to say about most decisions. It is only his opinion.',
     replies: [{ text: 'Not a word to anybody' }],
   },
+];
+
+/** It comes early, because everything after it has him in it. */
+export const GUEST: readonly TaleCall[] = [
+  ...FETCHING,
   {
     id: '3-breathing', once: true, only: { guest: true }, who: 'marlow', when: 'The day after Odo has moved in', lines: ['Just a quick one, captain. Is somebody there with you? I can hear breathing. It is rather generous breathing.'],
     plain: 'Odo says nothing. It costs him a great deal.',

@@ -1,4 +1,5 @@
 /** Contract 4: Vex asks for more each time, and Odo says no each time. He is wrong, and only Vex's trust says so. */
+import { FETCHING } from './contract-3';
 import { ABOUT_THREE } from './recordings';
 import type { TaleContract } from './types';
 
@@ -18,6 +19,7 @@ export const CONTRACT_4: TaleContract = {
   brief: ['Ship 320 crates by day 140.', 'Vex will send a demand every 12 days, and each is worse than the last.'],
   opening: [
     { id: '4-hello', who: 'marlow', when: 'At the start', lines: ['The Magistrate would like to talk, captain. At you, mostly. You will find it all under Comms.', '320 crates by day 140, please. Try not to agree to anything over 40 credits before lunch.'], replies: [{ text: 'Noted' }] },
+    ...FETCHING,
     {
       id: '4-refuse', who: 'odo', look: 'hiding', when: 'As soon as Marlow has rung off', lines: ['Has the desk gone? Good. Listen. Vex will ask you for things. Say no, every time.', 'You do not pay somebody who blew up your ship. My ship. I am so angry that I am lending it to you.'],
       plain: 'Vex trusts you more for each demand you meet. Each one you refuse brings ships.',

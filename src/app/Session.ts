@@ -131,8 +131,7 @@ export class Session {
   #ring(): void {
     // Nobody rings while the player steers.
     if ((this.glass && this.touched) || this.call !== null || this.state.result !== null || this.#byHand) return;
-    // One that was ignored a moment ago lets the others through.
-    this.call = nextCall(this.state, [...this.heard, ...this.#ignored.keys()], this.#charter);
+    this.call = nextCall(this.state, this.heard, this.#charter, [...this.#ignored.keys()]);
     if (this.call !== null) this.changed();
   }
   #look(): void { if (!this.heard.includes(PLAYS_ON) && this.state.result === null && !this.#byHand) this.hopeless = outOfReach(this.state); }

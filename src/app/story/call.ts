@@ -75,6 +75,8 @@ export interface ContractCalls {
   readonly sure?: Readonly<Partial<Record<TaleDeed, (state: GameState) => string>>>;
   /** Those that ring in the middle of a raid too. In the new story the others wait until it is over. */
   readonly alarms?: readonly string[];
+  /** Those that nobody can ignore here, though they can elsewhere: they are put through by themselves. */
+  readonly insists?: readonly string[];
 }
 
 const isCost = (effect: Effect): boolean => ('credits' in effect && effect.credits < 0) || ('crates' in effect && effect.crates.n < 0) || ('people' in effect && effect.people < 0);

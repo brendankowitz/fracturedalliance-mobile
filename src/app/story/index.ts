@@ -86,12 +86,17 @@ function courtCall(state: GameState, heard: readonly string[]): Call | null {
 }
 /** In the new story nobody has time to talk in the middle of a raid, but for alarms, and for Vex when it is about the court. */
 const isRaided = ({ tale, rocks: [anvil] }: GameState): boolean => tale !== null && underAttack(anvil);
+/** Put through at once, without asking. */
+function answered(call: TaleCall): TaleCall {
+  const { rings, ...rest } = call;
+  return rings === undefined ? call : rest;
+}
 /** What the story rings by itself. The contract's own calls come first, then what gives the truth away. */
 function storyCall(state: GameState, heard: readonly string[], charter: Charter): Call | null {
-  const { opening, mid } = storyOf(state), all: readonly TaleCall[] = [...opening, ...mid], { when, deeds, sure, likely, alarms = [] } = callsOf(state), now = soFar(state, charter.path, heard), raided = isRaided(state);
+  const { opening, mid } = storyOf(state), all: readonly TaleCall[] = [...opening, ...mid], { when, deeds, sure, likely, alarms = [], insists = [] } = callsOf(state), now = soFar(state, charter.path, heard), raided = isRaided(state);
   const due = all.find((call) => !heard.includes(nameOf(call)) && isFor(call.only, now) && !isSilent(state, call.who) && (now.guest || !isHiding(call)) && (!raided || alarms.includes(call.id)) && when[call.id]?.(state, charter) === true);
   if (raided && due === undefined) { const court = courtCall(state, heard); return court?.who === 'vex' ? court : null; }
-  const rings = remembered(state, heard, charter) ?? (due === undefined ? courtCall(state, heard) ?? helpCall(state, heard) ?? copyCall(state, heard) ?? clueCall(state, heard, charter) : { ...toCall(state, due, { deeds, sure, likely, now }), id: nameOf(due) });
+  const rings = remembered(state, heard, charter) ?? (due === undefined ? courtCall(state, heard) ?? helpCall(state, heard) ?? copyCall(state, heard) ?? clueCall(state, heard, charter) : { ...toCall(state, insists.includes(due.id) ? answered(due) : due, { deeds, sure, likely, now }), id: nameOf(due) });
   if (rings === null) return null;
   const call = state.tale === null || now.guest ? rings : withoutOdo(rings);
   // The sky of a contract goes with the first word about the job, not with the news.
@@ -102,10 +107,11 @@ function storyCall(state: GameState, heard: readonly string[], charter: Charter)
 const isLeaving = ({ tale }: GameState, heard: readonly string[]): boolean => tale !== null && heard.includes(SOS_HEARD) && !heard.includes(FETCHED);
 /**
  * What rings by itself. Finds come last, and so must leave the state as they are answered. In a contract, calls from
- * rivals do not ring: they wait under Comms.
+ * rivals do not ring: they wait under Comms. Whoever was `ignored` a moment ago lets the others through.
  */
-export const nextCall = (state: GameState, heard: readonly string[], charter: Charter): Call | null => (isLeaving(state, heard) ? null :
-  (state.mode === 'quick' ? crisisCall(state) ?? quickCall(state) : storyCall(state, heard, charter)) ?? (isRaided(state) ? null : findCall(state, charter.truth ?? 'clerk') ?? tabCall(state, heard)));
+export const nextCall = (state: GameState, heard: readonly string[], charter: Charter, ignored: readonly string[] = []): Call | null => (isLeaving(state, heard) ? null : ringing(state, [...heard, ...ignored], charter));
+const ringing = (state: GameState, heard: readonly string[], charter: Charter): Call | null =>
+  (state.mode === 'quick' ? crisisCall(state) ?? quickCall(state) : storyCall(state, heard, charter)) ?? (isRaided(state) ? null : findCall(state, charter.truth ?? 'clerk') ?? tabCall(state, heard));
 
 /** Marlow, the first time the crew goes unpaid in a charter, and in each belt. */
 function tabCall(state: GameState, heard: readonly string[]): Call | null {
