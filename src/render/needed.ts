@@ -2,6 +2,7 @@ import type { Texture } from 'pixi.js';
 import { LAUNCH, WARHEADS } from '@game/barrage';
 import { DAY, type Kind } from '@game/content';
 import { isWar } from '@game/raid';
+import { isPatches } from '@game/patches';
 import { contractOf, type GameState } from '@game/state';
 import { hauler } from '@game/trade';
 import { hasPlans } from '@game/turrets';
@@ -33,6 +34,7 @@ export function neededFor(state: GameState, art: Pick<Art, 'turning' | 'strip'>)
   const { fleet, barrage, belt, rocks } = state, sheets = new Set<Turning>(['blast', 'raider', 'docking', fleet.flagship.hull]);
   for (const { hull } of fleet.ships) sheets.add(hull);
   for (const { owner } of belt.map) if (owner === 'hollum') sheets.add('odo'); else if (owner === 'grund') sheets.add('grund');
+  if (isPatches(state)) for (const name of ['odo', 'grund', 'helion', 'freighter'] as const) sheets.add(name);
   // Those that are only seen in passing.
   const { gunship, guest } = contractOf(state);
   if (fleet.contempt !== null || gunship !== undefined) sheets.add('contempt');

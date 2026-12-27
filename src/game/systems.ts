@@ -19,6 +19,8 @@ import { harbour, type HarbourCommand, type HarbourEvent } from './harbour';
 import type { JourneyEvent } from './journeys';
 import { line, type LineCommand, type LineEvent } from './line';
 import { orders, type OrdersCommand, type OrdersEvent } from './orders';
+import { owned, type OwnedCommand, type OwnedEvent } from './owned';
+import { patches, type PatchesCommand, type PatchesEvent } from './patches';
 import { plans, type PlansCommand, type PlansEvent } from './plans';
 import { quick, type QuickCommand, type QuickEvent } from './quick';
 import { raid, type RaidCommand, type RaidEvent } from './raid';
@@ -50,6 +52,8 @@ interface Commands {
   court: CourtCommand;
   joining: JoiningCommand;
   harbour: HarbourCommand;
+  patches: PatchesCommand;
+  owned: OwnedCommand;
   storm: StormCommand;
   line: LineCommand;
 }
@@ -76,6 +80,8 @@ interface Events {
   court: CourtEvent;
   joining: JoiningEvent;
   harbour: HarbourEvent;
+  patches: PatchesEvent;
+  owned: OwnedEvent;
   storm: StormEvent;
   line: LineEvent;
 }
@@ -105,4 +111,4 @@ export interface System {
 }
 
 /** Relations come last, so that they see everything the others did to a rival in the same tick. */
-export const SYSTEMS: readonly System[] = [colony, trade, plans, belt, raid, orders, fleet, barrage, burn, finds, quick, crisis, sides, court, storm, joining, harbour, line, relations];
+export const SYSTEMS: readonly System[] = [colony, trade, plans, belt, raid, orders, fleet, barrage, burn, finds, quick, crisis, sides, court, storm, joining, harbour, line, patches, owned, relations];

@@ -67,7 +67,7 @@ export class Session {
 
   constructor(state: GameState, heard: readonly string[], paused: boolean, charter: Charter = NO_CHARTER) {
     this.state = state;
-    this.glass = state.tale !== null;
+    this.glass = state.tale !== null || state.quick.scenario !== null;
     this.#charter = charter;
     this.heard = heard;
     if (paused) this.speed = 0;
