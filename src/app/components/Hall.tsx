@@ -1,9 +1,12 @@
 /** What lies over the courthouse from inside: who speaks, the record that we came for, and what we say to it. The room above it is Odo's. */
 import { useEffect, useRef, type ReactElement } from 'react';
+import { urlOf } from '@render/pictures';
 import type { Game } from '../Game';
 import type { Reading } from '../story/tale/hall';
-import { faceOf, speakerOf, type Chapter } from '../story/who';
-import { Badge } from './Calling';
+import { faceOf, type Chapter } from '../story/who';
+import { called } from '../rockName';
+import { Emblem } from './glass/Emblem';
+import { LOOKS, lookFor } from './glass/looks';
 import { Portrait } from './Portrait';
 import './hall.css';
 
@@ -11,7 +14,7 @@ export function HallOver({ game, reading }: { readonly game: Game; readonly read
   const { step, talk, waits, recording, heard, plays, turn } = reading, panel = useRef<HTMLDivElement>(null), at: Chapter = game.profile;
   // The room keeps clear of the panel, but not of the page that is held up in front of it.
   useEffect(() => { const box = panel.current; if (box !== null) game.leave(0, step !== undefined && 'page' in step ? 0 : box.offsetHeight); }, [game, step, heard]);
-  const who = talk === null || talk.who === 'somebody' ? null : talk.who, face = who === null ? null : faceOf(who, at), next = waits && <button type="button" className="go whole" data-testid="on" autoFocus onClick={() => { reading.tap(); }}>Go on</button>;
+  const who = talk === null || talk.who === 'somebody' ? null : talk.who, face = who === null ? null : faceOf(who, at), look = who === null ? 'somebody' : lookFor({ who, ...(talk?.look === undefined ? {} : { look: talk.look }) }, at), { name, badge } = LOOKS[look], next = waits && <button type="button" className="go whole" data-testid="on" autoFocus onClick={() => { reading.tap(); }}>Go on</button>;
   return (
     <div className="hall" data-testid="hall" onClick={(event) => { if (event.target === event.currentTarget) reading.tap(); }}>
       {step !== undefined && 'page' in step && (
@@ -20,8 +23,8 @@ export function HallOver({ game, reading }: { readonly game: Game; readonly read
       <div ref={panel} className="metal sheet call" key={`panel ${String(turn)}`} role="dialog" aria-label="In the courthouse">
         {talk !== null && (
           <div className="led said" role="status" data-testid="hall-says">
-            {face === null ? <Badge /> : <Portrait who={face} close />}
-            <div>{who !== null && <b className="blue">{speakerOf(who, at).name}</b>}{talk.lines.map((line) => <p key={line}>{line}</p>)}{talk.plain !== undefined && <p className="amber plain">{talk.plain}</p>}</div>
+            {face === null ? <span className="face sign">{badge === undefined ? <Emblem look={look} /> : <img src={urlOf(badge)} alt="" />}</span> : <Portrait who={face} close />}
+            <div><b className="blue">{name}</b>{talk.lines.map((line) => <p key={line}>{called(line)}</p>)}{talk.plain !== undefined && <p className="amber plain">{talk.plain}</p>}</div>
           </div>
         )}
         {step !== undefined && 'recording' in step && (

@@ -9,3 +9,5 @@
 .hall .record h2 { font-size: 19px; } .hall .record p { font-size: 16px; line-height: 1.4; }
 .lively .hall .record { animation: held 420ms cubic-bezier(.2, .8, .25, 1) both; }
 @keyframes held { from { opacity: 0; transform: translateY(46px) rotate(4deg); } }
+/* A sign for whoever has no face: their badge, or what is drawn for them. */
+.hall .sign { display: grid; place-items: center; color: #dfe8ff; } .hall .sign > * { width: 72px; height: 72px; object-fit: contain; } .hall .emblem { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }

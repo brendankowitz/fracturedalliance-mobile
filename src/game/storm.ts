@@ -36,7 +36,7 @@ export type StormEvent = { readonly type: 'choice' | 'courtAsked' | 'courtStorme
 
 /** What a hearing costs in fees, and the days until there is one. */
 export const HEARING = { cost: 120, days: 10 } as const;
-/** What is in the court's cash box. */
+/** What is in the court's cash box. It is there to spend when the next contract begins. */
 export const CASH_BOX = 500;
 /** The guard comes up in two halves. The second does not wait for the last ship of the first. `tire` is how many give up after each battle that we leave. */
 export const GUARD = { ships: 8, half: 4, tire: 2 } as const;
@@ -187,7 +187,6 @@ export const storm: System = {
         if (phase !== 'open' || state.tale === null) return true;
         // The only place where the story learns how the court was opened.
         state.tale = { ...state.tale, vex: how };
-        if (how === 'stormed') state.credits += CASH_BOX;
         enter(state, 'read', events, 'recordRead');
         return true;
       default: return false;

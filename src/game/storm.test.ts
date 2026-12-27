@@ -11,7 +11,7 @@ import { RIVALS } from './relations';
 import { PLAIN } from './rules';
 import { colonyAt, deadlineOf, newBuilding, underAttack, type Colony, type GameState } from './state';
 import { apply, step } from './step';
-import { AROUND_POSTS, CASH_BOX, COURTHOUSE, GUARD, HEARING, misdrawn, posts, storm } from './storm';
+import { AROUND_POSTS, COURTHOUSE, GUARD, HEARING, misdrawn, posts, storm } from './storm';
 import type { GameEvent } from './systems';
 import { NEW_TALE } from './tale';
 
@@ -151,7 +151,7 @@ describe('storming', () => {
     const before = state.credits;
     expect(kinds(apply(state, { type: 'readRecord' }))).toEqual(['recordRead', 'won']);
     expect(state.tale?.vex).toBe('stormed');
-    expect(state.credits).toBe(before + CASH_BOX);
+    expect(state.credits).toBe(before);
   });
   it('never costs the contract: whoever loses a fleet, or calls it back, goes again against what is left', () => {
     const state = met('5a');

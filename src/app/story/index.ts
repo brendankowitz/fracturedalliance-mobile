@@ -63,11 +63,13 @@ function copyCall(state: GameState, heard: readonly string[]): Call | null {
   const { sold, noticed } = COPY_CALLS, due = [sold, ...(state.tick >= copied + 10 * DAY ? [noticed] : [])].map((call) => ({ ...call, id: LASTING + call.id })).find(({ id, who }) => !heard.includes(id) && !isSilent(state, who));
   return due === undefined ? null : toCall(state, due);
 }
+/** About the orders with the seal of the court, in the new story. */
+const courtCall = (state: GameState, heard: readonly string[]): Call | null => (state.tale === null || state.storm.rock === null ? null : taleWords().ordersCall(state, heard));
 /** What the story rings by itself. The contract's own calls come first, then what gives the truth away. */
 function storyCall(state: GameState, heard: readonly string[], charter: Charter): Call | null {
   const { opening, mid } = storyOf(state), { when, deeds, sure, likely } = callsOf(state);
   const due = [...opening, ...mid].find(({ id, who }) => !heard.includes(id) && !isSilent(state, who) && when[id]?.(state, charter) === true);
-  const call = remembered(state, heard, charter) ?? (due === undefined ? helpCall(state, heard) ?? copyCall(state, heard) ?? clueCall(state, heard, charter) : toCall(state, due, { deeds, sure, likely }));
+  const call = remembered(state, heard, charter) ?? (due === undefined ? courtCall(state, heard) ?? helpCall(state, heard) ?? copyCall(state, heard) ?? clueCall(state, heard, charter) : toCall(state, due, { deeds, sure, likely }));
   if (call === null) return null;
   const sky = call.id === opening[0]?.id && state.condition !== null ? CONDITIONS[state.condition] : null;
   return helloFrom(call.who, state, heard) ?? (sky === null ? call : { ...call, plain: `${sky.name}: ${sky.line}` });
@@ -89,6 +91,8 @@ function tabCall(state: GameState, heard: readonly string[]): Call | null {
 /** What somebody has to say about how a contract ended. After a war it is whoever lost it, or whoever won it over us: the one we refused, or whose ships are there when we took no side. */
 export function lastWord(state: GameState, how: 'won' | 'late' | 'command'): Talk {
   const { won, lost, war } = storyOf(state), against = refusedBy(state) ?? state.rocks[0].ships.map(({ side }) => side).find((side) => side === 'hollum' || side === 'grund') ?? null, beaten = losers(state).find((who) => isBroken(state, who));
+  const court = state.tale === null ? null : taleWords().courtWord(state);
+  if (how === 'won' && court !== null) return court;
   if (how === 'won') return beaten === undefined ? won : war?.beaten[beaten] ?? won;
   return how === 'late' ? lost.deadline : against === null ? lost.command : war?.beatUs[against] ?? lost.command;
 }

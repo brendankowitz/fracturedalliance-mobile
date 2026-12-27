@@ -9,6 +9,7 @@ import { PLAIN_FLAGSHIP } from '@game/fleet';
 import { isJoined, type Joined } from '@game/joining';
 import { newGame } from '@game/newGame';
 import { apply } from '@game/step';
+import { CASH_BOX } from '@game/storm';
 import { mixSeed } from '@game/rng';
 import { BLUEPRINT_IDS, CAPTAIN_IDS, type BlueprintId, type ConditionId } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
@@ -155,6 +156,7 @@ export function deal(profile: Profile, again: Pick<GameState, 'seed' | 'conditio
   const [anvil] = state.belt.map;
   if (anvil !== undefined) state.belt.map[0] = { ...anvil, name: profile.rock };
   remember(state, profile);
+  if (hasBox(profile)) state.credits += CASH_BOX;
   // Whoever was named for nothing still thinks about it, every time that the contract begins.
   for (const effect of wrongly(profile)) apply(state, { type: 'effect', rock: 0, effect });
   return state;
@@ -170,6 +172,8 @@ function remember(state: GameState, { before, path, trust, tale }: Profile): voi
   if (before === 'sell' && meets) for (const who of ['kryll', 'hollum', 'grund'] as const) state.relations.trust[who] = Math.max(0, state.relations.trust[who] - 1);
   if (before === 'tell' && meets) for (const who of ['kryll', 'hollum', 'grund'] as const) state.relations.truce[who] = state.tick;
 }
+/** Whoever stormed the court in the contract before this one comes home with its cash box, and has it again when that has to be begun again. */
+const hasBox = ({ tale, path }: Profile): boolean => tale?.vex === 'stormed' && contractsOf(tale)[path.at(-1) ?? '1'].storm !== undefined;
 /** What is left of what Helion paid, by the time there is another rock. */
 const RICH = 400;
 

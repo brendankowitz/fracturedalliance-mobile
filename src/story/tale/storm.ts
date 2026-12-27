@@ -1,3 +1,5 @@
+import { STORM_SURE } from './contract-5';
+
 /** What stands on the cards and sheets about the court, from the day that the orders are found until its door is open. */
 export const STORM = {
   card: {
@@ -19,7 +21,7 @@ export const STORM = {
   sure: {
     title: 'Before we take the door off',
     lines: [
-      'Vex will not be our friend again, whatever we find in there.',
+      STORM_SURE,
       'One night we may need everybody to pick up. Vex will not.',
       'If we push the Elder as well, nobody will, and one ending is closed to us for good.',
       'Asking is still the other way. It takes 10 days, and closes nothing.',

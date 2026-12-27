@@ -153,6 +153,7 @@ export class Session {
     this.call = reply.after ?? null;
     for (const effect of reply.cost ?? []) this.send({ type: 'effect', rock, effect });
     for (const command of reply.then) this.send(command);
+    if (reply.opens !== undefined) this.weighing = reply.opens;
     this.#ring();
     this.changed();
   }

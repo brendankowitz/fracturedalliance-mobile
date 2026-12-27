@@ -1,7 +1,9 @@
 /** Inside the courthouse: who speaks when, where Odo goes meanwhile, and how it ends. The words are in src/story/tale. */
 import type { Tale } from '@game/tale';
 import type { Courthouse, Place } from '@render/Courthouse';
-import type { HallRecording, HallStep, HallTalk } from '../../../story/tale/hall';
+import type { Step } from '../../../story/tale/court';
+import type { Recording } from '../../../story/tale/recordings';
+import type { TaleTalk } from '../../../story/tale/types';
 import type { CueName } from '../../audio/cues';
 import type { Game } from '../../Game';
 import { loadTale, taleWords } from '../told';
@@ -14,10 +16,11 @@ const DEAF = 0.35;
 /** Where Odo is from the line of this name on. */
 const GOES: Readonly<Record<string, Place>> = { 'storm-tidy': 'middle', 'storm-chair': 'chair', 'storm-letters': 'letters', 'storm-copies': 'copies', 'court-sank': 'middle', 'turn-twenty': 'seat' };
 
-const isTalk = (step: HallStep): step is Extract<HallStep, { who: unknown }> => 'who' in step;
+const isTalk = (step: Step): step is Extract<Step, { who: unknown }> => 'who' in step;
 /** The scene as this charter has it. */
-export function sceneFor(steps: readonly HallStep[], vex: Tale['vex'], { kept }: Tale): HallStep[] {
-  return steps.filter(({ only }) => (only?.vex === undefined || only.vex === vex) && (only?.kept === undefined || (kept.length >= only.kept[0] && kept.length <= only.kept[1])));
+export function sceneFor(steps: readonly Step[], vex: Tale['vex'], { elder, kept }: Tale, path: readonly string[]): Step[] {
+  const { isFor } = taleWords();
+  return steps.filter(({ only }) => isFor(only, { path, vex, elder, kept: kept.length }));
 }
 
 /** `brokenOff` when the game has gone elsewhere. Then it has not been read, and begins from the top the next time. */
@@ -25,21 +28,21 @@ type HowEnded = 'read' | 'brokenOff';
 interface Told { readonly cue: (name: CueName) => void; readonly changed: () => void; readonly done: (how: HowEnded) => void }
 
 export class Reading {
-  readonly recording: HallRecording;
+  readonly recording: Recording;
   /** How much of the recording has been heard. */
   heard = 0;
   /** Odo is not in the room until he comes through its door. */
   place: Place;
   /** Counts up with every step, so that each is a new one on the screen. */
   turn = 0;
-  readonly #steps: HallStep[];
+  readonly #steps: Step[];
   readonly #told: Told;
   #since = 0;
   #next = QUIET;
   #over = false;
   #picture: Pick<Courthouse, 'draw'> | null = null;
 
-  constructor(steps: readonly HallStep[], recording: HallRecording, told: Told) {
+  constructor(steps: readonly Step[], recording: Recording, told: Told) {
     this.#steps = [...steps];
     this.recording = recording;
     this.#told = told;
@@ -48,8 +51,8 @@ export class Reading {
   }
   show(picture: Pick<Courthouse, 'draw'>): void { this.#picture = picture; }
 
-  get step(): HallStep | undefined { return this.#steps[0]; }
-  get talk(): (HallTalk & Extract<HallStep, { who: unknown }>) | null { const { step } = this; return step !== undefined && isTalk(step) ? step : null; }
+  get step(): Step | undefined { return this.#steps[0]; }
+  get talk(): (TaleTalk & Extract<Step, { who: unknown }>) | null { const { step } = this; return step !== undefined && isTalk(step) ? step : null; }
   /** Whether a tap goes on: where nothing is asked, and nothing is still to be heard. */
   get waits(): boolean { const { step, talk } = this; return step !== undefined && (talk?.replies ?? []).length === 0 && !this.plays; }
   get plays(): boolean { const { step } = this; return step !== undefined && 'recording' in step && this.heard < this.recording.heard.length; }
@@ -80,7 +83,7 @@ export class Reading {
     if (this.#over || reply === undefined || this.#since < DEAF) return;
     this.#on(reply.after ?? []);
   }
-  #on(after: readonly HallTalk[]): void { this.#steps.splice(0, 1, ...after); this.#begin(); this.#told.changed(); }
+  #on(after: readonly TaleTalk[]): void { this.#steps.splice(0, 1, ...after); this.#begin(); this.#told.changed(); }
   #hear(): void {
     const next = this.recording.heard[this.heard];
     if (next === undefined) return;
@@ -113,8 +116,8 @@ export async function openHall(game: Game): Promise<void> {
   if (loaded === null) { session.enter(false); return; }
   const [Picture] = loaded;
   if (game.screen !== 'play' || game.session !== session) return;
-  const { HALL, HALL_RECORDING } = taleWords();
-  const reading = new Reading(sceneFor(HALL, how, tale), HALL_RECORDING, {
+  const { COURT, RECORDINGS } = taleWords();
+  const reading = new Reading(sceneFor(COURT, how, tale, [session.state.contract]), RECORDINGS[5], {
     cue: (name) => { game.cue(name); }, changed: () => { game.redraw(); },
     done: (end) => {
       game.hall = null;

@@ -1,17 +1,17 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { NEW_TALE } from '@game/tale';
 import type { Place } from '@render/Courthouse';
-import type { HallStep } from '../../../story/tale/hall';
+import type { Step } from '../../../story/tale/court';
 import type { CueName } from '../../audio/cues';
 import { loadTale, taleWords } from '../told';
 import { Reading, sceneFor } from './hall';
 
 beforeAll(loadTale);
 const ended: string[] = [];
-function begin(steps: readonly HallStep[]): { reading: Reading; cues: CueName[]; been: Place[] } {
+function begin(steps: readonly Step[]): { reading: Reading; cues: CueName[]; been: Place[] } {
   const cues: CueName[] = [], been: Place[] = [];
   ended.length = 0;
-  const reading = new Reading(steps, taleWords().HALL_RECORDING, { cue: (name) => cues.push(name), changed: () => undefined, done: (how) => ended.push(how) });
+  const reading = new Reading(steps, taleWords().RECORDINGS[5], { cue: (name) => cues.push(name), changed: () => undefined, done: (how) => ended.push(how) });
   reading.show({ draw: (place) => { if (been.at(-1) !== place) been.push(place); } });
   return { reading, cues, been };
 }
@@ -27,7 +27,7 @@ function through(reading: Reading, pick = 0): string[] {
   }
   return said;
 }
-const scene = (vex: 'asked' | 'stormed', kept: 0 | 2 | 4 = 0): HallStep[] => sceneFor(taleWords().HALL, vex, { ...NEW_TALE, kept: ([1, 2, 3, 4] as const).slice(0, kept) });
+const scene = (vex: 'asked' | 'stormed', kept: 0 | 2 | 4 = 0): Step[] => sceneFor(taleWords().COURT, vex, { ...NEW_TALE, kept: ([1, 2, 3, 4] as const).slice(0, kept) }, ['5a']);
 
 describe('the scene in the courthouse', () => {
   it('has Vex in it only for whoever asked, and an empty court for whoever stormed it', () => {

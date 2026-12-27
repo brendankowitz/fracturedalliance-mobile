@@ -16,7 +16,8 @@ describe('the open belt', () => {
   const score = (name: string): number => mean(of(name).map(({ filled }) => filled));
   /** The one that buys all it can shows whether that pays. It is not one of the good ways to play. */
   const careful = HABITS.filter((habit) => habit.careful && habit.name !== 'buyer').map(({ name }) => name), all = (): readonly Round[] => careful.flatMap(of);
-  beforeAll(() => { for (const habit of HABITS) rounds.set(habit.name, SEEDS.map((seed) => playBelt(seed, habit))); }, PATIENCE);
+  // One at a time, so that a busy machine has all its patience for each of them.
+  for (const habit of HABITS) beforeAll(() => { rounds.set(habit.name, SEEDS.map((seed) => playBelt(seed, habit))); }, PATIENCE);
 
   it('is as kind to digging as to rent and trade, or to fighting, or to a bit of each', () => {
     const scores = careful.map(score);

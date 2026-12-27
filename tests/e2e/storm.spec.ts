@@ -17,12 +17,14 @@ function met(contract: '5a' | '5b'): GameState {
   state.credits = 900;
   return state;
 }
-async function open(page: Page, run: GameState): Promise<string[]> {
+/** What rings about the orders themselves. */
+const ORDERS = ['5a-orders', '5-choose', '5-storm-vex', '5-stormed'];
+async function open(page: Page, run: GameState, orders = ORDERS): Promise<string[]> {
   const errors: string[] = [], { contract } = run, { opening, mid } = TALE_STORY[contract];
   page.on('pageerror', (error) => errors.push(error.message));
   // Whatever may ring in this contract has been answered.
   run.relations.calls = [];
-  await start(page, { ...newProfile(7), tale: NEW_TALE, contract, path: ['1', '2', '3a', '4'], captain: 'smuggler', flown: true, heard: ['captain-marlow', 'captain-vex', 'captain-odo', 'captain-elder', ...[...opening, ...mid].map(({ id }) => id)], run });
+  await start(page, { ...newProfile(7), tale: NEW_TALE, contract, path: ['1', '2', '3a', '4'], captain: 'smuggler', flown: true, heard: ['captain-marlow', 'captain-vex', 'captain-odo', 'captain-elder', ...[...opening, ...mid].map(({ id }) => id), ...orders], run });
   return errors;
 }
 /** What the save says: how the court was opened, and how far the contract is. */
@@ -35,7 +37,14 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) t
   test.use({ viewport: size });
 
   test('storming asks twice, says what it closes, and can be put off', async ({ page }) => {
-    const errors = await open(page, met('5a'));
+    const errors = await open(page, met('5a'), ORDERS.filter((id) => id !== '5-choose')), answers = page.getByTestId('answer');
+    // Odo asks first. To go for the door leads to the sheet that says what it closes.
+    await expect(answers).toHaveCount(3);
+    await expectWhole(page);
+    await answers.nth(1).tap();
+    await expect(page.getByTestId('storm-yes')).toBeVisible();
+    await page.getByTestId('storm-no').tap();
+    await page.getByTestId('not-yet').tap();
     await page.getByTestId('decide').tap();
     await expect(page.getByTestId('ask-court')).toBeEnabled();
     await expectWhole(page);
