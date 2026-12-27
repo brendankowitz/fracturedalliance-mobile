@@ -65,6 +65,23 @@ it('calls people by their names when a command of ours is lost to them', () => {
   }
 });
 
+it('counts the walls of a command in a sentence of its own', () => {
+  const game = gameWith(JSON.stringify(newProfile(3))), state = newGame('6', 3);
+  for (const [ally, against, whose] of [['grund', 'hollum', 'Odo’s'], ['hollum', 'grund', 'The Elder’s']] as const) {
+    state.sides.ally = ally;
+    state.sides.walls[against] = 3;
+    const goal = goalOf(state);
+    expect(goal.text).toMatch(/: 3 of \d+ walls left$/);
+    for (const [reason, said] of [['command', `Day 13. ${goal.text}.`], ['late', `${goal.text}.`]] as const) {
+      game.outcome = { contract: '6', day: 13, goal, reason, said: null };
+      const lost = render(<LostScreen game={game} />);
+      screen.getByText(said);
+      expect(said).toContain(`${whose} command: 3 of`);
+      lost.unmount();
+    }
+  }
+});
+
 it.each([['way', 'Day 79. Still to do: reach the courthouse.'], ['door', 'Day 79, at the courthouse.'], ['sell', 'Day 79. Still to do: bring it to Helion’s ship.']] as const)('says in a whole sentence how far Tribunal got: %s', (phase, said) => {
   const game = gameWith(JSON.stringify(newProfile(3))), state = newGame('7', 3);
   state.court.phase = phase;

@@ -8,6 +8,8 @@ import { apply } from '@game/step';
 import { NEW_TALE } from '@game/tale';
 import { Session } from '../Session';
 import { loadTale } from '../story/told';
+import { relationsTells } from '../tells/relations';
+import { commsView } from './CommsView';
 import { RelationsPanel } from './RelationsPanel';
 
 vi.mock('@render/pictures', () => ({ urlOf: (name: string) => name, seamArt: (ore: string) => ore }));
@@ -86,5 +88,30 @@ it('shows both orders of one buyer, the big one first, and each button loads its
     fireEvent.click(loads()[1] as HTMLElement, { detail: 0 });
     expect(sent()).toEqual([1, 1]);
     unmount();
+  }
+});
+it('shows a dark screen without a button for whoever does not answer, and the others as ever', () => {
+  const state = newGame('7', 3, { ...PLAIN, tale: { ...NEW_TALE, vex: 'stormed', elder: 'asked' } }), session = new Session(state, [], true);
+  const list = render(<RelationsPanel session={session} talking={null} talk={() => undefined} />);
+  for (const [who, there] of [['kryll', false], ['hollum', true], ['grund', true]] as const) {
+    const card = list.getByTestId(`rival-${who}`);
+    expect(card.querySelectorAll('button').length > 0).toBe(there);
+    expect(card.querySelector('.figure') !== null).toBe(there);
+    expect(card.querySelector('.unlit') !== null).toBe(!there);
+  }
+  list.unmount();
+  const { container } = render(<RelationsPanel session={session} talking={{ who: 'kryll', about: 'all' }} talk={() => undefined} />);
+  expect(container.querySelector('.figure')).toBeNull();
+  expect(container.querySelector('.unlit')).not.toBeNull();
+});
+it('does not ring in a save where a call waits of somebody who is gone, and still does for everybody else', () => {
+  const stormed = newGame('5a', 3, { ...PLAIN, tale: NEW_TALE }), pushed = newGame('7', 3, { ...PLAIN, tale: { ...NEW_TALE, vex: 'asked', elder: 'pushed' } });
+  Object.assign(stormed.storm, { phase: 'guard', how: 'stormed' });
+  for (const [state, gone, there] of [[stormed, 'kryll', 'hollum'], [pushed, 'grund', 'kryll']] as const) {
+    const session = new Session(state, [], true), rings = (): readonly unknown[] => [commsView.rings?.(session), relationsTells.calm?.(state, state.rocks[0])];
+    state.relations.calls = [{ id: 1, who: gone, about: 'agentCaught', line: 0 }];
+    expect(rings()).toEqual([false, null]);
+    state.relations.calls.push({ id: 2, who: there, about: 'agentCaught', line: 0 });
+    expect(rings()).toEqual([true, expect.stringContaining('is calling')]);
   }
 });

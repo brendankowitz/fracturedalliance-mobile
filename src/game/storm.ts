@@ -11,8 +11,8 @@ import { BUILD_TICKS, DAY, type Kind } from './content';
 import { courtRock } from './court';
 import { firstGoal, type Progress } from './goal';
 import { newWarship } from './hulls';
-import { changeTrust, forgetCalls, isBroken, MOST_TRUST, provoke, RIVALS } from './relations';
-import { colonyAt, contractOf, newBuilding, underAttack, type Building, type Colony, type GameState, type Rival } from './state';
+import { bondOf, changeTrust, forgetCalls, isBroken, MOST_TRUST, provoke, RIVALS } from './relations';
+import { colonyAt, contractOf, newBuilding, underAttack, type Building, type Colony, type GameState, type Owner, type Rival } from './state';
 import type { GameEvent, System } from './systems';
 import type { Tale } from './tale';
 
@@ -82,6 +82,8 @@ export function courtBars(state: GameState, rock: number, arms: 'ships' | 'missi
     case 'open': case 'read': return 'The door is open';
   }
 }
+/** Whether they are with us for good, or gone for good, so that there is nobody left to fight on their rock. Nor does anybody attack Vex while we wait to be heard, or before we have read the record. The court is one of its own: how it is stormed is said there. */
+export const isDone = (state: GameState, rock: number, owner: Owner): boolean => owner !== 'us' && !isCourt(state, rock) && (bondOf(state, owner) !== null || (owner === 'kryll' && state.storm.how !== null));
 /** Why a barrage along this line will not be fired: the line goes over the courthouse. Every missile comes down on its line. */
 export function misdrawn(state: GameState, rock: number, from: Point, to: Point): string | null {
   const along = Array.from({ length: 41 }, (_, n) => nearest({ x: from.x + ((to.x - from.x) * n) / 40, y: from.y + ((to.y - from.y) * n) / 40 }));
@@ -189,6 +191,8 @@ export const storm: System = {
         provoke(state, 'kryll', events);
         changeTrust(state, 'kryll', -MOST_TRUST, events);
         standDown(state, RIVALS);
+        // Whoever leaves the court leaves the phone as well, so none of their calls could ever be answered.
+        state.relations.calls = state.relations.calls.filter(({ who }) => who !== 'kryll');
         state.storm.how = 'stormed';
         enter(state, 'guard', events, 'courtStormed');
         return true;

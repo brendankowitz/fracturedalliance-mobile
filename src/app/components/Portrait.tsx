@@ -22,3 +22,6 @@ export function Portrait({ who, odd = false, close = false, sour = false }: {
 }): ReactElement {
   return <div className={`portrait of-${who} ${close ? 'close' : ''} ${odd ? 'odd' : ''} ${sour ? 'sour' : ''}`} aria-hidden="true"><Figure who={FACES[who]} stares={odd} /></div>;
 }
+
+/** The same screen when nobody is there to be seen: switched off, with only our own light on its glass. */
+export const Unlit = (): ReactElement => <div className="portrait unlit" aria-hidden="true" />;

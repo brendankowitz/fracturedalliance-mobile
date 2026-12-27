@@ -235,8 +235,9 @@ export function speak(state: GameState, who: Rival, about: Situation): void {
   state.relations.said[who] = { about, line: nextLine(state, who, about) };
   state.relations.lines += 1;
 }
-/** Has them call. The call waits until it is opened. A new one about the same thing takes the place of the old. */
+/** Has them call. The call waits until it is opened. A new one about the same thing takes the place of the old. Nobody is there to call for whoever is gone. */
 export function ring(state: GameState, who: Rival, about: Topic, events: GameEvent[], order?: number): void {
+  if (bondOf(state, who) === 'gone') return;
   const { relations } = state, id = relations.lines;
   // Each order has a call of its own.
   relations.calls = relations.calls.filter((call) => call.who !== who || call.about !== about || call.order !== order);
@@ -244,6 +245,8 @@ export function ring(state: GameState, who: Rival, about: Topic, events: GameEve
   relations.lines += 1;
   events.push({ type: 'calling', who });
 }
+/** The calls that somebody is still there for. A save may hold one of whoever has gone since. */
+export const openCalls = (state: GameState): readonly Waiting[] => state.relations.calls.filter(({ who }) => bondOf(state, who) !== 'gone');
 /** The call to open first. A demand has a deadline, so it never waits behind another. */
 export const firstCall = ({ relations: { calls } }: GameState, who: Rival): Waiting | undefined =>
   calls.find((call) => call.who === who && call.about === 'demand') ?? calls.find((call) => call.who === who);
@@ -504,7 +507,7 @@ function see({ relations }: GameState, who: Rival): void { if (!relations.known.
 function agentArrives(state: GameState, to: number, task: Task, events: GameEvent[]): void {
   const colony = colonyAt(state, to), { relations } = state;
   if (colony === undefined || colony.owner === 'us') return;
-  const who = colony.owner, rng = createRng(state.rng), caught = rng.next() * AGENTS[task].caught < 1 && !isBroken(state, who);
+  const who = colony.owner, rng = createRng(state.rng), caught = rng.next() * AGENTS[task].caught < 1 && !isBroken(state, who) && bondOf(state, who) !== 'gone';
   state.rng = rng.state;
   if (caught) {
     ring(state, who, 'agentCaught', events);

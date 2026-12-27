@@ -182,6 +182,8 @@ function howClose({ goal, reason, contract, day: now }: Outcome, tale: Tale | nu
   if (text.startsWith('The court sees us')) return `Day ${day}. ${text.replace('sees us', 'would have seen us')}.`;
   // What only counts, with a colon or a comma in it, would not go on from an "and".
   if (/^(Best|Guards|Posts|Trust \d)/.test(text)) return `Day ${day}. ${text}.`;
+  // Nor would the walls of a command that are still left.
+  if (reason === 'command' && text.includes(' command: ')) return `Day ${day}. ${text}.`;
   if (reason === 'command') return `Day ${day}, and ${/^(Odo|Wren)/.test(text) ? text : small}.`;
   return kind === 'ship' && left <= goal.of / 4 ? `Only ${left} ${left === 1 ? 'crate' : 'crates'} short. So close.` : `${text}.`;
 }
