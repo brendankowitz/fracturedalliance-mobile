@@ -64,7 +64,7 @@ export class Session {
     if (paused) this.speed = 0;
     if (state.burn.run !== null) this.view = 'burn';
     if (state.joining.run !== null) this.view = 'joining';
-    if (state.harbour.push !== undefined) this.view = 'dock';
+    if (state.harbour.push !== undefined || state.harbour.phase === 'gate') this.view = 'dock';
     this.#look();
     this.#ring();
   }
@@ -90,7 +90,9 @@ export class Session {
   toDoor(): void { this.#away = false; this.changed(); }
   get hasRead(): boolean { return this.heard.includes(READ); }
   read(): void { this.heard = [...this.heard, READ]; this.changed(); }
-  get stopped(): boolean { return this.speed === 0 || this.covered || this.state.result !== null; }
+  /** While we stand at the harbour gate nothing goes on. Whoever goes back up to build lets it. */
+  get atGate(): boolean { return this.state.harbour.phase === 'gate' && this.view === 'dock'; }
+  get stopped(): boolean { return this.speed === 0 || this.atGate || this.covered || this.state.result !== null; }
 
   /** The rock is being flown by hand, so Fast has to wait until that is over, and so has everybody who would ring. */
   get #byHand(): boolean { return this.state.burn.run !== null || this.state.joining.run !== null || this.state.harbour.push !== undefined; }
@@ -161,7 +163,9 @@ export class Session {
     if (events.some(({ type }) => type === 'ramBegan')) { this.open('burn'); this.rock = 0; }
     if (events.some(({ type }) => type === 'ramOver')) this.visit(0);
     if (events.some(({ type }) => type === 'joinBegan')) { this.open('joining'); this.rock = 0; }
-    if (events.some((event) => event.type === 'endChosen' && event.end === 'force')) { this.open('dock'); this.rock = 0; }
+    if (events.some(({ type }) => type === 'atTheGate' || type === 'backAtTheGate')) { this.open('dock'); this.rock = 0; }
+    // The call is held open from our own rock.
+    if (events.some((event) => event.type === 'endChosen' && event.end === 'choice')) { this.visit(0); this.looks.board = { kind: null, cell: null, all: true }; }
     // Both of them at first, as they were a moment ago.
     if (events.some(({ type }) => type === 'joined')) { this.visit(0); this.looks.board = { kind: null, cell: null, all: true }; }
     for (const event of events) if (event.type === 'plansLanded') this.fresh = event.kinds; else if (event.type === 'plansCopied') this.fresh = [event.kind];

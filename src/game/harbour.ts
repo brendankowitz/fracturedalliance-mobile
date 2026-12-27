@@ -77,6 +77,8 @@ export const harbourRock = (state: GameState): BeltRock | undefined => {
 /** From the gate on nobody is late, and nobody begins again from the first day. */
 export const isAtHarbour = ({ harbour: { phase } }: GameState): boolean => phase !== 'away';
 
+/** Whether it lies over our left shoulder, close enough to see its lamps: from the gate on, and for good once it has opened to us. Pushed in, it is a part of our place like any other. */
+export const besideHarbour = ({ harbour: { phase, end } }: GameState): boolean => phase !== 'away' && end !== 'force';
 /** Why an ending is shown, but shut. Null when it is open. */
 export const shutBecause = ({ tale }: GameState, end: End): string | null => (end === 'force' || tale === null || canCall(tale) ? null : 'We pushed Vex and the Elder. Nobody is left to make the call with us');
 

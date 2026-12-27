@@ -6,6 +6,7 @@ import { beltRock } from '@game/belt';
 import { effectHere, isIdle, openTo } from '@game/colony';
 import { BUILD_TICKS, TICKS_PER_SECOND, type Kind } from '@game/content';
 import { markOn } from '@game/glue';
+import { besideHarbour } from '@game/harbour';
 import { placeOf, wayBetween, type Piece } from '@game/pieces';
 import { inPicture, isWar, targetsOver } from '@game/raid';
 import { colonyAt, finished, type Building, type Colony, type GameState, type Shot, type Side } from '@game/state';
@@ -19,7 +20,7 @@ import { Effects } from './Effects';
 import { gunOf, headOf, muzzlesOf, pointHead, type Gun } from './guns';
 import { Lights } from './Lights';
 import { Missiles } from './Missiles';
-import { landOf } from './Rock';
+import { isHarbour, landOf } from './Rock';
 import { Shards } from './Shards';
 import { motion } from './motion';
 import { newSearch, search, type Search } from './searching';
@@ -32,6 +33,7 @@ import { CLOSER, Ships } from './Ships';
 import { Turned } from './Turned';
 import { dim, DUSK, Gloom, isDark } from './gloom';
 import { Beside } from './joining/Beside';
+import { BESIDE, Harbour, harbourOf, NIGHT } from './joining/Harbour';
 import { fitAll, rockAt } from './joining/pieces';
 
 export interface Look {
@@ -140,6 +142,9 @@ export class Board implements Scene<Look> {
   /** The rocks that are one place with this one, how far the view still has to go from there to here, and how far back it is, from 0 to 1. */
   #beside: Beside | null = null;
   #pieces: readonly Piece[] = [];
+  /** Whether the harbour lies beside us, and the harbour itself while we look at it from above. */
+  #atHarbour = false;
+  #harbour: Harbour | null = null;
   /** Where the one on the screen lies among them. Null for a rock by itself. */
   #here: Point | null = null;
   #shown: number | null = null;
@@ -193,7 +198,7 @@ export class Board implements Scene<Look> {
     const scale = Math.min(width / WIDE, Math.max(0.6 - 0.08 * ease, free / (overhead + BELOW)));
     const middle = top + Math.min(Math.max(free / 2, overhead * scale), free - BELOW * scale * (1 - 0.3 * ease)), here = this.#here;
     // From here to all of them, and back.
-    const p = here === null ? 0 : this.#all * this.#all * (3 - 2 * this.#all), fit = fitAll(this.#pieces.map(({ at }) => at), width, height, top, bottom), mix = (from: number, to: number): number => from + (to - from) * p;
+    const p = here === null ? 0 : this.#all * this.#all * (3 - 2 * this.#all), fit = fitAll([...this.#pieces.map(({ at }) => at), ...(this.#atHarbour ? [BESIDE] : [])], width, height, top, bottom), mix = (from: number, to: number): number => from + (to - from) * p;
     this.#world.scale.set(mix(scale, fit.scale));
     this.#aside = here === null ? 0 : mix(0, fit.x + here.x * fit.scale - width / 2);
     this.#world.x = width / 2 + this.#aside;
@@ -328,6 +333,7 @@ export class Board implements Scene<Look> {
     this.#time += dt;
     this.#layRock(state, colony);
     this.#beside?.update(state, part, dt);
+    this.#harbour?.update(harbourOf(state), NIGHT, dt);
     this.#stepBack(look.all === true, dt);
     this.#darken(state, colony, dt);
     this.#shards?.prepare();
@@ -430,7 +436,7 @@ export class Board implements Scene<Look> {
   }
 
   #layRock(state: GameState, colony: Colony): void {
-    const broken = beltRock(state, colony.rock)?.broken === true, laid = `${state.seed}|${colony.rock}|${colony.owner}|${colony.site.craters.length}|${String(broken)}|${colony.site.seams.filter((seam) => seam !== null).length}`;
+    const broken = beltRock(state, colony.rock)?.broken === true, laid = `${state.seed}|${colony.rock}|${colony.owner}|${colony.site.craters.length}|${String(broken)}|${colony.site.seams.filter((seam) => seam !== null).length}|${String(besideHarbour(state))}`;
     if (this.#laid === laid) return;
     const sky = colony.owner === 'us' ? skyOf(state.condition) : 'sky-war';
     this.#art.later(sky).then((texture) => { if (this.#laid === laid && !this.#sky.destroyed) this.#sky.texture = texture; }, () => undefined);
@@ -454,7 +460,11 @@ export class Board implements Scene<Look> {
     for (const old of this.#craters.removeChildren()) old.destroy();
     this.#shards?.destroy();
     this.#shards = null;
-    this.#rock.visible = !broken;
+    this.#harbour?.view.destroy({ children: true });
+    this.#harbour = null;
+    // It has lamps of its own.
+    if (isHarbour(state, colony.rock) && colony.owner !== 'us') { this.#harbour = new Harbour(this.#art); this.#world.addChildAt(this.#harbour.view, this.#world.getChildIndex(this.#rock)); }
+    this.#rock.visible = !broken && this.#harbour === null;
     if (broken) this.#art.later(look).then((texture) => {
       if (this.#laid !== laid || this.#world.destroyed) return;
       this.#shards = new Shards(this.#art, this.#app.renderer, texture).finish();
@@ -484,7 +494,8 @@ export class Board implements Scene<Look> {
     if (this.#shown !== rock) this.#gloom = new Gloom(isDark(state, colony));
     this.#shown = rock;
     this.#pieces = state.joining.pieces;
-    this.#here = placeOf(state, rock);
+    this.#atHarbour = besideHarbour(state);
+    this.#here = placeOf(state, rock) ?? (this.#atHarbour && rock === 0 ? { x: 0, y: 0 } : null);
     // Seen from far enough back nothing has to move at all.
     if (from !== null && !motion.calm) this.#pan = { x: from.x * (1 - p), y: from.y * (1 - p) };
     if (this.#here === null) this.#all = 0;

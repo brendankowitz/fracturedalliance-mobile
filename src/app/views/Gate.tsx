@@ -1,0 +1,87 @@
+/** At the gate of the harbour: what we kept is played to them, they say what they think of it, and then we choose how this ends. */
+import { useState, type ReactElement } from 'react';
+import { friendsOf, shutBecause, type End } from '@game/harbour';
+import { LINE_DAYS } from '@game/line';
+import { FERRIES } from '@game/push';
+import type { GameState } from '@game/state';
+import type { Step } from '../../story/tale/court';
+import type { TaleTalk } from '../../story/tale/types';
+import { Says } from '../components/Says';
+import type { Session } from '../Session';
+import { taleWords } from '../story/told';
+import '../components/ending.css';
+
+const WAYS = ['choice', 'force'] as const;
+/** Those of the steps that are for this charter. Nothing is shown at the gate but what somebody says. */
+function mine(state: GameState, steps: readonly Step[]): readonly (TaleTalk & Step)[] {
+  const { tale } = state, { isFor } = taleWords();
+  return steps.flatMap((step) => ('who' in step && tale !== null && isFor(step.only, { path: [], vex: tale.vex, elder: tale.elder, kept: tale.kept.length }) ? [step] : []));
+}
+/** One after another, and what is said to an answer in between. */
+function Told({ session, steps, done }: { readonly session: Session; readonly steps: readonly Step[]; readonly done: () => void }): ReactElement | null {
+  const [left, setLeft] = useState(() => mine(session.state, steps)), [now, ...later] = left;
+  if (now === undefined) return null;
+  return <div className="join" key={`${String(left.length)} ${now.lines.join('')}`}><Says talk={now} at={session.state} answer={(after) => { const next = [...mine(session.state, after), ...later]; if (next.length === 0) done(); else setLeft(next); }} /></div>;
+}
+
+const believed = (heard: number): string => (heard < 0.25 ? 'Hardly anybody' : heard < 0.45 ? 'Some of them' : heard < 0.7 ? 'Most of them' : 'Nearly all of them');
+function Belief({ heard }: { readonly heard: number }): ReactElement {
+  return <div className="led gauge"><small>Who believes us</small><div className="bar believed"><i style={{ width: `${String(heard * 100)}%` }} /></div><b>{believed(heard)}</b></div>;
+}
+/** Each recording that is still there, and then the two that nobody could take away. */
+function Evidence({ session, done }: { readonly session: Session; readonly done: () => void }): ReactElement {
+  const { IF_KEPT, ALWAYS_PLAYED, RECORDINGS } = taleWords(), { tale, harbour: { heard } } = session.state, kept = tale?.kept ?? [], [at, turn] = useState(0);
+  const all = [...([1, 2, 3, 4] as const).filter((n) => kept.includes(n)).map((n) => ({ n, line: IF_KEPT[n] })), ...([5, 6] as const).map((n) => ({ n, line: ALWAYS_PLAYED[n] }))], now = all[at], lost = tale?.burned.length ?? 0, last = at === all.length - 1;
+  return (
+    <div className="join">
+      <div className="led" role="status" data-testid="evidence">
+        <h2>{now === undefined ? '' : RECORDINGS[now.n].title}</h2><p>{now?.line}</p>
+        {last && lost > 0 && <p className="amber">{lost === 1 ? 'One recording is' : `${String(lost)} recordings are`} missing. We burned {lost === 1 ? 'it' : 'them'}.</p>}
+      </div>
+      <Belief heard={(heard * (at + 1)) / all.length} />
+      <button type="button" className="go whole" data-testid="next" onClick={() => { if (last) done(); else turn(at + 1); }}>{last ? 'What do they say?' : 'Play the next one'}</button>
+    </div>
+  );
+}
+
+/** What each way asks of us, before anybody has chosen. */
+function asks(state: GameState, end: End): string {
+  if (end === 'force') return `Guard our edge while ${String(FERRIES.reduce<number>((sum, n) => sum + n, 0))} ferries get away. It cannot be undone.`;
+  const friends = friendsOf(state).length;
+  return `${String(LINE_DAYS)} days under raids. ${friends === 2 ? 'Vex and the Elder make the call with us.' : friends === 0 ? '' : `${state.tale?.vex === 'asked' ? 'Vex makes' : 'The Elder makes'} the call with us.`}`;
+}
+function Choice({ session }: { readonly session: Session }): ReactElement {
+  const { TALE_ENDINGS } = taleWords(), { state } = session, [chosen, choose] = useState<End | null>(null), [sure, setSure] = useState(false), [told, setTold] = useState(false);
+  const begin = (end: End): void => { session.send({ type: 'chooseEnd', end }); if (session.speed === 0) session.setSpeed(1); };
+  if (chosen !== null && sure && !told) return <Told key={chosen} session={session} steps={TALE_ENDINGS[chosen].before} done={() => { setTold(true); }} />;
+  if (chosen !== null && sure) return (
+    <div className="join">
+      <div className="led center"><h2>{TALE_ENDINGS[chosen].name}</h2><p>{TALE_ENDINGS[chosen].means}</p></div>
+      <button type="button" className="go hot whole" data-testid="really" onClick={() => { begin(chosen); }}>Yes. {TALE_ENDINGS[chosen].name}</button>
+      <button type="button" className="go dim whole" data-testid="wait" onClick={() => { setSure(false); setTold(false); choose(null); }}>No, wait</button>
+    </div>
+  );
+  return (
+    <div className="join">
+      <div className="ways">
+        {WAYS.map((end) => {
+          const { name, means } = TALE_ENDINGS[end], shut = shutBecause(state, end);
+          return <button type="button" key={end} className={`option way ${end === chosen ? 'on' : ''} ${shut === null ? '' : 'shut'}`} aria-pressed={end === chosen} disabled={shut !== null} data-testid={`way-${end}`} onClick={() => { choose(end); }}><b>{name}</b><span>{means}</span><small className={shut === null ? 'amber' : 'red'}>{shut === null ? asks(state, end) : `Shut. ${shut}.`}</small></button>;
+        })}
+      </div>
+      <button type="button" className="go whole" data-testid="decide" disabled={chosen === null} onClick={() => { setSure(true); }}>{chosen === null ? 'Choose how it ends' : TALE_ENDINGS[chosen].name}</button>
+      <button type="button" className="go dim whole" data-testid="not-yet" onClick={() => { session.open('rock'); }}>Not yet<small>Nobody counts the days now. We can build first</small></button>
+    </div>
+  );
+}
+
+/** What has been played and heard is not played again, whoever comes back here, and however. */
+export function Gate({ session }: { readonly session: Session }): ReactElement {
+  const { state } = session, { AT_THE_GATE, WHAT_THEY_THINK, THE_CHOICE } = taleWords(), [heard, setHeard] = useState(false);
+  if (!state.harbour.played) return <Told key="gate" session={session} steps={[AT_THE_GATE]} done={() => { session.send({ type: 'playEvidence' }); }} />;
+  if (session.hasRead) return <Choice session={session} />;
+  if (!heard) return <Evidence session={session} done={() => { setHeard(true); }} />;
+  return <Told key="think" session={session} steps={[...WHAT_THEY_THINK, THE_CHOICE[shutBecause(state, 'choice') === null ? 'both' : 'force']]} done={() => { session.read(); }} />;
+}
+/** The way back to it, for whoever wanted to build first. */
+export const GateButton = ({ session }: { readonly session: Session }): ReactElement => <button type="button" className="go down" data-testid="gate" onClick={() => { session.open('dock'); }}>Back to the gate<small>Choose how this ends</small></button>;

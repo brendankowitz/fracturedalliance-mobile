@@ -2,6 +2,7 @@
 import { Container, Rectangle, Sprite, Texture } from 'pixi.js';
 import type { Point } from '@game/board';
 import type { Street } from '@game/harbour';
+import type { GameState } from '@game/state';
 import table from '../../../design/art/harbour.json';
 import { place, sizeOf, type Art } from '../art';
 import { dim, DUSK } from '../gloom';
@@ -21,14 +22,23 @@ export const HORNS: readonly Point[] = [{ x: 64, y: 62 }, { x: 160, y: 2 }];
 
 type Lamp = keyof typeof table.lights;
 /** What the harbour is like just now. */
-export interface HarbourState { readonly streets: readonly Street[]; /** Whether the gate stands open. */ readonly open: boolean; /** Ferries that lie at the arms. */ readonly ferries: number }
+export interface HarbourState { readonly streets: readonly Street[]; /** Whether the gate stands open. */ readonly open: boolean; /** Ferries that lie at the arms. */ readonly ferries: number; /** Whether the light in Odo's kitchen is on. */ readonly kitchen: boolean; /** While the call is held open, everybody who still has their doors shut has turned their lamps down. */ readonly low?: boolean }
+/** Where it lies from ours while we are at its gate, and how dark it is there. */
+export const BESIDE: Point = { x: -262, y: -196 };
+export const NIGHT = 0.7;
+/** As it is when nobody pushes. */
+export function harbourOf({ harbour: { streets, phase } }: GameState): HarbourState {
+  return { streets, open: streets.every((street) => street === 'open'), ferries: BERTHS.length, kitchen: true, low: phase === 'line' };
+}
 
-/** Odo's kitchen lies on the second deck, and what the tower and the gate have goes with the last and the first. */
-function shines(lamp: Lamp, { streets, open }: HarbourState): boolean {
-  if (lamp === 'kitchen') return streets[1] !== 'dark';
-  if (lamp === 'gate') return streets[0] !== 'dark';
+const LOW = 0.3;
+/** How bright a lamp is, from 0 to 1. What the gate has goes with the first deck. */
+function shines(lamp: Lamp, { streets, open, kitchen, low = false }: HarbourState): number {
+  const on = (street: Street | undefined): number => (street === 'dark' ? 0 : street === 'lit' && low ? LOW : 1);
+  if (lamp === 'kitchen') return Number(kitchen);
+  if (lamp === 'gate') return on(streets[0]);
   const doors = lamp.startsWith('doors-'), street = streets[Number(lamp.slice(-1)) - 1];
-  return doors ? street === 'open' || street === 'leaving' || (open && street !== 'dark') : street !== 'dark';
+  return doors ? Number(street === 'open' || street === 'leaving' || (open && street !== 'dark')) : on(street);
 }
 
 export class Harbour {
@@ -79,7 +89,7 @@ export class Harbour {
     this.#welcome.alpha = this.#open;
     this.#ground.tint = this.#welcome.tint = dim(DUSK.ground, dusk);
     for (const [name, sprite] of this.#lamps) {
-      const lit = near(this.#lit.get(name) ?? 0, Number(shines(name, state)), 0.7);
+      const lit = near(this.#lit.get(name) ?? 0, shines(name, state), 0.7);
       this.#lit.set(name, lit);
       // By day a lamp is there, but it is not what anybody looks at.
       sprite.alpha = lit * (0.35 + 0.65 * dusk);

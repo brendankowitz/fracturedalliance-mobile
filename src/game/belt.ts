@@ -334,6 +334,8 @@ function giveUp(state: GameState, events: GameEvent[]): void {
     for (const mine of state.belt.routes) mine.sold ||= mine.from === colony.rock || mine.to === colony.rock;
     const rock = beltRock(state, colony.rock);
     if (rock !== undefined) rock.owner = null;
+    // It lies beside us as before, but it is no part of our place any more.
+    state.joining.pieces = state.joining.pieces.filter((piece) => piece.rock !== colony.rock);
     events.push({ type: 'given up', rock: colony.rock });
     if (colony.people > 0) goBack(state, 'settlers', colony.rock, 0, events, colony.people);
   }

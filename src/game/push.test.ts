@@ -83,7 +83,7 @@ describe('what he throws at us', () => {
     expect(state.harbour).toMatchObject({ phase: 'gate', end: null, push: undefined, tries: 1 });
     expect(state.result).toBeNull();
     apply(state, { type: 'chooseEnd', end: 'force' });
-    expect(pushOf(state).edge).toBe(edge + 1);
+    expect(pushOf(state).edge).toBe(edge + 2);
   });
 });
 

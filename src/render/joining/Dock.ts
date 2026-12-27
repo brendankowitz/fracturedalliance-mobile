@@ -1,7 +1,7 @@
 /** Beside the harbour: at its gate, and while it is pushed in, one deck after another. It reads the state and never changes it. */
 import { Container, Graphics, Sprite, type Application } from 'pixi.js';
 import { TAU, type Point } from '@game/board';
-import { betweenPush, coverOf, DECKS, FERRIES, FLIGHT, nearest, pushedIn, RANGE, WIDE, type Push, type Threat } from '@game/push';
+import { betweenPush, coverOf, DECKS, FERRIES, nearest, pushedIn, RANGE, WIDE, type Push, type Threat } from '@game/push';
 import { PUSHED_TO } from '@game/harbour';
 import type { GameState } from '@game/state';
 import type { GameEvent } from '@game/systems';
@@ -35,6 +35,8 @@ const AMBER = 0xffb45a, GREEN = 0x6dffb0, HOT = 0xff6a2a;
 const ROUND = 0.34, HORN = 1.6, SPARKS = 0.34;
 /** Seconds that a ferry takes to be out of sight, and somebody from the lock to its ramp. */
 const AWAY = 7, WALK = 3.4;
+/** Seconds after everything has stopped until the light in Odo's kitchen goes out as well. It is the last. */
+const KITCHEN = 2.6;
 const GUN = gunOf('turret'), GUN_SIZE = 1;
 
 const ease = (p: number, from = 0, to = 1): number => { const q = Math.max(0, Math.min(1, (p - from) / (to - from))); return q * q * (3 - 2 * q); };
@@ -46,7 +48,7 @@ const wayOf = ({ lane, kind }: Threat): readonly [Point, Point, Point, Point] =>
   const to = edge(lane), high = kind === 'ship' ? 34 : 6;
   return [{ x: lane * 120 - 60, y: -720 }, { x: lane * 60 - 90, y: -470 }, { x: to.x * 1.1, y: to.y - 230 }, { x: to.x, y: to.y - high }];
 };
-const poseOf = (threat: Threat): Pose => along(...wayOf(threat), 1 - threat.left / FLIGHT[threat.kind]);
+const poseOf = (threat: Threat): Pose => along(...wayOf(threat), 1 - threat.left / threat.flight);
 
 interface Leaver { readonly ship: Turned; readonly from: Point; readonly high: number; age: number }
 interface Walker { readonly from: Point; readonly to: Point; age: number }
@@ -148,7 +150,7 @@ export class Dock implements Scene<DockLook> {
     this.#above.begin();
     this.#marks.clear();
     const left = push === null ? BERTHS.length : FERRIES.slice(push.deck + (push.phase === 'pushing' ? 1 : 0)).reduce((sum, n) => sum + n, 0) - (push.phase === 'clearing' ? (FERRIES[push.deck] ?? 0) - push.inside : 0);
-    this.#harbour.update({ streets: harbour.streets, open: harbour.phase === 'gate' && harbour.played && harbour.heard > 0.5, ferries: Math.min(BERTHS.length, left) }, 1, dt);
+    this.#harbour.update({ streets: harbour.streets, open: harbour.streets.every((street) => street === 'open'), ferries: Math.min(BERTHS.length, left), kitchen: !harbour.settled && (push === null || (push.phase !== 'resting' && (push.phase !== 'quiet' || push.since < KITCHEN))) }, 1, dt);
     this.#fly(push, dt);
     this.#burn(state, push, dt);
     if (push !== null) {
@@ -158,6 +160,7 @@ export class Dock implements Scene<DockLook> {
       this.#grind(push, dt);
       this.#bind(push, dt);
     }
+    if (harbour.phase === 'gate') this.#crowd(harbour.heard);
     this.#depart(dt);
     this.#gun.visible = push !== null && push.phase !== 'quiet' && push.phase !== 'resting';
     this.#beside?.update(state, part, dt);
@@ -176,6 +179,15 @@ export class Dock implements Scene<DockLook> {
     for (const view of [this.#beside.behind, this.#beside.between, this.#beside.before]) view.tint = dim(DUSK.ground, EVENING);
     this.#near.addChildAt(this.#beside.behind, 0);
     this.#near.addChild(this.#beside.between, this.#beside.before);
+  }
+
+  /** Everybody who has come to the gate to hear, each with a lantern. The more of it they believe, the more of them there are. */
+  #crowd(heard: number): void {
+    for (let n = 0; n < Math.round(6 + 22 * heard); n += 1) {
+      const side = chance(n + 5), back = 16 + 46 * chance(n + 41), x = this.#off.x + 70 + 84 * side - back * 0.8, y = this.#off.y + 48 - 53 * side - back * 0.5 + (motion.calm ? 0 : Math.sin(this.#time * 0.8 + n * 2.1) * 0.8);
+      this.#above.spot(x, y, 18, AMBER, 0.5);
+      this.#above.spot(x, y, 5, 0xfff2d0, 0.95);
+    }
   }
 
   /** Dust that we pass, slower as we do. */
@@ -254,11 +266,11 @@ export class Dock implements Scene<DockLook> {
   #threaten(push: Push, dt: number): void {
     let ships = 0;
     for (const [n, threat] of push.threats.entries()) {
-      const { kind, lane, left, state, age, held } = threat, at = edge(lane), coming = state === 'coming', pose = poseOf(threat);
+      const { kind, lane, left, flight, state, age, held } = threat, at = edge(lane), coming = state === 'coming', pose = poseOf(threat);
       if (coming) {
-        const near = 1 - left / FLIGHT[kind], reach = left <= RANGE, tint = held > 0 ? GREEN : reach ? 0xff5a4a : AMBER, wide = 17 + 34 * (1 - near);
-        this.#marks.ellipse(at.x, at.y, wide, wide * 0.62).stroke({ color: tint, width: 3, alpha: 0.35 + 0.6 * near }).ellipse(at.x, at.y, 15, 9.3).stroke({ color: tint, width: 2.4, alpha: 0.9 });
-        this.#below.spot(at.x, at.y, 60, tint, 0.35 * near);
+        const near = 1 - left / flight, reach = left <= RANGE, tint = held > 0 ? GREEN : reach ? 0xff5a4a : AMBER, wide = 26 + 40 * (1 - near);
+        this.#marks.ellipse(at.x, at.y, wide, wide * 0.62).stroke({ color: tint, width: 4, alpha: 0.5 + 0.45 * near }).ellipse(at.x, at.y, 24, 15).fill({ color: tint, alpha: 0.16 }).stroke({ color: tint, width: 3.4, alpha: 0.95 });
+        this.#below.spot(at.x, at.y, 96, tint, 0.25 + 0.3 * near);
       }
       if (kind === 'shot') { if (coming) this.#shot(pose); continue; }
       const ship = this.#ship(ships), away = age / 3;
@@ -266,7 +278,7 @@ export class Dock implements Scene<DockLook> {
       // Once our guns have found it, it turns round in its own length and more, and goes home. So does one that has dropped what it had.
       const side = lane < 0 ? -1 : 1, now = coming ? pose : along(pose, { x: pose.x + Math.cos(pose.heading) * 70, y: pose.y + Math.sin(pose.heading) * 46 }, { x: pose.x + side * 170, y: pose.y - 30 }, { x: pose.x + side * 260, y: pose.y - 420 }, away ** 1.2);
       ship.view.visible = coming || away < 1;
-      ship.view.alpha = coming ? Math.min(1, (FLIGHT.ship - left) * 3) : 1 - ease(away, 0.7, 1);
+      ship.view.alpha = coming ? Math.min(1, (flight - left) * 3) : 1 - ease(away, 0.7, 1);
       ship.pose(now.x, now.y, now.heading);
       ship.burn(this.#above, coming ? 0.75 : 1, motion.calm ? 0 : 0.12 * Math.sin(this.#time * 29 + n));
       if (state === 'stopped' && Math.random() < dt * 9) this.#effects.puff(now.x, now.y, 30, 1.2, 14);

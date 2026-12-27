@@ -20,6 +20,7 @@ import { GlassCall } from './glass/GlassCall';
 import { Header } from './Header';
 import { Icon } from './icons';
 import { MoneySheet } from './Money';
+import { GateButton } from '../views/Gate';
 import { HopelessSheet, MenuSheet } from './Screens';
 
 export function useSession(session: Session): void { useSyncExternalStore(session.watch, () => session.version); }
@@ -62,7 +63,7 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
     <div className={`play on-${session.view} ${crowded ? 'crowded' : ''}`} data-tick={state.tick} data-target={session.looks.map.pull?.to ?? undefined} data-testid="play">
       {colony.alert && <div className="alarm-glow" aria-hidden="true" />}
       <div ref={top} inert={covered}>{view.Top === undefined ? <Header session={session} /> : <view.Top session={session} />}</div>
-      <div className="spacer" inert={covered}><Voices state={state} />{state.court.phase === 'door' && !session.deciding && session.call === null && <DoorButton session={session} />}{view.Over !== undefined && <view.Over session={session} />}</div>
+      <div className="spacer" inert={covered}><Voices state={state} />{state.court.phase === 'door' && !session.deciding && session.call === null && <DoorButton session={session} />}{state.harbour.phase === 'gate' && session.view !== 'dock' && <GateButton session={session} />}{view.Over !== undefined && <view.Over session={session} />}</div>
       <div className={`metal bottom ${view.tall === true ? 'tall' : ''}`} inert={covered}>
         {view.Top === undefined && <p className={`led note ${danger ? 'red' : 'amber'}`} role="status" data-testid="note">{tell}</p>}
         <view.Panel session={session} />

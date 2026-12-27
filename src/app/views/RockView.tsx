@@ -7,6 +7,7 @@ import { canBuild, costOf, costToBuild, daysLeft, digging, digs, effectHere, fit
 import { BUILDINGS, DAY, DRILL, ORE, type Kind } from '@game/content';
 import { talkedTo, talkers } from '@game/care';
 import { isAllOut, markOn, stuck } from '@game/glue';
+import { besideHarbour } from '@game/harbour';
 import { pieceOf, placeOf, wayBetween } from '@game/pieces';
 import { canUpgrade, copyCost, isComing, landsIn, sellsCopy, upgradeCost, upgradeLacks } from '@game/plans';
 import { canDeepen, drillCost } from '@game/quick';
@@ -236,7 +237,7 @@ function Hop({ session }: { readonly session: Session }): ReactElement | null {
   const before = neighbour(session, -1), after = neighbour(session, 1), start = useRef<{ readonly id: number; readonly x: number } | null>(null), swiped = useRef(false), covered = session.call !== null || session.menu;
   // A call or the menu ends a swipe, as it ends any other drag.
   useEffect(() => { if (covered) start.current = null; }, [covered]);
-  if (before === null && after === null) return null;
+  if (before === null && after === null && !besideHarbour(session.state)) return null;
   const to = (colony: Colony, back: boolean): ReactElement => {
     const trouble = inTrouble(session.state, colony), name = nameOf(session.state, colony.rock);
     return <button type="button" className={`${back ? '' : 'ahead'} ${trouble ? 'trouble' : ''}`} aria-label={`Go to ${name}${trouble ? ', which needs help' : ''}`} onClick={() => { session.visit(colony.rock); }}>{back && '‹ '}{trouble && '! '}{name}{!back && ' ›'}</button>;
@@ -250,7 +251,7 @@ function Hop({ session }: { readonly session: Session }): ReactElement | null {
       onPointerUp={(event) => { const from = start.current; if (from?.id !== event.pointerId) return; start.current = null; const next = turned(session, event.clientX - from.x); swiped.current = next !== null; if (next !== null) session.visit(next.rock); }}
       onPointerCancel={(event) => { if (start.current?.id === event.pointerId) start.current = null; }}
       onClickCapture={(event) => { if (event.detail > 0 && swiped.current) event.stopPropagation(); }}>
-      {before !== null && before !== after && to(before, true)}<h2>{nameOf(session.state, session.rock)}</h2>{placeOf(session.state, session.rock) !== null && <button type="button" className={after === null ? 'ahead' : 'both'} data-testid="all" onClick={() => { stepBack(session); }}>See all</button>}{after !== null && to(after, false)}
+      {before !== null && before !== after && to(before, true)}<h2>{nameOf(session.state, session.rock)}</h2>{(placeOf(session.state, session.rock) !== null || (session.rock === 0 && besideHarbour(session.state))) && <button type="button" className={after === null ? 'ahead' : 'both'} data-testid="all" onClick={() => { stepBack(session); }}>See all</button>}{after !== null && to(after, false)}
     </div>
   );
 }

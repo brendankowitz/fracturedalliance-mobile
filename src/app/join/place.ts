@@ -79,7 +79,8 @@ function newDock(at: string): GameState {
   step(state);
   if (at === 'gate') return state;
   apply(state, { type: 'playEvidence' });
-  apply(state, { type: 'chooseEnd', end: 'force' });
+  apply(state, { type: 'chooseEnd', end: at === 'line' ? 'choice' : 'force' });
+  if (at === 'line') { state.harbour.streets.fill('open', 0, 2); return state; }
   // `dock-3`: the third deck is in front of us.
   const { push, streets } = state.harbour, deck = Math.max(0, Math.min(DECKS, Number(at) || 0) - 1);
   if (push === undefined || deck === 0) return state;
@@ -99,7 +100,7 @@ function profileFor(state: GameState): Profile {
   return { ...(state.contract === '7' ? AT_LAST : newProfile(11)), contract: state.contract, run: state, heard, flown: true };
 }
 
-/** What the address asks for: `?join` or `?join=pushed`, and `-after` for what comes after it. `?join=dock-gate` and `?join=dock` are the gate of the harbour and what can follow. It is gone when the window is closed. */
+/** What the address asks for: `?join` or `?join=pushed`, and `-after` for what comes after it. `?join=dock-gate`, `?join=dock-line` and `?join=dock` are the gate of the harbour and what can follow. It is gone when the window is closed. */
 export async function trialStore(asked: string): Promise<ProfileStore> {
   await loadTale();
   const [mood, after] = asked.split('-');
