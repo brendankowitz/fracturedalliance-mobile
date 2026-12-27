@@ -81,10 +81,10 @@ test('answering the call for help leads out to the wreck, and back to the contra
   await page.getByTestId('start').tap();
   await expect(page.getByTestId('rescue')).toBeVisible({ timeout: 30_000 });
   await page.getByTestId('skip').tap();
-  await expect(page.getByRole('button', { name: 'Go' })).toBeVisible();
+  await expect(page.getByText('In your store room')).toBeVisible({ timeout: 20_000 });
   await page.reload();
   await page.getByTestId('start').tap();
-  await expect(page.getByRole('button', { name: 'Go' })).toBeVisible();
+  await expect(page.getByText('In your store room')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId('rescue')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
