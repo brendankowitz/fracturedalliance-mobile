@@ -52,13 +52,15 @@ function wordsFor(session: Session, line: LineState): string {
   return hears <= open ? LINE.low : LINE.heard[hears] ?? '';
 }
 
-/** Whether the finger may let go of it like this: it reaches as far up as before, or what it had was about to break. */
-function helps(line: LineState, path: readonly number[], done: boolean): boolean {
+/** A finger that is still down, an arrow, which nobody lifts, and either of them once it is done: a finger that is lifted, or Enter. */
+type Hand = 'finger' | 'arrow' | 'done';
+/** Whether the line may be laid like this: it reaches as far up as before, or what it had was about to break. A finger that is down may still be on its way to all the rest of it. */
+function helps(line: LineState, path: readonly number[], hand: Hand): boolean {
   const next = laid(line, path), live = carried(line), at = line.cord.indexOf(path[0] ?? -1);
   if (next === null) return false;
   if (at >= live.length - 1) return true;
   const before = reach(line), after = reach({ ...line, ...next });
-  return after >= before && (next.loose.length === 0 || done) ? true : done && line.threats.some(({ lamp }) => lamp === live[at + 1]);
+  return after >= before && (next.loose.length === 0 || hand !== 'finger') ? true : hand === 'done' && line.threats.some(({ lamp }) => lamp === live[at + 1]);
 }
 function lay(session: Session, path: readonly number[]): void { session.send({ type: 'lay', path }); }
 
@@ -71,9 +73,9 @@ function endOf(line: LineState): number {
   return (threat > 0 ? live[threat - 1] : live.at(-1)) ?? 0;
 }
 /** On to this lamp, or back to the one before. Whatever helps as it is becomes a part of the line at once. */
-function goOn(session: Session, line: LineState, path: readonly number[], to: number, done: boolean): { readonly path: readonly number[]; readonly laid: boolean } {
+function goOn(session: Session, line: LineState, path: readonly number[], to: number, hand: Hand): { readonly path: readonly number[]; readonly laid: boolean } {
   const next = path.at(-2) === to ? path.slice(0, -1) : [...path, to];
-  if (next.length < 2 || !helps(line, next, done)) return { path: next, laid: false };
+  if (next.length < 2 || !helps(line, next, hand)) return { path: next, laid: false };
   lay(session, next);
   return { path: next.slice(-1), laid: true };
 }
@@ -94,11 +96,12 @@ function drag(session: Session, scene: Line, { from, to, held, phase }: Drag): C
   // What the arrows were drawing gives way to a finger.
   const hand = look === null || look.at === null ? begin(line, held) : look, start = hand.from === null ? null : scene.place(hand.from), at = start === null ? to : { x: start.x + (to.x - from.x) * FURTHER, y: start.y + (to.y - from.y) * FURTHER };
   let { path } = hand, cue: CueName | null = null;
+  const by = phase === 'drop' ? 'done' : 'finger';
   // Whatever it began on has gone dark under the finger.
   if (!line.cord.includes(path[0] ?? -1)) return stop(null);
   const last = path.at(-1) ?? 0, ways = around(line, path), next = scene.nearest(at, [last, ...ways], 90), over = next === null || next === last ? null : next;
   const reached = over !== null && scene.nearest(at, [over], isLit(line, over) ? REACHES : FERRIED) !== null;
-  if (over !== null && (reached || phase === 'drop')) { const on = goOn(session, line, path, over, phase === 'drop'); path = on.path; cue = on.laid ? null : 'tap'; } else if (path.length > 1 && helps(line, path, phase === 'drop')) { lay(session, path); path = path.slice(-1); }
+  if (over !== null && (reached || phase === 'drop')) { const on = goOn(session, line, path, over, by); path = on.path; cue = on.laid ? null : 'tap'; } else if (path.length > 1 && helps(line, path, by)) { lay(session, path); path = path.slice(-1); }
   if (phase === 'drop') return stop(path.length > 1 ? 'refuse' : cue);
   session.looks.line = { path, next: reached ? null : over, at, from: hand.from };
   session.changed();
@@ -106,15 +109,21 @@ function drag(session: Session, scene: Line, { from, to, held, phase }: Drag): C
 }
 
 const ARROWS: Readonly<Record<string, Point>> = { ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 }, ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 } };
-/** An arrow takes the line to the lamp that lies that way, from its end or from before a lamp that he is after. Escape lets go of it. */
+/** An arrow takes the line to the lamp that lies that way, from its end or from before a lamp that he is after. It is laid as soon as it reaches as high as before, or with Enter. Escape lets go of it. */
 export function press(session: Session, key: string): boolean {
   const { line } = session.state.harbour, way = ARROWS[key], look = session.looks.line;
-  if (line === null || line.quiet !== null || (way === undefined && key !== 'Escape')) return false;
-  if (way === undefined) { if (look === null) return false; session.looks.line = null; session.changed(); return true; }
+  if (line === null || line.quiet !== null || (way === undefined && key !== 'Escape' && key !== 'Enter')) return false;
+  if (way === undefined) {
+    if (look === null || (key === 'Enter' && !helps(line, look.path, 'done'))) return false;
+    if (key === 'Enter') lay(session, look.path);
+    session.looks.line = null;
+    session.changed();
+    return true;
+  }
   const path = look !== null && line.cord.includes(look.path[0] ?? -1) ? look.path : [endOf(line)], here = LAMPS[path.at(-1) ?? 0] ?? { x: 0, y: 0 };
   const best = around(line, path).map((n) => { const { x = 0, y = 0 } = LAMPS[n] ?? {}, dx = x - here.x, dy = y - here.y; return { n, straight: (dx * way.x + dy * way.y) / Math.hypot(dx, dy) }; }).filter(({ straight }) => straight > 0.35).sort((a, b) => b.straight - a.straight)[0];
   if (best === undefined) return true;
-  const on = goOn(session, line, path, best.n, false);
+  const on = goOn(session, line, path, best.n, 'arrow');
   session.looks.line = on.path.length > 1 ? { path: on.path, next: null, at: null, from: null } : null;
   session.changed();
   return true;
@@ -132,7 +141,7 @@ function useKeys(session: Session): void {
 function tap(session: Session, scene: Line, at: Point): CueName | null {
   const { line } = session.state.harbour;
   if (line === null || line.quiet !== null) return null;
-  const n = scene.nearest(at, LAMPS.map((_, lamp) => lamp).filter((lamp) => lamp > 0 && isOut(line, lamp)), HOLDS), live = carried(line), from = n === null ? undefined : [...live].reverse().find((lamp) => helps(line, [lamp, n], true));
+  const n = scene.nearest(at, LAMPS.map((_, lamp) => lamp).filter((lamp) => lamp > 0 && isOut(line, lamp)), HOLDS), live = carried(line), from = n === null ? undefined : [...live].reverse().find((lamp) => helps(line, [lamp, n], 'done'));
   if (n === null || live.includes(n)) return null;
   if (from === undefined) return 'refuse';
   lay(session, [from, n]);

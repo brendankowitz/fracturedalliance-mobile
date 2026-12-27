@@ -116,6 +116,34 @@ describe('without a hand over the picture', () => {
   });
 });
 
+describe('the first lesson with the arrows', () => {
+  /** He is after the fourth lamp, and waits with his plug until nothing of ours hangs on it. */
+  function lesson(): ReturnType<typeof begun> {
+    const now = begun();
+    draw(now.session, ...[0, 1, 4, 6, 9].map(place));
+    now.line.threats = [{ lamp: 6, by: 'plug', left: WARNING, met: false }];
+    return now;
+  }
+  it('lays the way round by itself as soon as it reaches as high as before', () => {
+    const { session, line } = lesson();
+    for (const key of ['ArrowRight', 'ArrowUp', 'ArrowUp']) press(session, key);
+    expect(line.cord.slice(0, 3)).toEqual([0, 1, 4]);
+    expect(line.cord).not.toContain(6);
+    expect(session.looks.line).toBeNull();
+    for (let n = 0; n <= WARNING; n += 1) step(session.state);
+    expect(line.taught).toBe(true);
+  });
+  it('and lays with Enter what does not reach that high yet', () => {
+    const { session, line } = lesson();
+    line.cord = [0, 1, 4, 6, 9, 12];
+    press(session, 'ArrowRight');
+    expect(line.cord).toEqual([0, 1, 4, 6, 9, 12]);
+    expect(press(session, 'Enter')).toBe(true);
+    expect([line.cord.includes(6), session.looks.line]).toEqual([false, null]);
+    expect(press(session, 'Enter')).toBe(false);
+  });
+});
+
 it('everybody who has something to say meanwhile has one moment for it, and only if they are with us', () => {
   const { session, line } = begun(), all = taleWords().TALE_ENDINGS.choice.during.flatMap(({ voiced }) => voiced ?? []), seen = new Set<string>();
   const look = (): void => { const id = saidNow(session, line); if (id !== null) seen.add(id); };
