@@ -34,6 +34,14 @@ export const CONTRACT_7: TaleContract = {
     { id: '7-alone-vex', who: 'crew', only: { vex: 'stormed' }, when: 'After the first harbour raid', lines: ['No court ships, captain. We did look. We had left a gap for them.'], replies: [{ text: 'Close the gap' }] },
     { id: '7-alone-elder', who: 'crew', only: PUSHED, when: 'After the second harbour raid', lines: ['There is one lamp on, in one of the Elder\'s ships. A long way behind us. It is not coming any closer.', 'Hobb, who does our lamps, waved one at it. We think that it saw.'], replies: [{ text: 'Leave our lamps on too' }] },
     { id: '7-crew', who: 'crew', when: 'Day 30 or later', lines: ['You can see the old street plan from up here. That was the station. That was a park.', 'Half of us are from down there, you know. We never said. You never asked, and that was kind.'], replies: [{ text: 'Which street was yours?', after: [{ who: 'crew', lines: ['Lamp Street, mostly. The cook says that she was two doors down from a very good bakery. The cook says so every day.'] }] }] },
+    {
+      id: '7-lamp', who: 'crew', only: PUSHED, when: 'Day 38 or later',
+      lines: ['One of the Elder\'s ships is still behind us, captain. Its lamp is very weak now. We think that it has no ember left.', 'We could put some out for it, and fly on. Nobody would have to say anything.'],
+      replies: [
+        { text: 'Put some out for them', likely: 'Costs 6 ember. It does not bring them back.', effects: [{ crates: { ore: 'ember', n: -6 } }], after: [{ who: 'crew', lines: ['They waited until we were a long way ahead. Then they took it in.', 'The lamp is bright again. It went off and on, once. Hobb says that it was only a loose wire.'] }] },
+        { text: 'Our engines need it', likely: 'Costs nothing. They have to manage.', after: [{ who: 'crew', lines: ['Another of their ships has come and towed it home. So they are all right, captain.', 'It is very dark behind us now. Hobb has left our lamp on all the same.'] }] },
+      ],
+    },
     { id: '7-helion', who: 'helion', when: 'Day 45 or later', lines: ['Helion reminds you that anything found on company time belongs to the company.', 'This includes rocks, ore, recordings, and any feelings about the recordings.'], replies: [{ text: 'I do not work for you' }] },
     { id: '7-odo', who: 'odo', when: 'Day 60 or later', lines: ['I can see my kitchen from here. The light is on, and somebody has tidied it.', 'Do you know what I keep thinking about? He always held my coat. I never once asked him if he was cold.'], replies: [{ text: 'Nearly home, Odo' }] },
     { id: '7-late', who: 'marlow', look: 'advisor', when: 'Day 90 or later, before the harbour is reached', lines: ['Day 120 is not far off, captain. We could always say that we got lost.', 'I once waited for somebody to pick up, and I did not get up and go there. I think about the walk. It was not far.'], replies: [{ text: 'On we go, then' }] },

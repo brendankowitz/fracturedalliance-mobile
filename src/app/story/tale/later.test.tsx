@@ -290,6 +290,24 @@ it('contract 7 lets only those speak who are still with us', () => {
   expect(heard('stormed', 'pushed', `${LASTING}6-read`)).toEqual(['7-empty-chairs', '7-alone-vex', '7-alone-elder']);
 });
 
+it('contract 7 asks once, about day 38, what becomes of the ship behind us, and only whoever pushed the Elder', () => {
+  const on = (elder: 'asked' | 'pushed', vex: 'asked' | 'stormed', day: number): Call[] => {
+    const state = game('7', { ...NEW_TALE, vex, elder }), heard: string[] = [...ABOARD], calls: Call[] = [];
+    state.tick = (day - 1) * DAY;
+    for (let call = nextCall(state, heard, charter); call !== null; call = nextCall(state, heard, charter)) { heard.push(call.id); calls.push(call); }
+    return calls.filter(({ id }) => id === '7-lamp');
+  };
+  for (const vex of ['asked', 'stormed'] as const) {
+    expect(on('asked', vex, 38)).toEqual([]);
+    expect(on('pushed', vex, 37)).toEqual([]);
+    const [call] = on('pushed', vex, 38);
+    expect(call?.who).toBe('crew');
+    expect(call?.voiced).toBeUndefined();
+    // One of the two costs something, and the other is always open.
+    expect(call?.replies.map(({ cost }) => cost)).toEqual([[{ crates: { ore: 'ember', n: -6 } }], undefined]);
+  }
+});
+
 it('contract 7 has our friends speak while they are there, and our crew once a raid is over, not when the next one is planned', () => {
   const rang = (vex: 'asked' | 'stormed', elder: 'asked' | 'pushed'): Readonly<Record<string, number>> => {
     const state = game('7', { ...NEW_TALE, vex, elder }), heard: string[] = [...ABOARD], days: Record<string, number> = {}, [anvil] = state.rocks;

@@ -19,6 +19,8 @@ export const contract7: ContractCalls = {
     '7-friend-vex': areBeside('kryll'), '7-friend-elder': areBeside('grund'),
     '7-alone-vex': (s) => raids(s) > 0, '7-alone-elder': (s) => raids(s) > 1,
     '7-crew': onTheWay(30),
+    // Both roads are quiet from about day 34 to 45.
+    '7-lamp': onTheWay(38),
     '7-helion': onTheWay(45),
     '7-odo': onTheWay(60),
     '7-late': onTheWay(90),
