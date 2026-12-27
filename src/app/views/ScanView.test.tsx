@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { addColony, beltRock, homes, siteOf, type BeltRock } from '@game/belt';
-import { DAY } from '@game/content';
+import { BUILD_TICKS, DAY } from '@game/content';
 import { newGame } from '@game/newGame';
 import { homeOf } from '@game/relations';
 import { PLAIN } from '@game/rules';
@@ -240,5 +240,19 @@ it('says on their rock who is with us and who is gone, whether or not a fleet co
     expect(screen.getByTestId('card').textContent).toContain(words);
     expect(screen.getByTestId('card').textContent).not.toContain('Trust');
     unmount();
+  }
+});
+it('offers no attack and no ramming to whoever is settled, by a button or by a line, but still a look and a flight there', () => {
+  for (const vex of [null, 'asked', 'stormed'] as const) {
+    const state = newGame('7', 5, { ...PLAIN, tale: { ...NEW_TALE, vex } }), [anvil] = state.rocks, theirs = rockOf(state, ({ owner }) => owner === 'kryll').id, session = new Session(state, [], true);
+    anvil.buildings.push({ ...newBuilding(900, 'engine', 1, BUILD_TICKS), on: true });
+    state.relations.known = ['kryll'];
+    const { unmount } = panel(session, theirs), buttons = screen.getAllByRole('button').map((button) => button.textContent), settled = vex !== null;
+    expect(buttons.some((name) => name.startsWith('Attack'))).toBe(!settled);
+    expect(buttons.some((name) => name.startsWith('Ram'))).toBe(!settled);
+    if (settled) { screen.getByTestId('move'); expect(buttons.some((name) => /look/i.test(name))).toBe(true); }
+    unmount();
+    scanView.drag?.(session, { rockAt: ({ x }: { x: number }) => x } as unknown as BeltMap, { from: { x: 0, y: 0 }, to: { x: theirs, y: 0 }, held: 0, phase: 'move' });
+    expect(session.looks.map.pull?.says.startsWith('Attack')).toBe(!settled);
   }
 });
