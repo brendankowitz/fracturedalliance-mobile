@@ -3,7 +3,7 @@ import { CELLS } from '@game/board';
 import { canBuild, costToBuild, fits, lacking, oreUnder, roomIn, stored, storeSize, supply, tightest } from '@game/colony';
 import { BUILDINGS, DAY, ORES, TICKS_PER_SECOND, type Kind, type Ore } from '@game/content';
 import { newGame } from '@game/newGame';
-import { crewOf, idleOn, isClosed, stayCost } from '@game/owned';
+import { crewOf, goAnyway, idleOn, isClosed, stayCost, wantOut } from '@game/owned';
 import { isLast, staysHome, SUPPER, type Order } from '@game/patches';
 import { canDeepen, drillCost, scenarioSetup } from '@game/quick';
 import type { Scenario } from '@game/rules';
@@ -97,7 +97,7 @@ function inOwned(state: GameState, careful: boolean, way: Way): void {
     // Together: money while it is cheap for how many it keeps, and never the last guns.
     const pay = way === 'pays' || (way === 'both' && (dear || cost < 0.55 * state.credits));
     if (pay && pays) apply(state, { type: 'keepPeople' });
-    else if (way !== 'pays' && !dear) apply(state, { type: 'closeDown' });
+    else if (way !== 'pays' && !dear && goAnyway(wantOut(state)) < wantOut(state)) apply(state, { type: 'closeDown' });
   }
   const plan = supply(state, anvil, true);
   // Guns first: whoever is short of workers shuts what matters least.
