@@ -54,7 +54,7 @@ export function WinCard({ session, rock, who }: { readonly session: Session; rea
       {asked !== null ? <Promise state={state} who={who} how={asked} /> : [
         <p key="who">{atStart(shortOf(who, state))} lives here. Trust {state.relations.trust[who]} of {MOST_TRUST}.</p>,
         <p key="ask" className={askLacks === null ? 'green' : ''}>{askLacks === null ? 'They would come if we asked.' : `To ask: ${askLacks[0]?.toLowerCase() ?? ''}${askLacks.slice(1)}.`}</p>,
-        ...(state.joining.held < (contractOf(state).joins?.held ?? 0) ? [<p key="rule">A raid counts when the raiders are gone and no more than {MAY_FALL} of our buildings fell.</p>] : []),
+        ...(state.joining.held < (contractOf(state).joins?.held ?? 0) ? [<p key="rule">{state.joining.held} of {contractOf(state).joins?.held} raids held off. One counts if no more than {MAY_FALL} of our buildings falls.</p>] : []),
         <p key="push" className={pushLacks === null ? 'amber' : ''}>{pushLacks === null ? `We could push them. ${enginesOn(state)} engines run.` : `To push: ${pushLacks[0]?.toLowerCase() ?? ''}${pushLacks.slice(1)}.`}</p>,
       ]}
     </Card>

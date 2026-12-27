@@ -155,7 +155,7 @@ it('forgets a push too, when the ember for it is gone', () => {
 it('says after each raid whether it counts, and on the card why', () => {
   const state = begin(), said = (event: { type: 'raidHeld'; held: number } | { type: 'raidMissed'; fell: number }): string | null | undefined => (event.type === 'raidHeld' ? joiningTells.notes?.raidHeld?.(event, state) : joiningTells.notes?.raidMissed?.(event, state));
   show(state);
-  expect(text()).toContain('A raid counts when the raiders are gone and no more than 1 of our buildings fell.');
+  expect(text()).toContain('0 of 3 raids held off. One counts if no more than 1 of our buildings falls.');
   expect(said({ type: 'raidHeld', held: 1 })).toBe('That is 1 of 3. The Elder saw it.');
   expect(said({ type: 'raidMissed', fell: 3 })).toBe('That one does not count: we lost 3 buildings.');
   // Nobody counts any more once there are enough.

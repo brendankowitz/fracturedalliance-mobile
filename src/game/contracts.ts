@@ -203,7 +203,7 @@ const TALE_6: ContractDef = {
   name: 'Crossfire', grant: 1800, goal: { kind: 'join' }, deadline: 110, plate: 6, next: ['7'], ready: true,
   views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine'], raids: [], deals: true,
   later: { engine: 8 }, mostTrust: { kryll: 3, hollum: 2, grund: 2 },
-  joins: { who: 'grund', trust: 4, held: 3, engines: 2, against: { who: 'hollum', first: 24, every: 18, ships: [2, 3, 5, 5, 6] } },
+  joins: { who: 'grund', trust: 4, held: 3, engines: 2, against: { who: 'hollum', first: 24, every: 18, ships: [2, 3, 4, 5, 6] } },
   small: true,
   orders: [
     { day: 12, who: 'grund', ore: 'greyline', crates: 26, days: 26 },

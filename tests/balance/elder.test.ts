@@ -19,10 +19,11 @@ describe('the Elder', () => {
   it.each(WAYS)('can still be won by somebody whom nobody likes, %s', (way) => {
     expect(won(way, 'steady', 8, DISLIKED).length).toBeGreaterThanOrEqual(6);
   }, 240_000);
-  it.each(WAYS)('is not given away, %s, and not out of reach of a careless hand', (way) => {
+  // One building may fall in a raid that counts, so whoever asks gets there without much care. Whoever pushes has to look after two engines and the ember.
+  it.each([['asked', 4, 23], ['pushed', 8, 14]] as const)('is not given away, %s, and not out of reach of a careless hand', (way, least, most) => {
     const wins = won(way, 'careless', 24).length;
-    expect(wins).toBeGreaterThanOrEqual(4);
-    expect(wins).toBeLessThanOrEqual(20);
+    expect(wins).toBeGreaterThanOrEqual(least);
+    expect(wins).toBeLessThanOrEqual(most);
   }, 240_000);
   it('stays with us, and so do their people, when they were asked. Pushed, nobody is left there', () => {
     const there = (way: Way): readonly [number, string | undefined, number] => { const { state } = win(way, 'steady', 2), [piece] = state.joining.pieces, colony = state.rocks.find(({ rock }) => rock === piece?.rock); return [state.joining.pieces.length, piece?.how, colony?.people ?? -1]; };
