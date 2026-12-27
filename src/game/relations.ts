@@ -183,6 +183,10 @@ export function wouldTrust(state: GameState, who: Rival): boolean {
 export const atPeace = (state: GameState, who: Rival): boolean => state.relations.truce[who] !== null;
 /** Whether nobody is left to talk to, or to send ships: their command is gone, or they have become a part of us. */
 export const isBroken = (state: GameState, who: Rival): boolean => state.relations.broken.includes(who) || isPart(state, who);
+/** Whether the court has been opened, in the new story. Whoever was asked is a friend, and one that was stormed is empty: either way no ship of Vex's ever comes for us again. */
+export const isSettled = ({ tale }: GameState, who: Rival): boolean => who === 'kryll' && tale !== null && tale.vex !== null;
+/** Whether we stormed them, so that nobody is there any more to sign, buy or be given anything. */
+export const hasLeft = ({ tale }: GameState, who: Rival): boolean => who === 'kryll' && tale?.vex === 'stormed';
 /** Ticks until a truce runs out. */
 export function truceLeft(state: GameState, who: Rival): number | null {
   const signed = state.relations.truce[who];
@@ -251,7 +255,7 @@ function nextHunt({ rocks: [anvil], fleet: { contempt }, belt: { journeys }, tic
 
 /** Sends a raid for what they think of us. Under a truce they first break it, and that takes longer. */
 export function comeFor(state: GameState, who: Rival, ships: number, events: GameEvent[]): void {
-  if (isCalm(state)) return;
+  if (isCalm(state) || isSettled(state, who)) return;
   const { relations } = state, days = atPeace(state, who) ? BREAKING_DAYS : ANNOUNCED_DAYS, due = nextDue(state, who, days), before = relations.breaking[who];
   // They are on their way already, and only bring more.
   if (before !== null) { relations.breaking[who] = { ...before, ships: Math.max(ships, before.ships) }; return; }
@@ -293,7 +297,7 @@ export function makeWay(state: GameState, who: Rival, due: number, own: readonly
 }
 
 /** Whether no trust at all is a reason for them to come. The Elder never does. Whoever is at war over us has a timetable, and needs no other reason. Whoever we stand with needs us, however little they like it. A timetable has also everybody on the way to the courthouse, and whoever minds whom we want beside us. */
-export const canAnger = (state: GameState, who: Rival): boolean => !(PEACE_DAYS[who] === Infinity || isLast(state) || signsNothing(state, who) || who === refusedBy(state) || who === state.sides.ally || (state.sides.ally === 'nobody' && who !== 'kryll'));
+export const canAnger = (state: GameState, who: Rival): boolean => !(PEACE_DAYS[who] === Infinity || isSettled(state, who) || isLast(state) || signsNothing(state, who) || who === refusedBy(state) || who === state.sides.ally || (state.sides.ally === 'nobody' && who !== 'kryll'));
 /** At no trust at all they come, again and again. */
 function angers(state: GameState, who: Rival, events: GameEvent[]): void {
   const { sent, last } = state.relations.raids[who];
@@ -345,8 +349,8 @@ function keepTruce(state: GameState, who: Rival, events: GameEvent[]): void {
     if (fullTurns(age) > fullTurns(age - DAY)) { speak(state, who, 'trustUp'); changeTrust(state, who, 1, events); }
     if (age >= TRUCE.days * DAY) { relations.truce[who] = null; events.push({ type: 'truceOver', who }); }
   }
-  // Whoever makes demands has a truce of their own to offer, in the story.
-  if (canSign(state, who) && !relations.offered.includes(who) && contractOf(state).demands?.who !== who) {
+  // Whoever makes demands has a truce of their own to offer, in the story. A friend need not offer to stop.
+  if (canSign(state, who) && !isSettled(state, who) && !relations.offered.includes(who) && contractOf(state).demands?.who !== who) {
     relations.offered.push(who);
     ring(state, who, 'truceOffer', events);
   }
@@ -370,7 +374,7 @@ export const isRaiding = (state: GameState, who: Rival): boolean =>
   raidsBy(state, who).length > 0 || state.rocks.some(({ owner, ships }) => owner === 'us' && ships.some(({ side }) => side === who) && !ships.some(({ side, hull }) => side === who && hull === 'contempt'));
 /** What has been announced still comes. A truce is for afterwards. */
 /** Whoever comes for us because of whom we want beside us signs nothing before that is settled, and whoever has something to hide never does. */
-export const signsNothing = (state: GameState, who: Rival): boolean => { const { joins, harbour } = contractOf(state); return harbour?.against.who === who || (joins?.against.who === who && !isPart(state, joins.who)); };
+export const signsNothing = (state: GameState, who: Rival): boolean => { const { joins, harbour } = contractOf(state); return hasLeft(state, who) || harbour?.against.who === who || (joins?.against.who === who && !isPart(state, joins.who)); };
 export const canSign = (state: GameState, who: Rival): boolean => !signsNothing(state, who) && state.relations.trust[who] >= TRUCE_TRUST && !atPeace(state, who) && !isBroken(state, who) && !isRaiding(state, who);
 /** An offer that can no longer be signed is taken back, and may be made again. */
 function takeBack(state: GameState): void {
@@ -389,7 +393,7 @@ function sign(state: GameState, who: Rival, events: GameEvent[]): void {
 }
 
 /** In the last contract of the new story he cannot be bought either. */
-export const takesNothing = (state: GameState, who: Rival): boolean => contractOf(state).harbour?.against.who === who;
+export const takesNothing = (state: GameState, who: Rival): boolean => hasLeft(state, who) || contractOf(state).harbour?.against.who === who;
 export const canGift = (state: GameState, who: Rival, ore: Ore): boolean => { const { relations, rocks: [{ stores }] } = state; return !takesNothing(state, who) && !relations.gifted.includes(who) && !relations.broken.includes(who) && relations.trust[who] < MOST_TRUST && stores[ore] >= GIFT.crates; };
 /** What we could send: what they like, or else whatever there is enough of. */
 export const giftFor = (state: GameState, who: Rival): Ore => [GIFT.likes[who], ...ORES].find((ore) => canGift(state, who, ore)) ?? GIFT.likes[who];
@@ -526,7 +530,7 @@ function payBack(state: GameState, events: GameEvent[]): void {
 
 /** At trust 5 they send help to a raid on us, but never against their own. */
 function sendHelp(state: GameState, colony: Colony, events: GameEvent[]): void {
-  const who = RIVALS.find((each) => state.relations.trust[each] === MOST_TRUST && !isBroken(state, each) && !colony.ships.some((ship) => ship.side === each));
+  const who = RIVALS.find((each) => state.relations.trust[each] === MOST_TRUST && !isBroken(state, each) && !hasLeft(state, each) && !colony.ships.some((ship) => ship.side === each));
   if (who === undefined) return;
   state.relations.helper = who;
   // Over our rock they are ours, and are drawn as theirs.

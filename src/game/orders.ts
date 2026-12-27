@@ -5,7 +5,7 @@
 import { bank } from './colony';
 import { count, flag, list, one, shape } from './check';
 import { DAY, ORE, ORES, type Ore } from './content';
-import { changeTrust, forgetCalls, isBroken, ring, RIVALS, speak } from './relations';
+import { changeTrust, forgetCalls, hasLeft, isBroken, ring, RIVALS, speak } from './relations';
 import { mixSeed } from './rng';
 import { contractOf, type GameState, type Rival } from './state';
 import type { GameEvent, System } from './systems';
@@ -58,7 +58,7 @@ export const orderOf = (state: GameState, who: Rival): Order | undefined => stat
 function arrive(state: GameState, { who, ore, crates, days }: OrderPlan, events: GameEvent[]): void {
   const { orders } = state, id = orders.made;
   orders.made += 1;
-  if (isBroken(state, who)) return;
+  if (isBroken(state, who) || hasLeft(state, who)) return;
   // A crate or two either way, so that no two charters ask for quite the same.
   const wants = crates + (mixSeed(state.seed, 500 + id) % 3) - 1;
   orders.open.push({ id, who, ore, crates: wants, sent: 0, unpaid: 0, pay: inFives(wants * ORE[ore].price * PREMIUM), due: state.tick + days * DAY, passed: false });
