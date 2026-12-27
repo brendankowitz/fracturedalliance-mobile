@@ -6,8 +6,8 @@ import type { ContractStory, StoryContractId } from '../contracts';
 export type TaleSpeaker = Speaker | 'somebody';
 /** Who or what is on the glass, when it is not simply whoever is speaking. */
 export type TaleLook = 'hiding' | 'sos' | 'news' | 'recording' | 'advisor';
-/** What the big choices set in motion: the flight to fetch Odo, the two ways into the court, the two ways to the Elder, and the two endings. */
-export type TaleDeed = Deed | 'rescue' | 'ask-vex' | 'storm-vex' | 'ask-elder' | 'push-elder' | 'choice' | 'force';
+/** What the big choices set in motion: the flight to fetch Odo, and the two ways into the court. */
+export type TaleDeed = Deed | 'rescue' | 'ask-vex' | 'storm-vex';
 
 /** For whom something is said. What is not named here makes no difference to it. */
 export interface Only {
@@ -52,10 +52,12 @@ export interface TaleCall extends Omit<Call, 'who' | 'replies'>, TaleTalk {
 
 /** The first one that is `only` for this charter is the one that is said. */
 export type OneOf = readonly TaleTalk[];
-export interface TaleContract extends Omit<ContractStory, 'opening' | 'mid' | 'won' | 'lost' | 'war'> {
+export interface TaleContract extends Omit<ContractStory, 'opening' | 'mid' | 'won' | 'forced' | 'lost' | 'war'> {
   readonly opening: readonly TaleCall[];
   readonly mid: readonly TaleCall[];
   readonly won: OneOf;
+  /** Instead of that, for whoever took the harbour by force. */
+  readonly forced?: TaleTalk;
   readonly lost: { readonly deadline: OneOf; readonly command: OneOf };
 }
 

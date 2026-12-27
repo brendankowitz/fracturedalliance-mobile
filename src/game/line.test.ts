@@ -126,7 +126,10 @@ describe('how it ends', () => {
   it('once they all believe us he has a moment to himself, and then the last street opens', () => {
     const { state, line } = held();
     line.heard = 1;
+    Object.assign(line.ferries[0] ?? {}, { state: 'there', lamp: line.cord[1] });
+    line.dark[line.cord[1] ?? 0] = DARK;
     expect(wait(state, 4).map(({ type }) => type)).toEqual(['street', 'street', 'street', 'nobodyLeft']);
+    expect(line.ferries.map(({ state: is }) => is)).toEqual(['home', 'home', 'home']);
     wait(state, QUIET - 1);
     expect([state.harbour.settled, state.harbour.streets]).toEqual([false, ['open', 'open', 'open', 'lit']]);
     wait(state, 1);

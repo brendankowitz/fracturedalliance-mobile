@@ -35,7 +35,7 @@ const CHOICE: TaleEnding = {
   ],
   during: [
     spoken('wren', { 'choice-cut': 'I am going to cut this line. It is for everybody\'s safety.', 'choice-which': '...Which one is it? There are rather a lot of them.' }),
-    spoken('crew', { 'choice-street': 'One street has opened its doors, captain. They have put a lamp out, so that the next street can see.' }),
+    spoken('crew', { 'choice-street': 'One deck has opened its doors, captain. They have put a lamp out, so that the next deck can see.' }),
     { ...VEX, ...spoken('vex', { 'choice-letter': 'He has written me a letter of complaint. It has arrived. That is how I know that he is desperate.' }) },
     { ...ELDER, ...spoken('elder', { 'choice-ringing': 'We are ringing the harbour again. All of us, one after another. This time they put us through.' }) },
     spoken('odo', { 'choice-brill': 'Brill rang me! She cooked on my ferries for forty years. She said, "You sound thin." She knew me, my friend!' }),
@@ -88,7 +88,7 @@ const FORCE: TaleEnding = {
   ],
   during: [
     spoken('wren', { 'force-ferries': 'All ferries, please. In good order. No. In any order. Please.' }),
-    spoken('crew', { 'force-dark': 'The first street has gone dark, captain. That was the last ferry out of it. We counted them twice.' }),
+    spoken('crew', { 'force-dark': 'The first deck has gone dark, captain. That was the last ferry out of it. We counted them twice.' }),
     spoken('odo', { 'force-kitchen': 'That is my kitchen. Everybody is out of it. ...Go slower.' }),
     { look: 'advisor', ...spoken('marlow', { 'force-standing': 'I could stop one of them. I am not touching anything. I am only saying that I have stood up.' }) },
     spoken('wren', { 'force-my-way': 'You see? Nobody asked them. You did it my way.' }),

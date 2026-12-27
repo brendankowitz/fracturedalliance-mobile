@@ -51,7 +51,7 @@ export interface BeltOutcome { readonly state: GameState; readonly best: number;
 /** Always one that has a belt code. */
 export const freshSeed = (): number => (crypto.getRandomValues(new Uint32Array(1))[0] ?? 1) % CODES;
 /** What is heard while two rocks are brought together. */
-const NOISES: Readonly<Record<Noise, CueName>> = { roar: 'roar', siren: 'siren', grind: 'grind', touch: 'thud', crack: 'thud', fall: 'thud', bridge: 'dock', laid: 'place', done: 'gate', boat: 'whoosh', over: 'built', back: 'refuse', burst: 'boom', round: 'gun', dark: 'powerCut' };
+const NOISES: Readonly<Record<Noise, CueName>> = { roar: 'roar', siren: 'siren', grind: 'grind', touch: 'thud', crack: 'thud', fall: 'thud', bridge: 'dock', laid: 'place', done: 'gate', boat: 'whoosh', over: 'built', back: 'refuse', burst: 'boom', round: 'gun', dark: 'powerCut', lit: 'chime' };
 const LESS_MOTION = '(prefers-reduced-motion: reduce)';
 const ENDING_SECONDS = 1.8;
 /** Whoever has just brought two rocks together may look at them for so long, or until they touch something, and so soon after that touch the sheet comes. Not at once, or the same finger would press what is on it. */

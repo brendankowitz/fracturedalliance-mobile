@@ -12,6 +12,7 @@ import { apply, step } from '@game/step';
 import { hauler } from '@game/trade';
 import { taleFrom } from '@progress/address';
 import { deal } from '@progress/profile';
+import type { OneOf } from '../../story/tale/types';
 import { advice } from '../advice';
 import { Session } from '../Session';
 import { lastWord, storyOf } from '../story';
@@ -85,7 +86,7 @@ it.each([['&by=3b,5b&vex=asked', false], ['&by=3b,5b&vex=stormed', true]] as con
   show(state);
   tap('pushed');
   expect(sent).toEqual([]);
-  expect(text()).toContain(`Their people leave in boats. We get the rock, empty. Costs ${burnsADay(state)} ember.`);
+  expect(text()).toContain(`Their people leave in their ships. We get the rock, empty. Costs ${burnsADay(state)} ember.`);
   expect(text().includes('Only force remains')).toBe(closes);
   const { ember } = state.rocks[0].stores, needs = burnsADay(state);
   tap('pushed');
@@ -94,11 +95,11 @@ it.each([['&by=3b,5b&vex=asked', false], ['&by=3b,5b&vex=stormed', true]] as con
 });
 it('ends with the word that fits how it was won', () => {
   for (const how of ['asked', 'pushed'] as const) {
-    const state = begin(), { won, forced } = storyOf(state);
+    const state = begin(), { won } = storyOf(state);
     beginJoin(state, elderOf(state), 'grund', how, []);
     for (let n = 0; n < 200 * 30 && state.joining.run !== null; n += 1) { apply(state, { type: 'lean', on: state.joining.run.phase === 'pressing' }); apply(state, { type: 'landed' }); step(state); }
     expect(state.joining.pieces).toHaveLength(1);
-    expect(lastWord(state, 'won')).toBe(how === 'asked' ? won : forced);
+    expect(lastWord(state, 'won')).toBe((won as OneOf)[how === 'asked' ? 0 : 1]);
   }
 });
 it('the harbour signs nothing before it is settled, and the Elder listens to anybody', () => {

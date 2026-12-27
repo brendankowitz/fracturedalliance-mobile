@@ -22,11 +22,14 @@
 /* At the gate: whoever speaks, and what we say to it. */
 .play.on-dock:has(.gate) .footprint { height: calc(min(330px, 47vh) + env(safe-area-inset-bottom)); }
 /* When all is over, Concord stands in the middle of what is left free above the last words, somebody who speaks, or a recording. */
-.play.on-dock:has(.after) .footprint { height: calc(146px + env(safe-area-inset-bottom)); } .play.on-dock:has(.after .said) .footprint { height: calc(192px + env(safe-area-inset-bottom)); } .play.on-dock:has(.after .heard) .footprint { height: calc(38vh + 84px + env(safe-area-inset-bottom)); }
+.play.on-dock:has(.after) .footprint { height: calc(146px + env(safe-area-inset-bottom)); } .play.on-dock:has(.after .said) .footprint { height: calc(192px + env(safe-area-inset-bottom)); } .play.on-dock:has(.after .heard) .footprint { height: calc(298px + env(safe-area-inset-bottom)); }
 .sign { display: grid; place-items: center; color: #dfe8ff; } .sign > * { width: 72px; height: 72px; object-fit: contain; } .sign .emblem { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .gate .said { min-height: 104px; } .bar.believed i { background: linear-gradient(180deg, #ffe0a0, #e08a2a); transition: width .6s ease-out; } .gate .gauge b { min-width: 0; }
 .fa .option.way.shut { opacity: .75; filter: saturate(.5); }
-.gate .heard { display: grid; gap: 3px; max-height: 38vh; overflow-y: auto; font-size: 14px; line-height: 1.3; text-shadow: none; } .gate .heard p[class] { color: #8b93a6; }
+.gate .heard { display: grid; align-content: start; gap: 7px; min-height: 204px; font-size: 15.5px; line-height: 1.32; text-shadow: none; } .gate .heard h2 { display: flex; justify-content: space-between; align-items: baseline; } .gate .heard h2 small { font-size: 12px; color: #aeb6c8; } .gate .heard .noise { color: #8b93a6; }
+/* The chairs that are left at the end, over all of it. */
+.gate .last-picture { position: absolute; bottom: calc(100% + 14px); left: 50%; width: min(86vw, 330px, 40vh); transform: translateX(-50%); pointer-events: none; filter: drop-shadow(0 0 34px #04050c) drop-shadow(0 0 16px #04050c); animation: picture-comes .8s ease-out both; }
+@keyframes picture-comes { from { opacity: 0; } } @media (prefers-reduced-motion: reduce) { .gate .last-picture { animation: none; } }
 /* The way back to the gate stands below the ways to the other rocks, and beside whatever is under them on the left. A low screen has less ground to spare, so there it is one short line. */
 .spacer:has(.hop) > .down[data-testid='gate'] { margin: 56px 8px 0 auto; }
 @media (max-height: 700px) { .spacer:has(.hop) > .down[data-testid='gate'] { min-width: 0; min-height: 44px; padding-block: 6px; } .spacer:has(.hop) > .down[data-testid='gate'] small { display: none; } }

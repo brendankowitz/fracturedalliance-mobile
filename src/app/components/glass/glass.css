@@ -107,7 +107,7 @@
 @media (max-height: 700px) {
   /* The pane reaches over the readouts here, and they would be read through it. */
   .play:has(> .glassy) > :not(.glassy, .footprint) { visibility: hidden; }
-  .glassy .standing { min-height: 214px; } .fa .over.glassy .sheet.call { padding-top: 11px; } .glassy .says { gap: 9px; } .glassy .speech { font-size: 15px; line-height: 1.28; }
+  .glassy .standing { min-height: 200px; } .fa .over.glassy .sheet.call { padding-top: 11px; } .glassy .says { gap: 9px; } .glassy .speech { font-size: 15px; line-height: 1.28; }
   .glassy .rings { inset: 4px 0 84px; } .glassy .rings i { width: 88px; } .glassy .rings::before { width: 82px; } .glassy .emblem { width: 58px; height: 58px; } .glassy .sos { font-size: 34px; } .glassy .who { bottom: 24px; } .fa .glassy .who h2 { font-size: 23px; }
   .glassy .pane .plaque { padding: 26px 12px 8px; } .fa .glassy .plaque h2 { font-size: 19px; } .glassy .weak b { font-size: 21px; } .glassy .voice > i { height: 168px; } .glassy .voice > .moth { height: 138px; } .glassy .voice > i b { height: 20px; } .glassy .voice img { width: 104px; height: 104px; } .glassy .voice .emblem { width: 80px; height: 80px; }
 }

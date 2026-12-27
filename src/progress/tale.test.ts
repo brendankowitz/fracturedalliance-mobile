@@ -7,7 +7,7 @@ import { contractOf } from '@game/state';
 import { step } from '@game/step';
 import { FURNACE_PAYS, NEW_TALE, type Tale } from '@game/tale';
 import { onward, storeFor, taleFrom } from './address';
-import { afterWin, blueprintsFor, canSkipAhead, choicesOf, choose, deal, decide, hearNews, isNewer, isParting, joined, lasting, mustName, newCharter, newProfile, nextTale, parseOther, parseProfile, settle, taleStore, undecided, type Profile } from './profile';
+import { FETCHED, afterWin, blueprintsFor, canSkipAhead, choicesOf, choose, deal, decide, hearNews, isNewer, isParting, joined, lasting, mustName, newCharter, newProfile, nextTale, parseOther, parseProfile, settle, taleStore, undecided, type Profile } from './profile';
 
 const at = (words: string): Profile => taleFrom(new URLSearchParams(words), 5);
 const saved = (profile: object): Profile | null => parseProfile(JSON.stringify(profile));
@@ -64,6 +64,9 @@ describe('a recording that was won', () => {
       expect(undecided(afterWin({ ...after, contract: '1' }, '1', 80))).toBeNull();
     }
     expect(undecided(afterWin(at('tale=5a'), '5a', 90))).toBeNull();
+  });
+  it('has fetched Odo by the fourth contract, and not before', () => {
+    expect(['tale=3a', 'tale=4', 'tale=6'].map((search) => at(search).heard.includes(FETCHED))).toEqual([false, true, true]);
   });
   it('is paid for when the next contract begins, and only then, however often that is begun', () => {
     const credits = (profile: Profile): number => deal(profile).credits, kept = decide(won, 'kept'), burned = decide(won, 'burned');
