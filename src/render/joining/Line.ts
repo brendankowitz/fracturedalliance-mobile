@@ -22,7 +22,7 @@ export interface LineLook { readonly path: readonly number[]; readonly next: num
 
 /** Where our own rock lies from theirs, and how much room there has to be around the lamps, in pixels of the screen. */
 const OURS: Point = { x: 250, y: 200 };
-const ROOM = { side: 25, over: 34, under: 30 };
+const ROOM = { side: 25, over: 30, under: 44 };
 const GOLD = 0xffc35a, WHITE = 0xfff2d0, GREEN = 0x6dffb0, RED = 0xff5a4a, GREY = 0x8b93ab, ICE = 0x8fd0ff;
 /** How often a lamp that is about to go out blinks in a second. Never more than three times. */
 const BLINKS = 2.4;

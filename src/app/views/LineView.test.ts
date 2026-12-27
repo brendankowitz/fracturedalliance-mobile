@@ -89,8 +89,8 @@ describe('drawing the call on', () => {
 });
 
 it('every lamp has room for a thumb on the smallest phone, and leads somewhere and back', () => {
-  // 360 px wide, with 25 px on both sides, and 390 px of height between the panels.
-  const xs = LAMPS.map(({ x }) => x), ys = LAMPS.map(({ y }) => y), scale = Math.min(310 / (Math.max(...xs) - Math.min(...xs)), 390 / (Math.max(...ys) - Math.min(...ys)));
+  // 360 px wide, with 25 px on both sides, and 380 px of height between the panels.
+  const xs = LAMPS.map(({ x }) => x), ys = LAMPS.map(({ y }) => y), scale = Math.min(310 / (Math.max(...xs) - Math.min(...xs)), 380 / (Math.max(...ys) - Math.min(...ys)));
   LAMPS.forEach((a, n) => {
     LAMPS.forEach((b, m) => { if (m > n) expect(Math.hypot(a.x - b.x, a.y - b.y) * scale, `${String(n)} and ${String(m)}`).toBeGreaterThanOrEqual(44); });
     for (const m of a.to) expect(LAMPS[m]?.to, `${String(n)} to ${String(m)}`).toContain(n);
