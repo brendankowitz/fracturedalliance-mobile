@@ -24,7 +24,7 @@ export interface BeltPlan {
   /** How many, with Anvil and the rivals'. A wreck field has some wrecks besides. */
   readonly rocks: number;
   /** How well built each of them is, from 1 to 5. */
-  readonly rivals: readonly { readonly who: Rival; readonly strength: number; /** Whether the courthouse stands on it. */ readonly court?: true; /** About how far from Anvil they live, where it matters. */ readonly away?: number }[];
+  readonly rivals: readonly { readonly who: Rival; readonly strength: number; /** Whether the courthouse stands on it. */ readonly court?: true; /** Whether it is the harbour, where nobody has ever dug. */ readonly dock?: true; /** About how far from Anvil they live, where it matters. */ readonly away?: number }[];
   /** Left to the seed when it is not given. */
   readonly shape?: ShapeId;
   /** An ore that Anvil has none of, so that it has to be found. */
@@ -34,7 +34,7 @@ export interface BeltPlan {
 }
 
 /** Rocks on the map as they are drawn. Each is a picture in design/art. */
-const LOOKS = ['map-anvil', 'map-rock-1', 'map-rock-2', 'map-rock-3', 'map-rock-4', 'map-rock-5', 'map-rock-6', 'map-ice', 'map-core', 'map-wreck', 'map-tribunal', 'map-helion'] as const;
+const LOOKS = ['map-anvil', 'map-rock-1', 'map-rock-2', 'map-rock-3', 'map-rock-4', 'map-rock-5', 'map-rock-6', 'map-ice', 'map-core', 'map-wreck', 'map-tribunal', 'map-helion', 'map-harbour'] as const;
 export type RockLook = (typeof LOOKS)[number];
 
 export interface BeltRock extends Point {
@@ -334,6 +334,8 @@ function giveUp(state: GameState, events: GameEvent[]): void {
     for (const mine of state.belt.routes) mine.sold ||= mine.from === colony.rock || mine.to === colony.rock;
     const rock = beltRock(state, colony.rock);
     if (rock !== undefined) rock.owner = null;
+    // It lies beside us as before, but it is no part of our place any more.
+    state.joining.pieces = state.joining.pieces.filter((piece) => piece.rock !== colony.rock);
     events.push({ type: 'given up', rock: colony.rock });
     if (colony.people > 0) goBack(state, 'settlers', colony.rock, 0, events, colony.people);
   }

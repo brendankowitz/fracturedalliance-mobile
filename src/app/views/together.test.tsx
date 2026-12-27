@@ -1,5 +1,5 @@
 /** What the rock view says and offers on rocks that lie together is one and the same. */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { addColony, homes, siteOf } from '@game/belt';
 import { cellOf } from '@game/board';
@@ -88,4 +88,16 @@ it('steps back at once, also while nothing moves', () => {
   fireEvent.click(screen.getByTestId('all'));
   expect(session.looks.board).toMatchObject({ all: true });
   expect(session.version).toBeGreaterThan(before);
+});
+it('writes the name of a rock with a capital where it stands alone, and as it is inside a sentence', () => {
+  const { state, there } = place(2), spot = state.belt.map.find(({ id }) => id === there.rock);
+  if (spot === undefined) throw new Error('Not on the map');
+  Object.assign(spot, { name: 'the Hold' });
+  const session = show(state, 0), button = screen.getByRole('button', { name: /^Go to the Hold/ });
+  expect(button.textContent).toContain('The Hold');
+  fireEvent.click(button);
+  expect(session.rock).toBe(there.rock);
+  cleanup();
+  show(state, there.rock);
+  expect(screen.getByRole('heading', { name: 'The Hold' })).toBeTruthy();
 });

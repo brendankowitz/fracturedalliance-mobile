@@ -2,6 +2,7 @@
 import { affords } from '@game/colony';
 import { TICKS_PER_SECOND, type Kind } from '@game/content';
 import { outOfReach } from '@game/goal';
+import { isOnLine } from '@game/line';
 import { colonyAt, type Colony, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import type { Command, GameEvent } from '@game/systems';
@@ -30,7 +31,7 @@ export class Session {
   /** The rock on the screen. Anvil is 0. */
   rock = 0;
   /** What the player is holding over each scene. */
-  readonly looks: Looks = { board: { kind: null, cell: null }, map: { rock: null, from: null, pull: null, spot: null }, barrage: { from: null, to: null, kept: [] }, burn: null, joining: null };
+  readonly looks: Looks = { board: { kind: null, cell: null }, map: { rock: null, from: null, pull: null, spot: null }, barrage: { from: null, to: null, kept: [] }, burn: null, joining: null, dock: null, line: null };
   call: Call | null = null;
   /** Whether calls come on the pane of glass, as in the new story. */
   glass: boolean;
@@ -68,6 +69,8 @@ export class Session {
     if (paused) this.speed = 0;
     if (state.burn.run !== null) this.view = 'burn';
     if (state.joining.run !== null) this.view = 'joining';
+    if (state.harbour.push !== undefined || state.harbour.phase === 'gate' || this.#allSaid === false) this.view = 'dock';
+    if (isOnLine(state)) this.view = 'line';
     this.#look();
     this.#ring();
   }
@@ -93,10 +96,14 @@ export class Session {
   toDoor(): void { this.#away = false; this.changed(); }
   get hasRead(): boolean { return this.heard.includes(READ); }
   read(): void { this.heard = [...this.heard, READ]; this.changed(); }
-  get stopped(): boolean { return this.speed === 0 || this.covered || this.state.result !== null; }
+  /** Whether everything has been said after the last act, or null before it is over. */
+  get #allSaid(): boolean | null { const { settled, phase } = this.state.harbour; return settled ? phase === 'over' : null; }
+  /** While we stand at the harbour gate nothing goes on, nor does it once all is over. Whoever goes back up from the gate to build lets it. */
+  get atGate(): boolean { return this.#allSaid === false || (this.state.harbour.phase === 'gate' && this.view === 'dock'); }
+  get stopped(): boolean { return this.speed === 0 || this.atGate || this.covered || this.state.result !== null; }
 
   /** The rock is being flown by hand, so Fast has to wait until that is over, and so has everybody who would ring. */
-  get #byHand(): boolean { return this.state.burn.run !== null || this.state.joining.run !== null; }
+  get #byHand(): boolean { return this.state.burn.run !== null || this.state.joining.run !== null || this.state.harbour.push !== undefined || isOnLine(this.state); }
   get #pace(): number { return !this.#byHand ? this.speed : Math.min(1, this.speed); }
 
   send(command: Command): boolean {
@@ -164,8 +171,12 @@ export class Session {
     if (events.some(({ type }) => type === 'ramBegan')) { this.open('burn'); this.rock = 0; }
     if (events.some(({ type }) => type === 'ramOver')) this.visit(0);
     if (events.some(({ type }) => type === 'joinBegan')) { this.open('joining'); this.rock = 0; }
+    if (events.some(({ type }) => type === 'atTheGate' || type === 'backAtTheGate')) { this.open('dock'); this.rock = 0; }
+    if (events.some((event) => event.type === 'endChosen' && event.end === 'force')) { this.open('dock'); this.rock = 0; }
+    if (events.some((event) => event.type === 'endChosen' && event.end === 'choice')) { this.open('line'); this.rock = 0; }
     // Both of them at first, as they were a moment ago.
     if (events.some(({ type }) => type === 'joined')) { this.visit(0); this.looks.board = { kind: null, cell: null, all: true }; }
+    if (events.some(({ type }) => type === 'harbourSettled')) { this.open('dock'); this.rock = 0; }
     for (const event of events) if (event.type === 'plansLanded') this.fresh = event.kinds; else if (event.type === 'plansCopied') this.fresh = [event.kind];
     for (const event of events) for (const { notes } of TELLS) {
       const note = (notes?.[event.type] as ((event: GameEvent, state: GameState) => string | null) | undefined)?.(event, this.state);

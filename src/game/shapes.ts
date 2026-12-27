@@ -121,8 +121,8 @@ export function dealMap(seed: number, plan: BeltPlan, rules: Rules): { shape: Sh
   const map = [
     { ...rock(layout.home, 0, { look: 'map-anvil', owner: 'us', seen: true, rich: [], ice: true, find: false, salvage: 0 }), name: 'Anvil' },
     ...layout.rivals.map((at, n) => {
-      const { who = null, court = false } = plan.rivals[n] ?? {}, theirs = rock(at, n + 1, { look: court ? 'map-tribunal' : looks[n] ?? 'map-rock-1', owner: who, seen: true, rich: [], ice: true, find: false, salvage: 0 });
-      return court ? { ...theirs, name: 'Tribunal' } : theirs;
+      const { who = null, court = false, dock = false } = plan.rivals[n] ?? {}, theirs = rock(at, n + 1, { look: court ? 'map-tribunal' : dock ? 'map-harbour' : looks[n] ?? 'map-rock-1', owner: who, seen: true, rich: [], ice: true, find: false, salvage: 0 });
+      return court ? { ...theirs, name: 'Tribunal' } : dock ? { ...theirs, name: 'The harbour', ice: false } : theirs;
     }),
     ...wild.map((at, n) => {
       const ice = !wrecked.has(n) && wet(n), look = looks[(n + layout.rivals.length) % looks.length] ?? 'map-rock-1';
