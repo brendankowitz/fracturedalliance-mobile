@@ -180,6 +180,52 @@ describe('storming', () => {
   });
 });
 
+describe('the guard', () => {
+  it('counts nobody twice, and never below nobody', () => {
+    const state = met('5a'), court = courtOf(state);
+    apply(state, { type: 'stormCourt' });
+    court.ships = [1, 2, 3].map(() => newWarship(state, 'kryll', 'raider', { x: 0, y: -300, heading: 0 }));
+    const up = court.ships.map(({ id }) => id), down = (ship: number): GameEvent => ({ type: 'shipDown', rock: 2, ship, at: { x: 0, y: 0 } });
+    Object.assign(state.storm, { guards: 1, up });
+    const events = up.map(down);
+    storm.step(state, events);
+    expect(state.storm.guards).toBe(0);
+    expect(kinds(events)).toContain('courtOpen');
+  });
+  it('does not count whoever has given up, even when they are caught on their way home', () => {
+    const state = met('5a'), court = courtOf(state);
+    apply(state, { type: 'stormCourt' });
+    court.ships = [1, 2, 3].map(() => newWarship(state, 'kryll', 'raider', { x: 0, y: -300, heading: 0 }));
+    const up = court.ships.map(({ id }) => id), down = (ship: number): GameEvent => ({ type: 'shipDown', rock: 2, ship, at: { x: 0, y: 0 } });
+    Object.assign(state.storm, { guards: 5, up });
+    storm.step(state, [{ type: 'raidOver', rock: 2 }]);
+    expect(state.storm.guards).toBe(5 - GUARD.tire);
+    storm.step(state, up.slice(0, GUARD.tire).map(down));
+    expect(state.storm.guards).toBe(5 - GUARD.tire);
+    storm.step(state, up.slice(GUARD.tire).map(down));
+    expect(state.storm.guards).toBe(5 - GUARD.tire - 1);
+  });
+  it('can be met by a second fleet while it is still going home from the first', () => {
+    for (let seed = 1; seed <= 6; seed += 1) for (let late = 141; late <= 148; late += 1) {
+      const state = met('5a', seed), isWell = (): boolean => { const { guards, up } = state.storm; return guards >= 0 && up.length <= guards && new Set(up).size === up.length; };
+      apply(state, { type: 'stormCourt' });
+      state.storm.guards = 1 + (seed + late) % GUARD.ships;
+      arm(state, 7);
+      const [first, ...others] = state.fleet.ships;
+      if (first === undefined) throw new Error('no fleet');
+      // The first goes alone, and is no match for them. The others are out of the way until it is time.
+      for (const ship of others) ship.ready = state.tick + 10_000 * DAY;
+      first.whole = 0.2;
+      apply(state, { type: 'sendFleet', from: 0, to: 2 });
+      for (let n = 0; n < late; n += 1) { step(state); expect(isWell()).toBe(true); }
+      for (const ship of others) ship.ready = 0;
+      apply(state, { type: 'sendFleet', from: 0, to: 2 });
+      for (let n = 0; n < 40 * DAY && state.storm.phase === 'guard'; n += 1) { step(state); if (!isWell()) throw new Error(`seed ${seed}, ${late} ticks: ${JSON.stringify(state.storm)}`); }
+      expect(state.storm.guards === 0).toBe(state.storm.phase === 'open');
+    }
+  }, 90_000);
+});
+
 describe('a barrage at the court', () => {
   const ready = (): GameState => { const state = met('5b'); apply(state, { type: 'stormCourt' }); silo(state); return state; };
   it('is refused with the reason when its line goes over the courthouse, before anything is spent', () => {

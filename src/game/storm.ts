@@ -28,7 +28,7 @@ export interface StormState {
   how: Tale['vex'];
   /** Ships of the guard that have not been beaten yet, wherever they are. */
   guards: number;
-  /** The ids of those that are over the court. */
+  /** The ids of those that are over the court and still count: never more than `guards`. Whoever has given up is on the way home, and beating them counts for nothing. */
   up: readonly number[];
 }
 export type StormCommand = { readonly type: 'askCourt' | 'stormCourt' | 'readRecord' };
@@ -137,14 +137,20 @@ function tire(colony: Colony, events: GameEvent[]): void {
 }
 /** Counts the guard down, and sends up the next half while somebody is there to be stopped. Whoever was not beaten is back for the next fleet. */
 function defend(state: GameState, colony: Colony, events: readonly GameEvent[]): void {
-  const { storm: court } = state, isUp = colony.ships.filter(({ side }) => side !== 'us').length, challenged = colony.ships.some(({ side, mode }) => side === 'us' && mode !== 'leave');
-  court.guards -= events.filter((event) => event.type === 'shipDown' && court.up.includes(event.ship)).length;
+  const { storm: court } = state, theirs = colony.ships.filter(({ side }) => side !== 'us'), challenged = colony.ships.some(({ side, mode }) => side === 'us' && mode !== 'leave');
+  const beaten = new Set(events.flatMap((event) => (event.type === 'shipDown' && court.up.includes(event.ship) ? [event.ship] : [])));
+  court.guards = Math.max(0, court.guards - beaten.size);
+  let up = court.up.filter((id) => !beaten.has(id) && theirs.some((ship) => ship.id === id));
   // They are clerks, and after every battle that we leave two of them have had enough. So nobody is ever kept out for good.
-  if (court.guards > 0 && events.some((event) => event.type === 'raidOver' && event.rock === colony.rock)) court.guards -= Math.min(GUARD.tire, court.guards);
-  for (let n = 0; challenged && isUp <= 1 && n < Math.min(GUARD.half, court.guards - isUp); n += 1) {
-    colony.ships.push(newWarship(state, 'kryll', 'raider', { x: (n - 1.5) * 80, y: -470 - (n % 2) * 50, heading: Math.PI / 2 }, { parts: n === 1 ? ['shield'] : [] }));
+  if (events.some((event) => event.type === 'raidOver' && event.rock === colony.rock)) { court.guards = Math.max(0, court.guards - GUARD.tire); up = up.slice(GUARD.tire); }
+  up = up.slice(0, court.guards);
+  const more = challenged && theirs.length <= 1 ? Math.min(GUARD.half, court.guards - up.length) : 0;
+  for (let n = 0; n < more; n += 1) {
+    const ship = newWarship(state, 'kryll', 'raider', { x: (n - 1.5) * 80, y: -470 - (n % 2) * 50, heading: Math.PI / 2 }, { parts: n === 1 ? ['shield'] : [] });
+    colony.ships.push(ship);
+    up.push(ship.id);
   }
-  court.up = colony.ships.filter(({ side }) => side !== 'us').map(({ id }) => id);
+  court.up = up;
 }
 
 export const storm: System = {
@@ -200,6 +206,6 @@ export const storm: System = {
     if (phase === 'asked' && state.tick - since >= HEARING.days * DAY && !isPressed(state)) { standDown(state); enter(state, 'open', events, 'courtOpen'); }
     if (phase !== 'guard') return;
     if (contractOf(state).storm === 'ships') defend(state, colony, events); else tire(colony, events);
-    if (contractOf(state).storm === 'ships' ? state.storm.guards === 0 : posts(state) === 0) enter(state, 'open', events, 'courtOpen');
+    if (contractOf(state).storm === 'ships' ? state.storm.guards <= 0 : posts(state) === 0) enter(state, 'open', events, 'courtOpen');
   },
 };
