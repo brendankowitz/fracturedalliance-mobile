@@ -5,14 +5,20 @@ import { besideHarbour } from '@game/harbour';
 import { placeOf, type Piece } from '@game/pieces';
 import { colonyAt, type GameState } from '@game/state';
 import type { Art } from '../art';
+import { Effects } from '../Effects';
 import { dim, DUSK, Gloom, isDark } from '../gloom';
+import { Lights } from '../Lights';
 import { landOf, RockPicture } from '../Rock';
+import { Ships } from '../Ships';
 import { BESIDE, Harbour, harbourOf, NIGHT } from './Harbour';
 import { Joint } from './Joint';
 
-interface Near { readonly rock: number; readonly picture: RockPicture; readonly gloom: Gloom }
+/** Whoever flies over it, with their lights. */
+interface Sky { readonly ships: Ships; readonly effects: Effects; readonly below: Lights; readonly above: Lights }
+interface Near { readonly rock: number; readonly at: Point; readonly picture: RockPicture; readonly gloom: Gloom; sky: Sky | null }
 
 export class Beside {
+  readonly #art: Art;
   /** Behind the rock on the screen, right on its ground, and in front of everything on it. */
   readonly behind = new Container();
   readonly between = new Container();
@@ -24,6 +30,7 @@ export class Beside {
 
   /** `dock` is false for a picture that has the harbour in it already. */
   constructor(art: Art, state: GameState, rock: number, dock = true) {
+    this.#art = art;
     const { pieces } = state.joining, here = placeOf(state, rock) ?? { x: 0, y: 0 }, seen = ({ x, y }: Point): Point => ({ x: x - here.x, y: y - here.y });
     // Whatever lies lower on the screen is nearer to us.
     const all = [{ rock: 0, at: { x: 0, y: 0 } }, ...pieces].filter((one) => one.rock !== rock).sort((a, b) => a.at.y - b.at.y);
@@ -45,7 +52,7 @@ export class Beside {
       const picture = new RockPicture(art, colony, landOf(state, colony)), { x, y } = seen(at);
       picture.view.position.set(x, y);
       (at.y < here.y ? this.behind : this.before).addChild(picture.view);
-      this.#near.push({ rock: other, picture, gloom: new Gloom(isDark(state, colony)) });
+      this.#near.push({ rock: other, at: { x, y }, sky: null, picture, gloom: new Gloom(isDark(state, colony)) });
       if (other === 0) for (const piece of pieces) joint(piece, this.before);
     }
     if (rock === 0) for (const piece of pieces) joint(piece, this.between);
@@ -55,16 +62,40 @@ export class Beside {
   /** `part` is how far it is to the next tick. */
   update(state: GameState, part: number, dt: number): void {
     this.#harbour?.update(harbourOf(state), NIGHT, dt);
-    for (const { rock, picture, gloom } of this.#near) {
+    for (const near of this.#near) {
+      const { rock, picture, gloom } = near;
       const colony = colonyAt(state, rock);
       if (colony === undefined) continue;
       picture.update(colony, dt);
       picture.view.tint = dim(DUSK.ground, gloom.update(isDark(state, colony), dt));
     }
+    this.#over(state, part, dt);
     for (const { piece, joint } of this.#joints) {
       joint.carry(piece.carts, state.tick + part);
       joint.update(dt);
     }
+  }
+  /** A raid on one of them is seen from all the others. */
+  #over(state: GameState, part: number, dt: number): void {
+    for (const near of this.#near) {
+      const colony = colonyAt(state, near.rock);
+      if (colony === undefined || (near.sky === null && colony.ships.length === 0)) continue;
+      near.sky ??= this.#raise(near.at);
+      const { ships, effects, below, above } = near.sky;
+      below.begin();
+      above.begin();
+      ships.draw(state, colony, part, dt, false, below, above);
+      below.end();
+      above.end();
+      effects.update(dt);
+    }
+  }
+  #raise({ x, y }: Point): Sky {
+    const effects = new Effects(this.#art), sky: Sky = { effects, ships: new Ships(this.#art, effects), below: new Lights(this.#art.glow), above: new Lights(this.#art.glow) }, all = new Container();
+    all.position.set(x, y);
+    all.addChild(sky.ships.shadows, sky.below.view, sky.ships.view, effects.view, sky.above.view);
+    this.before.addChild(all);
+    return sky;
   }
   destroy(): void { for (const view of [this.behind, this.between, this.before]) view.destroy({ children: true }); }
 }

@@ -1,0 +1,101 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { shutBecause } from '@game/harbour';
+import type { Tale } from '@game/tale';
+import { parseProfile } from '@progress/profile';
+import { trialStore } from '../join/place';
+import { Session } from '../Session';
+import { loadTale } from '../story/told';
+import { dockView } from './DockView';
+import { HarbourCard } from './harbour';
+
+vi.mock('@render/pictures', () => ({ urlOf: (name: string) => name }));
+beforeAll(loadTale);
+
+const ALL: Tale = { kept: [1, 2, 3, 4], burned: [], vex: 'asked', elder: 'asked' }, NOTHING: Tale = { kept: [], burned: [1, 2, 3, 4], vex: 'stormed', elder: 'pushed' };
+async function at(where: string, tale?: Tale): Promise<Session> {
+  const state = parseProfile((await trialStore(`dock${where}`)).read())?.run;
+  if (state === null || state === undefined) throw new Error('There is no such trial');
+  if (tale !== undefined) state.tale = tale;
+  return new Session(state, [], false);
+}
+/** The panel follows the session, as it does in the game. */
+function show(session: Session): { readonly tap: (id: string) => void; readonly text: () => string } {
+  const { rerender, container } = render(<dockView.Panel session={session} />);
+  return { tap: (id) => { const [first] = screen.getAllByTestId(id); if (first !== undefined) fireEvent.click(first); rerender(<dockView.Panel session={session} />); }, text: () => container.textContent };
+}
+/** Plays it all to them, and hears everybody out. */
+function hear({ tap, text }: ReturnType<typeof show>): string[] {
+  const said: string[] = [];
+  tap('answer');
+  while (screen.queryByTestId('next') !== null) { said.push(text()); tap('next'); }
+  while (screen.queryByTestId('says') !== null) { said.push(text()); tap('answer'); }
+  return said;
+}
+
+describe('at the gate', () => {
+  it('plays what was kept, one after another, and lets the player choose', async () => {
+    const session = await at('-gate', ALL), panel = show(session);
+    expect([session.view, session.stopped]).toEqual(['dock', true]);
+    const said = hear(panel);
+    expect(said.filter((text) => text.startsWith('Recording'))).toHaveLength(6);
+    expect(said.join()).not.toContain('missing');
+    expect(screen.getByTestId('way-choice')).toHaveProperty('disabled', false);
+    expect(screen.getByTestId('decide')).toHaveProperty('disabled', true);
+    expect(panel.text()).toContain('20 days under raids');
+    expect(panel.text()).toContain('It cannot be undone');
+  });
+  it('says what is missing, and shows the shut way with its reason', async () => {
+    const session = await at('-gate', NOTHING), panel = show(session), said = hear(panel);
+    expect(said.filter((text) => text.startsWith('Recording'))).toHaveLength(2);
+    expect(said.join()).toContain('4 recordings are missing. We burned them.');
+    expect(screen.getByTestId('way-choice')).toHaveProperty('disabled', true);
+    expect(panel.text()).toContain(`Shut. ${shutBecause(session.state, 'choice') ?? '?'}.`);
+    expect(screen.getByTestId('way-force')).toHaveProperty('disabled', false);
+  });
+  it.each([['choice', 'line', 'rock'], ['force', 'push', 'dock']] as const)('asks a second time before anything begins: %s', async (end, phase, view) => {
+    const session = await at('-gate', ALL), panel = show(session);
+    hear(panel);
+    panel.tap(`way-${end}`);
+    panel.tap('decide');
+    while (screen.queryByTestId('says') !== null) panel.tap('answer');
+    expect(session.state.harbour.phase).toBe('gate');
+    panel.tap('wait');
+    expect(session.state.harbour.phase).toBe('gate');
+    panel.tap(`way-${end}`);
+    panel.tap('decide');
+    while (screen.queryByTestId('says') !== null) panel.tap('answer');
+    panel.tap('really');
+    expect([session.state.harbour.phase, session.view]).toEqual([phase, view]);
+  });
+  it('can be left to build first. Then the days go on, and the evidence is not played twice', async () => {
+    const session = await at('-gate', ALL), panel = show(session);
+    hear(panel);
+    panel.tap('not-yet');
+    expect([session.view, session.atGate]).toEqual(['rock', false]);
+    session.open('dock');
+    expect(session.atGate).toBe(true);
+    expect(screen.queryByTestId('next')).toBeNull();
+    expect(screen.getByTestId('way-force')).toBeDefined();
+  });
+});
+
+it.each([['-open', 'Somebody rang. Somebody picked up.'], ['-over', 'Somebody rang. You ended the call.']])('after %s everybody is heard, and then it is won', async (where, last) => {
+  const session = await at(where), panel = show(session);
+  expect([session.view, session.stopped]).toEqual(['dock', true]);
+  let recordings = 0;
+  while (screen.queryByTestId('answer') !== null) { if (screen.queryByTestId('recording') !== null) recordings += 1; panel.tap('answer'); }
+  expect(recordings).toBe(1);
+  expect(screen.getByTestId('last').textContent).toBe(last);
+  panel.tap('close-story');
+  expect(session.state.harbour.phase).toBe('over');
+});
+
+it('the card on the map leads to the gate once we lie there, and offers no flight', async () => {
+  const session = await at('-gate', ALL), rock = session.state.belt.map.find(({ look }) => look === 'map-harbour')?.id ?? -1;
+  session.open('scan');
+  render(<HarbourCard session={session} rock={rock} close={() => undefined} />);
+  expect(screen.queryByTestId('move')).toBeNull();
+  fireEvent.click(screen.getByText('To the gate'));
+  expect(session.view).toBe('dock');
+});

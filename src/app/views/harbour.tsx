@@ -18,7 +18,7 @@ export function HarbourCard({ session, rock, close }: { readonly session: Sessio
       </>
     }>
       <p>The ships that come for us are from here. Wren takes no gifts, and signs nothing.</p>
-      <p className={there ? 'green' : 'amber'}>{there ? 'We lie beside it.' : canMove(state) ? 'The whole rock can fly there.' : state.burn.flight?.beside === rock ? 'We are on our way there.' : state.burn.flight !== null ? 'We are under way.' : 'The whole rock has to fly there. That needs a rock engine.'}</p>
+      <p className={there ? 'green' : 'amber'}>{there ? 'We lie beside it.' : canMove(state) ? 'The whole rock can fly there.' : state.burn.flight?.beside === rock ? 'We are on our way there.' : state.burn.flight !== null ? 'We are under way.' : 'Our whole rock has to fly there.'}</p>
     </Card>
   );
 }

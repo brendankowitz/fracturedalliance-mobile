@@ -347,7 +347,7 @@ function hint({ state, looks }: Session): string | null {
   if (hit !== undefined) return `Raiders at ${nameOf(state, hit.rock)}! Tap it, and go there.`;
   if (looks.map.fleet === true) return 'Pull a line to where the fleet should go.';
   const dock = harbourRock(state);
-  if (dock !== undefined && state.harbour.phase === 'away' && state.burn.flight === null) return canMove(state) ? `Tap ${nameOf(state, dock.id)} to take the whole rock there.` : `The whole rock has to fly to ${nameOf(state, dock.id)}. Build a rock engine under Rock.`;
+  if (dock !== undefined && state.harbour.phase === 'away' && state.burn.flight === null) return canMove(state) ? 'Tap the harbour to take the whole rock there.' : 'The whole rock has to fly to the harbour. Build a rock engine under Rock.';
   if (isLast(state) && state.court.phase === 'way' && canMove(state)) return `Tap ${courtRock(state)?.name ?? 'Tribunal'} to take the whole rock there.`;
   if (state.court.phase === 'sell' && canMove(state)) return 'Tap Helion’s ship to take the record there.';
   const whom = contractOf(state).joins?.who, theirs = whom === undefined ? undefined : homeOf(state, whom);

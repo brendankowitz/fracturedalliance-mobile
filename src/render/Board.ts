@@ -463,8 +463,9 @@ export class Board implements Scene<Look> {
     this.#harbour?.view.destroy({ children: true });
     this.#harbour = null;
     // It has lamps of its own.
-    if (isHarbour(state, colony.rock) && colony.owner !== 'us') { this.#harbour = new Harbour(this.#art); this.#world.addChildAt(this.#harbour.view, this.#world.getChildIndex(this.#rock)); }
+    if (isHarbour(state, colony.rock)) { this.#harbour = new Harbour(this.#art); this.#world.addChildAt(this.#harbour.view, this.#world.getChildIndex(this.#rock)); }
     this.#rock.visible = !broken && this.#harbour === null;
+    this.#things.visible = this.#harbour === null;
     if (broken) this.#art.later(look).then((texture) => {
       if (this.#laid !== laid || this.#world.destroyed) return;
       this.#shards = new Shards(this.#art, this.#app.renderer, texture).finish();

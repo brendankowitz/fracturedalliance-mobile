@@ -39,6 +39,8 @@ export class RockPicture {
     this.#ground = place(new Sprite(look === 'home' ? art.still(look) : Texture.EMPTY), 'home');
     if (look !== 'home') this.#later(this.#ground, look, 'home');
     this.view.addChild(this.#ground, this.#things);
+    // The harbour has no buildings to look at but its own.
+    this.#things.visible = look !== 'harbour';
     // Only Anvil has bells.
     if (colony.rock === 0) this.view.addChildAt(this.#bells.view, 1);
     colony.site.seams.forEach((seam, cell) => {

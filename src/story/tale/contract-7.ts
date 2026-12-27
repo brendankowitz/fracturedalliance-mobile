@@ -3,7 +3,7 @@ import type { ContractStory } from '../contracts';
 import type { Call, Talk } from '../types';
 import type { Step } from './court';
 import { WON_BY_FORCE } from './endings';
-import type { OneOf, TaleCall, TaleContract } from './types';
+import type { OneOf, TaleCall, TaleContract, TaleTalk } from './types';
 
 const ASKED = { elder: 'asked' } as const, PUSHED = { elder: 'pushed' } as const;
 
@@ -71,10 +71,12 @@ export const THE_CHOICE: Readonly<Record<'both' | 'force', Step>> = {
 };
 
 /** The same in the shape of the old story, until the one that rings the calls knows the new one. What is `only` for some is seen to by src/app/story/tale/contract-7.ts. */
-const asCall = ({ id, who, when, lines, replies }: TaleCall): readonly Call[] => (who === 'somebody' ? [] : [{ id, who, when, lines, replies: replies.map(({ text }) => ({ text })) }]);
-function asTalk([first]: OneOf): Talk {
-  if (first === undefined || first.who === 'somebody') throw new Error('Nobody says it');
-  return { who: first.who, lines: first.lines };
+const rings = (call: TaleCall): call is TaleCall & Call => call.who !== 'somebody';
+const isTalk = (talk: TaleTalk): talk is TaleTalk & Talk => talk.who !== 'somebody';
+function first(said: OneOf): Talk {
+  const talk = said.find(isTalk);
+  if (talk === undefined) throw new Error('Nobody says it');
+  return talk;
 }
-const { id, name, brief, opening, mid, won, lost } = CONTRACT_7;
-export const contract7: ContractStory = { id, name, brief, opening: opening.flatMap(asCall), mid: mid.flatMap(asCall), won: asTalk(won), forced: asTalk([WON_BY_FORCE]), lost: { deadline: asTalk(lost.deadline), command: asTalk(lost.command) } };
+const { opening, mid, won, lost } = CONTRACT_7;
+export const contract7: ContractStory = { ...CONTRACT_7, opening: opening.filter(rings), mid: mid.filter(rings), won: first(won), forced: first([WON_BY_FORCE]), lost: { deadline: first(lost.deadline), command: first(lost.command) } };
