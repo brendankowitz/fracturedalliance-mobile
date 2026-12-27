@@ -28,7 +28,7 @@ function Promise({ state, who, how }: { readonly state: GameState; readonly who:
   const ember = burnsADay(state);
   if (how === 'asked') return [<p key="what">They bring their rock to ours, and stay. We steer for a minute.</p>, <p key="trust" className="green">{trusts(state, who, how)}</p>];
   return [
-    <p key="what">Their people leave in boats. We get the rock, empty.{ember === 0 ? '' : ` Costs ${ember} ember.`}</p>,
+    <p key="what">Their people leave in their ships. We get the rock, empty.{ember === 0 ? '' : ` Costs ${ember} ember.`}</p>,
     <p key="trust" className="amber">{trusts(state, who, how)}</p>,
     ...(state.tale !== null && !canCall({ ...state.tale, elder: 'pushed' }) ? [<p key="last" className="red">After the court, nobody is left to make the call with us. Only force remains.</p>] : []),
   ];

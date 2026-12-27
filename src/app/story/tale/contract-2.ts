@@ -9,6 +9,8 @@ const served = (n: number) => (s: GameState): boolean => s.raid.sent < n && dayO
 
 export const contract2: ContractCalls = {
   ...old,
+  // Whatever the court has to say about a hearing is said in time.
+  alarms: ['2-served-1', '2-served-2', '2-served-3'],
   when: {
     ...old.when, '2-served-1': served(1), '2-served-2': served(2), '2-served-3': served(3), '2-supper': (s) => dayOf(s) >= 32,
     '2-gunship': (s) => dayOf(s) >= (contractOf(s).gunship ?? Infinity) + 3,

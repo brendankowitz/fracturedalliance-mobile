@@ -83,7 +83,7 @@ function Result({ session, run }: { readonly session: Session; readonly run: Com
         <h2>One place now</h2>
         <p>{straight && slow ? (mood === 'asked' ? 'Straight and slowly, as it should be.' : 'Straight and slowly. It was heavy all the same.') : straight ? 'Straight, but too fast.' : slow ? 'Slowly, but crooked.' : 'Crooked, and too fast.'}</p>
         <p>{lossesOf(run)}</p>
-        {mood === 'asked' ? <p>{over === boats.length ? <b className="green">All {over} of their boats got over.</b> : over === 0 ? <><b className="amber">None of their boats</b> got over. They come by the bridge.</> : <><b className="amber">{over} of {boats.length}</b> boats got over. The others turned back.</>}</p> : <p>{burnt === 0 ? 'The seam never got too hot.' : <>The heat took <b className="amber">{buildings(burnt)}</b> of those.</>}</p>}
+        {mood === 'asked' ? <p>{over === boats.length ? <b className="green">All {over} of their ferries got over.</b> : over === 0 ? <><b className="amber">None of their ferries</b> got over. They come by the bridge.</> : <><b className="amber">{over} of {boats.length}</b> ferries got over. The others turned back.</>}</p> : <p>{burnt === 0 ? 'The seam never got too hot.' : <>The heat took <b className="amber">{buildings(burnt)}</b> of those.</>}</p>}
       </div>
       <button type="button" className="go whole" data-testid="look" onClick={() => { session.send({ type: 'landed' }); if (session.speed === 0) session.setSpeed(1); }}>Look around</button>
     </div>
@@ -114,7 +114,7 @@ function JoiningPanel({ session }: { readonly session: Session }): ReactElement 
     <div className="join">
       <div className="row">
         <div className={`led tell ${straight ? 'green' : 'amber'}`}><small>Line</small><b>{straight ? 'Straight' : off > 0 ? 'Go right ›' : '‹ Go left'}</b></div>
-        {boat ? <div className={`led tell ${waits ? 'green' : 'amber'}`} data-testid="boat"><small>Boat crossing</small><b>{waits ? 'Waiting' : 'Hold back'}</b></div>
+        {boat ? <div className={`led tell ${waits ? 'green' : 'amber'}`} data-testid="boat"><small>Ferry crossing</small><b>{waits ? 'Waiting' : 'Hold back'}</b></div>
           : <div className={`led tell ${slow ? 'green' : 'amber'}`}><small>Speed</small><b>{slow ? 'Slow enough' : a.gap < 170 ? 'Too fast' : 'Fast'}</b></div>}
       </div>
       <div className="wheel" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} aria-hidden="true">

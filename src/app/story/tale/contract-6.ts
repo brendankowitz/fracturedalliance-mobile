@@ -13,6 +13,7 @@ const { '6-bare': bare = () => false, '6-hurt': hurt = () => false } = old.when;
 
 /** The way to the Elder. Both ways to win them begin on Scan, at their rock, and nothing that is said here decides between them. */
 export const contract6: ContractCalls = {
+  alarms: ['6-raid', '6-bare', '6-hurt'],
   when: {
     '6-hello': () => true, '6-money-vex': () => true, '6-money-crew': () => true, '6-home-vex': () => true, '6-home-you': () => true,
     // One after another.

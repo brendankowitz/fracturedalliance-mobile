@@ -7,5 +7,6 @@ import { DEEDS, SHARED_WHEN } from './contract-5';
 const { '5a-hello': hello, '5a-dock': dock, '5a-truce': truce, '5a-hit': hit, '5a-odo': fighter, '5a-racks': racks, '5a-half': half } = old.when;
 export const contract5a: ContractCalls = {
   deeds: DEEDS,
+  alarms: ['5a-hit'],
   when: { ...SHARED_WHEN, '5a-hello': hello, '5a-dock': dock, '5a-truce': truce, '5a-hit': hit, '5a-fighter': fighter, '5a-racks': racks, '5a-half': half, '5a-harbour': (s) => dayOf(s) >= 70 && s.fleet.contempt !== null },
 };

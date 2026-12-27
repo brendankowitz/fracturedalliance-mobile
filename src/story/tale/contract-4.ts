@@ -8,7 +8,7 @@ export const ODO_ON_DEMANDS: Readonly<Record<string, string>> = {
   'vex-2': 'Evidence that you have it? Send a drawing of it. Send a small drawing.',
   'vex-3': 'Money for a shadow! I sold a man a shadow once, but he wanted it. No.',
   'vex-4': 'Everybody I like digs with intent. Do not pay it, my friend.',
-  'vex-5': 'An inspector? In here? They will find me! They will find the beans! No!',
+  'vex-5': 'An inspector? They will find the beans! No!',
   'vex-6': 'Let the court pay its own fine. How else will it learn?',
   'vex-7': 'Three hundred and fifty, for nothing at all? That was my trick! No.',
 };
