@@ -72,6 +72,8 @@ export class SoundEngine {
           if ((context.state as string) === 'interrupted') this.#interrupted();
           // Whoever was away only for a moment may be back before it has fallen asleep.
           if (context.state === 'suspended' && this.#asleep === null && context === this.#context) ignore(context.resume());
+          // And whoever has gone again while it was still waking up must not leave it awake.
+          if (context.state === 'running' && this.#asleep !== null && context === this.#context) ignore(context.suspend());
           this.#wake();
         };
         this.#noises = context.createGain();
