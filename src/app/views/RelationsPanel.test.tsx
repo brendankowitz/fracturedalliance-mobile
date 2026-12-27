@@ -88,3 +88,17 @@ it('shows both orders of one buyer, the big one first, and each button loads its
     unmount();
   }
 });
+it('shows a dark screen without a button for whoever does not answer, and the others as ever', () => {
+  const state = newGame('7', 3, { ...PLAIN, tale: { ...NEW_TALE, vex: 'stormed', elder: 'asked' } }), session = new Session(state, [], true);
+  const list = render(<RelationsPanel session={session} talking={null} talk={() => undefined} />);
+  for (const [who, there] of [['kryll', false], ['hollum', true], ['grund', true]] as const) {
+    const card = list.getByTestId(`rival-${who}`);
+    expect(card.querySelectorAll('button').length > 0).toBe(there);
+    expect(card.querySelector('.figure') !== null).toBe(there);
+    expect(card.querySelector('.unlit') !== null).toBe(!there);
+  }
+  list.unmount();
+  const { container } = render(<RelationsPanel session={session} talking={{ who: 'kryll', about: 'all' }} talk={() => undefined} />);
+  expect(container.querySelector('.figure')).toBeNull();
+  expect(container.querySelector('.unlit')).not.toBeNull();
+});

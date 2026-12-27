@@ -9,7 +9,7 @@ import {
 } from '@game/relations';
 import { enemyOf } from '@game/sides';
 import type { GameState, Rival } from '@game/state';
-import { Portrait } from '../components/Portrait';
+import { Portrait, Unlit } from '../components/Portrait';
 import { isSour, Mood } from '../components/Trust';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
@@ -22,6 +22,7 @@ import { LoadOrder, OrderBar, OrdersPanel } from './OrdersPanel';
 const ROOM = 60;
 
 function Face({ state, who, close = false }: { readonly state: GameState; readonly who: Rival; readonly close?: boolean }): ReactElement {
+  if (noAnswer(state, who) !== null) return <Unlit />;
   const face = faceOf(peopleOf(state)[who].speaker, state);
   return face === null ? <></> : <Portrait who={face} close={close} odd={state.relations.breaking[who] !== null} sour={isSour(state, who)} />;
 }
@@ -49,11 +50,11 @@ function matter(state: GameState, who: Rival): string {
 }
 
 function Card({ session, who, open }: { readonly session: Session; readonly who: Rival; readonly open: () => void }): ReactElement {
-  const { state } = session, { name } = personOf(who, state), call = waitingCall(state, who, session.heard), orders = call === null ? ordersOf(state, who) : [], two = orders.length > 1;
+  const { state } = session, { name } = personOf(who, state), silent = noAnswer(state, who) !== null, call = silent ? null : waitingCall(state, who, session.heard), orders = call === null ? ordersOf(state, who) : [], two = orders.length > 1;
   return (
-    <article className={`rival ${call !== null ? 'ringing' : ''} ${two ? 'two' : ''}`} data-testid={`rival-${who}`}>
+    <article className={`rival ${call !== null ? 'ringing' : ''} ${two ? 'two' : ''} ${silent ? 'silent' : ''}`} data-testid={`rival-${who}`}>
       <Face state={state} who={who} close />
-      <button type="button" className="whole-card" aria-label={`Open ${name}`} onClick={open} />
+      {!silent && <button type="button" className="whole-card" aria-label={`Open ${name}`} onClick={open} />}
       <div className="about">
         <h2>{name}</h2>
         {/* With two of them there is no room for words. What each pays is there once they are opened. */}
@@ -61,11 +62,11 @@ function Card({ session, who, open }: { readonly session: Session; readonly who:
         <div className="marks"><Mood state={state} who={who} /></div>
         {orders.map((order) => <OrderBar key={order.id} order={order} tick={state.tick} />)}
       </div>
-      <div className="act">
+      {!silent && <div className="act">
         {call !== null ? <button type="button" className="go hot answer" onClick={() => { session.take(call); }}>Answer</button>
           : orders.length > 0 ? orders.map((order) => <LoadOrder key={order.id} session={session} order={order} named={two} />)
             : <button type="button" className="go dim" onClick={open}>Talk</button>}
-      </div>
+      </div>}
     </article>
   );
 }
@@ -154,7 +155,7 @@ function Agent({ session, who, back }: { readonly session: Session; readonly who
 export type Talking = { readonly who: Rival; readonly about: 'all' | 'agent' } | null;
 export function RelationsPanel({ session, talking, talk }: { readonly session: Session; readonly talking: Talking; readonly talk: (to: Talking) => void }): ReactElement {
   if (talking === null) return <div className="rivals">{RIVALS.map((who) => <Card key={who} session={session} who={who} open={() => { talk({ who, about: 'all' }); }} />)}</div>;
-  const { state } = session, { who, about } = talking, { name, from } = personOf(who, state), call = waitingCall(state, who, session.heard), truce = truceLeft(state, who);
+  const { state } = session, { who, about } = talking, { name, from } = personOf(who, state), call = noAnswer(state, who) !== null ? null : waitingCall(state, who, session.heard), truce = truceLeft(state, who);
   return (
     <div className={`rivals talk about-${about}`}>
       <div className="banner">
