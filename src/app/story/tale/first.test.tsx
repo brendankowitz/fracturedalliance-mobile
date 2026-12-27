@@ -312,7 +312,7 @@ describe('the archive', () => {
     screen.getByText('The clerk');
   });
   it('is as it was in the old story', () => {
-    render(<ArchiveScreen game={playing({ ...taleFrom(new URLSearchParams('tale'), 5), tale: null }).game} />);
+    render(<ArchiveScreen game={playing({ ...taleFrom(new URLSearchParams('tale'), 5), captain: 'union', tale: null }).game} />);
     for (const name of ['Plates', 'Endings', 'Finds']) screen.getByRole('button', { name });
     expect(screen.queryByRole('button', { name: 'Evidence' })).toBeNull();
   });

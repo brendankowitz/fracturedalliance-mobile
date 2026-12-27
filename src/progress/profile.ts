@@ -2,7 +2,7 @@
 import { promise } from '@game/belt';
 import { carryFrom, type Carry } from '@game/carry';
 import { isRecord, isWhole } from '@game/check';
-import { beltOfDay, CODES } from '@game/code';
+import { beltOfDay } from '@game/code';
 import type { Kind } from '@game/content';
 import { CONTRACTS, contractsOf, nextContracts, type ContractId } from '@game/contracts';
 import { PLAIN_FLAGSHIP } from '@game/fleet';
@@ -100,29 +100,13 @@ export interface Profile extends Carry {
 const TRUTHS: readonly TruthId[] = ['engineer', 'clerk', 'seller', 'vote', 'prospectus', 'family'];
 /** The same seed gives the same truth, so that a belt code can be given to a friend. */
 const truthOf = (seed: number): TruthId => TRUTHS[mixSeed(seed, 7) % TRUTHS.length] ?? 'engineer';
-/** The first seed from here on whose truth has not been seen. Once all have been, any will do. */
-export function unseenFrom(seed: number, { truthsSeen }: Profile): number {
-  if (TRUTHS.every((id) => truthsSeen.includes(id))) return seed;
-  let from = seed;
-  while (truthsSeen.includes(truthOf(from))) from = (from + 1) % CODES;
-  return from;
-}
-
-/**
- * The one switch between the two stories: what a new charter begins with. Null is the old story. `NEW_TALE` lets everybody
- * into the new one, and there is no way back from that, because saves will have charters of it. Raise `VERSION` in the same
- * change. A game with version 4 and the switch off takes a tale for its own, and drops what it does not know of it. Only
- * if no release with version 4 ever went out can the number stay, and the test that watches over this be let go.
- */
-const BEGINS: Tale | null = null;
-/** What the charter after this one begins with. Whoever has been in the new story stays there. */
-export const nextTale = ({ tale }: Profile): Tale | null => (tale === null ? BEGINS : NEW_TALE);
 
 type Charter = Pick<Profile, 'tale' | 'licences' | 'contract' | 'path' | 'attempts' | 'heard' | 'run' | 'flown' | 'truth' | 'captain' | 'blueprints' | 'picks' | 'friend' | 'named' | 'ending' | 'before' | 'ended' | 'rock' | 'trust' | 'grudge' | 'refused' | 'flagship' | 'craters' | 'plans' | 'copied' | 'joined' | 'hints'>;
 const freshCharter = (seed: number): Charter => ({
   tale: null, licences: LICENCES, contract: '1', path: [], attempts: 0, heard: [], run: null, flown: false, truth: truthOf(seed), captain: null, blueprints: [], picks: 0, friend: null, named: null, ending: null, before: null, ended: null, rock: 'Anvil',
   trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, refused: null, flagship: PLAIN_FLAGSHIP, craters: [], plans: [], copied: false, joined: null, hints: 0,
 });
+/** Nothing yet. Whoever has begun no charter is let into the new story by `letIn`, because a save that says nothing of it is of the old one. */
 export const newProfile = (seed: number): Profile => ({
   version: 4, seed, charter: 1, ...freshCharter(seed), cleared: 0, plates: [], truthsSeen: [], endings: [], unlocks: [], best: {}, taleBest: {}, quickBest: {}, quickRun: null, quickDay: null,
   settings: { sound: true, voices: null, leftHanded: false, calm: null },
@@ -309,15 +293,15 @@ export const scenariosFor = (profile: Profile): readonly Scenario[] => (Object.k
 
 /** Whether nothing has been done in this charter yet, not even a captain chosen. */
 export const isUntouched = ({ captain, contract, attempts, run, path }: Profile): boolean => captain === null && contract === '1' && attempts === 0 && run === null && path.length === 0;
-/** A charter that got as far as contract 4 lets the next one start past what teaches the game, with two blueprints. Whoever comes from the old story has the new one to hear from the start. */
-export const canSkipAhead = (profile: Profile): boolean => matters('4') && (profile.tale !== null || nextTale(profile) === null) && Number.parseInt(profile.contract) >= 4;
-/** As if by way of 3b, so that head office still lends the rock and the freighter that 3a would have shown them. Whoever comes this far has plans for the twin turret. */
-const HEAD_START = { contract: '4', path: ['1', '2', '3b'], picks: 2, plans: ['turret'] } as const;
-/** In the new story contracts 1 and 2 are won, and what happens to Odo after them is still to be heard. Nobody was asked about the two recordings, so both are kept. */
-const TALE_START = { contract: '2', path: ['1', '2'], picks: 2, plans: ['turret'], tale: { ...NEW_TALE, kept: [1, 2] } } as const;
+/** Every charter that begins from now on is of the new story. One of the old that is under way stays what it is until its end. */
+export const letIn = (profile: Profile): Profile => (profile.tale === null && isUntouched(profile) ? { ...profile, tale: NEW_TALE } : profile);
+/** Whoever has ever got as far as contract 4, in either story, may start past what teaches the game, with two blueprints. Contract 3 leaves a plate or a best day behind, also after the charter it was won in. */
+export const canSkipAhead = ({ contract, plates, best, taleBest }: Profile): boolean => Number.parseInt(contract) >= 4 || plates.some((n) => n >= 3) || Object.keys({ ...best, ...taleBest }).some((id) => Number.parseInt(id) >= 3);
+/** Contracts 1 and 2 are won, and what happens to Odo after them is still to be heard. Nobody was asked about the two recordings, so both are kept. Whoever comes this far has plans for the twin turret. */
+const HEAD_START = { contract: '2', path: ['1', '2'], picks: 2, plans: ['turret'], tale: { ...NEW_TALE, kept: [1, 2] } } as const;
 /** What was found and unlocked is kept. The rocks, and the truth, are dealt afresh. */
 export const newCharter = (profile: Profile, seed: number, captain: CaptainId | null = null, ahead = false): Profile => ({
-  ...profile, seed, charter: profile.charter + (isUntouched(profile) ? 0 : 1), ...freshCharter(seed), tale: nextTale(profile), before: nextTale(profile) === null ? profile.ending : null, rock: profile.rock, captain, ...(ahead && canSkipAhead(profile) ? nextTale(profile) === null ? HEAD_START : TALE_START : {}),
+  ...profile, seed, charter: profile.charter + (isUntouched(profile) ? 0 : 1), ...freshCharter(seed), tale: NEW_TALE, rock: profile.rock, captain, ...(ahead && canSkipAhead(profile) ? HEAD_START : {}),
 });
 
 /** How far a save is: how often everything was forgotten, the charter, the contracts won in it, and then those played at all, because trying the same one again and again is no way forward. None of these ever goes back. */
@@ -456,7 +440,8 @@ export function parseOther(text: string | null, mine: Profile): Profile | null {
   const older = data['version'] !== VERSION, quickRun = damaged('quickRun') || (older && outlasts(mine.quickRun, theirs)) ? mine.quickRun : theirs.quickRun;
   if (older && !isAhead(theirs, mine)) {
     const { settings, plates, truthsSeen, endings, unlocks, best, quickBest, quickDay } = theirs;
-    if (mine.tale !== null || (mine.run !== null && (theirs.run?.tick ?? -1) < mine.run.tick)) return { ...mine, settings, plates, truthsSeen, endings, unlocks, best, quickBest, quickDay, quickRun };
+    // Whoever has begun nothing here yet goes on with what was begun there.
+    if ((mine.tale !== null && !isUntouched(mine)) || (mine.run !== null && (theirs.run?.tick ?? -1) < mine.run.tick)) return { ...mine, settings, plates, truthsSeen, endings, unlocks, best, quickBest, quickDay, quickRun };
     return { ...theirs, quickRun };
   }
   // A contract won or lost there since then has left ours behind.
@@ -493,7 +478,7 @@ export interface Opened {
 export function openProfile(store: ProfileStore, spare: number): Opened {
   const text = store.read(), writable = !isNewer(text);
   const profile = parseProfile(text, spare) ?? (writable ? parseProfile(store.readOld?.() ?? null, spare) : null) ?? newProfile(spare);
-  return { profile, writable };
+  return { profile: letIn(profile), writable };
 }
 
 const KEY = 'fractured-alliance.profile.2', OLD_KEY = 'fractured-alliance.profile';

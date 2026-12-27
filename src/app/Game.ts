@@ -9,7 +9,7 @@ import { kindOf, scenarioSetup, setupOf } from '@game/quick';
 import type { BlueprintId, Scenario } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
 import {
-  blueprintsFor, choicesOf, choose, deal, decide, fetched, hasFetched, hearNews, isAhead, isNewer, isParting, isUntouched, joined, mustFetch, lasting, mustName, name, newCharter, newsHeard, newProfile, nextTale, openProfile, parseOther, pick, settle, undecided, unseenFrom,
+  blueprintsFor, choicesOf, choose, deal, decide, fetched, hasFetched, hearNews, isAhead, isNewer, isParting, isUntouched, joined, letIn, mustFetch, lasting, mustName, name, newCharter, newsHeard, newProfile, openProfile, parseOther, pick, settle, undecided,
   scenariosFor, type Friend, type Profile, type ProfileStore, type Settings,
 } from '@progress/profile';
 import type { Noise } from '@render/joining/Meeting';
@@ -28,7 +28,7 @@ import { Voyage } from './flight';
 import { ANVIL, rockName } from './rockName';
 import { Session } from './Session';
 import { lastWord } from './story';
-import { loadTale } from './story/told';
+import { isTold, loadTale } from './story/told';
 import type { Reading } from './story/tale/hall';
 import type { Fetching, HowEnded } from './story/tale/rescue';
 import { VIEWS } from './views';
@@ -36,7 +36,7 @@ import { whyLost } from './why';
 import type { Drag, ViewId } from './views/view';
 
 export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'recording' | 'parting' | 'lost' | 'over' | 'choice'
-  | 'captain' | 'name' | 'finale' | 'blueprint' | 'belt' | 'beltOver' | 'archive' | 'settings' | 'guest' | 'ended';
+  | 'words' | 'captain' | 'name' | 'finale' | 'blueprint' | 'belt' | 'beltOver' | 'archive' | 'settings' | 'guest' | 'ended';
 /** What the last contract came to, for the screens after it. */
 export interface Outcome { readonly contract: ContractId; readonly day: number; readonly goal: Progress; readonly reason: 'late' | 'command' | 'gaveUp';
   /** Somebody's last word on it. Nobody has one for a captain who gave up. */
@@ -77,6 +77,9 @@ export class Game {
   loaded = 0;
   /** The way to the next place, while we are on it. */
   voyage: Voyage | null = null;
+  /** What needs the words of the new story, while they are fetched, and whether they did not come. */
+  #told: (() => void) | null = null;
+  wordless = false;
   /** The flight to somebody who called for help, while we are on it. See `openRescue`. */
   rescue: Fetching | null = null;
   #fetching = false;
@@ -169,7 +172,7 @@ export class Game {
     this.#go('loading');
     try {
       // The renderer is the biggest part of the download, so the loading screen does not wait for it.
-      const [{ Stage: Canvas }] = await Promise.all([import('@render/Stage'), nextTale(this.profile) === null && scenariosFor(this.profile).length === 0 ? null : loadTale()]);
+      const { Stage: Canvas } = await import('@render/Stage');
       const stage = await Canvas.create(this.#host, (done) => { this.loaded = done; this.#changed(); });
       this.#stage = stage;
       stage.onFrame((seconds) => { this.#frame(seconds); this.#hasten(); });
@@ -197,7 +200,25 @@ export class Game {
     this.#go('guest');
     return true;
   }
-  archive(): void { this.#go('archive'); }
+  archive(): void { this.#tell(this.profile.tale !== null, () => { this.#go('archive'); }); }
+  /** Does something as soon as the words of the new story are here, if it needs them. Until then nothing is begun, ended or saved, so whoever turns back has lost nothing. */
+  #tell(needed: boolean, what: () => void): void {
+    if (!needed || isTold()) { what(); return; }
+    this.#told = what;
+    this.#go('words');
+    void this.fetchWords();
+  }
+  async fetchWords(): Promise<void> {
+    const what = this.#told, waits = (): boolean => this.screen === 'words' && this.#told === what;
+    this.wordless = false;
+    this.#changed();
+    try { await loadTale(); } catch (error) {
+      console.error(error);
+      if (waits()) { this.wordless = true; this.#changed(); }
+      return;
+    }
+    if (waits()) what?.();
+  }
   settings(): void { this.#go('settings'); }
 
   /**
@@ -214,7 +235,7 @@ export class Game {
     const before = this.profile, theirs = this.kept ? parseOther(text, before) : null;
     if (theirs === null) return true;
     const behind = isAhead(theirs, before), forgotten = theirs.cleared > before.cleared, asked = ASKED[this.screen];
-    this.profile = joined(before, theirs, open);
+    this.profile = letIn(joined(before, theirs, open));
     this.#settled();
     this.#changed();
     // Somebody may have answered in the other tab what is asked here.
@@ -255,15 +276,15 @@ export class Game {
     this.#catchUp();
     this.kept = true;
     this.session = null;
-    this.profile = { ...newProfile(freshSeed()), tale: nextTale(this.profile), cleared: this.profile.cleared + 1 };
+    this.profile = { ...letIn(newProfile(freshSeed())), cleared: this.profile.cleared + 1 };
     this.#write();
     this.#settled();
     this.#changed();
   }
 
   /** Goes on with the charter, by way of whatever has to be answered first. */
-  play(): void {
-    this.#catchUp();
+  play(): void { this.#catchUp(); this.#tell(this.profile.tale !== null && !isUntouched(this.profile), () => { this.#onward(); }); }
+  #onward(): void {
     const { profile } = this, { run, flown } = profile;
     if (profile.licences <= 0) { this.#go('over'); return; }
     if (profile.ending !== null) { this.#last(profile.ending); return; }
@@ -279,14 +300,16 @@ export class Game {
     if (run === null && !flown) this.#fly(); else this.#begin(run ?? deal(profile), run !== null);
   }
   /** Shows the captains for a new charter. The one being played goes on until one of them is chosen. */
-  offerCharter(seed = unseenFrom(freshSeed(), this.profile)): void { this.offer = seed; this.#go('captain'); }
+  offerCharter(seed = freshSeed()): void { this.offer = seed; this.#go('captain'); }
   startCharter(captain: CaptainId, ahead: boolean): void {
-    if (!this.#catchUp()) return;
-    this.profile = newCharter(this.profile, this.offer, captain, ahead);
-    this.named = false;
-    this.session = null;
-    this.#save();
-    this.play();
+    this.#tell(true, () => {
+      if (!this.#catchUp()) return;
+      this.profile = newCharter(this.profile, this.offer, captain, ahead);
+      this.named = false;
+      this.session = null;
+      this.#save();
+      this.play();
+    });
   }
   pick(id: BlueprintId, friend: Friend | null): void { if (!this.#catchUp()) return; this.profile = pick(this.profile, id, friend); this.#save(); this.play(); }
   decide(what: 'kept' | 'burned'): void { if (!this.#catchUp()) return; this.profile = decide(this.profile, what); this.#save(); this.play(); }
@@ -341,10 +364,10 @@ export class Game {
   /** Without a seed, the belt left half played, or else any. */
   offerBelt(seed?: number): void {
     if (!this.#catchUp()) return;
-    const { quickRun } = this.profile;
+    const { quickRun } = this.profile, scenario = quickRun?.quick.scenario ?? null;
     this.offer = seed ?? quickRun?.seed ?? freshSeed();
-    this.scenario = seed === undefined ? quickRun?.quick.scenario ?? null : null;
-    this.#go('belt');
+    this.scenario = seed === undefined ? scenario : null;
+    this.#tell(scenario !== null || scenariosFor(this.profile).length > 0, () => { this.#go('belt'); });
   }
   /** One of the belts after the new story, or with null, the others. No code leads to them, and each is dealt anew. */
   offerScenario(scenario: Scenario | null): void {

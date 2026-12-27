@@ -166,6 +166,9 @@ html, body, #root { margin: 0; height: 100%; background: #05060d; overflow: hidd
 .foot { padding-bottom: calc(18px + env(safe-area-inset-bottom)); } .foot::before { border-radius: 14px 14px 0 0; }
 .flight { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; touch-action: none; padding: calc(18px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); }
 .flight .go { min-width: 120px; }
+/* Nobody has to read what is over at once. */
+.late > .sheet { animation: late .2s .6s both; }
+@keyframes late { from { opacity: 0; visibility: hidden; } }
 .loading { width: 200px; margin: auto; text-align: center; display: grid; gap: 12px; }
 @media (max-height: 700px) { .sheet.money { gap: 9px; padding-block: 10px; } .sheet.money > .center { padding-block: 4px; } .title { padding-top: calc(12px + env(safe-area-inset-top)); } .title h1 { font-size: 38px; } .face { width: 76px; height: 76px; } .goal { height: 19px; } .bottom { gap: 8px; }
   /* The whole trade sheet has to fit, with a question open and Marlow lending. */

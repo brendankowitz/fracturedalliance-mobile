@@ -64,7 +64,7 @@ function Endings({ game }: { readonly game: Game }): ReactElement {
           ))}
         </tbody>
       </table>
-      <p className="aside">{endings.length} of {TRUTHS.length * EVERY_ENDING.length}.{game.profile.tale === null && ' No truth comes twice until all six are known.'}</p>
+      <p className="aside">{endings.length} of {TRUTHS.length * EVERY_ENDING.length}.</p>
     </>
   );
 }

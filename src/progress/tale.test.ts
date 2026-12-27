@@ -7,22 +7,19 @@ import { contractOf } from '@game/state';
 import { step } from '@game/step';
 import { FURNACE_PAYS, NEW_TALE, type Tale } from '@game/tale';
 import { onward, storeFor, taleFrom } from './address';
-import { FETCHED, afterWin, blueprintsFor, canSkipAhead, choicesOf, choose, deal, decide, hearNews, isNewer, isParting, joined, lasting, mustName, newCharter, newProfile, nextTale, parseOther, parseProfile, settle, taleStore, undecided, type Profile } from './profile';
+import { FETCHED, afterWin, blueprintsFor, canSkipAhead, choicesOf, choose, deal, decide, hearNews, isNewer, isParting, joined, lasting, letIn, mustName, newCharter, newProfile, parseOther, parseProfile, settle, taleStore, undecided, type Profile } from './profile';
 
 const at = (words: string): Profile => taleFrom(new URLSearchParams(words), 5);
 const saved = (profile: object): Profile | null => parseProfile(JSON.stringify(profile));
 const ASKED: Tale = { kept: [1, 2, 3, 4], burned: [], vex: 'asked', elder: null };
 
 describe('which story a charter is of', () => {
-  it('is the old one, until the switch is turned', () => {
-    expect(newProfile(5).tale).toBeNull();
-    expect(newCharter(newProfile(5), 6, 'union').tale).toBeNull();
+  it('is the new one from the next charter on, and an old one under way stays what it is', () => {
+    const old: Profile = { ...newProfile(5), captain: 'union' };
+    expect(newCharter(old, 6, 'union').tale).toEqual(NEW_TALE);
+    expect([letIn(old), letIn({ ...newProfile(5), attempts: 1 }), letIn({ ...newProfile(5), contract: '2', path: ['1'] })].map(({ tale }) => tale)).toEqual([null, null, null]);
+    expect(letIn(newProfile(5)).tale).toEqual(NEW_TALE);
     expect(newGame('2', 5).tale).toBeNull();
-  });
-  it('is never let in by a release whose saves an earlier one would take for its own', () => {
-    // See `BEGINS` for what to do when this fails.
-    const fresh = newProfile(5), { version }: { readonly version: number } = fresh;
-    expect(nextTale(fresh) === null || version > 4).toBe(true);
   });
   it('is the new one again after the new one, with nothing settled and nothing of how the old one ended', () => {
     const next = newCharter({ ...at('tale=6&vex=stormed&burned=2'), ending: 'sell' }, 9, 'union');

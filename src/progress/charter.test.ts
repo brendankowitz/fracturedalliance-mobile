@@ -6,10 +6,10 @@ import { newGame } from '@game/newGame';
 import { setupOf } from '@game/quick';
 import { canSign } from '@game/relations';
 import type { GameState } from '@game/state';
+import { NEW_TALE } from '@game/tale';
 import { CAPTAIN_IDS } from '@game/rules';
 import { apply, step } from '@game/step';
-import type { TruthId } from '../story/types';
-import { afterLoss, afterWin, blueprintsFor, canSkipAhead, captainsFor, conditionOf, deal, isUntouched, newCharter, newProfile, parseProfile, pick, settle, unseenFrom, type Profile } from './profile';
+import { afterLoss, afterWin, blueprintsFor, canSkipAhead, captainsFor, conditionOf, deal, isUntouched, newCharter, newProfile, parseProfile, pick, settle, type Profile } from './profile';
 
 /** A finished round of the belt of one day. */
 const seed = beltOfDay(20_700), belt = (filled: number): GameState => { const run = newGame('2', seed, setupOf(seed), 'quick'); run.quick.filled = filled; run.finds.unlocks.push('find:moss'); run.result = 'lost'; return run; };
@@ -24,17 +24,6 @@ describe('a new charter', () => {
     for (const seed of seeds) { expect(new Set(captainsFor(seed)).size).toBe(3); expect(captainsFor(seed)).toEqual(captainsFor(seed)); }
     expect(new Set(seeds.flatMap(captainsFor))).toEqual(new Set(CAPTAIN_IDS));
   });
-  it('has a truth that nobody has seen, until all six have been', () => {
-    let profile = newProfile(5);
-    const seen: TruthId[] = [];
-    for (let n = 0; n < 6; n += 1) {
-      profile = newCharter(profile, unseenFrom((n * 977) % CODES, profile), 'union');
-      seen.push(profile.truth);
-      profile = { ...profile, truthsSeen: seen };
-    }
-    expect(new Set(seen).size).toBe(6);
-    expect(unseenFrom(12, profile)).toBe(12);
-  });
   it('is the same for a friend with the same code: truth, rocks and sky', () => {
     const mine = afterWin(newCharter(newCharter(newProfile(8), 9), 4242, 'debtor'), '1', 80), theirs = afterWin(newCharter(newCharter(newCharter(newProfile(1), 2), 3), 4242, 'union'), '1', 70);
     expect(theirs.truth).toBe(mine.truth);
@@ -48,13 +37,15 @@ describe('a new charter', () => {
     expect(deal(first).rules.unpaidEvery).toBe(10);
     expect(newCharter(first, 4, 'union').charter).toBe(2);
   });
-  it('may start at contract 4 with two blueprints, after one that got that far', () => {
+  it('may start at contract 3 with two blueprints, once contract 4 was ever reached, in either story', () => {
     const far: Profile = { ...newProfile(3), contract: '5a' };
-    expect(canSkipAhead(far)).toBe(true);
-    expect(canSkipAhead({ ...far, contract: '3b' })).toBe(false);
-    expect(newCharter(far, 7, 'union', true)).toMatchObject({ contract: '4', picks: 2, licences: 3 });
-    expect(newCharter(far, 7, 'union')).toMatchObject({ contract: '1', picks: 0 });
+    expect(newCharter(far, 7, 'union', true)).toMatchObject({ contract: '2', path: ['1', '2'], picks: 2, licences: 3, plans: ['turret'], tale: { ...NEW_TALE, kept: [1, 2] } });
+    expect(newCharter(far, 7, 'union')).toMatchObject({ contract: '1', picks: 0, tale: NEW_TALE });
     expect(newCharter({ ...far, contract: '2' }, 7, 'union', true)).toMatchObject({ contract: '1', picks: 0 });
+    // Also charters later, by what the third contract has left behind.
+    const again: Profile = { ...newProfile(3), contract: '3b' };
+    for (const past of [{ plates: [1, 2, 3] }, { best: { '3a': 90 } }, { taleBest: { '3b': 90 } }]) expect(canSkipAhead({ ...again, ...past }), JSON.stringify(past)).toBe(true);
+    for (const past of [{}, { plates: [1, 2] }, { best: { 1: 80, 2: 90 } }]) expect(canSkipAhead({ ...again, ...past }), JSON.stringify(past)).toBe(false);
   });
 });
 

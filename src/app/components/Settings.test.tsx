@@ -13,7 +13,7 @@ beforeEach(() => { const add = window.addEventListener.bind(window); vi.spyOn(wi
 afterEach(() => { for (const ear of ears.splice(0)) window.removeEventListener(...ear); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 function open(tale: Tale | null, settings: Partial<Settings> = {}) {
   const fresh = newProfile(3);
-  let text: string | null = JSON.stringify({ ...fresh, tale, settings: { ...fresh.settings, ...settings } });
+  let text: string | null = JSON.stringify({ ...fresh, captain: 'union', tale, settings: { ...fresh.settings, ...settings } });
   const game = new Game({ read: () => text, write: (next: string) => { text = next; } }), shown = (): React.ReactElement => <SettingsScreen game={game} />, { rerender } = render(shown());
   const flip = (name: string): void => { fireEvent.click(screen.getByRole('switch', { name: new RegExp(name) })); rerender(shown()); };
   const isOn = (name: string): boolean => screen.getByRole('switch', { name: new RegExp(name) }).getAttribute('aria-checked') === 'true';
