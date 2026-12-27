@@ -217,8 +217,9 @@ export const LASTING = 'captain-';
 export const SOS_HEARD = `${LASTING}sos`;
 const FETCHED = `${LASTING}fetched`;
 export const mustFetch = ({ tale, heard }: Profile): boolean => tale !== null && heard.includes(SOS_HEARD) && !heard.includes(FETCHED);
-export const fetched = (profile: Profile): Profile => (mustFetch(profile) ? { ...profile, heard: [...profile.heard, FETCHED], unlocks: [...new Set([...profile.unlocks, FETCHED])] } : profile);
-/** Whether he was ever fetched, in whichever charter. */
+/** Goes on with the story. Only a flight that was flown to its end can be skipped in the charters after this one: another may never have been seen. */
+export const fetched = (profile: Profile, flown: boolean): Profile => (mustFetch(profile) ? { ...profile, heard: [...profile.heard, FETCHED], unlocks: flown ? [...new Set([...profile.unlocks, FETCHED])] : profile.unlocks } : profile);
+/** Whether the flight was ever flown, in whichever charter. */
 export const hasFetched = ({ unlocks }: Profile): boolean => unlocks.includes(FETCHED);
 /** The contracts the player has to choose between before going on. Empty when there is nothing to choose. */
 export function choicesOf({ tale, run, path, contract }: Profile): readonly ContractId[] {

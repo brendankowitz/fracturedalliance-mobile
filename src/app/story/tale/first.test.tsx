@@ -10,7 +10,7 @@ import type { GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { NEW_TALE, type Tale } from '@game/tale';
 import { taleFrom } from '@progress/address';
-import { afterWin, deal, fetched, LASTING, mustFetch, newCharter, parseProfile, settle, SOS_HEARD, type Profile } from '@progress/profile';
+import { afterWin, deal, fetched, hasFetched, LASTING, mustFetch, newCharter, parseProfile, settle, SOS_HEARD, type Profile } from '@progress/profile';
 import { gunshipPose, hallsLight, odoPose } from '@render/paths';
 import { CONTRACT_STORY } from '../../../story/contracts';
 import { TALE_STORY } from '../../../story/tale/contracts';
@@ -190,7 +190,7 @@ describe('the call that only we hear', () => {
     expect([mustFetch(lost), lost.heard.includes(SOS_HEARD)]).toEqual([false, true]);
   });
   it('can be skipped by whoever has flown it before, whether that contract was won or not', async () => {
-    const first = fetched({ ...third(6), heard: [...third(6).heard, SOS_HEARD] }), next = newCharter(settle(first, { ...deal(third(6)), result: 'lost' }), 9, 'union');
+    const first = fetched({ ...third(6), heard: [...third(6).heard, SOS_HEARD] }, true), next = newCharter(settle(first, { ...deal(third(6)), result: 'lost' }), 9, 'union');
     expect([next.heard, next.taleBest['3a']]).toEqual([[], undefined]);
     const { game: at } = playing({ ...third(6), unlocks: next.unlocks, heard: [...third(6).heard, SOS_HEARD] });
     act(() => { at.play(); });
@@ -218,6 +218,8 @@ describe('the call that only we hear', () => {
       act(() => { at.session?.setSpeed(1); for (let n = 0; n < 60; n += 1) at.session?.advance(0.1); at.hold(); });
       await new Promise((done) => { setTimeout(done, 50); });
       expect([at.screen, at.rescue, mustFetch(at.profile), mustFetch(parseProfile(text) ?? third(6))]).toEqual(['play', null, false, false]);
+      // Nobody has seen it yet, so a later charter must not offer to skip it.
+      expect(hasFetched(at.profile)).toBe(false);
       expect(at.session?.state.tick).toBeGreaterThan(day ?? 0);
       expect(asked).toHaveBeenCalledTimes(1);
       vi.doUnmock('./rescue');
@@ -230,6 +232,27 @@ describe('the call that only we hear', () => {
       await answered(() => ({ openRescue: open }));
       expect(open).toHaveBeenCalledTimes(1);
     });
+  });
+  it.each(['./rescue', '@render/Adrift'])('pulls nobody back from another screen when %s fails late, and comes again', async (file) => {
+    const complaint = vi.spyOn(console, 'error').mockReturnValue(undefined);
+    let fail = (): void => undefined;
+    const waits = new Promise<never>((_, reject) => { fail = () => { reject(new Error('no connection')); }; }), asked = vi.fn(() => waits);
+    vi.doMock(file, () => asked());
+    vi.resetModules();
+    const { Game: Fresh } = await import('../../Game'), { loadTale: load } = await import('../told');
+    await load();
+    let text = JSON.stringify({ ...third(6), heard: [...third(6).heard, SOS_HEARD] });
+    const at = new Fresh({ read: () => text, write: (now) => { text = now; } });
+    act(() => { at.play(); });
+    await vi.waitFor(() => { expect(asked).toHaveBeenCalled(); }, SOON);
+    act(() => { at.title(); at.archive(); fail(); });
+    await vi.waitFor(() => { expect(complaint).toHaveBeenCalled(); }, SOON);
+    await new Promise((done) => { setTimeout(done, 50); });
+    expect([at.screen, at.session, at.rescue, mustFetch(at.profile), hasFetched(at.profile)]).toEqual(['archive', null, null, true, false]);
+    expect(mustFetch(parseProfile(text) ?? newProfile(1))).toBe(true);
+    vi.doUnmock(file);
+    vi.resetModules();
+    complaint.mockRestore();
   });
 });
 
