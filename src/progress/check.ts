@@ -48,10 +48,12 @@ const run = shape<Omit<GameState, keyof Slices>>({
 
 const differ = (values: readonly number[]): boolean => new Set(values).size === values.length;
 
+/** A contract that ends at the court has one, on a rock where somebody lives. Only testers have a save from before it was built. */
+const hasCourt = ({ contract, tale, storm: { rock }, rocks }: GameState): boolean => (contractsOf(tale)[contract].storm === undefined ? rock === null : rocks.some((colony) => colony.rock === rock));
 function isRun(value: unknown): value is GameState {
   if (!run(value) || !isRecord(value) || !SYSTEMS.every(({ slice }) => slice === undefined || slice.whole(value[slice.name]))) return false;
   const state = value as unknown as GameState, ids = [...state.rocks.flatMap((c) => [...c.buildings, ...c.ships, ...c.missiles, ...c.rockets]), ...state.belt.journeys].map((thing) => thing.id), [anvil] = state.rocks;
-  return isContract(state.contract, state.tale) && differ(ids) && ids.every((id) => id < state.nextId) && differ(state.rocks.map((c) => c.rock)) && state.rocks.every((c) => differ(c.buildings.map((b) => b.cell)))
+  return isContract(state.contract, state.tale) && hasCourt(state) && differ(ids) && ids.every((id) => id < state.nextId) && differ(state.rocks.map((c) => c.rock)) && state.rocks.every((c) => differ(c.buildings.map((b) => b.cell)))
     && state.raid.sent <= contractsOf(state.tale)[state.contract].raids.length && anvil.rock === 0 && anvil.owner === 'us'
     // Only a colony whose story is over has no command centre, or one that is still in the crash that took it. It can even have won in that crash.
     && (state.result !== null || state.burn.run?.phase === 'crash' || anvil.buildings.some((b) => b.kind === 'command'));

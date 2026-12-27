@@ -20,6 +20,17 @@ function met(contract: '5a' | '5b'): GameState {
   return state;
 }
 describe('a save', () => {
+  it('is refused when its contract ends at a court that is not there', () => {
+    const state = newGame('5a', 4, { ...PLAIN, tale: NEW_TALE }), older = JSON.parse(JSON.stringify(state)) as Partial<GameState>;
+    expect(readRun(older)).not.toBeNull();
+    delete older.storm;
+    older.rocks = [state.rocks[0]];
+    expect(readRun(older)).toBeNull();
+    // The old story has no court at the end of this one.
+    const old = JSON.parse(JSON.stringify(newGame('5a', 4))) as Partial<GameState>;
+    delete old.storm;
+    expect(readRun(old)).not.toBeNull();
+  });
   it('goes on exactly where it was, at any moment of either way', () => {
     for (const contract of ['5a', '5b'] as const) for (const type of ['askCourt', 'stormCourt'] as const) {
       const state = met(contract), seen = new Set<string>();
