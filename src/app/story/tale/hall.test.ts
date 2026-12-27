@@ -59,6 +59,12 @@ describe('the scene in the courthouse', () => {
     expect(stormed.filter((id) => id.startsWith('court-'))).toEqual([]);
     for (const said of [asked, stormed]) { expect(said).toContain('turn-words'); expect(said).toContain('marlow-resigned'); expect(new Set(said).size).toBe(said.length); }
   });
+  it('has Marlow and Odo come back only to what was really said', () => {
+    const { COURT } = taleWords(), said = (...heard: readonly string[]): string => sceneFor(COURT, 'asked', { ...NEW_TALE, vex: 'asked' }, ['5a'], heard).flatMap((step) => ('voiced' in step ? step.voiced ?? [] : [])).filter((id) => /marlow-(fish|pipes|odo)|turn-(once|quick)/.test(id)).join(' ');
+    expect(said()).toBe('turn-quick marlow-odo');
+    expect(said('captain-3-breathing')).toBe('turn-quick marlow-pipes');
+    expect(said('captain-3-breathing', 'captain-3-flour', 'captain-3-funeral')).toBe('turn-once marlow-fish');
+  });
   it('knows how many of the recordings were kept', () => {
     const lines = ([0, 2, 4] as const).map((kept) => through(begin(scene('stormed', kept)).reading).filter((id) => id.startsWith('marlow-kept')));
     expect(lines).toEqual([['marlow-kept-none', 'marlow-kept-sorry'], ['marlow-kept-some', 'marlow-kept-rest'], ['marlow-kept-all', 'marlow-kept-thanks']]);

@@ -53,6 +53,7 @@ const CHOICE: TaleEnding = {
     { ...ELDER, ...spoken('elder', { 'choice-louder': 'We heard him say it. We had thought that it would be louder.', 'choice-down': 'We can put it down now. It was heavy. We had stopped noticing.' }) },
     { ...NO_ELDER, ...spoken('crew', { 'choice-copy': 'Nobody came from the halls to listen, captain. So we took them a copy. By hand. We knocked.', 'choice-shut': 'They did not open. But somebody took it in after we had gone.' }) },
     spoken('helion', { 'choice-helion': 'Our client is no longer available. Helion has closed the file. Thank you for holding.' }),
+    spoken('wren', { 'choice-through': 'There is one more recording. It is the whole night. I kept it in my desk. ...I am putting it through.' }),
     { recording: 7 },
     {
       look: 'advisor', ...spoken('marlow', { 'choice-rang': 'I rang. I did ring. He said "One moment", and I waited.', 'choice-asked': 'I have thought, all this time, that it was how I asked. It was a perfectly nice way to ask. Wasn\'t it?' }),
@@ -96,9 +97,13 @@ const FORCE: TaleEnding = {
   after: [
     spoken('crew', { 'force-boots': 'It has stopped. It is all in one piece. It is so quiet that we can hear our own boots.' }),
     spoken('helion', { 'force-helion': 'Congratulations. Helion admires a quick decision. Will you be renewing?' }),
-    spoken('vex', { 'force-form': 'On which form would you like to be obeyed? I have brought three.' }),
-    spoken('elder', { 'force-day-one': 'This is the first day. We will count them.' }),
+    { ...VEX, ...spoken('vex', { 'force-form': 'On which form would you like to be obeyed? I have brought three.' }) },
+    // Nobody whom we forced speaks to us. They write.
+    { ...NO_VEX, ...spoken('crew', { 'force-form-sent': 'There is a form from Vex, captain. It asks on which form you would like to be obeyed.' }) },
+    { ...ELDER, ...spoken('elder', { 'force-day-one': 'This is the first day. We will count them.' }) },
+    { ...NO_ELDER, ...spoken('crew', { 'force-stone-sent': 'There is a stone from the Elder, captain. It says "The first day". They have left a lot of room under it.' }) },
     spoken('odo', { 'force-flag': 'They have given me my harbour back. It has your flag on it.', 'force-thank': 'Thank you, captain. That will be all, I think.' }),
+    spoken('crew', { 'force-found': 'There was nobody at the switchboard, captain. Only this recording, in the drawer. The label says "Not yet".' }),
     { recording: 7 },
     { look: 'advisor', ...spoken('marlow', { 'force-heard': 'He told me that he had rung them at once. I believed that for thirty-one years. I thought that I would want to tell somebody.', 'force-majesty': 'Well. Lovely flying... Your Majesty.' }) },
   ],

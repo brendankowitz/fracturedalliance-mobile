@@ -13,7 +13,7 @@ import { Said } from '../../components/Calling';
 import { GlassCall } from '../../components/glass/GlassCall';
 import { giftOf } from '../../names';
 import { Session } from '../../Session';
-import { nextCall, storyOf, type Call, type Charter } from '..';
+import { lastWord, nextCall, storyOf, type Call, type Charter } from '..';
 import { toCall } from '../call';
 import { waitingCall } from '../people';
 import { loadTale } from '../told';
@@ -64,6 +64,11 @@ describe('contract 3', () => {
     heard.push(FETCHED);
     expect(next()).toBe(`${LASTING}3-aboard`);
   });
+  it.each(['3a', '3b'] as const)('has flour that coughs only where he is hidden behind it: %s', (contract) => {
+    const last = (heard: readonly string[]): string => lastWord(game(contract), 'command', heard).lines.join(' ');
+    expect(last(ABOARD)).toContain('flour');
+    expect(last([])).not.toContain('flour');
+  });
   it('does not have him rescued, welcomed and buried again when it is begun again', () => {
     const heard: string[] = [];
     played(game('3a'), 12, heard);
@@ -99,6 +104,32 @@ describe('contracts 4 and 5', () => {
     expect(rang?.id).toBe('5-truce');
     for (const command of rang?.replies[0]?.then ?? []) apply(state, command);
     expect(state.relations.truce.kryll).not.toBeNull();
+  });
+  it('remembers a truce that was signed in the fourth', () => {
+    const four = game('4'), heard = [...ABOARD, ...[...storyOf(four).opening, ...storyOf(four).mid].map(({ id }) => id).filter((id) => id !== '4-deal')];
+    four.relations.truce.kryll = 0;
+    const session = new Session(four, heard, false, charter);
+    expect(session.call?.id).toBe('4-deal');
+    session.answer(session.call?.replies[1]);
+    const five = Object.assign(game('5a'), { tick: 2 * DAY });
+    five.relations.trust.kryll = 3;
+    expect(nextCall(five, [...session.heard.filter((id) => id.startsWith(LASTING)), '5a-hello', '5a-dock'], charter)?.id).toBe('5-truce-again');
+  });
+  it('have the Elder speak of the library before anything can fall on it, or not at all', () => {
+    const state = game('5b'), ids = (): readonly string[] => { const heard = [...ABOARD]; for (let call = nextCall(state, heard, charter); call !== null; call = nextCall(state, heard, charter)) heard.push(call.id); return heard; };
+    state.tick = 18 * DAY;
+    expect(ids()).not.toContain('5b-elder');
+    const [first] = state.rocks[0].buildings;
+    if (first !== undefined) state.rocks[0].buildings.push({ ...first, kind: 'silo', cell: 1 });
+    expect(ids()).toContain('5b-elder');
+    state.storm.phase = 'choice';
+    state.tick = 30 * DAY;
+    expect(ids()).not.toContain('5b-elder');
+    expect(ids()).toContain(`${LASTING}5b-gunship`);
+  });
+  it('tell whoever picked up late how long he waited', () => {
+    const waited = (contract: '3a' | '4'): boolean => JSON.stringify(played(game(contract), 6)).includes('sos-waited');
+    expect([waited('3a'), waited('4')]).toEqual([false, true]);
   });
   it('have Odo say no to every demand from the store room, until everybody knows of him', () => {
     const demand = (contract: ContractId, tale: Tale | null = NEW_TALE, heard: readonly string[] = [FETCHED]): Call | null => {
@@ -178,12 +209,12 @@ it('shows on the glass whose opinion it is', () => {
 });
 
 describe('contract 6', () => {
-  const on = (tale: Partial<Tale> = {}, path: readonly ContractId[] = ['1', '2', '3a', '4', '5a']): { readonly state: GameState; readonly ids: () => readonly string[] } => {
+  const on = (tale: Partial<Tale> = {}, path: readonly ContractId[] = ['1', '2', '3a', '4', '5a'], known: readonly string[] = []): { readonly state: GameState; readonly ids: () => readonly string[] } => {
     const state = game('6', { ...NEW_TALE, vex: 'asked', ...tale });
     return { state, ids: () => {
-      const heard: string[] = [...ABOARD];
+      const heard: string[] = [...ABOARD, ...known];
       for (let call = nextCall(state, heard, { ...charter, path }); call !== null; call = nextCall(state, heard, { ...charter, path })) heard.push(call.id);
-      return heard.slice(ABOARD.length);
+      return heard.slice(ABOARD.length + known.length);
     } };
   };
   it('begins with whoever we asked, or with our own crew', () => {
@@ -191,8 +222,10 @@ describe('contract 6', () => {
     expect([asked.includes('6-money-vex'), asked.includes('6-money-crew'), stormed.includes('6-money-vex'), stormed.includes('6-money-crew')]).toEqual([true, false, false, true]);
   });
   it('tells what has become of the gunship, once, in each charter', () => {
-    const which = (vex: 'asked' | 'stormed', five: '5a' | '5b'): readonly string[] => { const { state, ids } = on({ vex }, ['1', '2', '3a', '4', five]); state.tick = 15 * DAY; return ids().filter((id) => id.startsWith('6-gunship')); };
+    const which = (vex: 'asked' | 'stormed', five: '5a' | '5b', known: readonly string[] = [`${LASTING}5b-gunship`]): readonly string[] => { const { state, ids } = on({ vex }, ['1', '2', '3a', '4', five], known); state.tick = 15 * DAY; return ids().filter((id) => id.startsWith('6-gunship')); };
     expect([which('asked', '5a'), which('stormed', '5a'), which('asked', '5b'), which('stormed', '5b')]).toEqual([['6-gunship-sorry'], ['6-gunship-bread'], ['6-gunship-home'], ['6-gunship-adrift']]);
+    // Nobody speaks of a ship that was last seen three contracts ago.
+    expect(which('asked', '5b', [])).toEqual([]);
   });
   it('has the Elder ask for recording six once they would come, and not before', () => {
     const { state, ids } = on();

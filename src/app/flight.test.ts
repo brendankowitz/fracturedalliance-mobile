@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import type { ContractId } from '@game/contracts';
+import { NEW_TALE } from '@game/tale';
 import { conditionOf, newProfile, type Profile } from '@progress/profile';
 import { Voyage } from './flight';
 import { CONDITIONS } from './names';
@@ -22,6 +23,10 @@ it('says on the way where it goes, what the sky is like, and who goes by', () =>
   expect([voyage.contract, voyage.place]).toEqual([3, 'The long haul']);
   for (const word of ['by day 130', CONDITIONS.festival.line, 'Uncle Odo', 'Perfect']) expect(said).toContain(word);
   expect(voyage.beacons).toEqual([true, true, true]);
+});
+it('does not meet the gunship on the way to the Elder once it was stopped', () => {
+  const meets = (path: readonly ContractId[]): boolean => [1, 2, 3, 4, 5, 6, 7].some((charter) => new Voyage(to('6', { charter, path, tale: NEW_TALE })).way.passer.ship === 'gunship');
+  expect([meets(['4', '5b']), meets(['4', '5a'])]).toEqual([true, false]);
 });
 it('goes on just the same past beacons that were missed', () => {
   const voyage = new Voyage(to('2'));

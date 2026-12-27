@@ -446,7 +446,7 @@ export class Game {
     }
     this.profile = { ...this.profile, heard: this.session.heard };
     const reason = gaveUp ? 'gaveUp' : state.rocks[0].buildings.some((b) => b.kind === 'command') ? 'late' : 'command';
-    this.outcome = { contract: state.contract, day: dayOf(state), goal: goalOf(state), reason, said: state.result === 'won' ? lastWord(state, 'won') : reason === 'gaveUp' ? null : lastWord(state, reason), why: state.result === 'won' ? null : whyLost(state, reason) };
+    this.outcome = { contract: state.contract, day: dayOf(state), goal: goalOf(state), reason, said: state.result === 'won' ? lastWord(state, 'won', this.session.heard) : reason === 'gaveUp' ? null : lastWord(state, reason, this.session.heard), why: state.result === 'won' ? null : whyLost(state, reason) };
     this.profile = settle(this.profile, state);
     this.#save();
   }

@@ -127,6 +127,9 @@ export const HARBOUR_KNOWN: Readonly<Record<Extract<Situation, 'greeting' | 'att
     ['My people are coming to bring Odo home. I told them where he was. They were so pleased.'],
     ['I did not order this. They asked me if they might. I only said that somebody ought to.'],
     ['They are good pilots. He taught them. It is all very sad.'],
+    ['They have packed a blanket for him, and the good biscuits. I did not have the heart to stop them.'],
+    ['Some ships have just left, captain. I was asked to wave. I am waving. I thought that you should know.'],
+    ['They have made a banner. It says "Come home, Odo". I corrected the spelling. That is all that I did.'],
   ],
   defeated: HARBOUR.says.defeated,
 };

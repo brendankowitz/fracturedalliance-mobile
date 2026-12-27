@@ -198,7 +198,7 @@ describe('the call that only we hear', () => {
     const { session } = late.game;
     act(() => { session?.setSpeed(1); for (let n = 0; n < 9; n += 1) session?.advance(0.1); });
     expect([session?.call?.id, session?.call?.rings, session?.call?.insists]).toEqual([SOS_HEARD, true, true]);
-    act(() => { session?.answer(); session?.answer(); });
+    act(() => { for (let n = 0; n < 3; n += 1) session?.answer(); });
     await vi.waitFor(() => { expect(late.game.screen).toBe('guest'); }, SOON);
     act(() => { for (let n = 0; n < 2 && late.game.rescue !== null; n += 1) { late.game.rescue.flight.phase = 'done'; late.game.rescue.update(0.01); } });
     expect([late.game.screen, late.game.session?.state.contract, late.game.profile.heard.includes(FETCHED)]).toEqual(['play', '5a', true]);

@@ -34,7 +34,7 @@ const callsOf = ({ opening, mid }: (typeof STORIES)[number]): readonly TaleCall[
 
 /** Every charter there can be at its end. */
 const WAYS: readonly SoFar[] = ['3a', '3b'].flatMap((three) => ['5a', '5b'].flatMap((five) => (['asked', 'stormed'] as const).flatMap((vex) => (['asked', 'pushed'] as const).flatMap((elder) =>
-  [0, 1, 2, 3, 4].map((kept) => ({ path: [three, '4', five], guest: true, vex, elder, kept }))))));
+  [0, 1, 2, 3, 4].flatMap((kept) => [[], ['3-breathing', '3-flour', '3-funeral', '3-soup', 'truce-signed', '5b-gunship']].map((known) => ({ path: [three, '4', five], guest: true, vex, elder, kept, heard: known })))))));
 const heard = (all: readonly { readonly only?: Only }[], way: SoFar): number => all.filter(({ only }) => isFor(only, way)).length;
 
 describe('the words of contracts 3 to 7', () => {
@@ -118,7 +118,7 @@ describe('who says what', () => {
     for (const way of WAYS) {
       const name = JSON.stringify(way);
       for (const story of STORIES) if (story.id === '4' || story.id > '5b' || way.path.includes(story.id)) expect(heard(story.won, way), `${story.id} ${name}`).toBeGreaterThan(0);
-      expect(heard(contract6.CONTRACT_6.mid.filter(({ id }) => id.startsWith('6-gunship')), way), name).toBe(1);
+      expect(heard(contract6.CONTRACT_6.mid.filter(({ id }) => id.startsWith('6-gunship')), way), name).toBe(way.path.includes('5b') && !way.heard.includes('5b-gunship') ? 0 : 1);
       expect(heard(court.COURT, way), name).toBeGreaterThan(8);
       for (const ending of Object.values(endings.TALE_ENDINGS)) expect(heard(ending.during, way), name).toBeGreaterThanOrEqual(4);
     }
@@ -147,15 +147,17 @@ describe('what the crew find', () => {
 });
 
 describe('the voices', () => {
-  const lines = ALL.flatMap(([at, object]) => (Array.isArray(object['voiced']) ? [[at, object as Thing & Required<Pick<TaleTalk, 'voiced' | 'lines'>>] as const] : []));
+  const lines = ALL.flatMap(([at, object]) => (Array.isArray(object['voiced']) ? [[at, object as Thing & Required<Pick<TaleTalk, 'voiced' | 'lines'>> & Pick<TaleTalk, 'look'>] as const] : []));
 
   it('give each line of a key scene one lasting name', () => {
     const words = new Map<string, string>();
-    for (const [at, { voiced, lines: said }] of lines) {
-      expect(voiced.length, at).toBe(said.length);
-      voiced.forEach((id, n) => { expect(id, at).toMatch(/^[a-z0-9]+(-[a-z0-9]+)+$/); expect(words.get(id) ?? said[n], id).toBe(said[n]); words.set(id, said[n] ?? ''); });
-    }
     for (const { heard: sounds } of Object.values(recordings.RECORDINGS)) for (const sound of sounds) if ('id' in sound) { expect(words.has(sound.id), sound.id).toBe(false); words.set(sound.id, sound.text); }
+    for (const [at, { voiced, look, lines: shown }] of lines) {
+      // What is played on the glass has the names that it has on the recording. Its noises have none.
+      const said = look === 'recording' ? shown.filter((line) => !line.startsWith('[')).map((line) => line.slice(1, -1)) : shown;
+      expect(voiced.length, at).toBe(said.length);
+      voiced.forEach((id, n) => { expect(id, at).toMatch(/^[a-z0-9]+(-[a-z0-9]+)+$/); expect(id.startsWith('rec-'), id).toBe(look === 'recording'); expect(words.get(id) ?? said[n], id).toBe(said[n]); words.set(id, said[n] ?? ''); });
+    }
     expect(words.size).toBeGreaterThan(100);
   });
 

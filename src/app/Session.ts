@@ -167,7 +167,7 @@ export class Session {
     this.call = next;
     if (this.#answered !== null) { this.changed(); return; }
     // One that waits leaves the state when it is answered, and may come again.
-    if (!waits) this.heard = [...this.heard, id];
+    if (!waits) this.heard = [...this.heard, id, ...(given.leaves === undefined ? [] : [given.leaves])];
     for (const effect of given.cost ?? []) this.send({ type: 'effect', rock, effect });
     for (const command of given.then) this.send(command);
     if (given.opens !== undefined) this.weighing = given.opens;

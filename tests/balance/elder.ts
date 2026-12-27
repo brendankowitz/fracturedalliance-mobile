@@ -49,7 +49,7 @@ const LISTS: Readonly<Record<Way, readonly Kind[]>> = {
 
 /** Every call that brings or costs something, answered with its first reply as soon as it rings. The others only talk. */
 function calls(way: Way): (state: GameState) => void {
-  let left = [...CONTRACT_6.opening, ...CONTRACT_6.mid].filter(({ only, replies }) => (replies[0]?.effects ?? []).length > 0 && isFor(only, { path: PATH, guest: true, vex: 'asked', elder: null, kept: 0 }));
+  let left = [...CONTRACT_6.opening, ...CONTRACT_6.mid].filter(({ only, replies }) => (replies[0]?.effects ?? []).length > 0 && isFor(only, { path: PATH, guest: true, vex: 'asked', elder: null, kept: 0, heard: [] }));
   return (state) => {
     if (underAttack(state.rocks[0])) return;
     for (const call of left.filter(({ id }) => contract6.when[id]?.(state, NO_CHARTER) === true)) {
