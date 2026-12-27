@@ -17,6 +17,8 @@ import { contract7 } from './contract-7';
 export { TALE_STORY } from '../../../story/tale/contracts';
 export { TALE_FORKS } from '../../../story/tale/forks';
 export { TALE_FINDS } from '../../../story/tale/finds';
+export { TALE_BELTS } from '../../../story/tale/belts';
+export { TALE_ENDINGS } from '../../../story/tale/endings';
 export { TALE_COPY_CALLS } from '../../../story/tale/copies';
 export * as PARTING from '../../../story/tale/parting';
 export { FURNACE, RECORDINGS, written } from '../../../story/tale/recordings';

@@ -7,6 +7,7 @@ import { canBuild, costOf, costToBuild, daysLeft, digging, digs, effectHere, fit
 import { BUILDINGS, DAY, DRILL, ORE, type Kind } from '@game/content';
 import { comesLate, talkedTo, talkers, talkTicks } from '@game/care';
 import { isAllOut, markOn, stuck } from '@game/glue';
+import { isOwned } from '@game/owned';
 import { canUpgrade, copyCost, isComing, landsIn, sellsCopy, upgradeCost, upgradeLacks } from '@game/plans';
 import { canDeepen, drillCost } from '@game/quick';
 import { hasAgents } from '@game/relations';
@@ -106,6 +107,7 @@ function describe(state: GameState, colony: Colony, b: Building): string {
   const tidied = tidying(state, b);
   if (tidied !== null) return tidied;
   if (b.hurt) return 'Damaged. Another hit will destroy it.';
+  if (b.shut === true) return 'Shut. It needs nobody, and costs nothing.';
   if (b.kind === 'mine' && oreUnder(colony, b.cell) === null) return 'The seam has run dry. Scrap it, and dig somewhere else.';
   if (!b.on) return 'Stopped: not enough power or workers.';
   const ore = oreUnder(colony, b.cell);
@@ -121,7 +123,7 @@ function Standing({ session, building: b }: { readonly session: Session; readonl
     <section className="detail" aria-label={BUILDINGS[b.kind].name}>
       <img src={picture(b.kind)} alt="" />
       <div className="words"><h2>{BUILDINGS[b.kind].name}</h2><p>{describe(state, colony, b)}</p></div>
-      <div className={`actions ${deepens || twin || (b.kind === 'popgun' && isComing(state, 'turret')) ? 'snug' : ''}`}>
+      <div className={`actions ${deepens || twin || isOwned(state) || (b.kind === 'popgun' && isComing(state, 'turret')) ? 'snug' : ''}`}>
         <button type="button" className="go dim" onClick={() => { putDown(session); }}>Close</button>
         {b.kind !== 'command' && (
           <button type="button" className={`go ${sure === 'scrap' ? 'hot' : 'dim'}`} disabled={held !== null} onClick={() => { ask('scrap', () => { session.send({ type: 'scrap', rock, cell: b.cell }); putDown(session); }); }}>
@@ -139,6 +141,7 @@ function Standing({ session, building: b }: { readonly session: Session; readonl
             {sure === 'upgrade' ? `Pay ${upgradeCost(state)}?` : 'Make it a twin turret'}<small>{trouble ?? (sure === 'upgrade' ? 'No shooting for a day' : `${upgradeCost(state)} cr`)}</small>
           </button>
         )}
+        {isOwned(state) && b.kind !== 'command' && finished(b) && <button type="button" className="go" data-testid="shut" onClick={() => { session.send({ type: 'shut', rock, cell: b.cell }); }}>{b.shut === true ? 'Open it' : 'Shut it'}<small>Free</small></button>}
         {b.kind === 'silo' && b.on && <button type="button" className="go" onClick={() => { session.open('barrage'); }}>Missiles</button>}
         {b.hurt && <button type="button" className="go" disabled={state.credits < repairCost} onClick={() => { session.send({ type: 'repair', rock, cell: b.cell }); }}>Repair, {repairCost}</button>}
       </div>

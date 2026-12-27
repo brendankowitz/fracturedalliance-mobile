@@ -6,7 +6,7 @@ import { isAllOut } from '@game/glue';
 import { newBuilding, type Building, type Colony, type GameState } from '@game/state';
 import { arrivals, buyer, canBorrow, hauler } from '@game/trade';
 import { shortOf } from './story/who';
-import { days } from './tells/words';
+import { days, lander, theTab } from './tells/words';
 
 export const signed = (n: number): string => { const tenths = Math.round(n * 10) / 10; return `${tenths < 0 ? '−' : tenths > 0 ? '+' : ''}${Math.abs(tenths).toLocaleString('en')}`; };
 /** What each person pays, as it is read. */
@@ -31,7 +31,7 @@ export function whyRent(state: GameState, colony: Colony): string {
   if (colony.people === 0) return 'Nobody lives here.';
   const why = isComfortable(state, colony) ? 'Everyone is comfortable.'
     : `${state.rules.fussy ? 'A festival crowd pays' : 'They pay'} ${rate(rentsOf(state).comfortable)} each once everyone is comfortable.`;
-  if (state.crewUnpaid) return `${why} The crew is unpaid, because Helion’s tab was full, and that halves it.`;
+  if (state.crewUnpaid) return `${why} The crew is unpaid, because ${theTab(state)} was full, and that halves it.`;
   return daily(state, colony).halved ? `${why} The red alert halves it for ${days(colony.crossUntil - state.tick)}.` : why;
 }
 
@@ -45,7 +45,7 @@ export const worstOff = (state: GameState): Colony => ours(state).reduce((most, 
 /** The one thing that would raise what people pay on a rock, or keep it from falling. */
 export function howToRaise(state: GameState, crossed: Colony): string {
   const { owed } = state.loan;
-  if (state.crewUnpaid) return `${owed === 0 || buyer(state, state.rocks[0]) === 'odo' ? 'Sell' : owed === 1 ? 'The next crate repays Marlow. After that, sell' : `The next ${owed} crates repay Marlow. After those, sell`} ore for about ${Math.ceil((state.tab - TAB.paid) / TAB.share)} credits. Half of it pays Helion’s tab, and at ${TAB.paid} the crew is content again.`;
+  if (state.crewUnpaid) return `${owed === 0 || buyer(state, state.rocks[0]) === 'odo' ? 'Sell' : owed === 1 ? 'The next crate repays Marlow. After that, sell' : `The next ${owed} crates repay Marlow. After those, sell`} ore for about ${Math.ceil((state.tab - TAB.paid) / TAB.share)} credits. Half of it pays ${theTab(state)}, and at ${TAB.paid} the crew is content again.`;
   // A red alert is forgotten before any of this is done.
   const colony = { ...crossed, crossUntil: 0 }, forgotten = daily(state, crossed).halved ? ' once the red alert is forgotten' : '', now = paid(daily(state, colony)), then = paid(daily(state, colony, true)), what = colony.buildings.some(({ kind }) => kind === 'canteen') ? 'what people pay' : 'rent';
   if (!isComfortable(state, colony)) {
@@ -65,8 +65,8 @@ export function howToRaise(state: GameState, crossed: Colony): string {
 /** What to do with nothing in the bank. */
 export function broke(state: GameState): string {
   const [anvil] = state.rocks, crates = stored(anvil), clock = hauler(state), many = `${crates} ${crates === 1 ? 'crate' : 'crates'}`;
-  if (crates > 0) return buyer(state, anvil) !== null ? `No credits left. Open Trade and sell your ${many}.` : `No credits left. You have ${many} to sell when the hauler lands, in ${days(clock.ticks)}.`;
-  if (digging(state, anvil) > 0) return `No credits left. Your mines are digging for the next hauler${clock.docked ? '' : `, in ${days(clock.ticks)}`}.`;
+  if (crates > 0) return buyer(state, anvil) !== null ? `No credits left. Open Trade and sell your ${many}.` : `No credits left. You have ${many} to sell when the ${lander(state)} lands, in ${days(clock.ticks)}.`;
+  if (digging(state, anvil) > 0) return `No credits left. Your mines are digging for the next ${lander(state)}${clock.docked ? '' : `, in ${days(clock.ticks)}`}.`;
   if (isAllOut(state) && digging({ ...state, crisis: { ...state.crisis, hard: false } }, anvil) > 0) return 'No credits left. Your mines dig again once All out ends.';
   return canBorrow(state) ? `No credits left. Marlow will lend you ${LOAN.credits}: open Trade.` : 'No credits left. Scrap something you can spare.';
 }
@@ -110,12 +110,12 @@ export function runsOut(state: GameState): string | null {
   const left = (Math.floor(state.credits / -balance) + 1) * DAY - state.tick % DAY, [anvil] = state.rocks;
   // People pay in full again before that, once a red alert is forgotten.
   if (left >= clock.ticks || ours(state).some((colony) => daily(state, colony).halved && colony.crossUntil <= state.tick + left)) return null;
-  return `Losing ${-balance} a day. In ${days(left)} upkeep goes on Helion’s tab.${buyer(state, anvil) === 'odo' && stored(anvil) > 0 ? ` ${shortOf('hollum', state)} buys ore: open Trade.` : ''}`;
+  return `Losing ${-balance} a day. In ${days(left)} upkeep goes on ${theTab(state)}.${buyer(state, anvil) === 'odo' && stored(anvil) > 0 ? ` ${shortOf('hollum', state)} buys ore: open Trade.` : ''}`;
 }
 
 /** Says why more goes out than comes in and what to do about it, or null while it does not or nothing about the rent would help. */
 export function moneyAdvice(state: GameState, colony: Colony): string | null {
-  if (state.crewUnpaid) return `The crew is unpaid and pays half rent. Sell ore until Helion’s tab is down to ${TAB.paid}.`;
+  if (state.crewUnpaid) return `The crew is unpaid and pays half rent. Sell ore until ${theTab(state)} is down to ${TAB.paid}.`;
   const { crowded, comfortable } = rentsOf(state), balance = balanceOf(state);
   if (colony.people === 0 || balance >= 0) return null;
   const losing = `Losing ${-balance} a day`;

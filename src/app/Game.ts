@@ -5,12 +5,12 @@ import { beltOfDay, CODES, dayNumber } from '@game/code';
 import type { ContractId } from '@game/contracts';
 import { goalOf, type Progress } from '@game/goal';
 import { newGame } from '@game/newGame';
-import { setupOf } from '@game/quick';
-import type { BlueprintId } from '@game/rules';
+import { kindOf, scenarioSetup, setupOf } from '@game/quick';
+import type { BlueprintId, Scenario } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
 import {
   blueprintsFor, choicesOf, choose, deal, decide, fetched, hasFetched, hearNews, isAhead, isNewer, isParting, isUntouched, joined, mustFetch, lasting, mustName, name, newCharter, newsHeard, newProfile, nextTale, openProfile, parseOther, pick, settle, undecided, unseenFrom,
-  type Friend, type Profile, type ProfileStore, type Settings,
+  scenariosFor, type Friend, type Profile, type ProfileStore, type Settings,
 } from '@progress/profile';
 import { motion } from '@render/motion';
 import { PARTING } from '@render/paths';
@@ -80,6 +80,8 @@ export class Game {
   belt: BeltOutcome | null = null;
   /** The seed of the charter or the belt that is being offered. */
   offer = 0;
+  /** The belt after the new story that is being offered, or null for one of the others. */
+  scenario: Scenario | null = null;
   /** Whether the rock of the next charter has been given its name, so that nobody is asked twice. */
   named = false;
   sideways = false;
@@ -153,7 +155,7 @@ export class Game {
     this.#go('loading');
     try {
       // The renderer is the biggest part of the download, so the loading screen does not wait for it.
-      const [{ Stage: Canvas }] = await Promise.all([import('@render/Stage'), nextTale(this.profile) === null ? null : loadTale()]);
+      const [{ Stage: Canvas }] = await Promise.all([import('@render/Stage'), nextTale(this.profile) === null && scenariosFor(this.profile).length === 0 ? null : loadTale()]);
       const stage = await Canvas.create(this.#host, (done) => { this.loaded = done; this.#changed(); });
       this.#stage = stage;
       stage.onFrame((seconds) => { this.#frame(seconds); this.#hasten(); });
@@ -320,14 +322,27 @@ export class Game {
 
   // The open belt
   /** Without a seed, the belt left half played, or else any. */
-  offerBelt(seed?: number): void { if (!this.#catchUp()) return; this.offer = seed ?? this.profile.quickRun?.seed ?? freshSeed(); this.#go('belt'); }
+  offerBelt(seed?: number): void {
+    if (!this.#catchUp()) return;
+    const { quickRun } = this.profile;
+    this.offer = seed ?? quickRun?.seed ?? freshSeed();
+    this.scenario = seed === undefined ? quickRun?.quick.scenario ?? null : null;
+    this.#go('belt');
+  }
+  /** One of the belts after the new story, or with null, the others. No code leads to them, and each is dealt anew. */
+  offerScenario(scenario: Scenario | null): void {
+    const { quickRun } = this.profile;
+    this.scenario = scenario;
+    this.offer = quickRun !== null && quickRun.quick.scenario === scenario ? quickRun.seed : freshSeed();
+    this.#changed();
+  }
   get today(): number { return dayNumber(Date.now()); }
   carryOnBelt(): void { this.#catchUp(); if (this.profile.quickRun !== null) this.#begin(this.profile.quickRun, true); }
   startBelt(): void {
     this.#catchUp();
-    const { today } = this, { quickDay } = this.profile;
-    if (this.offer === beltOfDay(today)) this.profile = { ...this.profile, quickDay: quickDay?.day === today ? quickDay : { day: today, best: 0 } };
-    this.#begin(newGame('2', this.offer, setupOf(this.offer), 'quick'), false);
+    const { today, scenario } = this, { quickDay } = this.profile;
+    if (scenario === null && this.offer === beltOfDay(today)) this.profile = { ...this.profile, quickDay: quickDay?.day === today ? quickDay : { day: today, best: 0 } };
+    this.#begin(newGame('2', this.offer, scenario === null ? setupOf(this.offer) : scenarioSetup(scenario), 'quick'), false);
   }
 
   #fly(): void {
@@ -425,7 +440,7 @@ export class Game {
     if (this.session?.state !== state) return;
     if (state.mode === 'quick') {
       const { quickBest, quickDay } = this.profile;
-      this.belt = { state, best: quickBest[state.quick.shape] ?? 0, day: quickDay !== null && state.seed === beltOfDay(quickDay.day) ? quickDay.day : null };
+      this.belt = { state, best: quickBest[kindOf(state)] ?? 0, day: quickDay !== null && state.quick.scenario === null && state.seed === beltOfDay(quickDay.day) ? quickDay.day : null };
       this.profile = settle(this.profile, state);
       this.#save();
       return;
@@ -450,7 +465,7 @@ export class Game {
     const { state } = session;
     if (state.mode === 'contract') this.profile = { ...this.profile, heard: lasting(session.heard) };
     this.session = null;
-    this.#begin(state.mode === 'quick' ? newGame(state.contract, state.seed, setupOf(state.seed), 'quick') : deal(this.profile, state), false);
+    this.#begin(state.mode === 'quick' ? newGame(state.contract, state.seed, state.quick.scenario === null ? setupOf(state.seed) : scenarioSetup(state.quick.scenario), 'quick') : deal(this.profile, state), false);
   }
   giveUp(): void {
     const state = this.session?.state;

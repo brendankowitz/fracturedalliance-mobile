@@ -8,7 +8,7 @@ import { canBorrow, hauler } from '@game/trade';
 import { broke, MAKES, moneyAdvice, runsOut } from '../money';
 import { canAdd, refineryPays, toAdd } from './build';
 import type { Tells } from './tells';
-import { days, people } from './words';
+import { days, lander, people } from './words';
 
 export const colonyTells: Tells = {
   notes: {
@@ -17,7 +17,7 @@ export const colonyTells: Tells = {
       const colony = colonyAt(state, event.rock), b = colony === undefined ? undefined : at(colony, event.cell);
       return b === undefined ? null : `${BUILDINGS[b.kind].name} is running.`;
     },
-    plansOrdered: ({ kind }, state) => `Ordered. The hauler brings the plans in ${days(landsIn(state, kind))}.`,
+    plansOrdered: ({ kind }, state) => `Ordered. The ${lander(state)} brings the plans in ${days(landsIn(state, kind))}.`,
     plansCopied: ({ kind }) => `${BUILDINGS[kind].name} plans, smelling of coffee.`,
     plansLanded: ({ kinds }) => `The ${kinds.map((kind) => BUILDINGS[kind].name.toLowerCase()).join(' and ')} plans are here.`,
     dry: () => 'A seam has run dry. Scrap the mine that stands on it.',
@@ -34,9 +34,9 @@ export const colonyTells: Tells = {
     const glued = (kind: Kind): boolean => colony.buildings.some((b) => b.kind === kind && markOn(state, b) === 'glue'), first = (kind: Kind): string => `Tap the glued ${BUILDINGS[kind].name.toLowerCase()}, and our people go there first.`;
     if (colony.people > Math.min(now.air, now.water)) {
       const need = now.air < now.water ? 'air' : 'water';
-      return `Not enough ${need}. ${glued(MAKES[need]) ? first(MAKES[need]) : 'People will leave on the next hauler.'}`;
+      return `Not enough ${need}. ${glued(MAKES[need]) ? first(MAKES[need]) : `People will leave on the next ${lander(state)}.`}`;
     }
-    if (colony.buildings.some((b) => b.built >= DAY && !b.hurt && !b.on && markOn(state, b) !== 'glue')) return now.powerUsed + 1 > now.power ? `Some buildings have no power. ${glued('solar') ? first('solar') : 'Add solar.'}` : 'Some buildings have no workers. Make room for more people.';
+    if (colony.buildings.some((b) => b.built >= DAY && !b.hurt && !b.on && markOn(state, b) !== 'glue')) return now.powerUsed + 1 > now.power ? `Some buildings have no power. ${glued('solar') ? first('solar') : 'Add solar.'}` : state.quick.scenario === 'owned' ? 'Some buildings have no workers. Tap one you can spare, and shut it.' : 'Some buildings have no workers. Make room for more people.';
     // Before a full store, which is the same thing said without the way out.
     return state.credits < 1 ? broke(state) : null;
   },
@@ -52,6 +52,7 @@ export const colonyTells: Tells = {
     if (lacking(state, colony, 'mine')?.includes('power') === true && canAdd(state, colony, 'solar')) return 'More power would run another mine. Add solar.';
     if (money !== null) return money;
     if (lacking(state, colony, 'mine')?.includes('worker') === true) {
+      if (state.rules.seats === 0 && state.quick.scenario !== null) return state.quick.scenario === 'owned' ? null : roomIn(plan) > colony.people ? 'More hands would run another mine. The Hollum bring some, when their ship is full.' : 'Make room for more people. The Hollum bring some, when their ship is full.';
       if (roomIn(plan) > colony.people) return `More people arrive on the next hauler, in ${days(clock.docked ? state.rules.haulerEvery * DAY - clock.ticks : clock.ticks)}.`;
       const need = tightest(plan);
       return `The colony is out of ${need}. ${toAdd(state, colony, MAKES[need]) ?? ''}`.trimEnd();

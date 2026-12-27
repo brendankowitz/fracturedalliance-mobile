@@ -1,0 +1,36 @@
+/** The ships of the four peoples, side by side at the dock, in the belt where no hauler comes. */
+import { Container } from 'pixi.js';
+import { isPatches, PEOPLES, type People } from '@game/patches';
+import type { GameState } from '@game/state';
+import { hauler } from '@game/trade';
+import type { Art, Turning } from './art';
+import { motion } from './motion';
+import type { Lights } from './Lights';
+import { haulerPose } from './paths';
+import { Turned } from './Turned';
+
+const LOOKS: Readonly<Record<People, Turning>> = { kryll: 'raider', hollum: 'odo', grund: 'grund', us: 'freighter' };
+/** How far from the middle of the dock each lies, for two and for four. */
+const BERTHS: Readonly<Record<number, readonly number[]>> = { 2: [-58, 62], 4: [-128, -42, 44, 130] };
+
+export class Callers {
+  readonly view = new Container();
+  readonly #art: Art;
+  readonly #ships = new Map<People, Turned>();
+  /** Who was here last. The state knows of the next ones as soon as these cast off. */
+  #here: readonly People[] = [];
+  constructor(art: Art) { this.#art = art; }
+
+  draw(state: GameState, part: number, flames: Lights): void {
+    const pose = isPatches(state) ? haulerPose(state, part) : null, clock = hauler(state), leaving = !clock.docked && clock.sinceLeft < clock.ticks;
+    if (!leaving) this.#here = state.patches.orders.flatMap(({ who }) => who ?? PEOPLES);
+    for (const [who, ship] of this.#ships) ship.view.visible = pose !== null && this.#here.includes(who);
+    if (pose === null) return;
+    this.#here.forEach((who, n) => {
+      let ship = this.#ships.get(who);
+      if (ship === undefined) { ship = new Turned(this.#art, LOOKS[who]); this.#ships.set(who, ship); this.view.addChild(ship.view); }
+      ship.pose(pose.x + (BERTHS[this.#here.length]?.[n] ?? 0), pose.y + (n % 2) * 10, pose.heading);
+      ship.burn(flames, pose.thrust, motion.calm ? 0 : Math.random() * 0.25);
+    });
+  }
+}

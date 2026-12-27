@@ -91,7 +91,8 @@ export const nextCall = (state: GameState, heard: readonly string[], charter: Ch
 /** Marlow, the first time the crew goes unpaid in a charter, and in each belt. */
 function tabCall(state: GameState, heard: readonly string[]): Call | null {
   const quick = state.mode === 'quick';
-  if (!state.crewUnpaid || (quick ? state.quick.tabHeard : heard.includes(TAB_CALL.id))) return null;
+  // Marlow has no more to say of money in a belt after the new story.
+  if (!state.crewUnpaid || state.quick.scenario !== null || (quick ? state.quick.tabHeard : heard.includes(TAB_CALL.id))) return null;
   return toCall(state, TAB_CALL, quick ? { close: () => [{ type: 'tabHeard' }] } : {});
 }
 

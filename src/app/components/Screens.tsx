@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { codeOf } from '@game/code';
 import { contractsOf } from '@game/contracts';
 import { goalLine, goalOf } from '@game/goal';
+import { kindOf } from '@game/quick';
 import { contractOf, dayOf, deadlineOf } from '@game/state';
 import type { Tale } from '@game/tale';
 import { blueprintsFor, canSkipAhead, choicesOf, isParting, LICENCES, mustName, undecided, type Profile } from '@progress/profile';
@@ -11,11 +12,13 @@ import type { Game, Outcome } from '../Game';
 import { blueprintOf, CONDITIONS, QUIET } from '../names';
 import type { Session } from '../Session';
 import { plateOf } from '../story';
+import { taleWords } from '../story/told';
 import { shortOf } from '../story/who';
 import { Said } from './Calling';
 import { Flaw, Tabs } from './Deck';
 import { Icon } from './icons';
 import { Leaving, NewVersion, useLeaving } from './Phone';
+import { scoreSaid } from './ScenarioBelt';
 import { Switches } from './Settings';
 import { fromTop, useSheet } from './useSheet';
 import { useSure } from './useSure';
@@ -29,13 +32,13 @@ function Licences({ left }: { readonly left: number }): ReactElement {
 
 export function MenuSheet({ game, session }: { readonly game: Game; readonly session: Session }): ReactElement {
   const { asked: sure, ask } = useSure<'again' | 'give up'>(), { state } = session, contract = contractOf(state), quick = state.mode === 'quick', sky = state.condition === null ? QUIET : CONDITIONS[state.condition];
-  const { quickBest } = game.profile, best = quickBest[state.quick.shape], [side, setSide] = useState<'here' | 'settings'>('here');
+  const { quickBest } = game.profile, { scenario } = state.quick, best = quickBest[kindOf(state)], [side, setSide] = useState<'here' | 'settings'>('here');
   const { captain } = state, held = quick ? state.quick.blueprints : game.profile.blueprints;
   const close = (): void => { session.setMenu(false); }, onKeyDown = useSheet(close);
   return (
     <div className="over" ref={fromTop} role="dialog" aria-modal="true" aria-label="Menu" onKeyDown={onKeyDown}>
       <div className="metal sheet">
-        <div className="led center"><h2>{contract.name}</h2>{quick ? <p>{codeOf(state.seed)}. {best === undefined ? 'Your first in this shape of belt.' : `Your best: ${best}.`}</p> : <p>{Number.isFinite(deadlineOf(state)) ? `${goalLine(contract.goal)} by day ${deadlineOf(state)}` : goalOf(state).text}.</p>}
+        <div className="led center"><h2>{scenario === null ? contract.name : taleWords().TALE_BELTS[scenario].name}</h2>{scenario !== null ? <p>{best === undefined ? 'Your first here.' : `Your best: ${scoreSaid(scenario, best)}.`}</p> : quick ? <p>{codeOf(state.seed)}. {best === undefined ? 'Your first in this shape of belt.' : `Your best: ${best}.`}</p> : <p>{Number.isFinite(deadlineOf(state)) ? `${goalLine(contract.goal)} by day ${deadlineOf(state)}` : goalOf(state).text}.</p>}
           {!quick && <Licences left={game.profile.licences} />}</div>
         <button type="button" className="go whole" autoFocus onClick={close}>Back to the rock</button>
         <Tabs names={{ here: quick ? 'This belt' : 'This charter', settings: 'Settings' }} open={side} choose={setSide} />
@@ -43,7 +46,8 @@ export function MenuSheet({ game, session }: { readonly game: Game; readonly ses
           <div className="led side about">
             {captain !== null && <><h3>{CAPTAINS[captain].name}</h3><p><span className="green">{CAPTAINS[captain].gift.replace('Odo', shortOf('hollum', state))}</span> <Flaw captain={captain} quick={quick} contract={state.contract} /></p></>}
             <h3>{sky.name}</h3><p>{sky.line}</p>
-            <h3>{held.length === 0 ? 'No blueprints yet' : held.length === 1 ? 'One blueprint' : `${held.length} blueprints`}</h3>
+            {scenario !== null && <><h3>What is different</h3><p>{taleWords().TALE_BELTS[scenario].differs}</p><p>{taleWords().TALE_BELTS[scenario].tip}</p></>}
+            {scenario === null && <h3>{held.length === 0 ? 'No blueprints yet' : held.length === 1 ? 'One blueprint' : `${held.length} blueprints`}</h3>}
             {held.map((id) => { const { name, gain, price } = blueprintOf(id, state.tale); return <p key={id}><b>{name}.</b> {gain} {price !== undefined && <span className="red">{price}</span>}</p>; })}
           </div>
         )}

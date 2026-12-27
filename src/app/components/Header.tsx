@@ -4,13 +4,16 @@ import { DAY, ORE } from '@game/content';
 import { isCare } from '@game/glue';
 import { goalOf } from '@game/goal';
 import { aboard, askOf, MISSES } from '@game/quick';
-import { contractOf, dayOf, deadlineOf } from '@game/state';
+import { stayCost, wantOut } from '@game/owned';
+import { SUPPER } from '@game/patches';
+import { contractOf, dayOf, deadlineOf, type GameState } from '@game/state';
 import { hauler, staysFor } from '@game/trade';
 import { seamArt, urlOf } from '@render/pictures';
 import { raidWatch } from '../advice';
 import { banked, signed } from '../money';
 import type { Session } from '../Session';
 import { Icon, type IconName } from './icons';
+import { Orders } from './Orders';
 
 function Need({ icon, name, used, have }: { readonly icon: IconName; readonly name: string; readonly used: number; readonly have: number }): ReactElement {
   const state = used > have ? 'short' : used === have ? 'tight' : 'fine';
@@ -21,6 +24,12 @@ function Need({ icon, name, used, have }: { readonly icon: IconName; readonly na
       <small>{name}</small>
     </div>
   );
+}
+
+/** Where everything is ours: who leaves with the next hauler, and what would keep them. */
+function Leavers({ state }: { readonly state: GameState }): ReactElement {
+  const { paid } = state.owned, many = wantOut(state), cost = stayCost(state);
+  return <div className={`goal ask ${paid ? 'full' : 'late'}`} data-testid="leavers"><div style={{ width: '100%' }} /><span>{paid ? 'Nobody leaves with it' : `${many} ${many === 1 ? 'leaves' : 'leave'} with it, or ${cost} cr`}</span></div>;
 }
 
 /** In the open belt: which hauler, how soon, and what it asks for. */
@@ -43,17 +52,17 @@ function Haulers({ session: { state, colony } }: { readonly session: Session }):
 export function Header({ session }: { readonly session: Session }): ReactElement {
   const { state, home: colony } = session, goal = goalOf(state), deadline = deadlineOf(state), s = supply(state, colony), ships = contractOf(state).goal.kind === 'ship';
   const balance = banked(state), left = deadline - dayOf(state), raid = raidWatch(state);
-  const quick = state.mode === 'quick', clock = hauler(state), wait = Math.ceil((clock.docked ? staysFor(state) : clock.ticks) / DAY);
+  const quick = state.mode === 'quick', { scenario } = state.quick, { visit } = state.patches, comes = scenario === 'patches' ? (visit % SUPPER === 0 ? 'Supper' : `Ships, ${SUPPER - visit % SUPPER} to supper`) : `Hauler ${scenario === 'owned' ? state.owned.seen + 1 : state.quick.hauler}`, clock = hauler(state), wait = Math.ceil((clock.docked ? staysFor(state) : clock.ticks) / DAY);
   return (
     <header className="metal top">
       <div className="readouts">
-        {quick ? <div className={`led ${clock.docked ? 'green' : 'amber'}`}><small>Hauler {state.quick.hauler}</small><b data-testid="hauler">{wait}</b><i>{wait === 1 ? 'day' : 'days'} {clock.docked ? 'left' : 'away'}</i></div>
+        {quick ? <div className={`led ${clock.docked ? 'green' : 'amber'}`}><small>{comes}</small><b data-testid="hauler">{wait}</b><i>{wait === 1 ? 'day' : 'days'} {clock.docked ? 'left' : 'away'}</i></div>
           : <div className={`led ${left < 15 ? 'red' : 'amber'}`}><small>Day</small><b data-testid="day">{Math.min(deadline, dayOf(state))}</b><i>{Number.isFinite(deadline) ? `of ${deadline}` : 'no hurry'}</i></div>}
         <button type="button" className="led green purse" aria-haspopup="dialog" onClick={() => { session.setMoney(true); }}><small>Credits{state.crewUnpaid && <span className="red"> Unpaid</span>}</small><b data-testid="credits">{Math.floor(state.credits).toLocaleString('en')}</b><i className={balance < 0 ? 'red' : ''}>{signed(balance)} a day</i></button>
         <button type="button" className="key small" aria-label="Menu" onClick={() => { session.setMenu(true); }}><Icon name="menu" /></button>
       </div>
       <div className="progress">
-        {quick ? <Haulers session={session} /> : <div className="goal" role="progressbar" aria-label={ships ? 'Crates shipped' : 'Goal'} aria-valuenow={goal.done} aria-valuemax={goal.of}>
+        {scenario === 'patches' ? <Orders state={state} /> : scenario === 'owned' ? <Leavers state={state} /> : quick ? <Haulers session={session} /> : <div className="goal" role="progressbar" aria-label={ships ? 'Crates shipped' : 'Goal'} aria-valuenow={goal.done} aria-valuemax={goal.of}>
           <div style={{ width: `${Math.min(100, (goal.done / goal.of) * 100)}%` }} />
           <span data-testid="shipped">{goal.text}</span>
         </div>}
