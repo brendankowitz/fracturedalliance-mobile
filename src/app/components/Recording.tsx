@@ -10,15 +10,15 @@ import { useSure } from './useSure';
 
 /** It stays on the screen while the answer is taken in, so it is asked only once which one this is. */
 export function RecordingScreen({ game }: { readonly game: Game }): ReactElement | null {
-  const [n] = useState<Burnable | null>(() => undecided(game.profile)), { asked, ask, forget } = useSure<'burn'>(), { RECORDINGS, FURNACE } = taleWords();
+  const [n] = useState<Burnable | null>(() => undecided(game.profile)), { asked, ask, forget } = useSure<'burn'>(), { RECORDINGS, FURNACE, written } = taleWords();
   const recording = n === null ? undefined : RECORDINGS[n];
   if (n === null || recording === undefined) return null;
   return (
     <div className="over solid" ref={fromTop}>
       <div className="metal sheet recording">
         <div className="led center"><p className="amber">Your miners found this</p></div>
-        <article className="plate"><h2>{recording.title}</h2>{recording.lines.map((line) => <p key={line}>{line}</p>)}<p className="faint">{recording.after}</p></article>
-        <Said talk={{ who: 'marlow', lines: [FURNACE[n]] }} at={game.profile} />
+        <article className="plate"><h2>{recording.title}</h2>{written(recording).map((line) => <p key={line}>{line}</p>)}<p className="faint">{recording.after}</p></article>
+        <Said talk={{ who: 'marlow', lines: FURNACE[n] }} at={game.profile} />
         <button type="button" className={`go whole ${asked === null ? '' : 'dim'}`} data-testid="keep" autoFocus onClick={() => { game.decide('kept'); }}>Keep it<small>It pays nothing. It is evidence of that night</small></button>
         <button type="button" className={`go whole ${asked === null ? 'dim' : 'hot'}`} data-testid="burn" onBlur={forget} onClick={() => { ask('burn', () => { game.decide('burned'); }); }}>
           {asked === null ? 'Burn it' : `Really burn it for ${FURNACE_PAYS} credits?`}<small>{asked === null ? `Helion pays ${FURNACE_PAYS} when the next contract begins` : 'It is gone for good, and can never prove anything'}</small>

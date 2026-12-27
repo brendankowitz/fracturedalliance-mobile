@@ -83,8 +83,8 @@ function Finds({ game }: { readonly game: Game }): ReactElement {
 
 /** The recordings of this charter. One that was burned leaves its place empty for good. */
 function Evidence({ profile, tale }: { readonly profile: Profile; readonly tale: Tale }): ReactElement {
-  const { RECORDINGS } = taleWords(), burned = (n: number): boolean => tale.burned.some((each) => each === n), kept = (n: number): boolean => tale.kept.some((each) => each === n) || (n >= 5 && profile.path.some((id) => contractsOf(tale)[id].plate === n));
-  const have = ([1, 2, 3, 4, 5, 6, 7] as const).flatMap((n) => { const plate = RECORDINGS[n]; return plate !== undefined && (kept(n) || burned(n)) ? [{ n, plate }] : []; });
+  const { RECORDINGS, written } = taleWords(), burned = (n: number): boolean => tale.burned.some((each) => each === n), kept = (n: number): boolean => tale.kept.some((each) => each === n) || (n >= 5 && profile.path.some((id) => contractsOf(tale)[id].plate === n));
+  const have = ([1, 2, 3, 4, 5, 6, 7] as const).flatMap((n) => { const plate = RECORDINGS[n]; return kept(n) || burned(n) ? [{ n, plate }] : []; });
   const [open, setOpen] = useState<number | null>((have.filter(({ n }) => !burned(n)).at(-1) ?? have[0])?.n ?? null), shown = have.find(({ n }) => n === open), count = have.filter(({ n }) => !burned(n)).length;
   return (
     <>
@@ -95,7 +95,7 @@ function Evidence({ profile, tale }: { readonly profile: Profile; readonly tale:
       </div>
       {shown === undefined ? <p className="aside">Every contract you win turns up a piece of a very old recorder. You have none yet.</p>
         : burned(shown.n) ? <article className="plate ash"><h2>{shown.plate.title}</h2><p>Burned. Helion paid {FURNACE_PAYS} credits for it, and nobody will ever hear it again.</p></article>
-          : <article className="plate"><h2>{shown.plate.title}</h2>{shown.plate.lines.map((line) => <p key={line}>{line}</p>)}<p className="faint">{shown.plate.after}</p></article>}
+          : <article className="plate"><h2>{shown.plate.title}</h2>{written(shown.plate).map((line) => <p key={line}>{line}</p>)}<p className="faint">{shown.plate.after}</p></article>}
       {have.length > 0 && <p className="aside">{count === 0 ? 'You have no evidence of what happened that night.' : `You have ${count === 1 ? 'one recording' : `${count} recordings`} to show as evidence.`}</p>}
     </>
   );

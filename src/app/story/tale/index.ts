@@ -16,9 +16,10 @@ import { contract7 } from './contract-7';
 
 export { TALE_STORY } from '../../../story/tale/contracts';
 export { TALE_FORKS } from '../../../story/tale/forks';
+export { TALE_FINDS } from '../../../story/tale/finds';
 export { TALE_COPY_CALLS } from '../../../story/tale/copies';
 export * as PARTING from '../../../story/tale/parting';
-export { FURNACE, RECORDINGS } from '../../../story/tale/recordings';
+export { FURNACE, RECORDINGS, written } from '../../../story/tale/recordings';
 export { SOS } from '../../../story/tale/sos';
 export { TALE_PEOPLE } from '../../../story/tale/people';
 export const TALE_CALLS: Readonly<Record<ContractId, ContractCalls>> = {

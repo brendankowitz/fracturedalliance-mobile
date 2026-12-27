@@ -4,6 +4,7 @@ import type { ContractId } from '@game/contracts';
 import { hasBerth } from '@game/fleet';
 import type { GameState } from '@game/state';
 import type { Command } from '@game/systems';
+import type { FigureId } from '@render/figures';
 import type { EndingId } from '../../story/endings';
 import type { Call as Written, Deed, Effect, Speaker, TruthId } from '../../story/types';
 
@@ -20,6 +21,9 @@ export interface Reply {
   /** What they say to that, at once. */
   readonly after?: Call;
 }
+/** Who or what is on the glass, in the new story. src/app/components/glass/looks.ts says how each of them looks. */
+export type GlassLook = 'vex' | 'odo' | 'hiding' | 'elder' | 'wren' | 'marlow' | 'advisor' | 'helion' | 'crew' | 'news' | 'sos' | 'recording' | 'somebody';
+
 export interface Call {
   readonly id: string;
   readonly who: Speaker;
@@ -33,6 +37,14 @@ export interface Call {
   readonly plain?: string;
   /** Something about whoever is calling is slightly wrong. */
   readonly odd?: boolean;
+  /** On the glass, when it is not simply whoever is calling. */
+  readonly look?: GlassLook;
+  /** On the glass, it rings until somebody answers. The others are put through by themselves. */
+  readonly rings?: true;
+  /** The picture on the news, and the two lines under it. */
+  readonly news?: { readonly of: FigureId; readonly headline: string; readonly under: string };
+  /** In a key scene, a lasting name for each line, by which its recorded voice will be found. Never change one. */
+  readonly voiced?: readonly string[];
   /** The rock that pays and is paid. Anvil when it is not given. */
   readonly rock?: number;
   /** A picture instead of the caller, for something found. */

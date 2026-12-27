@@ -14,10 +14,10 @@ import type { Effect, TruthId } from './types';
 const { FINDS } = finds, { PEOPLE } = people, { EVIDENCE, WHOLE_NIGHT } = plates, { TRUTHS } = truths;
 const EVERYTHING = { accusation, captains, contracts, copies, crises, endings, finds, people, plates, truths };
 /** Whatever anybody writes for the new story is checked, also in a file that is not here yet. */
-const TALE = import.meta.glob('./tale/*.ts', { eager: true });
+const TALE = import.meta.glob(['./tale/*.ts', '!./tale/*.test.ts'], { eager: true });
 const SPEAKERS = ['marlow', 'vex', 'odo', 'elder', 'crew', 'helion'];
 /** Each story by itself, because no charter has both. */
-const STORIES = [{ story: 'old', all: EVERYTHING, calls: { truths, contracts, people }, speakers: SPEAKERS }, { story: 'new', all: TALE, calls: TALE, speakers: [...SPEAKERS, 'wren'] }];
+const STORIES = [{ story: 'old', all: EVERYTHING, calls: { truths, contracts, people }, speakers: SPEAKERS }, { story: 'new', all: TALE, calls: TALE, speakers: [...SPEAKERS, 'wren', 'somebody'] }];
 const ART = ['find-ferry', 'find-playground', 'find-hum', 'find-garden', 'find-vault', 'find-signal', 'find-wreck', 'find-cache', 'find-stranger', 'find-ruin'];
 const SUSPECTS: readonly TruthId[] = ['engineer', 'clerk', 'seller', 'vote', 'prospectus', 'family'];
 /** How a plate has to refer to each suspect, so that what it says about them can be followed. */
@@ -282,8 +282,9 @@ describe.each(STORIES)('everything written for the $story story', ({ all, calls:
   });
 
   it('gives every call and demand its own id, and every call a reply', () => {
-    // A table names again what has a file of its own.
-    const calls = [...new Set([...objects(ringing, 'story')].map(([, object]) => object))].filter((object) => 'lines' in object && 'id' in object);
+    // A table names again what has a file of its own, and the new story hands on old calls until its own are wired up.
+    const old = new Set(ringing === TALE ? [...objects(EVERYTHING, 'old')].map(([, object]) => object) : []);
+    const calls = [...new Set([...objects(ringing, 'story')].map(([, object]) => object))].filter((object) => 'lines' in object && 'id' in object && !old.has(object));
     expect(calls.length).toBeGreaterThan(80);
     expect(new Set(calls.map((c) => c['id'])).size).toBe(calls.length);
     for (const call of calls) if ('when' in call) expect(call['replies'], String(call['id'])).not.toHaveLength(0);
