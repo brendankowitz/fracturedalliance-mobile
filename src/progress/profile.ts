@@ -13,7 +13,7 @@ import { CASH_BOX } from '@game/storm';
 import { mixSeed } from '@game/rng';
 import { BLUEPRINT_IDS, CAPTAIN_IDS, type BlueprintId, type ConditionId } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
-import { FURNACE_PAYS, mendTale, NEW_TALE, type Burnable, type Tale } from '@game/tale';
+import { broughtFrom, FURNACE_PAYS, mendTale, NEW_TALE, type Burnable, type Tale } from '@game/tale';
 import { PLANNED } from '@game/turrets';
 import type { CaptainId } from '../story/captains';
 import type { EndingId } from '../story/endings';
@@ -156,6 +156,7 @@ export function deal(profile: Profile, again: Pick<GameState, 'seed' | 'conditio
   const [anvil] = state.belt.map;
   if (anvil !== undefined) state.belt.map[0] = { ...anvil, name: profile.rock };
   remember(state, profile);
+  state.credits += profile.tale?.brings ?? 0;
   if (isPaid(profile)) state.credits += FURNACE_PAYS;
   if (hasBox(profile)) state.credits += CASH_BOX;
   // Whoever was named for nothing still thinks about it, every time that the contract begins.
@@ -289,7 +290,7 @@ export function settle(profile: Profile, run: GameState): Profile {
   }
   // A quick round played in the meantime may have turned up things that this contract knows nothing of.
   const carry = carryFrom(run, carryOf(profile)), unlocks = [...new Set([...profile.unlocks, ...carry.unlocks])];
-  return run.result === 'won' ? { ...finish(afterWin(profile, run.contract, dayOf(run)), run), ...carry, unlocks, tale: run.tale } : { ...afterLoss(profile), unlocks, hints: carry.hints, plans: carry.plans, copied: carry.copied };
+  return run.result === 'won' ? { ...finish(afterWin(profile, run.contract, dayOf(run)), run), ...carry, unlocks, tale: run.tale === null ? null : { ...run.tale, brings: broughtFrom(run.credits) } } : { ...afterLoss(profile), unlocks, hints: carry.hints, plans: carry.plans, copied: carry.copied };
 }
 /** Whether nothing has been done in this charter yet, not even a captain chosen. */
 export const isUntouched = ({ captain, contract, attempts, run, path }: Profile): boolean => captain === null && contract === '1' && attempts === 0 && run === null && path.length === 0;

@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { goalOf } from '@game/goal';
 import { newGame } from '@game/newGame';
+import { NEW_TALE } from '@game/tale';
 import { newProfile } from '@progress/profile';
 import { Game } from '../Game';
 import { offline } from '../offline';
@@ -69,4 +70,15 @@ it.each([['way', 'Day 79. Still to do: reach the courthouse.'], ['door', 'Day 79
   game.outcome = { contract: '7', day: 79, goal: goalOf(state), reason: 'command', said: null };
   render(<LostScreen game={game} />);
   screen.getByText(said);
+});
+
+it('says what comes along to the next contract, where there is one and something comes', () => {
+  const said = (contract: '4' | '7', brings: number): boolean => {
+    const game = gameWith(JSON.stringify({ ...newProfile(3), tale: { ...NEW_TALE, brings } }));
+    game.outcome = { contract, day: 100, goal: goalOf(newGame('4', 3)), reason: 'late', said: null };
+    const { unmount } = render(<PlateScreen game={game} />), there = screen.queryByText('You bring 312 with you.') !== null;
+    unmount();
+    return there;
+  };
+  expect([said('4', 312), said('4', 0), said('7', 312)]).toEqual([true, false, false]);
 });
