@@ -3,11 +3,12 @@
  * store, whether or not the hauler is in. Every buyer pays more than the hauler.
  */
 import { bank } from './colony';
-import { count, flag, list, one, shape } from './check';
+import { count, flag, list, one, shape, type Check } from './check';
 import { DAY, ORE, ORES, type Ore } from './content';
-import { changeTrust, forgetCalls, hasLeft, isBroken, ring, RIVALS, speak } from './relations';
+import { changeTrust, forgetCalls, GIFT, hasLeft, isBroken, ring, RIVALS, signsNothing, speak } from './relations';
 import { mixSeed } from './rng';
 import { contractOf, type GameState, type Rival } from './state';
+import { isCalm } from './storm';
 import type { GameEvent, System } from './systems';
 import { priceOf, shipOne } from './trade';
 
@@ -34,16 +35,21 @@ export interface Order {
   readonly due: number;
   /** Whether somebody else's was filled while it waited. */
   passed: boolean;
+  /** Paid like any other, but too small for anybody to think better or worse of us for it. */
+  readonly small?: true;
 }
 export interface OrdersState {
   filled: number;
   /** How many of the contract's own have arrived. */
   made: number;
   open: Order[];
+  /** How many small ones have arrived, and the last tick with news. Only where there are small ones. */
+  small?: { sent: number; since: number };
 }
 export interface OrdersCommand { readonly type: 'deliver'; readonly rock: number; readonly order: number; readonly crates: number }
 export type OrdersEvent =
-  | { readonly type: 'ordered' | 'orderMissed'; readonly who: Rival }
+  | { readonly type: 'ordered'; readonly who: Rival }
+  | { readonly type: 'orderMissed'; readonly who: Rival; readonly small?: true }
   /** One crate has gone to a buyer. */
   | { readonly type: 'sent'; readonly rock: number; readonly who: Rival; readonly ore: Ore }
   | { readonly type: 'orderFilled'; readonly who: Rival; readonly pay: number };
@@ -53,7 +59,8 @@ const PREMIUM = 1.5;
 const inFives = (credits: number): number => Math.round(credits / 5) * 5;
 /** What the hauler would give for the same crates at today's price. */
 export const haulerPays = (state: GameState, { ore, crates }: Pick<Order, 'ore' | 'crates'>): number => Math.round(priceOf(state, ore) * crates);
-export const orderOf = (state: GameState, who: Rival): Order | undefined => state.orders.open.find((order) => order.who === who);
+/** The one of theirs that Comms shows: whichever runs out first. */
+export const orderOf = (state: GameState, who: Rival): Order | undefined => state.orders.open.filter((order) => order.who === who).sort((a, b) => a.due - b.due)[0];
 
 function arrive(state: GameState, { who, ore, crates, days }: OrderPlan, events: GameEvent[]): void {
   const { orders } = state, id = orders.made;
@@ -66,9 +73,39 @@ function arrive(state: GameState, { who, ore, crates, days }: OrderPlan, events:
   ring(state, who, 'orderOffer', events);
 }
 
+/** So many days without an order or a raid, and somebody thinks of something small that they need. No less time than `least` is fair for it. The ids are out of the way of the others. */
+const SMALL = { every: 7, crates: 8, days: 14, least: 5, ids: 1000 } as const;
+/** The day of the next order that a contract has planned for them. */
+const nextOf = (state: GameState, who: Rival): number => (contractOf(state).orders ?? []).slice(state.orders.made).find((plan) => plan.who === who)?.day ?? Infinity;
+/** Asks for what they like best, or for something else if that is on order already, so that no two buyers wait for the same crates. Vex only ever wants greyline. It runs out before the big one of theirs that is open, and before the next, because Comms shows one for each of them. */
+function arriveSmall(state: GameState, events: GameEvent[]): void {
+  const { orders } = state, small = orders.small ??= { sent: 0, since: state.tick };
+  if (events.some(({ type }) => type === 'raid' || type === 'raidOver' || type === 'ordered')) small.since = state.tick;
+  if (state.tick - small.since < SMALL.every * DAY) return;
+  const room = (who: Rival): number => {
+    const now = orderOf(state, who), today = Math.ceil(state.tick / DAY);
+    return now?.small === true ? 0 : Math.min(SMALL.days, nextOf(state, who) - 1 - today, now === undefined ? Infinity : Math.floor(now.due / DAY) - 1 - today);
+  };
+  // Nobody at the court shops while it is being stormed.
+  const buys = (who: Rival): boolean => !isBroken(state, who) && !signsNothing(state, who) && !(who === 'kryll' && isCalm(state));
+  const free = (who: Rival): Ore | undefined => [GIFT.likes[who], ...(who === 'kryll' ? [] : ORES)].find((ore) => !orders.open.some((order) => order.ore === ore));
+  const [ask] = RIVALS.flatMap((_, n) => {
+    const who = RIVALS[(small.sent + n) % RIVALS.length], ore = who === undefined ? undefined : free(who);
+    return who !== undefined && ore !== undefined && buys(who) && room(who) >= SMALL.least ? [{ who, ore }] : [];
+  });
+  if (ask === undefined) return;
+  const { who, ore } = ask, id = SMALL.ids + small.sent, crates = SMALL.crates + (mixSeed(state.seed, id) % 3) - 1;
+  small.sent += 1;
+  small.since = state.tick;
+  orders.open.push({ id, who, ore, crates, sent: 0, unpaid: 0, pay: inFives(crates * ORE[ore].price * PREMIUM), due: state.tick + room(who) * DAY, passed: false, small: true });
+  events.push({ type: 'ordered', who });
+  ring(state, who, 'orderOffer', events);
+}
+
 function close(state: GameState, order: Order): void {
   state.orders.open = state.orders.open.filter((other) => other !== order);
   forgetCalls(state, order.who, 'orderOffer');
+  if (state.orders.small !== undefined) state.orders.small.since = state.tick;
 }
 
 /** What filling it will bring. What a debtor's creditors had a claim on is paid to them. */
@@ -91,28 +128,29 @@ function deliver(state: GameState, { order: id, crates }: OrdersCommand, events:
   const pay = payFor(order);
   bank(state, pay, events);
   speak(state, order.who, 'orderFilled');
-  changeTrust(state, order.who, 1, events);
+  if (order.small !== true) changeTrust(state, order.who, 1, events);
   events.push({ type: 'orderFilled', who: order.who, pay });
 }
 
-/** They keep what was sent, at the hauler's price, and think less of us. */
+/** They keep what was sent, at the hauler's price, and think less of us, unless it was a small one. */
 function miss(state: GameState, order: Order, events: GameEvent[]): void {
   close(state, order);
   bank(state, (order.sent - order.unpaid) * priceOf(state, order.ore), events);
-  speak(state, order.who, 'orderMissed');
-  changeTrust(state, order.who, -1, events);
-  events.push({ type: 'orderMissed', who: order.who });
+  if (order.small !== true) { speak(state, order.who, 'orderMissed'); changeTrust(state, order.who, -1, events); }
+  events.push({ type: 'orderMissed', who: order.who, ...(order.small === true ? { small: true } : {}) });
 }
 
 /** How many more could still be filled, those yet to come included. */
 export const ordersLeft = (state: GameState): number => state.orders.open.length + (contractOf(state).orders ?? []).slice(state.orders.made).filter(({ who }) => !isBroken(state, who)).length;
 
+const isSmall: Check = shape<NonNullable<OrdersState['small']>>({ sent: count, since: count });
 export const orders: System = {
   slice: {
     name: 'orders',
     whole: shape<OrdersState>({
       filled: count, made: count,
-      open: list(shape<Order>({ id: count, who: one(...RIVALS), ore: one(...ORES), crates: count, sent: count, unpaid: count, pay: count, due: count, passed: flag })),
+      open: list(shape<Order>({ id: count, who: one(...RIVALS), ore: one(...ORES), crates: count, sent: count, unpaid: count, pay: count, due: count, passed: flag, small: one(undefined, true) })),
+      small: (value) => value === undefined || isSmall(value),
     }),
     entries: { open: { sent: 0, unpaid: 0, passed: false } },
   },
@@ -124,8 +162,9 @@ export const orders: System = {
     return true;
   },
   step(state, events) {
-    const { orders: now } = state, { goal, orders: plans = [] } = contractOf(state), next = plans[now.made];
+    const { orders: now } = state, { goal, orders: plans = [], small } = contractOf(state), next = plans[now.made];
     if (next !== undefined && state.tick >= (next.day - 1) * DAY) arrive(state, next, events);
+    if (small === true) arriveSmall(state, events);
     for (const order of now.open.filter(({ due }) => due <= state.tick)) miss(state, order, events);
     // When too few are left to reach the goal, waiting for the deadline would only be cruel.
     if (goal.kind === 'orders' && state.result === null && now.filled + ordersLeft(state) < goal.orders) {

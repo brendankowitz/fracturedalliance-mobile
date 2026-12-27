@@ -64,7 +64,7 @@ function repliesTo(state: GameState, { id, who, about }: Waiting): readonly Repl
   const order = orderOf(state, who);
   if (about === 'orderOffer' && order !== undefined) return [{
     text: 'Show me the crates',
-    likely: `The hauler would pay about ${haulerPays(state, order)}. ${state.relations.trust[who] < MOST_TRUST ? 'Fill it for 1 trust. ' : ''}Miss it, and it costs 1.`, then: [heard],
+    likely: order.small === true ? `The hauler would pay about ${haulerPays(state, order)}. Too small to change what they think of us.` : `The hauler would pay about ${haulerPays(state, order)}. ${state.relations.trust[who] < MOST_TRUST ? 'Fill it for 1 trust. ' : ''}Miss it, and it costs 1.`, then: [heard],
   }];
   return [{ text: about === 'breakingWarning' ? 'That was odd' : about === 'attack' ? 'We will be ready' : 'Send them home, please', then: [heard] }];
 }

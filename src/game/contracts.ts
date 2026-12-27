@@ -54,6 +54,8 @@ export interface ContractDef {
   readonly belt?: BeltPlan;
   /** Special orders, in the order they arrive. */
   readonly orders?: readonly OrderPlan[];
+  /** Whether the neighbours also ask for something small whenever it has been quiet for a while. */
+  readonly small?: true;
   /** Who makes demands, from which day, and how many days apart. What they ask is in src/story/people.ts. However well we parted, they start with `mostTrust` at most. */
   readonly demands?: { readonly who: Rival; readonly first: number; readonly every: number; readonly mostTrust: number };
   /** Whether rivals at peace with us offer standing deals. */
@@ -192,7 +194,7 @@ const TALE_4: ContractDef = CONTRACTS['4'];
 
 /** Vex's rock comes first, so that whatever looks for their home finds that, and not the court. One rock more makes room for it. */
 const WITH_COURT: BeltPlan = { rocks: 9, rivals: [{ who: 'kryll', strength: 3 }, { who: 'kryll', strength: 1, court: true }] };
-const TALE_5A: ContractDef = { ...CONTRACTS['5a'], storm: 'ships', belt: WITH_COURT };
+const TALE_5A: ContractDef = { ...CONTRACTS['5a'], storm: 'ships', belt: WITH_COURT, small: true };
 
 const TALE_5B: ContractDef = { ...CONTRACTS['5b'], storm: 'missiles', belt: WITH_COURT };
 
@@ -202,6 +204,7 @@ const TALE_6: ContractDef = {
   views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine'], raids: [], deals: true,
   later: { engine: 8 }, mostTrust: { kryll: 3, hollum: 2, grund: 2 },
   joins: { who: 'grund', trust: 4, held: 3, engines: 2, against: { who: 'hollum', first: 24, every: 18, ships: [2, 3, 5, 5, 6] } },
+  small: true,
   orders: [
     { day: 12, who: 'grund', ore: 'greyline', crates: 26, days: 26 },
     { day: 36, who: 'grund', ore: 'verdite', crates: 26, days: 26 },
