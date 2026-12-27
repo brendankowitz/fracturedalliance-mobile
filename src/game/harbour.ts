@@ -130,7 +130,7 @@ export const harbour: System = {
         events.push({ type: 'endChosen', end: command.end });
         return true;
       case 'closeStory':
-        if (now.settled) enter(state, 'over');
+        if (now.settled && now.phase !== 'over') enter(state, 'over');
         return true;
       default: return false;
     }

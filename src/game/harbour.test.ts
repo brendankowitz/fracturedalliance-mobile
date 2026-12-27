@@ -91,6 +91,11 @@ describe('from the gate on', () => {
     expect([state.result, goalOf(state).done]).toEqual([null, 0]);
     expect(types(apply(state, { type: 'closeStory' }))).toContain('won');
     expect(state.harbour).toMatchObject({ phase: 'over', end: 'choice' });
+    // Said twice, by a scene that is opened again, it changes nothing.
+    const once = structuredClone(state);
+    expect(apply(state, { type: 'closeStory' })).toEqual([]);
+    harbour.apply(state, { type: 'closeStory' }, []);
+    expect(state).toEqual(once);
   });
   it.each(['gate', 'line', 'push'] as const)('what is written down goes on just the same: %s', (phase) => {
     const live = phase === 'gate' ? atGate() : chosen(phase === 'line' ? 'choice' : 'force'), back = JSON.parse(JSON.stringify(live)) as GameState;
