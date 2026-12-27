@@ -30,7 +30,7 @@ export function warrior(state: GameState): Manner {
 }
 
 /** Does what the game tells everyone to: takes down a mine whose seam has run dry, and digs somewhere else, where the ore is that somebody has ordered. */
-function moveOn(state: GameState): void {
+export function moveOn(state: GameState): void {
   const [anvil] = state.rocks, { rock, site: { seams } } = anvil, dead = anvil.buildings.find(({ kind, cell }) => kind === 'mine' && oreUnder(anvil, cell) === null), wants = FILLER.want?.(state);
   const free = seams.flatMap((seam, cell) => (canBuild(state, anvil, 'mine', cell) ? [{ seam, cell }] : [])), to = free.find(({ seam }) => seam === wants) ?? free[0];
   if (dead === undefined || to === undefined) return;

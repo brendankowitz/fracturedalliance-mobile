@@ -41,8 +41,10 @@ const LISTS: Readonly<Record<Way, readonly Kind[]>> = {
   pushed: ['mine', 'mine', 'solar', 'vault', 'habitat', 'mine', 'turret', 'solar', 'mine', 'engine', 'solar', 'engine', 'habitat', 'refinery', 'turret', 'mine', 'water', 'life', 'solar', 'mine', 'shield', 'mine', 'solar'],
 };
 
-export function win(way: Way, hand: Hand, seed: number, watch: (state: GameState) => void = () => undefined, trust = LIKED): Played {
-  const state = begin(seed, trust), rebuild = mason(), steady = hand === 'steady';
+export const win = (way: Way, hand: Hand, seed: number, watch?: (state: GameState) => void, trust = LIKED): Played => befriend(begin(seed, trust), way, hand, watch);
+/** The same from any state, such as the one that a whole charter has led to. */
+export function befriend(state: GameState, way: Way, hand: Hand, watch: (state: GameState) => void = () => undefined): Played {
+  const rebuild = mason(), steady = hand === 'steady';
   // A careless one looks at the rock now and then, and at Comms less often.
   const looks = (every: number): boolean => steady || dayOf(state) % every === 0;
   const wanted = (now: GameState, ore: Ore): number => {

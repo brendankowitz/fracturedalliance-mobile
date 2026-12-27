@@ -20,6 +20,8 @@ export interface Manner {
   readonly settles: number;
   /** Whatever else they do each time they look. */
   readonly also?: (state: GameState) => void;
+  /** Called every time they look, before anything else. */
+  readonly watch?: (state: GameState) => void;
 }
 export const SENSIBLE: Manner = { list: BALANCED, pause: 1, scouts: 3, settles: 1 };
 export const SLOW: Manner = { list: BALANCED, pause: 2.5, scouts: 14, settles: 40 };
@@ -29,7 +31,7 @@ export const CARELESS: Manner = { list: BALANCED, pause: 1, scouts: Infinity, se
 export interface Settled { readonly state: GameState; readonly day: number; readonly settled: number | null; readonly claimed: number | null; readonly robbed: number }
 
 /** Plays until the contract ends, or until a chosen tick. */
-export function settle(state: GameState, { list, pause, scouts, settles, also }: Manner, until = Infinity): Settled {
+export function settle(state: GameState, { list, pause, scouts, settles, also, watch }: Manner, until = Infinity): Settled {
   const queue = [...list], [anvil] = state.rocks;
   let ready = 0, settled: number | null = null, claimed: number | null = null, robbed = 0;
   const build = (colony: Colony, kind: Kind, good: (cell: number) => number): boolean => {
@@ -46,6 +48,7 @@ export function settle(state: GameState, { list, pause, scouts, settles, also }:
       if (event.type === 'robbed') robbed += 1;
     }
     if (state.tick % 15 !== 0) continue;
+    watch?.(state);
     if (hauler(state).docked) for (const ore of ORES) act({ type: 'load', rock: 0, ore, crates: 5 });
     for (const colony of homes(state)) {
       for (const b of colony.buildings) if (b.hurt) act({ type: 'repair', rock: colony.rock, cell: b.cell });
