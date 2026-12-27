@@ -187,8 +187,8 @@ export function wouldTrust(state: GameState, who: Rival): boolean {
 export const atPeace = (state: GameState, who: Rival): boolean => state.relations.truce[who] !== null;
 /** Whether nobody is left to talk to, or to send ships: their command is gone, or they have become a part of us. */
 export const isBroken = (state: GameState, who: Rival): boolean => state.relations.broken.includes(who) || isPart(state, who);
-/** Whether the court has been opened, in the new story. Whoever was asked is a friend, and one that was stormed is empty: either way no ship of Vex's ever comes for us again. */
-export const isSettled = ({ tale }: GameState, who: Rival): boolean => who === 'kryll' && tale !== null && tale.vex !== null;
+/** Whether the court has been opened, in the new story. Whoever was asked is a friend, and one that was stormed is empty: either way no ship of Vex's ever comes for us again. Nor does one while we have an appointment there. */
+export const isSettled = ({ tale, storm }: GameState, who: Rival): boolean => who === 'kryll' && tale !== null && (tale.vex !== null || storm.phase === 'asked');
 /** Whether we stormed them, so that nobody is there any more to sign, buy or be given anything. */
 export const hasLeft = ({ tale }: GameState, who: Rival): boolean => who === 'kryll' && tale?.vex === 'stormed';
 /** What somebody is to us for good, in the new story: a friend, once they have been asked, or gone, once they have been stormed or pushed. Null for as long as their trust still counts. The court is left as soon as the storm begins. */

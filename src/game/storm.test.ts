@@ -110,6 +110,19 @@ describe('asking', () => {
   });
 });
 
+it('sends nobody of the court for us between our asking and the hearing, whatever they had planned, and others still come', () => {
+  const state = met('5a');
+  state.relations.trust.kryll = 0;
+  state.relations.raids.kryll = { sent: 1, last: 0 };
+  state.credits = 500;
+  planRaid(state, { who: 'kryll', rock: 0, ships: 3, volleys: 1, due: state.tick + 6 * DAY }, []);
+  planRaid(state, { who: 'hollum', rock: 0, ships: 1, volleys: 1, due: state.tick + 7 * DAY }, []);
+  expect(kinds(apply(state, { type: 'askCourt' }))).toContain('courtAsked');
+  const events = run(state, (HEARING.days - 1) * DAY);
+  expect(events.flatMap((event) => (event.type === 'raid' ? [event.who] : []))).toEqual(['hollum']);
+  expect(state.relations.calls.filter(({ who, about }) => who === 'kryll' && about === 'attack')).toEqual([]);
+});
+
 describe('storming', () => {
   it('ends the truce and Vex’s trust before anything flies, and keeps everybody else at home', () => {
     const state = met('5a');
