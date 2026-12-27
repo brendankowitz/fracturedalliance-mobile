@@ -8,7 +8,6 @@ import type { Tale } from '@game/tale';
 import { blueprintsFor, canSkipAhead, choicesOf, isParting, LICENCES, mustName, undecided, type Profile } from '@progress/profile';
 import { CAPTAINS } from '../../story/captains';
 import { ENDINGS } from '../../story/endings';
-import { startAfresh } from '../afresh';
 import type { Game, Outcome } from '../Game';
 import { blueprintOf, CONDITIONS, QUIET } from '../names';
 import type { Session } from '../Session';
@@ -202,13 +201,16 @@ export function LostScreen({ game }: { readonly game: Game }): ReactElement {
 
 /** While the words of the new story are fetched. Mostly they are here before anybody could read this, so it comes late. */
 export function WordsScreen({ game }: { readonly game: Game }): ReactElement {
-  const [again, setAgain] = useState(false), { wordless } = game;
+  const [again, setAgain] = useState(false), [going, setGoing] = useState(false), { wordless } = game;
+  const retry = (): void => {
+    // What fails twice may be the release that is kept.
+    if (again || wordless === 'silent') { setGoing(true); game.leaveForNewest(); } else { setAgain(true); void game.fetchWords(); }
+  };
   return (
-    <div className={`over solid ${wordless ? '' : 'late'}`} role={wordless ? 'alert' : 'status'}>
+    <div className={`over solid ${wordless === null ? 'late' : ''}`} role={wordless === null ? 'status' : 'alert'}>
       <div className="metal sheet">
-        <div className="led center">{wordless ? <><h2 className="red">The story did not come</h2><p>Check your connection and try again. Your save is as you left it.</p></> : <><h2>Fetching the story</h2><p>This can take a moment.</p></>}</div>
-        {/* What fails twice may be the release that is kept. */}
-        {wordless && <button type="button" className="go whole" data-testid="words-again" onClick={() => { if (again) startAfresh(true); else { setAgain(true); void game.fetchWords(); } }}>Try again</button>}
+        <div className="led center">{wordless === null ? <><h2>Fetching the story</h2><p>This can take a moment.</p></> : <><h2 className="red">The story did not come</h2><p>Check your connection and try again. Your save is as you left it.</p></>}</div>
+        {wordless !== null && <button type="button" className="go whole" data-testid="words-again" disabled={going} onClick={retry}>{going ? 'One moment' : 'Try again'}</button>}
         <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Title</button>
       </div>
     </div>

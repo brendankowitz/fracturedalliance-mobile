@@ -47,7 +47,7 @@ it('says so when they do not come, tries again, and starts afresh from the net w
   game.startCharter('union', false);
   const { rerender } = render(<WordsScreen game={game} />), show = (): void => { rerender(<WordsScreen game={game} />); };
   net.answer(false);
-  await vi.waitFor(() => { expect(game.wordless).toBe(true); });
+  await vi.waitFor(() => { expect(game.wordless).toBe('failed'); });
   show();
   screen.getByRole('alert');
   fireEvent.click(screen.getByTestId('words-again'));
@@ -55,11 +55,38 @@ it('says so when they do not come, tries again, and starts afresh from the net w
   expect(net.asked).toBe(2);
   expect(screen.queryByRole('alert')).toBeNull();
   net.answer(false);
-  await vi.waitFor(() => { expect(game.wordless).toBe(true); });
+  await vi.waitFor(() => { expect(game.wordless).toBe('failed'); });
   show();
   fireEvent.click(screen.getByTestId('words-again'));
   expect(again).toHaveBeenCalledWith(true);
   expect(saved()).toMatchObject({ charter: 1, contract: '2', tale: null, licences: 2 });
+});
+it('asks after a while without any answer, saves and starts the page afresh, and still takes them if they come before that', async () => {
+  const { game, saved } = open(old);
+  vi.useFakeTimers();
+  try {
+    const { rerender } = render(<WordsScreen game={game} />), show = (): void => { rerender(<WordsScreen game={game} />); };
+    game.offerCharter(7);
+    game.startCharter('union', false);
+    vi.advanceTimersByTime(14_000);
+    expect(game.wordless).toBeNull();
+    vi.advanceTimersByTime(1_500);
+    expect(game.wordless).toBe('silent');
+    show();
+    // To sign on again waits for the same request, and asks again as well.
+    game.title();
+    game.offerCharter(7);
+    game.startCharter('union', false);
+    expect(game.wordless).toBeNull();
+    vi.advanceTimersByTime(15_500);
+    show();
+    expect(net.asked).toBe(2);
+    again.mockImplementation(() => { expect(saved()).toMatchObject({ charter: 1, contract: '2', tale: null, licences: 2 }); });
+    fireEvent.click(screen.getByTestId('words-again'));
+    expect([net.asked, again.mock.calls, screen.getByTestId('words-again').textContent]).toEqual([2, [[false]], 'One moment']);
+  } finally { vi.useRealTimers(); }
+  net.answer(true);
+  await vi.waitFor(() => { expect(game.screen).toBe('flight'); }, 10_000);
 });
 it('leaves whoever turns back at the title, also when the words come after that', async () => {
   const { game, saved } = open(old);

@@ -20,6 +20,7 @@ import type { CaptainId } from '../story/captains';
 import type { EndingId } from '../story/endings';
 import type { Said } from '../story/tale/types';
 import type { TruthId } from '../story/types';
+import { startAfresh } from './afresh';
 import { cuesFor, type Cue, type CueName } from './audio/cues';
 import { SoundEngine } from './audio/SoundEngine';
 import { speech } from './audio/speech';
@@ -35,6 +36,8 @@ import { VIEWS } from './views';
 import { whyLost } from './why';
 import type { Drag, ViewId } from './views/view';
 
+/** How long the words of the new story may take before the player is asked whether to try again. */
+const WORDS_MS = 15_000;
 export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'recording' | 'parting' | 'lost' | 'over' | 'choice'
   | 'words' | 'captain' | 'name' | 'finale' | 'blueprint' | 'belt' | 'beltOver' | 'archive' | 'settings' | 'guest' | 'ended';
 /** What the last contract came to, for the screens after it. */
@@ -77,9 +80,9 @@ export class Game {
   loaded = 0;
   /** The way to the next place, while we are on it. */
   voyage: Voyage | null = null;
-  /** What needs the words of the new story, while they are fetched, and whether they did not come. */
+  /** What needs the words of the new story, while they are fetched, and why they are not here: the request failed, or nothing has answered it. */
   #told: (() => void) | null = null;
-  wordless = false;
+  wordless: 'failed' | 'silent' | null = null;
   /** The flight to somebody who called for help, while we are on it. See `openRescue`. */
   rescue: Fetching | null = null;
   #fetching = false;
@@ -210,15 +213,20 @@ export class Game {
   }
   async fetchWords(): Promise<void> {
     const what = this.#told, waits = (): boolean => this.screen === 'words' && this.#told === what;
-    this.wordless = false;
+    const gone = (why: 'failed' | 'silent'): void => { if (waits()) { this.wordless = why; this.#changed(); } };
+    this.wordless = null;
     this.#changed();
+    // Whatever comes after that is still taken.
+    const silent = setTimeout(() => { gone('silent'); }, WORDS_MS);
     try { await loadTale(); } catch (error) {
       console.error(error);
-      if (waits()) { this.wordless = true; this.#changed(); }
+      gone('failed');
       return;
-    }
+    } finally { clearTimeout(silent); }
     if (waits()) what?.();
   }
+  /** For when asking again is no use: a request that was never answered would only be waited for once more. The save is written first, because the page goes. */
+  leaveForNewest(): void { this.#save(); startAfresh(this.wordless === 'failed'); }
   settings(): void { this.#go('settings'); }
 
   /**
