@@ -13,7 +13,7 @@ import { days } from '../tells/words';
 /** As pleasant as Load in Trade, and it needs no hauler. It says what it loads where there is another one beside it. */
 export function LoadOrder({ session, order, named = false }: { readonly session: Session; readonly order: Order; readonly named?: boolean }): ReactElement {
   const { state, rock } = session, { stores } = state.rocks[0], ore = ORE[order.ore].name.toLowerCase();
-  return <Load session={session} missing={`No ${ore} in store`} what={named ? atStart(ore) : undefined} label={`Load ${ORE[order.ore].name} for ${shortOf(order.who, state)}`} able={stores[order.ore] > 0} load={(crates) => session.send({ type: 'deliver', rock, order: order.id, crates })} />;
+  return <Load session={session} missing={named ? `No ${ore}` : `No ${ore} in store`} what={named ? atStart(ore) : undefined} label={`Load ${ORE[order.ore].name} for ${shortOf(order.who, state)}`} able={stores[order.ore] > 0} load={(crates) => session.send({ type: 'deliver', rock, order: order.id, crates })} />;
 }
 
 /** The bar fills with each crate, and the crate can be seen to go. */

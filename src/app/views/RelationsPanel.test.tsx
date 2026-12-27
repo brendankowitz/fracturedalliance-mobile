@@ -78,7 +78,7 @@ it('shows both orders of one buyer, the big one first, and each button loads its
     Object.assign(stores, { greyline: 40, verdite: 0 });
     for (const each of state.orders.open) each.sent = 0;
     const { getAllByRole, rerender, unmount } = render(<RelationsPanel session={session} talking={talking} talk={() => undefined} />), loads = (): HTMLElement[] => getAllByRole('button', { name: /^Load/ });
-    expect(loads().map((button) => button.getAttribute('aria-label'))).toEqual(['Load Greyline for the Elder', 'Load Verdite for the Elder. No verdite in store']);
+    expect(loads().map((button) => button.getAttribute('aria-label'))).toEqual(['Load Greyline for the Elder', talking === null ? 'Load Verdite for the Elder. No verdite' : 'Load Verdite for the Elder. No verdite in store']);
     fireEvent.click(loads()[0] as HTMLElement, { detail: 0 });
     expect(sent()).toEqual([0, 1]);
     stores.verdite = 3;
