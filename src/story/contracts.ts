@@ -32,7 +32,7 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
     id: '1', name: 'First rock',
     brief: ['Ship 240 crates by day 100.', 'Mines alone will not get you there. People will, and people need air.'],
     opening: [
-      { id: 'hello', who: 'marlow', when: 'At the start', lines: ['Lovely flying, captain! That rock is yours now. Well, ours.', 'Helion wants 240 crates by day 100. Dig a bit, sell a bit. Nobody ever got hurt selling a bit.'], replies: [{ text: 'Will do' }] },
+      { id: 'hello', who: 'marlow', when: 'At the start', lines: ['Lovely flying, captain! That rock is yours now. Well, ours.', 'Helion wants 240 crates by day 100. Dig a bit, sell a bit. Let\'s get this mining operation back online.'], replies: [{ text: 'Will do' }] },
     ],
     mid: [
       { id: 'hauler', who: 'marlow', when: 'The first hauler lands', lines: ['There is your hauler. Open Trade and hold an ore to load it.', 'It leaves in five days, full or not. New people arrive on it too, if you have room for them.'], replies: [{ text: 'Loading' }] },
