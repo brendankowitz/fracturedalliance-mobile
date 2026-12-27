@@ -27,7 +27,7 @@ export type ColonyEvent =
   | { readonly type: 'tabPaid' | 'crewPaid' }
   | { readonly type: 'full' | 'powerCut' | 'alert'; readonly rock: number }
   /** A seam has nothing left in it. */
-  | { readonly type: 'dry'; readonly rock: number; readonly cell: number }
+  | { readonly type: 'dry'; readonly rock: number; readonly cell: number; readonly ore: Ore }
   | { readonly type: 'salvaged'; readonly rock: number; readonly ore: Ore; readonly crates: number; readonly at: Point };
 
 export const stored = (colony: Colony): number => ORES.reduce((sum, ore) => sum + colony.stores[ore], 0);
@@ -61,7 +61,7 @@ export interface Supply {
 
 /** What is working now, or with `planned`, what will be once everything is finished and mended. */
 export function supply(state: GameState, colony: Colony, planned = false): Supply {
-  const { rules } = state, live = colony.buildings.filter((b) => planned || b.on);
+  const { rules } = state, live = colony.buildings.filter((b) => (planned && b.shut !== true) || b.on);
   const count = (kind: Kind): number => live.filter((b) => b.kind === kind).length;
   const tank = (until: number): number => (until > state.tick ? TANK.people : 0);
   return {
@@ -106,7 +106,7 @@ export const rentsOf = ({ rules }: GameState): { readonly crowded: number; reado
 /** At the end of the day, which is when it is paid. */
 export function daily(state: GameState, colony: Colony, comfortable = isComfortable(state, colony)): Daily {
   const pays = rentsOf(state), each = comfortable ? pays.comfortable : pays.crowded, halved = state.crewUnpaid || colony.crossUntil > Math.ceil(state.tick / DAY) * DAY;
-  const running = colony.buildings.filter((b) => b.kind !== 'command' && !b.hurt).length;
+  const running = colony.buildings.filter((b) => b.kind !== 'command' && !b.hurt && b.shut !== true).length;
   const eating = Math.min(fedHabitats(state, colony).size, Math.floor(colony.people / HOUSING));
   return { each, halved, rent: Math.floor(colony.people * each * (halved ? 0.5 : 1)), eating, canteen: eating * CANTEEN.spends, running, upkeep: running * UPKEEP };
 }
@@ -255,10 +255,10 @@ export function share(state: GameState, colony: Colony): boolean {
     for (const b of colony.buildings) b.on = run && finished(b) && !b.hurt;
     return false;
   }
-  let power = COMMAND.power + state.rules.solarPower * colony.buildings.filter((b) => b.kind === 'solar' && finished(b) && !b.hurt && markOn(state, b) !== 'glue').length;
+  let power = COMMAND.power + state.rules.solarPower * colony.buildings.filter((b) => b.kind === 'solar' && finished(b) && !b.hurt && b.shut !== true && markOn(state, b) !== 'glue').length;
   let workers = colony.people, cut = false;
   for (const b of colony.buildings) {
-    const needs = powerOf(state, b.kind), hands = BUILDINGS[b.kind].workers, able = finished(b) && !b.hurt && markOn(state, b) !== 'glue';
+    const needs = powerOf(state, b.kind), hands = BUILDINGS[b.kind].workers, able = finished(b) && !b.hurt && b.shut !== true && markOn(state, b) !== 'glue';
     const run = able && needs <= power && hands <= workers;
     if (run) { power -= needs; workers -= hands; }
     if (able && b.on && !run) cut = true;
@@ -380,7 +380,7 @@ function dig(state: GameState, colony: Colony, events: GameEvent[]): void {
       // The last of an ore stays, and gives what a seam usually does. Buyers name the ore they want, and whoever has none left could never fill their orders.
       if (worn >= richDays * DAY && placesFor(colony, ore) > 1) {
         colony.site = { ...colony.site, seams: colony.site.seams.map((seam, cell) => (cell === b.cell ? null : seam)) };
-        events.push({ type: 'dry', rock, cell: b.cell });
+        events.push({ type: 'dry', rock, cell: b.cell, ore });
       }
     }
     if (b.dug < DAY) continue;

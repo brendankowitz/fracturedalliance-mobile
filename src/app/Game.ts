@@ -5,12 +5,12 @@ import { beltOfDay, CODES, dayNumber } from '@game/code';
 import type { ContractId } from '@game/contracts';
 import { goalOf, type Progress } from '@game/goal';
 import { newGame } from '@game/newGame';
-import { setupOf } from '@game/quick';
-import type { BlueprintId } from '@game/rules';
+import { kindOf, scenarioSetup, setupOf } from '@game/quick';
+import type { BlueprintId, Scenario } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
 import {
   blueprintsFor, choicesOf, choose, deal, decide, fetched, hasFetched, hearNews, isAhead, isNewer, isParting, isUntouched, joined, mustFetch, lasting, mustName, name, newCharter, newsHeard, newProfile, nextTale, openProfile, parseOther, pick, settle, undecided, unseenFrom,
-  type Friend, type Profile, type ProfileStore, type Settings,
+  scenariosFor, type Friend, type Profile, type ProfileStore, type Settings,
 } from '@progress/profile';
 import type { Noise } from '@render/joining/Meeting';
 import { motion } from '@render/motion';
@@ -36,7 +36,7 @@ import { whyLost } from './why';
 import type { Drag, ViewId } from './views/view';
 
 export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'recording' | 'parting' | 'lost' | 'over' | 'choice'
-  | 'captain' | 'name' | 'finale' | 'blueprint' | 'belt' | 'beltOver' | 'archive' | 'settings' | 'guest';
+  | 'captain' | 'name' | 'finale' | 'blueprint' | 'belt' | 'beltOver' | 'archive' | 'settings' | 'guest' | 'ended';
 /** What the last contract came to, for the screens after it. */
 export interface Outcome { readonly contract: ContractId; readonly day: number; readonly goal: Progress; readonly reason: 'late' | 'command' | 'gaveUp';
   /** Somebody's last word on it. Nobody has one for a captain who gave up. */
@@ -80,6 +80,8 @@ export class Game {
   /** The flight to somebody who called for help, while we are on it. See `openRescue`. */
   rescue: Fetching | null = null;
   #fetching = false;
+  /** Where somebody who had left was when they asked for it again, while it was still loading. */
+  #wanted: { readonly screen: Screen; readonly session: Session | null } | null = null;
   /** The courthouse, while we are inside. See `openHall`. */
   hall: Reading | null = null;
   profile: Profile;
@@ -90,6 +92,8 @@ export class Game {
   belt: BeltOutcome | null = null;
   /** The seed of the charter or the belt that is being offered. */
   offer = 0;
+  /** The belt after the new story that is being offered, or null for one of the others. */
+  scenario: Scenario | null = null;
   /** Whether the rock of the next charter has been given its name, so that nobody is asked twice. */
   named = false;
   sideways = false;
@@ -165,7 +169,7 @@ export class Game {
     this.#go('loading');
     try {
       // The renderer is the biggest part of the download, so the loading screen does not wait for it.
-      const [{ Stage: Canvas }] = await Promise.all([import('@render/Stage'), nextTale(this.profile) === null ? null : loadTale()]);
+      const [{ Stage: Canvas }] = await Promise.all([import('@render/Stage'), nextTale(this.profile) === null && scenariosFor(this.profile).length === 0 ? null : loadTale()]);
       const stage = await Canvas.create(this.#host, (done) => { this.loaded = done; this.#changed(); });
       this.#stage = stage;
       stage.onFrame((seconds) => { this.#frame(seconds); this.#hasten(); });
@@ -263,6 +267,7 @@ export class Game {
     const { profile } = this, { run, flown } = profile;
     if (profile.licences <= 0) { this.#go('over'); return; }
     if (profile.ending !== null) { this.#last(profile.ending); return; }
+    if (profile.ended !== null) { this.session = null; this.#go('ended'); return; }
     if (!flown && isUntouched(profile)) { this.offerCharter(profile.seed); return; }
     if (undecided(profile) !== null) { this.#go('recording'); return; }
     // Whoever has just won it still has the colony to see his boat leave from.
@@ -298,13 +303,15 @@ export class Game {
   heardNews(of: number): void { if (!this.#catchUp()) return; this.profile = hearNews(this.profile, of); this.#save(); if (isParting(this.profile)) this.#changed(); else this.play(); }
   /** Flies out to Odo, and then goes on with the contract as it was left. */
   async #fetch(): Promise<void> {
-    if (this.#fetching) return;
+    if (this.#fetching) { this.#wanted = { screen: this.screen, session: this.session }; return; }
     this.#fetching = true;
+    this.#wanted = null;
     this.hold();
     const { screen, session } = this, elsewhere = (): boolean => this.screen !== screen || this.session !== session, done = (how: HowEnded): void => {
       this.#fetching = false;
-      // Another screen is up already. The flight comes again when the charter is resumed.
-      if (how === 'brokenOff' || !this.#catchUp()) return;
+      // Another screen is up already. The flight comes again when the charter is resumed, or now, for whoever has asked for that and is still waiting.
+      if (how === 'brokenOff') { if (this.#wanted?.screen === this.screen && this.#wanted.session === this.session) this.play(); return; }
+      if (!this.#catchUp()) return;
       // A contract that is still open would be saved over this, with only what was heard in it.
       this.#save();
       this.session = null;
@@ -332,14 +339,27 @@ export class Game {
 
   // The open belt
   /** Without a seed, the belt left half played, or else any. */
-  offerBelt(seed?: number): void { if (!this.#catchUp()) return; this.offer = seed ?? this.profile.quickRun?.seed ?? freshSeed(); this.#go('belt'); }
+  offerBelt(seed?: number): void {
+    if (!this.#catchUp()) return;
+    const { quickRun } = this.profile;
+    this.offer = seed ?? quickRun?.seed ?? freshSeed();
+    this.scenario = seed === undefined ? quickRun?.quick.scenario ?? null : null;
+    this.#go('belt');
+  }
+  /** One of the belts after the new story, or with null, the others. No code leads to them, and each is dealt anew. */
+  offerScenario(scenario: Scenario | null): void {
+    const { quickRun } = this.profile;
+    this.scenario = scenario;
+    this.offer = quickRun !== null && quickRun.quick.scenario === scenario ? quickRun.seed : freshSeed();
+    this.#changed();
+  }
   get today(): number { return dayNumber(Date.now()); }
   carryOnBelt(): void { this.#catchUp(); if (this.profile.quickRun !== null) this.#begin(this.profile.quickRun, true); }
   startBelt(): void {
     this.#catchUp();
-    const { today } = this, { quickDay } = this.profile;
-    if (this.offer === beltOfDay(today)) this.profile = { ...this.profile, quickDay: quickDay?.day === today ? quickDay : { day: today, best: 0 } };
-    this.#begin(newGame('2', this.offer, setupOf(this.offer), 'quick'), false);
+    const { today, scenario } = this, { quickDay } = this.profile;
+    if (scenario === null && this.offer === beltOfDay(today)) this.profile = { ...this.profile, quickDay: quickDay?.day === today ? quickDay : { day: today, best: 0 } };
+    this.#begin(newGame('2', this.offer, scenario === null ? setupOf(this.offer) : scenarioSetup(scenario), 'quick'), false);
   }
 
   #fly(): void {
@@ -439,7 +459,7 @@ export class Game {
     if (this.session?.state !== state) return;
     if (state.mode === 'quick') {
       const { quickBest, quickDay } = this.profile;
-      this.belt = { state, best: quickBest[state.quick.shape] ?? 0, day: quickDay !== null && state.seed === beltOfDay(quickDay.day) ? quickDay.day : null };
+      this.belt = { state, best: quickBest[kindOf(state)] ?? 0, day: quickDay !== null && state.quick.scenario === null && state.seed === beltOfDay(quickDay.day) ? quickDay.day : null };
       this.profile = settle(this.profile, state);
       this.#save();
       return;
@@ -451,9 +471,9 @@ export class Game {
     this.#save();
   }
   #finish(state: GameState): void {
-    const { ending, licences } = this.profile;
+    const { ending, ended, licences } = this.profile;
     if (state.mode === 'contract' && state.result === 'won' && ending !== null) { this.#last(ending); return; }
-    this.#go(state.mode === 'quick' ? 'beltOver' : state.result === 'won' ? 'plate' : licences > 0 ? 'lost' : 'over');
+    this.#go(state.mode === 'quick' ? 'beltOver' : state.result === 'won' ? (ended === null ? 'plate' : 'ended') : licences > 0 ? 'lost' : 'over');
   }
   /** The last picture. Whoever leaves before the last word finds it again behind the big button. */
   #last(ending: EndingId): void { this.session = null; this.#demo = null; this.#stage?.showFinale(ending); this.#go('finale'); }
@@ -464,7 +484,7 @@ export class Game {
     const { state } = session;
     if (state.mode === 'contract') this.profile = { ...this.profile, heard: lasting(session.heard) };
     this.session = null;
-    this.#begin(state.mode === 'quick' ? newGame(state.contract, state.seed, setupOf(state.seed), 'quick') : deal(this.profile, state), false);
+    this.#begin(state.mode === 'quick' ? newGame(state.contract, state.seed, state.quick.scenario === null ? setupOf(state.seed) : scenarioSetup(state.quick.scenario), 'quick') : deal(this.profile, state), false);
   }
   giveUp(): void {
     const state = this.session?.state;
