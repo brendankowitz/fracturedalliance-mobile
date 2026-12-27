@@ -22,6 +22,7 @@ import type { Said } from '../story/tale/types';
 import type { TruthId } from '../story/types';
 import { cuesFor, type Cue, type CueName } from './audio/cues';
 import { SoundEngine } from './audio/SoundEngine';
+import { speech } from './audio/speech';
 import { Show } from './director';
 import { Voyage } from './flight';
 import { ANVIL, rockName } from './rockName';
@@ -121,6 +122,7 @@ export class Game {
 
   constructor(store: ProfileStore) {
     this.#store = store;
+    speech.mouth = this.#sound;
     this.#seen = store.read();
     const { profile, writable } = openProfile(store, freshSeed());
     this.profile = profile;
@@ -143,7 +145,7 @@ export class Game {
     window.addEventListener('pointerdown', (event) => { this.#untouched = 0; if (this.#looking) this.#ending = Math.min(this.#ending, LOOKED); if (event.isPrimary) this.#down.clear(); this.#down.add(event.pointerId); this.#touch(); if (event.pointerId === this.#finger?.id) this.#letGo(); }, true);
     // A browser only lets sound start inside a tap.
     window.addEventListener('pointercancel', (event) => { this.#down.delete(event.pointerId); this.#touch(); });
-    window.addEventListener('pointerup', (event) => { this.#down.delete(event.pointerId); this.#touch(); if (this.profile.settings.sound) this.#sound.unlock(); });
+    window.addEventListener('pointerup', (event) => { this.#down.delete(event.pointerId); this.#touch(); this.#unlock(); });
   }
 
   #touch(): void { if (this.session !== null) this.session.touched = this.#down.size > 0; }
@@ -530,15 +532,19 @@ export class Game {
   }
 
   leave(top: number, bottom: number): void { this.#stage?.leave(top, bottom); }
-  cue(name: CueName, how: Omit<Cue, 'name'> = {}): void { this.#sound.play([{ name, ...how }]); }
+  cue(name: CueName, how: Omit<Cue, 'name'> = {}): void { if (this.profile.settings.sound) this.#sound.play([{ name, ...how }]); }
   get calm(): boolean { return this.profile.settings.calm ?? this.#lessMotion.matches; }
+  get voices(): boolean { const { voices, sound } = this.profile.settings; return voices ?? sound; }
+  /** Only ever inside a tap, and only for whoever wants to hear anything. */
+  #unlock(): void { if (this.profile.settings.sound || this.voices) this.#sound.unlock(); }
   /** Passes the settings on to those who cannot ask for them. */
-  #settled(): void { motion.calm = this.calm; rockName.is = this.profile.rock; if (this.#demo !== null) this.#demo.calm = this.calm; }
+  #settled(): void { speech.on = this.voices; motion.calm = this.calm; rockName.is = this.profile.rock; if (this.#demo !== null) this.#demo.calm = this.calm; }
   set(change: Partial<Settings>): void {
     this.#catchUp();
     this.profile = { ...this.profile, settings: { ...this.profile.settings, ...change } };
-    if (change.sound === true) this.#sound.unlock();
-    if (change.sound === false) this.#sound.close();
+    // What is turned off is cut off, tails and all, and what is still on goes on afresh.
+    if (change.sound === false || change.voices === false) { speech.hush(); this.#sound.close(); }
+    this.#unlock();
     this.#settled();
     this.#save();
     this.#changed();

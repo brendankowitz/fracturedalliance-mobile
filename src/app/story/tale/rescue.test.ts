@@ -2,7 +2,8 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { BOAT, DOCK } from '@game/rescue';
 import { RESCUE_LINES } from '../../../story/tale/rescue';
 import { loadTale } from '../told';
-import { Fetching, spokenIn, THUMB } from './rescue';
+import { speech, spokenIn } from '../../audio/speech';
+import { Fetching, THUMB } from './rescue';
 
 const FRAME = 1 / 60;
 beforeAll(loadTale);
@@ -16,6 +17,23 @@ function begin(seen = false) {
 const dock = (rescue: Fetching): void => { Object.assign(rescue.flight.ship, { x: BOAT.x + DOCK.x, y: BOAT.y + DOCK.y, speed: 0 }); };
 
 describe('fetching Odo', () => {
+  it('lets him finish before he says the next thing, unless it cannot wait', () => {
+    const say = vi.spyOn(speech, 'say').mockImplementation(() => { speech.goesOn = true; return Promise.resolve(); }), { rescue, cue, on } = begin();
+    rescue.press(1, { x: 200, y: 600 });
+    dock(rescue);
+    on(4);
+    // He is aboard, and says so at once. What comes after it waits for him.
+    expect(rescue.line).toBe('rescue-aboard');
+    on(6);
+    expect(rescue.line).toBe('rescue-aboard');
+    speech.goesOn = false;
+    on(0.1);
+    expect(rescue.line).toBe('rescue-away');
+    expect(say.mock.calls).toEqual([[['rescue-start']], [['rescue-aboard']], [['rescue-away']]]);
+    expect(cue).not.toHaveBeenCalledWith('hail');
+    say.mockRestore();
+    speech.goesOn = false;
+  });
   it('waits for the first thumb, and again after the game was put away', () => {
     const { rescue, on } = begin();
     on(5);

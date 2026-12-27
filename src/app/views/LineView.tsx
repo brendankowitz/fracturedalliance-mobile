@@ -7,6 +7,7 @@ import { carried, isLit, isOut, laid, LAMPS, LINE_DAY, LINE_DAYS, reach, SILENCE
 import type { GameState } from '@game/state';
 import type { Line, LineLook } from '@render/joining/Line';
 import type { CueName } from '../audio/cues';
+import { useSpeech, useVoicesOf } from '../audio/useSpeech';
 import { urlOf } from '@render/pictures';
 import { Icon } from '../components/icons';
 import { Portrait } from '../components/Portrait';
@@ -26,8 +27,8 @@ export const MEANWHILE = [
   { open: 1, after: 0, id: 'choice-street' }, { open: 2, after: 0, id: 'choice-letter', friend: 'kryll' }, { open: 3, after: 0, id: 'choice-ringing', friend: 'grund' }, { open: 3, after: 1.5, id: 'choice-brill' },
 ] as const;
 /** Days that a line of theirs stays, and the seconds before his first plug: so many for the first of his lines, and for the second. */
-const SAID = 0.6, FIRST = 4;
-/** What somebody says just now, if anybody does. Their voices will sound here, each of them once, and here only. */
+const SAID = 0.75, FIRST = 5;
+/** What somebody says just now, if anybody does. */
 export function saidNow({ state }: Session, line: LineState): string | null {
   const open = openIn(state), into = line.heard * LINE_DAYS - open * (LINE_DAYS / STREETS), friends: readonly string[] = friendsOf(state), waits = line.plug / TICKS_PER_SECOND;
   if (line.quiet !== null) return 'choice-doors';
@@ -162,7 +163,9 @@ function LinePanel({ session }: { readonly session: Session }): ReactElement | n
   );
 }
 function LineTop({ session }: { readonly session: Session }): ReactElement | null {
-  const { line } = session.state.harbour;
+  const { line } = session.state.harbour, id = line === null || session.speed === 0 ? null : saidNow(session, line);
+  useVoicesOf(taleWords().TALE_ENDINGS.choice.during);
+  useSpeech(id === null ? null : [id]);
   if (line === null) return null;
   return <header className="metal join-top"><p className="led" role="status" data-testid="said">{wordsFor(session, line)}</p><button type="button" className="key small" aria-label="Menu" onClick={() => { session.setMenu(true); }}><Icon name="menu" /></button></header>;
 }

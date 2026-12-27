@@ -7,6 +7,7 @@ import type { GameState } from '@game/state';
 import type { Step } from '../../story/tale/court';
 import type { TaleTalk } from '../../story/tale/types';
 import { urlOf } from '@render/pictures';
+import { useSpeech, useVoicesOf } from '../audio/useSpeech';
 import { Says } from '../components/Says';
 import type { Session } from '../Session';
 import { taleWords } from '../story/told';
@@ -21,14 +22,15 @@ function mine(state: GameState, steps: readonly Step[]): readonly Said[] {
 }
 /** So much of a recording is on one page, so that none of it is ever below the edge. */
 const PAGE = 3;
-/** What can be heard on one of them, from its first noise to its last, one page after another. Each voice and each noise will sound on its own page, and here only. */
+/** What can be heard on one of them, from its first noise to its last, one page after another. Each voice sounds on its own page. */
 function Recording({ n, go }: { readonly n: 5 | 6 | 7; readonly go: () => void }): ReactElement {
-  const { title, heard, after } = taleWords().RECORDINGS[n], [page, turn] = useState(0), pages = Math.ceil(heard.length / PAGE), last = page === pages - 1;
+  const { RECORDINGS, voicesOn } = taleWords(), { title, heard, after } = RECORDINGS[n], [page, turn] = useState(0), pages = Math.ceil(heard.length / PAGE), last = page === pages - 1, shown = heard.slice(page * PAGE, (page + 1) * PAGE);
+  useSpeech(voicesOn({ heard: shown }));
   return (
     <>
       <div className="led heard" role="status" data-testid="recording">
         <h2>{title}<small>{page + 1} of {pages}</small></h2>
-        {heard.slice(page * PAGE, (page + 1) * PAGE).map((each) => ('noise' in each ? <p key={each.noise} className="noise">({each.noise})</p> : <p key={each.id}>{each.text}</p>))}
+        {shown.map((each) => ('noise' in each ? <p key={each.noise} className="noise">({each.noise})</p> : <p key={each.id}>{each.text}</p>))}
         {last && <p className="amber">{after}</p>}
       </div>
       <button type="button" className="go whole" data-testid="answer" onClick={() => { if (last) go(); else turn(page + 1); }}>Go on</button>
@@ -40,6 +42,7 @@ const SEEN: Readonly<Record<string, 'last-four' | 'last-one'>> = { 'choice-bench
 /** One after another, and what is said to an answer in between. */
 function Told({ session, steps, done }: { readonly session: Session; readonly steps: readonly Step[]; readonly done: () => void }): ReactElement | null {
   const [left, setLeft] = useState(() => mine(session.state, steps)), [now, ...later] = left;
+  useVoicesOf(left);
   if (now === undefined) return null;
   const go = (after: readonly TaleTalk[]): void => { const next = [...mine(session.state, after), ...later]; if (next.length === 0) done(); else setLeft(next); };
   if ('recording' in now) return <div className="join" key={`recording ${String(now.recording)}`}><Recording n={now.recording} go={() => { go([]); }} /></div>;

@@ -31,6 +31,7 @@ export { FURNACE, RECORDINGS, written } from '../../../story/tale/recordings';
 export { TALE_PEOPLE } from '../../../story/tale/people';
 export { STORM } from '../../../story/tale/storm';
 export { RESCUE_LINES } from '../../../story/tale/rescue';
+export { voicesIn, voicesOn, voiceUrl } from './voices';
 export const TALE_CALLS: Readonly<Record<ContractId, ContractCalls>> = {
   '1': contract1, '2': contract2, '3a': contract3a, '3b': contract3b, '4': contract4, '5a': contract5a, '5b': contract5b, '6': contract6, '7': contract7,
 };

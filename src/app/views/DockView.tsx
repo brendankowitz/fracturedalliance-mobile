@@ -2,6 +2,8 @@
 import type { ReactElement } from 'react';
 import { HOT, SLOW } from '@game/approach';
 import { DECKS, FERRIES, nearest, type Push } from '@game/push';
+import { spokenIn } from '../audio/speech';
+import { useSpeech, useVoicesOf } from '../audio/useSpeech';
 import { Icon } from '../components/icons';
 import type { Session } from '../Session';
 import { taleWords } from '../story/told';
@@ -20,10 +22,14 @@ const thumb = new Thumb({
 const SAID = 5;
 const NAMES = { wren: 'Wren', odo: 'Odo', marlow: 'Marlow', crew: 'The crew' } as const;
 /** What somebody says at this moment, if anybody does. Each has a moment of their own. */
-function saidIn({ phase, deck, since }: Push): string | null {
-  const id = phase === 'clearing' && deck === 0 ? 'force-ferries' : phase === 'quiet' ? 'force-my-way' : phase !== 'pushing' ? null : (['force-dark', null, 'force-standing', 'force-kitchen'] as const)[deck] ?? null;
-  const line = id === null || since > SAID ? undefined : taleWords().TALE_ENDINGS.force.during.find(({ voiced }) => voiced?.includes(id));
-  return line === undefined ? null : `${NAMES[line.who as keyof typeof NAMES]}: “${line.lines.join(' ')}”`;
+function idIn({ phase, deck }: Push): string | null {
+  return phase === 'clearing' && deck === 0 ? 'force-ferries' : phase === 'quiet' ? 'force-my-way' : phase !== 'pushing' ? null : (['force-dark', null, 'force-standing', 'force-kitchen'] as const)[deck] ?? null;
+}
+/** It stays for as long as it takes to say it. */
+function saidIn(push: Push): string | null {
+  const id = idIn(push);
+  const line = id === null ? undefined : taleWords().TALE_ENDINGS.force.during.find(({ voiced }) => voiced?.includes(id));
+  return line === undefined || push.since > Math.max(SAID, spokenIn(line.lines.join(' '))) ? null : `${NAMES[line.who as keyof typeof NAMES]}: “${line.lines.join(' ')}”`;
 }
 function wordsFor(push: Push): string {
   const { PUSHING } = taleWords(), { phase, heat, power, worked, hurried, lift } = push;
@@ -102,7 +108,9 @@ function DockPanel({ session }: { readonly session: Session }): ReactElement | n
   );
 }
 function DockTop({ session }: { readonly session: Session }): ReactElement {
-  const { push } = session.state.harbour;
+  const { push, settled } = session.state.harbour, id = push === undefined || session.speed === 0 || saidIn(push) === null ? null : idIn(push);
+  useVoicesOf(push === undefined || settled ? null : taleWords().TALE_ENDINGS.force.during);
+  useSpeech(id === null ? null : [id]);
   return <header className="metal join-top"><p className="led" role="status">{push !== undefined ? wordsFor(push) : !session.state.harbour.settled ? 'At the harbour gate' : session.state.harbour.end === 'force' ? 'Concord' : 'The harbour is open'}</p><button type="button" className="key small" aria-label="Menu" onClick={() => { session.setMenu(true); }}><Icon name="menu" /></button></header>;
 }
 

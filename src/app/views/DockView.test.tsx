@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { shutBecause } from '@game/harbour';
 import type { Tale } from '@game/tale';
 import { parseProfile } from '@progress/profile';
+import { speech } from '../audio/speech';
 import { trialStore } from '../join/place';
 import { Session } from '../Session';
 import { loadTale, taleWords } from '../story/told';
@@ -83,6 +84,8 @@ describe('at the gate', () => {
 it.each([['-open', ALL, ['last-four', 'last-four'], 'Somebody rang. Somebody picked up.'], ['-open', NOTHING, ['last-four', 'last-four'], 'Somebody rang. Somebody picked up.'], ['-over', ALL, ['last-one'], 'Somebody rang. You ended the call.']] as const)('after %s everybody is heard among the chairs that are left, and then it is won', async (where, tale, chairs, last) => {
   const session = await at(where, tale), panel = show(session);
   expect([session.view, session.stopped]).toEqual(['dock', true]);
+  const say = vi.spyOn(speech, 'say');
+  say.mockClear();
   let recordings = '';
   const seen: string[] = [];
   while (screen.queryByTestId('answer') !== null) { if (screen.queryByTestId('recording') !== null) recordings += panel.text(); seen.push(...['last-four', 'last-one'].filter((id) => screen.queryByTestId(id) !== null)); panel.tap('answer'); }
@@ -90,7 +93,9 @@ it.each([['-open', ALL, ['last-four', 'last-four'], 'Somebody rang. Somebody pic
   // One recording, from its first page to its last, and every word of it.
   expect(recordings.match(/1 of \d/g)).toEqual(['1 of 7']);
   expect(recordings).toContain('7 of 7');
-  const { heard, after } = taleWords().RECORDINGS[7];
+  const { heard, after } = taleWords().RECORDINGS[7], said = say.mock.calls.flat(2), { TALE_ENDINGS, voicesIn, voicesOn } = taleWords();
+  expect(new Set(said).size).toBe(said.length);
+  expect(said).toEqual(expect.arrayContaining([...voicesOn({ heard }), ...voicesIn([TALE_ENDINGS[where === '-open' ? 'choice' : 'force'].lastCall])]));
   for (const each of heard) expect(recordings).toContain('noise' in each ? each.noise : each.text);
   expect(recordings).toContain(after);
   expect(screen.getByTestId('last').textContent).toBe(last);
