@@ -7,7 +7,9 @@ import { carried, isLit, isOut, laid, LAMPS, LINE_DAY, LINE_DAYS, reach, SILENCE
 import type { GameState } from '@game/state';
 import type { Line, LineLook } from '@render/joining/Line';
 import type { CueName } from '../audio/cues';
+import { urlOf } from '@render/pictures';
 import { Icon } from '../components/icons';
+import { Portrait } from '../components/Portrait';
 import type { Session } from '../Session';
 import { taleWords } from '../story/told';
 import './joining.css';
@@ -165,11 +167,17 @@ function LineTop({ session }: { readonly session: Session }): ReactElement | nul
   return <header className="metal join-top"><p className="led" role="status" data-testid="said">{wordsFor(session, line)}</p><button type="button" className="key small" aria-label="Menu" onClick={() => { session.setMenu(true); }}><Icon name="menu" /></button></header>;
 }
 
+/** He is still there at the end, on a small glass, with the only plug that is left. The lights go up behind him. */
+function LineOver({ session }: { readonly session: Session }): ReactElement | null {
+  return session.state.harbour.line?.quiet == null ? null : <div className="last-glass" data-testid="last-plug"><Portrait who="wren" /><img src={urlOf('last-plug')} alt="" /></div>;
+}
+
 export const lineView: View<'line'> = {
   id: 'line',
   scene: 'line',
   Top: LineTop,
   Panel: LinePanel,
+  Over: LineOver,
   tap,
   grab(scene, at) { return scene.nearest(at, LAMPS.map((_, n) => n), HOLDS); },
   drag,

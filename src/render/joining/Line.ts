@@ -69,6 +69,8 @@ export class Line implements Scene<LineLook | null> {
   /** Where everything lies while it is played. */
   #frame = { x: 0, y: 0, scale: 1 };
   #time = 0;
+  /** How many decks have lit up by now in the end. */
+  #lit = 0;
   #noises: Noise[] = [];
   /** The lamps that stand, each with the time from which it does, and who is on the way with one. */
   readonly #stands = new Map<number, number>();
@@ -180,6 +182,7 @@ export class Line implements Scene<LineLook | null> {
     this.#stand(motion.calm ? 0 : ease(over, ...BACK));
     // Whoever hears us has their lamps on. The others have turned them down, as they were told to. At the end it is still for a moment, and then all of them come on, one deck after another.
     this.#harbour.update({ streets: streets.map((street, n) => (line.quiet !== null ? (risen > n ? 'open' : 'dark') : street === 'open' ? 'open' : hears > n ? 'lit' : 'dark')), open: line.quiet !== null && risen >= TOP, ferries: 0, kitchen: true }, 1, dt);
+    if (line.quiet !== null && risen > this.#lit && this.#lit < TOP) { this.#lit += 1; this.#noises.push('lit'); }
     this.#below.begin();
     this.#above.begin();
     this.#marks.clear();

@@ -6,6 +6,7 @@ import { FERRIES } from '@game/push';
 import type { GameState } from '@game/state';
 import type { Step } from '../../story/tale/court';
 import type { TaleTalk } from '../../story/tale/types';
+import { urlOf } from '@render/pictures';
 import { Says } from '../components/Says';
 import type { Session } from '../Session';
 import { taleWords } from '../story/told';
@@ -21,15 +22,19 @@ function mine(state: GameState, steps: readonly Step[]): readonly Said[] {
 /** What can be heard on one of them, from its first noise to its last. */
 function Recording({ n, go }: { readonly n: 5 | 6 | 7; readonly go: () => void }): ReactElement {
   const { title, heard } = taleWords().RECORDINGS[n];
+  // Each voice and each noise on it will sound here, one after another, and here only.
   return <><div className="led heard" role="status" data-testid="recording"><h2>{title}</h2>{heard.map((each) => ('noise' in each ? <p key={each.noise} className="noise">({each.noise})</p> : <p key={each.id}>{each.text}</p>))}</div><button type="button" className="go whole" data-testid="answer" autoFocus onClick={go}>Go on</button></>;
 }
+/** What is seen over the panel while somebody says this: the chairs of the court of four peoples, which are the chairs of the supper too, or the one chair that is left. */
+const SEEN: Readonly<Record<string, 'last-four' | 'last-one'>> = { 'choice-bench': 'last-four', 'choice-no-judge': 'last-four', 'choice-supper': 'last-four', 'force-majesty': 'last-one' };
 /** One after another, and what is said to an answer in between. */
 function Told({ session, steps, done }: { readonly session: Session; readonly steps: readonly Step[]; readonly done: () => void }): ReactElement | null {
   const [left, setLeft] = useState(() => mine(session.state, steps)), [now, ...later] = left;
   if (now === undefined) return null;
   const go = (after: readonly TaleTalk[]): void => { const next = [...mine(session.state, after), ...later]; if (next.length === 0) done(); else setLeft(next); };
   if ('recording' in now) return <div className="join" key="recording"><Recording n={now.recording} go={() => { go([]); }} /></div>;
-  return <div className="join" key={`${String(left.length)} ${now.lines.join('')}`}><Says talk={now} at={session.state} answer={go} /></div>;
+  const seen = now.voiced?.flatMap((id) => SEEN[id] ?? [])[0];
+  return <div className="join" key={`${String(left.length)} ${now.lines.join('')}`}>{seen !== undefined && <img className="last-picture" src={urlOf(seen)} alt="" data-testid={seen} />}<Says talk={now} at={session.state} answer={go} /></div>;
 }
 
 const believed = (heard: number): string => (heard < 0.25 ? 'Hardly anybody' : heard < 0.45 ? 'Some of them' : heard < 0.7 ? 'Most of them' : 'Nearly all of them');

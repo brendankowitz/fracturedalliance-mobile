@@ -18,7 +18,7 @@ import { Joint, seamAt } from './Joint';
 import { fitAll } from './pieces';
 
 /** What is to be heard. */
-export type Noise = 'roar' | 'siren' | 'grind' | 'touch' | 'crack' | 'fall' | 'bridge' | 'laid' | 'done' | 'boat' | 'over' | 'back' | 'burst' | 'round' | 'dark';
+export type Noise = 'roar' | 'siren' | 'grind' | 'touch' | 'crack' | 'fall' | 'bridge' | 'laid' | 'done' | 'boat' | 'over' | 'back' | 'burst' | 'round' | 'dark' | 'lit';
 
 const ease = (p: number, from = 0, to = 1): number => { const q = Math.max(0, Math.min(1, (p - from) / (to - from))); return q * q * (3 - 2 * q); };
 /** Nothing here flashes more than three times a second: how fast a lamp flickers before it goes out, in radians a second, and the seconds between two showers of sparks. */

@@ -1,6 +1,6 @@
 /** While the call is held open. What the others say meanwhile is `during` in endings.ts. */
 export const LINE = {
-  begin: 'Start at our ship. Draw the line up to their homes, from lamp to lamp.',
+  begin: 'Draw the line from our ship up to their homes, from lamp to lamp. Your thumb can stay low.',
   /** Said once, with the first plug, until the line goes round that lamp. */
   lesson: 'Odo: “He will put that lamp out, my friend. So go round him! I always did.”',
   dead: 'It is quiet on the line. Take it up again from the last lamp.',

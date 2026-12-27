@@ -25,3 +25,6 @@
 .gate .said { min-height: 104px; } .bar.believed i { background: linear-gradient(180deg, #ffe0a0, #e08a2a); transition: width .6s ease-out; } .gate .gauge b { min-width: 0; }
 .fa .option.way.shut { opacity: .75; filter: saturate(.5); }
 .gate .heard { display: grid; gap: 3px; max-height: 38vh; overflow-y: auto; font-size: 14px; line-height: 1.3; text-shadow: none; } .gate .heard p[class] { color: #8b93a6; }
+/* The chairs that are left at the end, over all of it. */
+.gate .last-picture { position: absolute; bottom: calc(100% + 14px); left: 50%; width: min(86vw, 330px, 40vh); transform: translateX(-50%); pointer-events: none; filter: drop-shadow(0 0 34px #04050c) drop-shadow(0 0 16px #04050c); animation: picture-comes .8s ease-out both; }
+@keyframes picture-comes { from { opacity: 0; } } @media (prefers-reduced-motion: reduce) { .gate .last-picture { animation: none; } }
