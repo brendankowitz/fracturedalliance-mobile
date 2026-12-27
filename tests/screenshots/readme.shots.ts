@@ -11,6 +11,7 @@ import { crisisOf } from '../../src/game/crisis';
 import type { GameState } from '../../src/game/state';
 import { areBurning, isHigh } from '../../src/game/tide';
 import type { CrisisId } from '../../src/story/crises';
+import { orderOf } from '../../src/game/orders';
 import { apply, step } from '../../src/game/step';
 import { hauler } from '../../src/game/trade';
 import { NEW_TALE } from '../../src/game/tale';
@@ -218,21 +219,14 @@ test('choice', async ({ page }) => {
   await snap(page, 'choice');
 });
 
-test('neighbours', async ({ page }) => {
-  // In the open belt everybody is who they were at the start.
-  await open(page, round(belt42('Copper Goose')));
-  await page.getByRole('button', { name: 'Open belt' }).tap();
-  await page.getByTestId('belt-on').tap();
-  await page.getByRole('button', { name: 'Comms', exact: true }).tap();
+test('odo', async ({ page }) => {
+  // The first neighbour to call, and nobody has answered yet.
+  const profile = colony('1', 5);
+  await open(page, { ...profile, heard: profile.heard.filter((id) => !id.endsWith('1-odo')) });
+  await page.getByTestId('start').tap();
+  await expect(page.getByRole('dialog', { name: /Odo/ })).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(900);
-  await snap(page, 'neighbours');
-});
-
-test('elder', async ({ page }) => {
-  await page.goto('/?glass=3b-elder');
-  await expect(page.getByRole('dialog', { name: /Elder/ })).toBeVisible({ timeout: 30_000 });
-  await page.waitForTimeout(900);
-  await snap(page, 'elder');
+  await snap(page, 'odo');
 });
 
 const HOME = ['mine', 'mine', 'solar', 'habitat', 'solar', 'mine', 'water', 'life', 'turret', 'habitat', 'solar', 'mine', 'solar', 'refinery'] as const satisfies readonly Kind[];
@@ -247,6 +241,24 @@ function war(contract: '5a' | '5b', day: number): { profile: Profile; run: GameS
   run.relations.calls = [];
   return { profile: { ...profile, run }, run };
 }
+
+test('elder', async ({ page }) => {
+  // They ring when somebody else's order was filled before theirs.
+  const profile = charter('3b'), run = deal(profile);
+  play(run, BALANCED, 0.5, true, 30 * DAY);
+  const order = orderOf(run, 'grund');
+  if (order === undefined) throw new Error('They want nothing');
+  order.passed = true;
+  run.orders.filled = 1;
+  run.rocks[0].alert = false;
+  run.relations.calls = [];
+  await open(page, { ...profile, run, heard: profile.heard.filter((id) => !id.endsWith('3b-elder')) });
+  await page.getByTestId('start').tap();
+  await expect(page.getByRole('dialog', { name: /Elder/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('dialog')).not.toContainText('store room');
+  await page.waitForTimeout(900);
+  await snap(page, 'elder');
+});
 
 test('battle', async ({ page }) => {
   const { profile, run } = war('5a', 25), [anvil] = run.rocks, boss = (): (typeof anvil.ships)[number] | undefined => anvil.ships.find(({ hull }) => hull === 'contempt');
