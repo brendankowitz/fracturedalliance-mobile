@@ -666,8 +666,8 @@ export class Board implements Scene<Look> {
   }
 
   #visit(state: GameState, colony: Colony, part: number, dt: number, { title, parting }: Look): void {
-    // Only Anvil has visitors.
-    const home = colony.rock === 0, pose = title !== undefined ? title.hauler : home ? haulerPose(state, part) : null;
+    // Only Anvil has visitors. The hauler makes room for the last one.
+    const home = colony.rock === 0, pose = title !== undefined ? title.hauler : home && parting === undefined ? haulerPose(state, part) : null;
     const now = state.tick + part, seen = this.#comings.follow(pose, dt, now - this.#drawn);
     this.#drawn = now;
     this.#beam.clear();

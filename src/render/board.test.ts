@@ -90,3 +90,12 @@ it('keeps the light of the halls away from the title', () => {
   board.draw(state, 0, { kind: null, cell: null }, 0, 0.016);
   expect(wearing(stage, 0xffc988)).toBeGreaterThan(0);
 });
+
+it('has no hauler at the dock while the last visitor of contract 2 leaves', () => {
+  const docking = new Texture({ source: Texture.WHITE.source }), art: Art = { ...ART, turning: (name) => (name === 'docking' ? Array<Texture>(40).fill(docking) : []) };
+  const state = newGame('2', 4, { ...PLAIN, tale: NEW_TALE }), stage = new Container(), board = new Board({ screen: { width: 390, height: 844 }, stage } as unknown as Application, art);
+  state.tick = 10 * DAY;
+  const haulers = (parting?: number): number => { for (let n = 0; n < 60; n += 1) board.draw(state, 0, { kind: null, cell: null, ...(parting === undefined ? {} : { parting }) }, 0, 0.016); return seen(stage).filter((each) => 'texture' in each && each.texture === docking).length; };
+  expect(haulers()).toBe(1);
+  expect(haulers(0)).toBe(0);
+});
