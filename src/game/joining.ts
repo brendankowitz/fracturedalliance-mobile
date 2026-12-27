@@ -298,8 +298,11 @@ export const joining: System = {
     whole: (value) => shape<JoiningState>({ run: orNull(shape<Coming>({ ...wholeApproach, rock: count, who: one('hollum', 'grund'), lost: isLost })), pieces: list(isPiece), held: count, spoiled: flag })(value),
   },
   start(state) { state.joining = { run: null, pieces: [], held: 0, spoiled: false }; },
-  // Whoever is still to be won over in this contract cannot have come along already.
-  carryIn(state, { joined }) { for (const each of joined ?? []) if (each.who !== contractOf(state).joins?.who) bring(state, each); },
+  // Whoever is still to be won over in this contract cannot have come along already, and a harbour that lies ahead of us was never pushed in.
+  carryIn(state, { joined }) {
+    const { joins, harbour } = contractOf(state);
+    for (const each of joined ?? []) if (each.who !== joins?.who && each.who !== harbour?.against.who) bring(state, each);
+  },
   carryOut: (state) => ({ joined: leave(state) }),
   apply(state, command, events) {
     const { run } = state.joining;

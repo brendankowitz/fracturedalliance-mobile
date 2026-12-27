@@ -52,14 +52,21 @@ function Now({ push: { phase, inside, heat, speed, deck, gap } }: { readonly pus
   return <div className={`led tell ${heat >= 1 ? 'red' : heat >= HOT ? 'amber' : 'green'}`} data-testid="heat"><small>{at}, heat</small><b>{heat >= 1 ? 'Too hot' : heat >= HOT ? 'Let it rest' : 'Fine'}</b><div className="bar hot thin"><i style={{ width: `${String(heat * 100)}%` }} /></div></div>;
 }
 
+/** What it has cost us, over all tries. Whatever was mended since is not damaged any more. */
+function Cost({ session: { colony, state: { harbour: { toll } } } }: { readonly session: Session }): ReactElement | null {
+  if (toll === undefined) return null;
+  const { gone } = toll, damaged = colony.buildings.filter(({ id, hurt }) => hurt && toll.hurt.includes(id)).length, are = (n: number): string => (n === 1 ? 'is' : 'are');
+  if (gone + damaged === 0) return <p>It has not cost us a single building.</p>;
+  return <p>{gone > 0 && <><b className="red">{gone}</b> of our buildings {are(gone)} gone</>}{gone > 0 && damaged > 0 && ', and '}{damaged > 0 && <><b className="amber">{damaged}</b>{gone === 0 && ' of our buildings'} {are(damaged)} damaged</>}.</p>;
+}
 function Result({ session, push }: { readonly session: Session; readonly push: Push }): ReactElement {
-  const lost = session.colony.buildings.filter(({ hurt }) => hurt).length, all = FERRIES.reduce<number>((sum, n) => sum + n, 0);
+  const all = FERRIES.reduce<number>((sum, n) => sum + n, 0);
   return (
     <div className="join">
       <div className="led" role="status" data-testid="whole">
         <h2>It is all one place now</h2>
         <p><b className="green">All {all} ferries</b> got away.{push.hurried > 0 && ` We pushed too soon ${push.hurried === 1 ? 'once' : `${String(push.hurried)} times`}, and they waited.`}</p>
-        <p>{lost === 0 ? 'None of our buildings is damaged.' : <><b className="amber">{lost}</b> of our buildings {lost === 1 ? 'is' : 'are'} damaged.</>}</p>
+        <Cost session={session} />
       </div>
       <button type="button" className="go whole" data-testid="look" onClick={() => { session.send({ type: 'stepOut' }); if (session.speed === 0) session.setSpeed(1); }}>Look around</button>
     </div>
