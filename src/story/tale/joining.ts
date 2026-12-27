@@ -18,3 +18,15 @@ export const JOINING = {
     bridge: 'It has stopped. We lay plates over the seam.', rest: 'One half is lit, and the other is dark.',
   },
 } as const;
+/** While the harbour is pushed in. What everybody else says meanwhile is `during` in endings.ts. */
+export const PUSHING = {
+  closing: 'He throws all he has at us. Swing the gun to where it comes down.',
+  siren: 'Nobody is pushed out of bed. Sound the siren first, and wait for the ferries.',
+  clearing: 'They go to the ferries, with their coats over their nightclothes.',
+  hurried: ['Odo: “There are people in there, captain. Wait for the ferries.”', 'Odo: “Not yet. I can still see lanterns.”', 'Odo: “They heard you push. Now they are afraid to come out. Wait.”'],
+  empty: 'That deck is dark and empty. Now we can push.',
+  hot: 'Too hot! What stands beside the seam gives way.',
+  rests: 'It rests, and cools. It does not slide back.',
+  quiet: 'It has stopped. We lay plates over the seam.',
+  done: 'Every deck is dark. Every ferry got away.',
+} as const;

@@ -27,9 +27,11 @@ export interface JoinPlan {
   readonly held: number;
   /** How many working engines it takes to push them. */
   readonly engines: number;
-  /** Who does not want it to happen, and comes for us: from which day, how many days apart, and with how many ships. Nothing we have can break them. */
-  readonly against: { readonly who: Party; readonly first: number; readonly every: number; readonly ships: readonly number[] };
+  /** Who does not want it to happen, and comes for us. Nothing we have can break them. */
+  readonly against: Timetable;
 }
+/** Somebody who comes for us again and again: from which day, how many days apart, and with how many ships. */
+export interface Timetable { readonly who: Party; readonly first: number; readonly every: number; readonly ships: readonly number[] }
 
 interface Kept { readonly kind: Kind; readonly cell: number; readonly hurt: boolean }
 /** What a joined rock is, from one contract to the next: the rock itself, and all that stands on it. */
@@ -94,7 +96,8 @@ const NEXT_TO = 5;
 const engine = (n: number): string => `${n} ${n === 1 ? 'engine' : 'engines'}`;
 /** Why nothing of ours is fired at a rock, or flown into it, where somebody is to be won over. Null when it may be. */
 export function barred(state: GameState, rock: number): string | null {
-  const plan = contractOf(state).joins, owner = colonyAt(state, rock)?.owner;
+  const { joins: plan, harbour } = contractOf(state), owner = colonyAt(state, rock)?.owner;
+  if (harbour !== undefined && owner === harbour.against.who) return 'There are people in there, and they believe him';
   return plan === undefined ? null : owner === plan.who ? 'We want them beside us, not in pieces' : owner === plan.against.who ? 'Far too strong for us. We can only hold them off' : null;
 }
 
@@ -168,10 +171,14 @@ function clear(state: GameState, colony: Colony, cells: readonly number[]): void
   }
 }
 
-/** From here on it is one place. */
+/** The way together is over. */
 function settleIn(state: GameState, run: Coming, there: Colony, events: GameEvent[]): void {
-  const { rock, who, mood: how, lost } = run, [anvil] = state.rocks, at = liesAt(run), spot = beltRock(state, rock), { ours, theirs } = keptBy(at);
   state.joining.run = null;
+  belong(state, there, { who: run.who, how: run.mood, at: liesAt(run), lost: run.lost }, events);
+}
+/** From here on it is one place. */
+export function belong(state: GameState, there: Colony, { who, how, at, lost }: Pick<Piece, 'who' | 'how' | 'at'> & Pick<Coming, 'lost'>, events: GameEvent[]): void {
+  const { rock } = there, [anvil] = state.rocks, spot = beltRock(state, rock), { ours, theirs } = keptBy(at);
   anvil.buildings = anvil.buildings.filter(({ id }) => !lost.ours.includes(id));
   there.buildings = there.buildings.filter(({ id }) => !lost.theirs.includes(id));
   // Nobody is left to send what they had planned, and whatever is on its way turns round.
@@ -224,13 +231,17 @@ function cart(state: GameState, piece: Piece, events: GameEvent[]): void {
 function holdOff(state: GameState, events: GameEvent[]): void {
   const plan = contractOf(state).joins, { joining } = state;
   if (plan === undefined || isPart(state, plan.who)) return;
-  const { who, first, every, ships } = plan.against, { sent, last } = state.relations.raids[who];
   for (const event of events) {
     if (!('rock' in event) || event.rock !== 0) continue;
     if (event.type === 'raid') joining.spoiled = false;
     if (event.type === 'destroyed') joining.spoiled = true;
     if (event.type === 'raidOver' && !joining.spoiled) { joining.held += 1; events.push({ type: 'raidHeld', held: joining.held }); }
   }
+  keepComing(state, plan.against, events);
+}
+/** Sends the next raid of somebody with a timetable once it is time to announce it. */
+export function keepComing(state: GameState, { who, first, every, ships }: Timetable, events: GameEvent[]): void {
+  const { sent, last } = state.relations.raids[who];
   if (state.tick % DAY !== 0 || isBroken(state, who) || raidsBy(state, who).length > 0) return;
   if (state.tick < (last === null ? (first - 1) * DAY : last + every * DAY) - ANNOUNCED_DAYS * DAY) return;
   ring(state, who, 'attack', events);

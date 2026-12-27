@@ -3,10 +3,12 @@ import { COMMAND_CELL } from './board';
 import { DAY } from './content';
 import { goalOf } from './goal';
 import { friendsOf, harbour, harbourRock, heardFrom, shutBecause, type End } from './harbour';
+import { barred } from './joining';
 import { LINE_DAYS } from './line';
 import { newGame } from './newGame';
 import { newWarship } from './hulls';
 import { strike } from './raid';
+import { canGift, canSign } from './relations';
 import { PLAIN } from './rules';
 import { deadlineOf, type GameState } from './state';
 import { apply, step } from './step';
@@ -107,5 +109,33 @@ describe('from the gate on', () => {
   it('nothing that is damaged is taken for whole', () => {
     const { harbour: now } = chosen('choice');
     for (const bad of [{ phase: 'home' }, { streets: ['lit'] }, { streets: ['lit', 'lit', 'lit', 'gone'] }, { line: {} }, { heard: 'much' }]) expect(harbour.slice?.whole({ ...now, ...bad }), JSON.stringify(bad)).toBe(false);
+  });
+});
+
+describe('who comes along on the way', () => {
+  /** Up to the moment that a raid of his is over us. */
+  const raided = (tale: Tale): GameState => { const state = begin(tale); state.raid.coming.push({ who: 'hollum', rock: 0, ships: 2, volleys: 2, due: state.tick + 1 }); for (let n = 0; n < 20 * DAY && !step(state).some(({ type }) => type === 'raid'); n += 1); return state; };
+  it('everybody we asked, in their own ships, and nobody else', () => {
+    const colours = (tale: Tale): unknown[] => [...new Set(raided(tale).rocks[0].ships.filter(({ side }) => side === 'us').map((ship) => ship.colours))];
+    expect(colours(ALL)).toEqual(expect.arrayContaining(['kryll', 'grund']));
+    expect(colours(NOBODY)).toEqual(expect.not.arrayContaining(['kryll', 'grund']));
+  });
+  it('and what they send', () => {
+    const given = (tale: Tale): number[] => { const state = begin(tale), { credits } = state, [{ stores }] = state.rocks, { ember } = stores; for (let n = 0; n < 4 * DAY; n += 1) step(state); return [state.credits - credits, stores.ember - ember]; };
+    const [money = 0, fuel = 0] = given(ALL), [little = 0, none = 0] = given(NOBODY);
+    expect(money).toBeGreaterThan(little + 300);
+    expect(fuel).toBeGreaterThan(none);
+  });
+  it('he signs nothing, takes nothing, and nobody fires at the people in there', () => {
+    const state = begin(), rock = harbourRock(state)?.id ?? -1;
+    Object.assign(state.rocks[0].stores, { ember: 30 });
+    state.relations.trust.hollum = 4;
+    expect([canSign(state, 'hollum'), canGift(state, 'hollum', 'ember')]).toEqual([false, false]);
+    expect(barred(state, rock)).toMatch(/people in there/);
+  });
+  it('he comes again and again', () => {
+    const state = begin();
+    for (let n = 0; n < 60 * DAY && state.result === null; n += 1) { state.rocks[0].ships = []; step(state); }
+    expect(state.relations.raids.hollum.sent).toBeGreaterThanOrEqual(3);
   });
 });

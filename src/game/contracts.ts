@@ -211,8 +211,8 @@ const TALE_6: ContractDef = {
 const TALE_7: ContractDef = {
   name: 'The harbour', grant: 1800, goal: { kind: 'harbour' }, deadline: 120, plate: 7, next: [], ready: false,
   views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine'], raids: [], deals: true,
-  harbour: { who: 'hollum' },
-  belt: { rocks: 9, rivals: [{ who: 'hollum', strength: 5, away: 80 }, { who: 'kryll', strength: 3 }] },
+  harbour: { against: { who: 'hollum', first: 16, every: 17, ships: [3, 4, 5, 6, 6] }, gives: [4, 40, 76] },
+  belt: { rocks: 9, rivals: [{ who: 'hollum', strength: 5, away: 80, dock: true }, { who: 'kryll', strength: 3 }] },
 };
 
 const TALE_CONTRACTS: typeof CONTRACTS = { '1': TALE_1, '2': TALE_2, '3a': TALE_3A, '3b': TALE_3B, '4': TALE_4, '5a': TALE_5A, '5b': TALE_5B, '6': TALE_6, '7': TALE_7 };

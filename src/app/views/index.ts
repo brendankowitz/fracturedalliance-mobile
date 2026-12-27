@@ -1,6 +1,7 @@
 import { barrageView } from './BarrageView';
 import { burnView } from './BurnView';
 import { commsView } from './CommsView';
+import { dockView } from './DockView';
 import { fleetView } from './FleetView';
 import { joiningView } from './JoiningView';
 import { rockView } from './RockView';
@@ -10,5 +11,5 @@ import type { View, ViewId } from './view';
 
 /** In the order of their buttons. */
 export const VIEWS: Readonly<Record<ViewId, View>> = {
-  scan: scanView, rock: rockView, fleet: fleetView, trade: tradeView, comms: commsView, barrage: barrageView, burn: burnView, joining: joiningView,
+  scan: scanView, rock: rockView, fleet: fleetView, trade: tradeView, comms: commsView, barrage: barrageView, burn: burnView, joining: joiningView, dock: dockView,
 };
