@@ -1,6 +1,8 @@
 /** The nine contracts as data. What people say in them is in src/story, and when they say it in src/app/story. */
 import type { BeltPlan } from './belt';
 import type { Kind, Ore } from './content';
+import type { HarbourPlan } from './harbour';
+import type { JoinPlan } from './joining';
 import type { OrderPlan } from './orders';
 import type { Rival } from './state';
 import type { Tale } from './tale';
@@ -21,7 +23,11 @@ export type Goal =
   | { readonly kind: 'barrage'; readonly buildings: number }
   /** Break the command of either of the two, or reach this much trust with both. */
   | { readonly kind: 'breakOrPeace'; readonly trust: number }
-  | { readonly kind: 'reach'; readonly place: string };
+  | { readonly kind: 'reach'; readonly place: string }
+  /** Make somebody's rock a part of ours. Who, and what it takes, is in `joins`. */
+  | { readonly kind: 'join' }
+  /** Get to the harbour, and live through one of the two endings there. */
+  | { readonly kind: 'harbour' };
 
 export interface Raid {
   readonly day: number;
@@ -61,6 +67,8 @@ export interface ContractDef {
     /** The hits that the walls round each command take before it feels one. */
     readonly walls: Readonly<Record<'hollum' | 'grund', number>>;
   };
+  readonly joins?: JoinPlan;
+  readonly harbour?: HarbourPlan;
   /** The most trust that they start with, however well we parted. Whoever was made a friend by a blueprint is one all the same. */
   readonly mostTrust?: Readonly<Partial<Record<Rival, number>>>;
   /** Buildings that cannot be built from the first day, and the day from which they can. */
@@ -180,10 +188,28 @@ const TALE_5A: ContractDef = CONTRACTS['5a'];
 
 const TALE_5B: ContractDef = CONTRACTS['5b'];
 
-const TALE_6: ContractDef = CONTRACTS['6'];
+// Won by bringing the Elder's rock to ours. The harbour comes for that again and again, and will sign nothing until it is done.
+const TALE_6: ContractDef = {
+  name: 'Crossfire', grant: 1800, goal: { kind: 'join' }, deadline: 110, plate: 6, next: ['7'], ready: true,
+  views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine'], raids: [], deals: true,
+  later: { engine: 8 }, mostTrust: { kryll: 3, hollum: 2, grund: 2 },
+  joins: { who: 'grund', trust: 4, held: 3, engines: 2, against: { who: 'hollum', first: 24, every: 18, ships: [2, 3, 5, 5, 6] } },
+  orders: [
+    { day: 12, who: 'grund', ore: 'greyline', crates: 26, days: 26 },
+    { day: 36, who: 'grund', ore: 'verdite', crates: 26, days: 26 },
+    { day: 60, who: 'grund', ore: 'ember', crates: 26, days: 26 },
+    { day: 80, who: 'grund', ore: 'verdite', crates: 26, days: 26 },
+  ],
+  belt: { rocks: 9, rivals: [{ who: 'hollum', strength: 3 }, { who: 'grund', strength: 3, away: 55 }] },
+};
 
-// Not written yet. It must not end in the old way, so until then the charts end before it.
-const TALE_7: ContractDef = { ...CONTRACTS['7'], ready: false };
+// It can be begun by a test, and nothing leads to it before it can be played to its end.
+const TALE_7: ContractDef = {
+  name: 'The harbour', grant: 1800, goal: { kind: 'harbour' }, deadline: 120, plate: 7, next: [], ready: false,
+  views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine'], raids: [], deals: true,
+  harbour: { who: 'hollum' },
+  belt: { rocks: 9, rivals: [{ who: 'hollum', strength: 5, away: 80 }, { who: 'kryll', strength: 3 }] },
+};
 
 const TALE_CONTRACTS: typeof CONTRACTS = { '1': TALE_1, '2': TALE_2, '3a': TALE_3A, '3b': TALE_3B, '4': TALE_4, '5a': TALE_5A, '5b': TALE_5B, '6': TALE_6, '7': TALE_7 };
 /** The contracts of the story that is being played. Whoever wants to know anything of one asks here. */

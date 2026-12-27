@@ -35,3 +35,8 @@ it('is not the same flight twice, and only the first of all is a long one', () =
   // Whoever is on one side has the time to get to the other, and every hoop is within reach.
   for (const { gates, over } of flights) { expect(over).toBeLessThan(23); for (const { x } of gates) expect(Math.abs(x)).toBeLessThan(80); }
 });
+it('takes along a rock that has become one with ours, and only then', () => {
+  expect(new Voyage(to('2')).way.beside).toBeNull();
+  const at = { x: 190, y: -120 }, site = { seams: Array<null>(36).fill(null), craters: [] };
+  expect(new Voyage(to('7', { joined: [{ who: 'grund', how: 'pushed', rock: { name: 'the Hold', at, site, people: 0, buildings: [] } }] })).way.beside).toEqual({ who: 'grund', how: 'pushed', at });
+});

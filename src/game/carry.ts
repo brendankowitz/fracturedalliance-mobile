@@ -20,8 +20,8 @@ export interface Carry {
   readonly plans: readonly Kind[];
   /** Whether any of them are a copy from Odo, which Marlow will notice in time. */
   readonly copied: boolean;
-  /** The rock that has become one with ours. */
-  readonly joined: Joined | null;
+  /** The rocks that have become one with ours, or null when there are none. */
+  readonly joined: readonly Joined[] | null;
   readonly unlocks: readonly string[];
   /** How many hints about the truth have been heard. */
   readonly hints: number;

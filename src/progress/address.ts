@@ -4,6 +4,7 @@
  * was asked for, and kept, and the way there leads by 3a and 5a unless it says `&by=3b,5b`. It has a save of its own, so the player's is never touched.
  */
 import { contractsOf, type ContractId } from '@game/contracts';
+import { mendJoined } from '@game/joining';
 import { mendTale, NEW_TALE } from '@game/tale';
 import { isContract } from './check';
 import { browserStore, captainsFor, isNewer, newProfile, parseProfile, taleStore, type Profile, type ProfileStore } from './profile';
@@ -23,7 +24,7 @@ export function taleFrom(address: URLSearchParams, seed: number): Profile {
   const tale = mendTale({ kept, burned, vex: past(5) ? address.get('vex') ?? 'asked' : null, elder: past(6) ? address.get('elder') ?? 'asked' : null });
   return {
     ...fresh, tale, contract, path, taleBest: Object.fromEntries(path.map((id) => [id, contractsOf(NEW_TALE)[id].deadline])), attempts: path.length, captain: captainsFor(seed)[0] ?? null, plans: past(2) ? ['turret'] : [],
-    joined: tale.elder === null ? null : { who: 'grund', how: tale.elder },
+    joined: mendJoined(null, tale),
   };
 }
 

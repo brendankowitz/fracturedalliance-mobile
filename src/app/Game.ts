@@ -12,6 +12,7 @@ import {
   blueprintsFor, choicesOf, choose, deal, isAhead, isNewer, isUntouched, joined, lasting, mustName, name, newCharter, newProfile, nextTale, openProfile, parseOther, pick, settle, unseenFrom,
   type Friend, type Profile, type ProfileStore, type Settings,
 } from '@progress/profile';
+import type { Noise } from '@render/joining/Meeting';
 import { motion } from '@render/motion';
 import type { SceneName, Scenes, Stage } from '@render/Stage';
 import type { CaptainId } from '../story/captains';
@@ -46,8 +47,12 @@ export interface BeltOutcome { readonly state: GameState; readonly best: number;
 
 /** Always one that has a belt code. */
 export const freshSeed = (): number => (crypto.getRandomValues(new Uint32Array(1))[0] ?? 1) % CODES;
+/** What is heard while two rocks are brought together. */
+const NOISES: Readonly<Record<Noise, CueName>> = { roar: 'roar', siren: 'siren', grind: 'grind', touch: 'thud', crack: 'thud', fall: 'thud', bridge: 'dock', laid: 'place', done: 'gate', boat: 'whoosh', over: 'built', back: 'refuse' };
 const LESS_MOTION = '(prefers-reduced-motion: reduce)';
 const ENDING_SECONDS = 1.8;
+/** Whoever has just brought two rocks together may look at them for so long, or until they touch something, and so soon after that touch the sheet comes. Not at once, or the same finger would press what is on it. */
+const LOOK_SECONDS = 8, LOOKED = 0.3;
 /** A finger that moves less than this has only trembled. */
 const DRAG_PIXELS = 12;
 /** After so many seconds without a touch, the show behind the title takes longer pauses. */
@@ -97,6 +102,7 @@ export class Game {
   /** Part of a tick owed to the colony behind the title. */
   #owed = 0;
   #ending = 0;
+  #looking = false;
   readonly #lessMotion = window.matchMedia(LESS_MOTION);
   /** Every finger that is down, wherever it is. */
   readonly #down = new Set<number>();
@@ -126,7 +132,7 @@ export class Game {
     this.sideways = turned.matches;
     turned.addEventListener('change', () => { this.sideways = turned.matches; this.hold(); this.#hasten(); this.#changed(); });
     // Heard before the picture hears it, so that a finger that goes down on a button is not a tap on the rock later.
-    window.addEventListener('pointerdown', (event) => { this.#untouched = 0; if (event.isPrimary) this.#down.clear(); this.#down.add(event.pointerId); this.#touch(); if (event.pointerId === this.#finger?.id) this.#letGo(); }, true);
+    window.addEventListener('pointerdown', (event) => { this.#untouched = 0; if (this.#looking) this.#ending = Math.min(this.#ending, LOOKED); if (event.isPrimary) this.#down.clear(); this.#down.add(event.pointerId); this.#touch(); if (event.pointerId === this.#finger?.id) this.#letGo(); }, true);
     // A browser only lets sound start inside a tap.
     window.addEventListener('pointercancel', (event) => { this.#down.delete(event.pointerId); this.#touch(); });
     window.addEventListener('pointerup', (event) => { this.#down.delete(event.pointerId); this.#touch(); if (this.profile.settings.sound) this.#sound.unlock(); });
@@ -303,13 +309,14 @@ export class Game {
     this.session = session;
     this.#touch();
     this.#ending = 0;
+    this.#looking = false;
     this.#stage?.show(VIEWS[session.view].scene);
     session.watch(() => { if (this.#finger !== null && (this.#open === null || this.#finger.view !== session.view)) this.#letGo(); });
     session.listen((events) => {
       this.#stage?.scene?.events(session.state, session.rock, events);
       this.#sound.play(cuesFor(events));
       // What was won or lost is kept at once. Only the next screen waits for the last explosion, which a rammed courthouse has had by then.
-      if (events.some((e) => e.type === 'won' || e.type === 'lost')) { this.#settle(session.state); if (this.session === session) this.#ending = session.state.mode === 'contract' && this.profile.ending === 'ram' ? 0.01 : ENDING_SECONDS; }
+      if (events.some((e) => e.type === 'won' || e.type === 'lost')) { this.#settle(session.state); if (this.session === session) { this.#looking = events.some((e) => e.type === 'joined'); this.#ending = session.state.mode === 'contract' && this.profile.ending === 'ram' ? 0.01 : this.#looking ? LOOK_SECONDS : ENDING_SECONDS; } }
       else if (events.some((e) => e.type === 'day')) this.#save();
     });
     this.#save();
@@ -348,6 +355,7 @@ export class Game {
       // The picture may have moved under a finger that keeps still.
       if (this.#finger?.dragging === true) this.#drag(this.#finger, 'move');
       stage.scene?.draw(session.state, session.rock, session.looks[scene], session.part, dt);
+      for (const noise of stage.scene?.heard?.() ?? []) this.cue(NOISES[noise]);
       if (this.#ending > 0) { this.#ending -= seconds; if (this.#ending <= 0) this.#finish(session.state); }
     } else if (this.#demo !== null) {
       const show = this.#demo;

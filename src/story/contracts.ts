@@ -15,6 +15,8 @@ export interface ContractStory {
   readonly opening: readonly Call[];
   readonly mid: readonly Call[];
   readonly won: Talk;
+  /** The same where it was won by force, if it could be won by asking. */
+  readonly forced?: Talk;
   readonly lost: { readonly deadline: Talk; readonly command: Talk };
   /** Where two are at war over us: what each says when we have broken their command, and when they have broken ours. */
   readonly war?: { readonly beaten: Readonly<Record<'hollum' | 'grund', Talk>>; readonly beatUs: Readonly<Record<'hollum' | 'grund', Talk>> };
