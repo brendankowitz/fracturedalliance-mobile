@@ -57,7 +57,7 @@ export interface QuickState {
   stock: number;
   /** The id of the demand that waits for an answer. */
   call: string | null;
-  /** How many demands Vex has made, or in a belt after the new story, how many of its calls have been answered. */
+  /** How many demands Vex has made, or in a belt after the new story, whether its call has been answered. */
   demands: number;
   /** Marlow has said what a full tab means. A belt keeps this itself, because it begins with whatever was heard in a contract. */
   tabHeard: boolean;

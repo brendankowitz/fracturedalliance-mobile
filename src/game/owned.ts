@@ -43,7 +43,9 @@ export type OwnedCommand =
 export type OwnedEvent =
   | { readonly type: 'peoplePaid' | 'lightSeen' | 'sentOut' }
   | { readonly type: 'broughtBack'; readonly is: Light['is']; readonly brings: number }
-  | { readonly type: 'shut' | 'opened' | 'closeDown'; readonly rock: number; readonly cell: number };
+  /** Whether anybody worked there until now. */
+  | { readonly type: 'shut'; readonly rock: number; readonly cell: number; readonly frees: boolean }
+  | { readonly type: 'opened' | 'closeDown'; readonly rock: number; readonly cell: number };
 
 export const isOwned = ({ mode, quick }: GameState): boolean => mode === 'quick' && quick.scenario === 'owned';
 const rollFor = ({ seed, owned: { seen } }: GameState, purpose: number): ((sides: number) => number) => {
@@ -150,8 +152,9 @@ export const owned: System = {
       case 'shut': {
         const { rock, cell } = command, colony = colonyAt(state, rock), b = colony === undefined ? undefined : at(colony, cell);
         if (!isOwned(state) || b === undefined || b.kind === 'command' || !finished(b) || isClosed(state, b)) return true;
-        if (b.shut === true) delete b.shut; else b.shut = true;
-        events.push({ type: b.shut === true ? 'shut' : 'opened', rock, cell });
+        if (b.shut === true) { delete b.shut; events.push({ type: 'opened', rock, cell }); return true; }
+        b.shut = true;
+        events.push({ type: 'shut', rock, cell, frees: b.on && BUILDINGS[b.kind].workers > 0 });
         return true;
       }
       default: return false;

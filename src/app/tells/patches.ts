@@ -13,12 +13,12 @@ const The = (who: People): string => `The ${PEOPLE_HERE[who]}`;
 
 function told({ who, what, help }: News): string {
   switch (what) {
-    case 'short': return `${The(who)} left short. Once more, and they stay at home.`;
+    case 'short': return `${The(who)} went home short. Once more, and they stay there.`;
     case 'home': return `${The(who)} stay at home now, until a bigger order is filled.`;
     case 'help': case 'again': {
       if (help === undefined) return '';
       if ('credits' in help) return `${The(who)} ${who === 'hollum' ? 'had no room for their people here' : who === 'us' ? 'found no ground to build on' : 'found no seam to fill up'}, and left ${help.credits} credits.`;
-      if ('guard' in help) return `${The(who)} will send 2 ships to the next raid.`;
+      if ('guard' in help) return `${The(who)} will send 2 ships to help in the next raid.`;
       if ('people' in help) return `${help.people} people came with the ${PEOPLE_HERE[who]}.`;
       return who === 'grund' ? `${The(who)} filled up a seam ${where(help.cell)}.` : `${The(who)} put up a building ${where(help.cell)}.`;
     }
@@ -32,13 +32,13 @@ function pressing(state: GameState): Order | undefined {
   const weight = (order: Order): number => (order.who === null ? 1 : isLast(state, order.who) ? 3 : isPressing(state, order) ? 2 : staysHome(state, order.who) ? 0 : 1);
   return state.patches.orders.filter((order) => left(order) > 0).sort((a, b) => weight(b) - weight(a))[0];
 }
-const threat = (state: GameState, order: Order): string => (order.who === null || !isPressing(state, order) ? '' : isLast(state, order.who) ? ', or it is over' : ', or they stay at home');
+const threat = (state: GameState, order: Order): string => (order.who === null || !isPressing(state, order) ? '' : isLast(state, order.who) ? ', or the belt is lost' : ', or they stay at home');
 
 export const patchesTells: Tells = {
   notes: {
     shipFull: ({ who }) => (who === null ? `Enough for everybody. Supper is on. ${FULL_PAY} credits on top.` : `${The(who)} have all they came for, and pay ${FULL_PAY} on top.`),
     shipsLeft: ({ news }) => news.map(told).join(' '),
-    supperOver: ({ held }) => (held ? 'Supper was held. Everybody is patient again.' : 'There was not enough for supper. Nobody minds, but nobody stayed.'),
+    supperOver: ({ held }) => (held ? 'Supper was held. Everybody is patient again.' : 'There was not enough for supper. Everybody was very polite about it.'),
   },
   cues: { shipFull: { name: 'gate' }, supperOver: { name: 'gate', pitch: 3 } },
   urgent(state, colony) {

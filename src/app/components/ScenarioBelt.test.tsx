@@ -13,8 +13,10 @@ import { taleFrom } from '@progress/address';
 import type { Profile } from '@progress/profile';
 import { Game } from '../Game';
 import { Session } from '../Session';
+import { quickCall } from '../story/quick';
 import { loadTale } from '../story/told';
 import { TELLS } from '../tells';
+import { ownedTells } from '../tells/owned';
 import { patchesTells } from '../tells/patches';
 import { rockView } from '../views/RockView';
 import { tradeView } from '../views/TradeView';
@@ -35,10 +37,10 @@ const press = (name: RegExp | string): void => { now += 1000; fireEvent.click(sc
 
 const profileWith = (change: Partial<Profile>): Profile => ({ ...taleFrom(new URLSearchParams('tale=3a'), 5), ...change });
 function playing(profile: Profile): Game { let text = JSON.stringify(profile); return new Game({ read: () => text, write: (next) => { text = next; } }); }
-/** The first visit, with both calls answered. */
+/** The first visit, with the call answered. */
 function begun(scenario: 'patches' | 'owned'): GameState {
   const state = newGame('2', 5, scenarioSetup(scenario), 'quick');
-  for (let n = 0; n < 2; n += 1) apply(state, { type: 'answered' });
+  apply(state, { type: 'answered' });
   while (!hauler(state).docked) step(state);
   return state;
 }
@@ -62,7 +64,7 @@ it('says what is different, keeps a score of its own, and asks before it throws 
   press('In patches');
   rerender(<BeltLobby game={game} />);
   screen.getByText('Best: 2 suppers, 11 ships filled');
-  screen.getByText(/two ships at a time each want an ore of their own/);
+  screen.getByText(/Two ships at a time each want their own ore/);
   now += 1000; fireEvent.click(screen.getByTestId('belt-start'));
   expect(screen.getByTestId('belt-start').textContent).toContain('All yours ends here');
   expect(game.profile.quickRun?.quick.scenario).toBe('owned');
@@ -149,6 +151,22 @@ it('shuts a building and opens it again, for nothing', () => {
   const { credits } = state;
   press(/^Open it/);
   expect([mine.shut ?? false, state.credits]).toEqual([false, credits]);
+});
+it('says that people are free only when somebody worked there', () => {
+  const state = begun('owned'), [anvil] = state.rocks, says = (kind: 'mine' | 'solar'): string | null | undefined => {
+    const b = anvil.buildings.find((other) => other.kind === kind && other.on), [event] = b === undefined ? [] : apply(state, { type: 'shut', rock: 0, cell: b.cell });
+    return event?.type === 'shut' ? ownedTells.notes?.shut?.(event, state) : undefined;
+  };
+  expect([says('mine'), says('solar')]).toEqual(['Shut. Its people are free for other work, and it costs nothing.', 'Shut. It costs nothing.']);
+});
+it.each(['patches', 'owned'] as const)('rings once as %s begins, and not always with the same voice', (scenario) => {
+  const heard = [4, 5].map((seed) => {
+    const state = newGame('2', seed, scenarioSetup(scenario), 'quick'), call = quickCall(state);
+    apply(state, { type: 'answered' });
+    for (let n = 0; n < 12 * DAY; n += 1) { step(state); expect(quickCall(state)).toBeNull(); }
+    return call?.id;
+  });
+  expect(heard).toEqual([`belt-${scenario}-0`, `belt-${scenario}-1`]);
 });
 it('counts a building that was shut as spared, and asks for no other', () => {
   const state = begun('owned'), [anvil] = state.rocks, mine = anvil.buildings.find(({ kind }) => kind === 'mine');

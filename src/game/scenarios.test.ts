@@ -215,7 +215,7 @@ describe('Concord owned', () => {
     const [anvil] = state.rocks, mine = anvil.buildings.find(({ kind }) => kind === 'mine');
     if (mine === undefined) throw new Error('No mine');
     const before = supply(state, anvil).workersUsed, { credits } = state;
-    expect(apply(state, { type: 'shut', rock: 0, cell: mine.cell })).toEqual([{ type: 'shut', rock: 0, cell: mine.cell }]);
+    expect(apply(state, { type: 'shut', rock: 0, cell: mine.cell })).toEqual([{ type: 'shut', rock: 0, cell: mine.cell, frees: true }]);
     expect(mine.on).toBe(false);
     expect(supply(state, anvil).workersUsed).toBeLessThan(before);
     apply(state, { type: 'shut', rock: 0, cell: mine.cell });

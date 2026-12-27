@@ -1,7 +1,7 @@
 /** The two open belts after the new story. Each is there for whoever has seen the ending that it follows from. What is said in them comes with the endings. */
 export interface TaleBelt {
   readonly name: string;
-  /** What is different here, in one sentence. */
+  /** What is different here. */
   readonly differs: string;
   /** For somebody who has never played it. */
   readonly tip: string;
@@ -12,13 +12,13 @@ export interface TaleBelt {
 export const TALE_BELTS: Readonly<Record<'patches' | 'owned', TaleBelt>> = {
   patches: {
     name: 'In patches',
-    differs: 'No hauler comes: two ships at a time each want an ore of their own, and whoever is left short twice stays at home.',
-    tip: 'It ends when two peoples stay at home at once. Every fifth visit is supper, and everybody wants verdite.',
+    differs: 'No hauler comes. Two ships at a time each want their own ore, and whoever goes short twice running stays at home.',
+    tip: 'It ends when two peoples stay at home at once. Every fifth visit is supper, and supper is verdite.',
     record: 'Odo has put it on the wall, next to the soup.', nothing: 'The first ship is the hard one. Dig a little of everything.',
   },
   owned: {
     name: 'All yours',
-    differs: 'You start rich, but nobody ever moves in, and every hauler takes some of your people away with it.',
+    differs: 'You start rich. Nobody ever moves in, and every hauler takes some of your people away.',
     tip: 'Pay whoever has had enough, or close what they work in for good. It ends when nobody is left.',
     record: 'There is nobody to tell.', nothing: 'They were gone before the hauler was.',
   },
