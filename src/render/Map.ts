@@ -55,6 +55,9 @@ const CRATES = [0x8a6ae0, 0xe0793a, 0x4fc78d, 0x8a6ae0, 0xc9cfdb, 0xe0793a, 0x8a
 const mix = (a: number, b: number, p: number): number => a + (b - a) * p;
 const words = (size: number, fill: number): Text => new Text({ text: '', anchor: 0.5, style: { fontFamily: FONT, fontWeight: '700', fontSize: size, fill, stroke: { color: 0x05060d, width: 4, join: 'round' }, align: 'center' } });
 
+/** A name that stands alone: "the Hold" is only written small inside a sentence. */
+const alone = (name: string): string => name.charAt(0).toUpperCase() + name.slice(1);
+
 /** The mark of an owner: a round lamp for us, a spike for the Chelk, a gem for the Hollum, a stone block for the Grund. */
 function badge(pen: Graphics, owner: Owner, x: number, y: number, r: number): void {
   if (owner === 'us') pen.circle(x, y, r);
@@ -407,7 +410,7 @@ export class BeltMap implements Scene<MapLook> {
     query.visible = lit < 0.5;
     if (rock.id === 0) this.#steer(state, drawn, dt);
     if (lit >= 0.5 && rock.find && !faint) this.#findMark(p.x + drawn.size * scale * 0.36, p.y - drawn.size * scale * 0.34);
-    name.text = !rock.seen ? '' : rock.id === 0 && state.burn.flight !== null ? enginesOn(state) === 0 ? `${rock.name}, no engine` : `${rock.name}, ${Math.max(1, Math.ceil(flightLeft(state) / DAY))} d to go` : rock.name;
+    name.text = !rock.seen ? '' : rock.id === 0 && state.burn.flight !== null ? enginesOn(state) === 0 ? `${rock.name}, no engine` : `${rock.name}, ${Math.max(1, Math.ceil(flightLeft(state) / DAY))} d to go` : alone(rock.name);
     // A wreck looks like one. It says its name only when it is asked.
     name.visible = rock.seen && !faint && (held || rock.look !== 'map-wreck');
     seams.visible = lit > 0.9 && !faint;

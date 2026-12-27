@@ -6,9 +6,12 @@ import { ORE } from '@game/content';
 import { colonyAt, underAttack, type GameState } from '@game/state';
 import type { Tells } from './tells';
 import { ownerOf } from '../story/who';
+import { atStart } from '../story/people';
 import { days } from './words';
 
 export const nameOf = (state: GameState, rock: number): string => beltRock(state, rock)?.name ?? 'somewhere';
+/** The same where it stands alone or comes first: "the Hold" is only written small inside a sentence. */
+export const titleOf = (state: GameState, rock: number): string => atStart(nameOf(state, rock));
 /** What a rock has, in as few words as will do. */
 export function hasWhat(state: GameState, id: number): string {
   const rock = beltRock(state, id);
@@ -20,16 +23,16 @@ export function hasWhat(state: GameState, id: number): string {
 
 export const beltTells: Tells = {
   notes: {
-    lit: ({ rock }, state) => `${nameOf(state, rock)}: ${hasWhat(state, rock)}`,
+    lit: ({ rock }, state) => `${titleOf(state, rock)}: ${hasWhat(state, rock)}`,
     salvage: ({ rock, credits }, state) => `Scrap on ${nameOf(state, rock)}: ${credits} credits.`,
     settled: ({ rock }, state) => `We have landed on ${nameOf(state, rock)}. It needs air, water and power.`,
-    lent: ({ rock }, state) => `${nameOf(state, rock)} is ours for now, and so is its freighter.`,
+    lent: ({ rock }, state) => `${titleOf(state, rock)} is ours for now, and so is its freighter.`,
     swept: ({ rock }, state) => `Late Fee has cleared the mines on the way to ${nameOf(state, rock)}.`,
     mined: ({ people, crates, tank }) => `An old mine went off. ${tank ? 'Half the tank leaked out.' : people > 0 ? 'One settler will not arrive.' : crates > 0 ? `${crates} crates are now stars.` : 'Nobody was hurt.'}`,
-    toll: ({ rock, credits }, state) => (credits < 0 ? `${nameOf(state, rock)} took a toll of ${-credits} credits.` : `Somebody paid us a toll of ${credits} credits at ${nameOf(state, rock)}.`),
+    toll: ({ rock, credits }, state) => (credits < 0 ? `${titleOf(state, rock)} took a toll of ${-credits} credits.` : `Somebody paid us a toll of ${credits} credits at ${nameOf(state, rock)}.`),
     claimed: ({ rock, who }, state) => `${ownerOf(who, state)} has settled ${nameOf(state, rock)}.`,
     late: ({ rock }, state) => `Somebody got to ${nameOf(state, rock)} first. Our people are coming home.`,
-    'given up': ({ rock }, state) => `${nameOf(state, rock)} is lost. Whoever is left is coming home.`,
+    'given up': ({ rock }, state) => `${titleOf(state, rock)} is lost. Whoever is left is coming home.`,
     robbed: () => 'Raiders have emptied a freighter. The crew are fine, and cross.',
     ambush: () => 'Raiders are after a freighter. Hold it in Scan until they give up.',
     setOff({ journey }, state) {
@@ -45,7 +48,7 @@ export const beltTells: Tells = {
   },
   urgent(state, colony) {
     const others = homes(state).filter((home) => home !== colony), hit = others.find(underAttack);
-    if (hit !== undefined) return `${nameOf(state, hit.rock)} is under attack!`;
+    if (hit !== undefined) return `${titleOf(state, hit.rock)} is under attack!`;
     const { ambush, routes } = state.belt, prey = routes.find(({ id }) => id === ambush?.route);
     if (ambush !== null && prey !== undefined && !prey.held && flightOf(state, prey) === undefined) return `Raiders wait for the ${nameOf(state, prey.from)} freighter for ${days(ambush.until - state.tick)}. Hold it in Scan.`;
     const lone = others.find((home) => standsAlone(home) && state.belt.journeys.some(({ kind, side, to }) => kind === 'raid' && side !== 'us' && to === home.rock));
@@ -55,6 +58,6 @@ export const beltTells: Tells = {
     const dry = others.find((home) => { const s = supply(state, home); return home.people > Math.min(s.air, s.water); });
     if (dry === undefined) return null;
     const s = supply(state, dry);
-    return `${nameOf(state, dry.rock)} is short of ${s.air < s.water ? 'air' : 'water'}.`;
+    return `${titleOf(state, dry.rock)} is short of ${s.air < s.water ? 'air' : 'water'}.`;
   },
 };
