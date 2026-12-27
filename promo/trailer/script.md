@@ -42,7 +42,7 @@ Three peoples who were there that night, and will not talk about it.
 |---|---|---|---|---|---|
 | 11 | 1:08 | `cine.py vex` | Vex rises into a red spotlight and looks down at us. | On screen: Magistrate Vex. **Vex:** "This is Magistrate Vex. Your existence has come to the attention of this court. It was not applied for." | A gavel on each full stop. |
 | 12 | 1:17 | `cine.py odo` | Odo, delighted to see somebody new. He leans in for the second half, as if it were a secret. | On screen: Uncle Odo. **Odo:** "My friend! You are new. How wonderful. Nobody here is angry with you yet." | A wheezy accordion plays the theme. |
-| 13 | 1:24 | `cine.py elder` | A face of living stone. The eyes light last. | On screen: The Elder. **Elder:** "We have lost a world before. This is smaller." | Everything drops away except a low choir. |
+| 13 | 1:24 | `cine.py elder` | A face of living stone. The eyes light last. | On screen: The Elder. **Elder:** "We have lost an entire world before. This problem seems much smaller." | Everything drops away except a low choir. |
 
 ## The war
 

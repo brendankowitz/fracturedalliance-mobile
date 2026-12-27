@@ -272,8 +272,8 @@
   {
     "shot": 13,
     "who": "Elder",
-    "line": "We have lost a world before. This is smaller.",
-    "direction": "[deep voice] [slowly] We have lost a world before. [long pause] This is smaller.",
+    "line": "We have lost an entire world before. This problem seems much smaller.",
+    "direction": "[deep voice] [slowly] [weary, dry] We have lost an entire world before. [pause] [calm, unimpressed] This problem seems much smaller.",
     "voice": "Romulus - Deep, Mysterious",
     "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
     "model": "eleven_v4",
@@ -281,11 +281,33 @@
     "takes": [
       {
         "id": "hURiJ0jumZZXKVInzddM",
-        "seconds": 6.2
+        "seconds": 6.2,
+        "line": "We have lost a world before. This is smaller."
       },
       {
         "id": "29BZTLpa5DinZmeuXKkj",
-        "seconds": 5.8
+        "seconds": 5.8,
+        "line": "We have lost a world before. This is smaller."
+      },
+      {
+        "id": "keA7iiBF0g4FKXejRmYP",
+        "file": "13-elder-5",
+        "seconds": 6.3
+      },
+      {
+        "id": "NdwAf2HbGjZkdjP4IlFr",
+        "file": "13-elder-6",
+        "seconds": 6.3
+      },
+      {
+        "id": "5yiMNX5mhAhRqKcw81VM",
+        "file": "13-elder-7",
+        "seconds": 6.2
+      },
+      {
+        "id": "5zU85JSQDSnXjoZk0gKo",
+        "file": "13-elder-8",
+        "seconds": 6.0
       }
     ]
   },
