@@ -7,7 +7,7 @@ import { loadedNow } from '@game/barrage';
 import { CELLS, ENGINE_CELLS } from '@game/board';
 import { canBuild } from '@game/colony';
 import { DAY, TICKS_PER_SECOND, type Kind } from '@game/content';
-import { contractOf, dayOf, finished, underAttack, type GameState } from '@game/state';
+import { contractOf, dayOf, finished, underAttack, type Colony, type GameState } from '@game/state';
 import { contractsOf, type ContractId } from '@game/contracts';
 import { shutBecause, type End } from '@game/harbour';
 import { RIVALS } from '@game/relations';
@@ -58,8 +58,8 @@ export interface Leg {
 }
 export interface Charter { readonly profile: Profile; readonly said: readonly Said[]; readonly legs: readonly Leg[] }
 
-/** Real time after which somebody with nothing to do would notice: a minute. */
-const LONG = 10 * DAY;
+/** Whoever has had nothing to do for so long notices: three quarters of a minute. */
+const LONG = 8 * DAY;
 /** No contract lasts so long, so that a script which waits for something that never comes ends all the same. */
 const NEVER = 600 * DAY;
 /** What goes up once a list is done, for as long as there is room and money. */
@@ -239,18 +239,20 @@ function sameAfterSave(profile: Profile): Profile {
   return back;
 }
 
-/** Credits from which on somebody would sooner have another turret than the money, and turrets that are enough for anybody. */
-const PLENTY = 900, ENOUGH = 9;
+/** Credits from which on somebody would sooner have another turret than the money, and turrets that are enough for anybody. Whoever buys them before there are a few mines soon has no money left. */
+const PLENTY = 900, ENOUGH = 9, WORKS = 3, minesOf = ({ buildings }: Colony): number => buildings.filter(({ kind }) => kind === 'mine').length;
 /** Plays the contract to its end, with a player who knows what they are doing: one who buys the plans for the twin turret once, and does not sit on money while the raids grow. */
 function playOut(player: Player, state: GameState, road: Road, seed: number): void {
   const twins = planner();
   const look = (): void => {
     player.look();
+    // What somebody has ordered goes to them before the hauler gets any of it.
+    if (['5a', '6'].includes(state.contract)) for (const { id } of [...state.orders.open]) apply(state, { type: 'deliver', rock: 0, order: id, crates: 20 });
     // Nobody raids much in the third, and in the fifth every credit goes into the ships or the missiles.
     if (!['2', '4', '6', '7'].includes(state.contract)) return;
     twins(state);
     const [anvil] = state.rocks;
-    if (state.credits < PLENTY || gunsOf(anvil) >= ENOUGH || underAttack(anvil) || !hasPlans(state, 'turret') || anvil.buildings.some((b) => !finished(b))) return;
+    if (state.credits < PLENTY || gunsOf(anvil) >= ENOUGH || minesOf(anvil) < WORKS || underAttack(anvil) || !hasPlans(state, 'turret') || anvil.buildings.some((b) => !finished(b))) return;
     const kind = neededFirst(state, anvil, 'turret') ?? 'turret';
     const [cell] = Array.from({ length: CELLS }, (_, n) => n).filter((n) => !ENGINE_CELLS.includes(n) && canBuild(state, anvil, kind, n)).sort((a, b) => worth(anvil, kind, b) - worth(anvil, kind, a));
     if (cell !== undefined) apply(state, { type: 'build', rock: 0, kind, cell });
@@ -261,7 +263,7 @@ function playOut(player: Player, state: GameState, road: Road, seed: number): vo
     case '3b': play(state, longer(BALANCED), 0.5, true, NEVER, { ...FILLER, manage(now) { look(); FILLER.manage(now); moveOn(now); } }); return;
     case '4': { const talks = talker(MIX, true); play(state, longer(GOOD_TURRETS), 0.5, true, NEVER, { ...talks, manage(now) { look(); talks.manage(now); tendSecond(now); } }); return; }
     case '5a': case '5b': {
-      const fights = warrior(state), storm = storming(state.contract === '5a' ? commodore : surveyor(), { from: null, sent: 0, fought: 0, refused: 0 });
+      const fights = warrior(state, true), storm = storming(state.contract === '5a' ? commodore : surveyor(), { from: null, sent: 0, fought: 0, refused: 0 });
       // The ships and the missiles come out of the same purse, so nothing more is built than the list has.
       play(state, state.contract === '5a' ? COLONY : SILOS, 0.5, true, NEVER, {
         adapts: true,

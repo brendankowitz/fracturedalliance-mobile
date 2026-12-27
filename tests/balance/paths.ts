@@ -13,15 +13,15 @@ import { BALANCED, GUARDED, play, sellAll, type Manner } from './player';
 import { SENSIBLE, settle as settler } from './settler';
 
 const RACKED: Order = ['fighter', ['gun', 'rack']];
-/** Fights the war, answers whoever calls, and signs every truce there is. */
-export function warrior(state: GameState): Manner {
+/** Fights the war, answers whoever calls, and signs every truce there is. One who `mends` makes up with the harbour as well as with Vex. */
+export function warrior(state: GameState, mends = false): Manner {
   const fights = hasDock(state) ? admiral([RACKED, RACKED, RACKED, RACKED, RACKED], { after: 9 }) : strategist();
   return {
     adapts: true,
     manage(now) {
       fights(now);
       answerCalls(now, []);
-      const saved = makeUp(now);
+      const saved = makeUp(now) ?? (mends ? makeUp(now, false, 'hollum') : null);
       for (const who of RIVALS) apply(now, { type: 'truce', who });
       sellAll(now, saved);
       if (homes(now).length > 1) tendSecond(now);
