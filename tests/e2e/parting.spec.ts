@@ -7,6 +7,12 @@ import { expectWhole } from './between';
 const KEY = 'fractured-alliance.tale';
 const saved = (page: Page): Promise<Profile> => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null') as Profile, KEY);
 
+/** The call has come up and listens. Until then its answers are still being put in their place. */
+async function opened(page: Page): Promise<void> {
+  await expect(page.locator('.glassy.open .says:not([inert])')).toBeVisible({ timeout: 20_000 });
+  await page.locator('.glassy.open').evaluate((over) => Promise.all(over.getAnimations({ subtree: true }).filter((each) => each.effect?.getComputedTiming().endTime !== Infinity).map((each) => each.finished.catch(() => null))));
+}
+
 /** Contract 2 of the new story, with every crate shipped: it is won as soon as the clock runs. */
 async function winning(page: Page): Promise<void> {
   const profile: Profile = { ...taleFrom(new URLSearchParams('tale=2'), 5), flown: true, captain: 'union' }, run = deal(profile);
@@ -38,6 +44,7 @@ test('a recording is burned only when asked twice, and the last visit plays to i
   await expectWhole(page);
   for (const who of ['Wren', 'Magistrate Vex', 'Marlow']) {
     await expect(page.getByRole('dialog', { name: `Call from ${who}` })).toBeVisible({ timeout: 30_000 });
+    await opened(page);
     await expectWhole(page);
     await page.getByTestId('answer').tap();
   }
@@ -70,6 +77,7 @@ test('answering the call for help leads out to the wreck, and back to the contra
   await expect(page.getByRole('dialog', { name: 'Call from SOS' })).toContainText('Nobody else listens to it');
   // The replies are there once the pane has come up.
   await expect(page.getByRole('button', { name: 'I am on my way' })).toBeVisible();
+  await opened(page);
   await expectWhole(page);
   await page.getByRole('button', { name: 'I am on my way' }).tap();
   await expect(page.getByRole('dialog', { name: 'Call from SOS' })).toContainText('There is no kettle');
