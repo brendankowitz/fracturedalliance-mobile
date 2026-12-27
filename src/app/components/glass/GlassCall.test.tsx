@@ -24,7 +24,7 @@ it('puts an ordinary caller through without a touch', () => {
   expect(cue).toHaveBeenLastCalledWith('chime');
   later(PUT_THROUGH);
   expect(screen.queryByText('Incoming call')).toBeNull();
-  expect(cue).toHaveBeenLastCalledWith('answer');
+  expect(cue.mock.calls.flat().slice(-2)).toEqual(['answer', 'ownOdo']);
 });
 it('is quicker with a tap, which can never be the answer as well', () => {
   on(said('one'));

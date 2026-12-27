@@ -19,7 +19,7 @@ import { Turned } from '../Turned';
 import { Beside } from './Beside';
 import { BERTHS, FERRY, Harbour, harbourOf, HORNS, LOCKS } from './Harbour';
 import { Joint, seamAt } from './Joint';
-import { WINDOWS, type Noise } from './Meeting';
+import { BURNS, WINDOWS, type Noise } from './Meeting';
 import { fitAll } from './pieces';
 
 /** What the player holds over it: nothing. */
@@ -283,7 +283,7 @@ export class Dock implements Scene<DockLook> {
       // Out over the edge of the dock nose first, and up and away to the left.
       const pose = along(from, { x: from.x - 90, y: from.y + 56 }, { x: from.x - 250, y: from.y - 20 }, { x: from.x - 330, y: from.y - 330 - 130 * high }, p ** 1.5);
       ship.pose(pose.x, pose.y, pose.heading);
-      ship.burn(this.#above, 0.4 + 0.5 * Math.min(1, age), motion.calm ? 0 : 0.1 * Math.sin(age * 27));
+      ship.burn(this.#above, 0.4 + 0.5 * Math.min(1, age), motion.calm ? 0 : 0.1 * Math.sin(age * BURNS));
       const bow = ship.spot(0.6, 0, 0.2);
       this.#above.spot(bow.x, bow.y, 26, 0xfff0c0, 0.75);
     }
@@ -317,7 +317,7 @@ export class Dock implements Scene<DockLook> {
       ship.view.visible = coming || away < 1;
       ship.view.alpha = coming ? Math.min(1, (flight - left) * 3) : 1 - ease(away, 0.7, 1);
       ship.pose(now.x, now.y, now.heading);
-      ship.burn(this.#above, coming ? 0.75 : 1, motion.calm ? 0 : 0.12 * Math.sin(this.#time * 29 + n));
+      ship.burn(this.#above, coming ? 0.75 : 1, motion.calm ? 0 : 0.12 * Math.sin(this.#time * BURNS + n));
       if (state === 'stopped' && Math.random() < dt * 9) this.#effects.puff(now.x, now.y, 30, 1.2, 14);
     }
     for (const ship of this.#ships.slice(ships)) ship.view.visible = false;

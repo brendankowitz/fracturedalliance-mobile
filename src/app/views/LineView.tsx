@@ -3,10 +3,11 @@ import { useEffect, type CSSProperties, type ReactElement } from 'react';
 import type { Point } from '@game/board';
 import { TICKS_PER_SECOND } from '@game/content';
 import { friendsOf, STREETS } from '@game/harbour';
-import { carried, isLit, isOut, laid, LAMPS, LINE_DAY, LINE_DAYS, reach, SILENCE, type LineState } from '@game/line';
+import { carried, highestWay, isLit, isOut, laid, LAMPS, LINE_DAY, LINE_DAYS, reach, SILENCE, type LineState } from '@game/line';
 import type { GameState } from '@game/state';
 import type { Line, LineLook } from '@render/joining/Line';
 import type { CueName } from '../audio/cues';
+import { useSpeech, useVoicesOf } from '../audio/useSpeech';
 import { urlOf } from '@render/pictures';
 import { Icon } from '../components/icons';
 import { Portrait } from '../components/Portrait';
@@ -26,8 +27,8 @@ export const MEANWHILE = [
   { open: 1, after: 0, id: 'choice-street' }, { open: 2, after: 0, id: 'choice-letter', friend: 'kryll' }, { open: 3, after: 0, id: 'choice-ringing', friend: 'grund' }, { open: 3, after: 1.5, id: 'choice-brill' },
 ] as const;
 /** Days that a line of theirs stays, and the seconds before his first plug: so many for the first of his lines, and for the second. */
-const SAID = 0.6, FIRST = 4;
-/** What somebody says just now, if anybody does. Their voices will sound here, each of them once, and here only. */
+const SAID = 0.75, FIRST = 5;
+/** What somebody says just now, if anybody does. */
 export function saidNow({ state }: Session, line: LineState): string | null {
   const open = openIn(state), into = line.heard * LINE_DAYS - open * (LINE_DAYS / STREETS), friends: readonly string[] = friendsOf(state), waits = line.plug / TICKS_PER_SECOND;
   if (line.quiet !== null) return 'choice-doors';
@@ -41,23 +42,25 @@ function saidIn(session: Session, line: LineState): string | null {
   return `${names[talk.who as keyof typeof names]}: “${line.taught || line.quiet !== null ? talk.lines.join(' ') : talk.lines[talk.voiced?.indexOf(id) ?? 0] ?? ''}”`;
 }
 function wordsFor(session: Session, line: LineState): string {
-  const { LINE } = taleWords(), hears = reach(line), open = openIn(session.state), end = line.cord.length > 1, said = saidIn(session, line);
+  const { LINE } = taleWords(), hears = reach(line), open = openIn(session.state), end = line.cord.length > 1, said = saidIn(session, line), ferry = line.ferries.some(({ state }) => state === 'home');
   if (said !== null) return said;
   if (!line.taught) return line.threats.length > 0 ? LINE.lesson : hears === 0 ? LINE.begin : LINE.heard[hears] ?? '';
   if (session.note !== '') return session.note;
-  if (hears === 0) return end ? LINE.dark : LINE.dead;
+  if (hears === 0) return !end ? LINE.dead : highestWay(line) > 0 ? (ferry ? LINE.darkOrFerry : LINE.dark) : ferry ? LINE.darkFerry : LINE.darkWait;
   if (line.threats.some(({ by }) => by === 'ships')) return LINE.ships;
-  if (line.threats.length > 0) return LINE.plug;
+  if (line.threats.length > 0) return highestWay(line) >= hears ? LINE.plug : ferry ? LINE.plugFerry : LINE.plugWait;
   return hears <= open ? LINE.low : LINE.heard[hears] ?? '';
 }
 
-/** Whether the finger may let go of it like this: it reaches as far up as before, or what it had was about to break. */
-function helps(line: LineState, path: readonly number[], done: boolean): boolean {
+/** A finger that is still down, an arrow, which nobody lifts, and either of them once it is done: a finger that is lifted, or Enter. */
+type Hand = 'finger' | 'arrow' | 'done';
+/** Whether the line may be laid like this: it reaches as far up as before, or what it had was about to break. A finger that is down may still be on its way to all the rest of it. */
+function helps(line: LineState, path: readonly number[], hand: Hand): boolean {
   const next = laid(line, path), live = carried(line), at = line.cord.indexOf(path[0] ?? -1);
   if (next === null) return false;
   if (at >= live.length - 1) return true;
   const before = reach(line), after = reach({ ...line, ...next });
-  return after >= before && (next.loose.length === 0 || done) ? true : done && line.threats.some(({ lamp }) => lamp === live[at + 1]);
+  return after >= before && (next.loose.length === 0 || hand !== 'finger') ? true : hand === 'done' && line.threats.some(({ lamp }) => lamp === live[at + 1]);
 }
 function lay(session: Session, path: readonly number[]): void { session.send({ type: 'lay', path }); }
 
@@ -70,9 +73,9 @@ function endOf(line: LineState): number {
   return (threat > 0 ? live[threat - 1] : live.at(-1)) ?? 0;
 }
 /** On to this lamp, or back to the one before. Whatever helps as it is becomes a part of the line at once. */
-function goOn(session: Session, line: LineState, path: readonly number[], to: number, done: boolean): { readonly path: readonly number[]; readonly laid: boolean } {
+function goOn(session: Session, line: LineState, path: readonly number[], to: number, hand: Hand): { readonly path: readonly number[]; readonly laid: boolean } {
   const next = path.at(-2) === to ? path.slice(0, -1) : [...path, to];
-  if (next.length < 2 || !helps(line, next, done)) return { path: next, laid: false };
+  if (next.length < 2 || !helps(line, next, hand)) return { path: next, laid: false };
   lay(session, next);
   return { path: next.slice(-1), laid: true };
 }
@@ -93,11 +96,12 @@ function drag(session: Session, scene: Line, { from, to, held, phase }: Drag): C
   // What the arrows were drawing gives way to a finger.
   const hand = look === null || look.at === null ? begin(line, held) : look, start = hand.from === null ? null : scene.place(hand.from), at = start === null ? to : { x: start.x + (to.x - from.x) * FURTHER, y: start.y + (to.y - from.y) * FURTHER };
   let { path } = hand, cue: CueName | null = null;
+  const by = phase === 'drop' ? 'done' : 'finger';
   // Whatever it began on has gone dark under the finger.
   if (!line.cord.includes(path[0] ?? -1)) return stop(null);
   const last = path.at(-1) ?? 0, ways = around(line, path), next = scene.nearest(at, [last, ...ways], 90), over = next === null || next === last ? null : next;
   const reached = over !== null && scene.nearest(at, [over], isLit(line, over) ? REACHES : FERRIED) !== null;
-  if (over !== null && (reached || phase === 'drop')) { const on = goOn(session, line, path, over, phase === 'drop'); path = on.path; cue = on.laid ? null : 'tap'; } else if (path.length > 1 && helps(line, path, phase === 'drop')) { lay(session, path); path = path.slice(-1); }
+  if (over !== null && (reached || phase === 'drop')) { const on = goOn(session, line, path, over, by); path = on.path; cue = on.laid ? null : 'tap'; } else if (path.length > 1 && helps(line, path, by)) { lay(session, path); path = path.slice(-1); }
   if (phase === 'drop') return stop(path.length > 1 ? 'refuse' : cue);
   session.looks.line = { path, next: reached ? null : over, at, from: hand.from };
   session.changed();
@@ -105,15 +109,21 @@ function drag(session: Session, scene: Line, { from, to, held, phase }: Drag): C
 }
 
 const ARROWS: Readonly<Record<string, Point>> = { ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 }, ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 } };
-/** An arrow takes the line to the lamp that lies that way, from its end or from before a lamp that he is after. Escape lets go of it. */
+/** An arrow takes the line to the lamp that lies that way, from its end or from before a lamp that he is after. It is laid as soon as it reaches as high as before, or with Enter. Escape lets go of it. */
 export function press(session: Session, key: string): boolean {
   const { line } = session.state.harbour, way = ARROWS[key], look = session.looks.line;
-  if (line === null || line.quiet !== null || (way === undefined && key !== 'Escape')) return false;
-  if (way === undefined) { if (look === null) return false; session.looks.line = null; session.changed(); return true; }
+  if (line === null || line.quiet !== null || (way === undefined && key !== 'Escape' && key !== 'Enter')) return false;
+  if (way === undefined) {
+    if (look === null || (key === 'Enter' && !helps(line, look.path, 'done'))) return false;
+    if (key === 'Enter') lay(session, look.path);
+    session.looks.line = null;
+    session.changed();
+    return true;
+  }
   const path = look !== null && line.cord.includes(look.path[0] ?? -1) ? look.path : [endOf(line)], here = LAMPS[path.at(-1) ?? 0] ?? { x: 0, y: 0 };
   const best = around(line, path).map((n) => { const { x = 0, y = 0 } = LAMPS[n] ?? {}, dx = x - here.x, dy = y - here.y; return { n, straight: (dx * way.x + dy * way.y) / Math.hypot(dx, dy) }; }).filter(({ straight }) => straight > 0.35).sort((a, b) => b.straight - a.straight)[0];
   if (best === undefined) return true;
-  const on = goOn(session, line, path, best.n, false);
+  const on = goOn(session, line, path, best.n, 'arrow');
   session.looks.line = on.path.length > 1 ? { path: on.path, next: null, at: null, from: null } : null;
   session.changed();
   return true;
@@ -131,7 +141,7 @@ function useKeys(session: Session): void {
 function tap(session: Session, scene: Line, at: Point): CueName | null {
   const { line } = session.state.harbour;
   if (line === null || line.quiet !== null) return null;
-  const n = scene.nearest(at, LAMPS.map((_, lamp) => lamp).filter((lamp) => lamp > 0 && isOut(line, lamp)), HOLDS), live = carried(line), from = n === null ? undefined : [...live].reverse().find((lamp) => helps(line, [lamp, n], true));
+  const n = scene.nearest(at, LAMPS.map((_, lamp) => lamp).filter((lamp) => lamp > 0 && isOut(line, lamp)), HOLDS), live = carried(line), from = n === null ? undefined : [...live].reverse().find((lamp) => helps(line, [lamp, n], 'done'));
   if (n === null || live.includes(n)) return null;
   if (from === undefined) return 'refuse';
   lay(session, [from, n]);
@@ -162,7 +172,9 @@ function LinePanel({ session }: { readonly session: Session }): ReactElement | n
   );
 }
 function LineTop({ session }: { readonly session: Session }): ReactElement | null {
-  const { line } = session.state.harbour;
+  const { line } = session.state.harbour, id = line === null || session.speed === 0 ? null : saidNow(session, line);
+  useVoicesOf(taleWords().TALE_ENDINGS.choice.during);
+  useSpeech(id === null ? null : [id]);
   if (line === null) return null;
   return <header className="metal join-top"><p className="led" role="status" data-testid="said">{wordsFor(session, line)}</p><button type="button" className="key small" aria-label="Menu" onClick={() => { session.setMenu(true); }}><Icon name="menu" /></button></header>;
 }

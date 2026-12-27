@@ -193,6 +193,42 @@ export const RECIPES: Readonly<Record<CueName, readonly Layer[]>> = {
     { wave: 'sawtooth', from: 98, to: 104, seconds: 0.9, attack: 0.05, level: 0.12 },
     { wave: 'sine', from: 1240, to: 1310, seconds: 0.7, attack: 0.03, level: 0.07 },
   ],
+  // Each begins once the line has opened, and is over half a second later.
+  // A small desk bell, very politely, and a sigh.
+  ownMarlow: [
+    { wave: 'sine', at: 0.16, from: 1568, to: 1568, seconds: 0.3, attack: 0.004, level: 0.07 },
+    { wave: 'sine', at: 0.16, from: 4320, to: 4320, seconds: 0.09, attack: 0.002, level: 0.018 },
+    { wave: 'noise', filter: 'bandpass', q: 1.2, at: 0.3, from: 1100, to: 480, seconds: 0.3, attack: 0.09, level: 0.06 },
+  ],
+  // The gavel, twice.
+  ownVex: [0.16, 0.34].flatMap((at) => [
+    { wave: 'sine', at, from: 235, to: 128, seconds: 0.13, attack: 0.002, level: 0.19 },
+    { wave: 'triangle', at, from: 810, to: 700, seconds: 0.05, attack: 0.002, level: 0.09 },
+    { wave: 'noise', filter: 'lowpass', q: 1, at, from: 2400, to: 500, seconds: 0.03, attack: 0.001, level: 0.13 },
+  ] as const),
+  // A wooden spoon on the edge of the pot, and one bubble.
+  ownOdo: [
+    { wave: 'triangle', at: 0.16, from: 612, to: 604, seconds: 0.24, attack: 0.002, level: 0.13 },
+    { wave: 'sine', at: 0.16, from: 1655, to: 1640, seconds: 0.12, attack: 0.002, level: 0.045 },
+    { wave: 'sine', at: 0.38, from: 210, to: 560, seconds: 0.11, attack: 0.02, level: 0.15 },
+  ],
+  // Stone that hums. A small speaker leaves the lowest out, so there is a fifth and an octave above it.
+  ownElder: [
+    { wave: 'sine', at: 0.16, from: 98, to: 94, seconds: 0.5, attack: 0.14, level: 0.1 },
+    { wave: 'triangle', at: 0.16, from: 196, to: 188, seconds: 0.5, attack: 0.17, level: 0.08 },
+    { wave: 'sine', at: 0.2, from: 294, to: 282, seconds: 0.44, attack: 0.17, level: 0.045 },
+  ],
+  // A plug goes in, and the switchboard says so, a little too quickly.
+  ownWren: [
+    { wave: 'noise', filter: 'highpass', q: 1, at: 0.16, from: 2500, to: 2000, seconds: 0.03, attack: 0.001, level: 0.12 },
+    ...[0.24, 0.32, 0.4].map((at) => ({ wave: 'sine', at, from: 1046, to: 1040, seconds: 0.055, attack: 0.008, level: 0.08 } as const)),
+  ],
+  // Our own handset: it crackles, and somebody lets go of the button.
+  ownCrew: [
+    { wave: 'noise', filter: 'bandpass', q: 1.6, at: 0.16, from: 1700, to: 2300, seconds: 0.12, attack: 0.006, level: 0.13 },
+    { wave: 'triangle', at: 0.29, from: 698, to: 698, seconds: 0.09, attack: 0.006, level: 0.1 },
+    { wave: 'triangle', at: 0.39, from: 932, to: 932, seconds: 0.12, attack: 0.006, level: 0.1 },
+  ],
   won: [
     { wave: 'triangle', from: 392, to: 392, seconds: 0.16, level: 0.15 },
     { wave: 'triangle', at: 0.15, from: 523, to: 523, seconds: 0.16, level: 0.15 },
@@ -228,14 +264,14 @@ function noiseOf(context: BaseAudioContext): AudioBuffer {
 }
 
 /** The last stage everything passes through, so that several cues at once squash rather than clip. */
-export function createOutput(context: BaseAudioContext): AudioNode {
+export function createOutput(context: BaseAudioContext, into: AudioNode): AudioNode {
   const compressor = context.createDynamicsCompressor();
   compressor.threshold.value = -14;
   compressor.knee.value = 8;
   compressor.ratio.value = 8;
   compressor.attack.value = 0.003;
   compressor.release.value = 0.2;
-  compressor.connect(context.destination);
+  compressor.connect(into);
   return compressor;
 }
 
