@@ -63,6 +63,8 @@ export interface Waiting {
   readonly about: Topic;
   /** Which of the ways to say it. The app wraps it round to those there are. */
   readonly line: number;
+  /** The order it is about. A save from before two of one buyer could be open says nothing of it. */
+  readonly order?: number;
 }
 export interface StandingDeal {
   readonly who: Rival;
@@ -234,10 +236,11 @@ export function speak(state: GameState, who: Rival, about: Situation): void {
   state.relations.lines += 1;
 }
 /** Has them call. The call waits until it is opened. A new one about the same thing takes the place of the old. */
-export function ring(state: GameState, who: Rival, about: Topic, events: GameEvent[]): void {
+export function ring(state: GameState, who: Rival, about: Topic, events: GameEvent[], order?: number): void {
   const { relations } = state, id = relations.lines;
-  forgetCalls(state, who, about);
-  relations.calls.push({ id, who, about, line: nextLine(state, who, about) });
+  // Each order has a call of its own.
+  relations.calls = relations.calls.filter((call) => call.who !== who || call.about !== about || call.order !== order);
+  relations.calls.push({ id, who, about, line: nextLine(state, who, about), ...(order === undefined ? {} : { order }) });
   relations.lines += 1;
   events.push({ type: 'calling', who });
 }
@@ -246,6 +249,10 @@ export const firstCall = ({ relations: { calls } }: GameState, who: Rival): Wait
   calls.find((call) => call.who === who && call.about === 'demand') ?? calls.find((call) => call.who === who);
 export function forgetCalls(state: GameState, who: Rival, ...about: readonly Topic[]): void {
   state.relations.calls = state.relations.calls.filter((call) => call.who !== who || !about.includes(call.about));
+}
+/** The call about an order that is over. */
+export function forgetOrder(state: GameState, id: number, who: Rival): void {
+  state.relations.calls = state.relations.calls.filter((call) => call.about !== 'orderOffer' || call.who !== who || (call.order !== undefined && call.order !== id));
 }
 
 /** How many buildings each ship of a raid goes for: the bigger the raid, the angrier. */
@@ -651,7 +658,7 @@ export const relations: System = {
     name: 'relations',
     whole: shape<RelationsState>({
       trust: everyRival(upTo(MOST_TRUST)), grudge: everyRival(count), halfway: everyRival(flag), truce: everyRival(orNull(count)), broken: list(rival),
-      calls: list(shape<Waiting>({ id: count, who: rival, about: one('demand', 'truceOffer', 'breakingWarning', 'attack', 'orderOffer', 'agentCaught'), line: count })),
+      calls: list(shape<Waiting>({ id: count, who: rival, about: one('demand', 'truceOffer', 'breakingWarning', 'attack', 'orderOffer', 'agentCaught'), line: count, order: (id) => id === undefined || count(id) })),
       said: everyRival(orNull(shape<{ about: Situation; line: number }>({ about: one(...Object.keys(SITUATIONS)), line: count }))), lines: count, turns: (all) => all === undefined || (isRecord(all) && Object.values(all).every(count)), gifted: list(rival), offered: list(rival), known: list(rival),
       demands: shape<RelationsState['demands']>({ made: upTo(DEMAND.ships.length), refused: count, due: orNull(count), row: count }),
       breaking: everyRival(orNull(shape<{ due: number; ships: number }>({ due: count, ships: count }))),

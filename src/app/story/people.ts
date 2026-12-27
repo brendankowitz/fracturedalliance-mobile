@@ -3,7 +3,7 @@
  * player opens them. Their words are in src/story/people.ts. What the replies here say is only what the game will do.
  */
 import { DAY, ORE } from '@game/content';
-import { haulerPays, newestOf } from '@game/orders';
+import { haulerPays, newestOf, orderIn, type Order } from '@game/orders';
 import { atPeace, bondOf, firstCall, ifMet, MOST_TRUST, shipsIfMet, TRUCE, type Waiting } from '@game/relations';
 import { dayOf, type GameState, type Rival } from '@game/state';
 import { FETCHED } from '@progress/profile';
@@ -21,8 +21,8 @@ export const atStart = (words: string): string => words.charAt(0).toUpperCase() 
 export const isSilent = (state: GameState, speaker: Speaker): boolean => state.relations.broken.some((who) => peopleOf(state)[who].speaker === speaker);
 
 /** One of the ways to say something. `line` only ever counts up. */
-export function linesFor(state: GameState, who: Rival, about: Situation, line: number): readonly string[] {
-  const ways = peopleOf(state)[who].says[about], order = newestOf(state, who), said = ways[line % ways.length] ?? [];
+export function linesFor(state: GameState, who: Rival, about: Situation, line: number, order: Order | undefined = newestOf(state, who)): readonly string[] {
+  const ways = peopleOf(state)[who].says[about], said = ways[line % ways.length] ?? [];
   if (order === undefined) return said;
   const left = Math.ceil((order.due - state.tick) / DAY);
   return said.map((words) => words.replace('{n}', String(order.crates)).replace('{ore}', ORE[order.ore].name.toLowerCase()).replace('{days}', String(left)).replace('{pay}', String(order.pay)));
@@ -55,13 +55,13 @@ function demandCall(state: GameState, { id, who }: Waiting, heard: readonly stri
 }
 
 /** What a call that is not a demand can be answered with. */
-function repliesTo(state: GameState, { id, who, about }: Waiting): readonly Reply[] {
-  const heard = { type: 'heard', call: id } as const, name = shortOf(who, state);
+function repliesTo(state: GameState, waiting: Waiting): readonly Reply[] {
+  const { id, who, about } = waiting, heard = { type: 'heard', call: id } as const, name = shortOf(who, state);
   if (about === 'truceOffer') return [
     { text: 'Sign the truce', likely: `Holds for ${TRUCE.days} days. If we attack first, ${name}’s trust drops to 0 and the others take away 1.`, then: [heard, { type: 'truce', who }] },
     { text: 'Not now', likely: 'Costs nothing. You can still sign it under Comms.', then: [heard] },
   ];
-  const order = newestOf(state, who);
+  const order = orderIn(state, waiting);
   if (about === 'orderOffer' && order !== undefined) return [{
     text: 'Show me the crates',
     likely: order.small === true ? `The hauler would pay about ${haulerPays(state, order)}. Too small to change what they think of us.` : `The hauler would pay about ${haulerPays(state, order)}. ${state.relations.trust[who] < MOST_TRUST ? 'Fill it for 1 trust. ' : ''}Miss it, and it costs 1.`, then: [heard],
@@ -74,7 +74,7 @@ export function waitingCall(state: GameState, who: Rival, heard: readonly string
   const waiting = firstCall(state, who);
   if (waiting === undefined) return null;
   if (waiting.about === 'demand') return demandCall(state, waiting, heard);
-  return { id: `people-${waiting.id}`, who: peopleOf(state)[who].speaker, lines: linesFor(state, who, waiting.about, waiting.line), waits: true, replies: repliesTo(state, waiting), ...(waiting.about === 'breakingWarning' ? { odd: true } : {}) };
+  return { id: `people-${waiting.id}`, who: peopleOf(state)[who].speaker, lines: linesFor(state, who, waiting.about, waiting.line, orderIn(state, waiting)), waits: true, replies: repliesTo(state, waiting), ...(waiting.about === 'breakingWarning' ? { odd: true } : {}) };
 }
 
 /** Why nobody is on the line any more, or null while somebody is. What they said before that would sound as if nothing had happened. */

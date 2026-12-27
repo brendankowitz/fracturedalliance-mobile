@@ -117,12 +117,15 @@ it('fills in every blank of every line about an order', () => {
   }
 });
 
-it('rings about the order that has just come, while an older one is still open', () => {
+it('speaks in each call of the order that it is about, while two of one buyer are open', () => {
   const state = on('3b', 23), older = orderOf(state, 'grund');
   if (older === undefined) throw new Error('The Elder wants nothing');
   state.orders.open.push({ ...older, id: 99, crates: 77, due: older.due + 20 * DAY });
-  ring(state, 'grund', 'orderOffer', []);
-  expect(waitingCall(state, 'grund')?.lines.join(' ')).toContain('77');
+  ring(state, 'grund', 'orderOffer', [], 99);
+  const words = (): string => waitingCall(state, 'grund')?.lines.join(' ') ?? '';
+  expect(words()).toContain(String(older.crates));
+  state.relations.calls = state.relations.calls.filter(({ order }) => order !== older.id);
+  expect(words()).toContain('77');
 });
 
 describe('a clue', () => {
