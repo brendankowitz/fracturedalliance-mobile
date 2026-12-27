@@ -249,7 +249,7 @@ describe('the call that only we hear', () => {
     await vi.waitFor(() => { expect(complaint).toHaveBeenCalled(); }, SOON);
     await new Promise((done) => { setTimeout(done, 50); });
     expect([at.screen, at.session, at.rescue, mustFetch(at.profile), hasFetched(at.profile)]).toEqual(['archive', null, null, true, false]);
-    expect(mustFetch(parseProfile(text) ?? newProfile(1))).toBe(true);
+    expect(mustFetch(parseProfile(text) ?? third(6))).toBe(true);
     vi.doUnmock(file);
     vi.resetModules();
     complaint.mockRestore();
