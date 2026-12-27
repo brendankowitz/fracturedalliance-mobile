@@ -23,7 +23,8 @@ function airborne(state: GameState): { readonly salvo: Salvo; readonly climbing:
   if (salvo === undefined) return null;
   return { salvo, climbing: journey !== undefined && state.tick - journey.left < LAUNCH.climb + LAUNCH.apart * salvo.size, due: journey === undefined ? 0 : journey.due - state.tick };
 }
-const targetsOf = (state: GameState): Colony[] => state.rocks.filter(({ rock, owner }) => owner !== 'us' && !inPieces(state, rock) && !onOurSide(state, rock));
+/** Once the court is being stormed there is nothing else to fire at: nobody is left on Vex's own rock. */
+const targetsOf = (state: GameState): Colony[] => state.rocks.filter(({ rock, owner }) => owner !== 'us' && (!isCalm(state) || rock === state.storm.rock) && !inPieces(state, rock) && !onOurSide(state, rock));
 const inUse = (session: Session): Warhead[] => WARHEADS.filter((kind) => !session.looks.barrage.kept.includes(kind));
 
 const result = ({ size, down, soaked, hurt }: Salvo): string => [hurt.length > 0 ? `${hurt.length} more left smoking.` : '', soaked > 0 ? `Their great shield took ${soaked}.` : '', down > 0 ? `${down} of ${size} shot down.` : soaked === 0 ? 'All got through.' : ''].filter((text) => text !== '').join(' ');
@@ -100,7 +101,7 @@ function Aim({ session, target, back }: { readonly session: Session; readonly ta
 
 function BarragePanel({ session }: { readonly session: Session }): ReactElement {
   const { state } = session, [aiming, setAiming] = useState(loadedNow(state) > 0), [chosen, choose] = useState<number | null>(null), [shown, setShown] = useState<number | null>(null);
-  const targets = targetsOf(state), target = targets.find(({ rock }) => rock === chosen) ?? targets.find(({ rock }) => rock === (isCalm(state) ? state.storm.rock : state.barrage.annex)) ?? targets[0], air = airborne(state);
+  const targets = targetsOf(state), target = targets.find(({ rock }) => rock === chosen) ?? targets.find(({ rock }) => rock === state.barrage.annex) ?? targets[0], air = airborne(state);
   // From the silos to the target, with the missiles. The answer stays up until it has been read.
   const { last } = state.barrage, landed = air === null && last !== null && shown === last.id && session.looks.barrage.from === null ? last : null, aloft = air?.salvo.id;
   if (aloft !== undefined && aloft !== shown) setShown(aloft);
