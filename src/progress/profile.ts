@@ -203,7 +203,14 @@ function isPaid({ tale, path }: Profile): boolean {
 /** What happens to Odo's boat comes after contract 2, before anything else is chosen. */
 const PARTED = '2-parted';
 export const isParting = ({ tale, run, contract, path, heard }: Profile): boolean => tale !== null && run === null && contract === '2' && path.includes('2') && !heard.includes(PARTED);
-export const part = (profile: Profile): Profile => (isParting(profile) ? { ...profile, heard: [...profile.heard, PARTED] } : profile);
+/** How many of those who call with the news have been heard. Whoever comes back after a break goes on from there. */
+const NEWS = '2-news-';
+export const newsHeard = ({ heard }: Profile): number => heard.filter((id) => id.startsWith(NEWS)).length;
+export function hearNews(profile: Profile, of: number): Profile {
+  if (!isParting(profile)) return profile;
+  const n = newsHeard(profile) + 1;
+  return { ...profile, heard: [...profile.heard, `${NEWS}${n}`, ...(n >= of ? [PARTED] : [])] };
+}
 /** What was said between a captain and the others when they first met is not said again in the same charter, nor what a full tab is. */
 export const LASTING = 'captain-';
 /** Odo's call for help, and that he was fetched. Once in a charter, also when the contract has to be begun again. */

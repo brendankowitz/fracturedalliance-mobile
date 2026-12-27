@@ -9,7 +9,7 @@ export interface Said { readonly who: Speaker; readonly words: Words; readonly r
 export const GOODBYE: Said = {
   who: 'odo', reply: 'Safe trip, Odo',
   words: {
-    'parting-fly': 'I must fly, my friend. The soup is on, and I am the one with the spoon.',
+    'parting-fly': 'You did it, my friend! I had to see it. Now I must fly. The soup is on, and I am the one with the spoon.',
     'parting-supper': 'Come to the supper! Bring a chair. Bring two. I have told everybody that there are chairs.',
   },
 };

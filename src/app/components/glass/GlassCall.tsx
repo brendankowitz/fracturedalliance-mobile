@@ -23,7 +23,7 @@ import './glass.css';
 export const PUT_THROUGH = 700;
 /** From one ring to the next, in ms. */
 const RINGS = 2600;
-/** For how long buttons do not listen once they are there, so that the tap before them can never be the answer, in ms. */
+/** For how long buttons do not listen once they can be read, so that the tap before them can never be the answer, in ms. */
 export const DEAF = 300;
 /** A little longer than it takes to read a letter aloud, in ms. */
 const LETTER = 45;
@@ -79,7 +79,7 @@ function Picture({ look, call, talks, still, odd, sour }: {
 export function GlassCall({ session, call, answer, cue, calm }: { readonly session: Session; readonly call: Call; readonly answer: (reply: Reply) => void; readonly cue: (name: CueName) => void; readonly calm: boolean }): ReactElement {
   const { state } = session, look = lookFor(call, state), { name, from, light, shows } = LOOKS[look], rings = call.rings === true, sos = look === 'sos';
   // Whoever goes on speaking is still on the line.
-  const [line, setLine] = useState<GlassLook | null>(null), open = line === look, pane = useRef<HTMLDivElement>(null), stood = useRef<number | null>(null), [awake, setAwake] = useState<string | null>(null), offered = `${call.id} ${open ? 'open' : 'rings'}`, deaf = awake !== offered, [silent, setSilent] = useState<string | null>(null), talks = open && silent !== call.id;
+  const [line, setLine] = useState<GlassLook | null>(null), open = line === look, pane = useRef<HTMLDivElement>(null), stood = useRef<number | null>(null), [awake, setAwake] = useState<string | null>(null), offered = `${call.id} ${open ? 'open' : 'rings'}`, deaf = awake !== offered || !(open || rings), [silent, setSilent] = useState<string | null>(null), talks = open && silent !== call.id;
   // Whether the finger went down before the buttons listened. Then it was not meant for them, however late it lifts.
   const early = useRef(session.touched);
   const connect = (): void => { stood.current = pane.current?.getBoundingClientRect().top ?? null; cue('answer'); setLine(look); };

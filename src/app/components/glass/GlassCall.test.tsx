@@ -47,6 +47,21 @@ it('takes no answer from a finger that went down before the replies listened', (
   fireEvent.click(screen.getByTestId('answer'), press);
   expect(answer).toHaveBeenCalledTimes(1);
 });
+it.each(['tapped', 'held'])('takes no answer to what cannot be read yet, %s', (how) => {
+  const { answer } = on(said('one')), press = { detail: 1 };
+  later(500);
+  expect(listens()).toBe(false);
+  fireEvent.pointerDown(screen.getByTestId('answer'));
+  // What is inert is not there for a finger, so a tap lands on what is behind it. jsdom does not know that.
+  if (how === 'held') { later(PUT_THROUGH + DEAF); fireEvent.click(screen.getByTestId('answer'), press); } else fireEvent.click(screen.getByRole('dialog'), press);
+  // A tap puts the caller through. It never answers.
+  expect(screen.queryByText('Incoming call')).toBeNull();
+  expect(answer).not.toHaveBeenCalled();
+  later(DEAF);
+  fireEvent.pointerDown(screen.getByTestId('answer'));
+  fireEvent.click(screen.getByTestId('answer'), press);
+  expect(answer).toHaveBeenCalledTimes(1);
+});
 it('always hears a key and a screen reader, which press nothing', () => {
   const { answer } = on(said('one'));
   fireEvent.pointerDown(screen.getByRole('dialog'));

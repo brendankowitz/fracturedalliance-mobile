@@ -105,11 +105,34 @@ describe('the end of contract 2', () => {
     const again = playing(first.kept() ?? wonTwo());
     act(() => { again.game.play(); });
     expect([again.game.screen, again.game.parting]).toEqual(['parting', 'news']);
-    render(<PartingScreen game={again.game} />);
-    for (const who of ['Wren', 'Magistrate Vex', 'Marlow']) { screen.getByRole('dialog', { name: `Call from ${who}` }); fireEvent.click(screen.getByTestId('answer')); }
+    const { rerender } = render(<PartingScreen game={again.game} />);
+    for (const who of ['Wren', 'Magistrate Vex', 'Marlow']) { rerender(<PartingScreen game={again.game} />); screen.getByRole('dialog', { name: `Call from ${who}` }); fireEvent.click(screen.getByTestId('answer')); }
     expect(again.game.screen).toBe('choice');
     expect(again.kept()?.heard).toContain('2-parted');
     vi.restoreAllMocks();
+  });
+  it('goes on with the news where it was left', () => {
+    const { game: at, kept } = playing({ ...wonTwo(), tale: { ...NEW_TALE, kept: [1, 2] } });
+    act(() => { at.play(); });
+    const { unmount } = render(<PartingScreen game={at} />);
+    fireEvent.click(screen.getByTestId('answer'));
+    unmount();
+    const { game: again } = playing(kept() ?? wonTwo());
+    act(() => { again.play(); });
+    render(<PartingScreen game={again} />);
+    screen.getByRole('dialog', { name: 'Call from Magistrate Vex' });
+  });
+  it('has the last visitor at the dock, and nobody else, before he is seen', () => {
+    const { game: at } = playing({ ...taleFrom(new URLSearchParams('tale=2&kept=1'), 5), flown: true, captain: 'union' });
+    act(() => { at.play(); });
+    const { session } = at;
+    if (session === null) throw new Error('Nothing is played');
+    Object.assign(session.state, { shipped: 240, tick: 30 * DAY });
+    act(() => { session.answer(); session.setSpeed(1); for (let n = 0; n < 20 && session.state.result === null; n += 1) { session.answer(); session.advance(0.1); } });
+    expect(session.state.result).toBe('won');
+    act(() => { at.play(); });
+    if (at.screen === 'recording') act(() => { at.decide('kept'); });
+    expect([at.screen, at.parting, session.looks.board.parting]).toEqual(['parting', 'goodbye', 0]);
   });
   it('goes on when it was answered in another window', () => {
     let text = JSON.stringify(wonTwo());
@@ -178,22 +201,39 @@ describe('the call that only we hear', () => {
     act(() => { at.rescue?.skip(); });
     expect([at.screen, mustFetch(at.profile)]).toEqual(['play', false]);
   });
-  it('is put off for nobody when the flight does not load', async () => {
-    const complaint = vi.spyOn(console, 'error').mockReturnValue(undefined);
-    vi.doMock('./rescue', () => { throw new Error('no connection'); });
-    vi.resetModules();
-    // The game asks for the file by itself, so it has to be a game that has not had it yet.
-    const { Game: Fresh } = await import('../../Game'), { loadTale: load } = await import('../told');
-    await load();
-    let text = JSON.stringify({ ...third(6), heard: [...third(6).heard, SOS_HEARD] });
-    const at = new Fresh({ read: () => text, write: (now) => { text = now; } });
-    act(() => { at.play(); });
-    await vi.waitFor(() => { expect(at.screen).toBe('play'); }, SOON);
-    expect(complaint).toHaveBeenCalled();
-    const kept = parseProfile(text);
-    expect([at.rescue, kept === null || mustFetch(kept), at.session?.state.tick]).toEqual([null, false, 5 * DAY]);
-    vi.doUnmock('./rescue');
-    complaint.mockRestore();
+  describe('is put off for nobody when the flight', () => {
+    /** Plays up to the call, answers it, and tells how it goes on. `flight` stands in for the file that is loaded then. */
+    async function answered(flight: () => Record<string, unknown>): Promise<void> {
+      const complaint = vi.spyOn(console, 'error').mockReturnValue(undefined), asked = vi.fn(flight);
+      vi.doMock('./rescue', () => asked());
+      vi.resetModules();
+      // The game keeps the file once it has it, so this has to be a game that never had it.
+      const { Game: Fresh } = await import('../../Game'), { loadTale: load } = await import('../told');
+      await load();
+      let text = JSON.stringify(third(6));
+      const at = new Fresh({ read: () => text, write: (now) => { text = now; } });
+      act(() => { at.play(); });
+      const { session } = at, day = session?.state.tick;
+      expect(session?.call?.id).toBe(SOS_HEARD);
+      act(() => { session?.answer(); });
+      act(() => { session?.answer(); });
+      await vi.waitFor(() => { expect(mustFetch(parseProfile(text) ?? third(6))).toBe(false); expect(parseProfile(text)?.heard).toContain(SOS_HEARD); }, SOON);
+      // The clock goes on once whoever rings next is answered, and with it everything that looks for the call.
+      act(() => { at.session?.setSpeed(1); for (let n = 0; n < 60; n += 1) { at.session?.answer(); at.session?.advance(0.1); } at.hold(); });
+      await new Promise((done) => { setTimeout(done, 50); });
+      expect([at.screen, at.rescue, mustFetch(at.profile), mustFetch(parseProfile(text) ?? third(6))]).toEqual(['play', null, false, false]);
+      expect(at.session?.state.tick).toBeGreaterThan(day ?? 0);
+      expect(asked).toHaveBeenCalledTimes(1);
+      vi.doUnmock('./rescue');
+      vi.resetModules();
+      complaint.mockRestore();
+    }
+    it('does not load', () => answered(() => { throw new Error('no connection'); }));
+    it('cannot be shown', async () => {
+      const open = vi.fn((_: unknown, { done }: { readonly done: (how: string) => void }) => { done('skipped'); return Promise.resolve(); });
+      await answered(() => ({ openRescue: open }));
+      expect(open).toHaveBeenCalledTimes(1);
+    });
   });
 });
 

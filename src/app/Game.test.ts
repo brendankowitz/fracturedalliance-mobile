@@ -56,6 +56,11 @@ it('knows of every finger that is down, also when a session begins under one', (
   finger('pointerdown', 4);
   window.dispatchEvent(new Event('pagehide'));
   expect(touched()).toBe(false);
+  // Nor is one down for ever whose lifting was lost: the first finger of the next touch says that there is no other.
+  finger('pointerdown', 5);
+  window.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerId: 6, isPrimary: true }));
+  finger('pointerup', 6);
+  expect(touched()).toBe(false);
 });
 
 describe('the end of a contract', () => {
