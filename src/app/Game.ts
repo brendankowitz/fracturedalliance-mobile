@@ -18,7 +18,7 @@ import type { SceneName, Scenes, Stage } from '@render/Stage';
 import type { CaptainId } from '../story/captains';
 import type { EndingId } from '../story/endings';
 import type { Talk, TruthId } from '../story/types';
-import { cuesFor, type CueName } from './audio/cues';
+import { cuesFor, type Cue, type CueName } from './audio/cues';
 import { SoundEngine } from './audio/SoundEngine';
 import { Show } from './director';
 import { Voyage } from './flight';
@@ -26,12 +26,13 @@ import { ANVIL, rockName } from './rockName';
 import { Session } from './Session';
 import { lastWord } from './story';
 import { loadTale } from './story/told';
+import type { Fetching } from './story/tale/rescue';
 import { VIEWS } from './views';
 import { whyLost } from './why';
 import type { Drag, ViewId } from './views/view';
 
 export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'lost' | 'over' | 'choice'
-  | 'captain' | 'name' | 'finale' | 'blueprint' | 'belt' | 'beltOver' | 'archive' | 'settings';
+  | 'captain' | 'name' | 'finale' | 'blueprint' | 'belt' | 'beltOver' | 'archive' | 'settings' | 'guest';
 /** What the last contract came to, for the screens after it. */
 export interface Outcome { readonly contract: ContractId; readonly day: number; readonly goal: Progress; readonly reason: 'late' | 'command' | 'gaveUp';
   /** Somebody's last word on it. Nobody has one for a captain who gave up. */
@@ -70,6 +71,8 @@ export class Game {
   loaded = 0;
   /** The way to the next place, while we are on it. */
   voyage: Voyage | null = null;
+  /** The flight to somebody who called for help, while we are on it. See `openRescue`. */
+  rescue: Fetching | null = null;
   profile: Profile;
   session: Session | null = null;
   outcome: Outcome | null = null;
@@ -130,8 +133,10 @@ export class Game {
   }
 
   readonly watch = (watcher: () => void): (() => void) => { this.#watchers.add(watcher); return () => { this.#watchers.delete(watcher); }; };
+  /** For whoever is a guest here, and has something new to show. */
+  redraw(): void { this.#changed(); }
   #changed(): void { this.version += 1; for (const watcher of this.#watchers) watcher(); }
-  #go(screen: Screen): void { this.#letGo(); this.screen = screen; this.#changed(); }
+  #go(screen: Screen): void { this.#letGo(); this.screen = screen; if (screen !== 'guest') this.rescue?.breakOff(); this.#changed(); }
 
   attach(host: HTMLElement): void {
     if (this.#host !== null) return;
@@ -161,6 +166,15 @@ export class Game {
     // Coming back from the archive finds the colony where it was.
     if (this.#demo === null) { this.#demo = new Show(freshSeed()); this.#settled(); this.#stage?.show('board'); }
     this.#go('title');
+  }
+  /** Puts something on the canvas that no contract knows of. Whoever does so draws the interface for it. False when the title is up instead. */
+  receive(make: Parameters<Stage['showGuest']>[0]): boolean {
+    // The contract that is open here is kept as it is, unless another tab is further on.
+    if (!this.#catchUp()) return false;
+    this.#save();
+    this.session = null; this.#demo = null; this.#stage?.showGuest(make);
+    this.#go('guest');
+    return true;
   }
   archive(): void { this.#go('archive'); }
   settings(): void { this.#go('settings'); }
@@ -206,6 +220,7 @@ export class Game {
   /** Pauses and saves. The player starts the clock again. */
   hold(): void {
     this.#letGo();
+    this.rescue?.rest();
     if (this.session !== null && this.session.state.result === null) this.session.setSpeed(0);
     this.#save();
   }
@@ -301,7 +316,7 @@ export class Game {
   /** Spares the battery while nothing happens that a player would see. */
   #hasten(): void {
     const { session, screen } = this, unseen = this.#broken || this.sideways || document.visibilityState === 'hidden';
-    const busy = this.#finger !== null || this.#ending > 0 || screen === 'flight' || screen === 'finale' || screen === 'title' || (screen === 'play' && session?.stopped === false);
+    const busy = this.#finger !== null || this.#ending > 0 || screen === 'flight' || screen === 'finale' || screen === 'guest' || screen === 'title' || (screen === 'play' && session?.stopped === false);
     this.#stage?.hurry(unseen ? 'none' : busy ? 'full' : 'half');
   }
 
@@ -318,6 +333,7 @@ export class Game {
       return;
     }
     if (stage.finale !== null) { stage.finale.update(dt); return; }
+    if (this.screen === 'guest') { stage.guest?.update(dt); return; }
     const { session } = this;
     if (session !== null) {
       session.advance(seconds);
@@ -438,7 +454,7 @@ export class Game {
   }
 
   leave(top: number, bottom: number): void { this.#stage?.leave(top, bottom); }
-  cue(name: CueName): void { this.#sound.play([{ name }]); }
+  cue(name: CueName, how: Omit<Cue, 'name'> = {}): void { this.#sound.play([{ name, ...how }]); }
   get calm(): boolean { return this.profile.settings.calm ?? this.#lessMotion.matches; }
   /** Passes the settings on to those who cannot ask for them. */
   #settled(): void { motion.calm = this.calm; rockName.is = this.profile.rock; if (this.#demo !== null) this.#demo.calm = this.calm; }

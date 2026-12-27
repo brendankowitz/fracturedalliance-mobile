@@ -144,6 +144,27 @@ export const RECIPES: Readonly<Record<CueName, readonly Layer[]>> = {
     { wave: 'noise', filter: 'bandpass', q: 8, at: 0.3, from: 760, to: 540, seconds: 1.5, attack: 0.6, level: 0.16 },
     { wave: 'sawtooth', from: 37, to: 31, seconds: 2, attack: 0.6, level: 0.14 },
   ],
+  // Somebody comes on the old channel: a breath of static, and a click.
+  hail: [
+    { wave: 'noise', filter: 'bandpass', q: 1.2, from: 1900, to: 1300, seconds: 0.16, attack: 0.03, level: 0.07 },
+    { wave: 'sine', at: 0.13, from: 620, to: 560, seconds: 0.07, level: 0.08 },
+  ],
+  // One turn of a small pump that gives somebody air. It is played lower and more faintly as the air runs out.
+  pip: [
+    { wave: 'sine', from: 392, to: 370, seconds: 0.34, attack: 0.05, level: 0.13 },
+    { wave: 'noise', filter: 'bandpass', q: 1.6, from: 520, to: 900, seconds: 0.5, attack: 0.2, level: 0.09 },
+  ],
+  // Knuckles on a hull from the inside: twice, and once more.
+  knock: [0, 0.2, 0.56].flatMap((at) => [
+    { wave: 'sine', at, from: 210, to: 118, seconds: 0.16, attack: 0.002, level: 0.4 },
+    { wave: 'triangle', at, from: 640, to: 590, seconds: 0.24, attack: 0.002, level: 0.09 },
+    { wave: 'noise', filter: 'lowpass', q: 1, at, from: 1500, to: 300, seconds: 0.05, attack: 0.002, level: 0.3 },
+  ] as const),
+  // The light falls on us.
+  glare: [
+    { wave: 'sawtooth', from: 98, to: 104, seconds: 0.9, attack: 0.05, level: 0.12 },
+    { wave: 'sine', from: 1240, to: 1310, seconds: 0.7, attack: 0.03, level: 0.07 },
+  ],
   won: [
     { wave: 'triangle', from: 392, to: 392, seconds: 0.16, level: 0.15 },
     { wave: 'triangle', at: 0.15, from: 523, to: 523, seconds: 0.16, level: 0.15 },
