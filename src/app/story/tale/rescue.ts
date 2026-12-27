@@ -151,7 +151,7 @@ export class Fetching {
   skip(): void { if (this.seen) this.#end('skipped'); }
   /** The game has gone elsewhere, and does not come back here by itself. */
   breakOff(): void { this.#end('brokenOff'); }
-  #end(how: HowEnded): void { if (this.#over) return; this.#over = true; speech.hush(); this.#told.done(how); }
+  #end(how: HowEnded): void { if (this.#over) return; this.#over = true; speech.leave(); this.#told.done(how); }
 }
 
 /**

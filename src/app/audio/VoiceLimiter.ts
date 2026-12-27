@@ -11,8 +11,11 @@ export const MAX_VOICES_WITH_ALERTS = 9;
 
 const ALERTS: ReadonlySet<CueName> = new Set<CueName>(['siren', 'call', 'ring', 'chime', 'sos', 'answer', 'boom', 'powerCut', 'broadside', 'launch', 'won', 'lost', 'roar', 'cough', 'impact', 'thud', 'grind', 'knock', 'glare', 'click', 'ownMarlow', 'ownVex', 'ownOdo', 'ownElder', 'ownWren', 'ownCrew']);
 
+/** The short sounds of whoever calls count as one, so that two callers in a row do not make a tune. */
+const familyOf = (name: CueName): CueName | 'own' => (name.startsWith('own') ? 'own' : name);
+
 /** Seconds before the same cue may sound again. Longest for the ones a busy board repeats most. */
-const GAPS: Partial<Record<CueName, number>> = { dig: 0.35, gun: 0.09, zap: 0.12, boom: 0.12, sell: 0.07, siren: 2, falling: 0.2, wreck: 0.15, ripple: 0.12, racks: 0.5, launch: 1, roar: 0.5, whoosh: 0.2, ownMarlow: 4, ownVex: 4, ownOdo: 4, ownElder: 4, ownWren: 4, ownCrew: 4 };
+const GAPS: Partial<Record<CueName | 'own', number>> = { dig: 0.35, gun: 0.09, zap: 0.12, boom: 0.12, sell: 0.07, siren: 2, falling: 0.2, wreck: 0.15, ripple: 0.12, racks: 0.5, launch: 1, roar: 0.5, whoosh: 0.2, own: 4 };
 const DEFAULT_GAP = 0.05;
 
 export function isAlert(name: CueName): boolean {
@@ -20,22 +23,22 @@ export function isAlert(name: CueName): boolean {
 }
 
 export function gapOf(name: CueName): number {
-  return GAPS[name] ?? DEFAULT_GAP;
+  return GAPS[familyOf(name)] ?? DEFAULT_GAP;
 }
 
 export class VoiceLimiter {
-  readonly #last = new Map<CueName, number>();
+  readonly #last = new Map<CueName | 'own', number>();
   #endings: number[] = [];
 
   /** True if the cue may sound now, in which case it is counted as sounding. */
   admit(name: CueName, now: number, seconds: number): boolean {
-    const last = this.#last.get(name);
+    const last = this.#last.get(familyOf(name));
     if (last !== undefined && now - last < gapOf(name)) return false;
 
     this.#endings = this.#endings.filter((end) => end > now);
     if (this.#endings.length >= (isAlert(name) ? MAX_VOICES_WITH_ALERTS : MAX_VOICES)) return false;
 
-    this.#last.set(name, now);
+    this.#last.set(familyOf(name), now);
     this.#endings.push(now + seconds);
     return true;
   }
