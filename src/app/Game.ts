@@ -126,7 +126,7 @@ export class Game {
     this.sideways = turned.matches;
     turned.addEventListener('change', () => { this.sideways = turned.matches; this.hold(); this.#hasten(); this.#changed(); });
     // Heard before the picture hears it, so that a finger that goes down on a button is not a tap on the rock later.
-    window.addEventListener('pointerdown', (event) => { this.#untouched = 0; this.#down.add(event.pointerId); this.#touch(); if (event.pointerId === this.#finger?.id) this.#letGo(); }, true);
+    window.addEventListener('pointerdown', (event) => { this.#untouched = 0; if (event.isPrimary) this.#down.clear(); this.#down.add(event.pointerId); this.#touch(); if (event.pointerId === this.#finger?.id) this.#letGo(); }, true);
     // A browser only lets sound start inside a tap.
     window.addEventListener('pointercancel', (event) => { this.#down.delete(event.pointerId); this.#touch(); });
     window.addEventListener('pointerup', (event) => { this.#down.delete(event.pointerId); this.#touch(); if (this.profile.settings.sound) this.#sound.unlock(); });
