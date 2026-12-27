@@ -371,8 +371,8 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
   if (!isRecord(data) || !isVersion(data['version'])) return null;
   const { seed, charter, licences, contract, attempts, flown, truth, captain, picks, friend, trust, grudge, refused, flagship, quickDay, settings, named, ending, before, ended, rock, joined } = data;
   const whole = readRun(data['run']), belt = readRun(data['quickRun']), fresh = newProfile(isSeed(seed) ? seed : spare), truthsSeen = those(data['truthsSeen'], isTruth);
-  // A charter of the new story stays one, however damaged its choices are.
-  const tale = isRecord(data['tale']) ? mendTale(data['tale']) : data['tale'] === null ? null : whole?.tale ?? null, known = (value: unknown): value is ContractId => isContract(value, tale);
+  // Since version 4 only a null means the old story, and a charter of the new one stays one, however damaged its choices are. Where nothing is said, a contract under way still knows.
+  const told = data['tale'], tale = told === null || data['version'] !== VERSION ? null : isRecord(told) ? mendTale(told) : whole === null ? NEW_TALE : whole.tale, known = (value: unknown): value is ContractId => isContract(value, tale);
   const plates = those(data['plates'], isPlate), path = those(data['path'], known);
   const playing = known(contract) ? contract : whole?.contract ?? (plates.length > 0 ? '2' : '1');
   const flag = (record: unknown, key: string, usual: boolean): boolean => (isRecord(record) && typeof record[key] === 'boolean' ? record[key] : usual);

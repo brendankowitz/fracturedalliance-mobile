@@ -21,6 +21,16 @@ describe('which story a charter is of', () => {
     expect(letIn(newProfile(5)).tale).toEqual(NEW_TALE);
     expect(newGame('2', 5).tale).toBeNull();
   });
+  it('is the old one only where a save says so, or was made before there were two', () => {
+    const old: Profile = { ...newProfile(5), captain: 'union', contract: '4', path: ['1', '2', '3a'], attempts: 3, plates: [1, 2, 3] }, run = deal(old);
+    expect(saved(old)?.tale).toBeNull();
+    for (const tale of [undefined, 7, 'kept', [], false]) {
+      expect(saved({ ...old, tale }), String(tale)).toMatchObject({ tale: NEW_TALE, contract: '4', path: old.path, plates: old.plates });
+      expect(saved({ ...old, version: 3, tale })?.tale, String(tale)).toBeNull();
+      // Nobody loses a contract over it.
+      expect(saved({ ...old, tale, run }), String(tale)).toMatchObject({ tale: null, run: { contract: '4', tale: null } });
+    }
+  });
   it('is the new one again after the new one, with nothing settled and nothing of how the old one ended', () => {
     const next = newCharter({ ...at('tale=6&vex=stormed&burned=2'), ending: 'sell' }, 9, 'union');
     expect(next).toMatchObject({ tale: NEW_TALE, contract: '1', path: [], joined: null, before: null, blueprints: [], picks: 0 });
