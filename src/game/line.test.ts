@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { harbour, harbourRock } from './harbour';
-import { carried, DARK, FADES, isLine, isOut, laid, LINE_DAY, LINE_DAYS, QUIET, reach, SAILS, SILENCE, WARNING, type LineState } from './line';
+import { carried, DARK, FADES, isLine, isOut, laid, LAMPS, LINE_DAY, LINE_DAYS, QUIET, reach, SAILS, SILENCE, WARNING, type LineState } from './line';
 import { newGame } from './newGame';
 import { PLAIN } from './rules';
 import type { GameState } from './state';
@@ -33,6 +33,14 @@ describe('the call', () => {
     expect(line.cord).toEqual([0]);
     lay(state, 0, 1, 4);
     expect(line.cord).toEqual([0, 1, 4]);
+  });
+  it('never joins two lamps that are not neighbours, whatever of it was still glowing', () => {
+    const { state, line } = called(), joined = (): boolean => line.cord.every((n, i) => i === 0 || LAMPS[line.cord[i - 1] ?? 0]?.to.includes(n) === true);
+    lay(state, 0, 1, 17, 7, 4, 5);
+    lay(state, 1, 17, 4, 6);
+    expect([line.cord, line.loose]).toEqual([[0, 1, 17, 4, 6], []]);
+    lay(state, 0, 1, 4, 7);
+    expect([line.cord, joined()]).toEqual([[0, 1, 4, 7], true]);
   });
   it('a day only counts while somebody hears it, and most while somebody new does', () => {
     const { state, line } = held(), from = line.heard;
@@ -115,6 +123,20 @@ describe('how it ends', () => {
     expect(events).toContain('backAtTheGate');
     expect(state.harbour).toMatchObject({ phase: 'gate', line: null, tries: 1 });
     expect(state.result).toBeNull();
+  });
+  it('the decks that have opened stay open, and the next call goes on from there', () => {
+    const { state, line } = held();
+    line.heard = 0.55;
+    line.cord = [0];
+    wait(state, SILENCE + 1);
+    expect(state.harbour).toMatchObject({ phase: 'gate', cutOff: true, streets: ['open', 'open', 'lit', 'lit'] });
+    apply(state, { type: 'chooseEnd', end: 'choice' });
+    expect(state.harbour.line?.heard).toBe(0.5);
+    lay(state, ...UP);
+    expect(wait(state, 1).filter(({ type }) => type === 'street')).toEqual([]);
+    Object.assign(state.harbour.line ?? {}, { taught: true, plug: 1e6, raid: 1e6, heard: 0.75 });
+    wait(state, 1);
+    expect(state.harbour.streets).toEqual(['open', 'open', 'open', 'lit']);
   });
   it('a street that has opened stays open, however long nobody hears us', () => {
     const { state, line } = held();

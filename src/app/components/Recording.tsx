@@ -2,6 +2,7 @@
 import { useState, type ReactElement } from 'react';
 import { FURNACE_PAYS, type Burnable } from '@game/tale';
 import { undecided } from '@progress/profile';
+import { useSpeech } from '../audio/useSpeech';
 import type { Game } from '../Game';
 import { taleWords } from '../story/told';
 import { Said } from './Calling';
@@ -10,8 +11,9 @@ import { useSure } from './useSure';
 
 /** It stays on the screen while the answer is taken in, so it is asked only once which one this is. */
 export function RecordingScreen({ game }: { readonly game: Game }): ReactElement | null {
-  const [n] = useState<Burnable | null>(() => undecided(game.profile)), { asked, ask, forget } = useSure<'burn'>(), { RECORDINGS, FURNACE, written } = taleWords();
+  const [n] = useState<Burnable | null>(() => undecided(game.profile)), { asked, ask, forget } = useSure<'burn'>(), { RECORDINGS, FURNACE, voicesOn, written } = taleWords();
   const recording = n === null ? undefined : RECORDINGS[n];
+  useSpeech(recording === undefined ? [] : voicesOn(recording));
   if (n === null || recording === undefined) return null;
   return (
     <div className="over solid" ref={fromTop}>

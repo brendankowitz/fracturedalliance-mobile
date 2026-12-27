@@ -2,9 +2,17 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SoundEngine } from './SoundEngine';
 
 const made: Context[] = [];
+class Gain { gain = { cancelScheduledValues: vi.fn(), setTargetAtTime: vi.fn() }; connect = <T>(to: T): T => to; }
+class Source { buffer: unknown = null; onended: (() => void) | null = null; connect = <T>(to: T): T => to; start = vi.fn(); stop = vi.fn(); }
 class Context {
   state = 'running';
   currentTime = 0;
+  readonly destination = {};
+  readonly gains: Gain[] = [];
+  readonly sources: Source[] = [];
+  createGain = (): Gain => { const gain = new Gain(); this.gains.push(gain); return gain; };
+  createBufferSource = (): Source => { const source = new Source(); this.sources.push(source); return source; };
+  decodeAudioData = (file: ArrayBuffer): Promise<ArrayBuffer> => (file.byteLength === 0 ? Promise.reject(new Error('no sound')) : Promise.resolve(file));
   onstatechange: (() => void) | null = null;
   constructor() { made.push(this); }
   become(state: string): Promise<void> { this.state = state; this.onstatechange?.(); return Promise.resolve(); }
@@ -53,4 +61,38 @@ it('counts from when it fell asleep, whatever else happens in the pocket', () =>
   sound.suspend();
   sound.resume();
   expect(made.map(({ state }) => state)).toEqual(['closed']);
+});
+
+/** What the noises are on their way to, one after another. */
+const noises = (): unknown[] => made[0]?.gains[0]?.gain.setTargetAtTime.mock.calls.map(([to]: unknown[]) => to) ?? [];
+it('has every noise step back while somebody speaks, and come back when it is over', async () => {
+  const sound = new SoundEngine(() => undefined), over = vi.fn();
+  sound.unlock();
+  const voice = await sound.decode(new ArrayBuffer(8));
+  if (voice === null) throw new Error('It should be a sound');
+  void sound.speak(voice).then(over);
+  expect(noises()).toEqual([0.22]);
+  await Promise.resolve();
+  expect(over).not.toHaveBeenCalled();
+  made[0]?.sources[0]?.onended?.();
+  await Promise.resolve();
+  expect(noises()).toEqual([0.22, 1]);
+  expect(over).toHaveBeenCalledOnce();
+});
+it.each(['hush', 'speak', 'close'] as const)('is over at once for whoever is cut off by %s', async (how) => {
+  const sound = new SoundEngine(() => undefined), over = vi.fn(), voice = {} as AudioBuffer;
+  sound.unlock();
+  void sound.speak(voice).then(over);
+  if (how === 'speak') void sound.speak(voice); else sound[how]();
+  await Promise.resolve();
+  expect(over).toHaveBeenCalledOnce();
+  if (how !== 'close') expect(made[0]?.sources[0]?.stop).toHaveBeenCalledOnce();
+});
+it('says nothing before the first touch, and nothing that is no sound', async () => {
+  const sound = new SoundEngine(() => undefined);
+  expect(await sound.decode(new ArrayBuffer(8))).toBeNull();
+  await sound.speak({} as AudioBuffer);
+  sound.unlock();
+  expect(await sound.decode(new ArrayBuffer(0))).toBeNull();
+  expect(made[0]?.sources).toEqual([]);
 });

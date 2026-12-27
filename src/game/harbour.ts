@@ -44,6 +44,8 @@ export interface HarbourState {
   settled: boolean;
   /** Attempts that ended at the gate again. */
   tries: number;
+  /** The last of them ended because nobody could hear us for too long. A save from before anybody said so has nothing here. */
+  cutOff?: boolean | undefined;
   /** What all of them by force have cost us so far. A save from before anybody counted has none. */
   toll?: Toll | undefined;
 }
@@ -98,7 +100,7 @@ export function turnStreet(state: GameState, street: number, now: Street, events
  * Whether losing the command centre there is no end of the contract. From the gate on it is not: whoever is flying the
  * attack leaves, the command stands again, damaged, and we are at the gate with the choice still to make.
  */
-export function backToGate(state: GameState, colony: Colony, events: GameEvent[]): boolean {
+export function backToGate(state: GameState, colony: Colony, events: GameEvent[], cutOff = false): boolean {
   const { harbour } = state;
   if (colony !== state.rocks[0] || !isAtHarbour(state) || harbour.settled) return false;
   if (!colony.buildings.some(({ kind }) => kind === 'command')) {
@@ -108,7 +110,9 @@ export function backToGate(state: GameState, colony: Colony, events: GameEvent[]
   Object.assign(colony, { ships: colony.ships.filter(({ side }) => side === 'us'), shots: [], missiles: [], rockets: [], focus: null });
   state.raid.coming = [];
   state.belt.journeys = state.belt.journeys.filter(({ kind, side }) => side === 'us' || kind !== 'raid');
-  Object.assign(harbour, { end: null, line: null, push: undefined, streets: newStreets(), tries: harbour.tries + 1 });
+  // Whoever has opened to us stays open.
+  const streets = harbour.streets.map((street): Street => (street === 'open' ? street : 'lit'));
+  Object.assign(harbour, { end: null, line: null, push: undefined, streets, tries: harbour.tries + 1, cutOff });
   enter(state, 'gate');
   events.push({ type: 'backAtTheGate' });
   return true;
@@ -160,7 +164,7 @@ export const harbour: System = {
     // Put together only when a save is read, because these files import one another.
     whole: (value) => shape<HarbourState>({
       phase: one('away', 'gate', 'line', 'push', 'over'), since: count, end: one(null, 'choice', 'force'), played: flag, heard: number, streets: (all) => list(one('lit', 'open', 'leaving', 'dark'))(all) && (all as unknown[]).length === STREETS,
-      line: orNull(isLine), push: (all) => all === undefined || isPush(all), settled: flag, tries: count, toll: (all) => all === undefined || isToll(all),
+      line: orNull(isLine), push: (all) => all === undefined || isPush(all), settled: flag, tries: count, cutOff: (all) => all === undefined || flag(all), toll: (all) => all === undefined || isToll(all),
     })(value),
   },
   start(state) { state.harbour = newHarbour(); },
