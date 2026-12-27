@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DAY } from '@game/content';
 import { newGame } from '@game/newGame';
+import { speech } from '../../audio/speech';
 import { Session } from '../../Session';
 import type { Call } from '../../story';
 import { DEAF, GlassCall, PUT_THROUGH } from './GlassCall';
@@ -88,6 +89,21 @@ it('keeps the line open for whoever goes on speaking, and rings for somebody els
   expect(listens()).toBe(true);
   next(said('three', { who: 'vex' }));
   expect(screen.getByText('Incoming call')).toBeTruthy();
+});
+it('fetches every page of a call when it is answered, and what follows each reply', () => {
+  const ready = vi.spyOn(speech, 'ready'), page = (id: string, ...after: Call[]): Call => said(id, { look: 'sos', rings: true, voiced: [`${id}-voice`], replies: after.length === 0 ? [{ text: 'Go on', then: [] }] : after.map((next) => ({ text: next.id, then: [], after: next })) });
+  on(page('one', page('two', page('three')), page('other')));
+  expect(ready.mock.lastCall).toEqual([['one-voice']]);
+  fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
+  expect(ready.mock.lastCall).toEqual([['one-voice', 'two-voice', 'other-voice', 'three-voice']]);
+  ready.mockRestore();
+});
+it.each([[true, []], [false, ['ownOdo']]] as const)('knows a caller by their short sound when their voice does not come: heard %s', async (heard, own) => {
+  const say = vi.spyOn(speech, 'say').mockReturnValue(Promise.resolve(heard)), { cue } = on(said('one', { voiced: ['one-voice'] }));
+  later(PUT_THROUGH);
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(cue.mock.calls.flat().filter((name) => String(name).startsWith('own'))).toEqual(own);
+  say.mockRestore();
 });
 it('rings on until a call that waits for an answer is answered', () => {
   const { cue } = on(said('help', { look: 'sos', rings: true }));

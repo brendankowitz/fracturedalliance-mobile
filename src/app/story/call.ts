@@ -66,6 +66,13 @@ export interface Call {
   readonly scene?: { readonly art: string; readonly title: string; readonly where: string };
 }
 
+/** The lasting names of all that may still be said in this call: its own lines, then what follows each reply, and so on. */
+export function voicesInCall(call: Call): string[] {
+  const all = [call];
+  for (const { replies } of all) all.push(...replies.flatMap(({ after }) => after ?? []));
+  return all.flatMap(({ voiced }) => voiced ?? []);
+}
+
 /** What the story so far has to do with who calls. */
 export interface Charter { readonly truth: TruthId | null; readonly path: readonly ContractId[]; /** How the charter before this one ended. */ readonly before: EndingId | null }
 /** For a contract that stands by itself. */

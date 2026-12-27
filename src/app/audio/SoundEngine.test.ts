@@ -88,10 +88,33 @@ it.each(['hush', 'speak', 'close'] as const)('is over at once for whoever is cut
   expect(over).toHaveBeenCalledOnce();
   if (how !== 'close') expect(made[0]?.sources[0]?.stop).toHaveBeenCalledOnce();
 });
+it('takes a line that comes while the sound is waking up, but none while the game is away', async () => {
+  const sound = new SoundEngine(() => undefined);
+  sound.unlock();
+  const [context] = made, late = vi.fn();
+  if (context === undefined) throw new Error('There is no sound');
+  let wake = (): void => undefined;
+  context.state = 'suspended';
+  context.resume = () => new Promise((awake) => { wake = () => { void context.become('running'); awake(); }; });
+  sound.unlock();
+  void sound.decode(new ArrayBuffer(8)).then(late);
+  await vi.advanceTimersByTimeAsync(800);
+  expect(late).not.toHaveBeenCalled();
+  wake();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(late).toHaveBeenCalledExactlyOnceWith(expect.any(ArrayBuffer));
+  sound.suspend();
+  late.mockClear();
+  void sound.decode(new ArrayBuffer(8)).then(late);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(late).not.toHaveBeenCalled();
+});
 it('says nothing before the first touch, and nothing that is no sound', async () => {
   const sound = new SoundEngine(() => undefined);
-  expect(await sound.decode(new ArrayBuffer(8))).toBeNull();
-  await sound.speak({} as AudioBuffer);
+  const early = vi.fn();
+  void sound.decode(new ArrayBuffer(8)).then(early);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(early).not.toHaveBeenCalled();
   sound.unlock();
   expect(await sound.decode(new ArrayBuffer(0))).toBeNull();
   expect(made[0]?.sources).toEqual([]);
