@@ -1,7 +1,7 @@
 /** Selling to the hauler, and what can be bought from it. */
 import { useState, type ReactElement } from 'react';
 import { stored, storeSize } from '@game/colony';
-import { DAY, LOAN, ORE, ORES, TANK, type Ore } from '@game/content';
+import { DAY, LOAN, ODO, ORE, ORES, TANK, type Ore } from '@game/content';
 import { goAnyway, goersOf, idleOn, isOwned, stayCost, wantOut } from '@game/owned';
 import { isPatches } from '@game/patches';
 import { rest } from '@game/quick';
@@ -19,14 +19,13 @@ import { days } from '../tells/words';
 import { tapRock } from './RockView';
 import type { View } from './view';
 
-const LOT = 5;
-/** Five crates from Odo. Money is never spent on the first tap. */
+/** A few crates from Odo. Money is never spent on the first tap. */
 function Buy({ session, ore }: { readonly session: Session; readonly ore: Ore }): ReactElement {
-  const { asked, ask, forget } = useSure<'buy'>(), { state, colony, rock } = session, cost = askedFor(state, ore, LOT), able = canBuy(state, colony, ore, LOT);
+  const { asked, ask, forget } = useSure<'buy'>(), { state, colony, rock } = session, cost = askedFor(state, ore, ODO.lot), able = canBuy(state, colony, ore, ODO.lot);
   if (asked !== null && !able) forget();
   return (
-    <button type="button" className={`go load ${asked === null ? 'dim' : 'hot'}`} disabled={!able} aria-label={`Buy ${LOT} ${ORE[ore].name}`} onClick={() => { ask('buy', () => { session.send({ type: 'buy', rock, ore, crates: LOT }); }); }}>
-      {asked === null ? `Buy ${LOT}` : 'Sure?'}<small>{cost} cr</small>
+    <button type="button" className={`go load ${asked === null ? 'dim' : 'hot'}`} disabled={!able} aria-label={`Buy ${ODO.lot} ${ORE[ore].name}`} onClick={() => { ask('buy', () => { session.send({ type: 'buy', rock, ore, crates: ODO.lot }); }); }}>
+      {asked === null ? `Buy ${ODO.lot}` : 'Sure?'}<small>{cost} cr</small>
     </button>
   );
 }
@@ -111,7 +110,7 @@ function TradePanel({ session }: { readonly session: Session }): ReactElement {
       {ORES.map((ore) => (
         <div className="ore" key={ore}>
           <img src={urlOf(`icon-${seamArt(ore)}`)} alt="" />
-          <div className="words"><b>{ORE[ore].name}</b><span className={state.prices[ore].level >= 1 ? 'green' : 'red'}>{(buying ? askedFor(state, ore, LOT) / LOT : paidHere(state, colony, ore)).toFixed(1)} each</span></div>
+          <div className="words"><b>{ORE[ore].name}</b><span className={state.prices[ore].level >= 1 ? 'green' : 'red'}>{(buying ? askedFor(state, ore, ODO.lot) / ODO.lot : paidHere(state, colony, ore)).toFixed(1)} each</span></div>
           <Trend history={state.prices[ore].history} />
           <b className="count" data-testid={`stock-${ore}`}>{colony.stores[ore]}</b>
           {buying ? <Buy session={session} ore={ore} /> : <Load session={session} label={`Load ${ORE[ore].name}`} missing={to === null ? 'No hauler' : 'None'} able={to !== null && colony.stores[ore] > 0} load={(crates) => session.send({ type: 'load', rock, ore, crates })} />}

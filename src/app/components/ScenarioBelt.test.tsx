@@ -15,6 +15,7 @@ import { Game } from '../Game';
 import { Session } from '../Session';
 import { loadTale } from '../story/told';
 import { TELLS } from '../tells';
+import { patchesTells } from '../tells/patches';
 import { rockView } from '../views/RockView';
 import { tradeView } from '../views/TradeView';
 import { ArchiveScreen } from './Archive';
@@ -189,6 +190,18 @@ it('keeps back what is ordered when the rest is sold', () => {
   render(<tradeView.Panel session={new Session(state, [], false)} />);
   press(/^Sell the rest/);
   expect(anvil.stores[first.ore]).toBe(first.crates);
+});
+it('says why the Hollum left credits, and what Odo can really sell', () => {
+  const state = begun('patches'), { orders } = state.patches;
+  const news = [{ who: 'hollum', what: 'help', help: { credits: 150 } }] as const;
+  expect(TELLS.map(({ notes }) => notes?.shipsLeft?.({ type: 'shipsLeft', rock: 0, news }, state)).find((line) => line !== undefined)).toBe('The Hollum had no room for their people here, and left 150 credits.');
+  for (const { ore } of orders) state.rocks[0].stores[ore] = 0;
+  state.quick.stock = 50;
+  expect(patchesTells.calm?.(state, state.rocks[0])).toMatch(/Odo sells what you lack\.$/);
+  state.quick.stock = 5;
+  expect(patchesTells.calm?.(state, state.rocks[0])).toMatch(/Odo has 5 crates to sell\.$/);
+  state.quick.stock = 0;
+  expect(patchesTells.calm?.(state, state.rocks[0])).toMatch(/^The ships are here for \d days?\.$/);
 });
 it('ends with the score in words, and keeps it', () => {
   const game = playing(profileWith({ unlocks: ['end-force'], quickRun: begun('owned') }));

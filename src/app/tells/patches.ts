@@ -1,5 +1,5 @@
 /** What there is to say in the belt where four peoples come to trade. */
-import { DAY, ORE } from '@game/content';
+import { DAY, ODO, ORE } from '@game/content';
 import { FULL_PAY, isLast, isPatches, isPressing, staysHome, SUPPER, type News, type Order, type People } from '@game/patches';
 import type { GameState } from '@game/state';
 import { hauler, staysFor } from '@game/trade';
@@ -51,12 +51,15 @@ export const patchesTells: Tells = {
     if (risk !== '' && next.who !== null) return `${The(next.who)} want ${amount(next)} in ${time}${risk}.`;
     return `They leave in ${time}. ${next.who === null ? 'Supper still wants' : `${The(next.who)} still want`} ${amount(next)}.`;
   },
-  calm(state) {
+  calm(state, colony) {
     if (!isPatches(state)) return null;
     const { patches: { orders, visit } } = state, next = pressing(state), clock = hauler(state);
     if (next === undefined) return clock.docked ? 'Everybody has what they came for.' : null;
     if (threat(state, next) !== '' && next.who !== null) return `${The(next.who)} want ${amount(next)}${threat(state, next)}.`;
     if (!clock.docked && visit % SUPPER === 0) return `Odo’s supper in ${days(clock.ticks)}. All four come, for ${orders[0]?.crates ?? 0} verdite.`;
-    return clock.docked ? `The ships are here for ${days(staysFor(state))}. Odo sells what you lack.` : `The next ships come in ${days(clock.ticks)}.`;
+    // He sells no less than so many at once.
+    const { stock } = state.quick, lots = orders.reduce((sum, order) => sum + Math.ceil(Math.max(0, left(order) - colony.stores[order.ore]) / ODO.lot), 0);
+    const odo = stock >= lots * ODO.lot ? ' Odo sells what you lack.' : stock >= ODO.lot ? ` Odo has ${stock} crates to sell.` : '';
+    return clock.docked ? `The ships are here for ${days(staysFor(state))}.${odo}` : `The next ships come in ${days(clock.ticks)}.`;
   },
 };
