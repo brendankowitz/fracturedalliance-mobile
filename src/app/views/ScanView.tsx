@@ -63,8 +63,8 @@ function waits(state: GameState, to: number, owner: Owner, known: boolean): stri
   return known ? `The gunship is here, behind ${turrets}.` : 'The gunship sleeps here.';
 }
 
-/** Whether they are with us for good, or gone for good, so that there is nobody left to fight on their rock. The court is one of its own: it is stormed on its own card. */
-const isDone = (state: GameState, rock: number, owner: Owner): boolean => owner !== 'us' && rock !== state.storm.rock && bondOf(state, owner) !== null;
+/** Whether they are with us for good, or gone for good, so that there is nobody left to fight on their rock. Nor does anybody attack Vex while we wait to be heard, or before we have read the record. The court is one of its own: it is stormed on its own card. */
+const isDone = (state: GameState, rock: number, owner: Owner): boolean => owner !== 'us' && rock !== state.storm.rock && (bondOf(state, owner) !== null || (owner === 'kryll' && state.storm.how !== null));
 /** All that could go there, what is most use first. A pulled line sends the first, and the card shows them all. Between two rocks of ours that is a freighter, unless the player has come here to send the `fleet`. */
 function offersOf(state: GameState, from: number, to: number, fleet = false): Offer[] {
   const rock = beltRock(state, to), name = nameOf(state, to);

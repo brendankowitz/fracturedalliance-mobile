@@ -264,3 +264,19 @@ it('says on a pulled line what the card says: who is with us, and who is gone', 
     expect(session.looks.map.pull?.more).toBe(words);
   }
 });
+it('offers no attack and no ramming on Vex’s own rock from the asking until the record is read, and leaves the court its storm', () => {
+  for (const [phase, how] of [['choice', null], ['asked', 'asked'], ['open', 'asked']] as const) {
+    const state = newGame('5a', 5, { ...PLAIN, tale: NEW_TALE }), theirs = homeOf(state, 'kryll')?.rock ?? 0, session = new Session(state, [], true), waits = how !== null;
+    state.rocks[0].buildings.push({ ...newBuilding(900, 'engine', 1, BUILD_TICKS), on: true });
+    Object.assign(state.storm, { phase, how });
+    expect(theirs).not.toBe(state.storm.rock);
+    const { unmount } = panel(session, theirs), buttons = screen.getAllByRole('button').map((button) => button.textContent);
+    expect([buttons.some((name) => name.startsWith('Attack')), buttons.some((name) => name.startsWith('Ram'))], phase).toEqual([!waits, !waits]);
+    unmount();
+    const line = (to: number): boolean | undefined => {
+      scanView.drag?.(session, { rockAt: ({ x }: { x: number }) => x } as unknown as BeltMap, { from: { x: 0, y: 0 }, to: { x: to, y: 0 }, held: 0, phase: 'move' });
+      return session.looks.map.pull?.says.startsWith('Attack');
+    };
+    expect([line(theirs), line(state.storm.rock ?? 0)], phase).toEqual([!waits, true]);
+  }
+});
