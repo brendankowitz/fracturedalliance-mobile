@@ -26,7 +26,7 @@ let context: Context | null = null;
 class Node { gain = { cancelScheduledValues: () => undefined, setTargetAtTime: () => undefined }; connect = <T,>(to: T): T => to; }
 class Source extends Node {
   buffer = null; onended: (() => void) | null = null; at: number | null = null; piece = { from: 0, to: 0 };
-  start(_ = 0, from = 0): void { this.at = from; this.piece = { from, to: from }; heard.push(this.piece); }
+  start(...[, from = 0]: number[]): void { this.at = from; this.piece = { from, to: from }; heard.push(this.piece); }
   stop(): void { this.at = null; }
   goOn(by: number): void {
     if (this.at === null) return;
