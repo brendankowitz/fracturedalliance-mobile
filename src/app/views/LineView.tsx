@@ -1,5 +1,5 @@
 /** The call that is held open: a finger draws it on from lamp to lamp, and round whichever he puts out. */
-import { useEffect, type ReactElement } from 'react';
+import { useEffect, type CSSProperties, type ReactElement } from 'react';
 import type { Point } from '@game/board';
 import { TICKS_PER_SECOND } from '@game/content';
 import { friendsOf, STREETS } from '@game/harbour';
@@ -169,7 +169,7 @@ function LineTop({ session }: { readonly session: Session }): ReactElement | nul
 
 /** He is still there at the end, on a small glass, with the only plug that is left. The lights go up behind him. */
 function LineOver({ session }: { readonly session: Session }): ReactElement | null {
-  return session.state.harbour.line?.quiet == null ? null : <div className="last-glass" data-testid="last-plug"><Portrait who="wren" /><img src={urlOf('last-plug')} alt="" /></div>;
+  return session.state.harbour.line?.quiet == null ? null : <div className="last-glass" data-testid="last-plug" style={{ '--plug': `url(${urlOf('last-plug')})` } as CSSProperties}><Portrait who="wren" /></div>;
 }
 
 export const lineView: View<'line'> = {

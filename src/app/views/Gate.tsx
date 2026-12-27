@@ -19,11 +19,21 @@ function mine(state: GameState, steps: readonly Step[]): readonly Said[] {
   const { tale } = state, { isFor } = taleWords();
   return steps.flatMap((step) => (!('page' in step) && tale !== null && isFor(step.only, { path: [], guest: true, vex: tale.vex, elder: tale.elder, kept: tale.kept.length }) ? [step] : []));
 }
-/** What can be heard on one of them, from its first noise to its last. */
+/** So much of a recording is on one page, so that none of it is ever below the edge. */
+const PAGE = 3;
+/** What can be heard on one of them, from its first noise to its last, one page after another. Each voice and each noise will sound on its own page, and here only. */
 function Recording({ n, go }: { readonly n: 5 | 6 | 7; readonly go: () => void }): ReactElement {
-  const { title, heard } = taleWords().RECORDINGS[n];
-  // Each voice and each noise on it will sound here, one after another, and here only.
-  return <><div className="led heard" role="status" data-testid="recording"><h2>{title}</h2>{heard.map((each) => ('noise' in each ? <p key={each.noise} className="noise">({each.noise})</p> : <p key={each.id}>{each.text}</p>))}</div><button type="button" className="go whole" data-testid="answer" autoFocus onClick={go}>Go on</button></>;
+  const { title, heard, after } = taleWords().RECORDINGS[n], [page, turn] = useState(0), pages = Math.ceil(heard.length / PAGE), last = page === pages - 1;
+  return (
+    <>
+      <div className="led heard" role="status" data-testid="recording">
+        <h2>{title}<small>{page + 1} of {pages}</small></h2>
+        {heard.slice(page * PAGE, (page + 1) * PAGE).map((each) => ('noise' in each ? <p key={each.noise} className="noise">({each.noise})</p> : <p key={each.id}>{each.text}</p>))}
+        {last && <p className="amber">{after}</p>}
+      </div>
+      <button type="button" className="go whole" data-testid="answer" onClick={() => { if (last) go(); else turn(page + 1); }}>Go on</button>
+    </>
+  );
 }
 /** What is seen over the panel while somebody says this: the chairs of the court of four peoples, which are the chairs of the supper too, or the one chair that is left. */
 const SEEN: Readonly<Record<string, 'last-four' | 'last-one'>> = { 'choice-bench': 'last-four', 'choice-no-judge': 'last-four', 'choice-supper': 'last-four', 'force-majesty': 'last-one' };

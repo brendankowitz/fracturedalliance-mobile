@@ -17,7 +17,7 @@ import { RockPicture } from '../Rock';
 import type { Scene } from '../scene';
 import { Turned } from '../Turned';
 import { Beside } from './Beside';
-import { BERTHS, FERRY, Harbour, HORNS, LOCKS } from './Harbour';
+import { BERTHS, FERRY, Harbour, harbourOf, HORNS, LOCKS } from './Harbour';
 import { Joint, seamAt } from './Joint';
 import { WINDOWS, type Noise } from './Meeting';
 import { fitAll } from './pieces';
@@ -172,7 +172,7 @@ export class Dock implements Scene<DockLook> {
     this.#above.begin();
     this.#marks.clear();
     const left = push === null ? BERTHS.length : FERRIES.slice(push.deck + (push.phase === 'pushing' ? 1 : 0)).reduce((sum, n) => sum + n, 0) - (push.phase === 'clearing' ? (FERRIES[push.deck] ?? 0) - push.inside : 0);
-    this.#harbour.update({ streets: harbour.streets, open: harbour.streets.every((street) => street === 'open'), ferries: Math.min(BERTHS.length, left), kitchen: !(byForce && harbour.settled) && (push === null || (push.phase !== 'resting' && (push.phase !== 'quiet' || push.since < KITCHEN))) }, 1, dt);
+    this.#harbour.update({ ...harbourOf(state), streets: harbour.streets, open: harbour.streets.every((street) => street === 'open'), ferries: Math.min(BERTHS.length, left), kitchen: !(byForce && harbour.settled) && (push === null || (push.phase !== 'resting' && (push.phase !== 'quiet' || push.since < KITCHEN))) }, 1, dt);
     this.#fly(push, dt);
     this.#burn(state, push, dt);
     if (push !== null) {

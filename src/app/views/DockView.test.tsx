@@ -5,7 +5,7 @@ import type { Tale } from '@game/tale';
 import { parseProfile } from '@progress/profile';
 import { trialStore } from '../join/place';
 import { Session } from '../Session';
-import { loadTale } from '../story/told';
+import { loadTale, taleWords } from '../story/told';
 import { dockView } from './DockView';
 import { HarbourCard } from './harbour';
 
@@ -83,11 +83,14 @@ describe('at the gate', () => {
 it.each([['-open', ALL, ['last-four', 'last-four'], 'Somebody rang. Somebody picked up.'], ['-open', NOTHING, ['last-four', 'last-four'], 'Somebody rang. Somebody picked up.'], ['-over', ALL, ['last-one'], 'Somebody rang. You ended the call.']] as const)('after %s everybody is heard among the chairs that are left, and then it is won', async (where, tale, chairs, last) => {
   const session = await at(where, tale), panel = show(session);
   expect([session.view, session.stopped]).toEqual(['dock', true]);
-  let recordings = 0;
+  let recordings = '';
   const seen: string[] = [];
-  while (screen.queryByTestId('answer') !== null) { if (screen.queryByTestId('recording') !== null) recordings += 1; seen.push(...['last-four', 'last-one'].filter((id) => screen.queryByTestId(id) !== null)); panel.tap('answer'); }
+  while (screen.queryByTestId('answer') !== null) { if (screen.queryByTestId('recording') !== null) recordings += panel.text(); seen.push(...['last-four', 'last-one'].filter((id) => screen.queryByTestId(id) !== null)); panel.tap('answer'); }
   expect(seen).toEqual(chairs);
-  expect(recordings).toBe(1);
+  // Every word of the recording, a few of them to a page.
+  const { heard, after } = taleWords().RECORDINGS[7];
+  for (const each of heard) expect(recordings).toContain('noise' in each ? each.noise : each.text);
+  expect(recordings).toContain(after);
   expect(screen.getByTestId('last').textContent).toBe(last);
   panel.tap('close-story');
   expect(session.state.harbour.phase).toBe('over');

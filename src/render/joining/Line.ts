@@ -42,7 +42,6 @@ const CARRIES = 2.2;
 const RISES = [0.27, 0.68] as const, GOES = [0.2, 0.32] as const, BACK = [0.8, 1] as const;
 
 const ease = (p: number, from = 0, to = 1): number => { const q = Math.max(0, Math.min(1, (p - from) / (to - from))); return q * q * (3 - 2 * q); };
-const chance = (n: number): number => { const far = Math.sin(n * 127.1 + 311.7) * 43758.5453; return far - Math.floor(far); };
 const spotOf = (n: number): Point => LAMPS[n] ?? { x: 0, y: 0 };
 /** A place on the cord between two lamps. It hangs a little. */
 const between = (a: Point, b: Point, p: number): Point => ({ x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p + 26 * p * (1 - p) });
@@ -181,12 +180,11 @@ export class Line implements Scene<LineLook | null> {
     const hears = reach(line), over = line.quiet === null ? 0 : Math.min(1, (line.quiet + part) / QUIET), risen = ((over - RISES[0]) / (RISES[1] - RISES[0])) * TOP;
     this.#stand(motion.calm ? 0 : ease(over, ...BACK));
     // Whoever hears us has their lamps on. The others have turned them down, as they were told to. At the end it is still for a moment, and then all of them come on, one deck after another.
-    this.#harbour.update({ streets: streets.map((street, n) => (line.quiet !== null ? (risen > n ? 'open' : 'dark') : street === 'open' ? 'open' : hears > n ? 'lit' : 'dark')), open: line.quiet !== null && risen >= TOP, ferries: 0, kitchen: true }, 1, dt);
+    this.#harbour.update({ streets: streets.map((street, n) => (line.quiet !== null ? (risen > n ? 'open' : 'dark') : street === 'open' ? 'open' : hears > n ? 'lit' : 'dark')), open: line.quiet !== null && risen >= TOP, ferries: 0, kitchen: true, out: streets.map((street, n) => (line.quiet !== null ? Math.max(0, Math.min(1, (risen - n) * 1.5)) : street === 'open' ? 1 : hears > n ? 0.55 : 0)) }, 1, dt);
     if (line.quiet !== null && risen > this.#lit && this.#lit < TOP) { this.#lit += 1; this.#noises.push('lit'); }
     this.#below.begin();
     this.#above.begin();
     this.#marks.clear();
-    this.#listen(streets.map((street, n) => (line.quiet !== null ? Math.max(0, Math.min(1, (risen - n) * 1.5)) : street === 'open' ? 1 : hears > n ? 0.55 : 0)));
     if (line.quiet === null || over < GOES[1]) this.#cord(line, 1 - ease(over, ...GOES));
     this.#carry(line, streets);
     this.#lamps(line, look, risen);
@@ -216,22 +214,6 @@ export class Line implements Scene<LineLook | null> {
     this.#world.addChildAt(behind, 1);
     this.#world.addChildAt(before, 3);
     this.#world.addChildAt(between, 3);
-  }
-
-  /** Everybody who has come out to listen, each with a lantern. */
-  #listen(decks: readonly number[]): void {
-    decks.forEach((much, deck) => {
-      const at = LOCKS[deck];
-      if (at === undefined) return;
-      // What falls out of their doors and windows lies on the whole street.
-      this.#below.spot(at.x + 8, at.y + 4, 210, GOLD, 0.3 * much);
-      this.#below.spot(at.x - 26, at.y - 14, 150, 0xff9a4a, 0.22 * much);
-      for (let n = 0; n < Math.round(much * 12); n += 1) {
-        const along = chance(n + deck * 31) - 0.5, x = at.x + along * 120 + 10, y = at.y - along * 74 + 22 * chance(n + deck * 17 + 5) + (motion.calm ? 0 : Math.sin(this.#time * 0.8 + n * 2.1) * 0.7);
-        this.#below.spot(x, y, 13, GOLD, 0.5);
-        this.#below.spot(x, y, 4, WHITE, 0.9);
-      }
-    });
   }
 
   #stretch(a: Point, b: Point, tint: number, width: number, alpha: number): void {
