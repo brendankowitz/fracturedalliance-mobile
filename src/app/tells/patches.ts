@@ -17,7 +17,7 @@ function told({ who, what, help }: News): string {
     case 'home': return `${The(who)} stay at home now, until a bigger order is filled.`;
     case 'help': case 'again': {
       if (help === undefined) return '';
-      if ('credits' in help) return `${The(who)} had nothing to mend here, and left ${help.credits} credits.`;
+      if ('credits' in help) return `${The(who)} ${who === 'hollum' ? 'had no room for their people here' : who === 'us' ? 'found no ground to build on' : 'found no seam to fill up'}, and left ${help.credits} credits.`;
       if ('guard' in help) return `${The(who)} will send 2 ships to the next raid.`;
       if ('people' in help) return `${help.people} people came with the ${PEOPLE_HERE[who]}.`;
       return who === 'grund' ? `${The(who)} filled up a seam ${where(help.cell)}.` : `${The(who)} put up a building ${where(help.cell)}.`;
