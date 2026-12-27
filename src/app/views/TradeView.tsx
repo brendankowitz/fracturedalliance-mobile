@@ -58,7 +58,7 @@ function Keep({ session }: { readonly session: Session }): ReactElement {
         {asked === 'keep' ? `Pay ${cost}?` : `Pay ${many === 1 ? 'the 1' : `all ${many}`} to stay`}<small>{asked === 'keep' ? 'Half will ask again' : `For ${cost} cr`}</small>
       </button>
       <button type="button" className={`go ${asked === 'close' ? 'hot' : 'dim'}`} data-testid="close-down" disabled={crew === null} onClick={() => { ask('close', () => { session.send({ type: 'closeDown' }); }); }}>
-        {crew === null ? 'Nothing to close' : asked === 'close' ? 'Really close it?' : `Close the ${crew.what} for good`}<small>{crew === null ? 'Nobody has work' : `Then ${goAnyway(many) || 'nobody'} of ${many} will leave`}</small>
+        {crew === null ? 'Nothing to close' : asked === 'close' ? `Really close the ${crew.what} for good?` : `Close the ${crew.what} for good`}<small>{crew === null ? 'Nobody has work' : `Then ${goAnyway(many) || 'nobody'} of ${many} will leave`}</small>
       </button>
     </div>
   );

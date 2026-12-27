@@ -120,7 +120,7 @@ it('closes the building of whoever has had enough, on the second tap, and says s
   screen.getByText(/^Its crew has had enough/);
   press(/^Close the .* for good/);
   expect(state.owned.answer).toBeNull();
-  press(/^Really close it/);
+  press(/^Really close the/);
   expect(state.owned.answer).toBe('closed');
   screen.getByText('It is closed');
   screen.getByText(/^Closed for good\. Scrap it/);
