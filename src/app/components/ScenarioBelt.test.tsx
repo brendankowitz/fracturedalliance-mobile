@@ -8,9 +8,10 @@ import { payOf } from '@game/patches';
 import { scenarioSetup } from '@game/quick';
 import { finished, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
+import { NEW_TALE } from '@game/tale';
 import { staysFor, hauler } from '@game/trade';
 import { taleFrom } from '@progress/address';
-import type { Profile } from '@progress/profile';
+import { newCharter, type Profile } from '@progress/profile';
 import { Game } from '../Game';
 import { Session } from '../Session';
 import { NO_CHARTER } from '../story/call';
@@ -286,6 +287,20 @@ it('after the last contract leads to a new charter, the belt it has opened, and 
   screen.getByText('Concord in patches');
   screen.getByText('Not seen yet');
   expect(document.body.textContent).not.toContain('Concord whole');
+});
+it.each([[{ vex: 'stormed', elder: 'pushed' }, false], [{ vex: 'asked', elder: 'pushed' }, true], [{ vex: 'stormed', elder: 'asked' }, true]] as const)('speaks of a choice at the gate only to whoever had one there: %o', (settled, open) => {
+  const game = playing(profileWith({ unlocks: ['end-force'], path: ['1', '2', '3a', '4', '5a', '6', '7'], contract: '7', ended: 'force', tale: { ...NEW_TALE, ...settled } })), atTheGate = 'There was something else that you could have done at the harbour gate.', before = 'It might have ended another way, long before the harbour gate.';
+  const { unmount } = render(<EndedScreen game={game} />);
+  expect([screen.queryByText(atTheGate) !== null, screen.queryByText(before) !== null]).toEqual([open, !open]);
+  unmount();
+  // The archive still says so once a new charter has begun, in which nobody has been asked or pushed yet.
+  for (const profile of [game.profile, newCharter(game.profile, 9, 'union')]) {
+    game.profile = profile;
+    const archive = render(<ArchiveScreen game={game} />);
+    press('Endings');
+    expect([screen.queryByText(atTheGate) !== null, screen.queryByText(before) !== null]).toEqual([open, !open]);
+    archive.unmount();
+  }
 });
 it('has no shelf for endings in the archive before one was seen', () => {
   render(<ArchiveScreen game={playing(profileWith({}))} />);

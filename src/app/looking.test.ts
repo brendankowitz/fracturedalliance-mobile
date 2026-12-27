@@ -47,3 +47,18 @@ it('brings the sheet a moment after something is touched, so that the same finge
   wait(0.4);
   expect(game.screen).toBe('plate');
 });
+it('leads on at once after the last button of the story, however often it is pressed', async () => {
+  const profile = { ...taleFrom(new URLSearchParams('tale=7'), 4), flown: true }, run = deal(profile);
+  Object.assign(run.harbour, { phase: 'line', end: 'choice', settled: true });
+  const text = JSON.stringify({ ...profile, run }), game = new Game({ read: () => text, write: () => undefined });
+  game.attach(document.createElement('div'));
+  await vi.waitFor(() => { expect(game.screen).toBe('title'); }, 10_000);
+  game.play();
+  expect(game.session?.send({ type: 'closeStory' })).toBe(true);
+  expect(game.session?.state.harbour.phase).toBe('over');
+  wait(0.1);
+  expect(game.session?.send({ type: 'closeStory' })).toBe(false);
+  expect(game.screen).toBe('play');
+  wait(0.25);
+  expect([game.screen, game.profile.ended]).toEqual(['ended', 'choice']);
+});

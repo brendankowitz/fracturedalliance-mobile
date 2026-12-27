@@ -5,7 +5,7 @@ import { inPieces } from '@game/belt';
 import { distance, ground, SIZE } from '@game/board';
 import { onOurSide } from '@game/sides';
 import type { Colony, GameState } from '@game/state';
-import { isCalm, misdrawn, posts } from '@game/storm';
+import { courtBars, isCourt, isDone, misdrawn, posts } from '@game/storm';
 import { forecast } from '@render/forecast';
 import { urlOf } from '@render/pictures';
 import { useSure } from '../components/useSure';
@@ -23,7 +23,8 @@ function airborne(state: GameState): { readonly salvo: Salvo; readonly climbing:
   if (salvo === undefined) return null;
   return { salvo, climbing: journey !== undefined && state.tick - journey.left < LAUNCH.climb + LAUNCH.apart * salvo.size, due: journey === undefined ? 0 : journey.due - state.tick };
 }
-const targetsOf = (state: GameState): Colony[] => state.rocks.filter(({ rock, owner }) => owner !== 'us' && !inPieces(state, rock) && !onOurSide(state, rock));
+/** The court is one of them only while storming is offered. */
+const targetsOf = (state: GameState): Colony[] => state.rocks.filter(({ rock, owner }) => owner !== 'us' && (isCourt(state, rock) ? state.storm.phase === 'choice' || state.storm.phase === 'guard' : !isDone(state, rock, owner)) && !inPieces(state, rock) && !onOurSide(state, rock));
 const inUse = (session: Session): Warhead[] => WARHEADS.filter((kind) => !session.looks.barrage.kept.includes(kind));
 
 const result = ({ size, down, soaked, hurt }: Salvo): string => [hurt.length > 0 ? `${hurt.length} more left smoking.` : '', soaked > 0 ? `Their great shield took ${soaked}.` : '', down > 0 ? `${down} of ${size} shot down.` : soaked === 0 ? 'All got through.' : ''].filter((text) => text !== '').join(' ');
@@ -57,7 +58,7 @@ function Load({ session, aim }: { readonly session: Session; readonly aim: () =>
         ) : (
           <>
             <button type="button" className="go dim" onClick={() => { session.open('rock'); }}>Back</button>
-            <button type="button" className="go" data-testid="aim" disabled={loadedNow(state) === 0} onClick={aim}>Aim<small>{loadedNow(state)} of {siloRoom(state)} loaded</small></button>
+            <button type="button" className="go" data-testid="aim" disabled={loadedNow(state) === 0 || targetsOf(state).length === 0} onClick={aim}>Aim<small>{loadedNow(state)} of {siloRoom(state)} loaded</small></button>
           </>
         )}
       </div>
@@ -100,7 +101,7 @@ function Aim({ session, target, back }: { readonly session: Session; readonly ta
 
 function BarragePanel({ session }: { readonly session: Session }): ReactElement {
   const { state } = session, [aiming, setAiming] = useState(loadedNow(state) > 0), [chosen, choose] = useState<number | null>(null), [shown, setShown] = useState<number | null>(null);
-  const targets = targetsOf(state), target = targets.find(({ rock }) => rock === chosen) ?? targets.find(({ rock }) => rock === (isCalm(state) ? state.storm.rock : state.barrage.annex)) ?? targets[0], air = airborne(state);
+  const targets = targetsOf(state), target = targets.find(({ rock }) => rock === chosen) ?? targets.find(({ rock }) => rock === state.barrage.annex) ?? targets[0], air = airborne(state);
   // From the silos to the target, with the missiles. The answer stays up until it has been read.
   const { last } = state.barrage, landed = air === null && last !== null && shown === last.id && session.looks.barrage.from === null ? last : null, aloft = air?.salvo.id;
   if (aloft !== undefined && aloft !== shown) setShown(aloft);
@@ -136,6 +137,10 @@ export const barrageView: View<'barrage'> = {
     const { state, colony, looks: { barrage: { from, to } } } = session;
     const stopped = session.speed === 0;
     if (airborne(state) !== null) return stopped ? 'The clock is stopped. Tap Go to let them fly.' : 'Hold on to something.';
+    if (colony.owner === 'us' && targetsOf(state).length === 0) {
+      const { storm: { rock } } = state, why = rock === null ? null : courtBars(state, rock, 'missiles');
+      return `Nothing to aim at.${why === null ? '' : ` ${why}.`}`;
+    }
     if (colony.owner === 'us') return loadedNow(state) >= siloRoom(state) ? 'The silos are full. Time to aim.' : 'Tap a warhead to load it.';
     if (loadedNow(state) === 0) return 'The silos are empty now.';
     const stops = greatShield(state, colony.rock);

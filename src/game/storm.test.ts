@@ -110,6 +110,19 @@ describe('asking', () => {
   });
 });
 
+it('sends nobody of the court for us between our asking and the hearing, whatever they had planned, and others still come', () => {
+  const state = met('5a');
+  state.relations.trust.kryll = 0;
+  state.relations.raids.kryll = { sent: 1, last: 0 };
+  state.credits = 500;
+  planRaid(state, { who: 'kryll', rock: 0, ships: 3, volleys: 1, due: state.tick + 6 * DAY }, []);
+  planRaid(state, { who: 'hollum', rock: 0, ships: 1, volleys: 1, due: state.tick + 7 * DAY }, []);
+  expect(kinds(apply(state, { type: 'askCourt' }))).toContain('courtAsked');
+  const events = run(state, (HEARING.days - 1) * DAY);
+  expect(events.flatMap((event) => (event.type === 'raid' ? [event.who] : []))).toEqual(['hollum']);
+  expect(state.relations.calls.filter(({ who, about }) => who === 'kryll' && about === 'attack')).toEqual([]);
+});
+
 describe('storming', () => {
   it('ends the truce and Vex’s trust before anything flies, and keeps everybody else at home', () => {
     const state = met('5a');
@@ -125,6 +138,21 @@ describe('storming', () => {
     const events = run(state, 60 * DAY);
     expect(kinds(events)).not.toContain('raid');
     expect(RIVALS.flatMap((who) => state.relations.breaking[who] ?? [])).toEqual([]);
+  });
+  it('ends every call of Vex’s, whatever it was about, and nobody rings from there any more, not even about an agent of ours', () => {
+    for (const seed of [5, 9, 11, 14]) {
+      const state = met('5a', seed), { relations } = state;
+      state.credits = 5000;
+      relations.calls = (['agentCaught', 'truceOffer', 'orderOffer', 'attack'] as const).map((about, id) => ({ id, who: 'kryll', about, line: 0 }));
+      relations.calls.push({ id: 9, who: 'hollum', about: 'agentCaught', line: 0 });
+      apply(state, { type: 'agent', who: 'kryll', task: 'frame' });
+      apply(state, { type: 'stormCourt' });
+      expect(state.relations.calls.filter(({ who }) => who === 'kryll')).toEqual([]);
+      expect(state.relations.calls.some(({ id }) => id === 9)).toBe(true);
+      const events = run(state, 40 * DAY), back = events.flatMap((event) => (event.type === 'agentDone' ? [event.caught] : []));
+      expect(back).toEqual([false]);
+      expect(events.some((event) => event.type === 'calling' && event.who === 'kryll')).toBe(false);
+    }
   });
   it('waits until nobody is over our own rock', () => {
     const state = met('5a');

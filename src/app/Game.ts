@@ -58,6 +58,8 @@ export const freshSeed = (): number => (crypto.getRandomValues(new Uint32Array(1
 const NOISES: Readonly<Record<Noise, CueName>> = { roar: 'roar', siren: 'siren', grind: 'grind', touch: 'thud', crack: 'thud', fall: 'thud', bridge: 'dock', laid: 'place', done: 'gate', boat: 'whoosh', over: 'built', back: 'refuse', burst: 'boom', round: 'gun', dark: 'powerCut', lit: 'chime' };
 const LESS_MOTION = '(prefers-reduced-motion: reduce)';
 const ENDING_SECONDS = 1.8;
+/** After the last button of the new story nothing explodes any more. It only has to be seen to go down. */
+const CLOSING_SECONDS = 0.25;
 /** Whoever has just brought two rocks together may look at them for so long, or until they touch something, and so soon after that touch the sheet comes. Not at once, or the same finger would press what is on it. */
 const LOOK_SECONDS = 8, LOOKED = 0.3;
 /** A finger that moves less than this has only trembled. */
@@ -422,7 +424,7 @@ export class Game {
       this.#stage?.scene?.events(session.state, session.rock, events);
       this.#sound.play(cuesFor(events));
       // What was won or lost is kept at once. Only the next screen waits for the last explosion, which a rammed courthouse has had by then.
-      if (events.some((e) => e.type === 'won' || e.type === 'lost')) { this.#settle(session.state); if (this.session === session) { this.#looking = events.some((e) => e.type === 'joined'); this.#ending = session.state.mode === 'contract' && this.profile.ending === 'ram' ? 0.01 : this.#looking ? LOOK_SECONDS : ENDING_SECONDS; } }
+      if (events.some((e) => e.type === 'won' || e.type === 'lost')) { this.#settle(session.state); if (this.session === session) { this.#looking = events.some((e) => e.type === 'joined'); this.#ending = session.state.mode === 'contract' && this.profile.ending === 'ram' ? 0.01 : this.#looking ? LOOK_SECONDS : session.state.harbour.phase === 'over' ? CLOSING_SECONDS : ENDING_SECONDS; } }
       else if (events.some((e) => e.type === 'day')) this.#save();
     });
     this.#save();

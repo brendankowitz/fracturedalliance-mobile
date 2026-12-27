@@ -110,13 +110,13 @@ export function Gate({ session }: { readonly session: Session }): ReactElement {
   if (!heard) return <Evidence session={session} done={() => { setHeard(true); }} />;
   return <Told key="think" session={session} steps={[...WHAT_THEY_THINK, THE_CHOICE[shutBecause(state, 'choice') === null ? 'both' : 'force']]} done={() => { session.read(); }} />;
 }
-/** What everybody says when it is over, the last call, and then the last word of all. The picture behind it is all of Concord. */
+/** What everybody says when it is over, the last call, and then the last word of all. The picture behind it is all of Concord. The first tap on the last button stays to be seen until the next screen is there, and any after it do nothing. */
 export function Afterwards({ session }: { readonly session: Session }): ReactElement | null {
-  const { end } = session.state.harbour;
+  const { end, phase } = session.state.harbour, over = phase === 'over';
   if (end === null) return null;
   const { after, lastCall, last } = taleWords().TALE_ENDINGS[end], steps = [...after, lastCall], all = mine(session, steps).length;
   if (session.told.steps < all) return <Told session={session} steps={steps} from={session.told} on={(heard, pages) => { session.toldOn(heard, pages); }} done={() => { session.toldOn(all); }} />;
-  return <div className="join"><div className="led center" role="status" data-testid="last"><h2>{last}</h2></div><button type="button" className="go whole" data-testid="close-story" autoFocus onClick={() => { session.send({ type: 'closeStory' }); }}>{end === 'choice' ? 'Leave the light on' : 'Put out the light'}</button></div>;
+  return <div className="join"><div className="led center" role="status" data-testid="last"><h2>{last}</h2></div><button type="button" className={`go whole ${over ? 'pressed' : ''}`} data-testid="close-story" autoFocus aria-disabled={over} onClick={() => { session.send({ type: 'closeStory' }); }}>{end === 'choice' ? 'Leave the light on' : 'Put out the light'}</button></div>;
 }
 /** The way back to it, for whoever wanted to build first. */
 export const GateButton = ({ session }: { readonly session: Session }): ReactElement => <button type="button" className="go down" data-testid="gate" onClick={() => { session.open('dock'); }}>Back to the gate<small>Choose how this ends</small></button>;

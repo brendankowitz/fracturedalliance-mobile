@@ -20,7 +20,7 @@ export function RecordingScreen({ game }: { readonly game: Game }): ReactElement
     <div className="over solid" ref={fromTop}>
       <div className="metal sheet recording">
         <div className="led center"><p className="amber">Your miners found this</p></div>
-        <article className="plate"><h2>{recording.title}</h2>{written(recording).map((line) => <p key={line}>{line}</p>)}<p className="faint">{recording.after}</p></article>
+        <article className="plate"><h2>{recording.title}</h2>{written(recording).map((line, at) => <p key={at}>{line}</p>)}<p className="faint">{recording.after}</p></article>
         <Said talk={{ who: 'marlow', lines: FURNACE[n] }} at={game.profile} />
         <button type="button" className={`go whole ${asked === null ? '' : 'dim'}`} data-testid="keep" autoFocus onClick={() => { game.decide('kept'); }}>Keep it<small>It pays nothing. It is evidence of that night</small></button>
         <button type="button" className={`go whole ${asked === null ? 'dim' : 'hot'}`} data-testid="burn" onBlur={forget} onClick={() => { ask('burn', () => { game.decide('burned'); }); }}>

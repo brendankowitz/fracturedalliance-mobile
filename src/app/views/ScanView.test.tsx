@@ -1,14 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { addColony, beltRock, homes, siteOf, type BeltRock } from '@game/belt';
-import { DAY } from '@game/content';
+import { BUILD_TICKS, DAY } from '@game/content';
 import { newGame } from '@game/newGame';
 import { homeOf } from '@game/relations';
+import { PLAIN } from '@game/rules';
 import { newBuilding, newColony, type GameState } from '@game/state';
 import { apply } from '@game/step';
+import { NEW_TALE } from '@game/tale';
 import type { BeltMap } from '@render/Map';
 import { CONTRACT_STORY } from '../../story/contracts';
 import { Session } from '../Session';
+import { loadTale } from '../story/told';
 import { Dock } from './Dock';
 import { scanView } from './ScanView';
 
@@ -229,4 +232,51 @@ it('agrees with Comms about a rival: trust, their raid, a truce, and what an age
   panel(session, home);
   fireEvent.click(screen.getByRole('button', { name: 'Comms' }));
   expect(session.view).toBe('comms');
+});
+it('says on their rock who is with us and who is gone, whether or not a fleet could go there', async () => {
+  await loadTale();
+  for (const fleet of [true, false]) for (const [vex, words] of [['asked', 'Vex lives here. With us.'], ['stormed', 'Vex lived here. Gone.']] as const) {
+    const state = newGame(fleet ? '7' : '4', 5, { ...PLAIN, tale: { ...NEW_TALE, vex } }), { unmount } = panel(new Session(state, [], true), rockOf(state, ({ owner }) => owner === 'kryll').id);
+    expect(screen.getByTestId('card').textContent).toContain(words);
+    expect(screen.getByTestId('card').textContent).not.toContain('Trust');
+    unmount();
+  }
+});
+it('offers no attack and no ramming to whoever is settled, by a button or by a line, but still a look and a flight there', () => {
+  for (const vex of [null, 'asked', 'stormed'] as const) {
+    const state = newGame('7', 5, { ...PLAIN, tale: { ...NEW_TALE, vex } }), [anvil] = state.rocks, theirs = rockOf(state, ({ owner }) => owner === 'kryll').id, session = new Session(state, [], true);
+    anvil.buildings.push({ ...newBuilding(900, 'engine', 1, BUILD_TICKS), on: true });
+    state.relations.known = ['kryll'];
+    const { unmount } = panel(session, theirs), buttons = screen.getAllByRole('button').map((button) => button.textContent), settled = vex !== null;
+    expect(buttons.some((name) => name.startsWith('Attack'))).toBe(!settled);
+    expect(buttons.some((name) => name.startsWith('Ram'))).toBe(!settled);
+    if (settled) { screen.getByTestId('move'); expect(buttons.some((name) => /look/i.test(name))).toBe(true); }
+    unmount();
+    scanView.drag?.(session, { rockAt: ({ x }: { x: number }) => x } as unknown as BeltMap, { from: { x: 0, y: 0 }, to: { x: theirs, y: 0 }, held: 0, phase: 'move' });
+    expect(session.looks.map.pull?.says.startsWith('Attack')).toBe(!settled);
+  }
+});
+it('says on a pulled line what the card says: who is with us, and who is gone', async () => {
+  await loadTale();
+  for (const [vex, words] of [['asked', 'Vex lives here. With us.'], ['stormed', 'Vex lived here. Gone.']] as const) {
+    const state = newGame('7', 5, { ...PLAIN, tale: { ...NEW_TALE, vex } }), theirs = rockOf(state, ({ owner }) => owner === 'kryll').id, session = new Session(state, [], true);
+    scanView.drag?.(session, { rockAt: ({ x }: { x: number }) => x } as unknown as BeltMap, { from: { x: 0, y: 0 }, to: { x: theirs, y: 0 }, held: 0, phase: 'move' });
+    expect(session.looks.map.pull?.more).toBe(words);
+  }
+});
+it('offers no attack and no ramming on Vex’s own rock from the asking until the record is read, and leaves the court its storm', () => {
+  for (const [phase, how] of [['choice', null], ['asked', 'asked'], ['open', 'asked']] as const) {
+    const state = newGame('5a', 5, { ...PLAIN, tale: NEW_TALE }), theirs = homeOf(state, 'kryll')?.rock ?? 0, session = new Session(state, [], true), waits = how !== null;
+    state.rocks[0].buildings.push({ ...newBuilding(900, 'engine', 1, BUILD_TICKS), on: true });
+    Object.assign(state.storm, { phase, how });
+    expect(theirs).not.toBe(state.storm.rock);
+    const { unmount } = panel(session, theirs), buttons = screen.getAllByRole('button').map((button) => button.textContent);
+    expect([buttons.some((name) => name.startsWith('Attack')), buttons.some((name) => name.startsWith('Ram'))], phase).toEqual([!waits, !waits]);
+    unmount();
+    const line = (to: number): boolean | undefined => {
+      scanView.drag?.(session, { rockAt: ({ x }: { x: number }) => x } as unknown as BeltMap, { from: { x: 0, y: 0 }, to: { x: to, y: 0 }, held: 0, phase: 'move' });
+      return session.looks.map.pull?.says.startsWith('Attack');
+    };
+    expect([line(theirs), line(state.storm.rock ?? 0)], phase).toEqual([!waits, true]);
+  }
 });

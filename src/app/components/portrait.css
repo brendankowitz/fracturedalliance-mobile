@@ -12,6 +12,9 @@
 /* A store room on Anvil, and the little light that he is allowed. */
 .of-odo-hiding { background: radial-gradient(ellipse at 28% 20%, rgba(255, 190, 110, .34), transparent 46%), repeating-linear-gradient(90deg, #22242c 0 46px, #15171e 47px 50px), #1b1d25; }
 
+/* Switched off: dark glass, and a little of our own light on it. */
+.unlit { background: linear-gradient(118deg, transparent 22%, rgba(174, 190, 220, .17) 23% 37%, transparent 38% 43%, rgba(174, 190, 220, .1) 44% 49%, transparent 50%), radial-gradient(ellipse at 50% 42%, #1d222e, #0b0e15 80%); box-shadow: inset 0 0 0 1px #353d50; }
+
 .sour [data-piece="half"] { opacity: 1; }
 /* The mask slips: the light goes cold, and they lean in. */
 .odd { filter: saturate(.55) brightness(.86) hue-rotate(-14deg); }

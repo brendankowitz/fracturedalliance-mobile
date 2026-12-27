@@ -6,6 +6,7 @@ import { fits, storeSize } from './colony';
 import { BUILD_TICKS, DAY } from './content';
 import { freightTrip } from './freight';
 import { beginJoin, CROSSING, EVERY, isJoined, joining, type Joined } from './joining';
+import { newWarship } from './hulls';
 import { flightPlan } from './move';
 import { isKept } from './pieces';
 import { newGame } from './newGame';
@@ -189,11 +190,34 @@ describe('two rocks that are one place', () => {
   });
 });
 
-it('a raid is held off when nothing of ours was lost in it, whoever sent it', () => {
+it('a raid is held off when one building fell in it at the most, whoever sent it', () => {
   const state = newGame('6', 5, { ...PLAIN, tale: { kept: [], burned: [], vex: 'asked', elder: null } }), after = (...events: GameEvent[]): number => { joining.step(state, events); return state.joining.held; };
   expect(after({ type: 'raid', rock: 0, who: 'hollum' }, { type: 'raidOver', rock: 0 })).toBe(1);
   expect(after({ type: 'raid', rock: 0, who: 'grund' }, { type: 'raidOver', rock: 0 })).toBe(2);
-  expect(after({ type: 'raid', rock: 0, who: 'hollum' }, { type: 'destroyed', rock: 0, cell: 3, at: { x: 0, y: 0 } }, { type: 'raidOver', rock: 0 })).toBe(2);
+  const fallen = { type: 'destroyed', rock: 0, cell: 3, at: { x: 0, y: 0 } } as const, over: GameEvent[] = [{ type: 'raid', rock: 0, who: 'hollum' }, fallen, fallen, { type: 'raidOver', rock: 0 }];
+  expect(after({ type: 'raid', rock: 0, who: 'hollum' }, fallen, { type: 'raidOver', rock: 0 })).toBe(3);
+  joining.step(state, over);
+  expect(state.joining.held).toBe(3);
+  expect(over).toContainEqual({ type: 'raidMissed', fell: 2 });
+});
+
+it('counts what falls for as long as anybody is overhead, and nothing that falls between two raids', () => {
+  const state = newGame('6', 5, { ...PLAIN, tale: { kept: [], burned: [], vex: 'asked', elder: null } }), [anvil] = state.rocks, over = { type: 'raidOver', rock: 0 } as const;
+  const tick = (...events: GameEvent[]): GameEvent[] => { joining.step(state, events); return events; }, fallen = { type: 'destroyed', rock: 0, cell: 3, at: { x: 0, y: 0 } } as const, raid = { type: 'raid', rock: 0, who: 'hollum' } as const;
+  anvil.ships.push(newWarship(state, 'hollum', 'raider', { x: 0, y: 0, heading: 0 }));
+  tick(raid);
+  tick(fallen, fallen);
+  // A second raid comes while the first is still here.
+  tick(raid);
+  tick(fallen);
+  anvil.ships = [];
+  expect(tick(over)).toContainEqual({ type: 'raidMissed', fell: 3 });
+  expect(state.joining.held).toBe(0);
+  tick(fallen, fallen);
+  anvil.ships.push(newWarship(state, 'hollum', 'raider', { x: 0, y: 0, heading: 0 }));
+  tick(raid);
+  anvil.ships = [];
+  expect(tick(over)).toContainEqual({ type: 'raidHeld', held: 1 });
 });
 
 describe('from one contract to the next', () => {

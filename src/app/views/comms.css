@@ -8,6 +8,10 @@
 .rival .about { min-width: 0; padding: 7px 10px 0 11px; display: flex; flex-direction: column; gap: 3px; }
 .rival .act { padding: 5px 9px 8px 10px; display: grid; }
 .rival .go { min-height: 44px; }
+/* Nobody answers, so there is nothing to press. */
+.rival.silent .about { grid-row: 1 / -1; padding-bottom: 7px; justify-content: center; }
+/* Two orders at once, each with a button of its own. */
+.rival.two .about { padding-top: 5px; gap: 2px; } .rival.two .act { grid-auto-flow: column; grid-auto-columns: 1fr; gap: 7px; padding-block: 5px 6px; } .rival.two .act small { font-size: 11.5px; white-space: nowrap; }
 .about h2 { white-space: nowrap; } .people { font-size: 13px; line-height: 1; }
 .rival .about p { font-size: 13.5px; line-height: 1.26; color: #dfe4f2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .marks { display: flex; align-items: center; gap: 6px; margin-top: 1px; } .marks > small { white-space: nowrap; font-size: 13px; color: #aeb6c8; }
@@ -37,9 +41,11 @@
   .rivals { --room: calc(var(--screen) - 338px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); gap: 7px; }
   .rival { grid-template: 1fr / 27% 1fr 84px; } .rival > .portrait { grid-row: 1; }
   .rival .about { padding: 6px 4px 5px 9px; gap: 2px; justify-content: center; } .rival .about h2, .banner h2 { font-size: 17px; } .rival .about p { font-size: 13px; line-height: 1.16; -webkit-line-clamp: 3; }
-  .rival .act { align-content: center; padding: 0 9px 0 5px; } 
+  .rival .act { align-content: center; padding: 0 9px 0 5px; } .rival.silent .about { grid-column: 2 / -1; } .rival.two .act { grid-auto-flow: row; gap: 4px; padding-block: 0; }
   .marks > small { display: none; } .banner { grid-template-columns: 34% 1fr; } .quote { font-size: 13px; line-height: 1.22; } .banner .people { display: none; } .banner .about { padding: 6px 9px; gap: 2px; }
   .offers { gap: 7px; } .offers .go { min-height: 46px; padding: 3px 6px; font-size: 14px; } .agent { gap: 6px; } .agent .go { min-height: 44px; padding: 2px 10px; font-size: 14px; } .talk .actions .go { min-height: 44px; }
+  /* Below two orders there is room for only one row of these. */
+  .order + .order ~ .offers { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; } .order + .order ~ .offers .go { padding: 3px 4px; font-size: 13px; } .order + .order ~ .offers small { font-size: 11px; }
   /* No room for a row of its own, so the way back stands in the corner. */
   .talk { position: relative; } .talk .actions .everyone { position: absolute; top: 5px; right: 5px; width: 76px; padding: 2px; font-size: 13px; } .about-all .banner h2 { margin-right: 80px; } .talk .banner h2 { white-space: normal; line-height: 1.05; }
 }
