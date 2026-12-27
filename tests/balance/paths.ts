@@ -66,7 +66,8 @@ function win(from: Profile, legs: Leg[], most: number): Profile | null {
 }
 /** Up to and with contract 4. Null when somebody sensible got stuck on the way. */
 export function untilWar(seed: number, third: ContractId, legs: Leg[] = []): Profile | null {
-  let profile: Profile | null = newCharter(newProfile(seed), seed, captainsFor(seed)[0] ?? null);
+  // One of the old story, which nobody begins any more, but many are still in.
+  let profile: Profile | null = { ...newCharter(newProfile(seed), seed, captainsFor(seed)[0] ?? null), tale: null };
   while (profile !== null && !profile.path.includes('4')) {
     if (choicesOf(profile).length > 0) profile = choose(profile, third);
     profile = win(profile, legs, 6);

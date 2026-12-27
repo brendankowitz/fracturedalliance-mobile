@@ -1,5 +1,5 @@
 /**
- * The way into the new story while no menu leads there: `?tale` begins it, or goes on with it, and `?tale=6` begins at that
+ * A way to any place in the new story: `?tale` begins it, or goes on with it, and `?tale=6` begins at that
  * contract. What came before can be given as well: `&vex=stormed`, `&elder=pushed`, `&burned=1,3`. Whatever is not said
  * was asked for, and kept, and the way there leads by 3a and 5a unless it says `&by=3b,5b`. It has a save of its own, so the player's is never touched.
  */
