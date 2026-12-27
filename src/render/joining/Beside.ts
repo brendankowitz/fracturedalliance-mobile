@@ -10,6 +10,7 @@ import { dim, DUSK, Gloom, isDark } from '../gloom';
 import { Lights } from '../Lights';
 import { landOf, RockPicture } from '../Rock';
 import { Ships } from '../Ships';
+import { drawShots } from '../shots';
 import { BESIDE, Harbour, harbourOf, NIGHT } from './Harbour';
 import { Joint } from './Joint';
 
@@ -79,12 +80,13 @@ export class Beside {
   #over(state: GameState, part: number, dt: number): void {
     for (const near of this.#near) {
       const colony = colonyAt(state, near.rock);
-      if (colony === undefined || (near.sky === null && colony.ships.length === 0)) continue;
+      if (colony === undefined || (near.sky === null && colony.ships.length + colony.shots.length === 0)) continue;
       near.sky ??= this.#raise(near.at);
       const { ships, effects, below, above } = near.sky;
       below.begin();
       above.begin();
       ships.draw(state, colony, part, dt, false, below, above);
+      drawShots(colony, part, above);
       below.end();
       above.end();
       effects.update(dt);

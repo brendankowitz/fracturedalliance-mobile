@@ -22,7 +22,7 @@ import { useSure } from '../components/useSure';
 import { called, rockName } from '../rockName';
 import type { Session } from '../Session';
 import { shortOf } from '../story/who';
-import { nameOf } from '../tells/belt';
+import { nameOf, titleOf } from '../tells/belt';
 import { areComing, isBeside, sendersTo, wantsPeople } from '../tells/colony';
 import { days, guns } from '../tells/words';
 import type { Drag, View } from './view';
@@ -241,7 +241,7 @@ function Hop({ session }: { readonly session: Session }): ReactElement | null {
   if (before === null && after === null && !besideHarbour(session.state)) return null;
   const to = (colony: Colony, back: boolean): ReactElement => {
     const trouble = inTrouble(session.state, colony), name = nameOf(session.state, colony.rock);
-    return <button type="button" className={`${back ? '' : 'ahead'} ${trouble ? 'trouble' : ''}`} aria-label={`Go to ${name}${trouble ? ', which needs help' : ''}`} onClick={() => { session.visit(colony.rock); }}>{back && '‹ '}{trouble && '! '}{name}{!back && ' ›'}</button>;
+    return <button type="button" className={`${back ? '' : 'ahead'} ${trouble ? 'trouble' : ''}`} aria-label={`Go to ${name}${trouble ? ', which needs help' : ''}`} onClick={() => { session.visit(colony.rock); }}>{back && '‹ '}{trouble && '! '}{titleOf(session.state, colony.rock)}{!back && ' ›'}</button>;
   };
   const all = session.looks.board.all === true;
   if (all) return <div className="hop"><h2>One place</h2></div>;
@@ -252,7 +252,7 @@ function Hop({ session }: { readonly session: Session }): ReactElement | null {
       onPointerUp={(event) => { const from = start.current; if (from?.id !== event.pointerId) return; start.current = null; const next = turned(session, event.clientX - from.x); swiped.current = next !== null; if (next !== null) session.visit(next.rock); }}
       onPointerCancel={(event) => { if (start.current?.id === event.pointerId) start.current = null; }}
       onClickCapture={(event) => { if (event.detail > 0 && swiped.current) event.stopPropagation(); }}>
-      {before !== null && before !== after && to(before, true)}<h2>{nameOf(session.state, session.rock)}</h2>{(placeOf(session.state, session.rock) !== null || (session.rock === 0 && besideHarbour(session.state))) && <button type="button" className={after === null ? 'ahead' : 'both'} data-testid="all" onClick={() => { stepBack(session); }}>See all</button>}{after !== null && to(after, false)}
+      {before !== null && before !== after && to(before, true)}<h2>{titleOf(session.state, session.rock)}</h2>{(placeOf(session.state, session.rock) !== null || (session.rock === 0 && besideHarbour(session.state))) && <button type="button" className={after === null ? 'ahead' : 'both'} data-testid="all" onClick={() => { stepBack(session); }}>See all</button>}{after !== null && to(after, false)}
     </div>
   );
 }
@@ -333,7 +333,7 @@ function AllPanel({ session }: { readonly session: Session }): ReactElement {
         const trouble = inTrouble(state, colony);
         return (
           <button type="button" key={rock} className={`card ${trouble ? 'trouble' : ''} ${colony.people === 0 ? 'empty' : ''}`} data-testid={`to-${rock}`} onClick={() => { session.visit(rock); }}>
-            <img src={urlOf(who === undefined ? 'map-anvil' : `map-${who}`)} alt="" draggable={false} /><b>{trouble && '! '}{nameOf(state, rock)}</b>{living(colony.people)}
+            <img src={urlOf(who === undefined ? 'map-anvil' : `map-${who}`)} alt="" draggable={false} /><b>{trouble && '! '}{titleOf(state, rock)}</b>{living(colony.people)}
           </button>
         );
       })}

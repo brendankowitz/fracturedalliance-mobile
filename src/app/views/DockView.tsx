@@ -71,7 +71,7 @@ function DockPanel({ session }: { readonly session: Session }): ReactElement | n
   const { push, phase: where, settled } = session.state.harbour;
   useKeys(thumb, session);
   if (where === 'gate') return <div className="gate"><Gate session={session} /></div>;
-  if (settled) return <div className="gate"><Afterwards session={session} /></div>;
+  if (settled) return <div className="gate after"><Afterwards session={session} /></div>;
   if (push === undefined) return null;
   const { phase, on, aim } = push;
   if (phase === 'resting') return <Result session={session} push={push} />;

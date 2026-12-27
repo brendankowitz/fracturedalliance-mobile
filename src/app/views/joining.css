@@ -21,6 +21,8 @@
 .knob.gun { border-radius: 14px 14px 8px 8px; background: radial-gradient(ellipse at 42% 25%, #cfe6ff, #5f86b4 60%, #2f4563); }
 /* At the gate: whoever speaks, and what we say to it. */
 .play.on-dock:has(.gate) .footprint { height: calc(min(330px, 47vh) + env(safe-area-inset-bottom)); }
+/* When all is over, Concord stands in the middle of what is left free above the last words, somebody who speaks, or a recording. */
+.play.on-dock:has(.after) .footprint { height: calc(146px + env(safe-area-inset-bottom)); } .play.on-dock:has(.after .said) .footprint { height: calc(192px + env(safe-area-inset-bottom)); } .play.on-dock:has(.after .heard) .footprint { height: calc(38vh + 84px + env(safe-area-inset-bottom)); }
 .sign { display: grid; place-items: center; color: #dfe8ff; } .sign > * { width: 72px; height: 72px; object-fit: contain; } .sign .emblem { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .gate .said { min-height: 104px; } .bar.believed i { background: linear-gradient(180deg, #ffe0a0, #e08a2a); transition: width .6s ease-out; } .gate .gauge b { min-width: 0; }
 .fa .option.way.shut { opacity: .75; filter: saturate(.5); }

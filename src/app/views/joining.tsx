@@ -12,7 +12,7 @@ import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
 import { atStart } from '../story/people';
 import { shortOf } from '../story/who';
-import { nameOf } from '../tells/belt';
+import { titleOf } from '../tells/belt';
 import { Card } from './Card';
 import { canMove, MoveButton } from './moving';
 
@@ -42,7 +42,7 @@ export function WinCard({ session, rock, who }: { readonly session: Session; rea
     <button type="button" className={`go ${asked === how ? (how === 'pushed' ? 'hot' : '') : how === 'asked' ? '' : 'dim'}`} data-testid={how} disabled={lacks !== null} onClick={() => { ask(how, () => { if (session.send({ type: 'join', rock, how })) session.setSpeed(1); }); }}>{asked === how ? sure : name}</button>
   );
   return (
-    <Card tall look={`map-${who}`} title={nameOf(state, rock)} actions={
+    <Card tall look={`map-${who}`} title={titleOf(state, rock)} actions={
       <>
         <button type="button" className="go dim" onClick={() => { session.looks.map = { rock: null, from: null, pull: null, spot: null }; session.changed(); }}>Close</button>
         <button type="button" className="go dim" onClick={() => { session.visit(rock); }}>Look</button>
