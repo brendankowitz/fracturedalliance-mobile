@@ -6,11 +6,12 @@ import { beltRock } from '@game/belt';
 import { effectHere, isIdle, openTo } from '@game/colony';
 import { BUILD_TICKS, TICKS_PER_SECOND, type Kind } from '@game/content';
 import { markOn } from '@game/glue';
+import { besideHarbour } from '@game/harbour';
 import { isOwned } from '@game/owned';
 import { isPatches } from '@game/patches';
 import { placeOf, wayBetween, type Piece } from '@game/pieces';
 import { inPicture, isWar, targetsOver } from '@game/raid';
-import { colonyAt, finished, type Building, type Colony, type GameState, type Shot, type Side } from '@game/state';
+import { colonyAt, finished, type Building, type Colony, type GameState } from '@game/state';
 import { areBurning, enginesHere, isTide, openBells } from '@game/tide';
 import { hauler } from '@game/trade';
 import type { GameEvent } from '@game/systems';
@@ -24,7 +25,7 @@ import { Missiles } from './Missiles';
 import { Empty } from './Empty';
 import { Neighbours } from './Neighbours';
 import { Leaving } from './Leaving';
-import { landOf } from './Rock';
+import { isHarbour, landOf } from './Rock';
 import { Shards } from './Shards';
 import { motion } from './motion';
 import { newSearch, search, type Search } from './searching';
@@ -35,10 +36,12 @@ import { DOCK, flybyPose, gunshipPose, hallsLight, haulerPose, MOORING, odoPose,
 import { skyOf } from './pictures';
 import { Tide } from './Tide';
 import type { Scene } from './scene';
+import { drawShots, tintOf } from './shots';
 import { CLOSER, Ships } from './Ships';
 import { Turned } from './Turned';
 import { dim, DUSK, Gloom, isDark } from './gloom';
 import { Beside } from './joining/Beside';
+import { BESIDE, Harbour, harbourOf, NIGHT } from './joining/Harbour';
 import { fitAll, rockAt } from './joining/pieces';
 
 export interface Look {
@@ -161,6 +164,9 @@ export class Board implements Scene<Look> {
   /** The rocks that are one place with this one, how far the view still has to go from there to here, and how far back it is, from 0 to 1. */
   #beside: Beside | null = null;
   #pieces: readonly Piece[] = [];
+  /** Whether the harbour lies beside us, and the harbour itself while we look at it from above. */
+  #atHarbour = false;
+  #harbour: Harbour | null = null;
   /** Where the one on the screen lies among them. Null for a rock by itself. */
   #here: Point | null = null;
   #shown: number | null = null;
@@ -228,7 +234,7 @@ export class Board implements Scene<Look> {
     const scale = Math.min(width / WIDE, Math.max(0.6 - 0.08 * ease, free / (overhead + BELOW)));
     const middle = top + Math.min(Math.max(free / 2, overhead * scale), free - BELOW * scale * (1 - 0.3 * ease)), here = this.#here;
     // From here to all of them, and back.
-    const p = here === null ? 0 : this.#all * this.#all * (3 - 2 * this.#all), fit = fitAll(this.#pieces.map(({ at }) => at), width, height, top, bottom), mix = (from: number, to: number): number => from + (to - from) * p;
+    const p = here === null ? 0 : this.#all * this.#all * (3 - 2 * this.#all), fit = fitAll([...this.#pieces.map(({ at }) => at), ...(this.#atHarbour ? [BESIDE] : [])], width, height, top, bottom), mix = (from: number, to: number): number => from + (to - from) * p;
     // What we look at while Odo leaves comes to the upper middle of what is free.
     const { x, y, near } = motion.calm || this.#parting === null ? { x: 0, y: 0, near: 0 } : this.#parting.look, size = mix(scale, fit.scale) * (1 + near * 0.9);
     this.#world.scale.set(size);
@@ -309,7 +315,7 @@ export class Board implements Scene<Look> {
         case 'fired': {
           const b = colony.buildings.find(({ id }) => id === event.building), stood = b && this.#stood.get(b.id);
           const at = b === undefined ? event.at : this.#barrel(b, event.at);
-          this.#effects.flash(at.x, at.y, event.building === null ? 26 : 34, this.#tint(event.building === null ? 'ship' : 'turret', event.side), 0.1);
+          this.#effects.flash(at.x, at.y, event.building === null ? 26 : 34, tintOf(event.building === null ? 'ship' : 'turret', event.side), 0.1);
           if (stood !== undefined) { stood.recoil = 1; stood.search.off = stood.search.to = 0; }
           else if (event.building !== null) this.#beside?.fired(event.building);
           break;
@@ -360,7 +366,6 @@ export class Board implements Scene<Look> {
       case 'decoy': this.#effects.puff(p.x, p.y, 40, 1.2); this.#effects.sparks(p.x, p.y, 8, 40, 0x9ff0e0); break;
     }
   }
-  #tint(kind: Shot['kind'], side: Side): number { return side !== 'us' ? 0xff3a50 : kind === 'turret' ? 0xffa64a : 0x6fc8ff; }
 
   draw(state: GameState, rock: number, look: Look, part: number, dt: number): void {
     const colony = colonyAt(state, rock);
@@ -368,6 +373,7 @@ export class Board implements Scene<Look> {
     this.#time += dt;
     this.#layRock(state, colony);
     this.#beside?.update(state, part, dt);
+    this.#harbour?.update(harbourOf(state), NIGHT, dt);
     this.#stepBack(look.all === true, dt);
     this.#darken(state, colony, dt);
     this.#shards?.prepare();
@@ -388,7 +394,7 @@ export class Board implements Scene<Look> {
     this.#passBy(state, colony, part, look);
     this.#visit(state, colony, part, dt, look);
     this.#leaving.draw(state, rock, part, dt, this.#below, this.#above);
-    this.#shoot(colony, part);
+    drawShots(colony, part, this.#above);
     this.#below.end();
     this.#above.end();
     this.#effects.update(dt);
@@ -472,7 +478,7 @@ export class Board implements Scene<Look> {
   }
 
   #layRock(state: GameState, colony: Colony): void {
-    const broken = beltRock(state, colony.rock)?.broken === true, laid = `${state.seed}|${colony.rock}|${colony.owner}|${colony.site.craters.length}|${String(broken)}|${colony.site.seams.filter((seam) => seam !== null).length}`;
+    const broken = beltRock(state, colony.rock)?.broken === true, laid = `${state.seed}|${colony.rock}|${colony.owner}|${colony.site.craters.length}|${String(broken)}|${colony.site.seams.filter((seam) => seam !== null).length}|${String(besideHarbour(state))}`;
     if (this.#laid === laid) return;
     const sky = colony.owner === 'us' ? skyOf(state.condition) : 'sky-war';
     this.#art.later(sky).then((texture) => { if (this.#laid === laid && !this.#sky.destroyed) this.#sky.texture = texture; }, () => undefined);
@@ -496,7 +502,12 @@ export class Board implements Scene<Look> {
     for (const old of this.#craters.removeChildren()) old.destroy();
     this.#shards?.destroy();
     this.#shards = null;
-    this.#rock.visible = !broken;
+    this.#harbour?.view.destroy({ children: true });
+    this.#harbour = null;
+    // It has lamps of its own.
+    if (isHarbour(state, colony.rock)) { this.#harbour = new Harbour(this.#art); this.#world.addChildAt(this.#harbour.view, this.#world.getChildIndex(this.#rock)); }
+    this.#rock.visible = !broken && this.#harbour === null;
+    this.#things.visible = this.#harbour === null;
     if (broken) this.#art.later(look).then((texture) => {
       if (this.#laid !== laid || this.#world.destroyed) return;
       this.#shards = new Shards(this.#art, this.#app.renderer, texture).finish();
@@ -526,7 +537,8 @@ export class Board implements Scene<Look> {
     if (this.#shown !== rock) this.#gloom = new Gloom(isDark(state, colony));
     this.#shown = rock;
     this.#pieces = state.joining.pieces;
-    this.#here = placeOf(state, rock);
+    this.#atHarbour = besideHarbour(state);
+    this.#here = placeOf(state, rock) ?? (this.#atHarbour && rock === 0 ? { x: 0, y: 0 } : null);
     // Seen from far enough back nothing has to move at all.
     if (from !== null && !motion.calm) this.#pan = { x: from.x * (1 - p), y: from.y * (1 - p) };
     if (this.#here === null) this.#all = 0;
@@ -819,16 +831,6 @@ export class Board implements Scene<Look> {
     ship.pose(pose.x, pose.y, pose.heading);
     ship.burn(this.#flames, pose.thrust, motion.calm ? 0 : Math.random() * 0.25);
     this.#flames.end();
-  }
-
-  #shoot(colony: Colony, part: number): void {
-    for (const shot of colony.shots) {
-      const p = Math.min(1, (shot.age + part) / shot.life), slug = shot.kind === 'slug', back = Math.max(0, p - (slug ? 0.22 : 0.34));
-      const at = (q: number): Point => ({ x: shot.from.x + (shot.to.x - shot.from.x) * q, y: shot.from.y + (shot.to.y - shot.from.y) * q }), a = at(back), b = at(p);
-      this.#above.beam(a, b, slug ? 22 : 11, this.#tint(shot.kind, shot.side), 0.85);
-      this.#above.beam(a, b, slug ? 9 : 4.5, 0xfff3d6, 1);
-      if (slug) this.#above.spot(b.x, b.y, 40, 0xff5060, 0.9);
-    }
   }
 
   destroy(): void {

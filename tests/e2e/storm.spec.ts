@@ -4,15 +4,17 @@ import { PLAIN } from '../../src/game/rules';
 import { BUILD_TICKS } from '../../src/game/content';
 import { newBuilding, type GameState } from '../../src/game/state';
 import { apply, step } from '../../src/game/step';
-import { NEW_TALE } from '../../src/game/tale';
-import { newProfile } from '../../src/progress/profile';
+import { NEW_TALE, type Tale } from '../../src/game/tale';
+import { FETCHED, newProfile } from '../../src/progress/profile';
 import { TALE_STORY } from '../../src/story/tale/contracts';
 import { touching } from './touching';
 import { again, expectReach, expectWhole, KEY, start } from './between';
 
+/** Nothing is left to be asked about the recordings that came before. */
+const TALE: Tale = { ...NEW_TALE, kept: [1, 2, 3, 4] };
 /** The contract's own goal is met, and nothing has been decided. */
 function met(contract: '5a' | '5b'): GameState {
-  const state = newGame(contract, 7, { ...PLAIN, tale: NEW_TALE });
+  const state = newGame(contract, 7, { ...PLAIN, tale: TALE });
   if (contract === '5a') state.fleet.sunk = ['Contempt of Court']; else state.barrage.best = 6;
   if (state.fleet.contempt !== null) Object.assign(state.fleet.contempt, { hp: 0, next: null });
   step(state);
@@ -26,7 +28,7 @@ async function open(page: Page, run: GameState, orders = ORDERS): Promise<string
   page.on('pageerror', (error) => errors.push(error.message));
   // Whatever may ring in this contract has been answered.
   run.relations.calls = [];
-  await start(page, { ...newProfile(7), tale: NEW_TALE, contract, path: ['1', '2', '3a', '4'], captain: 'smuggler', flown: true, heard: ['captain-marlow', 'captain-vex', 'captain-odo', 'captain-elder', ...[...opening, ...mid].map(({ id }) => id), ...orders], run });
+  await start(page, { ...newProfile(7), tale: TALE, contract, path: ['1', '2', '3a', '4'], captain: 'smuggler', flown: true, heard: ['captain-marlow', 'captain-vex', 'captain-odo', 'captain-elder', FETCHED, ...[...opening, ...mid].map(({ id }) => id).filter((id) => !ORDERS.includes(id)), ...orders], run });
   return errors;
 }
 /** What the save says: how the court was opened, and how far the contract is. */

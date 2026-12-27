@@ -17,7 +17,7 @@ export const CONTRACT_3B: TaleContract = {
       odo: 'An advance? From my harbour? I only ever gave soup.',
       replies: [
         { text: 'It is on its way', likely: 'Costs nothing. Wren writes down that you said so.', effects: [] },
-        { text: 'I will take the 40', likely: 'Brings 40 credits. Costs 1 trust with Wren. If that leaves him at 0, the harbour\'s ships come for us.', effects: [{ credits: 40 }, { trust: { who: 'hollum', n: -1 } }] },
+        { text: 'I will take the 40', likely: 'Brings 40 credits. Costs 1 trust with Wren.', effects: [{ credits: 40 }, { trust: { who: 'hollum', n: -1 } }] },
       ],
     },
     { id: '3b-one', who: 'marlow', when: 'The first order is filled', lines: ['One down! They have written a thank-you note. It is mostly about the packing.', 'Two more, captain. Watch the days left on each. They do not wait for the hauler, and nor should you.'], replies: [{ text: 'Noted' }] },

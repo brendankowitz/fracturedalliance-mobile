@@ -7,7 +7,7 @@ import { contractOf } from '@game/state';
 import { step } from '@game/step';
 import { FURNACE_PAYS, NEW_TALE, type Tale } from '@game/tale';
 import { onward, storeFor, taleFrom } from './address';
-import { afterWin, blueprintsFor, canSkipAhead, choicesOf, choose, deal, decide, hearNews, isNewer, isParting, joined, lasting, mustName, newCharter, newProfile, nextTale, parseOther, parseProfile, settle, taleStore, undecided, type Profile } from './profile';
+import { FETCHED, afterWin, blueprintsFor, canSkipAhead, choicesOf, choose, deal, decide, hearNews, isNewer, isParting, joined, lasting, mustName, newCharter, newProfile, nextTale, parseOther, parseProfile, settle, taleStore, undecided, type Profile } from './profile';
 
 const at = (words: string): Profile => taleFrom(new URLSearchParams(words), 5);
 const saved = (profile: object): Profile | null => parseProfile(JSON.stringify(profile));
@@ -38,7 +38,7 @@ describe('which story a charter is of', () => {
     expect(settle(profile, { ...run, result: 'lost' }).tale).toEqual(profile.tale);
   });
   it('ends where its charts end, and the old one goes on', () => {
-    expect([nextContracts('6', null), nextContracts('6', NEW_TALE)]).toEqual([['7'], []]);
+    expect([nextContracts('6', null), nextContracts('6', NEW_TALE)]).toEqual([['7'], ['7']]);
     expect(choicesOf(at('tale=2'))).toEqual([]);
     expect(choicesOf(afterWin(at('tale=2'), '2', 90))).toEqual(['3a', '3b']);
   });
@@ -64,6 +64,9 @@ describe('a recording that was won', () => {
       expect(undecided(afterWin({ ...after, contract: '1' }, '1', 80))).toBeNull();
     }
     expect(undecided(afterWin(at('tale=5a'), '5a', 90))).toBeNull();
+  });
+  it('has fetched Odo by the fourth contract, and not before', () => {
+    expect(['tale=3a', 'tale=4', 'tale=6'].map((search) => at(search).heard.includes(FETCHED))).toEqual([false, true, true]);
   });
   it('is paid for when the next contract begins, and only then, however often that is begun', () => {
     const credits = (profile: Profile): number => deal(profile).credits, kept = decide(won, 'kept'), burned = decide(won, 'burned');
@@ -130,8 +133,9 @@ describe('a save of the new story', () => {
     expect(saved({ ...profile, run: { ...run, tale: { kept: [7] } } })).toMatchObject({ tale: ASKED, run: null });
   });
   it('is left alone on a contract that this game has not got yet', () => {
-    const last = { ...at('tale=6'), contract: '7' };
-    expect(isNewer(JSON.stringify(last))).toBe(true);
+    const last = { ...at('tale=6'), contract: '7' }, seven = contractsOf(NEW_TALE)['7'];
+    expect(isNewer(JSON.stringify(last))).toBe(false);
+    try { Object.assign(seven, { ready: false }); expect(isNewer(JSON.stringify(last))).toBe(true); } finally { Object.assign(seven, { ready: true }); }
     expect(isNewer(JSON.stringify({ ...last, tale: null }))).toBe(false);
   });
 });
@@ -157,7 +161,7 @@ describe('two windows', () => {
 });
 
 describe('the address', () => {
-  it.each(Object.keys(contractsOf(NEW_TALE)).filter((id) => id !== '7') as ContractId[])('begins at contract %s, and can be played from there', (contract) => {
+  it.each(Object.keys(contractsOf(NEW_TALE)) as ContractId[])('begins at contract %s, and can be played from there', (contract) => {
     const profile = at(`tale=${contract}`), run = deal(profile);
     expect(saved(profile)).toEqual(profile);
     expect(run).toMatchObject({ contract, result: null });
@@ -167,7 +171,7 @@ describe('the address', () => {
   it('says what was chosen, as far as anybody can have chosen it', () => {
     expect(at('tale=6&vex=stormed&burned=1,3,9')).toMatchObject({ path: ['1', '2', '3a', '4', '5a'], tale: { kept: [2, 4], burned: [1, 3], vex: 'stormed', elder: null } });
     expect(at('tale=3a&vex=stormed&burned=4')).toMatchObject({ path: ['1', '2'], plans: ['turret'], tale: { kept: [1, 2], burned: [], vex: null } });
-    for (const words of ['tale', 'tale=', 'tale=7', 'tale=nonsense']) expect(at(words)).toEqual({ ...newProfile(5), tale: NEW_TALE });
+    for (const words of ['tale', 'tale=', 'tale=nonsense']) expect(at(words)).toEqual({ ...newProfile(5), tale: NEW_TALE });
   });
   it('leads by the other roads when it says so', () => {
     expect(at('tale=6&by=3b,5b').path).toEqual(['1', '2', '3b', '4', '5b']);

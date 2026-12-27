@@ -6,7 +6,7 @@ import { nextRaid, warning } from '@game/raid';
 import { STANDARD } from '@game/rules';
 import { contractOf, underAttack, type Colony, type GameState } from '@game/state';
 import { TELLS } from './tells';
-import { nameOf } from './tells/belt';
+import { titleOf } from './tells/belt';
 import { colonyTells } from './tells/colony';
 import { crisisWatch } from './tells/crisis';
 import { days } from './tells/words';
@@ -48,7 +48,7 @@ export function raidWatch(state: GameState): RaidWatch | null {
 /** The one line of advice that matters most just now. `all` is whether more than this rock is on the screen, so that what is said of it needs its name. */
 export function advice(state: GameState, colony: Colony, all = false): string {
   for (const what of ['urgent', 'calm'] as const) {
-    for (const tells of TELLS) { const line = tells[what]?.(state, colony); if (typeof line === 'string') return all && tells === colonyTells ? `${nameOf(state, colony.rock)}: ${line}` : line; }
+    for (const tells of TELLS) { const line = tells[what]?.(state, colony); if (typeof line === 'string') return all && tells === colonyTells ? `${titleOf(state, colony.rock)}: ${line}` : line; }
   }
   return '';
 }

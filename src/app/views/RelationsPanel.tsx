@@ -4,7 +4,7 @@ import { ORE } from '@game/content';
 import { orderOf } from '@game/orders';
 import {
   AGENTS, agentDays, agentOut, atPeace, canDeal, canGift, giftFor, canSend, canSign, canVisit, CAUGHT_TRUST, DEALS, dealWith, firstCall, GIFT, giftBrings, hasAgents, hasDeals, homeOf, isBroken, isRaiding, MOST_TRUST, pointless,
-  RIVALS, scapegoat, signsNothing, SLEEP_DAYS, TRUCE, TRUCE_TRUST, truceLeft, type Task,
+  RIVALS, scapegoat, signsNothing, takesNothing, SLEEP_DAYS, TRUCE, TRUCE_TRUST, truceLeft, type Task,
 } from '@game/relations';
 import { enemyOf } from '@game/sides';
 import type { GameState, Rival } from '@game/state';
@@ -47,7 +47,7 @@ function matter(state: GameState, who: Rival): string {
 }
 
 function Card({ session, who, open }: { readonly session: Session; readonly who: Rival; readonly open: () => void }): ReactElement {
-  const { state } = session, { name } = personOf(who, state), call = waitingCall(state, who), order = orderOf(state, who), trust = state.relations.trust[who];
+  const { state } = session, { name } = personOf(who, state), call = waitingCall(state, who, session.heard), order = orderOf(state, who), trust = state.relations.trust[who];
   return (
     <article className={`rival ${call !== null ? 'ringing' : ''}`} data-testid={`rival-${who}`}>
       <Face state={state} who={who} close />
@@ -81,7 +81,7 @@ function offers(session: Session, who: Rival, openAgent: () => void): readonly O
   const ore = giftFor(state, who), oreName = ORE[ore].name.toLowerCase(), liked = ore === GIFT.likes[who], gifted = relations.gifted.includes(who);
   const gift: Offer = {
     name: gifted ? 'Gift sent' : 'Send a gift', able: canGift(state, who, ore), go: () => { session.send({ type: 'present', who, ore }); },
-    line: gifted ? 'One each contract' : trust === MOST_TRUST ? 'No need for gifts' : `${GIFT.crates} ${oreName}, we have ${stores[ore]}`,
+    line: takesNothing(state, who) ? 'He sends them back' : gifted ? 'One each contract' : trust === MOST_TRUST ? 'No need for gifts' : `${GIFT.crates} ${oreName}, we have ${stores[ore]}`,
     sure: `Send ${GIFT.crates} ${oreName}?`, result: liked ? pleased(state, who) : 'Not what they like. No trust for it',
   };
   const left = truceLeft(state, who);
@@ -150,7 +150,7 @@ function Agent({ session, who, back }: { readonly session: Session; readonly who
 export type Talking = { readonly who: Rival; readonly about: 'all' | 'agent' } | null;
 export function RelationsPanel({ session, talking, talk }: { readonly session: Session; readonly talking: Talking; readonly talk: (to: Talking) => void }): ReactElement {
   if (talking === null) return <div className="rivals">{RIVALS.map((who) => <Card key={who} session={session} who={who} open={() => { talk({ who, about: 'all' }); }} />)}</div>;
-  const { state } = session, { who, about } = talking, { name, from } = personOf(who, state), trust = state.relations.trust[who], call = waitingCall(state, who), truce = truceLeft(state, who);
+  const { state } = session, { who, about } = talking, { name, from } = personOf(who, state), trust = state.relations.trust[who], call = waitingCall(state, who, session.heard), truce = truceLeft(state, who);
   return (
     <div className={`rivals talk about-${about}`}>
       <div className="banner">

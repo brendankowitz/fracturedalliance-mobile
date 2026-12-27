@@ -38,8 +38,8 @@ describe('a game that is opened again', () => {
   });
 });
 it.each([
-  [boats('over', 'over', 'over'), 'All 3 of their boats got over.'], [boats('back', 'over', 'back'), '1 of 3 boats got over. The others turned back.'], [boats('back', 'back', 'back'), 'None of their boats got over. They come by the bridge.'],
-])('the card says of their boats what became of them: %#', async (all, words) => {
+  [boats('over', 'over', 'over'), 'All 3 of their ferries got over.'], [boats('back', 'over', 'back'), '1 of 3 ferries got over. The others turned back.'], [boats('back', 'back', 'back'), 'None of their ferries got over. They come by the bridge.'],
+])('the card says of their ferries what became of them: %#', async (all, words) => {
   render(<joiningView.Panel session={await coming('asked', { phase: 'resting', landed, boats: all })} />);
   expect(screen.getByRole('status').textContent).toContain(words);
 });

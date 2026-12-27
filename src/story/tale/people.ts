@@ -3,6 +3,8 @@
  * Wren's already.
  */
 import { PEOPLE } from '../people';
-import { HARBOUR } from './harbour';
+import { HARBOUR, HARBOUR_KNOWN } from './harbour';
 
 export const TALE_PEOPLE: typeof PEOPLE = { ...PEOPLE, hollum: HARBOUR };
+/** The same once we know what he did. */
+export const KNOWN_PEOPLE: typeof PEOPLE = { ...PEOPLE, hollum: { ...HARBOUR, says: { ...HARBOUR.says, ...HARBOUR_KNOWN } } };

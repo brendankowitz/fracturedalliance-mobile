@@ -6,6 +6,7 @@ import { DAY } from './content';
 import { courtRock, leaveCourt, mustStay, tooLate } from './court';
 import { goHome } from './contempt';
 import type { Journey } from './journeys';
+import { isAtHarbour } from './harbour';
 import { pieceOf } from './pieces';
 import type { Raider } from './raid';
 import { isEnemy, underAttack, type Colony, type GameState } from './state';
@@ -129,7 +130,7 @@ export function flightPlan(state: GameState, to: Point, beside: number | null): 
   return {
     at: { x: at.x, y: at.y }, days: all, ember: all * a, lasts, flown, ends: anvilIn(state, at, pace, flown, flown), missed: visitsUntil(state, state.tick + flown),
     attack: attacks.find(({ finds }) => finds) ?? attacks[0] ?? null,
-    trouble: mustStay(state) ?? (beside !== null && pieceOf(state, beside) !== undefined ? 'It lies beside us already' : engines === 0 ? 'Needs a working engine' : state.burn.flight !== null ? 'We are under way' : skyOver(state.rocks[0]) !== null ? skyOver(state.rocks[0])
+    trouble: mustStay(state) ?? (isAtHarbour(state) ? 'We lie at the harbour, and we stay' : null) ?? (beside !== null && pieceOf(state, beside) !== undefined ? 'It lies beside us already' : engines === 0 ? 'Needs a working engine' : state.burn.flight !== null ? 'We are under way' : skyOver(state.rocks[0]) !== null ? skyOver(state.rocks[0])
       : clock.docked ? `The hauler is tied up here for ${say(days(staysFor(state)))} more`
       : course === null ? 'No room for us there' : tooLate(state, beside, backIn(state, at, ticks)) !== null ? tooLate(state, beside, backIn(state, at, ticks))
       : distance(here, at) < 2 ? 'We are there already' : lasts === 0 ? `Needs ${a} ember for the first day` : null),
@@ -148,7 +149,7 @@ export function missesUs(state: GameState, journey: number): boolean {
 export function canDodge(state: GameState): { readonly what: Attack; readonly ticks: number } | null {
   const a = burnsADay(state), pace = paceOf(state), away = Math.floor((MISSES + NEAR) / pace) + 1, [anvil] = state.belt.map;
   // Whichever way we fly, it is no further back than that and the same again.
-  if (pace === 0 || anvil === undefined || mustStay(state) !== null || tooLate(state, null, backIn(state, anvil, away) + away) !== null || state.burn.flight !== null || hauler(state).docked || state.rocks[0].stores.ember < a * days(away)) return null;
+  if (pace === 0 || anvil === undefined || mustStay(state) !== null || isAtHarbour(state) || tooLate(state, null, backIn(state, anvil, away) + away) !== null || state.burn.flight !== null || hauler(state).docked || state.rocks[0].stores.ember < a * days(away)) return null;
   const raid = raidsOnUs(state).find((other) => away <= looksIn(state, other) && !missesUs(state, other.id));
   return raid === undefined ? null : { what: whatIs(raid), ticks: raid.due - state.tick };
 }

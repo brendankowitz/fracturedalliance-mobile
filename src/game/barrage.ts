@@ -10,7 +10,7 @@ import { provoke } from './relations';
 import { arm } from './rival';
 import { barred } from './joining';
 import { onOurSide, OUR_SIDE } from './sides';
-import { barred as closed, courtShield, isCourt, misdrawn } from './storm';
+import { courtBars, courtShield, isCourt, misdrawn } from './storm';
 import { at, colonyAt, contractOf, finished, newBuilding, type Colony, type GameState, type Missile, type Side } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { chance } from './war';
@@ -203,7 +203,7 @@ export function grounded(state: GameState, rock: number): string | null {
   if (target === undefined || target.owner === 'us' || inPieces(state, rock)) return 'Nothing to fire at';
   if (onOurSide(state, rock)) return OUR_SIDE;
   if (barred(state, rock) !== null) return barred(state, rock);
-  const court = closed(state, rock, 'missiles');
+  const court = courtBars(state, rock, 'missiles');
   if (court !== null) return court;
   if (!state.rocks.some((colony) => colony.owner === 'us' && silos(colony) > 0)) return 'Needs a working silo';
   if (loadedNow(state) === 0) return 'The silos are empty';

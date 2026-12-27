@@ -10,12 +10,13 @@ import { Bells, firesOf } from './Bells';
 import { gunOf, headOf, pointHead, type Gun } from './guns';
 import { Shards } from './Shards';
 
-/** The picture of the ground of a rock. The courthouse stands on its own, whoever holds it, and a rock that joined ours still looks like whoever brought it. */
+/** The picture of the ground of a rock. The courthouse and the harbour stand on their own, whoever holds them, and a rock that joined ours still looks like whoever brought it. */
 export function landOf(state: GameState, { rock, owner }: Colony): string {
   const who = pieceOf(state, rock)?.who ?? owner;
-  return who === 'us' ? 'home' : isTribunal(state, rock) ? 'tribunal' : `rival-${who}`;
+  return isHarbour(state, rock) ? 'harbour' : who === 'us' ? 'home' : isTribunal(state, rock) ? 'tribunal' : `rival-${who}`;
 }
 export const isTribunal = (state: GameState, rock: number): boolean => beltRock(state, rock)?.look === 'map-tribunal';
+export const isHarbour = (state: GameState, rock: number): boolean => beltRock(state, rock)?.look === 'map-harbour';
 
 interface Stood { readonly view: Container; readonly body: Sprite; readonly gun: Gun | undefined; readonly head: Sprite | null; readonly at: Point; recoil: number }
 
@@ -38,6 +39,8 @@ export class RockPicture {
     this.#ground = place(new Sprite(look === 'home' ? art.still(look) : Texture.EMPTY), 'home');
     if (look !== 'home') this.#later(this.#ground, look, 'home');
     this.view.addChild(this.#ground, this.#things);
+    // The harbour has no buildings to look at but its own.
+    this.#things.visible = look !== 'harbour';
     // Only Anvil has bells.
     if (colony.rock === 0) this.view.addChildAt(this.#bells.view, 1);
     colony.site.seams.forEach((seam, cell) => {

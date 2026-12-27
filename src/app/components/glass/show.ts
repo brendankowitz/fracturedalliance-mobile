@@ -1,4 +1,4 @@
-/** `?glass=<caller>`, or the id of any call in the later contracts of the new story: the pane of glass over a rock at work, to look at. Nothing of the player's is read or saved. */
+/** `?glass=<caller>`, or the id of any call or demand in the later contracts of the new story: the pane of glass over a rock at work, to look at. Nothing of the player's is read or saved. */
 import { fits } from '@game/colony';
 import { CELLS } from '@game/board';
 import { BUILD_TICKS, DAY, type Kind } from '@game/content';
@@ -7,10 +7,11 @@ import { newGame } from '@game/newGame';
 import { PLAIN } from '@game/rules';
 import { newBuilding, type GameState } from '@game/state';
 import { NEW_TALE, type Tale } from '@game/tale';
-import { newProfile, type ProfileStore } from '@progress/profile';
+import { FETCHED, newProfile, type ProfileStore } from '@progress/profile';
 import { Game } from '../../Game';
 import { storyOf, type Call, type GlassLook } from '../../story';
 import { toCall } from '../../story/call';
+import { waitingCall } from '../../story/people';
 
 const reply = (text: string, more: Partial<Call['replies'][number]> = {}): Call['replies'][number] => ({ text, then: [], ...more });
 const SAMPLES: Readonly<Partial<Record<GlassLook | 'demand' | 'find', Omit<Call, 'id'>>>> = {
@@ -33,7 +34,8 @@ const SAMPLES: Readonly<Partial<Record<GlassLook | 'demand' | 'find', Omit<Call,
   somebody: { who: 'somebody', rings: true, lines: ['Hello? We were told, a long time ago, that there was no answer.', 'Is anybody there?'], replies: [reply('Yes. We are here.')] },
   recording: { who: 'crew', look: 'recording', lines: ['“Can we stop? I can stop mine. I cannot stop seven.”', 'Nobody answers.'], replies: [reply('Play it again'), reply('Keep it safe')] },
 };
-const LATER = ['3a', '3b', '4', '5a', '5b'] as const;
+const DEMAND = 'vex-';
+const LATER = ['3a', '3b', '4', '5a', '5b', '6', '7'] as const;
 const BUILT: readonly Kind[] = ['mine', 'mine', 'mine', 'solar', 'solar', 'solar', 'habitat', 'habitat', 'life', 'refinery', 'water', 'popgun'];
 
 function atWork(contract: ContractId, tale: Tale | null): GameState {
@@ -44,7 +46,18 @@ function atWork(contract: ContractId, tale: Tale | null): GameState {
   });
   state.nextId = 200;
   state.tick = 6 * DAY;
+  // The last of their trust is what takes the most words to lose.
+  if (tale !== null) state.relations.trust = { kryll: 1, hollum: 1, grund: 1 };
   return state;
+}
+
+/** One of Vex's demands, as it is met under Comms while there is a truce to lose. */
+function demanded(state: GameState, asked: string): Call | null {
+  const { relations } = state;
+  Object.assign(relations.demands, { made: Number(asked.slice(DEMAND.length)), due: state.tick + 6 * DAY });
+  relations.truce.kryll = state.tick + 30 * DAY;
+  relations.calls = [{ id: 90, who: 'kryll', about: 'demand', line: 0 }];
+  return waitingCall(state, 'kryll', [FETCHED]);
 }
 
 /** The game with somebody on the line, or null when nobody is asked for. They call again a moment after they are gone. */
@@ -52,7 +65,7 @@ export function glassGame(search: string): Game | null {
   const asked = new URLSearchParams(search).get('glass'), sample = asked === null ? undefined : SAMPLES[asked as keyof typeof SAMPLES];
   if (asked === null) return null;
   // Whatever is asked for twice in a contract is the same call, so the first will do.
-  const contract = sample !== undefined ? '2' : LATER.find((id) => asked.startsWith(id)) ?? (asked.startsWith('5') || asked.startsWith('rec-4') ? '5a' : asked.startsWith('rec-') ? '4' : '3a'), tale = sample === undefined ? NEW_TALE : null;
+  const contract = sample !== undefined ? '2' : LATER.find((id) => asked.startsWith(id)) ?? (asked.startsWith('5') || asked.startsWith('rec-4') ? '5a' : asked.startsWith('rec-') || asked.startsWith(DEMAND) ? '4' : '3a'), tale = sample === undefined ? NEW_TALE : null;
   let text: string | null = JSON.stringify({ ...newProfile(11), captain: 'union', tale, contract, path: ['1'], flown: true, run: atWork(contract, tale), heard: ['notice', 'guard'] });
   const store: ProfileStore = { read: () => text, write: (next) => { text = next; } };
   const game = new Game(store), quiet = game.watch(() => {
@@ -60,7 +73,7 @@ export function glassGame(search: string): Game | null {
     const { session } = game;
     if (session === null) return;
     quiet();
-    const story = tale === null ? null : storyOf(session.state), written = story === null ? undefined : [...story.opening, ...story.mid].find(({ id }) => id === asked), what = sample ?? (written === undefined ? null : toCall(session.state, written));
+    const story = tale === null ? null : storyOf(session.state), written = story === null ? undefined : [...story.opening, ...story.mid].find(({ id }) => id === asked), what = sample ?? (asked.startsWith(DEMAND) ? demanded(session.state, asked) : written === undefined ? null : toCall(session.state, written));
     if (what === null) return;
     const call = (): void => { session.glass = true; session.call = { ...what, id: `glass-${String(Date.now())}` }; session.changed(); };
     let next = 0;

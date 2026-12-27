@@ -1,6 +1,7 @@
 /** Contract 7: the harbour, and everybody we asked. The choice at its gate, and what follows, are in endings.ts. */
-import { CONTRACT_STORY, type ContractStory } from '../contracts';
+import { PLAY_SIX } from './contract-6';
 import type { Step } from './court';
+import { WON_BY_FORCE } from './endings';
 import { spoken, type TaleContract } from './types';
 
 const ASKED = { elder: 'asked' } as const, PUSHED = { elder: 'pushed' } as const;
@@ -16,15 +17,24 @@ export const CONTRACT_7: TaleContract = {
     },
   ],
   mid: [
-    { id: '7-friend-vex', who: 'vex', only: { vex: 'asked' }, when: 'The first battle', lines: ['Some of my ships will fly beside you. If anybody asks, you are under arrest.', 'You are being arrested in the direction of the door.'], replies: [{ text: 'I will come quietly' }] },
-    { id: '7-friend-elder', who: 'elder', only: ASKED, when: 'The first battle', lines: ['We are here. We brought everyone. Some of us brought chairs.'], replies: [{ text: 'It is good to see you' }] },
-    { id: '7-alone-vex', who: 'crew', only: { vex: 'stormed' }, when: 'The first battle', lines: ['No court ships, captain. We did look. We had left a gap for them.'], replies: [{ text: 'Close the gap' }] },
-    { id: '7-alone-elder', who: 'crew', only: PUSHED, when: 'The day after the first battle', lines: ['There is one lamp on, in one of the Elder\'s ships. A long way behind us. It is not coming any closer.', 'Hobb waved. We think that it saw.'], replies: [{ text: 'Leave our lamps on too' }] },
+    {
+      id: '7-empty-hall', only: PUSHED, when: 'As soon as that is answered', ...PLAY_SIX[0],
+      replies: [{ text: 'Go on', after: [
+        PLAY_SIX[1],
+        { who: 'odo', plain: 'It plays in an empty hall. The lamps have been switched off, in a row.', lines: ['That is him. That is how he said it to me. With the little stop in the middle.', 'They could have told everybody whose voice that is. They were the only ones who could. ...It is a very big hall.'] },
+      ] }],
+    },
+    { id: '7-pushed-vex', who: 'vex', only: { vex: 'asked', elder: 'pushed' }, when: 'Day 2 or later', lines: ['You have joined two places without a form. I would overlook the form.', 'You asked me, captain. I had thought that it was a habit.'], replies: [{ text: 'There was no time', after: [{ who: 'vex', lines: ['There was no time that night, either. I stamped it.'] }] }] },
+    { id: '7-friend-vex', who: 'vex', only: { vex: 'asked' }, when: 'The day after the harbour first came for us', lines: ['Some of my ships will fly beside you. If anybody asks, you are under arrest.', 'You are being arrested in the direction of the door.'], replies: [{ text: 'I will come quietly' }] },
+    { id: '7-friend-elder', who: 'elder', only: ASKED, when: 'The day after the harbour first came for us', lines: ['We are here. We brought everyone. Some of us brought chairs.'], replies: [{ text: 'It is good to see you' }] },
+    { id: '7-alone-vex', who: 'crew', only: { vex: 'stormed' }, when: 'The day after the harbour first came for us', lines: ['No court ships, captain. We did look. We had left a gap for them.'], replies: [{ text: 'Close the gap' }] },
+    { id: '7-alone-elder', who: 'crew', only: PUSHED, when: 'A day after that', lines: ['There is one lamp on, in one of the Elder\'s ships. A long way behind us. It is not coming any closer.', 'Hobb waved. We think that it saw.'], replies: [{ text: 'Leave our lamps on too' }] },
     { id: '7-crew', who: 'crew', when: 'Day 30 or later', lines: ['You can see the old street plan from up here. That was the station. That was a park.', 'Half of us are from down there, you know. We never said. You never asked, and that was kind.'], replies: [{ text: 'Which street was yours?', after: [{ who: 'crew', lines: ['Lamp Street, mostly. The cook says that she was two doors down from a very good bakery. The cook says so every day.'] }] }] },
     { id: '7-helion', who: 'helion', when: 'Day 45 or later', lines: ['Helion reminds you that anything found on company time belongs to the company.', 'This includes rocks, ore, recordings, and any feelings about the recordings.'], replies: [{ text: 'I do not work for you' }] },
     { id: '7-odo', who: 'odo', when: 'Day 60 or later', lines: ['I can see my kitchen from here. The light is on, and somebody has tidied it.', 'Do you know what I keep thinking about? He always held my coat. I never once asked him if he was cold.'], replies: [{ text: 'Nearly home, Odo' }] },
     { id: '7-late', who: 'marlow', look: 'advisor', when: 'Day 90 or later, before the harbour is reached', lines: ['Day 120 is not far off, captain. We could always say that we got lost.', 'I once waited for somebody to pick up, and I did not get up and go there. I think about the walk. It was not far.'], replies: [{ text: 'On we go, then' }] },
   ],
+  forced: WON_BY_FORCE,
   won: [{ who: 'crew', lines: ['That is that, then. All of it. We thought it would feel bigger.', 'Nobody wants to go to bed. The cook is making pancakes.'] }],
   lost: {
     deadline: [{ who: 'wren', lines: ['It is day 120, captain, and the harbour is still closed. I am glad that we could settle it quietly.', 'Do try again. No. That was politeness. Do not.'] }],
@@ -67,6 +77,3 @@ export const THE_CHOICE: Readonly<Record<'both' | 'force', Step>> = {
   both: { who: 'marlow', look: 'advisor', lines: ['There are two ways to do this, captain. One of them is to ring him up, and not put it down again.', 'The other one is a handle. I have sat beside a handle. I would only say that it does not feel like much.'] },
   force: { who: 'marlow', look: 'advisor', lines: ['There is only one way left, captain. I did look for the other one.', 'It was two people, and we pushed them both.'] },
 };
-
-/** The old words, which are played until the calls above have their days in src/app/story/tale/contract-7.ts. */
-export const contract7: ContractStory = CONTRACT_STORY['7'];

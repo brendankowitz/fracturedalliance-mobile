@@ -13,7 +13,8 @@ import { Said } from '../../components/Calling';
 import { GlassCall } from '../../components/glass/GlassCall';
 import { giftOf } from '../../names';
 import { Session } from '../../Session';
-import { nextCall, type Call, type Charter } from '..';
+import { nextCall, storyOf, type Call, type Charter } from '..';
+import { toCall } from '../call';
 import { waitingCall } from '../people';
 import { loadTale } from '../told';
 
@@ -84,7 +85,7 @@ describe('contract 3', () => {
 
 describe('contracts 4 and 5', () => {
   it('talk about the recording that was kept or burned', () => {
-    const about = (contract: '4' | '5a' | '5b', tale: Partial<Tale>): readonly string[] => played(game(contract, { ...NEW_TALE, ...tale }), 6).map(({ id }) => id).filter((id) => id.startsWith('rec-'));
+    const about = (contract: '4' | '5a' | '5b', tale: Partial<Tale>): readonly string[] => played(game(contract, { ...NEW_TALE, ...tale }), 6, [FETCHED]).map(({ id }) => id).filter((id) => id.startsWith('rec-'));
     expect([about('4', { kept: [3] }), about('4', { burned: [3] }), about('5a', { kept: [4] }), about('5b', { burned: [4] }), about('5a', { kept: [3] })]).toEqual([['rec-3-kept'], ['rec-3-burned'], ['rec-4-kept'], ['rec-4-burned'], []]);
   });
   it('offer a truce to whoever comes to the fifth without one, once it can be signed', () => {
@@ -98,14 +99,43 @@ describe('contracts 4 and 5', () => {
     expect(state.relations.truce.kryll).not.toBeNull();
   });
   it('have Odo say no to every demand from the store room, until everybody knows of him', () => {
-    const demand = (contract: ContractId, tale: Tale | null = NEW_TALE): Call | null => {
+    const demand = (contract: ContractId, tale: Tale | null = NEW_TALE, heard: readonly string[] = [FETCHED]): Call | null => {
       const state = game(contract, tale);
       Object.assign(state.relations.demands, { made: 1, due: state.tick + 6 * DAY });
       state.relations.calls = [{ id: 90, who: 'kryll', about: 'demand', line: 0 }];
-      return waitingCall(state, 'kryll');
+      return waitingCall(state, 'kryll', heard);
     };
     expect(demand('4')?.odo).toBe('Forty credits, to exist! I have existed for free for years. Say no.');
-    expect([demand('4', null)?.lines.length, demand('4', null)?.odo, demand('6')?.odo]).toEqual([2, undefined, undefined]);
+    expect([demand('4', null)?.lines.length, demand('4', null)?.odo, demand('6')?.odo, demand('4', NEW_TALE, [])?.odo]).toEqual([2, undefined, undefined, undefined]);
+  });
+  it('leave Odo out of it until he has been fetched', () => {
+    for (const contract of ['4', '5a', '5b'] as const) {
+      const said = (guest: boolean): string => JSON.stringify(played(game(contract), 100, guest ? [FETCHED] : []).map(({ call }) => call));
+      expect(said(true), contract).toMatch(/"look":"hiding"|"odo":/);
+      expect(said(false), contract).not.toMatch(/"look":"hiding"|"odo":/);
+    }
+  });
+  it('wait until a raid is over, but for the alarms', () => {
+    const next = (contract: ContractId, days: number, heard: readonly string[], raided = true, tale: Tale | null = NEW_TALE): string | undefined => {
+      const state = Object.assign(game(contract, tale), { tick: days * DAY });
+      if (raided) state.rocks[0].ships.push({ side: 'kryll', hull: 'contempt' } as GameState['rocks'][0]['ships'][0]);
+      state.fleet.away = { from: 0, to: 0, since: 0 } as unknown as GameState['fleet']['away'];
+      return nextCall(state, heard, charter)?.id;
+    };
+    expect([next('4', 45, [], false), next('4', 45, []), next('4', 45, [], true, null)]).toEqual(['4-hello', undefined, '4-hello']);
+    expect(next('5a', 45, [])).toBe('5a-hit');
+    expect(next('2', 19, [])).toBe('2-served-1');
+  });
+  it('say what a loss of trust comes to as things are', () => {
+    const likely = (contract: ContractId, id: string, reply: number, trust: number, tale: Tale | null = NEW_TALE): string | undefined => {
+      const state = game(contract, tale), { opening, mid } = storyOf(state), call = [...opening, ...mid].find((one) => one.id === id);
+      state.relations.trust = { kryll: trust, hollum: trust, grund: trust };
+      return call === undefined ? undefined : toCall(state, call).replies[reply]?.likely;
+    };
+    expect([2, 1, 0].map((trust) => likely('3b', '3b-wren', 1, trust))).toEqual(['Brings 40 credits. Costs 1 trust with Wren.', 'Brings 40 credits. Costs 1 trust with Wren. That leaves Wren at 0, and ships come for us.', 'Brings 40 credits. Costs no trust, as Wren has none left.']);
+    expect([1, 0].map((trust) => likely('4', '4-folder', 0, trust))).toEqual(['Costs 80 credits, and 1 trust with Vex. Brings 20 greyline in fines, if there is room. That leaves Vex at 0, and ships come for us.', 'Costs 80 credits, and no trust, as Vex has none left. Brings 20 greyline in fines, if there is room.']);
+    // The Elder never sends ships.
+    expect([1, 0].map((trust) => likely('5b', '5b-elder', 1, trust))).toEqual(['Costs 1 trust with the Elder.', 'Costs no trust, as the Elder has none left.']);
   });
 });
 
@@ -117,6 +147,61 @@ it('shows on the glass whose opinion it is', () => {
   screen.getByText('Odo, from the store room');
   screen.getByText('I have known fish that were warmer.');
   vi.useRealTimers();
+});
+
+describe('contract 6', () => {
+  const on = (tale: Partial<Tale> = {}, path: readonly ContractId[] = ['1', '2', '3a', '4', '5a']): { readonly state: GameState; readonly ids: () => readonly string[] } => {
+    const state = game('6', { ...NEW_TALE, vex: 'asked', ...tale });
+    return { state, ids: () => {
+      const heard: string[] = [FETCHED];
+      for (let call = nextCall(state, heard, { ...charter, path }); call !== null; call = nextCall(state, heard, { ...charter, path })) heard.push(call.id);
+      return heard.slice(1);
+    } };
+  };
+  it('begins with whoever we asked, or with our own crew', () => {
+    const [asked, stormed] = [on().ids(), on({ vex: 'stormed' }).ids()];
+    expect([asked.includes('6-money-vex'), asked.includes('6-money-crew'), stormed.includes('6-money-vex'), stormed.includes('6-money-crew')]).toEqual([true, false, false, true]);
+  });
+  it('tells what has become of the gunship, once, in each charter', () => {
+    const which = (vex: 'asked' | 'stormed', five: '5a' | '5b'): readonly string[] => { const { state, ids } = on({ vex }, ['1', '2', '3a', '4', five]); state.tick = 15 * DAY; return ids().filter((id) => id.startsWith('6-gunship')); };
+    expect([which('asked', '5a'), which('stormed', '5a'), which('asked', '5b'), which('stormed', '5b')]).toEqual([['6-gunship-sorry'], ['6-gunship-bread'], ['6-gunship-home'], ['6-gunship-adrift']]);
+  });
+  it('has the Elder ask for recording six once they would come, and not before', () => {
+    const { state, ids } = on();
+    state.tick = 40 * DAY;
+    expect(ids()).toContain('6-ask-roof');
+    expect(ids()).not.toContain('6-ask-read');
+    state.joining.held = 3;
+    state.relations.trust.grund = 4;
+    expect(ids()).toEqual(expect.arrayContaining(['6-ask-raid', '6-ask-read']));
+    expect(ids()).not.toContain('6-ask-roof');
+  });
+  it('lends a ship only to whoever has none', () => {
+    const { state, ids } = on({}, ['1', '2', '3a', '4', '5b']);
+    state.tick = 5 * DAY;
+    expect(ids()).toContain('6-ships-vex');
+    state.fleet.ships.push({ id: 900, name: 'Second Helping', hull: 'fighter', parts: [], whole: 1, at: 0, ready: 0, stays: false, flown: false });
+    expect(ids()).not.toContain('6-ships-vex');
+  });
+  it('has Marlow, and not Helion, say that the purse is empty', () => {
+    const { state } = on(), { opening, mid } = storyOf(state);
+    state.crewUnpaid = true;
+    const heard = [FETCHED, ...[...opening, ...mid].map(({ id }) => id)], call = nextCall(state, heard, charter);
+    expect([call?.id, call?.look]).toEqual(['tab-full', 'advisor']);
+  });
+});
+
+it('contract 7 lets only those speak who are still with us', () => {
+  const heard = (vex: 'asked' | 'stormed', elder: 'asked' | 'pushed'): readonly string[] => {
+    const state = game('7', { ...NEW_TALE, vex, elder }), ids = [FETCHED];
+    state.tick = 40 * DAY;
+    state.relations.raids.hollum.last = 30 * DAY;
+    for (let call = nextCall(state, ids, charter); call !== null; call = nextCall(state, ids, charter)) ids.push(call.id);
+    return ids.filter((id) => /empty|pushed|friend|alone/.test(id));
+  };
+  expect(heard('asked', 'asked')).toEqual(['7-friend-vex', '7-friend-elder']);
+  expect(heard('stormed', 'pushed')).toEqual(['7-empty-hall', '7-alone-vex', '7-alone-elder']);
+  expect(heard('asked', 'pushed')).toEqual(['7-empty-hall', '7-pushed-vex', '7-friend-vex', '7-alone-elder']);
 });
 
 describe('Odo, whom everybody thinks dead', () => {

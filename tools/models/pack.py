@@ -7,9 +7,9 @@ from figures import FIGURES, frame
 EFFECTS = {'boom': 12, 'smoke': 1, 'flame': 8, 'trail': 8, 'fire': 8, 'bridge': 7, 'bridge_rail': 7, 'plates': 4, 'clamps': 2, 'rubble': 8, 'cart': 1}  # and how many frames lie side by side
 # Px in the file for each board px. The larger ships are drawn smaller on the phone, and a sheet must stay under 400 kB.
 DENSITY = {'turn-fighter': 2, 'turn-odo': 2, 'turn-bastion': 1.7, 'turn-freighter': 1.7, 'turn-grund': 1.7, 'turn-contempt': 1.6, 'turn-helion': 2,
-           'turn-blast': 2, 'turn-scatter': 2, 'turn-burner': 2, 'turn-breaker': 2, 'turn-decoy': 2}
+           'turn-ferry': 2, 'turn-blast': 2, 'turn-scatter': 2, 'turn-burner': 2, 'turn-breaker': 2, 'turn-decoy': 2}
 # Pictures as large as the board. They keep their detail at a lower quality, and the game must stay small.
-LARGE = ('rival-', 'tribunal', 'hall-')
+LARGE = ('rival-', 'tribunal', 'hall-', 'harbour', 'last-')
 
 
 # Missiles are rendered 64 px wide. Their nozzles glow further than that, so each frame is packed 80 px wide.
@@ -189,12 +189,40 @@ def figure(who):
     return {'size': sheet.size, 'frame': size, 'parts': {n: (box[0], box[1], *img.size, *places[n]) for n, (box, img) in cut_.items()}}
 
 
+# Everything at the harbour that can be lit on its own.
+HARBOUR_LIGHTS = ('1', '2', '3', '4', 'doors-1', 'doors-2', 'doors-3', 'doors-4', 'kitchen', 'gate')
+
+
+def harbour(density=1.5):
+    """It was baked in the dark, and once with each light. What a light adds is a picture on black, to be laid over it as light. All of them go into one file, one below the other,
+    with where each belongs: [x, y, wide, high, y in the file], in px of the file. Its gate standing open covers the shut one, and has a file of its own."""
+    flat = lambda name: (lambda a: a[..., :3] * a[..., 3:] / 255)(np.asarray(bloom(clean(Image.open(src / f'{name}.png').convert('RGBA')))).astype(float))
+    dark, cuts = flat('harbour'), {}
+    for name in HARBOUR_LIGHTS:
+        # A bake is never without noise, and that is not light.
+        more = np.clip((flat(f'harbour-{name}') - dark - 5) * 1.05, 0, 255)
+        img = Image.fromarray(more.round().astype('uint8'), 'RGB').filter(ImageFilter.MedianFilter(3))
+        img = img.resize((round(img.width * density / 2), round(img.height * density / 2)), Image.LANCZOS)
+        box = Image.fromarray(((np.asarray(img).max(-1) > 6) * 255).astype('uint8')).filter(ImageFilter.MedianFilter(3)).getbbox()
+        cuts[name] = (box, img.crop(box))
+    sheet, y, places = Image.new('RGB', (max(i.width for _, i in cuts.values()), sum(i.height + 2 for _, i in cuts.values()))), 0, {}
+    for name, (box, img) in cuts.items():
+        sheet.paste(img, (0, y))
+        places[name], y = (box[0], box[1], *img.size, y), y + img.height + 2
+    sheet.save(dst / 'harbour-lights.webp', quality=80, method=6)
+    (dst / 'harbour.json').write_text(json.dumps({'density': density, 'lights': places}) + '\n')
+    a, b = (np.asarray(bloom(clean(Image.open(src / f'{n}.png').convert('RGBA')))).astype(float) for n in ('harbour-welcome', 'harbour-gate'))
+    differs = Image.fromarray(((np.abs(a - b).max(-1) > 26) * 255).astype('uint8')).filter(ImageFilter.MedianFilter(7)).filter(ImageFilter.MaxFilter(15)).filter(ImageFilter.GaussianBlur(4))
+    a[..., 3] *= np.asarray(differs).astype(float) / 255
+    Image.fromarray(a.round().astype('uint8'), 'RGBA').save(dst / 'harbour-welcome.webp', quality=80, alpha_quality=80, method=6)
+
+
 UNCLEANED = ('glue', 'flag')  # rendered without a shadow, and glue is meant to be seen through
-NOT_PICKED = ('turret_base', 'popgun_base', 'catcher_base', 'canteen_dark', 'home', 'rival', 'pebble', 'bell', 'scaffold', 'command', 'map', 'tribunal', 'crater', 'half', 'wreck', 'hall', *UNCLEANED)
+NOT_PICKED = ('turret_base', 'popgun_base', 'catcher_base', 'canteen_dark', 'home', 'rival', 'pebble', 'bell', 'scaffold', 'command', 'map', 'tribunal', 'crater', 'half', 'wreck', 'hall', 'harbour', 'last', *UNCLEANED)
 UNLIT = ('home', 'rival')  # packed before lamps had halos
 
 for f in sorted(src.iterdir()):
-    if f.suffix == '.png' and '@' not in f.stem:
+    if f.suffix == '.png' and '@' not in f.stem and not f.stem.startswith('harbour-'):
         img, small = Image.open(f).convert('RGBA'), {'quality': 88, 'method': 6}
         if f.stem.startswith('turn-'):
             img = turning(img, *grid(f.stem), density=DENSITY.get(f.stem, 2.2), margin=MARGIN.get(f.stem, 0))
@@ -227,13 +255,15 @@ for f in sorted(src.iterdir()):
         img.save(dst / (f.stem + '.webp'), **small)
     elif f.suffix == '.jpg':
         shutil.copy(f, dst)
+if (src / 'harbour-welcome.png').exists():
+    harbour()
 figures = {who: figure(who) for who in FIGURES if (src / f'{who}@head.png').exists()}
 if figures:
     known = json.loads((dst / 'figures.json').read_text()) if (dst / 'figures.json').exists() else {}
     (dst / 'figures.json').write_text('{\n' + ',\n'.join(f'  {json.dumps(who)}: {json.dumps(at)}' for who, at in sorted({**known, **figures}.items())) + '\n}\n')
 bad = []
 for f in sorted(src.glob('*.png')):
-    if '@' in f.stem:
+    if '@' in f.stem or f.stem.startswith('harbour-'):
         continue
     sheets = [(f.stem, *grid(f.stem))] if f.stem.startswith('turn-') else [(f.stem, EFFECTS.get(f.stem, 1), 1)] if f.stem in EFFECTS or f.stem.startswith('icon-') else [(f'icon-{f.stem}', 1, 1)]
     bad += [name for name, cols, rows in sheets if (dst / f'{name}.webp').exists() and cut(dst / f'{name}.webp', cols, rows)]

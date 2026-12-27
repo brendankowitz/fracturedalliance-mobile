@@ -8,6 +8,7 @@ import { canVisit, homeOf, isSpared, MOST_TRUST, raidsBy, truceLeft } from '@gam
 import { DAY, ORE, ORES } from '@game/content';
 import { breaksTruce, fleetDays, hasDock, isFlagship, isHome, sailors, stuck, type FleetCommand } from '@game/fleet';
 import { FREIGHTER, flightOf, freightTrip, resale, waitsFor, type Cargo, type Route } from '@game/freight';
+import { harbourRock } from '@game/harbour';
 import { barred } from '@game/joining';
 import { enginesOn, flightPlan } from '@game/move';
 import { RUN_UP, runLacks } from '@game/ram';
@@ -19,7 +20,7 @@ import { mapArt, seamArt, urlOf } from '@render/pictures';
 import type { CueName } from '../audio/cues';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
-import { hasWhat, nameOf } from '../tells/belt';
+import { hasWhat, nameOf, titleOf } from '../tells/belt';
 import { askThem } from '../tells/joining';
 import { atStart } from '../story/people';
 import { ownerOf, shortOf } from '../story/who';
@@ -29,6 +30,7 @@ import { BuyerCard, CourtCard } from './court';
 import { WinCard } from './joining';
 import { stormTells } from '../tells/storm';
 import { StormCard } from './storm';
+import { HarbourCard, isTheHarbour } from './harbour';
 import { MoveButton, MoveCard, RamButton, RamWords, UnderWay, canMove, planMove } from './moving';
 import type { Drag, View } from './view';
 import './scan.css';
@@ -95,7 +97,7 @@ function pull(session: Session, map: BeltMap, { held: from, to: finger, phase }:
   if (phase === 'move') {
     const more = flight !== null ? flight.trouble ?? `${away(flight.days)}, ${flight.ember === 0 ? 'no' : flight.ember} ember${flight.lasts < flight.days ? ', which we have not' : ''}` : offer === null ? (to === null ? 'Pull it to a rock' : beltRock(state, to)?.broken === true ? 'Broken. Nobody is there' : livesIn(state, beltRock(state, to)?.owner ?? 'us')) : offer.trip.trouble ?? `${away(offer.trip.days)}${offer.send?.type === 'sendFleet' ? '' : `, ${price(offer.trip.credits)}`}${offer.trip.risk === null ? '' : state.belt.shape === 'orbit' ? ', maybe mines' : ', mines'}`;
     // While it is pulled, no card covers the map.
-    const before = session.looks.map.pull, now = { from, to, finger, open, says: flight !== null ? 'Move the rock here' : offer?.says ?? (to === null ? nameOf(state, from) : nameOf(state, to)), more: to !== null && offer === null && beltRock(state, to)?.owner === null ? 'Nothing left to do there' : more, able: flight !== null ? flight.trouble === null : offer !== null && offer.trip.trouble === null };
+    const before = session.looks.map.pull, now = { from, to, finger, open, says: flight !== null ? 'Move the rock here' : offer?.says ?? titleOf(state, to ?? from), more: to !== null && offer === null && beltRock(state, to)?.owner === null ? 'Nothing left to do there' : more, able: flight !== null ? flight.trouble === null : offer !== null && offer.trip.trouble === null };
     session.looks.map = { ...session.looks.map, rock: null, from: null, pull: now, spot: null };
     // The picture follows the finger by itself. The rest is only told when the line says something else.
     if (before === null || before.from !== now.from || before.to !== now.to || before.says !== now.says || before.more !== now.more || before.able !== now.able) session.changed();
@@ -166,7 +168,7 @@ const CARGO: Readonly<Record<Cargo, string>> = { ore: 'Ore', water: 'Water', air
 function Between({ session, from, to, back }: { readonly session: Session; readonly from: number; readonly to: number; readonly back: () => void }): ReactElement {
   const { state } = session, { asked, ask } = useSure<Cargo | 'people' | 'fleet' | 'clear'>(), [anyway, setAnyway] = useState(false), movers = moveTrip(state, from, to), sweep = scoutTrip(state, from, to), fleet = fleetTrip(state, from, to);
   if (!anyway && minesBetween(state, from, to).length > 0) return (
-    <Card look="icon-freighter" title={`${nameOf(state, from)} to ${nameOf(state, to)}`} actions={
+    <Card look="icon-freighter" title={`${titleOf(state, from)} to ${nameOf(state, to)}`} actions={
       <>
         <button type="button" className="go dim" onClick={back}>Back</button>
         {from === 0 && canMove(state) && <MoveButton session={session} beside={to} name="Move the rock" />}
@@ -194,7 +196,7 @@ function Between({ session, from, to, back }: { readonly session: Session; reado
     }}>{asked === what && trip.trouble === null ? (what === 'fleet' ? 'Sure?' : `${price(trip.credits)}?`) : name}</button>
   );
   return (
-    <Card look="icon-freighter" title={`${nameOf(state, from)} to ${nameOf(state, to)}`} actions={<>{from === 0 && canMove(state) ? <MoveButton session={session} beside={to} name={hasDock(state) ? 'Move' : 'Move the rock'} /> : <button type="button" className="go dim" onClick={back}>Back</button>}{(['ore', 'water', 'air'] as const).map((cargo) => button(cargo, CARGO[cargo]))}{button('people', 'People')}{hasDock(state) && button('fleet', 'Fleet')}</>}>
+    <Card look="icon-freighter" title={`${titleOf(state, from)} to ${nameOf(state, to)}`} actions={<>{from === 0 && canMove(state) ? <MoveButton session={session} beside={to} name={hasDock(state) ? 'Move' : 'Move the rock'} /> : <button type="button" className="go dim" onClick={back}>Back</button>}{(['ore', 'water', 'air'] as const).map((cargo) => button(cargo, CARGO[cargo]))}{button('people', 'People')}{hasDock(state) && button('fleet', 'Fleet')}</>}>
       {asked !== null && trip.trouble === null && trip.risk !== null ? <p className="amber">{trip.risk}.</p> : <p className={asked !== null && trip.trouble !== null ? 'red' : ''}>{says}</p>}
     </Card>
   );
@@ -204,7 +206,7 @@ function Between({ session, from, to, back }: { readonly session: Session; reado
 function Guard({ session, from, to }: { readonly session: Session; readonly from: number; readonly to: number }): ReactElement {
   const { state } = session, trip = fleetTrip(state, from, to), many = sailors(state, from).length;
   return (
-    <Card look="icon-fighter" title={`${nameOf(state, from)} to ${nameOf(state, to)}`} actions={
+    <Card look="icon-fighter" title={`${titleOf(state, from)} to ${nameOf(state, to)}`} actions={
       <>
         <Close session={session} />
         <button type="button" className="go dim" data-testid="freight" onClick={() => { notFleet(session, to, from); }}>Freight</button>
@@ -260,13 +262,13 @@ function Ours({ session, rock }: { readonly session: Session; readonly rock: num
   const back = (): void => { setPage('rock'); }, more = (): void => { if (rest.length > 0) setPage('where'); else if (next !== undefined) hold(session, next.rock, rock); };
   if (page === 'freight' && routes.length > 0) return <Freighters session={session} routes={routes} back={back} more={more} />;
   if (page === 'where') return (
-    <Card look="icon-freighter" title={`From ${spot.name} to where?`} actions={<><button type="button" className="go dim" onClick={back}>Back</button>{others.map((home) => <button type="button" key={home.rock} className="go dim" data-testid={`to-${home.rock}`} onClick={() => { hold(session, home.rock, rock); }}>{nameOf(state, home.rock)}</button>)}</>}>
+    <Card look="icon-freighter" title={`From ${spot.name} to where?`} actions={<><button type="button" className="go dim" onClick={back}>Back</button>{others.map((home) => <button type="button" key={home.rock} className="go dim" data-testid={`to-${home.rock}`} onClick={() => { hold(session, home.rock, rock); }}>{titleOf(state, home.rock)}</button>)}</>}>
       <p>Pick a rock. A line pulled on the map does the same.</p>
     </Card>
   );
   const s = supply(state, colony), dry = colony.people > Math.min(s.air, s.water);
   return (
-    <Card look={mapArt(spot)} title={spot.name} actions={
+    <Card look={mapArt(spot)} title={atStart(spot.name)} actions={
       <>
         <Close session={session} />
         {next !== undefined && <button type="button" className="go dim" data-testid="freight" onClick={() => { if (routes.length > 0) setPage('freight'); else more(); }}>{routes.length > 0 ? 'Freighters' : 'Send freight'}</button>}
@@ -300,7 +302,7 @@ function Theirs({ session, rock, owner }: { readonly session: Session; readonly 
   // With a fleet and engines there are five buttons, and only a word fits on each.
   const short = engines && fleet !== null;
   return (
-    <Card tall={asked === 'ram' || (comms && lacks !== null)} look={mapArt(spot)} title={spot.name} actions={
+    <Card tall={asked === 'ram' || (comms && lacks !== null)} look={mapArt(spot)} title={atStart(spot.name)} actions={
       <>
         <Close session={session} />
         {known && <button type="button" className="go dim" onClick={() => { session.visit(rock); }}>{short ? 'Look' : 'Have a look'}</button>}
@@ -336,7 +338,7 @@ function ScanPanel({ session }: { readonly session: Session }): ReactElement | n
   );
   if (spot !== null) return <>{list}<div className="slot" key="move"><MoveCard session={session} spot={spot} back={() => { hold(session, spot.beside, spot.beside === null ? null : 0); }} gone={() => { hold(session, null); }} /></div></>;
   if (rock === null) return list;
-  return <>{list}<div className="slot" key={rock}>{rock === session.state.storm.rock ? <StormCard session={session} rock={rock} close={close} /> : isCourt ? <CourtCard session={session} rock={rock} close={close} /> : look === 'map-helion' ? <BuyerCard session={session} rock={rock} close={close} /> : owner === 'us' ? <Ours session={session} rock={rock} /> : owner === null ? <Free session={session} rock={rock} /> : owner === contractOf(session.state).joins?.who ? <WinCard session={session} rock={rock} who={owner} /> : <Theirs session={session} rock={rock} owner={owner} />}</div></>;
+  return <>{list}<div className="slot" key={rock}>{isTheHarbour(session, rock) ? <HarbourCard session={session} rock={rock} close={close} /> : rock === session.state.storm.rock ? <StormCard session={session} rock={rock} close={close} /> : isCourt ? <CourtCard session={session} rock={rock} close={close} /> : look === 'map-helion' ? <BuyerCard session={session} rock={rock} close={close} /> : owner === 'us' ? <Ours session={session} rock={rock} /> : owner === null ? <Free session={session} rock={rock} /> : owner === contractOf(session.state).joins?.who ? <WinCard session={session} rock={rock} who={owner} /> : <Theirs session={session} rock={rock} owner={owner} />}</div></>;
 }
 
 /** The day after which there is time for scouting in a contract that is about crates. */
@@ -348,6 +350,8 @@ function hint({ state, looks }: Session): string | null {
   // The gunship and the Annex are behind us.
   if (state.storm.phase !== 'shut') return stormTells.calm?.(state, state.rocks[0]) ?? null;
   if (looks.map.fleet === true) return 'Pull a line to where the fleet should go.';
+  const dock = harbourRock(state);
+  if (dock !== undefined && state.harbour.phase === 'away' && state.burn.flight === null) return canMove(state) ? 'Tap the harbour to take the whole rock there.' : 'The whole rock has to fly to the harbour. Build a rock engine under Rock.';
   if (isLast(state) && state.court.phase === 'way' && canMove(state)) return `Tap ${courtRock(state)?.name ?? 'Tribunal'} to take the whole rock there.`;
   if (state.court.phase === 'sell' && canMove(state)) return 'Tap Helion’s ship to take the record there.';
   const whom = contractOf(state).joins?.who, theirs = whom === undefined ? undefined : homeOf(state, whom);

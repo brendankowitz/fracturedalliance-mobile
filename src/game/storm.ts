@@ -71,7 +71,7 @@ export const isGuarded = (state: GameState, colony: Colony): boolean => isCourt(
 export const daysToHearing = ({ storm: { since }, tick }: GameState): number => Math.max(1, Math.ceil((since - tick) / DAY + HEARING.days));
 
 /** Why nothing of ours can go for the court with these arms, in words for the player. Null for any other rock, and while it is being stormed with them. */
-export function barred(state: GameState, rock: number, arms: 'ships' | 'missiles'): string | null {
+export function courtBars(state: GameState, rock: number, arms: 'ships' | 'missiles'): string | null {
   const { storm: { phase } } = state;
   if (!isCourt(state, rock)) return null;
   switch (phase) {

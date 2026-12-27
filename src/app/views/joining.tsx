@@ -12,7 +12,7 @@ import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
 import { atStart } from '../story/people';
 import { shortOf } from '../story/who';
-import { nameOf } from '../tells/belt';
+import { titleOf } from '../tells/belt';
 import { Card } from './Card';
 import { canMove, MoveButton } from './moving';
 
@@ -28,7 +28,7 @@ function Promise({ state, who, how }: { readonly state: GameState; readonly who:
   const ember = burnsADay(state);
   if (how === 'asked') return [<p key="what">They bring their rock to ours, and stay. We steer for a minute.</p>, <p key="trust" className="green">{trusts(state, who, how)}</p>];
   return [
-    <p key="what">Their people leave in boats. We get the rock, empty.{ember === 0 ? '' : ` Costs ${ember} ember.`}</p>,
+    <p key="what">Their people leave in their ships. We get the rock, empty.{ember === 0 ? '' : ` Costs ${ember} ember.`}</p>,
     <p key="trust" className="amber">{trusts(state, who, how)}</p>,
     ...(state.tale !== null && !canCall({ ...state.tale, elder: 'pushed' }) ? [<p key="last" className="red">After the court, nobody is left to make the call with us. Only force remains.</p>] : []),
   ];
@@ -42,7 +42,7 @@ export function WinCard({ session, rock, who }: { readonly session: Session; rea
     <button type="button" className={`go ${asked === how ? (how === 'pushed' ? 'hot' : '') : how === 'asked' ? '' : 'dim'}`} data-testid={how} disabled={lacks !== null} onClick={() => { ask(how, () => { if (session.send({ type: 'join', rock, how })) session.setSpeed(1); }); }}>{asked === how ? sure : name}</button>
   );
   return (
-    <Card tall look={`map-${who}`} title={nameOf(state, rock)} actions={
+    <Card tall look={`map-${who}`} title={titleOf(state, rock)} actions={
       <>
         <button type="button" className="go dim" onClick={() => { session.looks.map = { rock: null, from: null, pull: null, spot: null }; session.changed(); }}>Close</button>
         <button type="button" className="go dim" onClick={() => { session.visit(rock); }}>Look</button>

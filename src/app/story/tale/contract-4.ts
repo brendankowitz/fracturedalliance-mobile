@@ -7,6 +7,7 @@ const from = (day: number): When => (s) => dayOf(s) >= day;
 const { '4-hello': hello, '4-truce': truce, '4-orders': orders, '4-freight': freight, '4-alarm': alarm, '4-why': why, '4-sign': sign, '4-deal': deal, '4-agent': agent } = old.when;
 export const contract4: ContractCalls = {
   ...old,
+  alarms: ['4-alarm'],
   when: {
     '4-hello': hello, '4-refuse': () => true, '4-truce': truce, '4-orders': orders, '4-freight': freight, '4-alarm': alarm, '4-why': why, '4-sign': sign, '4-deal': deal, '4-agent': agent,
     'rec-3-kept': (s) => dayOf(s) >= 2 && s.tale?.kept.includes(3) === true, 'rec-3-burned': (s) => dayOf(s) >= 2 && s.tale?.burned.includes(3) === true,

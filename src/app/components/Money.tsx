@@ -36,7 +36,7 @@ function EachDay({ state }: { readonly state: GameState }): ReactElement {
           <Sum key="upkeep" name="Upkeep" of={`${count(running, 'building', 'buildings')}, ${UPKEEP} each`} n={-upkeep} />]
       )) : rocks.map((colony) => {
         const { each, halved, rent, canteen, running, upkeep } = daily(state, colony);
-        return <Sum key={colony.rock} name={nameOf(state, colony)} of={`${count(colony.people, 'person pays', 'people pay')} ${rate(each)}${halved ? ', halved' : ''}. ${canteen > 0 ? `Canteen ${canteen}. ` : ''}${count(running, 'building costs', 'buildings cost')} ${UPKEEP}.`} n={rent + canteen - upkeep} />;
+        return <Sum key={colony.rock} name={atStart(nameOf(state, colony))} of={`${count(colony.people, 'person pays', 'people pay')} ${rate(each)}${halved ? ', halved' : ''}. ${canteen > 0 ? `Canteen ${canteen}. ` : ''}${count(running, 'building costs', 'buildings cost')} ${UPKEEP}.`} n={rent + canteen - upkeep} />;
       })}
       {dueOf(state) > 0 && <Sum name={`To ${theTab(state)}`} of="Half of a good day" n={-dueOf(state)} />}
       <Sum name="Every day" n={banked(state)} total />
@@ -82,7 +82,7 @@ export function MoneySheet({ session }: { readonly session: Session }): ReactEle
         <div className="led center"><h2>{Math.floor(state.credits).toLocaleString('en')} credits</h2></div>
         <div className="led about">
           <EachDay state={state} />
-          <p>{many && `${nameOf(state, rock)}: `}{whyRent(state, rock)} {Math.floor(state.credits) === 0 && (state.tab === 0 ? `What upkeep you cannot pay goes on ${theTab(state)}.` : state.tab < TAB.most ? '' : 'No more is written on it.')}</p>
+          <p>{many && `${atStart(nameOf(state, rock))}: `}{whyRent(state, rock)} {Math.floor(state.credits) === 0 && (state.tab === 0 ? `What upkeep you cannot pay goes on ${theTab(state)}.` : state.tab < TAB.most ? '' : 'No more is written on it.')}</p>
           <h3>{clock.docked ? `The ${lander(state)} is here for ${days(staysFor(state))}` : `When the ${lander(state)} lands, in ${days(clock.ticks)}`}</h3>
           {isPatches(state) ? <AtShips state={state} /> : <AtHauler state={state} />}
         </div>
