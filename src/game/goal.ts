@@ -6,6 +6,7 @@ import { atCourt, BROADCAST_DAYS, broadcastDay, courtRock, endingDone, NEAR } fr
 import { BUILD_TICKS, DAY, ORE, type Kind } from './content';
 import { fleetDays } from './fleet';
 import { fastest } from './move';
+import { STREETS, type Street } from './harbour';
 import { isPart } from './pieces';
 import { RUN_UP } from './ram';
 import { homeOf, MOST_TRUST, TRUCE, truceLeft } from './relations';
@@ -25,6 +26,7 @@ export function goalLine(goal: Goal): string {
     case 'breakOrPeace': return `Break one side, or reach trust ${goal.trust} with both`;
     case 'reach': return `Reach the ${goal.place}`;
     case 'join': return 'Bring the Elder’s rock to ours';
+    case 'harbour': return 'Reach the harbour';
   }
 }
 
@@ -59,6 +61,10 @@ export function goalOf(state: GameState): Progress {
       const { joins } = contractOf(state), won = joins !== undefined && isPart(state, joins.who);
       if (joins === undefined || won) return { done: 1, of: 1, text: 'The Elder’s rock is one with ours' };
       return { done: 0, of: 1, text: `Trust ${Math.min(relations.trust[joins.who], joins.trust)} of ${joins.trust}, raids held off ${Math.min(state.joining.held, joins.held)} of ${joins.held}` };
+    }
+    case 'harbour': {
+      const { phase, streets } = state.harbour, are = (now: Street): number => streets.filter((street) => street === now).length;
+      return { done: Number(phase === 'over'), of: 1, text: { away: goalLine(goal), gate: 'At the harbour gate', line: `${are('open')} of ${STREETS} streets have opened`, push: `${are('dark')} of ${STREETS} streets are empty`, over: 'It is over' }[phase] };
     }
     case 'reach': {
       const { phase } = state.court, done = endingDone(state);

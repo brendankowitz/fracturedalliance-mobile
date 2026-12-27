@@ -13,6 +13,7 @@ import type { SidesState } from './sides';
 import type { FindsState } from './finds';
 import type { FleetState } from './fleet';
 import type { Hull, Part } from './hulls';
+import type { HarbourState } from './harbour';
 import type { JoiningState } from './joining';
 import type { OrdersState } from './orders';
 import type { PlansState } from './plans';
@@ -189,6 +190,7 @@ export interface Slices {
   sides: SidesState;
   court: CourtState;
   joining: JoiningState;
+  harbour: HarbourState;
 }
 
 export interface GameState extends Slices {
@@ -238,7 +240,7 @@ export function newColony(rock: number, owner: Owner, site: Site, people: number
 export const contractOf = (state: GameState): ContractDef => (state.mode === 'quick' ? (isTide(state) ? FALLING_BELT : OPEN_BELT) : contractsOf(state.tale)[state.contract]);
 /** Whoever has got as far as the courthouse is in time, and nobody counts the days after that. */
 export const lastDay = (state: GameState): number => Math.round(contractOf(state).deadline * state.rules.deadline);
-export const deadlineOf = (state: GameState): number => (state.court.phase === 'way' && !state.court.reached ? lastDay(state) : Infinity);
+export const deadlineOf = (state: GameState): number => (state.court.phase === 'way' && !state.court.reached && state.harbour.phase === 'away' ? lastDay(state) : Infinity);
 /** Days are counted from 1. */
 export const dayOf = (state: GameState): number => Math.floor(state.tick / DAY) + 1;
 export const colonyAt = (state: GameState, rock: number): Colony | undefined => state.rocks.find((colony) => colony.rock === rock);

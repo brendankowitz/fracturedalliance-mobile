@@ -7,6 +7,7 @@ import { DAY, ORES, SHIELD, TICKS_PER_SECOND } from './content';
 import { fallAt, type Warhead } from './barrage';
 import { bringContempt } from './contempt';
 import { scramble } from './fleet';
+import { backToGate } from './harbour';
 import { HULLS, newShip, newWarship, type Hull } from './hulls';
 import { sendOff } from './journeys';
 import { missesUs } from './move';
@@ -112,6 +113,7 @@ export function strike(state: GameState, colony: Colony, cell: number, from: Poi
   events.push({ type: 'destroyed', rock, cell, at: from });
   if (building.kind === 'command') {
     // Losing Anvil's loses the contract.
+    if (backToGate(state, colony, events)) return;
     if (colony === state.rocks[0]) { state.result = 'lost'; events.push({ type: 'lost' }); return; }
     events.push({ type: 'fallen', rock, owner: colony.owner });
   }
