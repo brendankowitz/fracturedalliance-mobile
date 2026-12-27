@@ -11,7 +11,6 @@ import { dayOf, finished, underAttack, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { askedFor, canBuy, hauler, staysFor } from '@game/trade';
 import { isTurret } from '@game/turrets';
-import { nextCall, NO_CHARTER } from '../../src/app/story';
 import { worth } from './player';
 
 const EVERY = Array.from({ length: CELLS }, (_, cell) => cell);
@@ -30,14 +29,6 @@ function build(state: GameState, kind: Kind, keep: number, on?: Ore): boolean {
 /** More room for people, wherever there is the least of it. */
 const grow = (state: GameState, keep: number): boolean => { const need = tightest(supply(state, state.rocks[0], true)); return build(state, need === 'housing' ? 'habitat' : need === 'air' ? 'life' : 'water', keep); };
 
-function answer(state: GameState): void {
-  const call = nextCall(state, [], NO_CHARTER), reply = call?.replies.find(({ cost = [] }) => !cost.some((effect) => 'credits' in effect && state.credits + effect.credits < 200));
-  if (call === null || reply === undefined) return;
-  for (const effect of reply.cost ?? []) apply(state, { type: 'effect', rock: 0, effect });
-  let last = reply;
-  while (last.after?.replies[0] !== undefined) last = last.after.replies[0];
-  for (const command of last.then) apply(state, command);
-}
 function mend(state: GameState): void {
   const [anvil] = state.rocks;
   for (const b of anvil.buildings) if (b.hurt) apply(state, { type: 'repair', rock: 0, cell: b.cell });
@@ -55,7 +46,6 @@ function inPatches(state: GameState, careful: boolean): void {
   const [anvil] = state.rocks, { patches } = state, docked = hauler(state).docked, store = storeSize(anvil);
   // The careless one gives both whatever there is, the moment they land.
   if (docked) { if (careful) fillShips(state); else patches.orders.forEach((_, n) => apply(state, { type: 'fillShip', order: n })); }
-  answer(state);
   if (!careful && state.tick % (3 * DAY) !== 0) return;
   // Odo takes what nobody has ordered, when the store is full of it.
   const wanted = (ore: Ore): number => patches.orders.reduce((sum, order) => sum + (order.ore === ore ? wantsMore(order) : 0), 0) + (careful && ore === 'verdite' && patches.visit % SUPPER !== 0 ? 1.4 * patches.visit + 0.24 * patches.visit * patches.visit : 0);
@@ -103,6 +93,8 @@ export interface Outcome { readonly state: GameState; /** Of play at the usual p
 export function playScenario(scenario: Scenario, seed: number, careful: boolean, look?: (state: GameState) => void, days = 700): Outcome {
   const state = newGame('2', seed, scenarioSetup(scenario), 'quick'), [anvil] = state.rocks;
   let hits = 0;
+  // Both calls are only words.
+  for (let n = 0; n < 2; n += 1) apply(state, { type: 'answered' });
   while (state.result === null && dayOf(state) < days) {
     for (const { type } of step(state)) if (type === 'hit' || type === 'destroyed') hits += 1;
     look?.(state);
