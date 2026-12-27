@@ -9,7 +9,7 @@ import { called } from '../rockName';
 import { useless, type Call, type Reply } from '../story';
 import { faceOf, isOurs, OLD, rivalOf, speakerOf, type Chapter } from '../story/who';
 import { Portrait } from './Portrait';
-import { moodOf, Trust } from './Trust';
+import { isSour, Mood } from './Trust';
 import { fromTop } from './useSheet';
 import { useSure } from './useSure';
 import './calling.css';
@@ -83,12 +83,12 @@ export function Calling({ session, call, answer }: { readonly session: Session; 
     </div>
   );
   // Not everybody who has a face has a say in how far we are trusted.
-  const trust = rival === null ? null : state.relations.trust[rival], breaking = rival !== null && state.relations.breaking[rival] !== null;
+  const breaking = rival !== null && state.relations.breaking[rival] !== null;
   return (
     <div className="over solid on-screen" ref={fromTop} role="dialog" aria-modal="true" aria-label={`Call from ${who.name}`}>
-      <Portrait who={face} odd={call.odd === true || breaking} sour={trust === 0} />
+      <Portrait who={face} odd={call.odd === true || breaking} sour={rival !== null && isSour(state, rival)} />
       <div className="metal sheet call">
-        <div className="led caller"><div><h2>{who.name}</h2><p className="blue">{who.from}</p></div>{trust !== null && <div className="mood"><Trust trust={trust} /><small>{moodOf(trust)}</small></div>}</div>
+        <div className="led caller"><div><h2>{who.name}</h2><p className="blue">{who.from}</p></div>{rival !== null && <div className="mood"><Mood state={state} who={rival} /></div>}</div>
         {speech}{replies}
       </div>
     </div>

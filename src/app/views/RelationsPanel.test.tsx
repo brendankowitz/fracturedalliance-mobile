@@ -1,12 +1,16 @@
 import { fireEvent, render } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import { newGame } from '@game/newGame';
+import { PLAIN } from '@game/rules';
 import type { GameState, Rival } from '@game/state';
 import { apply } from '@game/step';
+import { NEW_TALE } from '@game/tale';
 import { Session } from '../Session';
+import { loadTale } from '../story/told';
 import { RelationsPanel } from './RelationsPanel';
 
 vi.mock('@render/pictures', () => ({ urlOf: (name: string) => name }));
+beforeAll(loadTale);
 const war = (change: (state: GameState) => void = () => undefined): GameState => {
   const state = newGame('6', 3);
   apply(state, { type: 'side', ally: 'grund' });
@@ -39,4 +43,13 @@ it('promises for a gift what it will really bring', () => {
   expect(angry).toContain('grudge');
   // Nothing is won, so nothing is lost with the other one either.
   expect(angry).not.toContain('the Elder');
+});
+it('wants no presents and no papers from a friend, who takes a standing deal without a truce', () => {
+  const state = newGame('7', 3, { ...PLAIN, tale: { ...NEW_TALE, vex: 'asked', elder: 'pushed' } });
+  expect(asked(state, 'kryll', 'Standing deal')).toMatch(/after two misses in a row$/);
+  expect(apply(state, { type: 'deal', who: 'kryll' })).toContainEqual({ type: 'dealSigned', who: 'kryll' });
+  expect(() => asked(state, 'kryll', 'Send a gift')).toThrow();
+  expect(() => asked(state, 'kryll', 'Sign a truce')).toThrow();
+  // Nobody is there to make a deal with.
+  expect(() => asked(state, 'grund', 'Standing deal')).toThrow();
 });

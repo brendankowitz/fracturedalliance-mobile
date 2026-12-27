@@ -419,7 +419,7 @@ export const hasDeals = (state: GameState): boolean => contractOf(state).deals =
 export const hasAgents = (state: GameState): boolean => contractOf(state).agents === true;
 /** Whether their rock can be looked at. Where agents can be hired, one has to have been there, or our own ships. The Annex is in our sights from the start. */
 export const canVisit = (state: GameState, who: Rival): boolean => !hasAgents(state) || state.relations.known.includes(who) || onAnnex(state, who);
-export const canDeal = (state: GameState, who: Rival): boolean => hasDeals(state) && atPeace(state, who) && dealWith(state, who) === undefined;
+export const canDeal = (state: GameState, who: Rival): boolean => hasDeals(state) && (atPeace(state, who) || (bondOf(state, who) === 'friend' && !isBroken(state, who))) && dealWith(state, who) === undefined;
 
 /** Water that our own buildings make and nobody here needs. A hired tank is not ours to give away. */
 export const spareWater = (state: GameState): number => { const [anvil] = state.rocks; return supply(state, anvil).water - (anvil.tanks.water > state.tick ? TANK.people : 0) - anvil.people; };

@@ -7,7 +7,7 @@ import { isAtHarbour } from '@game/harbour';
 import { landsIn } from '@game/plans';
 import { burnsADay, enginesOn, flightLeft, flightPlan, type FlightPlan } from '@game/move';
 import { forecast, ramCosts, runLacks } from '@game/ram';
-import { RIVALS } from '@game/relations';
+import { bondOf, RIVALS } from '@game/relations';
 import { colonyAt, type Colony, type GameState } from '@game/state';
 import { useSure } from '../components/useSure';
 import { rockName } from '../rockName';
@@ -79,7 +79,7 @@ export function UnderWay({ session, close }: { readonly session: Session; readon
 
 /** What it does to us in the eyes of all three, whether their command breaks or not. */
 function grief(state: GameState, { rock, owner }: Colony): string {
-  const { lost, truce, blamed } = ramCosts(state, rock), others = RIVALS.filter((who) => who !== owner && lost[who] > 0).map((who) => `, ${shortOf(who, state)} −${lost[who]}`);
+  const { lost, truce, blamed } = ramCosts(state, rock), others = RIVALS.filter((who) => who !== owner && lost[who] > 0 && bondOf(state, who) === null).map((who) => `, ${shortOf(who, state)} −${lost[who]}`);
   if (blamed !== null) return `${atStart(shortOf(blamed, state))} gets the blame, so it costs no trust.`;
   return `${truce ? 'Truce over. ' : ''}Trust: ${owner === 'us' ? '' : shortOf(owner, state)} 0 and a grudge${others.join('')}.`;
 }

@@ -1,5 +1,5 @@
 import { DAY } from '@game/content';
-import { SLEEP_DAYS } from '@game/relations';
+import { bondOf, SLEEP_DAYS } from '@game/relations';
 import { atStart } from '../story/people';
 import { shortOf } from '../story/who';
 import type { Tells } from './tells';
@@ -7,7 +7,7 @@ import { days } from './words';
 
 export const relationsTells: Tells = {
   notes: {
-    trust: (event, state) => `${atStart(shortOf(event.who, state))} trusts us ${event.n > 0 ? 'more' : 'less'}.`,
+    trust: (event, state) => (bondOf(state, event.who) !== null ? null : `${atStart(shortOf(event.who, state))} trusts us ${event.n > 0 ? 'more' : 'less'}.`),
     calling: (event, state) => `${atStart(shortOf(event.who, state))} is calling. Open Comms to answer.`,
     truceBroken: (event, state) => `We broke the truce with ${shortOf(event.who, state)}. Everybody has heard.`,
     truceEnded: (event, state) => `${atStart(shortOf(event.who, state))} has broken the truce. Ships are coming.`,

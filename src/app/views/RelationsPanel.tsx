@@ -3,13 +3,13 @@ import type { ReactElement } from 'react';
 import { ORE } from '@game/content';
 import { orderOf } from '@game/orders';
 import {
-  AGENTS, agentDays, agentOut, atPeace, canDeal, canGift, giftFor, canSend, canSign, canVisit, CAUGHT_TRUST, DEALS, dealWith, firstCall, GIFT, giftBrings, hasAgents, hasDeals, homeOf, isBroken, isRaiding, MOST_TRUST, pointless,
+  AGENTS, agentDays, agentOut, bondOf, canDeal, canGift, giftFor, canSend, canSign, canVisit, CAUGHT_TRUST, DEALS, dealWith, firstCall, GIFT, giftBrings, hasAgents, hasDeals, homeOf, isBroken, isRaiding, MOST_TRUST, pointless,
   hasLeft, RIVALS, scapegoat, signsNothing, takesNothing, SLEEP_DAYS, TRUCE, TRUCE_TRUST, truceLeft, type Task,
 } from '@game/relations';
 import { enemyOf } from '@game/sides';
 import type { GameState, Rival } from '@game/state';
 import { Portrait } from '../components/Portrait';
-import { moodOf, Trust } from '../components/Trust';
+import { isSour, Mood } from '../components/Trust';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
 import { atStart, quote, waitingCall } from '../story/people';
@@ -22,7 +22,7 @@ const ROOM = 60;
 
 function Face({ state, who, close = false }: { readonly state: GameState; readonly who: Rival; readonly close?: boolean }): ReactElement {
   const face = faceOf(peopleOf(state)[who].speaker, state);
-  return face === null ? <></> : <Portrait who={face} close={close} odd={state.relations.breaking[who] !== null} sour={state.relations.trust[who] === 0} />;
+  return face === null ? <></> : <Portrait who={face} close={close} odd={state.relations.breaking[who] !== null} sour={isSour(state, who)} />;
 }
 
 /** As many whole sentences as there is room for beside two others. All of it is there once they are opened. */
@@ -48,7 +48,7 @@ function matter(state: GameState, who: Rival): string {
 }
 
 function Card({ session, who, open }: { readonly session: Session; readonly who: Rival; readonly open: () => void }): ReactElement {
-  const { state } = session, { name } = personOf(who, state), call = waitingCall(state, who, session.heard), order = orderOf(state, who), trust = state.relations.trust[who];
+  const { state } = session, { name } = personOf(who, state), call = waitingCall(state, who, session.heard), order = orderOf(state, who);
   return (
     <article className={`rival ${call !== null ? 'ringing' : ''}`} data-testid={`rival-${who}`}>
       <Face state={state} who={who} close />
@@ -56,7 +56,7 @@ function Card({ session, who, open }: { readonly session: Session; readonly who:
       <div className="about">
         <h2>{name}</h2>
         <p>{matter(state, who)}</p>
-        <div className="marks"><Trust trust={trust} /><small>{moodOf(trust)}</small></div>
+        <div className="marks"><Mood state={state} who={who} /></div>
         {order !== undefined && call === null && <OrderBar order={order} tick={state.tick} />}
       </div>
       <div className="act">
@@ -78,30 +78,31 @@ function pleased(state: GameState, who: Rival): string {
 }
 
 function offers(session: Session, who: Rival, openAgent: () => void): readonly Offer[] {
-  const { state } = session, { relations, rocks: [{ stores }] } = state, name = shortOf(who, state), trust = relations.trust[who], enemy = enemyOf(state, who);
+  const { state } = session, { relations, rocks: [{ stores }] } = state, name = shortOf(who, state), trust = relations.trust[who], enemy = enemyOf(state, who), friend = bondOf(state, who) === 'friend';
   const ore = giftFor(state, who), oreName = ORE[ore].name.toLowerCase(), liked = ore === GIFT.likes[who], gifted = relations.gifted.includes(who);
   const gift: Offer = {
     name: gifted ? 'Gift sent' : 'Send a gift', able: canGift(state, who, ore), go: () => { session.send({ type: 'present', who, ore }); },
-    line: hasLeft(state, who) ? 'Nobody is there to take it' : takesNothing(state, who) ? 'He sends them back' : gifted ? 'One each contract' : trust === MOST_TRUST ? 'No need for gifts' : `${GIFT.crates} ${oreName}, we have ${stores[ore]}`,
+    line: takesNothing(state, who) ? 'He sends them back' : gifted ? 'One each contract' : trust === MOST_TRUST ? 'No need for gifts' : `${GIFT.crates} ${oreName}, we have ${stores[ore]}`,
     sure: `Send ${GIFT.crates} ${oreName}?`, result: liked ? pleased(state, who) : 'Not what they like. No trust for it',
   };
   const left = truceLeft(state, who);
   const truce: Offer = {
     name: left !== null ? 'Truce signed' : 'Sign a truce', able: canSign(state, who), go: () => { session.send({ type: 'truce', who }); },
-    line: left !== null ? `${days(left)} left` : hasLeft(state, who) ? 'Nobody is there to sign it' : signsNothing(state, who) ? 'He will not hear of it' : trust < TRUCE_TRUST ? `Needs trust ${TRUCE_TRUST}` : isRaiding(state, who) ? 'After their raid' : `Holds for ${TRUCE.days} days`, sure: 'Sign it?', result: 'Break it and lose all trust',
+    line: left !== null ? `${days(left)} left` : signsNothing(state, who) ? 'He will not hear of it' : trust < TRUCE_TRUST ? `Needs trust ${TRUCE_TRUST}` : isRaiding(state, who) ? 'After their raid' : `Holds for ${TRUCE.days} days`, sure: 'Sign it?', result: 'Break it and lose all trust',
   };
   const terms = DEALS[who], deal = dealWith(state, who), away = agentOut(state), home = homeOf(state, who);
   const wants = 'crates' in terms ? `${terms.crates} ${ORE[terms.ore].name.toLowerCase()} a hauler` : `Water for ${terms.spare}, to spare`;
   const standing: Offer = {
     name: deal === undefined ? 'Standing deal' : 'Deal running', able: canDeal(state, who), go: () => { session.send({ type: 'deal', who }); },
-    line: deal !== undefined ? `${wants}${deal.kept > 0 ? `, ${deal.kept} kept` : ''}` : atPeace(state, who) ? wants : 'Needs a truce',
-    sure: `Promise ${name}?`, result: `${'crates' in terms ? `Pays ${Math.round((terms.price - 1) * 100)}% over the hauler` : `Pays ${terms.pay} cr`}. A miss costs 1 trust${enemy === null ? '' : `. Trust won costs 1 with ${shortOf(enemy, state)}`}`,
+    line: deal !== undefined ? `${wants}${deal.kept > 0 ? `, ${deal.kept} kept` : ''}` : canDeal(state, who) ? wants : 'Needs a truce',
+    sure: `Promise ${name}?`, result: `${'crates' in terms ? `Pays ${Math.round((terms.price - 1) * 100)}% over the hauler` : `Pays ${terms.pay} cr`}. ${friend ? 'It ends after two misses in a row' : 'A miss costs 1 trust'}${enemy === null ? '' : `. Trust won costs 1 with ${shortOf(enemy, state)}`}`,
   };
   const agent: Offer = {
     name: 'Send an agent', able: home !== undefined, go: openAgent,
     line: home === undefined ? 'Not on our map' : away !== undefined ? `Ours is out, ${days(away.due - state.tick)}` : canVisit(state, who) ? 'Or see their rock' : `From ${AGENTS.look.cost} cr`,
   };
-  return [gift, truce, ...(hasDeals(state) ? [standing] : []), ...(hasAgents(state) ? [agent] : [])];
+  // A friend needs no presents, and no paper that keeps their ships at home.
+  return [...(friend ? [] : [gift, truce]), ...(hasDeals(state) ? [standing] : []), ...(hasAgents(state) ? [agent] : [])];
 }
 
 function Offers({ session, who, openAgent }: { readonly session: Session; readonly who: Rival; readonly openAgent: () => void }): ReactElement {
@@ -151,14 +152,14 @@ function Agent({ session, who, back }: { readonly session: Session; readonly who
 export type Talking = { readonly who: Rival; readonly about: 'all' | 'agent' } | null;
 export function RelationsPanel({ session, talking, talk }: { readonly session: Session; readonly talking: Talking; readonly talk: (to: Talking) => void }): ReactElement {
   if (talking === null) return <div className="rivals">{RIVALS.map((who) => <Card key={who} session={session} who={who} open={() => { talk({ who, about: 'all' }); }} />)}</div>;
-  const { state } = session, { who, about } = talking, { name, from } = personOf(who, state), trust = state.relations.trust[who], call = waitingCall(state, who, session.heard), truce = truceLeft(state, who);
+  const { state } = session, { who, about } = talking, { name, from } = personOf(who, state), call = waitingCall(state, who, session.heard), truce = truceLeft(state, who);
   return (
     <div className={`rivals talk about-${about}`}>
       <div className="banner">
         <Face state={state} who={who} close />
         <div className="about">
           <h2>{name}</h2><small className="people">{from}</small>
-          <div className="marks"><Trust trust={trust} /><small>{moodOf(trust)}</small></div>
+          <div className="marks"><Mood state={state} who={who} /></div>
           <p className="quote">{about === 'agent' ? errand(state, who) : quote(state, who)}</p>
           {about === 'all' && truce !== null && <p className="amber">Truce holds for {days(truce)}.</p>}
         </div>
@@ -166,7 +167,7 @@ export function RelationsPanel({ session, talking, talk }: { readonly session: S
       {about === 'agent' ? <Agent session={session} who={who} back={() => { talk({ who, about: 'all' }); }} /> : (
         <>
           <OrdersPanel session={session} who={who} />
-          {!isBroken(state, who) && <Offers session={session} who={who} openAgent={() => { talk({ who, about: 'agent' }); }} />}
+          {!isBroken(state, who) && bondOf(state, who) !== 'gone' && <Offers session={session} who={who} openAgent={() => { talk({ who, about: 'agent' }); }} />}
           <div className="actions">
             <button type="button" className="go dim everyone" onClick={() => { talk(null); }}>Everyone</button>
             {call !== null && <button type="button" className="go hot answer" onClick={() => { session.take(call); }}>Answer the call</button>}
