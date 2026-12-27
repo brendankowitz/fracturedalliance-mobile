@@ -12,7 +12,7 @@ import { newWarship } from './hulls';
 import { belong, keepComing, type Timetable } from './joining';
 import { isLine, newLine, stepLine, type LineState } from './line';
 import { pieceOf } from './pieces';
-import { handle, isPush, newPush, stepPush, type Push, type PushCommand, type PushEvent } from './push';
+import { handle, isPush, isToll, newPush, stepPush, type Push, type PushCommand, type PushEvent, type Toll } from './push';
 import { colonyAt, contractOf, newBuilding, type Colony, type GameState, type Rival } from './state';
 import type { GameEvent, System } from './systems';
 import { canCall, type Tale } from './tale';
@@ -44,6 +44,8 @@ export interface HarbourState {
   settled: boolean;
   /** Attempts that ended at the gate again. */
   tries: number;
+  /** What all of them by force have cost us so far. A save from before anybody counted has none. */
+  toll?: Toll | undefined;
 }
 export type HarbourCommand =
   | PushCommand
@@ -158,7 +160,7 @@ export const harbour: System = {
     // Put together only when a save is read, because these files import one another.
     whole: (value) => shape<HarbourState>({
       phase: one('away', 'gate', 'line', 'push', 'over'), since: count, end: one(null, 'choice', 'force'), played: flag, heard: number, streets: (all) => list(one('lit', 'open', 'leaving', 'dark'))(all) && (all as unknown[]).length === STREETS,
-      line: orNull(isLine), push: (all) => all === undefined || isPush(all), settled: flag, tries: count,
+      line: orNull(isLine), push: (all) => all === undefined || isPush(all), settled: flag, tries: count, toll: (all) => all === undefined || isToll(all),
     })(value),
   },
   start(state) { state.harbour = newHarbour(); },
@@ -175,7 +177,7 @@ export const harbour: System = {
         if (now.phase !== 'gate' || !now.played || shutBecause(state, command.end) !== null) return true;
         now.end = command.end;
         enter(state, command.end === 'choice' ? 'line' : 'push');
-        if (command.end === 'choice') now.line = newLine(state); else now.push = newPush(now.tries);
+        if (command.end === 'choice') now.line = newLine(state); else { now.push = newPush(now.tries); now.toll ??= { gone: 0, hurt: [] }; }
         events.push({ type: 'endChosen', end: command.end });
         return true;
       case 'closeStory':

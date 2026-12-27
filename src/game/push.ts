@@ -27,6 +27,9 @@ export interface Threat {
   /** Seconds since that was decided. */
   age: number;
 }
+/** Buildings that pushing the harbour in has cost us, and the ids of those that it damaged and that still stood then. */
+export interface Toll { gone: number; hurt: number[] }
+export const isToll: Check = shape<Toll>({ gone: count, hurt: list(count) });
 const PHASES = ['closing', 'siren', 'clearing', 'pushing', 'quiet', 'resting'] as const;
 export interface Push {
   phase: (typeof PHASES)[number];
@@ -131,7 +134,12 @@ function inTheWay(buildings: readonly Building[], lane: number): Building | unde
 function land(state: GameState, push: Push, lane: number, events: GameEvent[]): void {
   const [anvil] = state.rocks, building = inTheWay(anvil.buildings.filter(({ kind }) => kind !== 'command'), lane), before = events.length;
   if (building !== undefined) strike(state, anvil, building.cell, { x: lane * WIDE - 60, y: -190 }, events);
-  if (!events.slice(before).some(({ type }) => type === 'shielded')) push.edge = Math.max(0, push.edge - 1);
+  const done = events.slice(before).map(({ type }) => type), { toll } = state.harbour;
+  if (building !== undefined && toll !== undefined) {
+    if (done.includes('hit')) toll.hurt.push(building.id);
+    if (done.includes('destroyed')) { toll.gone += 1; toll.hurt = toll.hurt.filter((id) => id !== building.id); }
+  }
+  if (!done.includes('shielded')) push.edge = Math.max(0, push.edge - 1);
 }
 
 function send(state: GameState, push: Push): void {
