@@ -22,7 +22,8 @@ export const contract6: ContractCalls = {
     '6-raid': comeForUs,
     '6-bare': bare, '6-hurt': hurt,
     '6-engines': (s) => dayOf(s) >= (contractOf(s).later?.engine ?? 0),
-    '6-ask-roof': (s) => dayOf(s) >= 5 && s.relations.trust.grund < (contractOf(s).joins?.trust ?? 0),
+    // It is asked once, so not before it can be paid for. Any earlier, and it would win them for whoever they did not like.
+    '6-ask-roof': (s) => dayOf(s) >= 25 && s.rocks[0].stores.verdite >= 10 && s.relations.trust.grund < (contractOf(s).joins?.trust ?? 0),
     '6-ask-raid': (s) => s.joining.held > 0 && !comeForUs(s),
     '6-ask-read': wouldCome,
     '6-push-start': (s) => { const home = homeOf(s, 'grund'); return home !== undefined && !wouldCome(s) && joinLacks(s, home.rock, 'pushed') === null; },

@@ -197,6 +197,9 @@ describe('contract 6', () => {
   it('has the Elder ask for recording six once they would come, and not before', () => {
     const { state, ids } = on();
     state.tick = 40 * DAY;
+    state.rocks[0].stores.verdite = 9;
+    expect(ids()).not.toContain('6-ask-roof');
+    state.rocks[0].stores.verdite = 10;
     expect(ids()).toContain('6-ask-roof');
     expect(ids()).not.toContain('6-ask-read');
     state.joining.held = 3;

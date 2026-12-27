@@ -2,11 +2,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { CONTRACT_3A } from '../../src/story/tale/contract-3a';
 import { CONTRACT_3B } from '../../src/story/tale/contract-3b';
 import { CONTRACT_4, ODO_ON_DEMANDS } from '../../src/story/tale/contract-4';
-import { ORDERS } from '../../src/story/tale/contract-5';
 import { CONTRACT_5A } from '../../src/story/tale/contract-5a';
 import { CONTRACT_5B } from '../../src/story/tale/contract-5b';
 import { CONTRACT_6 } from '../../src/story/tale/contract-6';
 import { CONTRACT_7 } from '../../src/story/tale/contract-7';
+import type { TaleCall } from '../../src/story/tale/types';
 
 const CALLERS = ['vex', 'odo', 'hiding', 'elder', 'wren', 'marlow', 'advisor', 'crew', 'news', 'sos', 'recording', 'somebody', 'demand', 'find'];
 /** Those that wait for somebody to answer. */
@@ -30,18 +30,37 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
     }
   });
 }
-/** Every call in contracts 3 to 6 of the new story, and every demand under Comms. */
-const WRITTEN = [...new Map([CONTRACT_3A, CONTRACT_3B, CONTRACT_4, CONTRACT_5A, CONTRACT_5B, CONTRACT_6, CONTRACT_7].flatMap(({ opening, mid }) => [...opening, ...mid]).filter((call) => !ORDERS.includes(call)).map((call) => [call.id, call])).values(), ...Object.entries(ODO_ON_DEMANDS).map(([id, odo]) => ({ id, odo, rings: undefined }))];
-test('at 360 by 640 every written call fits, with what Odo thinks of it', async ({ page }) => {
-  test.setTimeout(600_000);
+/** Every call in contracts 3 to 7 of the new story, and every demand under Comms. */
+const WRITTEN: readonly Pick<TaleCall, 'id' | 'odo' | 'rings' | 'replies'>[] = [...new Map([CONTRACT_3A, CONTRACT_3B, CONTRACT_4, CONTRACT_5A, CONTRACT_5B, CONTRACT_6, CONTRACT_7].flatMap(({ opening, mid }) => [...opening, ...mid]).map((call) => [call.id, call])).values(), ...Object.entries(ODO_ON_DEMANDS).map(([id, odo]) => ({ id, odo, replies: [] }))];
+const PARTS = 8;
+for (let part = 0; part < PARTS; part += 1) test(`at 360 by 640 every written call fits, with what Odo thinks of it and what is said to each answer: ${part + 1} of ${PARTS}`, async ({ page }) => {
+  test.setTimeout(300_000);
   await page.setViewportSize({ width: 360, height: 640 });
-  const small: string[] = [];
-  for (const { id, rings, odo } of WRITTEN) {
-    await page.goto(`/?glass=${id}`);
-    if (rings === true) await page.getByRole('button', { name: 'Answer' }).tap();
-    await expect(page.locator('.glassy.open'), id).toBeVisible({ timeout: 20_000 });
+  const small: string[] = [], over = page.locator('.glassy.open');
+  const look = async (id: string): Promise<void> => {
+    if (await over.evaluate((all) => all.scrollHeight > all.clientHeight || [...all.querySelectorAll('.pane, .speech, .go')].some((piece) => { const { top, bottom } = piece.getBoundingClientRect(); return top < 0 || bottom > innerHeight; }))) small.push(id);
+  };
+  for (const { id, rings, odo, replies } of WRITTEN.filter((_, n) => n % PARTS === part)) {
+    const open = async (): Promise<void> => {
+      await page.goto(`/?glass=${id}`);
+      if (rings === true) await page.getByRole('button', { name: 'Answer' }).tap();
+      await expect(over, id).toBeVisible({ timeout: 20_000 });
+    };
+    await open();
     if (odo !== undefined) await expect(page.locator('.aside'), id).toContainText(odo);
-    if (await page.locator('.glassy').evaluate((over) => over.scrollHeight > over.clientHeight || [...over.querySelectorAll('.pane, .speech, .go')].some((piece) => { const { top, bottom } = piece.getBoundingClientRect(); return top < 0 || bottom > innerHeight; }))) small.push(id);
+    await look(id);
+    for (const [n, { text, after = [] }] of replies.entries()) {
+      if (after.length === 0) continue;
+      // Each answer is given to a call that has only just come.
+      if (n > 0) await open();
+      await over.getByRole('button', { name: text }).tap();
+      for (const [at, { lines: [first = ''] }] of after.entries()) {
+        // The pane goes up again for whoever takes over the line.
+        await expect(over.locator('.speech'), id).toContainText(first.slice(0, 20), { timeout: 20_000 });
+        await look(`${id}, ${text}, page ${at + 1}`);
+        if (at + 1 < after.length) await over.getByRole('button', { name: 'Go on' }).tap();
+      }
+    }
   }
   expect(small).toEqual([]);
 });
