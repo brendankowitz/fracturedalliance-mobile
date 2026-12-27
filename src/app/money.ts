@@ -51,7 +51,7 @@ export function howToRaise(state: GameState, crossed: Colony): string {
   if (!isComfortable(state, colony)) {
     const lacks = wanting(colony, supply(state, colony, true));
     if (lacks.length === 0) return `Get every building here running. Then everyone is comfortable, and ${what} goes from ${now} to ${then} a day${forgotten}.`;
-    return `Make ${places(lacks)}. Then everyone is comfortable, and ${what} goes from ${now} to ${then} a day${forgotten}. New people fill spare places, so make a few over.`;
+    return `Make ${places(lacks)}. Then everyone is comfortable, and ${what} goes from ${now} to ${then} a day${forgotten}.${state.rules.seats > 0 ? ' New people fill spare places, so make a few over.' : ''}`;
   }
   // The hauler only lands on Anvil, and whoever gets off takes the room that made the others comfortable.
   const come = colony.rock === 0 ? arrivals(state) : 0, next = { ...colony, people: colony.people + come }, after = paid(daily(state, next));

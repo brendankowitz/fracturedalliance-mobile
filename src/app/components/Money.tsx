@@ -4,6 +4,7 @@ import { beltRock } from '@game/belt';
 import { daily, fedHabitats, stored } from '@game/colony';
 import { CANTEEN, ORE, TAB, UPKEEP } from '@game/content';
 import { payFor } from '@game/orders';
+import { isPatches, payOf } from '@game/patches';
 import { DEALS } from '@game/relations';
 import type { Colony, GameState } from '@game/state';
 import { takings, waterLeft } from '@game/takings';
@@ -14,6 +15,7 @@ import type { Session } from '../Session';
 import { atStart } from '../story/people';
 import { shortOf } from '../story/who';
 import { days, lander, theTab } from '../tells/words';
+import { nameOfOrder } from './Orders';
 import { fromTop, useSheet } from './useSheet';
 
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -60,6 +62,17 @@ function AtHauler({ state }: { readonly state: GameState }): ReactElement {
   );
 }
 
+/** Ships that pay for what they ordered, and for nothing else. */
+function AtShips({ state }: { readonly state: GameState }): ReactElement {
+  const { stores } = state.rocks[0], { ships, tab } = payOf(state);
+  return (
+    <ul className="sums">
+      {state.patches.orders.map((order, n) => { const left = order.crates - order.aboard, pay = Math.round(ships[n] ?? 0); return <Sum key={order.who} name={nameOfOrder(order)} of={left === 0 ? 'Full, and paid' : `${left} ${ORE[order.ore].name.toLowerCase()} to go, you have ${stores[order.ore]}`} n={pay} about={pay > 0} />; })}
+      {state.tab > 0 && <Sum name={`To ${theTab(state)}`} of={`You owe ${Math.ceil(state.tab)}. It takes half of these sales`} n={-Math.round(tab)} about={tab > 0} />}
+    </ul>
+  );
+}
+
 export function MoneySheet({ session }: { readonly session: Session }): ReactElement {
   const { state } = session, clock = hauler(state), rock = worstOff(state), sky = state.condition === null ? null : CONDITIONS[state.condition], many = ours(state).length > 1;
   const close = (): void => { session.setMoney(false); }, onKeyDown = useSheet(close);
@@ -71,7 +84,7 @@ export function MoneySheet({ session }: { readonly session: Session }): ReactEle
           <EachDay state={state} />
           <p>{many && `${nameOf(state, rock)}: `}{whyRent(state, rock)} {Math.floor(state.credits) === 0 && (state.tab === 0 ? `What upkeep you cannot pay goes on ${theTab(state)}.` : state.tab < TAB.most ? '' : 'No more is written on it.')}</p>
           <h3>{clock.docked ? `The ${lander(state)} is here for ${days(staysFor(state))}` : `When the ${lander(state)} lands, in ${days(clock.ticks)}`}</h3>
-          <AtHauler state={state} />
+          {isPatches(state) ? <AtShips state={state} /> : <AtHauler state={state} />}
         </div>
         <div className="led about"><h3 className="tip">To earn more{many && ` on ${nameOf(state, rock)}`}</h3><p>{howToRaise(state, rock)}</p>
           {sky !== null && <><h3>{sky.name}</h3><p>{sky.line}</p></>}</div>

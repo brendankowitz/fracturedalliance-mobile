@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { DAY } from '@game/content';
 import { newGame } from '@game/newGame';
 import { crewOf, stayCost } from '@game/owned';
+import { payOf } from '@game/patches';
 import { scenarioSetup } from '@game/quick';
 import { finished, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
@@ -20,6 +21,7 @@ import { ArchiveScreen } from './Archive';
 import { BeltLobby, BeltOver } from './Belt';
 import { EndedScreen } from './Ended';
 import { Header } from './Header';
+import { MoneySheet } from './Money';
 import { useSession } from './Play';
 
 vi.stubGlobal('matchMedia', () => new EventTarget());
@@ -166,6 +168,18 @@ it('says which hauler goes without them, in the note and in Trade', () => {
     expect(screen.getAllByTestId('keep').at(-1)?.textContent).toBe(`They stay${which} goes without them`);
     cleanup();
   }
+});
+it('behind the Credits box says what each ship pays, and never that people will come', () => {
+  const state = begun('patches'), [first] = state.patches.orders, [anvil] = state.rocks;
+  if (first === undefined) throw new Error('Nobody came');
+  anvil.stores[first.ore] = first.crates;
+  anvil.people = 30;
+  render(<MoneySheet session={new Session(state, [], false)} />);
+  expect(document.body.textContent).not.toMatch(/Ore in store|New people/);
+  const { credits } = state, [pay] = payOf(state).ships;
+  expect(document.body.textContent).toContain(`${first.crates} ${first.ore} to go, you have ${first.crates}`);
+  apply(state, { type: 'fillShip', order: 0 });
+  expect(state.credits - credits).toBeCloseTo(pay ?? NaN);
 });
 it('ends with the score in words, and keeps it', () => {
   const game = playing(profileWith({ unlocks: ['end-force'], quickRun: begun('owned') }));

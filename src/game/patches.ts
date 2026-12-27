@@ -109,6 +109,20 @@ function deal(state: GameState): void {
 }
 
 const isFull = ({ aboard, crates }: Order): boolean => aboard >= crates;
+/** Loads what the store has for one of them. */
+function fill(state: GameState, order: Order, events: GameEvent[]): void {
+  const { rocks: [anvil] } = state, crates = Math.min(order.crates - order.aboard, anvil.stores[order.ore]);
+  if (isFull(order)) return;
+  sell(state, anvil, order.ore, crates, true, events);
+  order.aboard += crates;
+  if (isFull(order)) { state.credits += FULL_PAY; events.push({ type: 'shipFull', who: order.who }); }
+}
+/** What each of them would pay for what is in store now, found by loading it in a copy, and what the tab takes of all that. */
+export function payOf(state: GameState): { readonly ships: readonly number[]; readonly tab: number } {
+  const copy = JSON.parse(JSON.stringify(state)) as GameState;
+  const ships = copy.patches.orders.map((order) => { const { credits, tab } = copy; fill(copy, order, []); return copy.credits - credits + tab - copy.tab; });
+  return { ships, tab: state.tab - copy.tab };
+}
 
 /** What each people does for whoever has filled its ship. */
 function help(state: GameState, who: People): Help {
@@ -179,12 +193,8 @@ export const patches: System = {
   },
   apply(state, command: Command, events) {
     if (command.type !== 'fillShip') return false;
-    const { patches: { orders }, rocks: [anvil] } = state, order = orders[command.order];
-    if (!isPatches(state) || order === undefined || !hauler(state).docked || isFull(order)) return true;
-    const crates = Math.min(order.crates - order.aboard, anvil.stores[order.ore]);
-    sell(state, anvil, order.ore, crates, true, events);
-    order.aboard += crates;
-    if (isFull(order)) { state.credits += FULL_PAY; events.push({ type: 'shipFull', who: order.who }); }
+    const order = state.patches.orders[command.order];
+    if (isPatches(state) && order !== undefined && hauler(state).docked) fill(state, order, events);
     return true;
   },
   step(state, events) {
