@@ -280,6 +280,9 @@ export class Game {
       this.#fetching = false;
       // Another screen is up already. The flight comes again when the charter is resumed.
       if (how === 'brokenOff' || !this.#catchUp()) return;
+      // A contract that is still open would be saved over this, with only what was heard in it.
+      this.#save();
+      this.session = null;
       this.profile = fetched(this.profile);
       this.#save();
       this.play();

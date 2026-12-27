@@ -175,22 +175,38 @@ describe('the call that only we hear', () => {
     act(() => { at.rescue?.skip(); });
     expect([at.screen, mustFetch(at.profile)]).toEqual(['play', false]);
   });
-  it('is put off for nobody when the flight does not load', async () => {
-    const complaint = vi.spyOn(console, 'error').mockReturnValue(undefined);
-    vi.doMock('./rescue', () => { throw new Error('no connection'); });
-    vi.resetModules();
-    // The game asks for the file by itself, so it has to be a game that has not had it yet.
-    const { Game: Fresh } = await import('../../Game'), { loadTale: load } = await import('../told');
-    await load();
-    let text = JSON.stringify({ ...third(6), heard: [...third(6).heard, SOS_HEARD] });
-    const at = new Fresh({ read: () => text, write: (now) => { text = now; } });
-    act(() => { at.play(); });
-    await vi.waitFor(() => { expect(at.screen).toBe('play'); }, SOON);
-    expect(complaint).toHaveBeenCalled();
-    const kept = parseProfile(text);
-    expect([at.rescue, kept === null || mustFetch(kept), at.session?.state.tick]).toEqual([null, false, 5 * DAY]);
-    vi.doUnmock('./rescue');
-    complaint.mockRestore();
+  describe('is put off for nobody when the flight', () => {
+    /** Plays up to the call, answers it, and tells how it goes on. `flight` stands in for the file that is loaded then. */
+    async function answered(flight: () => Record<string, unknown>): Promise<void> {
+      const complaint = vi.spyOn(console, 'error').mockReturnValue(undefined), asked = vi.fn(flight);
+      vi.doMock('./rescue', () => asked());
+      vi.resetModules();
+      // The game keeps the file once it has it, so this has to be a game that never had it.
+      const { Game: Fresh } = await import('../../Game'), { loadTale: load } = await import('../told');
+      await load();
+      let text = JSON.stringify(third(6));
+      const at = new Fresh({ read: () => text, write: (now) => { text = now; } });
+      act(() => { at.play(); });
+      const { session } = at, day = session?.state.tick;
+      expect(session?.call?.id).toBe(SOS_HEARD);
+      act(() => { session?.answer(); });
+      await vi.waitFor(() => { expect(mustFetch(parseProfile(text) ?? third(6))).toBe(false); expect(parseProfile(text)?.heard).toContain(SOS_HEARD); }, SOON);
+      // The clock goes on, and with it everything that looks for the call.
+      act(() => { at.session?.setSpeed(1); for (let n = 0; n < 60; n += 1) at.session?.advance(0.1); at.hold(); });
+      await new Promise((done) => { setTimeout(done, 50); });
+      expect([at.screen, at.rescue, mustFetch(at.profile), mustFetch(parseProfile(text) ?? third(6))]).toEqual(['play', null, false, false]);
+      expect(at.session?.state.tick).toBeGreaterThan(day ?? 0);
+      expect(asked).toHaveBeenCalledTimes(1);
+      vi.doUnmock('./rescue');
+      vi.resetModules();
+      complaint.mockRestore();
+    }
+    it('does not load', () => answered(() => { throw new Error('no connection'); }));
+    it('cannot be shown', async () => {
+      const open = vi.fn((_: unknown, { done }: { readonly done: (how: string) => void }) => { done('skipped'); return Promise.resolve(); });
+      await answered(() => ({ openRescue: open }));
+      expect(open).toHaveBeenCalledTimes(1);
+    });
   });
 });
 
