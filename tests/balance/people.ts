@@ -32,11 +32,11 @@ export function answerCalls(state: GameState, meets: readonly number[], careful 
   }
 }
 
-/** With no trust left Vex comes again and again, so a sensible player saves up the gift that Vex likes. Somebody `early` sends it at once, to be nearer a truce. Returns that ore, which is not to be sold. */
-export function makeUp(state: GameState, early = false): Ore | null {
-  const { trust, gifted } = state.relations, ore = GIFT.likes.kryll;
-  if ((trust.kryll > 0 && !early) || gifted.includes('kryll')) return null;
-  apply(state, { type: 'present', who: 'kryll', ore });
+/** With no trust left Vex comes again and again, so a sensible player saves up the gift that Vex likes. Somebody `early` sends it at once, to be nearer a truce. Returns that ore, which is not to be sold. The harbour is no different. */
+export function makeUp(state: GameState, early = false, who: 'kryll' | 'hollum' = 'kryll'): Ore | null {
+  const { trust, gifted } = state.relations, ore = GIFT.likes[who];
+  if ((trust[who] > 0 && !early) || gifted.includes(who)) return null;
+  apply(state, { type: 'present', who, ore });
   return ore;
 }
 

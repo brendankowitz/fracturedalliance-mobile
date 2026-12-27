@@ -49,8 +49,10 @@ const LIST: readonly Kind[] = ['mine', 'mine', 'solar', 'habitat', 'turret', 'mi
 export const ROADS = { both: '', vex: '&elder=pushed', elder: '&vex=stormed', nobody: '&vex=stormed&elder=pushed&burned=1,2,3,4' } as const;
 export type Road = keyof typeof ROADS;
 /** The whole of it: from the first day to the gate, and by force to the end. */
-export function reach(road: Road, hand: Hand, seed: number, watch: (state: GameState) => void = () => undefined): Played {
-  const state = deal({ ...taleFrom(new URLSearchParams(`tale=7${ROADS[road]}`), seed), captain: null }), rebuild = mason(), steady = hand === 'steady', plays = pusher(steady ? 'steady' : 'clumsy', seed);
+export const reach = (road: Road, hand: Hand, seed: number, watch?: (state: GameState) => void): Played => arrive(deal({ ...taleFrom(new URLSearchParams(`tale=7${ROADS[road]}`), seed), captain: null }), hand, seed, watch);
+/** The same from any state, such as the one that a whole charter has led to. */
+export function arrive(state: GameState, hand: Hand, seed: number, watch: (state: GameState) => void = () => undefined): Played {
+  const rebuild = mason(), steady = hand === 'steady', plays = pusher(steady ? 'steady' : 'clumsy', seed);
   const hasVault = (): boolean => state.rocks[0].buildings.some(({ kind }) => kind === 'vault'), keeps = (ore: Ore): number => (ore === 'ember' && hasVault() ? 18 : 0);
   // A careless one looks after things now and then, and thinks that two turrets will do.
   const list = steady ? LIST : LIST.filter((kind, n, all) => kind !== 'shield' && (kind !== 'turret' || all.indexOf(kind) === n)), looks = (every: number): boolean => steady || dayOf(state) % every === 0;

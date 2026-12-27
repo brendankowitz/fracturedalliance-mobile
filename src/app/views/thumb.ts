@@ -52,14 +52,15 @@ export class Thumb {
     };
   }
   /** For the one big button. It steers as well while it is held. */
-  onButton(session: Session): ReturnType<Thumb['on']> & { readonly onContextMenu: (event: MouseEvent) => void; readonly onKeyDown: (event: ReactKey) => void; readonly onKeyUp: () => void } {
+  onButton(session: Session): ReturnType<Thumb['on']> & { readonly onContextMenu: (event: MouseEvent) => void; readonly onKeyDown: (event: ReactKey) => void; readonly onKeyUp: (event: ReactKey) => void } {
     const all = this.on(session), { lean } = this.#steered;
     return {
       ...all,
       onPointerDown: (event) => { all.onPointerDown(event); this.#hand(session).holding = event.pointerId; lean(session, true); },
       onContextMenu: (event) => { event.preventDefault(); },
       onKeyDown: (event) => { if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) lean(session, true); },
-      onKeyUp: () => { lean(session, false); },
+      // An arrow that is let go of only steered.
+      onKeyUp: (event) => { if (event.key === ' ' || event.key === 'Enter') lean(session, false); },
     };
   }
   /** Arrows steer, and the one down holds the button. */

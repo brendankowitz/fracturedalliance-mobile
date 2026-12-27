@@ -1,12 +1,12 @@
 /** The rock of somebody who is to be won over: what it takes to ask them, what it takes to push them, and what each will do. */
 import type { ReactElement } from 'react';
 import { daysTo } from '@game/belt';
-import { joinCosts, joinLacks } from '@game/joining';
+import { joinCosts, joinLacks, MAY_FALL } from '@game/joining';
 import { burnsADay, enginesOn } from '@game/move';
 import { RUN_UP } from '@game/ram';
 import { MOST_TRUST, RIVALS } from '@game/relations';
 import type { Party } from '@game/sides';
-import type { GameState } from '@game/state';
+import { contractOf, type GameState } from '@game/state';
 import { canCall } from '@game/tale';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
@@ -54,6 +54,7 @@ export function WinCard({ session, rock, who }: { readonly session: Session; rea
       {asked !== null ? <Promise state={state} who={who} how={asked} /> : [
         <p key="who">{atStart(shortOf(who, state))} lives here. Trust {state.relations.trust[who]} of {MOST_TRUST}.</p>,
         <p key="ask" className={askLacks === null ? 'green' : ''}>{askLacks === null ? 'They would come if we asked.' : `To ask: ${askLacks[0]?.toLowerCase() ?? ''}${askLacks.slice(1)}.`}</p>,
+        ...(state.joining.held < (contractOf(state).joins?.held ?? 0) ? [<p key="rule">{state.joining.held} of {contractOf(state).joins?.held} raids held off. One counts if no more than {MAY_FALL} of our buildings falls.</p>] : []),
         <p key="push" className={pushLacks === null ? 'amber' : ''}>{pushLacks === null ? `We could push them. ${enginesOn(state)} engines run.` : `To push: ${pushLacks[0]?.toLowerCase() ?? ''}${pushLacks.slice(1)}.`}</p>,
       ]}
     </Card>

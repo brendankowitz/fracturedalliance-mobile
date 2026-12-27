@@ -64,7 +64,11 @@ function calls(way: Way): (state: GameState) => void {
 }
 
 export function win(way: Way, hand: Hand, seed: number, watch: (state: GameState) => void = () => undefined, trust = LIKED, answers = calls(way)): Played {
-  const state = begin(seed, trust), rebuild = mason(), steady = hand === 'steady';
+  return befriend(begin(seed, trust), way, hand, (state) => { watch(state); answers(state); });
+}
+/** The same from any state, such as the one that a whole charter has led to. Whoever watches answers the calls as well. */
+export function befriend(state: GameState, way: Way, hand: Hand, watch: (state: GameState) => void): Played {
+  const rebuild = mason(), steady = hand === 'steady';
   // A careless one looks at the rock now and then, and at Comms less often.
   const looks = (every: number): boolean => steady || dayOf(state) % every === 0;
   const wanted = (now: GameState, ore: Ore): number => {
@@ -78,7 +82,6 @@ export function win(way: Way, hand: Hand, seed: number, watch: (state: GameState
     want: (now) => (now.rocks[0].buildings.length < 2 ? undefined : ORES.find((ore) => wanted(now, ore) > now.rocks[0].stores[ore])),
     manage(now) {
       watch(now);
-      answers(now);
       if (now.joining.run !== null) { steer(now, hand); return; }
       if (looks(9)) rebuild(now);
       const target = homeOf(now, 'grund');

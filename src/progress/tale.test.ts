@@ -78,6 +78,30 @@ describe('a recording that was won', () => {
   });
 });
 
+describe('money that is left at the end', () => {
+  const won = (search: string, credits: number): Profile => settle(at(search), { ...deal(at(search)), result: 'won', credits });
+  it('comes along by a fifth, and never more than 400', () => {
+    for (const [left, brings] of [[0, 0], [4, 0], [1563, 312], [2000, 400], [9000, 400]] as const) {
+      const next = won('tale=4', left);
+      expect(next.tale?.brings).toBe(brings);
+      expect(saved(next)).toEqual(next);
+      const to = choose(next, '5a');
+      expect(deal(to).credits - deal({ ...to, tale: ASKED }).credits).toBe(brings);
+    }
+  });
+  it('is there again when the contract has to be begun again, and is not added to', () => {
+    const next = choose(won('tale=4', 1563), '5a'), lost = settle(next, { ...deal(next), result: 'lost', credits: 5000 });
+    expect(lost.tale?.brings).toBe(312);
+    expect(deal(lost).credits).toBe(deal(next).credits);
+    expect(newCharter(next, 9, 'union').tale).toEqual(NEW_TALE);
+  });
+  it('stays where it is in the old story', () => {
+    const old = newProfile(5), next = settle(old, { ...deal(old), result: 'won', credits: 5000 });
+    expect(next.tale).toBeNull();
+    expect(deal(next).credits).toBe(deal(afterWin(old, '1', 50)).credits);
+  });
+});
+
 describe('after contract 2', () => {
   it('Odo leaves before anything else is chosen, once', () => {
     const won = afterWin(at('tale=2'), '2', 90);

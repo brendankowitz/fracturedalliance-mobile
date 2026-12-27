@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { codeOf } from '@game/code';
-import { contractsOf } from '@game/contracts';
+import { contractsOf, nextContracts } from '@game/contracts';
 import { goalLine, goalOf } from '@game/goal';
 import { kindOf } from '@game/quick';
 import { contractOf, dayOf, deadlineOf } from '@game/state';
@@ -151,11 +151,11 @@ export function FlightOver({ game }: { readonly game: Game }): ReactElement | nu
 export function PlateScreen({ game }: { readonly game: Game }): ReactElement | null {
   const { outcome, profile: { tale, truth, best, taleBest } } = game;
   if (outcome === null) return null;
-  const { contract } = outcome, plate = tale === null ? plateOf(contract, truth) : null, shipped = contractsOf(tale)[contract].goal.kind === 'ship';
+  const { contract } = outcome, brings = nextContracts(contract, tale).length > 0 ? tale?.brings ?? 0 : 0, plate = tale === null ? plateOf(contract, truth) : null, shipped = contractsOf(tale)[contract].goal.kind === 'ship';
   return (
     <div className="over solid" ref={fromTop}>
       <div className="metal sheet">
-        <div className="led center"><p className="green">Contract complete</p><h2>{shipped ? `${outcome.goal.done} crates` : outcome.goal.text}, day {outcome.day}</h2><p>Best: day {(tale === null ? best : taleBest)[contract] ?? outcome.day}</p></div>
+        <div className="led center"><p className="green">Contract complete</p><h2>{shipped ? `${outcome.goal.done} crates` : outcome.goal.text}, day {outcome.day}</h2><p>Best: day {(tale === null ? best : taleBest)[contract] ?? outcome.day}</p>{brings > 0 && <p>You bring {brings} with you.</p>}</div>
         {plate !== null && <>
           <article className="plate">
             <h2>{plate.title}</h2><p className="faint">Your miners found this.</p>

@@ -15,7 +15,7 @@ import { CASH_BOX } from '@game/storm';
 import { mixSeed } from '@game/rng';
 import { BLUEPRINT_IDS, CAPTAIN_IDS, type BlueprintId, type ConditionId, type Scenario } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
-import { FURNACE_PAYS, mendTale, NEW_TALE, type Burnable, type Tale } from '@game/tale';
+import { broughtFrom, FURNACE_PAYS, mendTale, NEW_TALE, type Burnable, type Tale } from '@game/tale';
 import { PLANNED } from '@game/turrets';
 import type { CaptainId } from '../story/captains';
 import type { EndingId } from '../story/endings';
@@ -162,6 +162,7 @@ export function deal(profile: Profile, again: Pick<GameState, 'seed' | 'conditio
   const [anvil] = state.belt.map;
   if (anvil !== undefined) state.belt.map[0] = { ...anvil, name: profile.rock };
   remember(state, profile);
+  state.credits += profile.tale?.brings ?? 0;
   if (isPaid(profile)) state.credits += FURNACE_PAYS;
   if (hasBox(profile)) state.credits += CASH_BOX;
   // Whoever was named for nothing still thinks about it, every time that the contract begins.
@@ -300,7 +301,7 @@ export function settle(profile: Profile, run: GameState): Profile {
   }
   // A quick round played in the meantime may have turned up things that this contract knows nothing of.
   const carry = carryFrom(run, carryOf(profile)), { end } = run.harbour, seen = run.result === 'won' && end !== null ? [END_SEEN[end]] : [], unlocks = [...new Set([...profile.unlocks, ...carry.unlocks, ...seen])];
-  return run.result === 'won' ? { ...finish(afterWin(profile, run.contract, dayOf(run)), run), ...carry, unlocks, tale: run.tale } : { ...afterLoss(profile), unlocks, hints: carry.hints, plans: carry.plans, copied: carry.copied };
+  return run.result === 'won' ? { ...finish(afterWin(profile, run.contract, dayOf(run)), run), ...carry, unlocks, tale: run.tale === null ? null : { ...run.tale, brings: broughtFrom(run.credits) } } : { ...afterLoss(profile), unlocks, hints: carry.hints, plans: carry.plans, copied: carry.copied };
 }
 /** Which ends of the new story have been seen is kept with everything else that is known for good. */
 export const END_SEEN: Readonly<Record<End, string>> = { choice: 'end-choice', force: 'end-force' };

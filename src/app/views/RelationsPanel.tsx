@@ -4,7 +4,7 @@ import { ORE } from '@game/content';
 import { orderOf } from '@game/orders';
 import {
   AGENTS, agentDays, agentOut, atPeace, canDeal, canGift, giftFor, canSend, canSign, canVisit, CAUGHT_TRUST, DEALS, dealWith, firstCall, GIFT, giftBrings, hasAgents, hasDeals, homeOf, isBroken, isRaiding, MOST_TRUST, pointless,
-  RIVALS, scapegoat, signsNothing, takesNothing, SLEEP_DAYS, TRUCE, TRUCE_TRUST, truceLeft, type Task,
+  hasLeft, RIVALS, scapegoat, signsNothing, takesNothing, SLEEP_DAYS, TRUCE, TRUCE_TRUST, truceLeft, type Task,
 } from '@game/relations';
 import { enemyOf } from '@game/sides';
 import type { GameState, Rival } from '@game/state';
@@ -39,6 +39,7 @@ function matter(state: GameState, who: Rival): string {
   const joined = state.joining.pieces.find((piece) => piece.who === who);
   if (joined !== undefined) return joined.how === 'asked' ? 'Lives beside us now.' : 'Left when we pushed. Nobody answers.';
   if (isBroken(state, who)) return 'Has nothing more to say.';
+  if (hasLeft(state, who)) return 'The court is empty. Nobody answers.';
   if (call?.about === 'demand' && demands.due !== null) return `Calling with a demand. Answer within ${days(demands.due - state.tick)}.`;
   if (call !== undefined) return 'Calling you now.';
   if (order !== undefined) return `${order.crates} ${ORE[order.ore].name.toLowerCase()} for ${order.pay} cr`;
@@ -81,13 +82,13 @@ function offers(session: Session, who: Rival, openAgent: () => void): readonly O
   const ore = giftFor(state, who), oreName = ORE[ore].name.toLowerCase(), liked = ore === GIFT.likes[who], gifted = relations.gifted.includes(who);
   const gift: Offer = {
     name: gifted ? 'Gift sent' : 'Send a gift', able: canGift(state, who, ore), go: () => { session.send({ type: 'present', who, ore }); },
-    line: takesNothing(state, who) ? 'He sends them back' : gifted ? 'One each contract' : trust === MOST_TRUST ? 'No need for gifts' : `${GIFT.crates} ${oreName}, we have ${stores[ore]}`,
+    line: hasLeft(state, who) ? 'Nobody is there to take it' : takesNothing(state, who) ? 'He sends them back' : gifted ? 'One each contract' : trust === MOST_TRUST ? 'No need for gifts' : `${GIFT.crates} ${oreName}, we have ${stores[ore]}`,
     sure: `Send ${GIFT.crates} ${oreName}?`, result: liked ? pleased(state, who) : 'Not what they like. No trust for it',
   };
   const left = truceLeft(state, who);
   const truce: Offer = {
     name: left !== null ? 'Truce signed' : 'Sign a truce', able: canSign(state, who), go: () => { session.send({ type: 'truce', who }); },
-    line: left !== null ? `${days(left)} left` : signsNothing(state, who) ? 'He will not hear of it' : trust < TRUCE_TRUST ? `Needs trust ${TRUCE_TRUST}` : isRaiding(state, who) ? 'After their raid' : `Holds for ${TRUCE.days} days`, sure: 'Sign it?', result: 'Break it and lose all trust',
+    line: left !== null ? `${days(left)} left` : hasLeft(state, who) ? 'Nobody is there to sign it' : signsNothing(state, who) ? 'He will not hear of it' : trust < TRUCE_TRUST ? `Needs trust ${TRUCE_TRUST}` : isRaiding(state, who) ? 'After their raid' : `Holds for ${TRUCE.days} days`, sure: 'Sign it?', result: 'Break it and lose all trust',
   };
   const terms = DEALS[who], deal = dealWith(state, who), away = agentOut(state), home = homeOf(state, who);
   const wants = 'crates' in terms ? `${terms.crates} ${ORE[terms.ore].name.toLowerCase()} a hauler` : `Water for ${terms.spare}, to spare`;

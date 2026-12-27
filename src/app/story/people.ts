@@ -3,7 +3,7 @@
  * player opens them. Their words are in src/story/people.ts. What the replies here say is only what the game will do.
  */
 import { DAY, ORE } from '@game/content';
-import { haulerPays, orderOf } from '@game/orders';
+import { haulerPays, newestOf } from '@game/orders';
 import { atPeace, firstCall, ifMet, MOST_TRUST, shipsIfMet, TRUCE, type Waiting } from '@game/relations';
 import { dayOf, type GameState, type Rival } from '@game/state';
 import { FETCHED } from '@progress/profile';
@@ -22,7 +22,7 @@ export const isSilent = (state: GameState, speaker: Speaker): boolean => state.r
 
 /** One of the ways to say something. `line` only ever counts up. */
 export function linesFor(state: GameState, who: Rival, about: Situation, line: number): readonly string[] {
-  const ways = peopleOf(state)[who].says[about], order = orderOf(state, who), said = ways[line % ways.length] ?? [];
+  const ways = peopleOf(state)[who].says[about], order = newestOf(state, who), said = ways[line % ways.length] ?? [];
   if (order === undefined) return said;
   const left = Math.ceil((order.due - state.tick) / DAY);
   return said.map((words) => words.replace('{n}', String(order.crates)).replace('{ore}', ORE[order.ore].name.toLowerCase()).replace('{days}', String(left)).replace('{pay}', String(order.pay)));
@@ -61,10 +61,10 @@ function repliesTo(state: GameState, { id, who, about }: Waiting): readonly Repl
     { text: 'Sign the truce', likely: `Holds for ${TRUCE.days} days. If we attack first, ${name}’s trust drops to 0 and the others take away 1.`, then: [heard, { type: 'truce', who }] },
     { text: 'Not now', likely: 'Costs nothing. You can still sign it under Comms.', then: [heard] },
   ];
-  const order = orderOf(state, who);
+  const order = newestOf(state, who);
   if (about === 'orderOffer' && order !== undefined) return [{
     text: 'Show me the crates',
-    likely: `The hauler would pay about ${haulerPays(state, order)}. ${state.relations.trust[who] < MOST_TRUST ? 'Fill it for 1 trust. ' : ''}Miss it, and it costs 1.`, then: [heard],
+    likely: order.small === true ? `The hauler would pay about ${haulerPays(state, order)}. Too small to change what they think of us.` : `The hauler would pay about ${haulerPays(state, order)}. ${state.relations.trust[who] < MOST_TRUST ? 'Fill it for 1 trust. ' : ''}Miss it, and it costs 1.`, then: [heard],
   }];
   return [{ text: about === 'breakingWarning' ? 'That was odd' : about === 'attack' ? 'We will be ready' : 'Send them home, please', then: [heard] }];
 }
