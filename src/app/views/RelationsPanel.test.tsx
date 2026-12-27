@@ -2,9 +2,11 @@ import { fireEvent, render } from '@testing-library/react';
 import { beforeAll, expect, it, vi } from 'vitest';
 import { DAY } from '@game/content';
 import { newGame } from '@game/newGame';
+import { homeOf } from '@game/relations';
+import { createRng } from '@game/rng';
 import { PLAIN } from '@game/rules';
 import type { GameState, Rival } from '@game/state';
-import { apply } from '@game/step';
+import { apply, step } from '@game/step';
 import { NEW_TALE } from '@game/tale';
 import { Session } from '../Session';
 import { loadTale } from '../story/told';
@@ -113,5 +115,20 @@ it('does not ring in a save where a call waits of somebody who is gone, and stil
     expect(rings()).toEqual([false, null]);
     state.relations.calls.push({ id: 2, who: there, about: 'agentCaught', line: 0 });
     expect(rings()).toEqual([true, expect.stringContaining('is calling')]);
+  }
+});
+it('has an agent come back from whoever is gone with nothing done, and says so whatever the task was', () => {
+  for (const task of ['look', 'meddle', 'frame'] as const) for (const gone of [false, true]) {
+    const state = newGame('5a', 3, { ...PLAIN, tale: NEW_TALE }), { relations } = state, home = homeOf(state, 'kryll');
+    state.credits = 5000;
+    // Nobody is caught by whoever is gone, and the others must not catch this one either.
+    state.rng = Array.from({ length: 99 }, (_, n) => n).find((n) => createRng(n).next() > 0.9) ?? 0;
+    state.belt.journeys = [{ id: 900, kind: 'agent', side: 'us', from: 0, to: home?.rock ?? 0, left: 0, due: 1, load: { task } }];
+    if (gone) Object.assign(state.storm, { phase: 'guard', how: 'stormed' });
+    const done = step(state).find((event) => event.type === 'agentDone');
+    if (done?.type !== 'agentDone') throw new Error('No agent came back');
+    const says = relationsTells.notes?.agentDone?.(done, state), sleeps = home?.buildings.some((b) => b.restUntil > state.tick) === true;
+    expect(says === 'Our agent is back. There was nobody left to work on.', task).toBe(gone);
+    expect([relations.known.includes('kryll'), sleeps, relations.blame !== null], task).toEqual([!gone && task === 'look', !gone && task === 'meddle', !gone && task === 'frame']);
   }
 });

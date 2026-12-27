@@ -19,7 +19,7 @@ export const relationsTells: Tells = {
     dealEnded: (event, state) => `${atStart(shortOf(event.who, state))} has ended our standing deal.`,
     help: (event, state) => `${atStart(shortOf(event.who, state))} has sent ships to help us.`,
     letGo: (event, state) => `We owe ${shortOf(event.who, state)} nothing now. Calls, orders and deals are closed, and cost no trust.`,
-    agentDone: ({ who, task, caught }, state) => (caught ? `Our agent was caught. ${atStart(shortOf(who, state))} is calling.`
+    agentDone: ({ who, task, caught }, state) => (bondOf(state, who) === 'gone' ? 'Our agent is back. There was nobody left to work on.' : caught ? `Our agent was caught. ${atStart(shortOf(who, state))} is calling.`
       : task === 'look' ? `Our agent has seen all of ${shortOf(who, state)}’s rock. It is in Comms.` : task === 'meddle' ? `${atStart(shortOf(who, state))}’s turrets sleep for ${SLEEP_DAYS} days.` : `Somebody else will be blamed for our next attack on ${shortOf(who, state)}.`),
   },
   cues: {
