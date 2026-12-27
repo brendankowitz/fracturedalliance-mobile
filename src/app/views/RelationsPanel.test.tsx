@@ -1,5 +1,6 @@
 import { fireEvent, render } from '@testing-library/react';
 import { beforeAll, expect, it, vi } from 'vitest';
+import { DAY } from '@game/content';
 import { newGame } from '@game/newGame';
 import { PLAIN } from '@game/rules';
 import type { GameState, Rival } from '@game/state';
@@ -9,7 +10,7 @@ import { Session } from '../Session';
 import { loadTale } from '../story/told';
 import { RelationsPanel } from './RelationsPanel';
 
-vi.mock('@render/pictures', () => ({ urlOf: (name: string) => name }));
+vi.mock('@render/pictures', () => ({ urlOf: (name: string) => name, seamArt: (ore: string) => ore }));
 beforeAll(loadTale);
 const war = (change: (state: GameState) => void = () => undefined): GameState => {
   const state = newGame('6', 3);
@@ -66,5 +67,24 @@ it('has nobody on the line at the court from the storm on, whatever Vex said las
     const talk = read({ who: 'kryll', about: 'all' });
     expect(talk).toContain(words);
     expect(talk).not.toContain('Send a gift');
+  }
+});
+it('shows both orders of one buyer, the big one first, and each button loads its own', () => {
+  const state = newGame('6', 3, { ...PLAIN, tale: { ...NEW_TALE, vex: 'asked' } }), order = { who: 'grund', sent: 0, unpaid: 0, pay: 90, passed: false } as const, [{ stores }] = state.rocks;
+  state.orders.open = [{ ...order, id: 1000, ore: 'verdite', crates: 7, due: 9 * DAY, small: true }, { ...order, id: 0, ore: 'greyline', crates: 25, due: 30 * DAY }];
+  Object.assign(stores, { greyline: 40, verdite: 0 });
+  const session = new Session(state, [], true), sent = (): number[] => state.orders.open.map((each) => each.sent);
+  for (const talking of [null, { who: 'grund', about: 'all' }] as const) {
+    Object.assign(stores, { greyline: 40, verdite: 0 });
+    for (const each of state.orders.open) each.sent = 0;
+    const { getAllByRole, rerender, unmount } = render(<RelationsPanel session={session} talking={talking} talk={() => undefined} />), loads = (): HTMLElement[] => getAllByRole('button', { name: /^Load/ });
+    expect(loads().map((button) => button.getAttribute('aria-label'))).toEqual(['Load Greyline for the Elder', 'Load Verdite for the Elder. No verdite in store']);
+    fireEvent.click(loads()[0] as HTMLElement, { detail: 0 });
+    expect(sent()).toEqual([0, 1]);
+    stores.verdite = 3;
+    rerender(<RelationsPanel session={session} talking={talking} talk={() => undefined} />);
+    fireEvent.click(loads()[1] as HTMLElement, { detail: 0 });
+    expect(sent()).toEqual([1, 1]);
+    unmount();
   }
 });

@@ -7,9 +7,11 @@ const EVERY_MS = 85;
  * Loads one crate at once, then more for as long as it is held, at the same rate however slow the phone is. Whatever
  * opens over it lets go of it, even under a finger that has not moved, and it must then be pressed anew.
  */
-export function Load({ session, label, able, missing, load }: {
+export function Load({ session, label, what, able, missing, load }: {
   readonly session: Session;
   readonly label: string;
+  /** What goes, where it stands beside another such button. */
+  readonly what?: string | undefined;
   readonly able: boolean;
   /** Why it cannot be pressed, when it cannot. */
   readonly missing: string;
@@ -41,6 +43,6 @@ export function Load({ session, label, able, missing, load }: {
       }}
       onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={(e) => { e.preventDefault(); }}
       // From a keyboard there is no pointer to hold.
-      onClick={(e) => { if (e.detail === 0) send(1); }}>Load{!able && <small>{missing}</small>}</button>
+      onClick={(e) => { if (e.detail === 0) send(1); }}>Load{!able ? <small>{missing}</small> : what !== undefined && <small>{what}</small>}</button>
   );
 }

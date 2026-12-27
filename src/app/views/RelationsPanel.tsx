@@ -1,7 +1,7 @@
 /** The three rivals: what they think of us, what they want now, and what can be done about it. */
 import type { ReactElement } from 'react';
 import { ORE } from '@game/content';
-import { orderOf } from '@game/orders';
+import { orderOf, ordersOf } from '@game/orders';
 import { isPart } from '@game/pieces';
 import {
   AGENTS, agentDays, agentOut, bondOf, canDeal, canGift, giftFor, canSend, canSign, canVisit, CAUGHT_TRUST, DEALS, dealWith, firstCall, GIFT, giftBrings, hasAgents, hasDeals, homeOf, isBroken, isRaiding, MOST_TRUST, pointless,
@@ -49,20 +49,21 @@ function matter(state: GameState, who: Rival): string {
 }
 
 function Card({ session, who, open }: { readonly session: Session; readonly who: Rival; readonly open: () => void }): ReactElement {
-  const { state } = session, { name } = personOf(who, state), call = waitingCall(state, who, session.heard), order = orderOf(state, who);
+  const { state } = session, { name } = personOf(who, state), call = waitingCall(state, who, session.heard), orders = call === null ? ordersOf(state, who) : [], two = orders.length > 1;
   return (
-    <article className={`rival ${call !== null ? 'ringing' : ''}`} data-testid={`rival-${who}`}>
+    <article className={`rival ${call !== null ? 'ringing' : ''} ${two ? 'two' : ''}`} data-testid={`rival-${who}`}>
       <Face state={state} who={who} close />
       <button type="button" className="whole-card" aria-label={`Open ${name}`} onClick={open} />
       <div className="about">
         <h2>{name}</h2>
-        <p>{matter(state, who)}</p>
+        {/* With two of them there is no room for words. What each pays is there once they are opened. */}
+        {!two && <p>{matter(state, who)}</p>}
         <div className="marks"><Mood state={state} who={who} /></div>
-        {order !== undefined && call === null && <OrderBar order={order} tick={state.tick} />}
+        {orders.map((order) => <OrderBar key={order.id} order={order} tick={state.tick} />)}
       </div>
       <div className="act">
         {call !== null ? <button type="button" className="go hot answer" onClick={() => { session.take(call); }}>Answer</button>
-          : order !== undefined ? <LoadOrder session={session} order={order} />
+          : orders.length > 0 ? orders.map((order) => <LoadOrder key={order.id} session={session} order={order} named={two} />)
             : <button type="button" className="go dim" onClick={open}>Talk</button>}
       </div>
     </article>
