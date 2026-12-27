@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { harbour, harbourRock } from './harbour';
-import { carried, DARK, FADES, isLine, isOut, laid, LINE_DAY, LINE_DAYS, QUIET, reach, SAILS, SILENCE, WARNING, type LineState } from './line';
+import { carried, DARK, FADES, isLine, isOut, laid, LAMPS, LINE_DAY, LINE_DAYS, QUIET, reach, SAILS, SILENCE, WARNING, type LineState } from './line';
 import { newGame } from './newGame';
 import { PLAIN } from './rules';
 import type { GameState } from './state';
@@ -33,6 +33,14 @@ describe('the call', () => {
     expect(line.cord).toEqual([0]);
     lay(state, 0, 1, 4);
     expect(line.cord).toEqual([0, 1, 4]);
+  });
+  it('never joins two lamps that are not neighbours, whatever of it was still glowing', () => {
+    const { state, line } = called(), joined = (): boolean => line.cord.every((n, i) => i === 0 || LAMPS[line.cord[i - 1] ?? 0]?.to.includes(n) === true);
+    lay(state, 0, 1, 17, 7, 4, 5);
+    lay(state, 1, 17, 4, 6);
+    expect([line.cord, line.loose]).toEqual([[0, 1, 17, 4, 6], []]);
+    lay(state, 0, 1, 4, 7);
+    expect([line.cord, joined()]).toEqual([[0, 1, 4, 7], true]);
   });
   it('a day only counts while somebody hears it, and most while somebody new does', () => {
     const { state, line } = held(), from = line.heard;

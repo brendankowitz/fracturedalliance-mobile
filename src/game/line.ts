@@ -127,7 +127,9 @@ export function laid(line: LineState, path: readonly number[]): Pick<LineState, 
     const on = rest.slice(meets + 1), end = on.findIndex((n) => path.includes(n) || before.includes(n));
     return { cord: [...before, ...way, ...(end < 0 ? on : on.slice(0, end))], loose: [] };
   }
-  return { cord: [...before, ...way], loose: (after.length > 0 ? after : line.loose).filter((n) => !way.includes(n)) };
+  // What still glows ends where the new way crosses it: beyond that nothing joins it to the rest.
+  const glows = after.length > 0 ? after : line.loose, crossed = glows.findIndex((n) => way.includes(n));
+  return { cord: [...before, ...way], loose: crossed < 0 ? glows : glows.slice(0, crossed) };
 }
 
 /** The shortest way between two lamps over lit ones only, or null. */
