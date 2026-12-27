@@ -25,7 +25,7 @@ it('says on the way where it goes, what the sky is like, and who goes by', () =>
   expect(voyage.beacons).toEqual([true, true, true]);
 });
 it('does not meet the gunship on the way to the Elder once it was stopped', () => {
-  const meets = (path: readonly ContractId[]): boolean => [1, 2, 3, 4, 5, 6, 7].some((charter) => new Voyage(to('6', { charter, path, tale: NEW_TALE })).way.passer.ship === 'gunship');
+  const meets = (path: readonly ContractId[]): boolean => [1, 2, 3, 4, 5, 6, 7].some((charter) => new Voyage(to('6', { charter, path, tale: NEW_TALE })).way.passer?.ship === 'gunship');
   expect([meets(['4', '5b']), meets(['4', '5a'])]).toEqual([true, false]);
 });
 it('goes on just the same past beacons that were missed', () => {
