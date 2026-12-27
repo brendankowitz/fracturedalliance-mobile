@@ -5,6 +5,7 @@ import { crisis } from './crisis';
 import { PLAIN, rulesFor, type Setup } from './rules';
 import { each, newColony, type GameState } from './state';
 import { SYSTEMS } from './systems';
+import { furnish } from './owned';
 
 export function newGame(contract: ContractId, seed: number, setup: Setup = PLAIN, mode: GameState['mode'] = 'contract'): GameState {
   const rules = rulesFor(setup);
@@ -18,6 +19,8 @@ export function newGame(contract: ContractId, seed: number, setup: Setup = PLAIN
   crisis.start(state);
   for (const system of SYSTEMS) system.start(state);
   if (setup.shape !== null) state.quick.shape = setup.shape;
+  state.quick.scenario = setup.scenario;
+  if (setup.scenario === 'owned') furnish(state);
   if (setup.carry !== null) for (const system of SYSTEMS) system.carryIn?.(state, setup.carry);
   return state;
 }

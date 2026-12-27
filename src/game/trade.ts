@@ -99,13 +99,13 @@ export const staysFor = (state: GameState): number => state.rules.haulerStays * 
 export const canLoad = (state: GameState, colony: Colony): boolean => colony === state.rocks[0] && hauler(state).docked;
 /** Whether Odo buys at any time. A captain can have him for a friend, until his command is broken. */
 export const odoBuys = ({ rules, relations }: GameState): boolean => rules.sellToOdo && !relations.broken.includes('hollum');
-/** Who takes crates here now. The hauler goes first, because it pays more. */
+/** Who takes crates here now. The hauler goes first, because it pays more. The ships of the four peoples take only what they ordered: see patches.ts. */
 export const buyer = (state: GameState, colony: Colony): 'hauler' | 'odo' | null =>
-  (canLoad(state, colony) ? 'hauler' : odoBuys(state) && colony === state.rocks[0] ? 'odo' : null);
+  (canLoad(state, colony) && state.quick.scenario !== 'patches' ? 'hauler' : odoBuys(state) && colony === state.rocks[0] ? 'odo' : null);
 
 export const priceOf = (state: GameState, ore: Ore): number => ORE[ore].price * state.prices[ore].level;
 /** What a crate brings here now. Odo pays less than the hauler. */
-export const paidHere = (state: GameState, colony: Colony, ore: Ore): number => priceOf(state, ore) * (buyer(state, colony) === 'odo' ? ODO.pays : 1);
+export const paidHere = (state: GameState, colony: Colony, ore: Ore): number => priceOf(state, ore) * (buyer(state, colony) === 'odo' ? ODO.pays : state.rules.haulerPays);
 /** What Odo asks for so many crates, in whole credits. In the great tide he sells ember at cost. Each one makes the next dearer, as each one sold makes it cheaper. */
 export function askedFor(state: GameState, ore: Ore, crates: number): number {
   let total = 0, price = priceOf(state, ore) * (ore === 'ember' && isTide(state) ? 1 : ODO.asks);
@@ -116,7 +116,7 @@ export function askedFor(state: GameState, ore: Ore, crates: number): number {
 export const canBuy = (state: GameState, colony: Colony, ore: Ore, crates: number): boolean =>
   state.mode === 'quick' && state.quick.stock >= crates && colony === state.rocks[0] && storeSize(colony) - stored(colony) >= crates && state.credits >= askedFor(state, ore, crates);
 
-export const canBorrow = (state: GameState): boolean => !state.loan.taken && state.credits < LOAN.below;
+export const canBorrow = (state: GameState): boolean => state.quick.scenario === null && !state.loan.taken && state.credits < LOAN.below;
 
 /** Counts one crate as shipped. False when somebody else has a claim on it, and it pays nothing: Marlow, for the loan, on whatever goes to head office, or a debtor's own creditors, on every so many crates. */
 export function shipOne(state: GameState, ore: Ore, toHauler: boolean): boolean {
@@ -129,7 +129,7 @@ export function shipOne(state: GameState, ore: Ore, toHauler: boolean): boolean 
 
 export function sell(state: GameState, colony: Colony, ore: Ore, crates: number, toHauler: boolean, events: GameEvent[]): void {
   for (let n = Math.min(crates, colony.stores[ore]); n > 0; n -= 1) {
-    const price = priceOf(state, ore) * (toHauler ? 1 : ODO.pays), paid = shipOne(state, ore, toHauler), credits = bank(state, paid ? price : 0, events);
+    const price = priceOf(state, ore) * (toHauler ? state.rules.haulerPays : ODO.pays), paid = shipOne(state, ore, toHauler), credits = bank(state, paid ? price : 0, events);
     if (paid) state.prices[ore].level *= SALE_DROP;
     colony.stores[ore] -= 1;
     events.push({ type: 'sold', rock: colony.rock, ore, credits });

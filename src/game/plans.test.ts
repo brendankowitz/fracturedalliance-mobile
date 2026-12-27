@@ -161,7 +161,7 @@ describe('Plans', () => {
     // The contract is over before they land.
     const { plans } = carryFrom(state, NOTHING);
     expect(plans).toEqual(['turret', 'catcher']);
-    const next = newGame('3a', 2, { captain: null, blueprints: [], friend: null, condition: null, terms: [], shape: null, carry: { ...NOTHING, plans }, tale: null });
+    const next = newGame('3a', 2, { captain: null, blueprints: [], friend: null, condition: null, terms: [], shape: null, scenario: null, carry: { ...NOTHING, plans }, tale: null });
     expect(hasPlans(next, 'turret')).toBe(true);
     expect(next.plans).toEqual({ owned: ['turret', 'catcher'], coming: [], copied: null });
   });

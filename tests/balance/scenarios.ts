@@ -1,0 +1,113 @@
+/** Players of the two belts after the new story. One takes care, and the other does the first thing that comes to mind. */
+import { CELLS } from '@game/board';
+import { canBuild, costToBuild, fits, lacking, oreUnder, roomIn, stored, storeSize, supply, tightest } from '@game/colony';
+import { BUILDINGS, DAY, ORES, TICKS_PER_SECOND, type Kind, type Ore } from '@game/content';
+import { newGame } from '@game/newGame';
+import { stayCost, wantOut } from '@game/owned';
+import { isLast, staysHome, SUPPER, type Order } from '@game/patches';
+import { canDeepen, drillCost, scenarioSetup } from '@game/quick';
+import type { Scenario } from '@game/rules';
+import { dayOf, finished, underAttack, type GameState } from '@game/state';
+import { apply, step } from '@game/step';
+import { askedFor, canBuy, hauler, staysFor } from '@game/trade';
+import { isTurret } from '@game/turrets';
+import { nextCall, NO_CHARTER } from '../../src/app/story';
+import { worth } from './player';
+
+const EVERY = Array.from({ length: CELLS }, (_, cell) => cell);
+const have = ({ rocks: [anvil] }: GameState, kind: Kind): number => anvil.buildings.filter((b) => b.kind === kind).length;
+const minesOn = ({ rocks: [anvil] }: GameState, ore: Ore): number => anvil.buildings.filter((b) => b.kind === 'mine' && oreUnder(anvil, b.cell) === ore).length;
+
+/** Puts one up on the best square, with what it needs first. Returns whether it could. */
+function build(state: GameState, kind: Kind, keep: number, on?: Ore): boolean {
+  const [anvil] = state.rocks, why = lacking(state, anvil, kind), plan = supply(state, anvil, true);
+  if (why?.includes('power') === true && kind !== 'solar') return build(state, 'solar', keep);
+  if (why?.includes('worker') === true || state.credits - costToBuild(state, kind) < keep) return false;
+  if (kind === 'habitat' && plan.power - plan.powerUsed < 1) return build(state, 'solar', keep);
+  const cell = EVERY.filter((c) => canBuild(state, anvil, kind, c) && (on === undefined || oreUnder(anvil, c) === on)).sort((a, b) => worth(anvil, kind, b) - worth(anvil, kind, a))[0];
+  return cell !== undefined && apply(state, { type: 'build', rock: 0, kind, cell }).length > 0;
+}
+/** More room for people, wherever there is the least of it. */
+const grow = (state: GameState, keep: number): boolean => { const need = tightest(supply(state, state.rocks[0], true)); return build(state, need === 'housing' ? 'habitat' : need === 'air' ? 'life' : 'water', keep); };
+
+function answer(state: GameState): void {
+  const call = nextCall(state, [], NO_CHARTER), reply = call?.replies.find(({ cost = [] }) => !cost.some((effect) => 'credits' in effect && state.credits + effect.credits < 200));
+  if (call === null || reply === undefined) return;
+  for (const effect of reply.cost ?? []) apply(state, { type: 'effect', rock: 0, effect });
+  let last = reply;
+  while (last.after?.replies[0] !== undefined) last = last.after.replies[0];
+  for (const command of last.then) apply(state, command);
+}
+function mend(state: GameState): void {
+  const [anvil] = state.rocks;
+  for (const b of anvil.buildings) if (b.hurt) apply(state, { type: 'repair', rock: 0, cell: b.cell });
+  if (underAttack(anvil) !== anvil.alert && anvil.buildings.some((b) => isTurret(b) && finished(b))) apply(state, { type: 'alert', rock: 0 });
+}
+
+const wantsMore = ({ crates, aboard }: Order): number => crates - aboard;
+/** Fills whoever is nearest to staying at home first, and takes the order that can be met before the one that cannot. */
+function fillShips(state: GameState): void {
+  const { patches: { orders, short }, rocks: [anvil] } = state, last = staysFor(state) <= DAY / 2;
+  const all = orders.map((order, n) => ({ order, n, can: anvil.stores[order.ore] >= wantsMore(order), need: order.who === null ? 9 : staysHome(state, order.who) ? 1 : isLast(state, order.who) ? 5 : 2 * short[order.who] }));
+  for (const { n, can } of all.sort((a, b) => b.need - a.need)) if (can || last) apply(state, { type: 'fillShip', order: n });
+}
+function inPatches(state: GameState, careful: boolean): void {
+  const [anvil] = state.rocks, { patches } = state, docked = hauler(state).docked, store = storeSize(anvil);
+  // The careless one gives both whatever there is, the moment they land.
+  if (docked) { if (careful) fillShips(state); else patches.orders.forEach((_, n) => apply(state, { type: 'fillShip', order: n })); }
+  answer(state);
+  if (!careful && state.tick % (3 * DAY) !== 0) return;
+  // Odo takes what nobody has ordered, when the store is full of it.
+  const wanted = (ore: Ore): number => patches.orders.reduce((sum, order) => sum + (order.ore === ore ? wantsMore(order) : 0), 0) + (careful && ore === 'verdite' && patches.visit % SUPPER !== 0 ? 1.4 * patches.visit + 0.24 * patches.visit * patches.visit : 0);
+  // Buys what will not be dug in time, when that fills somebody up.
+  if (careful) for (const order of patches.orders) { const short = wantsMore(order) - anvil.stores[order.ore]; if (docked && short > 0 && short <= state.quick.stock && state.credits > askedFor(state, order.ore, short) + 60 && canBuy(state, anvil, order.ore, short)) apply(state, { type: 'buy', rock: 0, ore: order.ore, crates: short }); }
+  if (stored(anvil) >= store * 0.85) {
+    const [most] = [...ORES].sort((a, b) => anvil.stores[b] - wanted(b) - anvil.stores[a] + wanted(a));
+    if (most !== undefined) { const spare = anvil.stores[most] - wanted(most); if (spare > 3) apply(state, { type: 'load', rock: 0, ore: most, crates: Math.ceil(careful ? spare / 3 : spare) }); }
+  }
+  for (const b of anvil.buildings) if (b.kind === 'mine' && finished(b) && oreUnder(anvil, b.cell) === null && !patches.dry.some(({ cell }) => careful && cell === b.cell)) apply(state, { type: 'scrap', rock: 0, cell: b.cell });
+  if (!careful) { if (!build(state, 'mine', 0)) build(state, 'habitat', 0); return; }
+  mend(state);
+  const plan = supply(state, anvil, true), keep = 80;
+  if (Math.min(plan.air, plan.water) < anvil.people) { grow(state, 0); return; }
+  if (state.raid.coming.length > 0 && have(state, 'popgun') < Math.min(6, 1 + patches.visit / 3)) { build(state, 'popgun', keep); return; }
+  const fewest = [...ORES].filter((ore) => EVERY.some((c) => fits(state, anvil, 'mine', c) && oreUnder(anvil, c) === ore)).sort((a, b) => minesOn(state, a) - minesOn(state, b) || anvil.stores[a] - anvil.stores[b])[0];
+  const workers = anvil.people - plan.workersUsed;
+  if (fewest !== undefined && have(state, 'mine') < 9 && workers >= BUILDINGS.mine.workers) { build(state, 'mine', keep, fewest); return; }
+  if (store < 14 + patches.visit * 9) { build(state, 'vault', keep); return; }
+  if (have(state, 'refinery') < Math.min(3, patches.visit / 3) && workers > 0) { build(state, 'refinery', keep); return; }
+  const shallow = anvil.buildings.find((b) => canDeepen(state, anvil, b) && b.on);
+  if (shallow !== undefined && patches.visit > 4 && state.credits > drillCost(state) + 300) { apply(state, { type: 'drill', rock: 0, cell: shallow.cell }); return; }
+  if (roomIn(plan) < anvil.people + 6) grow(state, keep + 60);
+}
+
+/** What it can do without, the first first. What keeps the others breathing is not on it. */
+const SHUTS: readonly Kind[] = ['refinery', 'canteen', 'mine', 'popgun', 'turret'];
+function inOwned(state: GameState, careful: boolean): void {
+  const [anvil] = state.rocks, clock = hauler(state), store = storeSize(anvil);
+  if (clock.docked) for (const ore of ORES) apply(state, { type: 'load', rock: 0, ore, crates: 99 });
+  if (!careful) { if (state.tick % (3 * DAY) === 0 && !build(state, 'mine', 0)) build(state, 'vault', 0); return; }
+  mend(state);
+  if (clock.docked && staysFor(state) <= DAY && wantOut(state) > 0 && state.credits >= stayCost(state) + 90) apply(state, { type: 'keepPeople' });
+  const plan = supply(state, anvil, true);
+  // Guns first: whoever is short of workers shuts what matters least.
+  if (plan.workersUsed > anvil.people) { for (const kind of SHUTS) { const b = anvil.buildings.find((one) => one.kind === kind && one.shut !== true && finished(one)); if (b !== undefined) { apply(state, { type: 'shut', rock: 0, cell: b.cell }); return; } } }
+  const guns = anvil.buildings.filter(isTurret).length, wantGuns = Math.min(8, 1 + state.owned.seen / 2), keep = stayCost(state) * 0.6;
+  if (guns < wantGuns) { build(state, 'turret', state.raid.coming.length > 0 ? 100 : keep); return; }
+  if (have(state, 'mine') < 7 && state.owned.seen < 12) { build(state, 'mine', keep); return; }
+  if (store < 40 + 2 * state.owned.seen) { build(state, 'vault', keep); return; }
+  if (have(state, 'refinery') < 2) build(state, 'refinery', keep);
+}
+
+export interface Outcome { readonly state: GameState; /** Of play at the usual pace. */ readonly minutes: number; readonly hits: number; readonly over: 'alone' | 'empty' | 'command' | 'endless' }
+export function playScenario(scenario: Scenario, seed: number, careful: boolean, look?: (state: GameState) => void, days = 700): Outcome {
+  const state = newGame('2', seed, scenarioSetup(scenario), 'quick'), [anvil] = state.rocks;
+  let hits = 0;
+  while (state.result === null && dayOf(state) < days) {
+    for (const { type } of step(state)) if (type === 'hit' || type === 'destroyed') hits += 1;
+    look?.(state);
+    if (state.tick % 20 === 0) (scenario === 'patches' ? inPatches : inOwned)(state, careful);
+  }
+  const over = state.result === null ? 'endless' : !anvil.buildings.some(({ kind }) => kind === 'command') ? 'command' : anvil.people <= 0 ? 'empty' : 'alone';
+  return { state, minutes: state.tick / TICKS_PER_SECOND / 60, hits, over };
+}

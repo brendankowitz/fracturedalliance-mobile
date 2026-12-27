@@ -8,9 +8,10 @@ import { CONTRACTS, contractsOf, nextContracts, type ContractId } from '@game/co
 import { PLAIN_FLAGSHIP } from '@game/fleet';
 import { isJoined, type Joined } from '@game/joining';
 import { newGame } from '@game/newGame';
+import { kindOf, scoreOf } from '@game/quick';
 import { apply } from '@game/step';
 import { mixSeed } from '@game/rng';
-import { BLUEPRINT_IDS, CAPTAIN_IDS, type BlueprintId, type ConditionId } from '@game/rules';
+import { BLUEPRINT_IDS, CAPTAIN_IDS, type BlueprintId, type ConditionId, type Scenario } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
 import { FURNACE_PAYS, mendTale, NEW_TALE, type Burnable, type Tale } from '@game/tale';
 import { PLANNED } from '@game/turrets';
@@ -146,7 +147,7 @@ export const conditionOf = (profile: Profile): ConditionId | null => siteOf(prof
 /** Deals the contract that is next. `again`: on the rock and under the sky of a run that is played already, which an earlier version may have dealt in another way. */
 export function deal(profile: Profile, again: Pick<GameState, 'seed' | 'condition'> = siteOf(profile)): GameState {
   const { seed, condition } = again, { captain, blueprints, friend } = profile;
-  const state = newGame(profile.contract, seed, { captain, blueprints, friend, condition, terms: [], shape: null, carry: carryOf(profile), tale: profile.tale });
+  const state = newGame(profile.contract, seed, { captain, blueprints, friend, condition, terms: [], shape: null, scenario: null, carry: carryOf(profile), tale: profile.tale });
   // Contract 3a is where a second rock and freighters come in.
   if (!profile.path.includes('3a')) promise(state);
   // Whoever has had ships of their own has never had missiles.
@@ -275,16 +276,24 @@ function finish(profile: Profile, { contract, court: { phase } }: GameState): Pr
 export function settle(profile: Profile, run: GameState): Profile {
   if (run.result === null) return profile;
   if (run.mode === 'quick') {
-    const { filled, shape } = run.quick, { quickDay } = profile;
+    const score = scoreOf(run), kind = kindOf(run), { quickDay } = profile;
     return {
-      ...profile, quickRun: null, unlocks: [...new Set([...profile.unlocks, ...run.finds.unlocks])], quickBest: { ...profile.quickBest, [shape]: Math.max(filled, profile.quickBest[shape] ?? 0) },
-      quickDay: quickDay !== null && beltOfDay(quickDay.day) === run.seed ? { ...quickDay, best: Math.max(filled, quickDay.best) } : quickDay,
+      ...profile, quickRun: null, unlocks: [...new Set([...profile.unlocks, ...run.finds.unlocks])], quickBest: { ...profile.quickBest, [kind]: Math.max(score, profile.quickBest[kind] ?? 0) },
+      quickDay: quickDay !== null && beltOfDay(quickDay.day) === run.seed && run.quick.scenario === null ? { ...quickDay, best: Math.max(score, quickDay.best) } : quickDay,
     };
   }
   // A quick round played in the meantime may have turned up things that this contract knows nothing of.
   const carry = carryFrom(run, carryOf(profile)), unlocks = [...new Set([...profile.unlocks, ...carry.unlocks])];
   return run.result === 'won' ? { ...finish(afterWin(profile, run.contract, dayOf(run)), run), ...carry, unlocks, tale: run.tale } : { ...afterLoss(profile), unlocks, hints: carry.hints, plans: carry.plans, copied: carry.copied };
 }
+/** How the new story can end. Which ends have been seen is kept with everything else that is known for good. */
+export type End = 'choice' | 'force';
+export const END_SEEN: Readonly<Record<End, string>> = { choice: 'end-choice', force: 'end-force' };
+export const hasSeen = ({ unlocks }: Profile, end: End): boolean => unlocks.includes(END_SEEN[end]);
+/** Which end leaves each of the two belts behind. */
+export const LEFT_BY: Readonly<Record<Scenario, End>> = { patches: 'choice', owned: 'force' };
+export const scenariosFor = (profile: Profile): readonly Scenario[] => (Object.keys(LEFT_BY) as Scenario[]).filter((scenario) => hasSeen(profile, LEFT_BY[scenario]));
+
 /** Whether nothing has been done in this charter yet, not even a captain chosen. */
 export const isUntouched = ({ captain, contract, attempts, run, path }: Profile): boolean => captain === null && contract === '1' && attempts === 0 && run === null && path.length === 0;
 /** A charter that got as far as contract 4 lets the next one start past what teaches the game, with two blueprints. Whoever comes from the old story has the new one to hear from the start. */
@@ -413,7 +422,7 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
 /** Whether a round of the belt goes on although an older window has saved less of it, or none. One that was finished there has left its score, and is over. */
 function outlasts(ours: GameState | null, { quickRun: belt, quickBest }: Profile): boolean {
   if (ours === null) return false;
-  return belt === null ? (quickBest[ours.quick.shape] ?? -1) < ours.quick.filled : belt.seed === ours.seed && belt.tick < ours.tick;
+  return belt === null ? (quickBest[kindOf(ours)] ?? -1) < scoreOf(ours) : belt.seed === ours.seed && belt.tick < ours.tick;
 }
 /**
  * Reads what another tab has saved, which may be an older version of the game. What that one knows nothing of stays as

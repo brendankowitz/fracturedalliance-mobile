@@ -1,6 +1,8 @@
 import { COMMAND_CELL, type Point, type Site } from './board';
 import { BUILD_TICKS, DAY, ORES, type Kind, type Ore } from './content';
 import { contractsOf, FALLING_BELT, OPEN_BELT, type ContractDef, type ContractId } from './contracts';
+import type { OwnedState } from './owned';
+import type { PatchesState } from './patches';
 import type { ConditionId, Rules } from './rules';
 import type { CaptainId } from '../story/captains';
 import type { Rival } from '../story/types';
@@ -46,6 +48,8 @@ export interface Building {
   restUntil: number;
   /** It cost nothing, so it pays nothing back. */
   readonly gift?: true;
+  /** The player has shut it, and it needs nothing. Only in one of the belts after the new story. */
+  shut?: true;
 }
 
 export interface Ship extends Point {
@@ -187,6 +191,8 @@ export interface Slices {
   crisis: CrisisState;
   sides: SidesState;
   court: CourtState;
+  patches: PatchesState;
+  owned: OwnedState;
 }
 
 export interface GameState extends Slices {
