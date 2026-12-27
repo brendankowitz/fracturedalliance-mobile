@@ -94,7 +94,7 @@ describe('from the gate on', () => {
     expect(types(apply(state, { type: 'closeStory' }))).toContain('won');
     expect(state.harbour).toMatchObject({ phase: 'over', end: 'choice' });
     // Said twice, by a scene that is opened again, it changes nothing.
-    const once = structuredClone(state);
+    const once = JSON.parse(JSON.stringify(state)) as GameState;
     expect(apply(state, { type: 'closeStory' })).toEqual([]);
     harbour.apply(state, { type: 'closeStory' }, []);
     expect(state).toEqual(once);

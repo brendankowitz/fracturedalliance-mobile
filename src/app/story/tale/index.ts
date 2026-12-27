@@ -16,6 +16,7 @@ import { contract7 } from './contract-7';
 
 export { TALE_STORY } from '../../../story/tale/contracts';
 export { TALE_FORKS } from '../../../story/tale/forks';
+export { TALE_FINDS } from '../../../story/tale/finds';
 export { BOATS, JOINING } from '../../../story/tale/joining';
 export { TALE_PEOPLE } from '../../../story/tale/people';
 export const TALE_CALLS: Readonly<Record<ContractId, ContractCalls>> = {

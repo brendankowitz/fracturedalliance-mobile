@@ -16,6 +16,7 @@ import { VIEWS } from '../views';
 import { GiftSheet } from './Blueprints';
 import { Calling } from './Calling';
 import { DoorButton, DoorSheet, Voices } from './Door';
+import { GlassCall } from './glass/GlassCall';
 import { Header } from './Header';
 import { Icon } from './icons';
 import { MoneySheet } from './Money';
@@ -73,7 +74,8 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
       </div>
       {/* What the rock is fitted around. The trade sheet covers more, and must not make the rock jump. */}
       <div ref={bottom} className="footprint" aria-hidden="true" />
-      {session.call !== null && <Calling key={session.call.id} session={session} call={session.call} answer={(reply) => { game.cue('tap'); session.answer(reply); }} />}
+      {session.call !== null && session.glass && <GlassCall session={session} call={session.call} cue={(name) => { game.cue(name); }} calm={game.calm} answer={(reply) => { game.cue('tap'); session.answer(reply); }} />}
+      {session.call !== null && !session.glass && <Calling key={session.call.id} session={session} call={session.call} answer={(reply) => { game.cue('tap'); session.answer(reply); }} />}
       {session.choosing && session.call === null && <GiftSheet session={session} />}
       {session.deciding && !session.menu && <DoorSheet session={session} />}
       {session.hopeless !== null && session.call === null && !session.menu && <HopelessSheet game={game} session={session} why={session.hopeless} />}

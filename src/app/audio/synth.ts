@@ -57,6 +57,28 @@ export const RECIPES: Readonly<Record<CueName, readonly Layer[]>> = {
     { wave: 'sine', at: 0.12, from: 1175, to: 1175, seconds: 0.09, level: 0.13 },
     { wave: 'sine', at: 0.24, from: 880, to: 880, seconds: 0.12, level: 0.13 },
   ],
+  // The pane of glass is what rings: struck softly, a third and a fifth, and left to ring out.
+  ring: [[0, 659], [0.17, 831], [0.34, 988], [0.8, 831], [0.97, 988]].flatMap(([at = 0, pitch = 0]) => [
+    { wave: 'sine', at, from: pitch, to: pitch, seconds: 0.85, attack: 0.012, level: 0.095 },
+    { wave: 'sine', at, from: pitch * 2.76, to: pitch * 2.76, seconds: 0.22, attack: 0.006, level: 0.02 },
+  ] as const),
+  // The same glass, touched twice.
+  chime: [[0, 831], [0.13, 1109]].flatMap(([at = 0, pitch = 0]) => [
+    { wave: 'sine', at, from: pitch, to: pitch, seconds: 0.5, attack: 0.012, level: 0.07 },
+    { wave: 'sine', at, from: pitch * 2.76, to: pitch * 2.76, seconds: 0.14, attack: 0.006, level: 0.012 },
+  ] as const),
+  // Three short, three long, three short, through a bad line.
+  sos: [
+    ...([[0, 0.07], [0.14, 0.07], [0.28, 0.07], [0.5, 0.2], [0.78, 0.2], [1.06, 0.2], [1.38, 0.07], [1.52, 0.07], [1.66, 0.07]] as const).map(([at, seconds]) => ({ wave: 'triangle', at, from: 740, to: 734, seconds: seconds + 0.05, attack: 0.012, level: 0.12 } as const)),
+    { wave: 'noise', filter: 'bandpass', q: 0.8, from: 2300, to: 1500, seconds: 1.9, attack: 0.1, level: 0.045 },
+    ...[0.11, 0.43, 0.7, 1.29, 1.6].map((at) => ({ wave: 'noise', filter: 'highpass', q: 1, at, from: 3000, to: 2200, seconds: 0.035, attack: 0.003, level: 0.09 } as const)),
+  ],
+  // The line opens: a small click, and air.
+  answer: [
+    { wave: 'triangle', from: 300, to: 180, seconds: 0.04, attack: 0.003, level: 0.16 },
+    { wave: 'sine', at: 0.03, from: 520, to: 880, seconds: 0.16, attack: 0.03, level: 0.07 },
+    { wave: 'noise', filter: 'bandpass', q: 1, at: 0.02, from: 1200, to: 2600, seconds: 0.22, attack: 0.05, level: 0.06 },
+  ],
   siren: [
     { wave: 'sawtooth', from: 330, to: 560, seconds: 0.42, attack: 0.05, level: 0.13 },
     { wave: 'sawtooth', at: 0.42, from: 560, to: 330, seconds: 0.42, attack: 0.02, level: 0.13 },

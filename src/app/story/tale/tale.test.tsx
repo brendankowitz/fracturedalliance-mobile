@@ -12,12 +12,14 @@ import { newProfile } from '@progress/profile';
 import { TALE_STORY } from '../../../story/tale/contracts';
 import type { TruthId } from '../../../story/types';
 import { Calling } from '../../components/Calling';
+import { lookFor } from '../../components/glass/looks';
 import { Game } from '../../Game';
 import { relationsTells } from '../../tells/relations';
 import { Session } from '../../Session';
 import { nextCall } from '..';
 import { loadTale } from '../told';
 import { CLUES } from '../clues';
+import { findCall } from '../finds';
 import { quote, waitingCall } from '../people';
 import { faceOf, rivalOf, shortOf, speakerOf } from '../who';
 import { TALE_CALLS } from '.';
@@ -46,6 +48,13 @@ describe('who is who', () => {
   });
   it('is always the same in the old one', () => {
     expect(new Set(across((at) => [faceOf('odo', at), rivalOf('odo', at), shortOf('hollum', at), speakerOf('marlow', at).from].join(), null))).toEqual(new Set(['odo,hollum,Odo,Helion head office']));
+  });
+  it('is the same on the glass, which only the new story has', () => {
+    expect(across((at) => lookFor({ who: 'odo' }, at))).toEqual(['odo', 'odo', 'hiding', 'hiding', 'hiding', 'odo', 'odo']);
+    expect(across((at) => lookFor({ who: 'marlow' }, at))).toEqual([...Array<string>(5).fill('marlow'), 'advisor', 'advisor']);
+    expect(across((at) => lookFor({ who: 'marlow' }, at), null)).toEqual(Array<string>(7).fill('marlow'));
+    expect(lookFor({ who: 'odo', look: 'sos' }, { tale: NEW_TALE, contract: '3a' })).toBe('sos');
+    expect([game('4'), game('4', null)].map((state) => new Session(state, [], true).glass)).toEqual([true, false]);
   });
   it('is Wren wherever the harbour says or does something', () => {
     const now = game('4'), before = game('4', null);
@@ -94,6 +103,11 @@ describe('nothing of the old story', () => {
     // The same days do give it away in the old one.
     expect(rung(contract, null, 'clerk').some(old)).toBe(true);
     for (const truth of ['engineer', 'clerk', 'seller', 'vote', 'prospectus', 'family'] as const) expect(rung(contract, NEW_TALE, truth).filter(old), truth).toEqual([]);
+  });
+  it('is promised by what the crew find', () => {
+    const letters = (tale: Tale | null): string => { const state = game('4', tale); state.finds.open = { id: 'letters', rock: 3 }; return JSON.stringify(findCall(state, 'clerk')); };
+    expect(letters(null)).toMatch(/Read them for clues.*Hand them to Odo/);
+    expect(letters(NEW_TALE)).toMatch(/Keep the stamps.*Hand them to Wren/);
   });
   it('is hinted at by papers that the crew find. They are worth something to a collector', () => {
     const read = (tale: Tale | null): object => { const state = game('4', tale), { credits } = state; apply(state, { type: 'effect', rock: 0, effect: { plateHint: true } }); return { hinting: state.finds.hinting, credits: state.credits - credits }; };
