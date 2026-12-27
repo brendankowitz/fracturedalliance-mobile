@@ -35,7 +35,9 @@ function Promise({ state, who, how }: { readonly state: GameState; readonly who:
 }
 
 export function WinCard({ session, rock, who }: { readonly session: Session; readonly rock: number; readonly who: Party }): ReactElement {
-  const { state } = session, { asked, ask } = useSure<How>(), [askLacks, pushLacks] = [joinLacks(state, rock, 'asked'), joinLacks(state, rock, 'pushed')], far = canMove(state) && daysTo(state, 0, rock, 1) > RUN_UP;
+  const { state } = session, { asked, ask, forget } = useSure<How>(), [askLacks, pushLacks] = [joinLacks(state, rock, 'asked'), joinLacks(state, rock, 'pushed')], far = canMove(state) && daysTo(state, 0, rock, 1) > RUN_UP;
+  // Something has come in between. The card goes back to what it takes, and says what that is.
+  if ((asked === 'asked' ? askLacks : asked === 'pushed' ? pushLacks : null) !== null) forget();
   const button = (how: How, lacks: string | null, name: string, sure: string): ReactElement => (
     <button type="button" className={`go ${asked === how ? (how === 'pushed' ? 'hot' : '') : how === 'asked' ? '' : 'dim'}`} data-testid={how} disabled={lacks !== null} onClick={() => { ask(how, () => { if (session.send({ type: 'join', rock, how })) session.setSpeed(1); }); }}>{asked === how ? sure : name}</button>
   );

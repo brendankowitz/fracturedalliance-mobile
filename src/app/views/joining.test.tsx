@@ -1,13 +1,15 @@
 /** What contract 6 of the new story shows and says about winning the Elder. */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { daysTo } from '@game/belt';
 import { fits } from '@game/colony';
 import { beginJoin, joinLacks } from '@game/joining';
 import { burnsADay } from '@game/move';
+import { launch } from '@game/raid';
 import { canSign, homeOf } from '@game/relations';
 import { newBuilding, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
+import { hauler } from '@game/trade';
 import { taleFrom } from '@progress/address';
 import { deal } from '@progress/profile';
 import { advice } from '../advice';
@@ -42,7 +44,9 @@ function show(state: GameState): Session {
   const session = new Session(state, [], false), send = session.send.bind(session);
   session.send = (command) => { sent.push(command.type); return send(command); };
   session.looks.map = { rock: elderOf(state), from: null, pull: null, spot: null };
-  render(<scanView.Panel session={session} />);
+  // The whole view is drawn anew whenever the game changes, as Play does it.
+  const view = render(<scanView.Panel session={session} />);
+  session.watch(() => { view.rerender(<scanView.Panel session={session} />); });
   return session;
 }
 const text = (): string => screen.getByTestId('card').textContent;
@@ -107,4 +111,41 @@ it.each([1, 2, 3, 4, 5, 6, 7, 8])('the Elder lives a good way off, but not at th
   const state = begin('', seed), days = daysTo(state, 0, elderOf(state), 1);
   expect(days).toBeGreaterThan(35);
   expect(days).toBeLessThan(75);
+});
+
+it('forgets the question when something comes in between, and says what it now waits for', () => {
+  const state = begin(), [anvil] = state.rocks;
+  Object.assign(state.relations.trust, { grund: 4 });
+  state.joining.held = 3;
+  const session = show(state), again = (): void => { act(() => { session.changed(); }); };
+  tap('asked');
+  expect(screen.getByTestId('asked').textContent).toBe('Really ask?');
+  launch(state, anvil, { who: 'kryll', ships: 1, volleys: 1 }, []);
+  again();
+  expect(screen.getByTestId('asked').textContent).toBe('Ask');
+  expect(screen.getByTestId<HTMLButtonElement>('asked').disabled).toBe(true);
+  expect(text()).toContain('To ask: not with raiders overhead.');
+  expect(advice(state, anvil)).not.toContain('if we asked');
+  // Once they are gone it has to be asked anew.
+  anvil.ships = [];
+  again();
+  expect(screen.getByTestId('asked').textContent).toBe('Ask');
+  // The hauler is no danger, so the advice has room to say what it waits for.
+  const docks = (): boolean => hauler(state).docked;
+  while (!docks()) state.tick += 1;
+  expect(advice(state, anvil)).toBe('The Elder would come. Not while the hauler is tied up here.');
+  expect(scanView.hint?.(session)).toBe('The Elder would come. Not while the hauler is tied up here.');
+  while (docks()) state.tick += 1;
+  expect(advice(state, anvil)).toContain('would come if we asked');
+});
+it('forgets a push too, when the ember for it is gone', () => {
+  const state = begin();
+  engines(state);
+  const session = show(state);
+  tap('pushed');
+  expect(screen.getByTestId('pushed').textContent).toBe('Really push?');
+  state.rocks[0].stores.ember = 0;
+  act(() => { session.changed(); });
+  expect(screen.getByTestId('pushed').textContent).toBe('Push');
+  expect(text()).toMatch(/To push: needs \d+ ember\./);
 });

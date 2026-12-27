@@ -8,7 +8,7 @@ import { canVisit, homeOf, isSpared, MOST_TRUST, raidsBy, truceLeft } from '@gam
 import { DAY, ORE, ORES } from '@game/content';
 import { breaksTruce, fleetDays, hasDock, isFlagship, isHome, sailors, stuck, type FleetCommand } from '@game/fleet';
 import { FREIGHTER, flightOf, freightTrip, resale, waitsFor, type Cargo, type Route } from '@game/freight';
-import { barred, wouldCome } from '@game/joining';
+import { barred } from '@game/joining';
 import { enginesOn, flightPlan } from '@game/move';
 import { RUN_UP, runLacks } from '@game/ram';
 import { onOurSide, refusedBy, wallsOf } from '@game/sides';
@@ -20,6 +20,7 @@ import type { CueName } from '../audio/cues';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
 import { hasWhat, nameOf } from '../tells/belt';
+import { askThem } from '../tells/joining';
 import { atStart } from '../story/people';
 import { ownerOf, shortOf } from '../story/who';
 import { days as inDays, guns } from '../tells/words';
@@ -346,7 +347,7 @@ function hint({ state, looks }: Session): string | null {
   if (isLast(state) && state.court.phase === 'way' && canMove(state)) return `Tap ${courtRock(state)?.name ?? 'Tribunal'} to take the whole rock there.`;
   if (state.court.phase === 'sell' && canMove(state)) return 'Tap Helion’s ship to take the record there.';
   const whom = contractOf(state).joins?.who, theirs = whom === undefined ? undefined : homeOf(state, whom);
-  if (whom !== undefined && theirs !== undefined) return wouldCome(state) ? `Tap ${nameOf(state, theirs.rock)}, and ask them.` : `${atStart(shortOf(whom, state))} lives on ${nameOf(state, theirs.rock)}. Tap it to see what it takes.`;
+  if (whom !== undefined && theirs !== undefined) return askThem(state, (name) => `Tap ${name}, and ask them.`) ?? `${atStart(shortOf(whom, state))} lives on ${nameOf(state, theirs.rock)}. Tap it to see what it takes.`;
   const foe = refusedBy(state), home = foe === null ? undefined : homeOf(state, foe);
   if (home !== undefined && canMove(state)) {
     const lacks = runLacks(state, home.rock), name = nameOf(state, home.rock);
