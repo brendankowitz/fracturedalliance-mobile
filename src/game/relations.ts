@@ -507,11 +507,13 @@ function see({ relations }: GameState, who: Rival): void { if (!relations.known.
 function agentArrives(state: GameState, to: number, task: Task, events: GameEvent[]): void {
   const colony = colonyAt(state, to), { relations } = state;
   if (colony === undefined || colony.owner === 'us') return;
-  const who = colony.owner, rng = createRng(state.rng), caught = rng.next() * AGENTS[task].caught < 1 && !isBroken(state, who) && bondOf(state, who) !== 'gone';
+  const who = colony.owner, rng = createRng(state.rng), gone = bondOf(state, who) === 'gone', caught = rng.next() * AGENTS[task].caught < 1 && !isBroken(state, who) && !gone;
   state.rng = rng.state;
   if (caught) {
     ring(state, who, 'agentCaught', events);
     changeTrust(state, who, -CAUGHT_TRUST, events);
+  } else if (gone) {
+    // Nobody is left to look at, to frame, or to put to sleep.
   } else if (task === 'look') see(state, who);
   else if (task === 'frame') relations.blame = { who, on: scapegoat(state, who), until: null };
   else for (const b of colony.buildings) if (isTurret(b)) b.restUntil = state.tick + SLEEP_DAYS * DAY;
