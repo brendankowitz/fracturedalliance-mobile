@@ -9,6 +9,7 @@ import { Burn, type BurnLook } from './Burn';
 import type { EndingId } from '../story/endings';
 import { Finale } from './Finale';
 import { Flight, type Way } from './Flight';
+import { Dock, type DockLook } from './joining/Dock';
 import { Joining, type JoiningLook } from './joining/Joining';
 import { BeltMap, type MapLook } from './Map';
 import { neededFor, type Needed } from './needed';
@@ -29,11 +30,11 @@ export type Haste = 'full' | 'half' | 'none';
 export interface Guest { resize(top: number, bottom: number): void; update(dt: number): void; /** The graphics were gone, and with them every picture that was made here and not loaded. */ restored(): void; destroy(): void }
 
 /** One class to a scene, each in its own file. The flight to a new place and the last picture stand apart, because no contract is running. */
-const SCENES = { board: Board, map: BeltMap, barrage: Barrage, burn: Burn, joining: Joining } as const;
+const SCENES = { board: Board, map: BeltMap, barrage: Barrage, burn: Burn, joining: Joining, dock: Dock } as const;
 export type SceneName = keyof typeof SCENES;
 export type Scenes = { readonly [Name in SceneName]: InstanceType<(typeof SCENES)[Name]> };
 /** What the player holds over each scene. */
-export interface Looks { board: Look; map: MapLook; barrage: BarrageLook; burn: BurnLook; joining: JoiningLook }
+export interface Looks { board: Look; map: MapLook; barrage: BarrageLook; burn: BurnLook; joining: JoiningLook; dock: DockLook }
 
 /** The name of a turning sheet, or of a row of pictures. The silo is a row of one. */
 export type Sheet = Turning | 'trail' | 'fire' | 'silo';

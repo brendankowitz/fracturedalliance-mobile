@@ -7,8 +7,8 @@ import type { CueName } from '../audio/cues';
 import type { IconName } from '../components/icons';
 import type { Session } from '../Session';
 
-/** The five on the buttons, and the three that another view opens with `session.open`. */
-export type ViewId = NavView | 'barrage' | 'burn' | 'joining';
+/** The five on the buttons, and the four that another view opens with `session.open`. */
+export type ViewId = NavView | 'barrage' | 'burn' | 'joining' | 'dock';
 
 export interface Drag {
   readonly from: Point;

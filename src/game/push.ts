@@ -18,7 +18,7 @@ export interface Threat {
   readonly kind: 'shot' | 'ship';
   /** Where along our edge it will come down, from -1 to 1. */
   readonly lane: number;
-  /** Seconds until it is here, and how long our guns have been on it. */
+  /** Seconds until it is here, which stand still once that is decided, and how long our guns have been on it. */
   left: number;
   held: number;
   state: 'coming' | 'stopped' | 'through';
@@ -89,6 +89,8 @@ const NEEDS = { shot: 0.45, ship: 0.95 } as const;
 export const RANGE = 2.3;
 /** Seconds between two of them, on the way and then for each deck. */
 const EVERY = [3.4, 3, 2.7, 2.4, 2.2] as const;
+/** How fast the seam cools, each second. */
+const COOLS = 0.42;
 const FAST = 19, CREEP = 7.5, WORK = 6;
 /** The edge can be this hot for so long before something beside it gives way. */
 const SCORCH = 1.6;
@@ -145,8 +147,8 @@ function defend(state: GameState, push: Push, events: GameEvent[]): void {
   push.guns += (push.aim - push.guns) * towards(0.3);
   for (const threat of push.threats) {
     threat.age += TICK;
-    threat.left = Math.max(0, threat.left - TICK);
     if (threat.state !== 'coming') continue;
+    threat.left = Math.max(0, threat.left - TICK);
     if (threat.left <= RANGE && Math.abs(threat.lane - push.guns) <= cover) threat.held += TICK;
     threat.state = threat.held >= NEEDS[threat.kind] ? 'stopped' : threat.left === 0 ? 'through' : 'coming';
     if (threat.state === 'coming') continue;
@@ -182,7 +184,7 @@ function clear(push: Push, events: GameEvent[], dark: () => void): void {
 function lean(state: GameState, push: Push, events: GameEvent[]): void {
   push.power += (Number(push.on) - push.power) * towards(0.4);
   push.worked = Math.min(1, push.worked + (TICK * push.power) / WORK);
-  push.heat = Math.max(0, Math.min(1, push.heat + TICK * (0.27 * push.power - 0.42 * (1 - push.power))));
+  push.heat = Math.max(0, Math.min(1, push.heat + TICK * (0.27 * push.power - COOLS * (1 - push.power))));
   push.scorch = push.heat < 1 ? 0 : push.scorch + TICK;
   if (push.scorch >= SCORCH) { push.scorch = 0; land(state, push, push.guns, events); }
   if (push.worked < 1) return;
@@ -197,13 +199,13 @@ function lean(state: GameState, push: Push, events: GameEvent[]): void {
 export function stepPush(state: GameState, push: Push, events: GameEvent[], dark: () => void): boolean {
   push.age += TICK;
   push.since += TICK;
+  if (push.phase !== 'pushing') push.heat = Math.max(0, push.heat - COOLS * TICK);
   if (push.phase === 'quiet' || push.phase === 'resting') {
     for (const threat of push.threats) threat.age += TICK;
     if (push.phase === 'quiet' && push.since >= QUIET) { push.threats = []; enter(push, 'resting'); }
     return true;
   }
   defend(state, push, events);
-  if (push.phase !== 'pushing') push.heat = Math.max(0, push.heat - 0.42 * TICK);
   if (push.phase === 'closing') close(state, push, events);
   else if (push.phase === 'clearing') clear(push, events, dark);
   else if (push.phase === 'pushing') lean(state, push, events);
@@ -232,6 +234,6 @@ export function betweenPush(push: Push, part: number): Push {
   const dt = part * TICK;
   return {
     ...push, age: push.age + dt, since: push.since + dt, gap: Math.max(0, push.gap - (push.phase === 'closing' ? push.speed * dt : 0)),
-    threats: push.threats.map((threat) => ({ ...threat, left: Math.max(0, threat.left - dt), age: threat.age + dt })),
+    threats: push.threats.map((threat) => ({ ...threat, left: threat.state === 'coming' ? Math.max(0, threat.left - dt) : threat.left, age: threat.age + dt })),
   };
 }

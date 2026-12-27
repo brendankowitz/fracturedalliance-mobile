@@ -19,7 +19,7 @@ SHIPS = {'scout': (ships.scout, 64, 180, 1), 'fighter': (ships.fighter, 92, 180,
          'raider': (ships.raider, 92, 0, 1), 'gunship': (ships.gunship, 150, 0, 1), 'hauler': (ships.hauler, 172, 180, 1.3),
          'freighter': (hulls.freighter, 160, 180, 1), 'odo': (hulls.odo, 104, 180, 1), 'grund': (hulls.grund, 156, 180, 1),
          'contempt': (hulls.contempt, 204, 0, 1), 'helion': (hulls.helion, 128, 180, 1),
-         'ferry': (harbour.ferry, 92, 180, 1)}
+         'ferry': (harbour.ferry, 104, 180, 1)}
 # The hauler over our own rock is seen all the time, and turns slowly. It gets steps of its own for the way it comes and goes:
 # name: (ship, first heading in degrees, step, frames, columns)
 ARCS = {'docking': ('hauler', -37.5, 2.5, 28, 7)}

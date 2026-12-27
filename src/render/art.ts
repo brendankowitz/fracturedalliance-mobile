@@ -61,7 +61,7 @@ export const TURNING: Readonly<Record<Turning, Placed>> = {
   bastion: { width: 168, height: 168, x: 84, y: 88 },
   freighter: { width: 160, height: 160, x: 80, y: 84 },
   contempt: { width: 204, height: 204, x: 102, y: 106 },
-  ferry: { width: 92, height: 92, x: 46, y: 50 },
+  ferry: { width: 104, height: 104, x: 52, y: 56 },
   blast: MISSILE, scatter: MISSILE, burner: MISSILE, breaker: MISSILE, decoy: MISSILE,
 };
 
