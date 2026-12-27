@@ -101,6 +101,8 @@ it.each([['-open', ALL, ['last-four', 'last-four'], 'Somebody rang. Somebody pic
   expect(screen.getByTestId('last').textContent).toBe(last);
   panel.tap('close-story');
   expect(session.state.harbour.phase).toBe('over');
+  // It stays down until the next screen is there.
+  expect(screen.getByTestId('close-story').className).toContain('pressed');
 });
 
 it.each(['-open', '-over'] as const)('the last scene goes on where it was when the game is opened again in the middle of it: %s', async (where) => {
