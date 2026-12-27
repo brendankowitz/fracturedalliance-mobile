@@ -4,7 +4,7 @@ import type { End } from '@game/harbour';
 import { step, apply } from '@game/step';
 import { NEW_TALE } from '@game/tale';
 import { taleFrom } from './address';
-import { canSkipAhead, deal, hasSeen, joined, newCharter, parseProfile, scenariosFor, settle, type Profile } from './profile';
+import { canSkipAhead, CHOICE_OPEN, deal, hasSeen, joined, newCharter, parseProfile, scenariosFor, settle, wasOpen, type Profile } from './profile';
 
 // It can be played before it is let into the charts.
 beforeEach(() => { vi.spyOn(contractsOf(NEW_TALE)['7'], 'ready', 'get').mockReturnValue(true); });
@@ -49,6 +49,18 @@ describe('the end of the new story', () => {
     expect([fresh.contract, fresh.ended, fresh.tale?.kept]).toEqual(['1', null, []]);
     expect([ahead.contract, ahead.path, ahead.ended, ahead.tale?.kept]).toEqual(['2', ['1', '2'], null, [1, 2]]);
     expect([fresh, ahead].every((next) => hasSeen(next, 'force') && !hasSeen(next, 'choice'))).toBe(true);
+  });
+  it.each([['asked', 'pushed', true], ['stormed', 'asked', true], ['stormed', 'pushed', false]] as const)('remembers for good whether the choice was open too: Vex %s, the Elder %s', (vex, elder, open) => {
+    const begun = last(), after = over({ ...begun, tale: { ...NEW_TALE, vex, elder } }, 'force'), before = { ...after, unlocks: after.unlocks.filter((id) => id !== CHOICE_OPEN) };
+    // A save from before it was kept is worked out when it is read, and once only.
+    for (const each of [after, saved(before), saved(after)]) {
+      if (each === null) throw new Error('No save');
+      expect(each.unlocks.filter((id) => id === CHOICE_OPEN)).toHaveLength(open ? 1 : 0);
+      expect([each, newCharter(each, 9, 'union')].map((profile) => wasOpen(profile, 'choice'))).toEqual([open, open]);
+      expect(wasOpen(each, 'force')).toBe(true);
+    }
+    // Whoever has not come to the end yet is told nothing by it.
+    expect(saved({ ...begun, tale: { ...NEW_TALE, vex, elder } })?.unlocks).not.toContain(CHOICE_OPEN);
   });
   it('is not believed of a save that never won it, nor of the old story', () => {
     expect(saved({ ...last(), ended: 'choice' })?.ended).toBeNull();

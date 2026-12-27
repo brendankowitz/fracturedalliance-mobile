@@ -300,14 +300,17 @@ export function settle(profile: Profile, run: GameState): Profile {
     };
   }
   // A quick round played in the meantime may have turned up things that this contract knows nothing of.
-  const carry = carryFrom(run, carryOf(profile)), { end } = run.harbour, seen = run.result === 'won' && end !== null ? [END_SEEN[end]] : [], unlocks = [...new Set([...profile.unlocks, ...carry.unlocks, ...seen])];
+  const carry = carryFrom(run, carryOf(profile)), { end } = run.harbour, seen = run.result === 'won' && end !== null ? [END_SEEN[end]] : [], unlocks = [...new Set([...profile.unlocks, ...carry.unlocks, ...seen, ...(run.result === 'won' ? leftOpen(end, run.tale) : [])])];
   return run.result === 'won' ? { ...finish(afterWin(profile, run.contract, dayOf(run)), run), ...carry, unlocks, tale: run.tale === null ? null : { ...run.tale, brings: broughtFrom(run.credits) } } : { ...afterLoss(profile), unlocks, hints: carry.hints, plans: carry.plans, copied: carry.copied };
 }
 /** Which ends of the new story have been seen is kept with everything else that is known for good. */
 export const END_SEEN: Readonly<Record<End, string>> = { choice: 'end-choice', force: 'end-force' };
 export const hasSeen = ({ unlocks }: Profile, end: End): boolean => unlocks.includes(END_SEEN[end]);
-/** Whether an end that has not been seen could have been chosen at the gate where the other was, as far as is still known. By force can always be. */
-export const wasOpen = ({ ended, tale }: Profile, end: End): boolean => end === 'force' || (ended === 'force' && tale !== null && canCall(tale));
+/** Kept for good beside them: the harbour was taken by force where the call could have been made. The next charter forgets whom we asked. */
+export const CHOICE_OPEN = 'choice-open';
+const leftOpen = (end: End | null, tale: Tale | null): readonly string[] => (end === 'force' && tale !== null && canCall(tale) ? [CHOICE_OPEN] : []);
+/** Whether an end that has not been seen could have been chosen at the gate where the other was. By force can always be. */
+export const wasOpen = ({ unlocks }: Profile, end: End): boolean => end === 'force' || unlocks.includes(CHOICE_OPEN);
 /** Which end leaves each of the two belts behind. */
 export const LEFT_BY: Readonly<Record<Scenario, End>> = { patches: 'choice', owned: 'force' };
 export const BELT_AFTER: Readonly<Record<End, Scenario>> = { choice: 'patches', force: 'owned' };
@@ -393,6 +396,7 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
   // A charter of the new story stays one, however damaged its choices are.
   const tale = isRecord(data['tale']) ? mendTale(data['tale']) : data['tale'] === null ? null : whole?.tale ?? null, known = (value: unknown): value is ContractId => isContract(value, tale);
   const plates = those(data['plates'], isPlate), path = those(data['path'], known);
+  const by = tale !== null && path.includes('7') && (ended === 'choice' || ended === 'force') ? ended : null;
   const playing = known(contract) ? contract : whole?.contract ?? (plates.length > 0 ? '2' : '1');
   const flag = (record: unknown, key: string, usual: boolean): boolean => (isRecord(record) && typeof record[key] === 'boolean' ? record[key] : usual);
   const flagOrNull = (record: unknown, key: string): boolean | null => (isRecord(record) && typeof record[key] === 'boolean' ? record[key] : null);
@@ -411,7 +415,7 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
     blueprints: those(data['blueprints'], isBlueprint),
     picks: isWhole(picks, 0, 2) ? picks : 0,
     friend: friend === 'hollum' || friend === 'grund' ? friend : null,
-    named: isTruth(named) || named === 'nobody' ? named : null, ending: isEnding(ending) ? ending : null, before: isEnding(before) ? before : null, ended: tale !== null && path.includes('7') && (ended === 'choice' || ended === 'force') ? ended : null, rock: isText(rock) && rock.trim() !== '' ? rock.slice(0, 12) : fresh.rock,
+    named: isTruth(named) || named === 'nobody' ? named : null, ending: isEnding(ending) ? ending : null, before: isEnding(before) ? before : null, ended: by, rock: isText(rock) && rock.trim() !== '' ? rock.slice(0, 12) : fresh.rock,
     trust: isRecord(trust) ? { kryll: amount(trust, 'kryll', 1, 5), hollum: amount(trust, 'hollum', 2, 5), grund: amount(trust, 'grund', 2, 5) } : null,
     grudge: { kryll: amount(grudge, 'kryll', 0, 5), hollum: amount(grudge, 'hollum', 0, 5), grund: amount(grudge, 'grund', 0, 5) },
     refused: refused === 'hollum' || refused === 'grund' ? refused : null,
@@ -423,7 +427,8 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
     plans: data['plans'] === undefined && (path.some((id) => id !== '1') || (playing !== '1' && (whole?.contract === playing || isWhole(attempts, path.length + 1)))) ? ['turret'] : those(data['plans'], isPlan),
     copied: flag(data, 'copied', false),
     joined: mendJoined(joined, tale),
-    unlocks: those(data['unlocks'], isText),
+    // One that was finished before it was kept whether the call could have been made still knows it.
+    unlocks: [...new Set([...those(data['unlocks'], isText), ...leftOpen(by, tale)])],
     hints: amount(data, 'hints', 0, 4),
     // Also of contracts that only a later version can play, so that going back to this one loses nothing.
     best: numbers(data['best'], (id) => Object.hasOwn(CONTRACTS, id), 1), taleBest: numbers(data['taleBest'], (id) => Object.hasOwn(CONTRACTS, id), 1),
