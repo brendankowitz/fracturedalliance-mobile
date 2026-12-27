@@ -33,3 +33,16 @@ it('sends nobody round a lamp when there is no way round it', async () => {
   busy(line);
   expect(said()).toBe('He has his hand on a plug, and there is no way round that one.');
 });
+it('offers a ferry for a dark lamp only while one is ready', async () => {
+  const { line, said } = await held([0, 1, 4]);
+  line.dark[6] = DARK;
+  expect(said()).toBe('That lamp is out. Go round it, or send a ferry there.');
+  busy(line);
+  expect(said()).toBe('That lamp is out. Go round it.');
+  only(line, -1);
+  expect(said()).toBe('That lamp is out. It will shine again soon.');
+  Object.assign(line.ferries[0] ?? {}, { state: 'home' });
+  expect(said()).toBe('That lamp is out. Send a ferry there.');
+  line.cord = [0];
+  expect(said()).toBe('It is quiet on the line. Take it up again from the last lamp.');
+});

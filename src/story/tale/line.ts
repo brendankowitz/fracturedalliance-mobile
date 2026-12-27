@@ -10,7 +10,11 @@ export const LINE = {
   /** When there is no way round it, with a ferry at its pier and without one. */
   plugFerry: 'He has his hand on a plug. Have a ferry ready: there is no way round that one.',
   plugWait: 'He has his hand on a plug, and there is no way round that one.',
-  dark: 'That lamp is out. Go round it, or send a ferry there.',
+  /** The same of one that is out already. */
+  dark: 'That lamp is out. Go round it.',
+  darkOrFerry: 'That lamp is out. Go round it, or send a ferry there.',
+  darkFerry: 'That lamp is out. Send a ferry there.',
+  darkWait: 'That lamp is out. It will shine again soon.',
   ships: 'His ships are after one of our lamps.',
   met: { kryll: 'Vex’s ships were there first.', grund: 'The Elder’s ships were there first.' },
   ferry: 'A ferry holds the line up there.',

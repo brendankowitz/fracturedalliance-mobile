@@ -46,7 +46,7 @@ function wordsFor(session: Session, line: LineState): string {
   if (said !== null) return said;
   if (!line.taught) return line.threats.length > 0 ? LINE.lesson : hears === 0 ? LINE.begin : LINE.heard[hears] ?? '';
   if (session.note !== '') return session.note;
-  if (hears === 0) return end ? LINE.dark : LINE.dead;
+  if (hears === 0) return !end ? LINE.dead : highestWay(line) > 0 ? (ferry ? LINE.darkOrFerry : LINE.dark) : ferry ? LINE.darkFerry : LINE.darkWait;
   if (line.threats.some(({ by }) => by === 'ships')) return LINE.ships;
   if (line.threats.length > 0) return highestWay(line) >= hears ? LINE.plug : ferry ? LINE.plugFerry : LINE.plugWait;
   return hears <= open ? LINE.low : LINE.heard[hears] ?? '';
