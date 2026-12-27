@@ -25,8 +25,8 @@ import { film, readyToFilm } from './film';
 const KEY = 'fractured-alliance.profile.2';
 /** Somebody who has got this far, and has kept every recording on the way. */
 function charter(contract: ContractId, seed = 7): Profile {
-  const stage = Number.parseInt(contract);
-  return { ...newProfile(seed), tale: { ...NEW_TALE, kept: ([1, 2, 3, 4] as const).filter((n) => n < stage) }, contract, path: (['1', '2', '3a', '4'] as const).filter((id) => Number.parseInt(id) < stage), flown: true, heard: allHeard(contract) };
+  const stage = Number.parseInt(contract), path = (['1', '2', '3a', '4'] as const).filter((id) => Number.parseInt(id) < stage);
+  return { ...newProfile(seed), tale: { ...NEW_TALE, kept: ([1, 2, 3, 4] as const).filter((n) => n < stage) }, contract, path, taleBest: Object.fromEntries(path.map((id) => [id, 90])), flown: true, heard: allHeard(contract) };
 }
 /** A day on which the scripted player has two rocks and a freighter. */
 const MAP_DAY = 45;
