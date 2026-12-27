@@ -20,7 +20,7 @@ export const STORM = {
     title: 'Before we take the door off',
     lines: [
       'Vex will not be our friend again, whatever we find in there.',
-      'There may come a night when we need everybody to pick up. Vex will not.',
+      'One night we may need everybody to pick up. Vex will not.',
       'If we push the Elder as well, nobody will, and one ending is closed to us for good.',
       'Asking is still the other way. It takes 10 days, and closes nothing.',
     ],
@@ -37,7 +37,8 @@ export const STORM = {
   },
   advice: {
     choice: 'Ask the court, or storm it. Tap the button when we are ready.',
-    ships: 'Mend the fleet, and send it to Tribunal.',
+    ships: 'Open Scan, and send the fleet to Tribunal.',
+    mend: 'Mend the fleet, and send it to Tribunal.',
     missiles: 'Fill the silos, aim at Tribunal, and draw round the courthouse.',
     underWay: 'The fleet is on its way to Tribunal.',
     open: 'The door is open. Go in when we are ready.',

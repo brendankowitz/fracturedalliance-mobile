@@ -189,7 +189,7 @@ describe('a barrage at the court', () => {
     const from = ground(cellOf(5, 2)), to = ground(cellOf(2, 5)), over = { from: ground(cellOf(4, 0)), to: ground(cellOf(0, 4)) };
     expect(misdrawn(state, 2, from, to)).toBeNull();
     expect(misdrawn(state, 2, over.from, over.to)).toMatch(/record/);
-    const before = structuredClone(state);
+    const before = JSON.parse(JSON.stringify(state)) as GameState;
     expect(apply(state, { type: 'barrage', rock: 2, ...over, use: WARHEADS })).toEqual([]);
     expect(state).toEqual(before);
     expect(kinds(apply(state, { type: 'barrage', rock: 2, from, to, use: WARHEADS }))).toContain('launched');

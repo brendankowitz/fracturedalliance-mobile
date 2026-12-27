@@ -17,9 +17,9 @@ def light(p, col, e, r=.12):
     l = bpy.data.lights.new('g', 'POINT'); l.color = _hex(col)[:3]; l.energy = e; l.shadow_soft_size = r; o = bpy.data.objects.new('g', l); bpy.context.collection.objects.link(o); o.location = p
 def shine(p, towards, col, e, size):
     l = bpy.data.lights.new('a', 'AREA'); l.color = _hex(col)[:3]; l.energy = e; l.size = size; o = bpy.data.objects.new('a', l); bpy.context.collection.objects.link(o); o.location = p; o.rotation_euler = (Vector(towards) - Vector(p)).to_track_quat('-Z', 'Y').to_euler()
-def night(sky, sun, ground=False, w=WIDE, h=HIGH, at=MIDDLE):
+def night(sky, sun, ground=False, w=WIDE, h=HIGH, at=MIDDLE, fine=2, exposure=.35):
     """The camera of the board, and next to no light but what the room has by itself."""
-    stage(w, h, *at, samples=int(os.environ.get('SPP', 96)), scale=2, ground=ground, px=PX_, sun=sun, exposure=.35)
+    stage(w, h, *at, samples=int(os.environ.get('SPP', 96)), scale=fine, ground=ground, px=PX_, sun=sun, exposure=exposure)
     bpy.context.scene.world.node_tree.nodes['Background'].inputs[1].default_value = sky
 def turned(at, turn, make):
     """Builds something about the origin that looks along x, and stands it in its place."""
@@ -141,8 +141,8 @@ def archive():
     box((.3, .34, .16), (.35, .5, .89), dark, bevel=.02); torus(.1, .035, (.35, .5, 1.07), gold)
     turned((1.55, -.35, 0), 2.55, lambda: chair(wood, shades[0], 1.1))
     for p, k, t in (((-1.0, 2.35, 0), .55, .2), ((-.95, 2.3, .55), .42, .5), ((2.75, .9, 0), .6, .1), ((2.7, 1.55, 0), .45, .4)): box((k, k, k), p, wood, (0, 0, t), .02); box((k * 1.02, .06, k * 1.01), p, gold, (0, 0, t), .005)
-    light((.3, .92, 1.2), '#ffb45a', 170, .07); light((.3, .92, 1.75), '#ffa648', 40, .12); shine((-2.4, -2.6, 4.2), (-1.4, 0, 0), '#7f9fff', 40, .8); shine((4.5, -4.5, 6), (0, 0, 0), '#7f8fd0', 70, 4)
-    night(.07, .1)
+    light((.3, .92, 1.2), '#ffb45a', 170, .07); light((.3, .92, 1.75), '#ffa648', 40, .12); shine((-2.4, -2.6, 4.2), (-1.4, 0, 0), '#7f9fff', 40, .8); shine((4.5, -4.5, 6), (0, 0, 0), '#7f8fd0', 110, 4)
+    night(.13, .16, fine=3, exposure=.95)
 
 # ---------------------------------------------------------------- Odo, in his blanket
 def odo(turn, sits=False):
@@ -152,7 +152,7 @@ def odo(turn, sits=False):
     bpy.context.view_layer.update(); k = .3
     m = Matrix.Translation((0, 0, 3.4 * k)) @ Matrix.Rotation(turn, 4, 'Z') @ Matrix.Scale(k, 4)
     for o in set(bpy.data.objects) - before: o.matrix_world = m @ o.matrix_world
-    night(.5, 1.6, w=110, h=110, at=(55, 88))
+    night(.5, 1.6, w=110, h=110, at=(55, 88), fine=4)
 
 SCENES = {'hall-up': hall, 'hall-down': archive, 'hall-odo-away': lambda: odo(3 * math.pi / 4 - .7), 'hall-odo-here': lambda: odo(TO_US + .7), 'hall-odo-sits': lambda: odo(TO_US + .5, True)}
 setup = lambda name: SCENES[name]()

@@ -1,10 +1,10 @@
 /** A rock seen down the sights: the line of a strike, where each warhead comes down, and what that does if all get through. */
 import { Graphics, Sprite, type Application } from 'pixi.js';
 import { fallOf, WARHEADS, type Warhead } from '@game/barrage';
-import { FLAT, ground, type Point } from '@game/board';
+import { cellOf, FLAT, ground, type Point } from '@game/board';
 import { inPicture } from '@game/raid';
 import { colonyAt, type GameState } from '@game/state';
-import { COURTHOUSE, isCourt, misdrawn } from '@game/storm';
+import { isCourt, misdrawn } from '@game/storm';
 import type { GameEvent } from '@game/systems';
 import type { Art } from './art';
 import { Board } from './Board';
@@ -15,6 +15,8 @@ import type { Scene } from './scene';
 
 /** The line, on the ground of the rock that is up, and the kinds that stay in the silo. */
 export interface BarrageLook { readonly from: Point | null; readonly to: Point | null; readonly kept: readonly Warhead[] }
+/** The roofs and the dome of the courthouse in the picture of its rock, from the left wing to the right one. */
+const ROOF: readonly Point[] = [[-98, -120], [-40, -160], [-20, -183], [3, -197], [26, -183], [44, -160], [92, -126]].map(([x = 0, y = 0]) => ({ x, y }));
 const NOTHING = { kind: null, cell: null } as const;
 
 export class Barrage implements Scene<BarrageLook> {
@@ -60,11 +62,11 @@ export class Barrage implements Scene<BarrageLook> {
     this.#mark(shots);
   }
 
-  /** The ground that no line may cross: the courthouse and its steps. */
+  /** What no line may cross: the courthouse, and the ground in front of it as far as the dome, because what falls there reaches one of the two. */
   #spare(over: boolean): void {
-    const around = COURTHOUSE.map((cell) => inPicture(ground(cell), 0)), pad = 34;
-    const xs = around.map(({ x }) => x), ys = around.map(({ y }) => y), left = Math.min(...xs) - pad, right = Math.max(...xs) + pad, top = Math.min(...ys) - pad * FLAT, bottom = Math.max(...ys) + pad * FLAT;
-    this.#line.roundRect(left, top, right - left, bottom - top, 16).fill({ color: over ? 0xff4a3a : 0x7fd8ff, alpha: over ? 0.24 : 0.08 }).stroke({ color: over ? 0xff6a50 : 0x9fe0ff, width: over ? 3.5 : 2, alpha: over ? 1 : 0.7 });
+    const at = (i: number, j: number, dx: number, dy: number): Point => { const p = inPicture(ground(cellOf(i, j)), 0); return { x: p.x + dx, y: p.y + dy }; };
+    const outline = [...ROOF, at(2, 0, 32, 0), at(2, 2, 0, 20), at(0, 2, -32, 0)];
+    this.#line.poly(outline).fill({ color: over ? 0xff4a3a : 0x7fd8ff, alpha: over ? 0.2 : 0.05 }).stroke({ color: over ? 0xff6a50 : 0x9fe0ff, width: over ? 3.5 : 2, alpha: over ? 1 : 0.7, join: 'round' });
   }
 
   /** One ring for each warhead. Those that fall on the same cell stand inside each other. */

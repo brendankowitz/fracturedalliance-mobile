@@ -26,6 +26,10 @@ const HIGH = 1.9;
 const PACE = 2.3, STEP = 0.42;
 /** The lamp on the table, and what stands beside it for the old recordings. In the picture of the archive, from the middle of its floor. */
 const LAMP = { x: 0.3, y: 0.92, high: 1.4 } as const, SPOOL = { x: 0.35, y: 0.5, high: 1.1 } as const, TEA = { x: -0.45, y: -2.55, high: 0.6 } as const;
+/** What we look at, from the middle of the hall's floor, and how closely: the hall, the archive, and Odo when he has sat down. */
+const VIEWS = { hall: { x: 0, y: -40, zoom: 1 }, archive: { x: 14, y: BELOW - 34, zoom: 1.32 }, seat: { x: 26, y: BELOW - 6, zoom: 2.05 } } as const;
+/** Seconds that it takes us to come closer to him. */
+const LEANS = 6;
 /** Seconds for the first light, and for the way from one floor to the other. */
 const DAWN = 1.6, SINKS = 1.1;
 const MOTES = 26;
@@ -60,6 +64,10 @@ export class Courthouse {
   #steams = 0;
   /** 0 in the hall and 1 in the archive. */
   #sunk = 0;
+  /** How far we have come closer to him, up to 1. */
+  #leant = 0;
+  /** The screen above the panel, and how large the hall is in it. */
+  #screen = { x: 0, y: 0, size: 1 };
 
   constructor(app: Application, art: Art) {
     this.#app = app;
@@ -99,9 +107,7 @@ export class Courthouse {
 
   resize(top: number, bottom: number): void {
     const { width, height } = this.#app.screen, room = Math.max(200, height - top - bottom), size = Math.min(width / 410, room / 440, 1.7);
-    this.#world.scale.set(size);
-    this.#world.x = width / 2;
-    this.#middle = top + room / 2 + 40 * size;
+    this.#screen = { x: width / 2, y: top + room / 2, size };
     this.#veil.clear().rect(0, 0, width, height).fill(0x05060c);
     this.#spread();
   }
@@ -110,7 +116,6 @@ export class Courthouse {
     this.#sky.scale.set(cover);
     this.#sky.position.set((width - texture.width * cover) / 2, (height - texture.height * cover) / 2);
   }
-  #middle = 0;
 
   draw(place: Place, plays: boolean, dt: number): void {
     this.#age += dt;
@@ -119,7 +124,7 @@ export class Courthouse {
     const goal = this.#at?.floor === 'down' ? 1 : 0;
     this.#sunk = motion.calm ? goal : goal > this.#sunk ? Math.min(goal, this.#sunk + dt / SINKS) : Math.max(goal, this.#sunk - dt / SINKS);
     const p = this.#sunk * this.#sunk * (3 - 2 * this.#sunk);
-    this.#world.y = this.#middle - p * BELOW * this.#world.scale.y;
+    this.#look(p, dt);
     this.#rooms.up.alpha = 1 - p;
     // Under the ground there are no stars.
     this.#sky.alpha = 0.5 * (1 - p);
@@ -132,6 +137,14 @@ export class Courthouse {
     this.#effects.update(dt);
   }
 
+  #look(p: number, dt: number): void {
+    const sat = this.#place === 'seat' && this.#way.length === 0, { hall, archive, seat } = VIEWS;
+    this.#leant = !sat ? 0 : motion.calm ? 1 : Math.min(1, this.#leant + dt / LEANS);
+    const near = this.#leant * this.#leant * (3 - 2 * this.#leant), at = (k: 'x' | 'y' | 'zoom'): number => { const from = hall[k] + (archive[k] - hall[k]) * p; return from + (seat[k] - from) * near; };
+    const { x, y, size } = this.#screen, scale = size * at('zoom');
+    this.#world.scale.set(scale);
+    this.#world.position.set(x - at('x') * scale, y - at('y') * scale);
+  }
   #send(place: Place): void {
     this.#place = place;
     if (place === 'outside') { this.#at = null; this.#way = []; return; }

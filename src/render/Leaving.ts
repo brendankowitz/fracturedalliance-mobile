@@ -13,14 +13,14 @@ import { Turned } from './Turned';
 const WINDOWS = [[-67, -108], [62, -108], [-54, -116], [52, -116], [-42, -123], [42, -123], [-31, -129], [32, -129]] as const;
 const DOME = { x: 2.5, y: -178 } as const, DOWNSTAIRS = { x: -88, y: 120 } as const;
 /** They leave by the side entrance, one boat after another: when it begins, and the last of them when the way is open. In seconds. */
-const DOOR = { x: 85, y: -112 } as const, BOATS = { size: 0.42, first: 1.2, apart: 1.5, takes: 7, guard: 5, open: 3 } as const;
+const DOOR = { x: 85, y: -112 } as const, BOATS = { size: 0.42, first: 1.2, apart: 2.1, takes: 7, guard: 5, open: 3 } as const;
 
 /** Where a boat is, so many seconds after its row began to leave, or null while it is not in the sky. Each climbs a little less than the one before, so that the row is seen. */
 export function boatAt(n: number, since: number): Pose | null {
   const p = (since - BOATS.first - n * BOATS.apart) / BOATS.takes;
   if (p <= 0 || p >= 1) return null;
   const low = (n % 3) * 16;
-  return along(DOOR, { x: 128, y: -122 }, { x: 170, y: -205 + low }, { x: 330, y: -300 + low }, p ** 1.5);
+  return along(DOOR, { x: 128, y: -122 }, { x: 170, y: -205 + low }, { x: 330, y: -300 + low }, p ** 1.25);
 }
 /** How many windows are lit. One light downstairs is always left on. */
 export function windowsLit(state: GameState): number {

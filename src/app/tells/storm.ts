@@ -12,6 +12,7 @@ export const stormTells: Tells = {
     if (phase !== 'choice' && phase !== 'guard' && phase !== 'open') return null;
     if (phase === 'guard' && court?.ships.some(({ side }) => side === 'us') === true) return battleLine(state, court);
     if (phase === 'guard' && state.belt.journeys.some(({ side, to }) => side === 'us' && to === rock)) return taleWords().STORM.advice.underWay;
+    if (phase === 'guard' && contractOf(state).storm === 'ships' && state.fleet.ships.some(({ whole }) => whole < 1)) return taleWords().STORM.advice.mend;
     return taleWords().STORM.advice[phase === 'guard' ? contractOf(state).storm ?? 'ships' : phase];
   },
 };

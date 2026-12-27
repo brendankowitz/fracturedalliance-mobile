@@ -27,7 +27,7 @@ it('leaves the lights on for whoever asked, and puts them out one after another 
 it('sends the boats off one after another, nose first, and away over the edge', () => {
   expect(boatAt(0, 0)).toBeNull();
   expect(boatAt(0, 60)).toBeNull();
-  const first = boatAt(0, 3), second = boatAt(1, 3);
+  const first = boatAt(0, 5), second = boatAt(1, 5);
   expect(first !== null && second !== null && first.x > second.x).toBe(true);
   for (let t = 1.3; t < 8; t += 0.1) {
     const now = boatAt(0, t), next = boatAt(0, t + 0.05);
