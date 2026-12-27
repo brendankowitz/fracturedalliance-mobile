@@ -109,10 +109,10 @@ function offers(session: Session, who: Rival, openAgent: () => void): readonly O
 }
 
 function Offers({ session, who, openAgent }: { readonly session: Session; readonly who: Rival; readonly openAgent: () => void }): ReactElement {
-  const { asked, ask } = useSure<string>();
+  const all = offers(session, who, openAgent), { asked, ask } = useSure<string>(`${who} ${all.map(({ sure, result }) => `${sure} ${result}`).join()}`);
   return (
     <div className="offers">
-      {offers(session, who, openAgent).map(({ name, line, able, sure, result, go }) => (
+      {all.map(({ name, line, able, sure, result, go }) => (
         <button type="button" key={name} className={`go ${asked === name && able ? 'hot' : 'dim'}`} disabled={!able} onClick={() => { if (sure === undefined) go(); else ask(name, go); }}>
           {asked === name && able ? sure : name}<small>{asked === name && able ? result : line}</small>
         </button>
@@ -136,7 +136,7 @@ function errand(state: GameState, who: Rival): string {
 }
 
 function Agent({ session, who, back }: { readonly session: Session; readonly who: Rival; readonly back: () => void }): ReactElement {
-  const { asked, ask } = useSure<Task>(), { state } = session, home = homeOf(state, who);
+  const { state } = session, home = homeOf(state, who), { asked, ask } = useSure<Task>(`${who} ${TASKS.map((task) => promise(state, who, task)).join()}`);
   return (
     <section className="agent" aria-label="Agent">
       {TASKS.map((task) => {

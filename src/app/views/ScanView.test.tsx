@@ -133,6 +133,22 @@ it('says of a hunted freighter only what is true', () => {
   says(false, 'It waits to unload at Anvil.');
 });
 
+it('asks again before it sells another freighter than the one it asked about', () => {
+  const state = newGame('3a', 6), session = new Session(state, HEARD, true), { id: far } = violet(state), { belt } = state;
+  belt.mines = []; state.credits = 5000;
+  live(state, far);
+  for (const cargo of ['ore', 'water'] as const) session.send({ type: 'freight', rock: far, to: 0, cargo });
+  expect(belt.routes).toHaveLength(2);
+  const { rerender } = panel(session, far);
+  fireEvent.click(screen.getByTestId('freight'));
+  fireEvent.click(screen.getByRole('button', { name: 'Sell' }));
+  screen.getByRole('button', { name: /^For \d+\?$/ });
+  // It was sold already, and has now made its last delivery.
+  belt.routes = belt.routes.slice(1);
+  rerender(<scanView.Panel session={session} />);
+  screen.getByRole('button', { name: 'Sell' });
+});
+
 it('lists every rock by name for whoever cannot tap the picture, and opens its card', () => {
   const state = newGame('3a', 6), session = new Session(state, HEARD, true), { rerender } = render(<scanView.Panel session={session} />);
   const list = screen.getByRole('navigation', { name: 'Rocks' });

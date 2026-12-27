@@ -13,7 +13,7 @@ import { DAY } from '@game/content';
 import { Card } from './Card';
 
 export function StormCard({ session, rock, close }: { readonly session: Session; readonly rock: number; readonly close: () => void }): ReactElement | null {
-  const { state } = session, { storm: { phase, guards, how } } = state, spot = beltRock(state, rock), { asked, ask } = useSure<'attack'>(), from = session.looks.map.from ?? 0, arms = contractOf(state).storm ?? 'ships', { card, buttons } = taleWords().STORM;
+  const { state } = session, { storm: { phase, guards, how } } = state, spot = beltRock(state, rock), from = session.looks.map.from ?? 0, { asked, ask } = useSure<'attack'>(String(from)), arms = contractOf(state).storm ?? 'ships', { card, buttons } = taleWords().STORM;
   if (spot === undefined) return null;
   const trouble = stuck(state, from, rock), going = sailors(state, from);
   return (

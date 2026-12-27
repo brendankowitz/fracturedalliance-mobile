@@ -39,7 +39,7 @@ function reach(state: GameState, { ends, flown }: FlightPlan, beside: number | n
 
 /** Everything that a flight costs and brings, before anything is burned. */
 export function MoveCard({ session, spot, back, gone }: { readonly session: Session; readonly spot: Point & { readonly beside: number | null }; readonly back: () => void; readonly gone: () => void }): ReactElement {
-  const { state } = session, { asked, ask } = useSure<'fly'>(), plan = flightPlan(state, spot, spot.beside), { ember } = state.rocks[0].stores, short = plan.lasts < plan.days;
+  const { state } = session, plan = flightPlan(state, spot, spot.beside), { ember } = state.rocks[0].stores, short = plan.lasts < plan.days, { asked, ask } = useSure<'fly'>(`${spot.x} ${spot.y} ${spot.beside} ${plan.ember} ${short}`);
   const late = plan.missed > 0 && state.plans.coming.some(({ kind }) => landsIn(state, kind) <= plan.flown);
   const cost = plan.ember === 0 ? 'no ember' : `${plan.ember} ember`, has = `we have ${ember}`;
   return (

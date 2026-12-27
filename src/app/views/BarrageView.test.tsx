@@ -35,6 +35,16 @@ it('can draw its line with keys alone, and shows the rock that it is aimed at un
   expect(session.looks.barrage.from).not.toBeNull();
   expect(barrageView.hint?.(session)).not.toContain('Drag');
 });
+it('asks again when the line is drawn anew after the first tap', () => {
+  const session = aiming();
+  cleanup();
+  const { rerender } = render(<barrageView.Panel session={session} />), show = (): void => { rerender(<barrageView.Panel session={session} />); }, row = (n: number): void => { fireEvent.click(screen.getByRole('button', { name: `Row ${n}` })); show(); };
+  row(3);
+  fireEvent.click(screen.getByTestId('launch'));
+  expect(screen.getByTestId('launch').textContent).toMatch(/^Sure\?/);
+  row(2);
+  expect(screen.getByTestId('launch').textContent).toMatch(/^Launch/);
+});
 it('says to wait when there is too little left of the Annex, and what the wait is good for', () => {
   const session = aiming(), { state } = session, annex = state.rocks.find(({ owner }) => owner !== 'us');
   state.barrage.sent = 0;

@@ -130,6 +130,24 @@ it('closes the building of whoever has had enough, on the second tap, and says s
   screen.getByText(/^Closed for good\. Scrap it/);
   expect(screen.queryByTestId('shut')).toBeNull();
 });
+it('forgets the open question when the hauler has gone, or when it is about somebody else', () => {
+  const state = begun('owned'), session = new Session(state, [], false), { owned } = state, works = state.rocks[0].buildings.filter(({ kind, on }) => on && (kind === 'mine' || kind === 'turret' || kind === 'canteen'));
+  state.credits = 90_000;
+  function Panel(): ReactElement { useSession(session); return <tradeView.Panel session={session} />; }
+  render(<Panel />);
+  for (const [tap, change] of [[/to stay/, () => { owned.seen += 1; }], [/^Close the .* for good/, () => { owned.crew = works.find(({ id, kind }) => id !== owned.crew && kind !== crewOf(state)?.kind)?.id ?? null; }]] as const) {
+    press(tap);
+    screen.getByRole('button', { name: /^(Pay \d+\?|Really close)/ });
+    const { credits } = state;
+    act(() => { change(); session.changed(); });
+    expect(screen.queryByRole('button', { name: /^(Pay \d+\?|Really close)/ })).toBeNull();
+    press(tap);
+    expect([owned.answer, state.credits]).toEqual([null, credits]);
+    press(/^(Pay \d+\?|Really close)/);
+    expect(owned.answer).not.toBeNull();
+    act(() => { owned.answer = null; session.changed(); });
+  }
+});
 it('sends people to the light once there are enough without work', () => {
   const state = begun('owned'), session = new Session(state, [], false), [anvil] = state.rocks;
   state.owned.light = { is: 'people', needs: 3, brings: 5, back: null };

@@ -49,7 +49,7 @@ function Fill({ session }: { readonly session: Session }): ReactElement {
 
 /** The two answers to those who would leave with the next hauler: money, or their building. */
 function Keep({ session }: { readonly session: Session }): ReactElement | null {
-  const { asked, ask, forget } = useSure<'keep' | 'close'>(), { state } = session, cost = stayCost(state), many = wantOut(state), crew = tired(state), { answer } = state.owned;
+  const { state } = session, cost = stayCost(state), many = wantOut(state), crew = tired(state), { answer, seen } = state.owned, { asked, ask, forget } = useSure<'keep' | 'close'>(`${seen} ${many} ${cost} ${crew?.cell}`);
   if (asked !== null && answer !== null) forget();
   if (answer !== null) { const n = goersOf(state); return <button type="button" className="go whole" data-testid="keep" disabled>{answer === 'paid' ? 'They stay' : 'It is closed'}<small>{thisOne(state)} {n === 0 ? 'goes without them' : `takes ${n} of them`}</small></button>; }
   // Everybody is away at the light.
