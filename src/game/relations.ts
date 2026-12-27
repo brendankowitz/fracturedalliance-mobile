@@ -4,7 +4,7 @@
  */
 import type { Situation } from '../story/people';
 import { daysTo } from './belt';
-import { count, flag, list, number, one, orNull, shape, upTo, type Check } from './check';
+import { count, flag, isRecord, list, number, one, orNull, shape, upTo, type Check } from './check';
 import { bank, supply } from './colony';
 import { DAY, ORES, TANK, type Ore } from './content';
 import { sendOff } from './journeys';
@@ -94,6 +94,8 @@ export interface RelationsState {
   said: Record<Rival, { readonly about: Situation; readonly line: number } | null>;
   /** How many lines have been said, so that the next is another one. */
   lines: number;
+  /** The same for each of them and each thing that they say. Only the new story keeps it, and says everything once before it says anything twice. */
+  turns?: Record<string, number>;
   /** Who has had the trust that a gift brings. */
   gifted: Rival[];
   /** Demands made and refused, and the tick by which the one that is open must be answered. */
@@ -209,16 +211,24 @@ export function provoke(state: GameState, who: Rival, events: GameEvent[]): void
   for (const each of RIVALS) changeTrust(state, each, each === who ? -MOST_TRUST : -1, events);
 }
 
+/** Which of the ways to say it comes next. */
+function nextLine({ relations, tale, seed }: GameState, who: Rival, about: Situation | Topic): number {
+  if (tale === null) return relations.lines;
+  const turns = relations.turns ??= {}, said = `${who} ${about}`, line = turns[said] ?? seed % 7;
+  turns[said] = line + 1;
+  return line;
+}
+
 /** Has them say something that needs no answer. It shows under their name in Comms. */
 export function speak(state: GameState, who: Rival, about: Situation): void {
-  state.relations.said[who] = { about, line: state.relations.lines };
+  state.relations.said[who] = { about, line: nextLine(state, who, about) };
   state.relations.lines += 1;
 }
 /** Has them call. The call waits until it is opened. A new one about the same thing takes the place of the old. */
 export function ring(state: GameState, who: Rival, about: Topic, events: GameEvent[]): void {
   const { relations } = state, id = relations.lines;
   forgetCalls(state, who, about);
-  relations.calls.push({ id, who, about, line: id });
+  relations.calls.push({ id, who, about, line: nextLine(state, who, about) });
   relations.lines += 1;
   events.push({ type: 'calling', who });
 }
@@ -292,11 +302,12 @@ export function makeWay(state: GameState, who: Rival, due: number, own: readonly
   }
 }
 
+/** Whether no trust at all is a reason for them to come. The Elder never does. Whoever is at war over us has a timetable, and needs no other reason. Whoever we stand with needs us, however little they like it. A timetable has also everybody on the way to the courthouse, and whoever minds whom we want beside us. */
+export const canAnger = (state: GameState, who: Rival): boolean => !(PEACE_DAYS[who] === Infinity || isLast(state) || signsNothing(state, who) || who === refusedBy(state) || who === state.sides.ally || (state.sides.ally === 'nobody' && who !== 'kryll'));
 /** At no trust at all they come, again and again. */
 function angers(state: GameState, who: Rival, events: GameEvent[]): void {
   const { sent, last } = state.relations.raids[who];
-  // Whoever is at war over us has a timetable, and needs no other reason. Whoever we stand with needs us, however little they like it. A timetable has also everybody on the way to the courthouse, and whoever minds whom we want beside us.
-  if (isLast(state) || signsNothing(state, who) || who === refusedBy(state) || who === state.sides.ally || (state.sides.ally === 'nobody' && who !== 'kryll') || state.relations.trust[who] > 0 || state.tick < (last === null || sent === 0 || who === 'grund' ? PEACE_DAYS[who] * DAY : last + (ANGRY_DAYS - ANNOUNCED_DAYS) * DAY)) return;
+  if (!canAnger(state, who) || state.relations.trust[who] > 0 || state.tick < (last === null || sent === 0 ? PEACE_DAYS[who] * DAY : last + (ANGRY_DAYS - ANNOUNCED_DAYS) * DAY)) return;
   if (!atPeace(state, who)) ring(state, who, 'attack', events);
   comeFor(state, who, 2 + Math.min(3, sent), events);
 }
@@ -632,7 +643,7 @@ export const relations: System = {
     whole: shape<RelationsState>({
       trust: everyRival(upTo(MOST_TRUST)), grudge: everyRival(count), halfway: everyRival(flag), truce: everyRival(orNull(count)), broken: list(rival),
       calls: list(shape<Waiting>({ id: count, who: rival, about: one('demand', 'truceOffer', 'breakingWarning', 'attack', 'orderOffer', 'agentCaught'), line: count })),
-      said: everyRival(orNull(shape<{ about: Situation; line: number }>({ about: one(...Object.keys(SITUATIONS)), line: count }))), lines: count, gifted: list(rival), offered: list(rival), known: list(rival),
+      said: everyRival(orNull(shape<{ about: Situation; line: number }>({ about: one(...Object.keys(SITUATIONS)), line: count }))), lines: count, turns: (all) => all === undefined || (isRecord(all) && Object.values(all).every(count)), gifted: list(rival), offered: list(rival), known: list(rival),
       demands: shape<RelationsState['demands']>({ made: upTo(DEMAND.ships.length), refused: count, due: orNull(count), row: count }),
       breaking: everyRival(orNull(shape<{ due: number; ships: number }>({ due: count, ships: count }))),
       raids: everyRival(shape<{ sent: number; last: number | null }>({ sent: count, last: orNull(count) })),

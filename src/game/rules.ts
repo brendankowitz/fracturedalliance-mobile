@@ -44,6 +44,8 @@ export const STANDARD = {
   moreOre: 0,
 
   // Trade
+  /** What the hauler pays, as a share of the usual. */
+  haulerPays: 1,
   /** Odo buys at any time, for less than the hauler pays. */
   sellToOdo: false,
   /** For how many days prices are high, before they fall below the usual. */
@@ -154,6 +156,13 @@ const BELTS: Readonly<Record<ShapeId, Change>> = {
 /** The open belt's own: a quicker hauler, and crates aboard every raider. */
 const openBelt: Change = (r) => { r.haulerEvery = 10; r.haulerStays = 4; r.salvage += 5; };
 
+export type Scenario = 'patches' | 'owned';
+export const SCENARIOS: Readonly<Record<Scenario, Change>> = {
+  // Nobody brings people but the Hollum, and seams run dry, so that it matters who fills them up again.
+  patches: (r) => { r.seats = 0; r.sellToOdo = true; r.richDays = 45; },
+  owned: (r) => { r.seats = 0; r.haulerPays = 2; r.startCredits = 3000; },
+};
+
 export type TermId = 'short' | 'noPausing';
 const TERMS: Readonly<Record<TermId, Change>> = {
   short: (r) => { r.deadline = 0.8; },
@@ -170,12 +179,14 @@ export interface Setup {
   readonly terms: readonly TermId[];
   /** Only in the open belt. */
   readonly shape: ShapeId | null;
+  /** One of the two belts after the new story, each with rules of its own. */
+  readonly scenario: Scenario | null;
   /** What the contracts before this one left behind. It changes no rule: each system takes its own part. */
   readonly carry: Carry | null;
   /** What is settled so far in the new story, or null for the old one. It changes no rule either. */
   readonly tale: Tale | null;
 }
-export const PLAIN: Setup = { captain: null, blueprints: [], friend: null, condition: null, terms: [], shape: null, carry: null, tale: null };
+export const PLAIN: Setup = { captain: null, blueprints: [], friend: null, condition: null, terms: [], shape: null, scenario: null, carry: null, tale: null };
 
 export function rulesFor(setup: Setup): Rules {
   const rules = { ...STANDARD };
@@ -185,6 +196,7 @@ export function rulesFor(setup: Setup): Rules {
   if (setup.friend === 'grund') rules.leastGrund = 3;
   if (setup.condition !== null) CONDITIONS[setup.condition](rules);
   if (setup.shape !== null) { openBelt(rules); BELTS[setup.shape](rules); }
+  if (setup.scenario !== null) SCENARIOS[setup.scenario](rules);
   for (const id of setup.terms) TERMS[id](rules);
   return rules;
 }

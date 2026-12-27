@@ -4,6 +4,7 @@ import { friendsOf, shutBecause, type End } from '@game/harbour';
 import { LINE_DAYS } from '@game/line';
 import { FERRIES } from '@game/push';
 import type { GameState } from '@game/state';
+import { lastingNames } from '@progress/profile';
 import type { Step } from '../../story/tale/court';
 import type { TaleTalk } from '../../story/tale/types';
 import { urlOf } from '@render/pictures';
@@ -16,9 +17,9 @@ import '../components/ending.css';
 const WAYS = ['choice', 'force'] as const;
 type Said = Step & (TaleTalk | { readonly recording: 5 | 6 | 7 });
 /** Those of the steps that are for this charter. */
-function mine(state: GameState, steps: readonly Step[]): readonly Said[] {
+function mine({ state, heard }: Session, steps: readonly Step[]): readonly Said[] {
   const { tale } = state, { isFor } = taleWords();
-  return steps.flatMap((step) => (!('page' in step) && tale !== null && isFor(step.only, { path: [], guest: true, vex: tale.vex, elder: tale.elder, kept: tale.kept.length }) ? [step] : []));
+  return steps.flatMap((step) => (!('page' in step) && tale !== null && isFor(step.only, { path: [], guest: true, vex: tale.vex, elder: tale.elder, kept: tale.kept.length, heard: lastingNames(heard) }) ? [step] : []));
 }
 /** So much of a recording is on one page, so that none of it is ever below the edge. */
 const PAGE = 3;
@@ -41,10 +42,10 @@ function Recording({ n, from, on, go }: { readonly n: 5 | 6 | 7; /** The page th
 const SEEN: Readonly<Record<string, 'last-four' | 'last-one'>> = { 'choice-bench': 'last-four', 'choice-no-judge': 'last-four', 'choice-supper': 'last-four', 'force-majesty': 'last-one' };
 /** One after another, and what is said to an answer in between. It begins where `from` says, and `on` hears how many are behind us, not counting one whose answer is still being talked about, and how many pages of a recording. */
 function Told({ session, steps, from = { steps: 0, pages: 0 }, on, done }: { readonly session: Session; readonly steps: readonly Step[]; readonly from?: Session['told']; readonly on?: (steps: number, pages?: number) => void; readonly done: () => void }): ReactElement | null {
-  const [all] = useState(() => mine(session.state, steps)), [left, setLeft] = useState(() => all.slice(from.steps)), [now, ...later] = left;
+  const [all] = useState(() => mine(session, steps)), [left, setLeft] = useState(() => all.slice(from.steps)), [now, ...later] = left;
   useVoicesOf(left);
   if (now === undefined) return null;
-  const go = (after: readonly TaleTalk[]): void => { const next = [...mine(session.state, after), ...later], [first] = next; if (first === undefined) { done(); return; } if (all.includes(first)) on?.(all.indexOf(first)); setLeft(next); };
+  const go = (after: readonly TaleTalk[]): void => { const next = [...mine(session, after), ...later], [first] = next; if (first === undefined) { done(); return; } if (all.includes(first)) on?.(all.indexOf(first)); setLeft(next); };
   if ('recording' in now) return <div className="join" key={`recording ${String(now.recording)}`}><Recording n={now.recording} from={now === all[from.steps] ? from.pages : 0} on={(page) => { on?.(all.indexOf(now), page); }} go={() => { go([]); }} /></div>;
   const seen = now.voiced?.flatMap((id) => SEEN[id] ?? [])[0];
   return <div className="join" key={`${String(left.length)} ${now.lines.join('')}`}>{seen !== undefined && <img className="last-picture" src={urlOf(seen)} alt="" data-testid={seen} />}<Says talk={now} at={session.state} answer={go} /></div>;
@@ -113,7 +114,7 @@ export function Gate({ session }: { readonly session: Session }): ReactElement {
 export function Afterwards({ session }: { readonly session: Session }): ReactElement | null {
   const { end } = session.state.harbour;
   if (end === null) return null;
-  const { after, lastCall, last } = taleWords().TALE_ENDINGS[end], steps = [...after, lastCall], all = mine(session.state, steps).length;
+  const { after, lastCall, last } = taleWords().TALE_ENDINGS[end], steps = [...after, lastCall], all = mine(session, steps).length;
   if (session.told.steps < all) return <Told session={session} steps={steps} from={session.told} on={(heard, pages) => { session.toldOn(heard, pages); }} done={() => { session.toldOn(all); }} />;
   return <div className="join"><div className="led center" role="status" data-testid="last"><h2>{last}</h2></div><button type="button" className="go whole" data-testid="close-story" autoFocus onClick={() => { session.send({ type: 'closeStory' }); }}>{end === 'choice' ? 'Leave the light on' : 'Put out the light'}</button></div>;
 }

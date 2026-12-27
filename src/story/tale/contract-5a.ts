@@ -1,4 +1,5 @@
 /** Contract 5a: one ship that no longer listens to anybody. */
+import { FETCHING } from './contract-3';
 import { ORDERS, TRUCE, WON } from './contract-5';
 import { ABOUT_FOUR } from './recordings';
 import type { TaleContract } from './types';
@@ -7,9 +8,10 @@ export const CONTRACT_5A: TaleContract = {
   id: '5a', name: 'Dry dock',
   brief: ['Stop the gunship Contempt of Court by day 150.', 'It hunts your haulers until you do. Then find out who sent it.'],
   opening: [
+    ...FETCHING,
     { id: '5a-hello', who: 'marlow', when: 'At the start', lines: ['There is a very large gunship eating our haulers, captain. It is called Contempt of Court.', 'Head office would like it to stop by day 150. So would the haulers.'], replies: [{ text: 'With what?' }] },
     { id: '5a-dock', who: 'marlow', when: 'As soon as the first call is answered', lines: ['With a fleet! Open Fleet, pick a hull, and drag parts onto it. A fighter takes two, a bastion takes four.', 'Up to six ships can fight at once. Late Fee has asked to go first. It always asks.'], replies: [{ text: 'On it' }] },
-    TRUCE,
+    ...TRUCE,
     { id: '5a-truce', who: 'vex', when: 'Day 3 or later, only if there is a truce with Vex', lines: ['You will say that we have a truce. We do. The Contempt of Court does not recognise it.', 'It does not recognise me. I taught that crew to obey the seal, and never mind who holds it. I was proud of that.'], replies: [{ text: 'So I may shoot at it?', likely: 'Yes. Fighting this ship does not break the truce.', effects: [] }] },
   ],
   mid: [

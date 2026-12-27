@@ -6,8 +6,8 @@ import type { ContractStory, StoryContractId } from '../contracts';
 export type TaleSpeaker = Speaker | 'somebody';
 /** Who or what is on the glass, when it is not simply whoever is speaking. */
 export type TaleLook = 'hiding' | 'sos' | 'news' | 'recording' | 'advisor';
-/** What the big choices set in motion: the flight to fetch Odo, the two ways into the court, the two ways to the Elder, and the two endings. */
-export type TaleDeed = Deed | 'rescue' | 'ask-vex' | 'storm-vex' | 'ask-elder' | 'push-elder' | 'choice' | 'force';
+/** What the big choices set in motion: the flight to fetch Odo, and the two ways into the court. */
+export type TaleDeed = Deed | 'rescue' | 'ask-vex' | 'storm-vex';
 
 /** For whom something is said. What is not named here makes no difference to it. */
 export interface Only {
@@ -18,6 +18,9 @@ export interface Only {
   readonly elder?: 'asked' | 'pushed';
   /** How many of the first four recordings are still there, from and to. */
   readonly kept?: readonly [number, number];
+  /** Only for whoever has heard this in the same charter, or has not: the id of a call that comes `once`, or what a reply `leaves`. */
+  readonly heard?: string;
+  readonly unheard?: string;
 }
 
 export interface TaleTalk extends Omit<Talk, 'who'> {
@@ -35,6 +38,8 @@ export interface TaleReply extends Omit<Reply, 'deed'> {
   readonly deed?: TaleDeed;
   /** Shown between the two taps, for what cannot be taken back. */
   readonly sure?: string;
+  /** Kept until the charter ends, under this name, so that somebody can come back to it. */
+  readonly leaves?: string;
   /** What is said to that, at once, one after another. */
   readonly after?: readonly TaleTalk[];
 }
@@ -52,10 +57,12 @@ export interface TaleCall extends Omit<Call, 'who' | 'replies'>, TaleTalk {
 
 /** The first one that is `only` for this charter is the one that is said. */
 export type OneOf = readonly TaleTalk[];
-export interface TaleContract extends Omit<ContractStory, 'opening' | 'mid' | 'won' | 'lost' | 'war'> {
+export interface TaleContract extends Omit<ContractStory, 'opening' | 'mid' | 'won' | 'forced' | 'lost' | 'war'> {
   readonly opening: readonly TaleCall[];
   readonly mid: readonly TaleCall[];
   readonly won: OneOf;
+  /** Instead of that, for whoever took the harbour by force. */
+  readonly forced?: TaleTalk;
   readonly lost: { readonly deadline: OneOf; readonly command: OneOf };
 }
 
@@ -63,7 +70,8 @@ export interface TaleContract extends Omit<ContractStory, 'opening' | 'mid' | 'w
 export const spoken = (who: TaleSpeaker, words: Readonly<Record<string, string>>): Pick<TaleTalk, 'who' | 'lines' | 'voiced'> & { readonly voiced: readonly string[] } => ({ who, lines: Object.values(words), voiced: Object.keys(words) });
 
 /** What a charter has settled so far, as far as the words need to know. */
-export interface SoFar { readonly path: readonly string[]; readonly guest: boolean; readonly vex: 'asked' | 'stormed' | null; readonly elder: 'asked' | 'pushed' | null; readonly kept: number }
-export const isFor = (only: Only | undefined, { path, guest, vex, elder, kept }: SoFar): boolean => only === undefined
+export interface SoFar { readonly path: readonly string[]; readonly guest: boolean; readonly vex: 'asked' | 'stormed' | null; readonly elder: 'asked' | 'pushed' | null; readonly kept: number; /** What lasts for a charter, by the names in `Only`. */ readonly heard: readonly string[] }
+export const isFor = (only: Only | undefined, { path, guest, vex, elder, kept, heard }: SoFar): boolean => only === undefined
   || (only.path === undefined || path.includes(only.path)) && (only.guest === undefined || guest) && (only.vex === undefined || only.vex === vex) && (only.elder === undefined || only.elder === elder)
-  && (only.kept === undefined || kept >= only.kept[0] && kept <= only.kept[1]);
+  && (only.kept === undefined || kept >= only.kept[0] && kept <= only.kept[1])
+  && (only.heard === undefined || heard.includes(only.heard)) && (only.unheard === undefined || !heard.includes(only.unheard));

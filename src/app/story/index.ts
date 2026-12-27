@@ -3,8 +3,8 @@ import { DAY } from '@game/content';
 import { CONTRACTS, type ContractId } from '@game/contracts';
 import { isBroken } from '@game/relations';
 import { losers, refusedBy } from '@game/sides';
-import { dayOf, type GameState } from '@game/state';
-import { FETCHED, LASTING, REMEMBERED, SOS_HEARD } from '@progress/profile';
+import { dayOf, underAttack, type GameState } from '@game/state';
+import { FETCHED, LASTING, lastingNames, REMEMBERED, SOS_HEARD } from '@progress/profile';
 import { CAPTAINS } from '../../story/captains';
 import { CONTRACT_STORY, type ContractStory } from '../../story/contracts';
 import { ENDINGS } from '../../story/endings';
@@ -14,7 +14,7 @@ import { TAB_CALL } from '../../story/tab';
 import { isFor, type OneOf, type Said, type SoFar, type TaleCall, type TaleContract, type TaleSpeaker, type TaleTalk } from '../../story/tale/types';
 import type { TruthId } from '../../story/types';
 import { CONDITIONS } from '../names';
-import { toCall, type Call, type Charter, type ContractCalls } from './call';
+import { toCall, type Call, type Charter, type ContractCalls, type GlassLook } from './call';
 import { clueCall } from './clues';
 import { contract1 } from './contract-1';
 import { contract2 } from './contract-2';
@@ -30,7 +30,7 @@ import { findCall } from './finds';
 import { isSilent } from './people';
 import { quickCall } from './quick';
 import { taleWords } from './told';
-import { isWrens, type Chapter } from './who';
+import { isOnOurOwn, isWrens, type Chapter } from './who';
 
 export { NO_CHARTER, useless, type Call, type Charter, type GlassLook, type Reply } from './call';
 
@@ -67,50 +67,67 @@ function copyCall(state: GameState, heard: readonly string[]): Call | null {
   return due === undefined ? null : toCall(state, due);
 }
 /** What this charter has come to, for words that are only said in some. */
-const soFar = ({ tale, contract }: Chapter, path: readonly ContractId[], heard: readonly string[] = []): SoFar => ({ path: [...path, contract], guest: heard.includes(FETCHED), vex: tale?.vex ?? null, elder: tale?.elder ?? null, kept: tale?.kept.length ?? 0 });
+const soFar = ({ tale, contract }: Chapter, path: readonly ContractId[], heard: readonly string[] = []): SoFar => ({ path: [...path, contract], guest: heard.includes(FETCHED), vex: tale?.vex ?? null, elder: tale?.elder ?? null, kept: tale?.kept.length ?? 0, heard: lastingNames(heard) });
 /** The name a call is kept under once it was heard. */
 const nameOf = ({ id, once }: TaleCall): string => (once === true ? LASTING + id : id);
 
+const isHiding = ({ look }: { readonly look?: GlassLook }): boolean => look === 'hiding';
+/** Without Odo, as long as nobody has fetched him. */
+function withoutOdo(call: Call): Call {
+  const skip = (after: Call | undefined): Call | undefined => (after === undefined ? undefined : isHiding(after) ? skip(after.replies[0]?.after) : withoutOdo(after));
+  const { odo, ...rest } = call;
+  return { ...(odo === undefined ? call : rest), replies: call.replies.map(({ after, ...reply }) => { const next = skip(after); return next === undefined ? reply : { ...reply, after: next }; }) };
+}
 /** About the orders with the seal of the court, in the new story. */
-const courtCall = (state: GameState, heard: readonly string[]): Call | null => (state.tale === null || state.storm.rock === null ? null : taleWords().ordersCall(state, heard));
+function courtCall(state: GameState, heard: readonly string[]): Call | null {
+  if (state.tale === null || state.storm.rock === null) return null;
+  const call = taleWords().ordersCall(state, heard);
+  return call !== null && isHiding(call) && !heard.includes(FETCHED) ? courtCall(state, [...heard, call.id]) : call;
+}
+/** In the new story nobody has time to talk in the middle of a raid, but for alarms, and about the court: that can be decided meanwhile, and what was not said before would be lost. */
+const isRaided = ({ tale, rocks: [anvil] }: GameState): boolean => tale !== null && underAttack(anvil);
 /** What the story rings by itself. The contract's own calls come first, then what gives the truth away. */
 function storyCall(state: GameState, heard: readonly string[], charter: Charter): Call | null {
-  const { opening, mid } = storyOf(state), all: readonly TaleCall[] = [...opening, ...mid], { when, deeds, sure, likely } = callsOf(state), now = soFar(state, charter.path, heard);
-  const due = all.find((call) => !heard.includes(nameOf(call)) && isFor(call.only, now) && !isSilent(state, call.who) && when[call.id]?.(state, charter) === true);
-  const call = remembered(state, heard, charter) ?? (due === undefined ? courtCall(state, heard) ?? helpCall(state, heard) ?? copyCall(state, heard) ?? clueCall(state, heard, charter) : { ...toCall(state, due, { deeds, sure, likely }), id: nameOf(due) });
-  if (call === null) return null;
+  const { opening, mid } = storyOf(state), all: readonly TaleCall[] = [...opening, ...mid], { when, deeds, sure, likely, alarms = [], insists = [] } = callsOf(state), now = soFar(state, charter.path, heard), raided = isRaided(state);
+  const due = all.find((call) => !heard.includes(nameOf(call)) && isFor(call.only, now) && !isSilent(state, call.who) && (now.guest || !isHiding(call)) && (!raided || alarms.includes(call.id)) && when[call.id]?.(state, charter) === true);
+  const rings = due === undefined && raided ? courtCall(state, heard) : remembered(state, heard, charter) ?? (due === undefined ? courtCall(state, heard) ?? helpCall(state, heard) ?? copyCall(state, heard) ?? clueCall(state, heard, charter)
+    : { ...toCall(state, due, { deeds, sure, likely, now }), id: nameOf(due), ...(insists.includes(due.id) ? { insists: true as const } : {}) });
+  if (rings === null) return null;
+  const call = state.tale === null || now.guest ? rings : withoutOdo(rings);
   // The sky of a contract goes with the first word about the job, not with the news.
-  const sky = call.id === all.find(({ look }) => look !== 'news')?.id && state.condition !== null ? CONDITIONS[state.condition] : null;
+  const sky = call.id === all.find(({ look, once }) => look !== 'news' && once !== true)?.id && state.condition !== null ? CONDITIONS[state.condition] : null;
   return helloFrom(call.who, state, heard) ?? (sky === null ? call : { ...call, plain: `${sky.name}: ${sky.line}` });
 }
 /** We have promised to fetch Odo, and are on our way out. */
 const isLeaving = ({ tale }: GameState, heard: readonly string[]): boolean => tale !== null && heard.includes(SOS_HEARD) && !heard.includes(FETCHED);
 /**
  * What rings by itself. Finds come last, and so must leave the state as they are answered. In a contract, calls from
- * rivals do not ring: they wait under Comms.
+ * rivals do not ring: they wait under Comms. Whoever was `ignored` a moment ago lets the others through.
  */
-export const nextCall = (state: GameState, heard: readonly string[], charter: Charter): Call | null => (isLeaving(state, heard) ? null :
-  (state.mode === 'quick' ? crisisCall(state) ?? quickCall(state) : storyCall(state, heard, charter)) ?? findCall(state, charter.truth ?? 'clerk') ?? tabCall(state, heard));
+export const nextCall = (state: GameState, heard: readonly string[], charter: Charter, ignored: readonly string[] = []): Call | null => (isLeaving(state, heard) ? null : ringing(state, [...heard, ...ignored], charter));
+const ringing = (state: GameState, heard: readonly string[], charter: Charter): Call | null =>
+  (state.mode === 'quick' ? crisisCall(state) ?? quickCall(state) : storyCall(state, heard, charter)) ?? (isRaided(state) ? null : findCall(state, charter.truth ?? 'clerk') ?? tabCall(state, heard));
 
 /** Marlow, the first time the crew goes unpaid in a charter, and in each belt. */
 function tabCall(state: GameState, heard: readonly string[]): Call | null {
   const quick = state.mode === 'quick';
-  if (!state.crewUnpaid || (quick ? state.quick.tabHeard : heard.includes(TAB_CALL.id))) return null;
-  return toCall(state, TAB_CALL, quick ? { close: () => [{ type: 'tabHeard' }] } : {});
+  // Marlow has no more to say of money in a belt after the new story.
+  if (!state.crewUnpaid || state.quick.scenario !== null || (quick ? state.quick.tabHeard : heard.includes(TAB_CALL.id))) return null;
+  return toCall(state, isOnOurOwn(state) ? { ...TAB_CALL, ...taleWords().EMPTY_PURSE } : TAB_CALL, quick ? { close: () => [{ type: 'tabHeard' }] } : {});
 }
 
 /** What somebody has to say about how a contract ended. After a war it is whoever lost it, or whoever won it over us: the one we refused, or whose ships are there when we took no side. */
-export function lastWord(state: GameState, how: 'won' | 'late' | 'command'): Said {
+export function lastWord(state: GameState, how: 'won' | 'late' | 'command', heard: readonly string[] = []): Said {
   const story = storyOf(state), { won, lost, forced } = story, war = 'war' in story ? story.war : undefined, against = refusedBy(state) ?? state.rocks[0].ships.map(({ side }) => side).find((side) => side === 'hollum' || side === 'grund') ?? null, beaten = losers(state).find((who) => isBroken(state, who));
   const { harbour: { end } } = state, byForce = end === null ? state.joining.pieces.at(-1)?.how === 'pushed' : end === 'force';
   if (how === 'won' && forced !== undefined && byForce) return forced;
-  if (how === 'won') return (beaten === undefined ? undefined : war?.beaten[beaten]) ?? oneOf(state, won);
-  return oneOf(state, how === 'late' ? lost.deadline : (against === null ? undefined : war?.beatUs[against]) ?? lost.command);
+  if (how === 'won') return (beaten === undefined ? undefined : war?.beaten[beaten]) ?? oneOf(state, won, heard);
+  return oneOf(state, how === 'late' ? lost.deadline : (against === null ? undefined : war?.beatUs[against]) ?? lost.command, heard);
 }
 /** The one that is for this charter. The last is for whoever none was written for. */
-function oneOf(state: GameState, words: TaleTalk | OneOf): TaleTalk {
+function oneOf(state: GameState, words: TaleTalk | OneOf, heard: readonly string[]): TaleTalk {
   if ('who' in words) return words;
-  const now = soFar(state, []), found = words.find(({ only }) => isFor(only, now)) ?? words.at(-1);
+  const now = soFar(state, [], heard), found = words.find(({ only }) => isFor(only, now)) ?? words.at(-1);
   if (found === undefined) throw new Error(`Nobody has a last word on contract ${state.contract}`);
   return found;
 }

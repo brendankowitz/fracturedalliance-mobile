@@ -6,12 +6,14 @@ import { beltOfDay, CODES } from '@game/code';
 import type { Kind } from '@game/content';
 import { CONTRACTS, contractsOf, nextContracts, type ContractId } from '@game/contracts';
 import { PLAIN_FLAGSHIP } from '@game/fleet';
+import type { End } from '@game/harbour';
 import { mendJoined } from '@game/joining';
 import { newGame } from '@game/newGame';
+import { kindOf, scoreOf } from '@game/quick';
 import { apply } from '@game/step';
 import { CASH_BOX } from '@game/storm';
 import { mixSeed } from '@game/rng';
-import { BLUEPRINT_IDS, CAPTAIN_IDS, type BlueprintId, type ConditionId } from '@game/rules';
+import { BLUEPRINT_IDS, CAPTAIN_IDS, type BlueprintId, type ConditionId, type Scenario } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
 import { FURNACE_PAYS, mendTale, NEW_TALE, type Burnable, type Tale } from '@game/tale';
 import { PLANNED } from '@game/turrets';
@@ -72,6 +74,8 @@ export interface Profile extends Carry {
   /** How it ended, and how the one before it did, which the belt remembers. */
   readonly ending: EndingId | null;
   readonly before: EndingId | null;
+  /** How the new story ended, once it has. */
+  readonly ended: End | null;
   /** What the rock is called. */
   readonly rock: string;
 
@@ -114,9 +118,9 @@ const BEGINS: Tale | null = null;
 /** What the charter after this one begins with. Whoever has been in the new story stays there. */
 export const nextTale = ({ tale }: Profile): Tale | null => (tale === null ? BEGINS : NEW_TALE);
 
-type Charter = Pick<Profile, 'tale' | 'licences' | 'contract' | 'path' | 'attempts' | 'heard' | 'run' | 'flown' | 'truth' | 'captain' | 'blueprints' | 'picks' | 'friend' | 'named' | 'ending' | 'before' | 'rock' | 'trust' | 'grudge' | 'refused' | 'flagship' | 'craters' | 'plans' | 'copied' | 'joined' | 'hints'>;
+type Charter = Pick<Profile, 'tale' | 'licences' | 'contract' | 'path' | 'attempts' | 'heard' | 'run' | 'flown' | 'truth' | 'captain' | 'blueprints' | 'picks' | 'friend' | 'named' | 'ending' | 'before' | 'ended' | 'rock' | 'trust' | 'grudge' | 'refused' | 'flagship' | 'craters' | 'plans' | 'copied' | 'joined' | 'hints'>;
 const freshCharter = (seed: number): Charter => ({
-  tale: null, licences: LICENCES, contract: '1', path: [], attempts: 0, heard: [], run: null, flown: false, truth: truthOf(seed), captain: null, blueprints: [], picks: 0, friend: null, named: null, ending: null, before: null, rock: 'Anvil',
+  tale: null, licences: LICENCES, contract: '1', path: [], attempts: 0, heard: [], run: null, flown: false, truth: truthOf(seed), captain: null, blueprints: [], picks: 0, friend: null, named: null, ending: null, before: null, ended: null, rock: 'Anvil',
   trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, refused: null, flagship: PLAIN_FLAGSHIP, craters: [], plans: [], copied: false, joined: null, hints: 0,
 });
 export const newProfile = (seed: number): Profile => ({
@@ -149,7 +153,7 @@ export const conditionOf = (profile: Profile): ConditionId | null => siteOf(prof
 /** Deals the contract that is next. `again`: on the rock and under the sky of a run that is played already, which an earlier version may have dealt in another way. */
 export function deal(profile: Profile, again: Pick<GameState, 'seed' | 'condition'> = siteOf(profile)): GameState {
   const { seed, condition } = again, { captain, blueprints, friend } = profile;
-  const state = newGame(profile.contract, seed, { captain, blueprints, friend, condition, terms: [], shape: null, carry: carryOf(profile), tale: profile.tale });
+  const state = newGame(profile.contract, seed, { captain, blueprints, friend, condition, terms: [], shape: null, scenario: null, carry: carryOf(profile), tale: profile.tale });
   // Contract 3a is where a second rock and freighters come in.
   if (!profile.path.includes('3a')) promise(state);
   // Whoever has had ships of their own has never had missiles.
@@ -219,9 +223,15 @@ export function hearNews(profile: Profile, of: number): Profile {
 }
 /** What was said between a captain and the others when they first met is not said again in the same charter, nor what a full tab is. */
 export const LASTING = 'captain-';
+/** What of it was heard, by the names that the words know it by. */
+export const lastingNames = (heard: readonly string[]): readonly string[] => heard.flatMap((id) => (id.startsWith(LASTING) ? [id.slice(LASTING.length)] : []));
+/** Left when a truce with Vex is really signed. The words that ask for it are in src/story/tale/contract-5.ts. */
+export const TRUCE_SIGNED = `${LASTING}truce-signed`;
 /** Odo's call for help, and that he was fetched. Once in a charter, also when the contract has to be begun again. */
 export const SOS_HEARD = `${LASTING}3-sos`;
 export const FETCHED = `${LASTING}fetched`;
+/** What whoever has him in the store room has heard. */
+export const ABOARD: readonly string[] = [SOS_HEARD, FETCHED, `${LASTING}3-aboard`, `${LASTING}3-mirrel`];
 export const mustFetch = ({ tale, heard }: Profile): boolean => tale !== null && heard.includes(SOS_HEARD) && !heard.includes(FETCHED);
 /** Goes on with the story. Only a flight that was flown to its end can be skipped in the charters after this one: another may never have been seen. */
 export const fetched = (profile: Profile, flown: boolean): Profile => (mustFetch(profile) ? { ...profile, heard: [...profile.heard, FETCHED], unlocks: flown ? [...new Set([...profile.unlocks, FETCHED])] : profile.unlocks } : profile);
@@ -271,9 +281,10 @@ export function afterWin(profile: Profile, contract: ContractId, day: number): P
 }
 export const afterLoss = (profile: Profile): Profile =>
   ({ ...profile, run: null, heard: lasting(profile.heard), attempts: profile.attempts + 1, licences: profile.licences - 1 });
-/** The last contract ends the charter as well, in one of three ways, and what really happened is known for good. */
-function finish(profile: Profile, { contract, court: { phase } }: GameState): Profile {
-  if (profile.tale !== null || contract !== '7' || !isEnding(phase)) return profile;
+/** The last contract ends the charter as well: in one of two ways in the new story, and in the old one in one of three, where what really happened is known for good. */
+function finish(profile: Profile, { contract, court: { phase }, harbour: { end } }: GameState): Profile {
+  if (profile.tale !== null) return contract === '7' ? { ...profile, ended: end } : profile;
+  if ( contract !== '7' || !isEnding(phase)) return profile;
   const { truth, endings, truthsSeen } = profile, seen = endings.some((each) => each.truth === truth && each.ending === phase);
   return { ...profile, ending: phase, endings: seen ? endings : [...endings, { truth, ending: phase }], truthsSeen: truthsSeen.includes(truth) ? truthsSeen : [...truthsSeen, truth] };
 }
@@ -281,16 +292,25 @@ function finish(profile: Profile, { contract, court: { phase } }: GameState): Pr
 export function settle(profile: Profile, run: GameState): Profile {
   if (run.result === null) return profile;
   if (run.mode === 'quick') {
-    const { filled, shape } = run.quick, { quickDay } = profile;
+    const score = scoreOf(run), kind = kindOf(run), { quickDay } = profile;
     return {
-      ...profile, quickRun: null, unlocks: [...new Set([...profile.unlocks, ...run.finds.unlocks])], quickBest: { ...profile.quickBest, [shape]: Math.max(filled, profile.quickBest[shape] ?? 0) },
-      quickDay: quickDay !== null && beltOfDay(quickDay.day) === run.seed ? { ...quickDay, best: Math.max(filled, quickDay.best) } : quickDay,
+      ...profile, quickRun: null, unlocks: [...new Set([...profile.unlocks, ...run.finds.unlocks])], quickBest: { ...profile.quickBest, [kind]: Math.max(score, profile.quickBest[kind] ?? 0) },
+      quickDay: quickDay !== null && beltOfDay(quickDay.day) === run.seed && run.quick.scenario === null ? { ...quickDay, best: Math.max(score, quickDay.best) } : quickDay,
     };
   }
   // A quick round played in the meantime may have turned up things that this contract knows nothing of.
-  const carry = carryFrom(run, carryOf(profile)), unlocks = [...new Set([...profile.unlocks, ...carry.unlocks])];
+  const carry = carryFrom(run, carryOf(profile)), { end } = run.harbour, seen = run.result === 'won' && end !== null ? [END_SEEN[end]] : [], unlocks = [...new Set([...profile.unlocks, ...carry.unlocks, ...seen])];
   return run.result === 'won' ? { ...finish(afterWin(profile, run.contract, dayOf(run)), run), ...carry, unlocks, tale: run.tale } : { ...afterLoss(profile), unlocks, hints: carry.hints, plans: carry.plans, copied: carry.copied };
 }
+/** Which ends of the new story have been seen is kept with everything else that is known for good. */
+export const END_SEEN: Readonly<Record<End, string>> = { choice: 'end-choice', force: 'end-force' };
+export const hasSeen = ({ unlocks }: Profile, end: End): boolean => unlocks.includes(END_SEEN[end]);
+/** Which end leaves each of the two belts behind. */
+export const LEFT_BY: Readonly<Record<Scenario, End>> = { patches: 'choice', owned: 'force' };
+export const BELT_AFTER: Readonly<Record<End, Scenario>> = { choice: 'patches', force: 'owned' };
+export const ENDS: readonly End[] = ['choice', 'force'];
+export const scenariosFor = (profile: Profile): readonly Scenario[] => (Object.keys(LEFT_BY) as Scenario[]).filter((scenario) => hasSeen(profile, LEFT_BY[scenario]));
+
 /** Whether nothing has been done in this charter yet, not even a captain chosen. */
 export const isUntouched = ({ captain, contract, attempts, run, path }: Profile): boolean => captain === null && contract === '1' && attempts === 0 && run === null && path.length === 0;
 /** A charter that got as far as contract 4 lets the next one start past what teaches the game, with two blueprints. Whoever comes from the old story has the new one to hear from the start. */
@@ -365,7 +385,7 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
   if (!isRecord(data)) return null;
   if (data['version'] === 1) data = fromVersion1(data);
   if (!isRecord(data) || !isVersion(data['version'])) return null;
-  const { seed, charter, licences, contract, attempts, flown, truth, captain, picks, friend, trust, grudge, refused, flagship, quickDay, settings, named, ending, before, rock, joined } = data;
+  const { seed, charter, licences, contract, attempts, flown, truth, captain, picks, friend, trust, grudge, refused, flagship, quickDay, settings, named, ending, before, ended, rock, joined } = data;
   const whole = readRun(data['run']), belt = readRun(data['quickRun']), fresh = newProfile(isSeed(seed) ? seed : spare), truthsSeen = those(data['truthsSeen'], isTruth);
   // A charter of the new story stays one, however damaged its choices are.
   const tale = isRecord(data['tale']) ? mendTale(data['tale']) : data['tale'] === null ? null : whole?.tale ?? null, known = (value: unknown): value is ContractId => isContract(value, tale);
@@ -388,7 +408,7 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
     blueprints: those(data['blueprints'], isBlueprint),
     picks: isWhole(picks, 0, 2) ? picks : 0,
     friend: friend === 'hollum' || friend === 'grund' ? friend : null,
-    named: isTruth(named) || named === 'nobody' ? named : null, ending: isEnding(ending) ? ending : null, before: isEnding(before) ? before : null, rock: isText(rock) && rock.trim() !== '' ? rock.slice(0, 12) : fresh.rock,
+    named: isTruth(named) || named === 'nobody' ? named : null, ending: isEnding(ending) ? ending : null, before: isEnding(before) ? before : null, ended: tale !== null && path.includes('7') && (ended === 'choice' || ended === 'force') ? ended : null, rock: isText(rock) && rock.trim() !== '' ? rock.slice(0, 12) : fresh.rock,
     trust: isRecord(trust) ? { kryll: amount(trust, 'kryll', 1, 5), hollum: amount(trust, 'hollum', 2, 5), grund: amount(trust, 'grund', 2, 5) } : null,
     grudge: { kryll: amount(grudge, 'kryll', 0, 5), hollum: amount(grudge, 'hollum', 0, 5), grund: amount(grudge, 'grund', 0, 5) },
     refused: refused === 'hollum' || refused === 'grund' ? refused : null,
@@ -420,7 +440,7 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
 /** Whether a round of the belt goes on although an older window has saved less of it, or none. One that was finished there has left its score, and is over. */
 function outlasts(ours: GameState | null, { quickRun: belt, quickBest }: Profile): boolean {
   if (ours === null) return false;
-  return belt === null ? (quickBest[ours.quick.shape] ?? -1) < ours.quick.filled : belt.seed === ours.seed && belt.tick < ours.tick;
+  return belt === null ? (quickBest[kindOf(ours)] ?? -1) < scoreOf(ours) : belt.seed === ours.seed && belt.tick < ours.tick;
 }
 /**
  * Reads what another tab has saved, which may be an older version of the game. What that one knows nothing of stays as

@@ -104,3 +104,14 @@
 /* Over the title, clear of the notch and of the bar that closes the app. */
 .fa .fresh { align-self: center; margin-bottom: 12px; padding: 6px 20px; }
 .over { padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); }
+
+/* The belts after the new story: what the ships want, in the header, and Concord as it is now */
+.orders { flex: 1; min-width: 0; display: flex; gap: 8px; } .whose { flex: none; width: 17px; height: 17px; }
+.tag { position: relative; flex: 1; min-width: 0; overflow: hidden; padding: 2px 4px 5px; border-radius: 6px; text-align: center; line-height: 1.15; background: #07090f; box-shadow: inset 0 0 0 1.5px #3c4966, 0 0 0 2px #20242c; }
+.tag span { display: flex; justify-content: center; align-items: center; gap: 4px; } .tag img { width: 19px; height: 19px; } .tag b { font-size: 16px; color: #fff; font-variant-numeric: tabular-nums; } .tag small { display: block; font-size: 12px; white-space: nowrap; color: #aeb6c8; }
+.tag > i { position: absolute; left: 0; bottom: 0; height: 3px; background: #4fc78d; transition: width .25s; }
+.tag.late { box-shadow: inset 0 0 0 1.5px #c98a35, 0 0 0 2px #20242c; } .tag.late small { color: #ffc877; } .tag.warns { background: #3a0f0b; box-shadow: inset 0 0 0 2px #ff5c48, 0 0 0 2px #20242c; } .tag.warns small { color: #ff9a88; } .tag.full { background: #0b2a1d; box-shadow: inset 0 0 0 1.5px #4fc78d, 0 0 0 2px #20242c; } .tag.full small { color: #7ff0b4; }
+.concord { position: absolute; inset: calc(12px + env(safe-area-inset-top)) 14px 10px; border-radius: 12px; overflow: hidden; background: radial-gradient(ellipse at 50% 45%, #16233f, #060910 78%); }
+.concord .patch { position: absolute; width: 34%; transform: translate(-50%, -50%); } .concord .patch img { display: block; width: 100%; } .concord .patch .whose { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; transform: translate(-50%, -50%); filter: drop-shadow(0 0 7px currentColor) drop-shadow(0 1px 2px #000); }
+.concord .p0 { left: 24%; top: 34%; } .concord .p1 { left: 74%; top: 28%; } .concord .p2 { left: 78%; top: 74%; } .concord .p3 { left: 36%; top: 72%; }
+.concord.owned { background: radial-gradient(ellipse at 50% 50%, #1c1a26, #050509 70%); } .concord.owned .patch { width: 40%; filter: brightness(.45) saturate(.5); } .concord.owned .p0 { left: 42%; top: 38%; } .concord.owned .p1 { left: 60%; top: 38%; } .concord.owned .p2 { left: 60%; top: 60%; } .concord.owned .p3 { left: 42%; top: 60%; filter: none; }

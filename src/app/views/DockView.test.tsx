@@ -91,8 +91,8 @@ it.each([['-open', ALL, ['last-four', 'last-four'], 'Somebody rang. Somebody pic
   while (screen.queryByTestId('answer') !== null) { if (screen.queryByTestId('recording') !== null) recordings += panel.text(); seen.push(...['last-four', 'last-one'].filter((id) => screen.queryByTestId(id) !== null)); panel.tap('answer'); }
   expect(seen).toEqual(chairs);
   // One recording, from its first page to its last, and every word of it.
-  expect(recordings.match(/1 of \d/g)).toEqual(['1 of 7']);
-  expect(recordings).toContain('7 of 7');
+  expect(recordings.match(/1 of \d/g)).toEqual(['1 of 6']);
+  expect(recordings).toContain('6 of 6');
   const { heard, after } = taleWords().RECORDINGS[7], said = say.mock.calls.flat(2), { TALE_ENDINGS, voicesIn, voicesOn } = taleWords();
   expect(new Set(said).size).toBe(said.length);
   expect(said).toEqual(expect.arrayContaining([...voicesOn({ heard }), ...voicesIn([TALE_ENDINGS[where === '-open' ? 'choice' : 'force'].lastCall])]));
@@ -121,7 +121,7 @@ it.each(['-open', '-over'] as const)('the last scene goes on where it was when t
     cleanup();
     if (over) break;
   }
-  expect(heard.filter((text) => /\d of 7/.test(text))).toHaveLength(7);
+  expect(heard.filter((text) => /\d of 6/.test(text))).toHaveLength(6);
   expect(new Set(heard).size).toBe(heard.length);
   expect(whole.filter((text) => heard.includes(text))).toEqual(heard);
   show(session);

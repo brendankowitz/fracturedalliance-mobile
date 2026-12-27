@@ -15,7 +15,7 @@ export interface TaleEnding {
   readonly lastCall: Step;
   /** The very last words, under the last picture. */
   readonly last: string;
-  /** Said in the open belt that this ending leaves behind. */
+  /** Of the open belt that this ending leaves behind. One of the calls is heard as it begins, before any ship has come. */
   readonly belt: { readonly note: string; readonly calls: readonly TaleTalk[] };
 }
 
@@ -35,7 +35,7 @@ const CHOICE: TaleEnding = {
   ],
   during: [
     spoken('wren', { 'choice-cut': 'I am going to cut this line. It is for everybody\'s safety.', 'choice-which': '...Which one is it? There are rather a lot of them.' }),
-    spoken('crew', { 'choice-street': 'One street has opened its doors, captain. They have put a lamp out, so that the next street can see.' }),
+    spoken('crew', { 'choice-street': 'One deck has opened its doors, captain. They have put a lamp out, so that the next deck can see.' }),
     { ...VEX, ...spoken('vex', { 'choice-letter': 'He has written me a letter of complaint. It has arrived. That is how I know that he is desperate.' }) },
     { ...ELDER, ...spoken('elder', { 'choice-ringing': 'We are ringing the harbour again. All of us, one after another. This time they put us through.' }) },
     spoken('odo', { 'choice-brill': 'Brill rang me! She cooked on my ferries for forty years. She said, "You sound thin." She knew me, my friend!' }),
@@ -53,6 +53,7 @@ const CHOICE: TaleEnding = {
     { ...ELDER, ...spoken('elder', { 'choice-louder': 'We heard him say it. We had thought that it would be louder.', 'choice-down': 'We can put it down now. It was heavy. We had stopped noticing.' }) },
     { ...NO_ELDER, ...spoken('crew', { 'choice-copy': 'Nobody came from the halls to listen, captain. So we took them a copy. By hand. We knocked.', 'choice-shut': 'They did not open. But somebody took it in after we had gone.' }) },
     spoken('helion', { 'choice-helion': 'Our client is no longer available. Helion has closed the file. Thank you for holding.' }),
+    spoken('wren', { 'choice-through': 'There is one more recording. It is the whole night. I kept it in my desk. ...I am putting it through.' }),
     { recording: 7 },
     {
       look: 'advisor', ...spoken('marlow', { 'choice-rang': 'I rang. I did ring. He said "One moment", and I waited.', 'choice-asked': 'I have thought, all this time, that it was how I asked. It was a perfectly nice way to ask. Wasn\'t it?' }),
@@ -68,8 +69,8 @@ const CHOICE: TaleEnding = {
   belt: {
     note: 'Concord is in patches, and it is everybody\'s. All four peoples trade.',
     calls: [
-      { who: 'odo', lines: ['My friend! Supper was last night. It is still going. We have run out of chairs again, so bring one.', 'Do not bring beans.'] },
-      { who: 'marlow', look: 'advisor', lines: ['Good morning, captain! There is a new rock, for whoever would like one. I would ask the neighbours first.', 'We do that now. It takes all day. It is lovely.'] },
+      { who: 'odo', lines: ['My friend! We are laying the table. We have run out of chairs again, so bring one.'] },
+      { who: 'marlow', look: 'advisor', lines: ['Good morning, captain! It is two ships at a time again. I would ask the neighbours what they need first.'] },
     ],
   },
 };
@@ -88,7 +89,7 @@ const FORCE: TaleEnding = {
   ],
   during: [
     spoken('wren', { 'force-ferries': 'All ferries, please. In good order. No. In any order. Please.' }),
-    spoken('crew', { 'force-dark': 'The first street has gone dark, captain. That was the last ferry out of it. We counted them twice.' }),
+    spoken('crew', { 'force-dark': 'The first deck has gone dark, captain. That was the last ferry out of it. We counted them twice.' }),
     spoken('odo', { 'force-kitchen': 'That is my kitchen. Everybody is out of it. ...Go slower.' }),
     { look: 'advisor', ...spoken('marlow', { 'force-standing': 'I could stop one of them. I am not touching anything. I am only saying that I have stood up.' }) },
     spoken('wren', { 'force-my-way': 'You see? Nobody asked them. You did it my way.' }),
@@ -96,9 +97,13 @@ const FORCE: TaleEnding = {
   after: [
     spoken('crew', { 'force-boots': 'It has stopped. It is all in one piece. It is so quiet that we can hear our own boots.' }),
     spoken('helion', { 'force-helion': 'Congratulations. Helion admires a quick decision. Will you be renewing?' }),
-    spoken('vex', { 'force-form': 'On which form would you like to be obeyed? I have brought three.' }),
-    spoken('elder', { 'force-day-one': 'This is the first day. We will count them.' }),
+    { ...VEX, ...spoken('vex', { 'force-form': 'On which form would you like to be obeyed? I have brought three.' }) },
+    // Nobody whom we forced speaks to us. They write.
+    { ...NO_VEX, ...spoken('crew', { 'force-form-sent': 'There is a form from Vex, captain. It asks on which form you would like to be obeyed.' }) },
+    { ...ELDER, ...spoken('elder', { 'force-day-one': 'This is the first day. We will count them.' }) },
+    { ...NO_ELDER, ...spoken('crew', { 'force-stone-sent': 'There is a stone from the Elder, captain. It says "The first day". They have left a lot of room under it.' }) },
     spoken('odo', { 'force-flag': 'They have given me my harbour back. It has your flag on it.', 'force-thank': 'Thank you, captain. That will be all, I think.' }),
+    spoken('crew', { 'force-found': 'There was nobody at the switchboard, captain. Only this recording, in the drawer. The label says "Not yet".' }),
     { recording: 7 },
     { look: 'advisor', ...spoken('marlow', { 'force-heard': 'He told me that he had rung them at once. I believed that for thirty-one years. I thought that I would want to tell somebody.', 'force-majesty': 'Well. Lovely flying... Your Majesty.' }) },
   ],

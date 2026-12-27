@@ -1,0 +1,11 @@
+/* The last picture of the new story: the chairs that are left, and the harbour behind them */
+.last-scene { position: absolute; inset: calc(12px + env(safe-area-inset-top)) 14px 10px; border-radius: 12px; overflow: hidden; container-type: size; background: #04050c center / cover; isolation: isolate; }
+.last-scene::before { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(4, 5, 12, .5), rgba(4, 5, 12, .78)); }
+/* As large as the room allows, whichever way it is short. No transform here: the lamps are light on whatever is behind them, the sky too. */
+.last-scene .all { position: absolute; inset: 0; margin: auto; width: min(100cqw, 92cqh); height: min(108.7cqw, 100cqh); }
+.last-scene .shore { position: absolute; left: 0; top: 0; width: 100%; } .last-scene .shore img { display: block; width: 100%; filter: brightness(.62) saturate(.9); } .last-scene .shore img + img { position: absolute; inset: 0; }
+.last-scene .shore i { position: absolute; background-repeat: no-repeat; mix-blend-mode: screen; }
+.last-scene.choice .shore::after { content: ''; position: absolute; inset: 0 0 20%; mix-blend-mode: screen; background: radial-gradient(ellipse 36% 32% at 55% 38%, rgba(255, 160, 64, .5), rgba(255, 160, 64, .16) 55%, transparent), radial-gradient(ellipse 16% 16% at 72% 60%, rgba(255, 196, 96, .5), rgba(255, 196, 96, .14) 60%, transparent); }
+.last-scene .chairs { position: absolute; left: 50%; bottom: -5%; width: 74%; transform: translateX(-50%); filter: drop-shadow(0 0 22px #04050c) drop-shadow(0 0 9px #04050c); }
+.last-scene.force .shore img { filter: brightness(.36) saturate(.5); } .last-scene.force::before { background: linear-gradient(rgba(4, 5, 12, .74), rgba(4, 5, 12, .9)); }
+.led.ended { display: grid; gap: 8px; } .ended .last-scene { position: relative; inset: auto; height: 170px; }

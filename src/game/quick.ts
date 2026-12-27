@@ -16,7 +16,7 @@ import { isQuick, seen } from './finds';
 import { newShip } from './hulls';
 import { planRaid, type Raider } from './raid';
 import { createRng, mixSeed } from './rng';
-import { BLUEPRINT_IDS, PLAIN, rulesFor, type BlueprintId, type ConditionId, type Setup } from './rules';
+import { BLUEPRINT_IDS, PLAIN, rulesFor, type BlueprintId, type ConditionId, type Scenario, type Setup } from './rules';
 import { SHAPES, type ShapeId } from './shapes';
 import { at, colonyAt, each, finished, type Building, type Colony, type GameState } from './state';
 import type { Command, GameEvent, System } from './systems';
@@ -35,6 +35,8 @@ export type Gift =
 
 export interface QuickState {
   shape: ShapeId;
+  /** One of the belts after the new story: see patches.ts and owned.ts. Nothing else in this file happens there. */
+  scenario: Scenario | null;
   blueprints: BlueprintId[];
   /** The hauler that is here, or comes next. The first is 1. */
   hauler: number;
@@ -55,7 +57,7 @@ export interface QuickState {
   stock: number;
   /** The id of the demand that waits for an answer. */
   call: string | null;
-  /** How many demands Vex has made. */
+  /** How many demands Vex has made, or in a belt after the new story, whether its call has been answered. */
   demands: number;
   /** Marlow has said what a full tab means. A belt keeps this itself, because it begins with whatever was heard in a contract. */
   tabHeard: boolean;
@@ -74,6 +76,11 @@ export type QuickEvent =
   /** The hauler has gone after which the asks climb faster. Whatever threatens everyone is on its way now: see crisis.ts. */
   | { readonly type: 'crisisDue' };
 
+/** Which best score a belt counts for, and what it counts. */
+export const kindOf = ({ quick }: GameState): string => quick.scenario ?? quick.shape;
+/** Where peoples come to trade, a supper is worth more than any number of ships. */
+export const scoreOf = ({ quick, patches, owned }: GameState): number => (quick.scenario === null ? quick.filled : quick.scenario === 'owned' ? owned.seen : patches.suppers * SUPPER_SCORE + patches.ships);
+export const SUPPER_SCORE = 1000;
 export const MISSES = 3;
 /** What holding out against a crisis is worth, besides the lamp: how many haulers ask for less, and how much less. */
 export const THANKS = { haulers: 2, less: 1 / 3 } as const;
@@ -162,6 +169,9 @@ function giftsAfter({ seed, quick, fleet: { flagship } }: GameState, n: number):
   return [other, thing].filter((gift) => gift !== undefined);
 }
 
+/** A belt after the new story. It has no captain, no code and no sky of its own. */
+export const scenarioSetup = (scenario: Scenario): Setup => ({ ...PLAIN, shape: 'ring', scenario });
+
 /** Everything a belt code decides. The same number always gives the same belt. */
 export function setupOf(seed: number): Setup & { readonly captain: CaptainId; readonly shape: ShapeId } {
   const roll = throwsFor(seed, 0, 4), pick = <T>(of: readonly T[], or: T): T => of[roll(of.length)] ?? or;
@@ -214,6 +224,7 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
   }
   if (command.type === 'tabHeard') { quick.tabHeard = true; return true; }
   if (command.type !== 'answered') return false;
+  if (quick.scenario !== null) quick.demands += 1;
   quick.call = null;
   return true;
 }
@@ -239,7 +250,7 @@ function visit(state: GameState, gone: number): void {
 /** A hauler counts the moment it is full, also when it is loaded while the clock is stopped. */
 export function countFull(state: GameState, events: GameEvent[], aboard = hauler(state).docked): void {
   const { quick } = state;
-  if (state.mode !== 'quick' || !aboard || quick.full || !enough(askOf(state, quick.hauler), loadedNow(state))) return;
+  if (state.mode !== 'quick' || quick.scenario !== null || !aboard || quick.full || !enough(askOf(state, quick.hauler), loadedNow(state))) return;
   quick.full = true;
   quick.filled += 1;
   state.credits += FULL_PAY;
@@ -247,7 +258,7 @@ export function countFull(state: GameState, events: GameEvent[], aboard = hauler
 }
 
 function step(state: GameState, events: GameEvent[]): void {
-  if (state.mode !== 'quick') return;
+  if (state.mode !== 'quick' || state.quick.scenario !== null) return;
   const { quick } = state, clock = hauler(state);
   if (events.some(({ type }) => type === 'docked')) { quick.before = { ...state.shippedOf }; quick.full = false; }
   // What was loaded in the last moment before it leaves is aboard too.
@@ -281,14 +292,14 @@ export const quick: System = {
   slice: {
     name: 'quick',
     whole: shape<QuickState>({
-      shape: one(...SHAPES), blueprints: list(one(...BLUEPRINT_IDS)), hauler: count, full: flag, filled: count, missed: count,
+      shape: one(...SHAPES), scenario: one(null, 'patches', 'owned'), blueprints: list(one(...BLUEPRINT_IDS)), hauler: count, full: flag, filled: count, missed: count,
       before: shape<Record<Ore, number>>({ greyline: count, ember: count, verdite: count, nightglass: count }), gifts: list(gift), free: list(one(...KINDS)),
       deep: list(count), freeDrills: count, stock: count,
       call: orNull(text), demands: count, tabHeard: flag,
     }),
   },
   start(state) {
-    state.quick = { shape: 'ring', blueprints: [], hauler: 1, full: false, filled: 0, missed: 0, before: each(() => 0), gifts: [], free: [], deep: [], freeDrills: 0, stock: ODO.stock, call: null, demands: 0, tabHeard: false };
+    state.quick = { shape: 'ring', scenario: null, blueprints: [], hauler: 1, full: false, filled: 0, missed: 0, before: each(() => 0), gifts: [], free: [], deep: [], freeDrills: 0, stock: ODO.stock, call: null, demands: 0, tabHeard: false };
   },
   apply,
   step,

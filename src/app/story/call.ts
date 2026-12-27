@@ -2,13 +2,16 @@
 import { allSeen } from '@game/belt';
 import type { ContractId } from '@game/contracts';
 import { hasBerth } from '@game/fleet';
+import { canAnger } from '@game/relations';
 import type { GameState } from '@game/state';
 import { undecided } from '@game/storm';
 import type { Command } from '@game/systems';
+import { LASTING } from '@progress/profile';
 import type { FigureId } from '@render/figures';
 import type { EndingId } from '../../story/endings';
-import type { TaleCall as Written, TaleDeed, TaleSpeaker, TaleTalk } from '../../story/tale/types';
+import { isFor, type SoFar, type TaleCall as Written, type TaleDeed, type TaleSpeaker, type TaleTalk } from '../../story/tale/types';
 import type { Effect, TruthId } from '../../story/types';
+import { shortOf } from './who';
 
 export interface Reply {
   readonly text: string;
@@ -20,9 +23,11 @@ export interface Reply {
   readonly cost?: readonly Effect[];
   /** What it sets in motion, once it is paid for. */
   readonly then: readonly Command[];
+  /** Kept with the calls that were heard, under this name. */
+  readonly leaves?: string;
   /** The sheet that comes after it, where storming the court takes its second yes. */
   readonly opens?: 'sure';
-  /** What they say to that, at once. */
+  /** What comes at once after it: another call, or a page of this one. */
   readonly after?: Call;
 }
 /** Who or what is on the glass, in the new story. src/app/components/glass/looks.ts says how each of them looks. */
@@ -35,6 +40,8 @@ export interface Call {
   readonly replies: readonly Reply[];
   /** One that waits under Comms, and can be put off. The others ring until they are answered. */
   readonly waits?: boolean;
+  /** It is said to an answer, and belongs to the call that was answered: that is over, and heard, with the last page. */
+  readonly page?: true;
   /** By when it must be answered, in words. */
   readonly until?: string;
   /** What it means for the player, in plain words under theirs: the local condition of a contract, or what a crisis asks and costs. */
@@ -47,6 +54,8 @@ export interface Call {
   readonly look?: GlassLook;
   /** On the glass, it rings until somebody answers. The others are put through by themselves. */
   readonly rings?: true;
+  /** It rings, and cannot be ignored. */
+  readonly insists?: true;
   /** The picture on the news, and the two lines under it. */
   readonly news?: { readonly of: FigureId; readonly headline: string; readonly under: string };
   /** In a key scene, a lasting name for each line, by which its recorded voice will be found. Never change one. */
@@ -78,6 +87,10 @@ export interface ContractCalls {
   readonly likely?: Readonly<Partial<Record<string, (state: GameState) => string>>>;
   /** What a deed comes to exactly, for one that is asked about twice. */
   readonly sure?: Readonly<Partial<Record<TaleDeed, (state: GameState) => string>>>;
+  /** Those that ring in the middle of a raid too. In the new story the others wait until it is over. */
+  readonly alarms?: readonly string[];
+  /** Those that ring, and that nobody can ignore here, though they can elsewhere. */
+  readonly insists?: readonly string[];
 }
 
 const isCost = (effect: Effect): boolean => ('credits' in effect && effect.credits < 0) || ('crates' in effect && effect.crates.n < 0) || ('people' in effect && effect.people < 0);
@@ -93,26 +106,37 @@ export function useless(state: GameState, reply: Reply): string | null {
   return effects.some((effect) => 'ship' in effect) && !hasBerth(state) ? 'Every berth is taken.' : null;
 }
 
+/** In the new story, what a loss of trust comes to as things are: nothing where there is none left, and ships where it is the last. */
+function trusting(state: GameState, effects: readonly Effect[], likely: string): string {
+  const [loss] = effects.flatMap((effect) => ('trust' in effect && effect.trust.n < 0 ? [effect.trust] : []));
+  if (state.tale === null || loss === undefined) return likely;
+  const left = state.relations.trust[loss.who], name = shortOf(loss.who, state);
+  if (left === 0) return likely.replace(/1 trust with [^.,]+(, who [^.]+)?/, `no trust, as ${name} has none left`);
+  return left + loss.n <= 0 && canAnger(state, loss.who) ? `${likely} That leaves ${name} at 0, and ships come for us.` : likely;
+}
+
 interface Around {
   readonly deeds?: ContractCalls['deeds'];
   readonly sure?: ContractCalls['sure'];
   readonly likely?: ContractCalls['likely'];
+  /** What this charter has come to, for what is only said to some. */
+  readonly now?: SoFar | undefined;
   /** Where everything a reply brings lands. Anvil when it is not given. */
   readonly rock?: number;
   /** What tells the game that this reply was given, by its place among them. -1 is for "Not today". */
   readonly close?: (reply: number) => readonly Command[];
 }
-/** What is said to an answer, one after another. Nobody who rings later needs to know that it was heard. */
-const afterwards = (state: GameState, id: string, all: readonly TaleTalk[]): Call | undefined => all.reduceRight<Call | undefined>((next, talk, n) => ({
-  ...toCall(state, { ...talk, id: `${id}-after-${n}`, replies: [] }), waits: true, replies: [{ text: next === undefined ? 'All right' : 'Go on', then: [], ...(next === undefined ? {} : { after: next }) }],
+/** What is said to an answer, one after another. */
+const afterwards = (state: GameState, id: string, all: readonly TaleTalk[], now?: SoFar): Call | undefined => all.filter(({ only }) => now === undefined || isFor(only, now)).reduceRight<Call | undefined>((next, talk, n) => ({
+  ...toCall(state, { ...talk, id: `${id}-after-${n}`, replies: [] }), page: true, replies: [{ text: next === undefined ? 'All right' : 'Go on', then: [], ...(next === undefined ? {} : { after: next }) }],
 }), undefined);
-export function toCall(state: GameState, { replies, ...call }: Omit<Written, 'when'>, { deeds = {}, sure = {}, likely: brings = {}, rock = 0, close = () => [] }: Around = {}): Call {
-  const { id } = call, ready = ({ text, likely: usual, effects = [], deed, sure: always, after = [] }: Written['replies'][number], n: number): Reply => {
-    const likely = n === 0 ? brings[id]?.(state) ?? usual : usual, cost = effects.filter(isCost), exact = (deed === undefined ? undefined : sure[deed]?.(state)) ?? always, next = afterwards(state, id, after);
+export function toCall(state: GameState, { replies, ...call }: Omit<Written, 'when'>, { deeds = {}, sure = {}, likely: brings = {}, rock = 0, now, close = () => [] }: Around = {}): Call {
+  const { id } = call, ready = ({ text, likely: usual, effects = [], deed, sure: always, leaves, after = [] }: Written['replies'][number], n: number): Reply => {
+    const likely = n === 0 ? brings[id]?.(state) ?? usual : usual, cost = effects.filter(isCost), exact = (deed === undefined ? undefined : sure[deed]?.(state)) ?? always, next = afterwards(state, id, after, now);
     return {
-      text, ...(likely === undefined ? {} : { likely }), ...(exact === undefined ? {} : { sure: exact }), ...(cost.length === 0 ? {} : { cost }),
+      text, ...(likely === undefined ? {} : { likely: trusting(state, effects, likely) }), ...(exact === undefined ? {} : { sure: exact }), ...(cost.length === 0 ? {} : { cost }),
       then: [...effects.filter((effect) => !isCost(effect)).map((effect) => ({ type: 'effect', rock, effect }) as const), ...(deed === undefined ? [] : deeds[deed] ?? []), ...close(n)],
-      ...(next === undefined ? {} : { after: next }),
+      ...(leaves === undefined ? {} : { leaves: LASTING + leaves }), ...(next === undefined ? {} : { after: next }),
     };
   };
   const all = replies.map(ready);

@@ -81,7 +81,7 @@ export const ORE: Readonly<Record<Ore, OreDef>> = {
 export const SALE_DROP = 0.985;
 export const PRICE_RETURN = 0.08;
 /** What Odo pays for a crate, and asks for one, as a share of its price today, and how many he has to sell for each hauler. */
-export const ODO = { pays: 0.7, asks: 2.2, stock: 15 } as const;
+export const ODO = { pays: 0.7, asks: 2.2, stock: 15, lot: 5 } as const;
 /** A deep drill in a mine: what the first costs, how much more each one after it, and the crates it adds a day. */
 export const DRILL = { cost: 250, more: 100, crates: 1 } as const;
 /** What an ore rush does to prices while it lasts, and after it. */

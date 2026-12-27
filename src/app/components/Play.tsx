@@ -11,7 +11,7 @@ import { advice } from '../advice';
 import type { Game } from '../Game';
 import { called } from '../rockName';
 import type { Session } from '../Session';
-import { days } from '../tells/words';
+import { days, lander } from '../tells/words';
 import { VIEWS } from '../views';
 import { GiftSheet } from './Blueprints';
 import { Calling } from './Calling';
@@ -44,7 +44,7 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
   const loading = session.view === 'trade' && state.mode === 'contract' && canLoad(state, colony) && stored(colony) > 0 && !danger;
   // Whoever has just picked something is told where it goes. What only stayed in hand after building must not hide what matters now, nor may anything hide a raid.
   const inHand = holding.kind === null || holding.cell !== null || holding.again === true || danger ? null
-    : hasPlans(state, holding.kind) ? 'Tap a lit spot.' : isComing(state, holding.kind) ? `The hauler brings the plans in ${days(landsIn(state, holding.kind))}.` : 'First the plans, and then the ground.';
+    : hasPlans(state, holding.kind) ? 'Tap a lit spot.' : isComing(state, holding.kind) ? `The ${lander(state)} brings the plans in ${days(landsIn(state, holding.kind))}.` : 'First the plans, and then the ground.';
   // A pause is when people think, so it says what to think about as well.
   const next = loading ? 'Hold Load to keep the crates coming.' : advice(state, colony, session.looks.board.all === true && session.view === 'rock'), idle = session.speed !== 0 ? next : `Paused. ${next === '' ? 'You can still build and trade.' : next}`;
   const tell = called(session.note !== '' ? session.note : inHand ?? view.hint?.(session) ?? idle);

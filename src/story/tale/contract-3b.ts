@@ -17,7 +17,7 @@ export const CONTRACT_3B: TaleContract = {
       odo: 'An advance? From my harbour? I only ever gave soup.',
       replies: [
         { text: 'It is on its way', likely: 'Costs nothing. Wren writes down that you said so.', effects: [] },
-        { text: 'I will take the 40', likely: 'Brings 40 credits. Costs 1 trust with Wren. If that leaves him at 0, the harbour\'s ships come for us.', effects: [{ credits: 40 }, { trust: { who: 'hollum', n: -1 } }] },
+        { text: 'I will take the 40', likely: 'Brings 40 credits. Costs 1 trust with Wren.', effects: [{ credits: 40 }, { trust: { who: 'hollum', n: -1 } }] },
       ],
     },
     { id: '3b-one', who: 'marlow', when: 'The first order is filled', lines: ['One down! They have written a thank-you note. It is mostly about the packing.', 'Two more, captain. Watch the days left on each. They do not wait for the hauler, and nor should you.'], replies: [{ text: 'Noted' }] },
@@ -27,6 +27,6 @@ export const CONTRACT_3B: TaleContract = {
   won: [{ who: 'marlow', lines: ['Three orders, three happy customers! Well. Three customers.', 'You have a talent for this. Do be careful. Head office promotes people for less.'] }],
   lost: {
     deadline: [{ who: 'marlow', lines: ['The orders have run out, captain, and so have the buyers. That is one licence.', 'The harbour has sent back an empty box, and charged us for the box.'] }],
-    command: [{ who: 'crew', lines: ['Command is gone, captain. We saved the crates, the bows and the cook.', 'Mirrel saved a very large sack of flour. It thanked her.'] }],
+    command: [{ who: 'crew', only: { guest: true }, lines: ['Command is gone, captain. We saved the crates, the bows and the cook.', 'Mirrel saved a very large sack of flour. It thanked her.'] }, { who: 'crew', lines: ['Command is gone, captain. We saved the crates, the bows and the cook.', 'Mirrel went back for the big spoon. Nobody had asked her to.'] }],
   },
 };
