@@ -12,4 +12,6 @@ export const LINE = {
   met: { kryll: 'Vex’s ships were there first.', grund: 'The Elder’s ships were there first.' },
   ferry: 'A ferry holds the line up there.',
   hit: 'That ferry has to go home and mend.',
+  /** At the gate again, after nobody could hear us for three days: with no deck open, one, or more. */
+  cutOff: ['He cut the call. Ring him again.', 'He cut the call. The deck that opened stays open. Ring him again.', 'He cut the call. The decks that opened stay open. Ring him again.'],
 } as const;

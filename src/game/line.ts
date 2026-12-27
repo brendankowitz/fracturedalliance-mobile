@@ -94,8 +94,9 @@ export const isLine: Check = (value) => shape<LineState>({
   plug: count, pulled: count, raid: count, raids: count, taught: flag, silent: count, quiet: orNull(count),
 })(value) && (value as LineState).cord[0] === 0;
 
-export const newLine = ({ seed, harbour: { heard, tries } }: GameState): LineState => ({
-  heard: heard * AHEAD, begun: heard, rng: mixSeed(seed, tries + 1), cord: [0], loose: [], fades: 0, dark: LAMPS.map(() => 0), threats: [],
+/** Every street that an earlier call has opened is a part of the way behind us. */
+export const newLine = ({ seed, harbour: { heard, tries, streets } }: GameState): LineState => ({
+  heard: Math.max(heard * AHEAD, streets.filter((street) => street === 'open').length / STREETS), begun: heard, rng: mixSeed(seed, tries + 1), cord: [0], loose: [], fades: 0, dark: LAMPS.map(() => 0), threats: [],
   ferries: Array.from({ length: 3 }, () => ({ state: 'home', lamp: 0, left: 0 })), plug: 0, pulled: 0, raid: RAIDS, raids: 0, taught: false, silent: 0, quiet: null,
 });
 
@@ -222,7 +223,7 @@ export function stepLine(state: GameState, line: LineState, events: GameEvent[])
     line.plug -= Number(line.plug > 0);
     if (line.plug === 0 && (!lesson || line.threats.length === 0)) {
       pull(line, chance, events);
-      if (open >= 2 && chance() < 0.5) pull(line, chance, events);
+      if (!lesson && open >= 2 && chance() < 0.5) pull(line, chance, events);
       line.plug = lesson ? S : Math.round((PLUGS[open] ?? 6.5) * (0.8 + 0.4 * chance()) * (1 + LONGER * Math.max(0, line.pulled - AT_HAND)) * S);
     }
     if (open >= 1) line.raid -= 1;
@@ -234,7 +235,7 @@ export function stepLine(state: GameState, line: LineState, events: GameEvent[])
   line.rng = rng.state;
 
   line.silent = now > 0 || lesson ? 0 : line.silent + 1;
-  if (line.silent >= SILENCE) { backToGate(state, state.rocks[0], events); return; }
+  if (line.silent >= SILENCE) { backToGate(state, state.rocks[0], events, true); return; }
   // While he waits for us with his first plug, no day goes by either.
   const worth = now === 0 ? (lesson ? 0 : -FORGETS) : lesson && line.threats.length > 0 ? 0 : now > open ? 1 : AGAIN;
   // A street that is open stays open.

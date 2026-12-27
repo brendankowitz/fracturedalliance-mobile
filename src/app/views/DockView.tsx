@@ -1,12 +1,14 @@
 /** Pushing the harbour in: guard our edge, sound the siren, wait for the ferries, and push. One thumb does all of it. */
 import type { ReactElement } from 'react';
 import { HOT, SLOW } from '@game/approach';
+import type { HarbourState } from '@game/harbour';
 import { DECKS, FERRIES, nearest, type Push } from '@game/push';
 import { spokenIn } from '../audio/speech';
 import { useSpeech, useVoicesOf } from '../audio/useSpeech';
 import { Icon } from '../components/icons';
 import type { Session } from '../Session';
 import { taleWords } from '../story/told';
+import { BACK } from '../tells/harbour';
 import { Afterwards, Gate } from './Gate';
 import './joining.css';
 import { Thumb, useKeys } from './thumb';
@@ -107,11 +109,15 @@ function DockPanel({ session }: { readonly session: Session }): ReactElement | n
     </div>
   );
 }
+/** Whoever is here again reads why, for as long as we lie here. */
+function atGate({ cutOff, tries, streets }: HarbourState): string {
+  return cutOff === true ? taleWords().LINE.cutOff[Math.min(2, streets.filter((street) => street === 'open').length)] ?? '' : tries > 0 ? BACK : 'At the harbour gate';
+}
 function DockTop({ session }: { readonly session: Session }): ReactElement {
   const { push, settled } = session.state.harbour, id = push === undefined || session.speed === 0 || saidIn(push) === null ? null : idIn(push);
   useVoicesOf(push === undefined || settled ? null : taleWords().TALE_ENDINGS.force.during);
   useSpeech(id === null ? null : [id]);
-  return <header className="metal join-top"><p className="led" role="status">{push !== undefined ? wordsFor(push) : !session.state.harbour.settled ? 'At the harbour gate' : session.state.harbour.end === 'force' ? 'Concord' : 'The harbour is open'}</p><button type="button" className="key small" aria-label="Menu" onClick={() => { session.setMenu(true); }}><Icon name="menu" /></button></header>;
+  return <header className="metal join-top"><p className="led" role="status">{push !== undefined ? wordsFor(push) : !settled ? atGate(session.state.harbour) : session.state.harbour.end === 'force' ? 'Concord' : 'The harbour is open'}</p><button type="button" className="key small" aria-label="Menu" onClick={() => { session.setMenu(true); }}><Icon name="menu" /></button></header>;
 }
 
 export const dockView: View<'dock'> = {

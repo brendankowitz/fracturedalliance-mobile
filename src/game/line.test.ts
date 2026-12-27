@@ -124,6 +124,20 @@ describe('how it ends', () => {
     expect(state.harbour).toMatchObject({ phase: 'gate', line: null, tries: 1 });
     expect(state.result).toBeNull();
   });
+  it('the decks that have opened stay open, and the next call goes on from there', () => {
+    const { state, line } = held();
+    line.heard = 0.55;
+    line.cord = [0];
+    wait(state, SILENCE + 1);
+    expect(state.harbour).toMatchObject({ phase: 'gate', cutOff: true, streets: ['open', 'open', 'lit', 'lit'] });
+    apply(state, { type: 'chooseEnd', end: 'choice' });
+    expect(state.harbour.line?.heard).toBe(0.5);
+    lay(state, ...UP);
+    expect(wait(state, 1).filter(({ type }) => type === 'street')).toEqual([]);
+    Object.assign(state.harbour.line ?? {}, { taught: true, plug: 1e6, raid: 1e6, heard: 0.75 });
+    wait(state, 1);
+    expect(state.harbour.streets).toEqual(['open', 'open', 'open', 'lit']);
+  });
   it('a street that has opened stays open, however long nobody hears us', () => {
     const { state, line } = held();
     line.heard = 0.26;

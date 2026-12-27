@@ -111,3 +111,16 @@ it('the card on the map leads to the gate once we lie there, and offers no fligh
   fireEvent.click(screen.getByText('To the gate'));
   expect(session.view).toBe('dock');
 });
+
+it('says at the gate why we are there again, and promises only what is so', async () => {
+  const session = await at('-gate'), { harbour } = session.state, said = (): string => { const { unmount } = render(<dockView.Top session={session} />), { textContent } = screen.getByRole('status'); unmount(); return textContent; };
+  expect(said()).toBe('At the harbour gate');
+  Object.assign(harbour, { tries: 1, cutOff: true });
+  expect(said()).toBe('He cut the call. Ring him again.');
+  harbour.streets[0] = 'open';
+  expect(said()).toBe('He cut the call. The deck that opened stays open. Ring him again.');
+  harbour.streets[1] = 'open';
+  expect(said()).toBe('He cut the call. The decks that opened stay open. Ring him again.');
+  harbour.cutOff = false;
+  expect(said()).toMatch(/^We are at the gate again/);
+});
