@@ -25,8 +25,7 @@ export interface OwnedState {
   crew: number | null;
   /** What was done about them. */
   answer: 'paid' | 'closed' | null;
-  /** How often anybody was paid, and how many of those who were still want to go. */
-  stays: number;
+  /** How many of those who were paid still want to go. */
   kept: number;
   /** Buildings that were closed for good. */
   closed: number[];
@@ -68,10 +67,13 @@ export function goingOf(state: GameState): { readonly lack: number; readonly of:
   const { air, water } = supply(state, anvil);
   return { lack, of: air < water ? 'air' : 'water', crew: goersOf({ ...state, rocks: [{ ...anvil, people: anvil.people - lack }, ...state.rocks.slice(1)] }) };
 }
-/** What they want for staying. */
+/**
+ * What they want for staying. Every hauler makes it dearer, whether anybody was paid before it or not. If it only grew
+ * with each time they are paid, whoever closes everything first could keep the last few for hours with what that saved.
+ */
 export function stayCost(state: GameState): number {
   let each = 120;
-  for (let n = 0; n < state.owned.stays; n += 1) each *= 1.2;
+  for (let n = 0; n < state.owned.seen; n += 1) each *= 1.16;
   return Math.round((wantOut(state) * each) / 10) * 10;
 }
 /** The building whose crew leaves next, while it still stands. */
@@ -123,11 +125,11 @@ export const owned: System = {
   slice: {
     name: 'owned',
     whole: shape<OwnedState>({
-      seen: count, crew: orNull(count), answer: one(null, 'paid', 'closed'), stays: count, kept: count, closed: list(count),
+      seen: count, crew: orNull(count), answer: one(null, 'paid', 'closed'), kept: count, closed: list(count),
       light: orNull(shape<Light>({ is: one('people', 'money'), needs: count, brings: count, back: orNull(count) })),
     }),
   },
-  start(state) { state.owned = { seen: 0, crew: null, answer: null, stays: 0, kept: 0, closed: [], light: null }; },
+  start(state) { state.owned = { seen: 0, crew: null, answer: null, kept: 0, closed: [], light: null }; },
   apply(state, command: Command, events) {
     const { owned: now, rocks: [anvil] } = state;
     switch (command.type) {
@@ -181,7 +183,7 @@ export const owned: System = {
     const people = goersOf(state), kept = now.answer === 'paid' ? Math.ceil(wantOut(state) / 2) : 0;
     anvil.people -= people;
     if (people > 0) events.push({ type: 'left', rock: 0, people });
-    Object.assign(now, { seen: seen + 1, stays: now.stays + Number(now.answer === 'paid'), kept, answer: null });
+    Object.assign(now, { seen: seen + 1, kept, answer: null });
     comeBack(state, events);
     if (anvil.people <= 0 && now.light?.back == null) { state.result = 'lost'; events.push({ type: 'lost' }); return; }
     nextCrew(state);

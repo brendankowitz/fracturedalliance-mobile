@@ -21,6 +21,10 @@ it('in patches a careful player lasts 20 to 25 minutes, and no belt is lost with
 }, 300000);
 it('when it is all ours paying and closing both work, end differently, and are best together', () => {
   const play = (way: Way): Outcome[] => SEEDS.map((seed) => playScenario('owned', seed, true, undefined, 700, way)), pays = play('pays'), outs = play('shuts'), both = play('both'), poor = SEEDS.map((seed) => playScenario('owned', seed, false));
+  // Whoever buys the last few with everything the others left behind may last longer than any of them, but not by much.
+  const late = minutesOf(play('late'));
+  expect(middle(late)).toBeGreaterThan(middle(minutesOf(both)));
+  expect([middle(late) <= 38, Math.max(...late) <= 45]).toEqual([true, true]);
   const [least, most] = range(minutesOf([...pays, ...outs, ...both])), [worst, best] = range(minutesOf(poor)), money = (all: readonly Outcome[]): number => middle(all.map(({ state }) => state.credits).sort((a, b) => a - b));
   expect([least >= 12, most <= 29, most - least >= 8, worst >= 6, best <= 12]).toEqual([true, true, true, true, true]);
   for (const way of [pays, outs]) expect(middle(minutesOf(both))).toBeGreaterThan(middle(minutesOf(way)) + 2);

@@ -157,7 +157,10 @@ describe('Concord owned', () => {
   it('takes as many away as it said, and nobody once they are paid, though half of them ask again, for more', () => {
     const state = begin('owned');
     step(state);
+    const each = stayCost(state) / wantOut(state);
     for (let n = 0; n < 4; n += 1) { const many = wantOut(state), { people } = state.rocks[0]; until(state, 'undocked'); expect(state.rocks[0].people).toBe(people - many); }
+    // Waiting makes it dearer too, or whoever pays only for the last few would never lose them.
+    expect(stayCost(state) / wantOut(state)).toBeGreaterThan(1.5 * each);
     const cost = stayCost(state), many = wantOut(state), { people } = state.rocks[0], { credits } = state;
     expect(apply(state, { type: 'keepPeople' })).toEqual([{ type: 'peoplePaid' }]);
     expect(state.credits).toBe(credits - cost);
