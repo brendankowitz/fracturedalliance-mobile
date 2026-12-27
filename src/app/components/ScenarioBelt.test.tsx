@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { DAY } from '@game/content';
 import { newGame } from '@game/newGame';
@@ -101,7 +101,7 @@ it('says who leaves with the next hauler and what it costs to keep them, and tak
   const state = begun('owned'), session = new Session(state, [], false), cost = stayCost(state);
   function Both(): ReactElement { useSession(session); return <><Header session={session} /><tradeView.Panel session={session} /></>; }
   render(<Both />);
-  expect(document.body.textContent).toMatch(new RegExp(`leaves?The \\w+, or ${cost} cr`));
+  expect(document.body.textContent).toMatch(new RegExp(`leaves?With the \\w+, or pay ${cost} cr`));
   const { credits } = state;
   press(/to stay/);
   expect(state.credits).toBe(credits);
@@ -146,6 +146,19 @@ it('shuts a building and opens it again, for nothing', () => {
   const { credits } = state;
   press(/^Open it/);
   expect([mine.shut ?? false, state.credits]).toEqual([false, credits]);
+});
+it('says which hauler goes without them, in the note and in Trade', () => {
+  const docked = begun('owned'), between = begun('owned');
+  while (hauler(between).docked) step(between);
+  for (const [state, which] of [[docked, 'This hauler'], [between, 'The next hauler']] as const) {
+    const session = new Session(state, [], false), { unmount } = render(<tradeView.Panel session={session} />);
+    expect(TELLS.map(({ notes }) => notes?.peoplePaid?.({ type: 'peoplePaid' }, state)).find((line) => line !== undefined)).toContain(`${which} goes without them.`);
+    apply(state, { type: 'keepPeople' });
+    unmount();
+    render(<tradeView.Panel session={session} />);
+    expect(screen.getAllByTestId('keep').at(-1)?.textContent).toBe(`They stay${which} goes without them`);
+    cleanup();
+  }
 });
 it('ends with the score in words, and keeps it', () => {
   const game = playing(profileWith({ unlocks: ['end-force'], quickRun: begun('owned') }));
