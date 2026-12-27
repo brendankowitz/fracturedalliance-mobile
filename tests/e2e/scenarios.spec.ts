@@ -59,3 +59,23 @@ for (const size of SIZES) test.describe(`at ${size.width} by ${size.height}`, ()
     await expectWhole(page);
   });
 });
+
+for (const [end, asked, chairs] of [['choice', 'dock-open', 'last-four'], ['force', 'dock-over', 'last-one']] as const) test(`after ${end} the last word comes before the screen that stays, which has the same chairs`, async ({ page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto(`/?join=${asked}`);
+  await page.getByTestId('says').waitFor({ timeout: 60_000 });
+  const seen = new Set<string>();
+  while (!(await page.getByTestId('last').isVisible())) {
+    await expect(page.getByTestId('ended')).toHaveCount(0);
+    if (await page.getByTestId(chairs).isVisible()) seen.add(chairs);
+    await page.getByTestId('answer').first().tap();
+  }
+  expect([...seen]).toEqual([chairs]);
+  await page.waitForTimeout(3000);
+  await expect(page.getByTestId('ended')).toHaveCount(0);
+  await page.getByTestId('close-story').tap();
+  await expect(page.getByTestId('ended')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId(`scene-${end}`)).toBeVisible();
+  await expectWhole(page);
+});

@@ -3,7 +3,7 @@ import { useState, type ReactElement } from 'react';
 import { CONTRACTS, contractsOf, type ContractId } from '@game/contracts';
 import { SEEN } from '@game/finds';
 import { FURNACE_PAYS, type Tale } from '@game/tale';
-import { BELT_AFTER, ENDS, hasSeen, type Profile } from '@progress/profile';
+import { ENDS, hasSeen, type Profile } from '@progress/profile';
 import { urlOf } from '@render/pictures';
 import { ENDINGS, type EndingId } from '../../story/endings';
 import { FINDS } from '../../story/finds';
@@ -13,7 +13,7 @@ import type { Game } from '../Game';
 import { plateOf } from '../story';
 import { taleWords } from '../story/told';
 import { Deck, Tabs } from './Deck';
-import { Concord } from './ScenarioBelt';
+import { LastPicture } from './LastPicture';
 
 const SHELVES = { plates: 'Plates', endings: 'Endings', finds: 'Finds' } as const;
 /** In the new story. Whoever has never been in the old one has nothing from it. */
@@ -127,7 +127,7 @@ function Ends({ profile }: { readonly profile: Profile }): ReactElement {
   return (
     <>
       {ENDS.map((end) => (hasSeen(profile, end)
-        ? <article className="led about ended" key={end}><Concord scenario={BELT_AFTER[end]} /><div><h2>{AFTER[end].name}</h2><p>{AFTER[end].said}</p><p className="faint">{TALE_ENDINGS[end].last}</p></div></article>
+        ? <article className="led about ended" key={end}><LastPicture end={end} /><div><h2>{AFTER[end].name}</h2><p>{AFTER[end].said}</p><p className="faint">{TALE_ENDINGS[end].last}</p></div></article>
         : <article className="led about" key={end}><h2 className="faint">Not seen yet</h2><p>{SOMETHING_ELSE}</p></article>))}
     </>
   );

@@ -4,14 +4,14 @@ import { BELT_AFTER, ENDS, hasSeen } from '@progress/profile';
 import type { Game } from '../Game';
 import { taleWords } from '../story/told';
 import { Deck } from './Deck';
-import { Concord } from './ScenarioBelt';
+import { LastPicture } from './LastPicture';
 
 export function EndedScreen({ game }: { readonly game: Game }): ReactElement | null {
   const { profile } = game, { ended } = profile;
   if (ended === null) return null;
   const { AFTER, SOMETHING_ELSE, TALE_BELTS, TALE_ENDINGS } = taleWords(), { name, said } = AFTER[ended], belt = BELT_AFTER[ended];
   return (
-    <Deck game={game} label={name} hero={<Concord scenario={belt} />}>
+    <Deck game={game} label={name} hero={<LastPicture end={ended} />}>
       <div className="led center" data-testid="ended">
         <h2>{name}</h2>
         <p>{said}</p>
