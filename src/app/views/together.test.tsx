@@ -81,3 +81,11 @@ it.each([[214, '‹ Anvil'], [-246, 'Anvil ›']] as const)('has a button to Anv
   fireEvent.click(button);
   expect(session.rock).toBe(0);
 });
+it('steps back at once, also while nothing moves', () => {
+  const { state } = place(4), session = show(state, 0);
+  session.setSpeed(0);
+  const before = session.version;
+  fireEvent.click(screen.getByTestId('all'));
+  expect(session.looks.board).toMatchObject({ all: true });
+  expect(session.version).toBeGreaterThan(before);
+});
