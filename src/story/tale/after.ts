@@ -5,5 +5,6 @@ export const AFTER: Readonly<Record<TaleEnding['id'], { readonly name: string; r
   choice: { name: 'Concord in patches', said: 'You rang, and Wren’s own people opened the doors.' },
   force: { name: 'Concord whole', said: 'You pushed the harbour in. Every rock is yours, and the harbour is dark.' },
 };
-/** For whoever has seen one of the two. It must not give the other away. */
+/** For whoever has seen one of the two. Neither may give the other away. The second is for whoever had no choice left when they got there. */
 export const SOMETHING_ELSE = 'There was something else that you could have done at the harbour gate.';
+export const ANOTHER_WAY = 'It might have ended another way, long before the harbour gate.';
