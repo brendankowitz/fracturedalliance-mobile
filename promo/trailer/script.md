@@ -2,7 +2,7 @@
 
 <!-- Written by promo/trailer/script.py from shots.json. Change that, not this. -->
 
-Script and shot list, 2:22 long, for a wide screen. Spoken lines are the game's own, some of them shortened, except in the opening, the neighbours, the Elder's in shots 5c, 21b and 22.
+Script and shot list, 2:22 long, for a wide screen. Spoken lines are the game's own, some of them shortened, except in the opening, the neighbours, Marlow's in shot 8, the Elder's in shots 5c, 21b and 22.
 
 `promo/trailer/build.sh` makes every board again. Shots marked *play* are filmed from the game.
 
@@ -30,7 +30,7 @@ The joke arrives. So does the music.
 |---|---|---|---|---|---|
 | 6 | 0:46 | `cine.py fee` | Late Fee, a battered little scout, potters through the wreckage. | On screen: Thirty-one years later. **Marlow:** "Lovely flying, captain!" | A crackle of radio. A plucked double bass, a bit cheeky. |
 | 7 | 0:50 | `cine.py anvil` | Anvil swings into frame: a colony on a rock, with three engines burning underneath it. | **Marlow:** "That rock is yours now. Well, ours." | Engines roar, then cut on the word ours. |
-| 8 | 0:54 | *play* | Real play. The ground lights up gold, and a habitat, a mine and a canteen drop in on the beat. | **Marlow:** "Dig a bit, sell a bit. Nobody ever got hurt selling a bit." | Marlow, over the music. |
+| 8 | 0:54 | *play* | Real play. The ground lights up gold, and a habitat, a mine and a canteen drop in on the beat. | **Marlow:** "Dig a bit, sell a bit. Let's get this mining operation back online." | Marlow, over the music. |
 | 9 | 1:00 | `cine.py surface` | Down at street level. Turrets search the sky, the canteen steams, a hauler's shadow slides over everything. |  | The theme opens up: brass, choir, clanking metal percussion. |
 | 10 | 1:04 | `cine.py raider` | A red ship stops above the colony. A flash. It has taken a photograph. It leaves. |  | Shutter click. Nobody says a word about it. |
 

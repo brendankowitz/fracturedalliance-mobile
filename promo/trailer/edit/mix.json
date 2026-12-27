@@ -9,7 +9,7 @@
     { "file": "36-elder-1", "shot": 36, "at": 0.4, "turn": 3.8, "gain": 1.1 },
     { "file": "06-marlow-1", "shot": 6, "at": 0.5 },
     { "file": "07-marlow-1", "shot": 7, "at": 0.6 },
-    { "file": "08-marlow-1", "shot": 8, "at": 0.8 },
+    { "file": "08-marlow-3", "shot": 8, "at": 0.8 },
     { "file": "11-vex-2", "shot": 11, "at": 0.3, "gain": 1.1 },
     { "file": "12-odo-3", "shot": 12, "at": 0.4 },
     { "file": "13-elder-1", "shot": 13, "at": 0.3, "skip": [2.8, 3.9], "gain": 1.15 },
