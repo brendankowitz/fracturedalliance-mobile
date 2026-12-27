@@ -144,7 +144,7 @@ describe('storming', () => {
       const state = met('5a', seed), { relations } = state;
       state.credits = 5000;
       relations.calls = (['agentCaught', 'truceOffer', 'orderOffer', 'attack'] as const).map((about, id) => ({ id, who: 'kryll', about, line: 0 }));
-      relations.calls.push({ id: 9, who: 'hollum', about: 'truceOffer', line: 0 });
+      relations.calls.push({ id: 9, who: 'hollum', about: 'agentCaught', line: 0 });
       apply(state, { type: 'agent', who: 'kryll', task: 'frame' });
       apply(state, { type: 'stormCourt' });
       expect(state.relations.calls.filter(({ who }) => who === 'kryll')).toEqual([]);
