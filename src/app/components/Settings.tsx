@@ -28,7 +28,7 @@ export function SettingsScreen({ game }: { readonly game: Game }): ReactElement 
         <Switches game={game} />
         <HomeScreen />
         <button type="button" className={`go whole ${asked === null ? 'dim' : 'hot'}`} disabled={cleared} onClick={() => { ask('clear', () => { game.clear(); setCleared(true); }); }}>
-          {cleared ? 'All forgotten' : asked === null ? 'Clear the save' : <>Forget everything?<small>Your charter, plates, endings and bests</small></>}
+          {cleared ? 'All forgotten' : asked === null ? 'Clear the save' : <>Forget everything?<small>Your charter, finds, endings and bests</small></>}
         </button>
         <button type="button" className="go whole" onClick={() => { game.title(); }}>Done</button>
       </div>
