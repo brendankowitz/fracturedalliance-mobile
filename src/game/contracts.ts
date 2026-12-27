@@ -205,7 +205,7 @@ const TALE_6: ContractDef = {
 
 // It can be begun by a test, and nothing leads to it before it can be played to its end.
 const TALE_7: ContractDef = {
-  name: 'The harbour', grant: 1800, goal: { kind: 'harbour' }, deadline: 120, plate: 7, next: [], ready: false,
+  name: 'The harbour', grant: 1800, goal: { kind: 'harbour' }, deadline: 120, plate: 7, next: [], ready: true,
   views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine'], raids: [], deals: true,
   harbour: { against: { who: 'hollum', first: 16, every: 17, ships: [3, 4, 5, 6, 6] }, gives: [4, 40, 76] },
   belt: { rocks: 9, rivals: [{ who: 'hollum', strength: 5, away: 80, dock: true }, { who: 'kryll', strength: 3 }] },
