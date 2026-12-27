@@ -42,7 +42,7 @@ function Told({ session, steps, done }: { readonly session: Session; readonly st
   const [left, setLeft] = useState(() => mine(session.state, steps)), [now, ...later] = left;
   if (now === undefined) return null;
   const go = (after: readonly TaleTalk[]): void => { const next = [...mine(session.state, after), ...later]; if (next.length === 0) done(); else setLeft(next); };
-  if ('recording' in now) return <div className="join" key="recording"><Recording n={now.recording} go={() => { go([]); }} /></div>;
+  if ('recording' in now) return <div className="join" key={`recording ${String(now.recording)}`}><Recording n={now.recording} go={() => { go([]); }} /></div>;
   const seen = now.voiced?.flatMap((id) => SEEN[id] ?? [])[0];
   return <div className="join" key={`${String(left.length)} ${now.lines.join('')}`}>{seen !== undefined && <img className="last-picture" src={urlOf(seen)} alt="" data-testid={seen} />}<Says talk={now} at={session.state} answer={go} /></div>;
 }

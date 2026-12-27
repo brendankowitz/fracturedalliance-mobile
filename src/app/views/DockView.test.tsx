@@ -87,7 +87,9 @@ it.each([['-open', ALL, ['last-four', 'last-four'], 'Somebody rang. Somebody pic
   const seen: string[] = [];
   while (screen.queryByTestId('answer') !== null) { if (screen.queryByTestId('recording') !== null) recordings += panel.text(); seen.push(...['last-four', 'last-one'].filter((id) => screen.queryByTestId(id) !== null)); panel.tap('answer'); }
   expect(seen).toEqual(chairs);
-  // Every word of the recording, a few of them to a page.
+  // One recording, from its first page to its last, and every word of it.
+  expect(recordings.match(/1 of \d/g)).toEqual(['1 of 7']);
+  expect(recordings).toContain('7 of 7');
   const { heard, after } = taleWords().RECORDINGS[7];
   for (const each of heard) expect(recordings).toContain('noise' in each ? each.noise : each.text);
   expect(recordings).toContain(after);
