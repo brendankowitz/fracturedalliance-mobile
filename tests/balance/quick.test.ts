@@ -46,21 +46,28 @@ describe('the open belt', () => {
   });
   /** How many in a hundred of those who saw the crisis to its end held it. */
   const held = (list: readonly Round[]): number => { const met = list.filter(({ state }) => state.crisis.over !== null); return (100 * met.filter(({ state }) => state.crisis.over === 'held').length) / met.length; };
-  it.each(['recall', 'tide', 'caretakers'] as const)('has a crisis that whoever gets ready for it mostly holds, and whoever changes nothing mostly does not: %s', (id) => {
+  describe.each(['recall', 'tide', 'caretakers'] as const)('has a crisis: %s', (id) => {
     const seeds = SHAPES.flatMap((shape) => Array.from({ length: 400 }, (_, n) => 1000 + n * 7919).filter((seed) => crisisOf(seed) === id && setupOf(seed).shape === shape).slice(0, 4));
-    const play = (heeds: boolean): Map<string, readonly Round[]> => new Map(HABITS.filter(({ name }) => careful.includes(name)).map((habit) => [habit.name, seeds.map((seed) => playBelt(seed, { ...habit, heeds }))]));
-    const ready = [...play(true).values()].flat(), idle = play(false), idlers = [...idle.values()].flat();
-    expect(held(ready)).toBeGreaterThan(60);
-    expect(held(ready)).toBeLessThan(95);
-    // Those with many turrets hold the recall as they are.
-    expect(held([...idle.get('digger') ?? [], ...idle.get('landlord') ?? []])).toBeLessThan(25);
-    // Losing it is not the end: the round goes on to its three misses.
-    expect(idlers.every(({ over }) => over === 'short')).toBe(true);
-    // Whoever hears the warning and does nothing must not come out ahead.
-    const gain = mean(ready.map(({ filled }) => filled)) - mean(idlers.map(({ filled }) => filled));
-    expect(gain).toBeGreaterThan(id === 'recall' ? 0 : 0.4);
-    expect(gain).toBeLessThan(1.5);
-  }, PATIENCE);
+    const ready: Round[] = [], idle = new Map<string, readonly Round[]>();
+    // Again one at a time, each with all the patience.
+    for (const habit of HABITS) if (careful.includes(habit.name)) {
+      beforeAll(() => { ready.push(...seeds.map((seed) => playBelt(seed, { ...habit, heeds: true }))); }, PATIENCE);
+      beforeAll(() => { idle.set(habit.name, seeds.map((seed) => playBelt(seed, { ...habit, heeds: false }))); }, PATIENCE);
+    }
+    it('that whoever gets ready for it mostly holds, and whoever changes nothing mostly does not', () => {
+      const idlers = [...idle.values()].flat();
+      expect(held(ready)).toBeGreaterThan(60);
+      expect(held(ready)).toBeLessThan(95);
+      // Those with many turrets hold the recall as they are.
+      expect(held([...idle.get('digger') ?? [], ...idle.get('landlord') ?? []])).toBeLessThan(25);
+      // Losing it is not the end: the round goes on to its three misses.
+      expect(idlers.every(({ over }) => over === 'short')).toBe(true);
+      // Whoever hears the warning and does nothing must not come out ahead.
+      const gain = mean(ready.map(({ filled }) => filled)) - mean(idlers.map(({ filled }) => filled));
+      expect(gain).toBeGreaterThan(id === 'recall' ? 0 : 0.4);
+      expect(gain).toBeLessThan(1.5);
+    });
+  });
   it('has something to decide for every hauler, to the end', () => {
     for (let n = 2; n <= 12; n += 1) {
       const played = all().filter(({ state }) => state.quick.hauler > n);
