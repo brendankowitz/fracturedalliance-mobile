@@ -29,7 +29,9 @@ const SPEAKERS: Readonly<Record<Speaker, Named>> = {
 };
 /** Marlow gives up their post in the fifth contract, and stays. */
 const ADVISOR: Named = { name: 'Marlow', from: 'Your advisor' };
-export const speakerOf = (who: Speaker, at: Chapter): Named => (who === 'marlow' && at.tale !== null && stage(at) >= 6 ? ADVISOR : SPEAKERS[who]);
+/** In the new story our own people have a badge and a light of their own. Helion's gold is for Helion alone. */
+export const isOurs = (who: Speaker, at: Chapter): boolean => at.tale !== null && (who === 'crew' || (who === 'marlow' && stage(at) >= 6));
+export const speakerOf = (who: Speaker, at: Chapter): Named => (who === 'marlow' && isOurs(who, at) ? ADVISOR : SPEAKERS[who]);
 
 export type Face = 'vex' | 'odo' | 'odo-hiding' | 'elder' | 'wren';
 /** Their face, or null for whoever only ever sends a voice. */

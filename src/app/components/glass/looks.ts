@@ -2,7 +2,7 @@
 import type { FigureId } from '@render/figures';
 import type { GlassLook } from '../../story';
 import type { TaleSpeaker as Speaker } from '../../../story/tale/types';
-import { faceOf, speakerOf, type Chapter } from '../../story/who';
+import { faceOf, isOurs, type Chapter } from '../../story/who';
 
 export interface Look {
   readonly name: string;
@@ -40,5 +40,5 @@ const BY_SPEAKER: Readonly<Record<Speaker, GlassLook>> = { vex: 'vex', odo: 'odo
 export function lookFor({ who, look }: { readonly who: Speaker; readonly look?: GlassLook }, at: Chapter): GlassLook {
   if (look !== undefined) return look;
   if (faceOf(who, at) === 'odo-hiding') return 'hiding';
-  return who === 'marlow' && speakerOf(who, at).from === LOOKS.advisor.from ? 'advisor' : BY_SPEAKER[who];
+  return who === 'marlow' && isOurs(who, at) ? 'advisor' : BY_SPEAKER[who];
 }

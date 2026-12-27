@@ -7,7 +7,7 @@ import type { Said as Words } from '../../story/tale/types';
 import type { Session } from '../Session';
 import { called } from '../rockName';
 import { useless, type Call, type Reply } from '../story';
-import { faceOf, OLD, rivalOf, speakerOf, type Chapter } from '../story/who';
+import { faceOf, isOurs, OLD, rivalOf, speakerOf, type Chapter } from '../story/who';
 import { Portrait } from './Portrait';
 import { moodOf, Trust } from './Trust';
 import { fromTop } from './useSheet';
@@ -27,10 +27,10 @@ export function Badge(): ReactElement {
 
 /** Somebody's last word on a contract, under its result. */
 export function Said({ talk, at = OLD }: { readonly talk: Words; readonly at?: Chapter }): ReactElement {
-  const face = faceOf(talk.who, at);
+  const face = faceOf(talk.who, at), ours = isOurs(talk.who, at);
   return (
-    <div className="led said" data-testid="said">
-      {face === null ? <Badge /> : <Portrait who={face} close />}
+    <div className={`led said ${ours ? 'ours' : ''}`} data-testid="said">
+      {ours ? <img className="face" src={urlOf('glass-ours')} alt="" /> : face === null ? <Badge /> : <Portrait who={face} close />}
       <div><b className="blue">{speakerOf(talk.who, at).name}</b>{talk.lines.map((line) => <p key={line}>{called(line)}</p>)}</div>
     </div>
   );

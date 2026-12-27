@@ -9,6 +9,7 @@ import { dayOf, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { NEW_TALE, type Tale } from '@game/tale';
 import { FETCHED, LASTING, newProfile, SOS_HEARD } from '@progress/profile';
+import { Said } from '../../components/Calling';
 import { GlassCall } from '../../components/glass/GlassCall';
 import { giftOf } from '../../names';
 import { Session } from '../../Session';
@@ -128,4 +129,14 @@ describe('Odo, whom everybody thinks dead', () => {
   it('is not who the smuggler sells to', () => {
     expect([giftOf('smuggler', null), giftOf('smuggler', NEW_TALE)]).toEqual(['Can sell to Odo at any time, without a hauler.', 'Can sell to the harbour at any time, without a hauler.']);
   });
+});
+
+it('gives our own people our badge, and leaves Helion its gold', () => {
+  const ours = (who: 'crew' | 'marlow', contract: ContractId, tale: Tale | null): boolean => {
+    const { container, unmount } = render(<Said talk={{ who, lines: ['Hello.'] }} at={{ tale, contract }} />), is = container.querySelector('.ours img.face') !== null;
+    expect(container.querySelector('svg.face') === null).toBe(is);
+    unmount();
+    return is;
+  };
+  expect([ours('crew', '1', NEW_TALE), ours('marlow', '5a', NEW_TALE), ours('marlow', '6', NEW_TALE), ours('crew', '7', null), ours('marlow', '7', null)]).toEqual([true, false, true, false, false]);
 });
