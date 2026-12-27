@@ -129,6 +129,22 @@ it('a tap brings the line back although nobody waits for it any more', async () 
   await pass(12);
   expect(about(heard)).toEqual(whole);
 });
+it('nobody speaks while the game is away, also when it was put away again before the sound was awake', async () => {
+  PLACES['a scene']?.();
+  await pass(3);
+  look(false);
+  await pass(3);
+  const { to = 0 } = heard[0] ?? {};
+  look(true);
+  look(false);
+  await pass(10);
+  expect(heard).toHaveLength(1);
+  // It takes a moment to fall asleep again.
+  expect((heard[0]?.to ?? 0) - to).toBeLessThan(0.2);
+  look(true);
+  await pass(16);
+  expect(about(heard)).toEqual(whole);
+});
 it('a quick look away does not leave the sound asleep', async () => {
   PLACES['a scene']?.();
   await pass(1);

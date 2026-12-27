@@ -84,5 +84,5 @@ export const COURT: readonly Step[] = [
   { look: 'advisor', only: { heard: '3-breathing', unheard: '3-flour' }, ...spoken('marlow', { 'marlow-pipes': 'Is that Odo with you? ...Those were never pipes. Hello, Odo. Did you ever find the fish market?' }) },
   { look: 'advisor', only: { unheard: '3-breathing' }, ...spoken('marlow', { 'marlow-odo': 'Is that Odo with you? ...And I was so sorry about you. Hello, Odo. Did you ever find the fish market?' }) },
   { ...spoken('odo', { 'odo-fish': 'It was you! You sounded so tired! ...No. I never found it. I had such a nice talk instead.' }) },
-  { ...spoken('odo', { 'odo-box': 'There was one more recording in that box. It is badly scratched. I will clean it. I have the time, and a soft cloth.' }), replies: [{ text: 'Let us go home' }] },
+  { ...spoken('odo', { 'odo-box': 'There was one more recording in the box downstairs. It is badly scratched. I will clean it. I have the time, and a soft cloth.' }), replies: [{ text: 'Let us go home' }] },
 ];

@@ -25,7 +25,7 @@ export const CONTRACT_7: TaleContract = {
       ] }],
     },
     {
-      id: '7-empty-chairs', only: { ...PUSHED, heard: SIX_READ }, who: 'odo', when: 'As soon as that is answered', lines: ['They heard it to the end, my friend, and they trusted us with whose voice it was. And we pushed them all the same.'],
+      id: '7-empty-chairs', only: { ...PUSHED, heard: SIX_READ }, who: 'odo', when: 'As soon as that is answered', lines: ['They heard it to the end, my friend. They told us whose voice it was. And we pushed them all the same.'],
       plain: 'Their hall is empty. The lamps have been switched off, in a row.', replies: [{ text: 'I know, Odo' }],
     },
     { id: '7-pushed-vex', who: 'vex', only: { vex: 'asked', elder: 'pushed' }, when: 'Day 2 or later', lines: ['You have joined two places without a form. I would overlook the form.', 'You asked me, captain. I had thought that it was a habit.'], replies: [{ text: 'There was no time', after: [{ who: 'vex', lines: ['There was no time that night, either. I stamped it.'] }] }] },
