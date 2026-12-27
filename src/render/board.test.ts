@@ -3,6 +3,8 @@ import { expect, it } from 'vitest';
 import { step } from '@game/step';
 import { newWarship } from '@game/hulls';
 import { newGame } from '@game/newGame';
+import { PLAIN } from '@game/rules';
+import { NEW_TALE } from '@game/tale';
 import { ALTITUDE, inPicture } from '@game/raid';
 import { newBuilding, type Colony } from '@game/state';
 import { ground } from '@game/board';
@@ -74,4 +76,15 @@ it('takes a tap on the cloth of a flag for the building it stands at, and not fo
   state.crisis.marks = [];
   draw();
   expect(tap(-8, -36)).toEqual({ type: 'cell', cell: back.cell });
+});
+
+it('fetches the ships that leave the court only for whoever sees the court', () => {
+  const asked: string[] = [], art: Art = { ...ART, turning: (name) => { asked.push(name); return []; } };
+  const draw = (state: ReturnType<typeof newGame>, rock: number): void => { new Board({ screen: { width: 390, height: 844 }, stage: new Container() } as unknown as Application, art).draw(state, rock, { kind: null, cell: null }, 0, 0.016); };
+  const old = newGame('5a', 4), tale = newGame('5a', 4, { ...PLAIN, tale: NEW_TALE });
+  for (const { rock } of old.rocks) draw(old, rock);
+  draw(tale, 0);
+  expect(asked).not.toContain('freighter');
+  draw(tale, tale.storm.rock ?? NaN);
+  expect(asked).toContain('freighter');
 });

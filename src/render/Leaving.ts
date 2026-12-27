@@ -32,18 +32,21 @@ export function windowsLit(state: GameState): number {
 
 export class Leaving {
   readonly view = new Container();
-  readonly #boats: readonly Turned[];
+  /** Only the court needs them, so only there is their picture fetched. */
+  #boats: readonly Turned[] = [];
+  readonly #art: Art;
   /** How bright each window is, so that they go out and are not cut off. */
   readonly #bright: number[] = WINDOWS.map(() => 1);
 
-  constructor(art: Art) {
-    this.#boats = Array.from({ length: Math.max(BOATS.guard, BOATS.open) }, () => new Turned(art, 'freighter', BOATS.size));
-    this.view.addChild(...this.#boats.map(({ view }) => view));
-  }
+  constructor(art: Art) { this.#art = art; }
 
   draw(state: GameState, rock: number, part: number, dt: number, below: Lights, above: Lights): void {
     this.view.visible = isCourt(state, rock);
     if (!this.view.visible) return;
+    if (this.#boats.length === 0) {
+      this.#boats = Array.from({ length: Math.max(BOATS.guard, BOATS.open) }, () => new Turned(this.#art, 'freighter', BOATS.size));
+      this.view.addChild(...this.#boats.map(({ view }) => view));
+    }
     const { storm: { how, phase, since } } = state, stormed = how === 'stormed', gone = (state.tick + part - since) / TICKS_PER_SECOND, lit = windowsLit(state);
     WINDOWS.forEach(([x, y], n) => {
       const on = n >= WINDOWS.length - lit ? 1 : 0, was = this.#bright[n] ?? on, now = was + (on - was) * Math.min(1, dt * 2.5);
