@@ -79,7 +79,9 @@ export class Dock implements Scene<DockLook> {
   #beside: Beside | null = null;
   #joint: Joint | null = null;
   #noises: Noise[] = [];
+  /** What is free for the picture, and how much of it the panel really covers. */
   #room = { top: 0, bottom: 0 };
+  #covered = 0;
   #time = 0;
   #passed = 0;
   /** Where our gun looks, how far its last round has pushed it back, and what of all this is due again. */
@@ -111,7 +113,8 @@ export class Dock implements Scene<DockLook> {
   }
 
   resize(top: number, bottom: number): void {
-    this.#room = { top, bottom: bottom > 0 ? bottom : this.#room.bottom };
+    if (bottom > 0) this.#covered = bottom;
+    this.#room = { top, bottom: this.#room.bottom || this.#covered };
     const { width, height } = this.#app.screen, cover = Math.max(width / 390, height / 844);
     this.#sky.width = 390 * cover;
     this.#sky.height = 844 * cover;
@@ -153,6 +156,8 @@ export class Dock implements Scene<DockLook> {
     this.#off = { x: TOUCH.x + (PUSHED_TO.x - TOUCH.x) * p - gap * 0.1, y: TOUCH.y + (PUSHED_TO.y - TOUCH.y) * p - gap + (motion.calm || gap === 0 ? 0 : Math.sin(this.#time * 0.45) * 2) };
     this.#harbour.view.position.set(this.#off.x, this.#off.y);
     this.#back = harbour.settled ? (motion.calm ? 1 : Math.min(1, this.#back + dt / STEPS_BACK)) : 0;
+    // Once all is over people say more and less by turns, and the picture follows the panel slowly.
+    this.#room.bottom += (this.#covered - this.#room.bottom) * (harbour.settled && !motion.calm ? 1 - Math.exp(-dt * 2) : 1);
     this.#frame(gap, [this.#off, ...state.joining.pieces.map(({ at }) => at)]);
     this.#below.begin();
     this.#above.begin();
