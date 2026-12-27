@@ -9,7 +9,7 @@ import { setupOf } from '@game/quick';
 import type { BlueprintId } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
 import {
-  blueprintsFor, choicesOf, choose, deal, decide, fetched, hasFetched, isAhead, isNewer, isParting, isUntouched, joined, mustFetch, lasting, mustName, name, newCharter, newProfile, nextTale, openProfile, parseOther, part, pick, settle, undecided, unseenFrom,
+  blueprintsFor, choicesOf, choose, deal, decide, fetched, hasFetched, hearNews, isAhead, isNewer, isParting, isUntouched, joined, mustFetch, lasting, mustName, name, newCharter, newsHeard, newProfile, nextTale, openProfile, parseOther, pick, settle, undecided, unseenFrom,
   type Friend, type Profile, type ProfileStore, type Settings,
 } from '@progress/profile';
 import { motion } from '@render/motion';
@@ -249,7 +249,7 @@ export class Game {
     if (!flown && isUntouched(profile)) { this.offerCharter(profile.seed); return; }
     if (undecided(profile) !== null) { this.#go('recording'); return; }
     // Whoever has just won it still has the colony to see his boat leave from.
-    if (isParting(profile)) { this.parting = this.session?.state.result === 'won' ? 'goodbye' : 'news'; this.session?.visit(0); this.#go('parting'); return; }
+    if (isParting(profile)) { this.#part(); return; }
     if (mustFetch(profile)) { void this.#fetch(); return; }
     if (run === null && blueprintsFor(profile).length > 0) { this.#go('blueprint'); return; }
     if (choicesOf(profile).length > 0) { this.#go('choice'); return; }
@@ -268,9 +268,17 @@ export class Game {
   }
   pick(id: BlueprintId, friend: Friend | null): void { if (!this.#catchUp()) return; this.profile = pick(this.profile, id, friend); this.#save(); this.play(); }
   decide(what: 'kept' | 'burned'): void { if (!this.#catchUp()) return; this.profile = decide(this.profile, what); this.#save(); this.play(); }
+  #part(): void {
+    const { session } = this, isHere = session?.state.result === 'won' && newsHeard(this.profile) === 0;
+    this.parting = isHere ? 'goodbye' : 'news';
+    // While he fills the screen, his boat comes to the dock behind it.
+    if (isHere) { session.visit(0); session.looks.board = { kind: null, cell: null, parting: 0 }; }
+    this.#go('parting');
+  }
   castOff(): void { this.parting = 0; this.#changed(); }
   hearNews(): void { this.parting = 'news'; this.#changed(); }
-  parted(): void { if (!this.#catchUp()) return; this.profile = part(this.profile); this.#save(); this.play(); }
+  /** One more of those who call with the news has been heard, of so many. */
+  heardNews(of: number): void { if (!this.#catchUp()) return; this.profile = hearNews(this.profile, of); this.#save(); if (isParting(this.profile)) this.#changed(); else this.play(); }
   /** Flies out to Odo, and then goes on with the contract as it was left. */
   async #fetch(): Promise<void> {
     if (this.#fetching) return;

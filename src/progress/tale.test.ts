@@ -6,7 +6,7 @@ import { contractOf } from '@game/state';
 import { step } from '@game/step';
 import { FURNACE_PAYS, NEW_TALE, type Tale } from '@game/tale';
 import { onward, storeFor, taleFrom } from './address';
-import { afterWin, blueprintsFor, canSkipAhead, choicesOf, choose, deal, decide, isNewer, isParting, joined, lasting, mustName, newCharter, newProfile, nextTale, parseOther, parseProfile, part, settle, taleStore, undecided, type Profile } from './profile';
+import { afterWin, blueprintsFor, canSkipAhead, choicesOf, choose, deal, decide, hearNews, isNewer, isParting, joined, lasting, mustName, newCharter, newProfile, nextTale, parseOther, parseProfile, settle, taleStore, undecided, type Profile } from './profile';
 
 const at = (words: string): Profile => taleFrom(new URLSearchParams(words), 5);
 const saved = (profile: object): Profile | null => parseProfile(JSON.stringify(profile));
@@ -78,10 +78,10 @@ describe('after contract 2', () => {
   it('Odo leaves before anything else is chosen, once', () => {
     const won = afterWin(at('tale=2'), '2', 90);
     expect([isParting(at('tale=2')), isParting(won), isParting({ ...won, tale: null })]).toEqual([false, true, false]);
-    const after = part(won);
+    const after = [1, 2, 3].reduce((profile) => { expect(isParting(profile)).toBe(true); return hearNews(profile, 3); }, won);
     expect(isParting(after)).toBe(false);
     expect(saved(after)).toEqual(after);
-    expect(part(after)).toBe(after);
+    expect(hearNews(after, 3)).toBe(after);
     expect(isParting(choose(after, '3a'))).toBe(false);
   });
 });

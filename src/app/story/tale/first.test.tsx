@@ -105,11 +105,34 @@ describe('the end of contract 2', () => {
     const again = playing(first.kept() ?? wonTwo());
     act(() => { again.game.play(); });
     expect([again.game.screen, again.game.parting]).toEqual(['parting', 'news']);
-    render(<PartingScreen game={again.game} />);
-    for (const who of ['Wren', 'Magistrate Vex', 'Marlow']) { screen.getByRole('dialog', { name: `Call from ${who}` }); fireEvent.click(screen.getByTestId('answer')); }
+    const { rerender } = render(<PartingScreen game={again.game} />);
+    for (const who of ['Wren', 'Magistrate Vex', 'Marlow']) { rerender(<PartingScreen game={again.game} />); screen.getByRole('dialog', { name: `Call from ${who}` }); fireEvent.click(screen.getByTestId('answer')); }
     expect(again.game.screen).toBe('choice');
     expect(again.kept()?.heard).toContain('2-parted');
     vi.restoreAllMocks();
+  });
+  it('goes on with the news where it was left', () => {
+    const { game: at, kept } = playing({ ...wonTwo(), tale: { ...NEW_TALE, kept: [1, 2] } });
+    act(() => { at.play(); });
+    const { unmount } = render(<PartingScreen game={at} />);
+    fireEvent.click(screen.getByTestId('answer'));
+    unmount();
+    const { game: again } = playing(kept() ?? wonTwo());
+    act(() => { again.play(); });
+    render(<PartingScreen game={again} />);
+    screen.getByRole('dialog', { name: 'Call from Magistrate Vex' });
+  });
+  it('has the last visitor at the dock, and nobody else, before he is seen', () => {
+    const { game: at } = playing({ ...taleFrom(new URLSearchParams('tale=2&kept=1'), 5), flown: true, captain: 'union' });
+    act(() => { at.play(); });
+    const { session } = at;
+    if (session === null) throw new Error('Nothing is played');
+    Object.assign(session.state, { shipped: 240, tick: 30 * DAY });
+    act(() => { session.answer(); session.setSpeed(1); for (let n = 0; n < 20 && session.state.result === null; n += 1) { session.answer(); session.advance(0.1); } });
+    expect(session.state.result).toBe('won');
+    act(() => { at.play(); });
+    if (at.screen === 'recording') act(() => { at.decide('kept'); });
+    expect([at.screen, at.parting, session.looks.board.parting]).toEqual(['parting', 'goodbye', 0]);
   });
   it('goes on when it was answered in another window', () => {
     let text = JSON.stringify(wonTwo());
