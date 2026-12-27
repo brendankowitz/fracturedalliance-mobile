@@ -1,9 +1,8 @@
 /** What is said about the orders with the wrong seal: from the day that they are found until the court is open. It is the same in both contracts that end there. */
 import { DAY } from '@game/content';
 import { colonyAt, type GameState } from '@game/state';
-import type { Talk } from '../../../story/types';
-import { ORDERS, WON } from '../../../story/tale/contract-5';
-import { isFor, type TaleCall, type TaleReply, type TaleTalk } from '../../../story/tale/types';
+import { ORDERS } from '../../../story/tale/contract-5';
+import type { TaleCall, TaleReply, TaleTalk } from '../../../story/tale/types';
 import type { Call, Reply } from '../call';
 
 type Known = TaleTalk & { readonly who: Call['who'] };
@@ -60,11 +59,4 @@ export function ordersCall(state: GameState, heard: readonly string[]): Call | n
   if (first !== null && !heard.includes(first.id)) return first;
   const due = ORDERS.find(({ id }) => !heard.includes(id) && WHEN[id]?.(state) === true);
   return due === undefined ? null : toCall(due);
-}
-/** The last word on a contract that ended at the court. */
-export function courtWord(state: GameState): Talk | null {
-  const { tale, storm, contract } = state;
-  if (tale === null || storm.phase !== 'read') return null;
-  const { vex, elder, kept } = tale;
-  return WON.filter(isKnown).find(({ only }) => isFor(only, { path: [contract], vex, elder, kept: kept.length })) ?? null;
 }

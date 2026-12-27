@@ -190,9 +190,9 @@ export interface Slices {
   crisis: CrisisState;
   sides: SidesState;
   court: CourtState;
-  storm: StormState;
   joining: JoiningState;
   harbour: HarbourState;
+  storm: StormState;
 }
 
 export interface GameState extends Slices {

@@ -5,6 +5,7 @@ import { canteenHere, canteenSpot, daily, digging, fits, housesHere, isComfortab
 import { isAllOut } from '@game/glue';
 import { newBuilding, type Building, type Colony, type GameState } from '@game/state';
 import { arrivals, buyer, canBorrow, hauler } from '@game/trade';
+import { shortOf } from './story/who';
 import { days } from './tells/words';
 
 export const signed = (n: number): string => { const tenths = Math.round(n * 10) / 10; return `${tenths < 0 ? '−' : tenths > 0 ? '+' : ''}${Math.abs(tenths).toLocaleString('en')}`; };
@@ -109,7 +110,7 @@ export function runsOut(state: GameState): string | null {
   const left = (Math.floor(state.credits / -balance) + 1) * DAY - state.tick % DAY, [anvil] = state.rocks;
   // People pay in full again before that, once a red alert is forgotten.
   if (left >= clock.ticks || ours(state).some((colony) => daily(state, colony).halved && colony.crossUntil <= state.tick + left)) return null;
-  return `Losing ${-balance} a day. In ${days(left)} upkeep goes on Helion’s tab.${buyer(state, anvil) === 'odo' && stored(anvil) > 0 ? ' Odo buys ore: open Trade.' : ''}`;
+  return `Losing ${-balance} a day. In ${days(left)} upkeep goes on Helion’s tab.${buyer(state, anvil) === 'odo' && stored(anvil) > 0 ? ` ${shortOf('hollum', state)} buys ore: open Trade.` : ''}`;
 }
 
 /** Says why more goes out than comes in and what to do about it, or null while it does not or nothing about the rent would help. */

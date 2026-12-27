@@ -5,6 +5,9 @@ import { list, one, shape, type Check } from './check';
 /** The pieces of the recorder that can be burned for money or kept as evidence. The three after them are always kept. */
 export type Burnable = 1 | 2 | 3 | 4;
 
+/** Credits that Helion pays for each one burned, when the next contract begins: nearly a mine, or a habitat and a little over. Nobody needs it. */
+export const FURNACE_PAYS = 250;
+
 export interface Tale {
   readonly kept: readonly Burnable[];
   readonly burned: readonly Burnable[];

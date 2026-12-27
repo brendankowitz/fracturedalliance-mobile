@@ -1,9 +1,9 @@
 /** What contracts 5a and 5b share: stop what no longer listens, find the orders, and decide what to do about Vex. What happens at the court is in court.ts. */
 import type { TaleCall, TaleContract } from './types';
 
-/** For whoever has no truce yet, however it came to that. */
+/** For whoever has no truce yet, and could have one. */
 export const TRUCE: TaleCall = {
-  id: '5-truce', who: 'vex', when: 'Day 2, only if there is no truce with Vex', lines: ['You and this court have agreed on very little. I should like a truce all the same.', 'Something of mine has stopped answering me. I do not mind telling you. ...I mind very much. I am telling you.'],
+  id: '5-truce', who: 'vex', when: 'Day 2, only if there is no truce with Vex, and their trust is high enough to sign one', lines: ['You and this court have agreed on very little. I should like a truce all the same.', 'Something of mine has stopped answering me. I do not mind telling you. ...I mind very much. I am telling you.'],
   odo: 'It is a trap. I have never heard Vex ask for anything. It is a very sad trap.',
   replies: [
     { text: 'Sign it', likely: 'Vex\'s own raids stop. If we break it, Vex\'s trust drops to 0 and every other rival takes away 1.', deed: 'truce', effects: [] },
@@ -27,10 +27,10 @@ export const ORDERS: readonly TaleCall[] = [
     replies: [{ text: 'Bring them home' }],
   },
   {
-    id: '5-choose', who: 'odo', look: 'hiding', when: 'As soon as that is answered, and again each day for whoever said "Not yet"', lines: ['By way of the harbour! Of course! Everything goes by way of the harbour. That is what a harbour is.', 'It is Vex\'s seal, my friend. There it is again. Get your coat. We are going to take the door off.'],
+    id: '5-choose', who: 'odo', look: 'hiding', when: 'As soon as that is answered. Whoever said "Not yet" finds the same choice on the court\'s rock', lines: ['By way of the harbour! Of course! Everything goes by way of the harbour. That is what a harbour is.', 'It is Vex\'s seal, my friend. There it is again. Get your coat. We are going to take the door off.'],
     plain: 'Nobody has asked Vex about these orders yet.',
     replies: [
-      { text: 'We ask Vex first', likely: 'Costs 120 credits in court fees, and 10 days of waiting. The truce holds.', deed: 'ask-vex', after: [{ who: 'odo', look: 'hiding', lines: ['Ask? You want to ask? ...Very well. But I am coming too. I shall stand behind you and breathe.'] }] },
+      { text: 'We ask Vex first', likely: 'Costs 120 credits in court fees, and 10 days of waiting. Any truce holds.', deed: 'ask-vex', after: [{ who: 'odo', look: 'hiding', lines: ['Ask? You want to ask? ...Very well. But I am coming too. I shall stand behind you and breathe.'] }] },
       { text: 'We take the door off', likely: 'Ends any truce with Vex. We storm the court now, with what we have, and Vex will not be our friend again.', deed: 'storm-vex', after: [{ who: 'odo', look: 'hiding', lines: ['Good! Good. ...Why do I feel ill? It will be the beans.'] }] },
       { text: 'Not yet', likely: 'Costs nothing. The orders stay on the table, and Odo walks round it.', effects: [] },
     ],

@@ -6,7 +6,7 @@ import { broke } from './money';
 import { crisisTells, crisisWatch } from './tells/crisis';
 import { raidTells } from './tells/raid';
 import { colonyTells } from './tells/colony';
-import { areBehind, CARE, gluedNow, talkers } from '@game/care';
+import { areBehind, CARE, gluedNow, isFlagLate, talkers } from '@game/care';
 import { digging, supply } from '@game/colony';
 import { BUILD_TICKS, DAY, type Kind } from '@game/content';
 import { crisisOf, isTruce } from '@game/crisis';
@@ -228,6 +228,24 @@ describe('the caretakers', () => {
     expect(areBehind(state)).toBe(true);
     state.crisis.first = flag;
     expect(areBehind(state)).toBe(false);
+  });
+  it('get ahead of us exactly when the game says so, to the tick', () => {
+    // Work that does not divide evenly, so that each building costs a tick that is only partly used. Nobody works in either.
+    for (const chosen of [false, true]) for (let spare = -3; spare <= 3; spare += 1) {
+      const state = tidying(12);
+      step(state);
+      state.crisis.marks = [];
+      const glue = mark(state, 'solar', true), flag = mark(state, 'vault', false), [first, second] = state.crisis.marks, pace = talkers(state, false), takes = (chosen ? 11 : 0) + 11;
+      if (first === undefined || second === undefined) throw new Error('Nothing is marked');
+      Object.assign(first, { left: pace * 10 + 1 });
+      Object.assign(second, { left: pace * 10 + 1, due: state.tick + takes + spare });
+      if (chosen) state.crisis.first = glue;
+      const said = isFlagLate(state);
+      let glued = false;
+      while (state.crisis.marks.some(({ id }) => id === flag)) { if (step(state).some((event) => event.type === 'glued' && event.id === flag)) glued = true; if (glued) break; }
+      expect(said, `${spare} ticks to spare`).toBe(glued);
+      expect(said).toBe(spare <= 0);
+    }
   });
   it('leave before the glue of their last flag comes', () => {
     const state = tidying(60);

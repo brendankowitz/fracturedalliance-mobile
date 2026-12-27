@@ -7,7 +7,7 @@ import { step } from '@game/step';
 import { HEARING } from '@game/storm';
 import { NEW_TALE } from '@game/tale';
 import { newProfile, deal, settle } from '@progress/profile';
-import { STORM_SURE } from '../../../story/tale/contract-5';
+import { ORDERS, STORM_SURE } from '../../../story/tale/contract-5';
 import { lastWord } from '..';
 import { Session } from '../../Session';
 import { loadTale, taleWords } from '../told';
@@ -20,7 +20,7 @@ function met(contract: '5a' | '5b' = '5a'): Session {
   if (state.fleet.contempt !== null) Object.assign(state.fleet.contempt, { hp: 0, next: null });
   step(state);
   state.credits = 900;
-  return new Session(state, [...opening, ...mid].map(({ id }) => id), false);
+  return new Session(state, [...opening, ...mid].filter((call) => !ORDERS.includes(call)).map(({ id }) => id), false);
 }
 /** Answers whoever is on the line until nobody is, and gives who it was. `picks` says which reply to give, the first one where it does not. */
 function answer(session: Session, picks: Readonly<Record<string, number>> = {}): string[] {

@@ -162,11 +162,11 @@ export class Fetching {
  * then another screen is up already, and the flight starts from the beginning the next time.
  */
 export async function openRescue(game: Game, { seed, seen, done }: { readonly seed: number; readonly seen: boolean; readonly done: (how: HowEnded) => void }): Promise<void> {
-  const end = (how: HowEnded): void => { game.rescue = null; done(how); }, { screen, session } = game;
+  const end = (how: HowEnded): void => { game.rescue = null; done(how); }, { screen, session } = game, elsewhere = (): boolean => game.screen !== screen || game.session !== session;
   try {
     const [{ Adrift }] = await Promise.all([import('@render/Adrift'), loadTale()]);
     // Whoever has gone elsewhere while it was loading is not fetched back.
-    if (game.screen !== screen || game.session !== session) { end('brokenOff'); return; }
+    if (elsewhere()) { end('brokenOff'); return; }
     const rescue = new Fetching(mixSeed(seed, 303), seen, { cue: (name, how) => { game.cue(name, how); }, changed: () => { game.redraw(); }, done: end });
     game.rescue = rescue;
     const shown = game.receive((app, art) => {
@@ -176,9 +176,10 @@ export async function openRescue(game: Game, { seed, seen, done }: { readonly se
     });
     if (!shown) rescue.breakOff();
   } catch (error) {
-    // Without the picture nobody can fly, and nobody may be kept from the rest of the story by that.
+    // Without the picture nobody can fly, and nobody may be kept from the rest of the story by that. Once the flight is
+    // there to be shown, the contract has been put away for it, and not by somebody who went elsewhere.
     console.error(error);
-    end('skipped');
+    end(game.rescue === null && elsewhere() ? 'brokenOff' : 'skipped');
   }
 }
 

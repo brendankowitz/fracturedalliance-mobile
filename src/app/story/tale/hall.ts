@@ -14,13 +14,13 @@ const NOISE = 1.8, QUIET = 0.8;
 /** For how long a new line does not listen, so that the second half of a hasty double tap does not turn two pages. */
 const DEAF = 0.35;
 /** Where Odo is from the line of this name on. */
-const GOES: Readonly<Record<string, Place>> = { 'storm-tidy': 'middle', 'storm-chair': 'chair', 'storm-letters': 'letters', 'storm-copies': 'copies', 'court-sank': 'middle', 'turn-twenty': 'seat' };
+const GOES: Readonly<Record<string, Place>> = { 'storm-tidy': 'middle', 'storm-chair': 'chair', 'storm-letters': 'letters', 'storm-copies': 'copies', 'court-blew': 'middle', 'turn-twenty': 'seat' };
 
 const isTalk = (step: Step): step is Extract<Step, { who: unknown }> => 'who' in step;
 /** The scene as this charter has it. */
 export function sceneFor(steps: readonly Step[], vex: Tale['vex'], { elder, kept }: Tale, path: readonly string[]): Step[] {
   const { isFor } = taleWords();
-  return steps.filter(({ only }) => isFor(only, { path, vex, elder, kept: kept.length }));
+  return steps.filter(({ only }) => isFor(only, { path, guest: true, vex, elder, kept: kept.length }));
 }
 
 /** `brokenOff` when the game has gone elsewhere. Then it has not been read, and begins from the top the next time. */

@@ -48,9 +48,9 @@ interface Commands {
   crisis: CrisisCommand;
   sides: SidesCommand;
   court: CourtCommand;
-  storm: StormCommand;
   joining: JoiningCommand;
   harbour: HarbourCommand;
+  storm: StormCommand;
   line: LineCommand;
 }
 /** Whatever acts on a rock says which, in `rock`. */
@@ -74,9 +74,9 @@ interface Events {
   crisis: CrisisEvent;
   sides: SidesEvent;
   court: CourtEvent;
-  storm: StormEvent;
   joining: JoiningEvent;
   harbour: HarbourEvent;
+  storm: StormEvent;
   line: LineEvent;
 }
 /** Whatever happens on a rock says which, in `rock`. */

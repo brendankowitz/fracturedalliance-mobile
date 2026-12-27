@@ -9,7 +9,9 @@ import { CaptainScreen } from './components/Captains';
 import { ChoiceScreen } from './components/ChoiceScreen';
 import { FinaleScreen, NameScreen } from './components/Ending';
 import { HallOver } from './components/Hall';
+import { PartingScreen } from './components/Parting';
 import { Play } from './components/Play';
+import { RecordingScreen } from './components/Recording';
 import { RescueOver } from './components/Rescue';
 import { SettingsScreen } from './components/Settings';
 import { FlightOver, GraphicsLost, LostScreen, PlateScreen, Sideways, Title } from './components/Screens';
@@ -51,6 +53,8 @@ export function App({ game }: { readonly game: Game }): ReactElement {
       {screen === 'guest' && game.hall !== null && <HallOver game={game} reading={game.hall} />}
       {screen === 'play' && session !== null && <Play game={game} session={session} />}
       {screen === 'plate' && <PlateScreen game={game} />}
+      {screen === 'recording' && <RecordingScreen game={game} />}
+      {screen === 'parting' && <PartingScreen game={game} />}
       {(screen === 'lost' || screen === 'over') && <LostScreen game={game} />}
       {screen === 'choice' && <ChoiceScreen game={game} />}
       {screen === 'name' && <NameScreen game={game} />}

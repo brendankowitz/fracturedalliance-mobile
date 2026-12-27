@@ -176,7 +176,7 @@ There are nine contracts. You play seven, because twice you choose between two. 
 
 ### 1. First rock
 
-*Marlow: "Dig a bit, sell a bit. Nobody ever got hurt selling a bit."*
+*Marlow: "Dig a bit, sell a bit. Let's get this mining operation back online."*
 
 - **Opening:** you steer Anvil into place yourself, engines roaring. The first minute shows you the best toy in the game, then Helion switches it off.
 - **Goal:** ship 240 crates by day 100.

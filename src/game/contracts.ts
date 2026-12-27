@@ -46,6 +46,10 @@ export interface ContractDef {
   readonly raids: readonly Raid[];
   /** The day a Chelk ship comes to look, and only looks. */
   readonly flyby?: number;
+  /** The day Vex's own gunship goes by. It is only seen. */
+  readonly gunship?: number;
+  /** The day Odo's boat comes to our dock, and stays. */
+  readonly guest?: number;
   /** Its map. Without one there is no belt to see. */
   readonly belt?: BeltPlan;
   /** Special orders, in the order they arrive. */
@@ -67,10 +71,10 @@ export interface ContractDef {
     /** The hits that the walls round each command take before it feels one. */
     readonly walls: Readonly<Record<'hollum' | 'grund', number>>;
   };
-  /** Where the new story goes to the court once the goal is met: what it is stormed with, if it is stormed. */
-  readonly storm?: 'ships' | 'missiles';
   readonly joins?: JoinPlan;
   readonly harbour?: HarbourPlan;
+  /** Where the new story goes to the court once the goal is met: what it is stormed with, if it is stormed. */
+  readonly storm?: 'ships' | 'missiles';
   /** The most trust that they start with, however well we parted. Whoever was made a friend by a blueprint is one all the same. */
   readonly mostTrust?: Readonly<Partial<Record<Rival, number>>>;
   /** Buildings that cannot be built from the first day, and the day from which they can. */
@@ -178,7 +182,7 @@ export const FALLING_BELT: ContractDef = { ...OPEN_BELT, buildings: ['engine', .
 
 const TALE_1: ContractDef = CONTRACTS['1'];
 
-const TALE_2: ContractDef = CONTRACTS['2'];
+const TALE_2: ContractDef = { ...CONTRACTS['2'], gunship: 52, guest: 70 };
 
 const TALE_3A: ContractDef = CONTRACTS['3a'];
 
