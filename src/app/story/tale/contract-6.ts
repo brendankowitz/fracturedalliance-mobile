@@ -7,7 +7,8 @@ import { contract6 as old } from '../contract-6';
 
 const from = (day: number): When => (s) => dayOf(s) >= day;
 const comeForUs = ({ rocks: [anvil] }: GameState): boolean => anvil.ships.some(({ side }) => side === 'hollum');
-const hasNoShips: When = (s) => dayOf(s) >= 4 && s.fleet.ships.every(isFlagship);
+/** Late, because one more ship from the first raid on would win it for anybody. */
+const hasNoShips: When = (s) => dayOf(s) >= 60 && s.fleet.ships.every(isFlagship);
 /** What the crew say of turrets, and of a damaged command centre, is as true here as it was in the old story. */
 const { '6-bare': bare = () => false, '6-hurt': hurt = () => false } = old.when;
 

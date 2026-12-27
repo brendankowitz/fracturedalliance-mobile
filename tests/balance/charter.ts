@@ -16,7 +16,7 @@ import { undecided as cannot } from '@game/storm';
 import { FURNACE_PAYS, NEW_TALE } from '@game/tale';
 import { hasPlans } from '@game/turrets';
 import {
-  blueprintsFor, captainsFor, choicesOf, choose, conditionOf, deal, decide, fetched, hearNews, isParting, LICENCES, mustFetch, newCharter, newProfile, newsHeard, parseProfile, pick, settle, undecided, type Profile,
+  blueprintsFor, captainsFor, choicesOf, choose, conditionOf, deal, decide, fetched, hearNews, isParting, lastingNames, LICENCES, mustFetch, newCharter, newProfile, newsHeard, parseProfile, pick, settle, undecided, type Profile,
 } from '@progress/profile';
 import { Voyage } from '../../src/app/flight';
 import { Session } from '../../src/app/Session';
@@ -193,7 +193,7 @@ class Player {
   #steps(steps: readonly Step[]): void {
     const { isFor, RECORDINGS } = taleWords(), { tale } = this.#state, left = [...steps];
     for (let step = left.shift(); step !== undefined; step = left.shift()) {
-      if (tale !== null && !isFor(step.only, { path: [this.#state.contract], guest: true, vex: tale.vex ?? this.#state.storm.how, elder: tale.elder, kept: tale.kept.length })) continue;
+      if (tale !== null && !isFor(step.only, { path: [this.#state.contract], guest: true, vex: tale.vex ?? this.#state.storm.how, elder: tale.elder, kept: tale.kept.length, heard: lastingNames(this.session.heard) })) continue;
       if ('recording' in step) { this.say(`recording-${String(step.recording)}`, 'screen', recorded(RECORDINGS[step.recording])); continue; }
       if ('page' in step) { this.say('page', 'screen', [step.page.title, ...step.page.lines]); continue; }
       const { replies = [] } = step, reply = replies[this.#start.seed % Math.max(1, replies.length)];
@@ -204,7 +204,7 @@ class Player {
   #hall(): void {
     const { tale, storm, contract } = this.#state;
     this.#read = true;
-    if (tale !== null) this.#steps(sceneFor(taleWords().COURT, storm.how, tale, [contract]));
+    if (tale !== null) this.#steps(sceneFor(taleWords().COURT, storm.how, tale, [contract], this.session.heard));
   }
 
   /** What is said while the two rocks are brought together. */
@@ -347,7 +347,7 @@ export function goOn({ profile: from, said: before, legs: played }: Charter, roa
     playOut(player, state, road, profile.seed);
     player.close();
     const how = state.result === 'won' ? 'won' : state.rocks[0].buildings.some((b) => b.kind === 'command' && finished(b)) ? 'late' : 'command';
-    player.talk(`${state.contract}-${how}`, lastWord(state, how));
+    player.talk(`${state.contract}-${how}`, lastWord(state, how, player.session.heard));
     legs.push({
       contract: state.contract, result: state.result, day: dayOf(state), minutes: state.tick / TICKS_PER_SECOND / 60, words: player.said.reduce((sum, each) => sum + wordsIn(each), 0),
       credits: { start, end: Math.round(state.credits), most: player.most, by: player.by }, quiet: player.quiet,

@@ -60,6 +60,8 @@
 
 /* Settings */
 .fa .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 6px 12px; border-radius: 8px; text-align: left; background: rgba(6, 8, 13, .84); box-shadow: inset 0 0 0 1px #353d50; }
+/* In the new story there are four, and all of them can be seen at once in the menu too. */
+.side:has(.switch:nth-child(4)) { gap: 6px; } .fa .side .switch:is(:nth-child(4), :has(~ :nth-child(4))) { min-height: 44px; padding-block: 2px; line-height: 1.2; }
 .switch b { display: block; font-size: 15px; color: #f4ead2; } .switch small { font-size: 12px; color: #aeb6c8; }
 .switch i { flex: none; position: relative; width: 50px; height: 28px; border-radius: 14px; background: #07090f; box-shadow: inset 0 2px 6px #000, 0 0 0 1.5px #4a5266; }
 .switch i::after { content: ""; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: #5d6676; transition: transform .16s; }

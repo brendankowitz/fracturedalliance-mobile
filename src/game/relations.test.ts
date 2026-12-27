@@ -5,7 +5,8 @@ import { breaksTruce } from './fleet';
 import { lookOf, WAR } from './hulls';
 import { newGame } from './newGame';
 import { launch, planRaid, strike, warning } from './raid';
-import { agentDays, AGENTS, atPeace, canAnger, canGift, canSend, canSign, canVisit, DEMAND, dealWith, GIFT, giftFor, homeOf, ifMet, isRaiding, provoke, raidsBy, relations, RIVALS, shipsIfMet, TRUCE, truceLeft } from './relations';
+import { NEW_TALE } from './tale';
+import { agentDays, AGENTS, atPeace, canAnger, canGift, canSend, canSign, canVisit, DEMAND, dealWith, GIFT, giftFor, homeOf, ifMet, isRaiding, provoke, raidsBy, relations, ring, RIVALS, shipsIfMet, speak, TRUCE, truceLeft } from './relations';
 import { PLAIN, STANDARD } from './rules';
 import { newBuilding, type GameState, type Rival } from './state';
 import { isTurret } from './turrets';
@@ -27,6 +28,16 @@ function calm(trust = 3, contract: '4' | '5a' = '5a'): GameState {
   return state;
 }
 const about = (state: GameState, who: Rival): string[] => state.relations.calls.filter((call) => call.who === who).map((call) => call.about);
+
+it('says everything once before anything twice in the new story, and as ever in the old one', () => {
+  const lines = (tale: typeof NEW_TALE | null): readonly number[] => {
+    const state = newGame('6', 8, { ...PLAIN, tale });
+    return Array.from({ length: 6 }, () => { ring(state, 'hollum', 'attack', []); speak(state, 'grund', 'greeting'); expect(relations.slice?.whole(state.relations)).toBe(true); return state.relations.calls.at(-1)?.line ?? -1; });
+  };
+  const told = lines(NEW_TALE), [first = 0, ...later] = lines(null);
+  expect(new Set(told.map((line) => line % 6)).size).toBe(6);
+  expect(later).toEqual([2, 4, 6, 8, 10].map((n) => first + n));
+});
 
 describe('a truce', () => {
   it('is offered once at trust 3, and can be signed then and not before', () => {

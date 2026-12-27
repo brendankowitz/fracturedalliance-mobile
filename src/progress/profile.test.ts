@@ -35,6 +35,10 @@ describe('a profile', () => {
     expect(parseProfile(null)).toBeNull();
     expect(parseProfile(JSON.stringify({ ...newProfile(5), licences: 2, run: { version: 2 } }))).toMatchObject({ licences: 2, run: null });
   });
+  it('knows of the voices only what somebody has set', () => {
+    const old = { sound: true, leftHanded: false, calm: null }, read = (settings: object): unknown => parseProfile(JSON.stringify({ ...newProfile(5), settings }))?.settings.voices;
+    expect([read({ ...old, sound: false }), read({ ...old, voices: true }), read({ ...old, voices: false }), read({ ...old, voices: 1 })]).toEqual([null, true, false, null]);
+  });
   it('keeps what is good when single fields are damaged', () => {
     const good = { ...newProfile(5), contract: '2', plates: [1], best: { 1: 80 }, licences: 2, flown: true };
     const read = (damage: object): unknown => parseProfile(JSON.stringify({ ...good, ...damage }));

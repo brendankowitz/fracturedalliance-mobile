@@ -5,6 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactElement } from 'react';
 import { urlOf } from '@render/pictures';
 import type { CueName } from '../../audio/cues';
+import { speech } from '../../audio/speech';
 import { called } from '../../rockName';
 import type { Session } from '../../Session';
 import type { Call, GlassLook, Reply } from '../../story';
@@ -86,9 +87,10 @@ export function GlassCall({ session, call, answer, cue, calm }: { readonly sessi
 
   useEffect(() => {
     if (open) return undefined;
-    // The face is fetched while it rings.
+    // The face and the voice are fetched while it rings.
     const { face } = LOOKS[look];
     if (face !== undefined) new Image().src = urlOf(`figure-${face}`);
+    if (call.voiced !== undefined) speech.ready(call.voiced);
     const ring = (): void => { cue(sos ? 'sos' : rings ? 'ring' : 'chime'); };
     ring();
     const clock = rings ? setInterval(ring, RINGS) : setTimeout(connect, PUT_THROUGH);
@@ -109,10 +111,15 @@ export function GlassCall({ session, call, answer, cue, calm }: { readonly sessi
   const meant = (event: MouseEvent): void => { if (early.current && event.detail > 0) event.stopPropagation(); early.current = false; };
   useEffect(() => {
     if (!open) return undefined;
-    // Here, and nowhere else, is where the recorded voice of each line in `call.voiced` would begin, or else the caller's one short sound.
-    const clock = setTimeout(() => { setSilent(call.id); }, call.lines.join('').length * LETTER);
-    return () => { clearTimeout(clock); };
-  }, [open, call]);
+    // Their own voice, or else the one short sound by which they are known.
+    const voice = speech.say(call.voiced ?? []), { own } = LOOKS[look];
+    if (voice === null && own !== undefined) cue(own);
+    let gone = false;
+    const quiet = (): void => { if (!gone) setSilent(call.id); }, clock = setTimeout(() => { if (voice === null) quiet(); else void voice.then(quiet); }, call.lines.join('').length * LETTER);
+    return () => { gone = true; clearTimeout(clock); speech.hush(); };
+    // What is said is the same for as long as its name is.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, call.id]);
   // There is more to read once they are here, so the pane goes up. It is seen to go.
   useLayoutEffect(() => {
     const from = stood.current, to = pane.current?.getBoundingClientRect().top;

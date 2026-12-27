@@ -30,6 +30,8 @@ const FIRST_ROCK = 26;
 
 export interface Settings {
   readonly sound: boolean;
+  /** The recorded voices of the new story. Null goes with the sound, so that whoever has turned that off is not spoken to. */
+  readonly voices: boolean | null;
   readonly leftHanded: boolean;
   /** Less movement. Null follows what the phone is set to. */
   readonly calm: boolean | null;
@@ -119,7 +121,7 @@ const freshCharter = (seed: number): Charter => ({
 });
 export const newProfile = (seed: number): Profile => ({
   version: 4, seed, charter: 1, ...freshCharter(seed), cleared: 0, plates: [], truthsSeen: [], endings: [], unlocks: [], best: {}, taleBest: {}, quickBest: {}, quickRun: null, quickDay: null,
-  settings: { sound: true, leftHanded: false, calm: null },
+  settings: { sound: true, voices: null, leftHanded: false, calm: null },
 });
 
 /** Half of all contracts have a quiet sky. An old minefield needs a map to lie on. */
@@ -218,6 +220,8 @@ export function hearNews(profile: Profile, of: number): Profile {
 }
 /** What was said between a captain and the others when they first met is not said again in the same charter, nor what a full tab is. */
 export const LASTING = 'captain-';
+/** What of it was heard, by the names that the words know it by. */
+export const lastingNames = (heard: readonly string[]): readonly string[] => heard.flatMap((id) => (id.startsWith(LASTING) ? [id.slice(LASTING.length)] : []));
 /** Odo's call for help, and that he was fetched. Once in a charter, also when the contract has to be begun again. */
 export const SOS_HEARD = `${LASTING}3-sos`;
 export const FETCHED = `${LASTING}fetched`;
@@ -373,6 +377,7 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
   const plates = those(data['plates'], isPlate), path = those(data['path'], known);
   const playing = known(contract) ? contract : whole?.contract ?? (plates.length > 0 ? '2' : '1');
   const flag = (record: unknown, key: string, usual: boolean): boolean => (isRecord(record) && typeof record[key] === 'boolean' ? record[key] : usual);
+  const flagOrNull = (record: unknown, key: string): boolean | null => (isRecord(record) && typeof record[key] === 'boolean' ? record[key] : null);
   const amount = (record: unknown, key: string, usual: number, most?: number): number => (isRecord(record) && isWhole(record[key], 0, most) ? record[key] : usual);
   const hull = isRecord(flagship) ? flagship['hull'] : null;
   const profile: Profile = {
@@ -407,7 +412,7 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
     quickBest: numbers(data['quickBest'], () => true, 0),
     quickRun: belt?.mode === 'quick' ? belt : null,
     quickDay: isRecord(quickDay) && isWhole(quickDay['day'], 0) && isWhole(quickDay['best'], 0) ? { day: quickDay['day'], best: quickDay['best'] } : null,
-    settings: { sound: flag(settings, 'sound', true), leftHanded: flag(settings, 'leftHanded', false), calm: isRecord(settings) && typeof settings['calm'] === 'boolean' ? settings['calm'] : null },
+    settings: { sound: flag(settings, 'sound', true), voices: flagOrNull(settings, 'voices'), leftHanded: flag(settings, 'leftHanded', false), calm: flagOrNull(settings, 'calm') },
   };
   // A save can hold a game that ended and was never banked.
   const banked = profile.quickRun === null ? profile : settle(profile, profile.quickRun);

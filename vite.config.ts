@@ -6,14 +6,14 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tsconfigPaths from 'vite-tsconfig-paths';
 
-/** Tells the service worker, once everything else is written, which files make up this release and what each must contain. */
+/** Tells the service worker, once everything else is written, which files make up this release and what each must contain. Recorded voices are left out: they are fetched when somebody speaks, and are too big for every phone to keep. */
 function listRelease(): Plugin {
   return {
     name: 'list-release', apply: 'build',
     writeBundle({ dir = 'dist' }) {
       const hash = (text: Buffer | string): Buffer => createHash('sha256').update(text).digest(), worker = join(dir, 'sw.js');
       const page = join(dir, 'index.html'), list = (): Record<string, string> => Object.fromEntries(readdirSync(dir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
-        .map((entry) => join(entry.parentPath, entry.name)).filter((path) => path !== worker).sort()
+        .map((entry) => join(entry.parentPath, entry.name)).filter((path) => path !== worker && !path.endsWith('.mp3')).sort()
         .map((path) => [relative(dir, path).split(sep).join('/'), `sha256-${hash(readFileSync(path)).toString('base64')}`]));
       // The page says which release it is, so that it knows a new one from its own. A worker that was mended is a new one too.
       const version = hash(JSON.stringify(list()) + readFileSync(worker, 'utf8')).toString('hex').slice(0, 12);

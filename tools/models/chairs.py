@@ -50,12 +50,18 @@ def four():
     light((.2, -.16, .95), '#ffb45a', 85, .12); light((0, 0, 2.6), '#ffb060', 60, .5); shine((4.5, -4.5, 6), (0, 0, 0), '#93a6e6', 120, 4)
     night(.4, .8, w=220, h=210, at=(110, 128), fine=4, exposure=.95)
 
+def edge():
+    """A thin cold light along one side of the tall chair, or it would look like a hole and not like a chair that nobody uses."""
+    cold = lamp('#8fb0e6', .13)
+    for y in (-.25, .25): tube([(-.3, y + .034, .02 if y > 0 else .55), (-.3, y + .034, 1.84)], .008, cold)
+    tube([(-.318, .22, 1.67), (-.318, 0, 1.93), (-.318, -.2, 1.69)], .008, cold)
+
 def one():
     floor(paint('#56504c', .1, .6, .6, '#7d766e')); dark = paint('#3b3a42', .2, .5, .5)
     turned((-.05, .05, 0), -math.pi / 4, ours)
     # The table is bare, and pushed aside. The others are piled up, or have their backs to us.
     turned((1.35, .75, 0), .3, lambda: (cyl(.09, .5, (0, 0, 0), dark, n=20), cyl(.3, .05, (0, 0, 0), dark, n=32), cyl(.5, .07, (0, 0, .5), dark, n=48)))
-    turned((-1.4, -.7, 0), 2.2, kryll); turned((.6, 1.6, 0), 1.3, grund)
+    turned((-1.4, -.7, 0), 2.2, lambda: (kryll(), edge())); turned((.6, 1.6, 0), 1.3, grund)
     def over():
         from mathutils import Matrix
         before = set(bpy.data.objects); harbour(); bpy.context.view_layer.update(); m = Matrix.Translation((-.55, 1.72, .38)) @ Matrix.Rotation(1.75, 4, 'X')

@@ -63,7 +63,7 @@ export interface LineState {
 }
 export type LineCommand = /** The cord goes along these from the first of them, which carries the call already. */ { readonly type: 'lay'; readonly path: readonly number[] };
 export type LineEvent =
-  | { readonly type: 'plugSeen' | 'lampOut' | 'shipsSeen' | 'shipsMet' | 'ferryHit' | 'ferrySent' | 'lineLaid'; readonly lamp: number }
+  | { readonly type: 'plugSeen' | 'lampOut' | 'shipsSeen' | 'shipsMet' | 'ferryHit' | 'ferrySent' | 'ferryThere' | 'lineLaid'; readonly lamp: number }
   | { readonly type: 'deckHears'; readonly deck: number }
   | { readonly type: 'nobodyLeft' };
 
@@ -94,8 +94,9 @@ export const isLine: Check = (value) => shape<LineState>({
   plug: count, pulled: count, raid: count, raids: count, taught: flag, silent: count, quiet: orNull(count),
 })(value) && (value as LineState).cord[0] === 0;
 
-export const newLine = ({ seed, harbour: { heard, tries } }: GameState): LineState => ({
-  heard: heard * AHEAD, begun: heard, rng: mixSeed(seed, tries + 1), cord: [0], loose: [], fades: 0, dark: LAMPS.map(() => 0), threats: [],
+/** Every street that an earlier call has opened is a part of the way behind us. */
+export const newLine = ({ seed, harbour: { heard, tries, streets } }: GameState): LineState => ({
+  heard: Math.max(heard * AHEAD, streets.filter((street) => street === 'open').length / STREETS), begun: heard, rng: mixSeed(seed, tries + 1), cord: [0], loose: [], fades: 0, dark: LAMPS.map(() => 0), threats: [],
   ferries: Array.from({ length: 3 }, () => ({ state: 'home', lamp: 0, left: 0 })), plug: 0, pulled: 0, raid: RAIDS, raids: 0, taught: false, silent: 0, quiet: null,
 });
 
@@ -127,7 +128,9 @@ export function laid(line: LineState, path: readonly number[]): Pick<LineState, 
     const on = rest.slice(meets + 1), end = on.findIndex((n) => path.includes(n) || before.includes(n));
     return { cord: [...before, ...way, ...(end < 0 ? on : on.slice(0, end))], loose: [] };
   }
-  return { cord: [...before, ...way], loose: (after.length > 0 ? after : line.loose).filter((n) => !way.includes(n)) };
+  // What still glows ends where the new way crosses it: beyond that nothing joins it to the rest.
+  const glows = after.length > 0 ? after : line.loose, crossed = glows.findIndex((n) => way.includes(n));
+  return { cord: [...before, ...way], loose: crossed < 0 ? glows : glows.slice(0, crossed) };
 }
 
 /** The shortest way between two lamps over lit ones only, or null. */
@@ -139,6 +142,12 @@ export function wayTo(line: LineState, from: number, isThere: (n: number) => boo
     for (const next of LAMPS[here]?.to ?? []) if (!seen.has(next) && isLit(line, next)) { seen.add(next); ways.push([...way, next]); }
   }
   return null;
+}
+/** The highest deck that a line could reach over lit lamps and ferries, without those that he is after. */
+export function highestWay(line: LineState): number {
+  const seen = [0];
+  for (const here of seen) for (const n of LAMPS[here]?.to ?? []) if (!seen.includes(n) && isOut(line, n) && (line.dark[n] === 0 || ferryAt(line, n)?.state === 'there') && !line.threats.some((threat) => threat.lamp === n)) seen.push(n);
+  return Math.max(...seen.map((n) => LAMPS[n]?.deck ?? 0));
 }
 const goal = (line: LineState): number => Math.min(TOP, opened(line) + 1);
 /** Whether there is still a way up to whoever has not heard us yet, with these dark as well. Later on a ferry may have to help. */
@@ -200,7 +209,10 @@ export function stepLine(state: GameState, line: LineState, events: GameEvent[])
     // It lets go as soon as the lamp shines again, or when nobody has any use for it there.
     if (ferry.state !== 'hurt' && (line.dark[ferry.lamp] === 0 || !line.cord.includes(ferry.lamp))) { ferry.state = 'home'; continue; }
     ferry.left = Math.max(0, ferry.left - 1);
-    if (ferry.left === 0) ferry.state = ferry.state === 'hurt' ? 'home' : 'there';
+    if (ferry.left > 0 || ferry.state === 'there') continue;
+    if (ferry.state === 'hurt') { ferry.state = 'home'; continue; }
+    ferry.state = 'there';
+    events.push({ type: 'ferryThere', lamp: ferry.lamp });
   }
   line.fades = Math.max(0, line.fades - 1);
   if (line.fades === 0) line.loose = [];
@@ -220,7 +232,7 @@ export function stepLine(state: GameState, line: LineState, events: GameEvent[])
     line.plug -= Number(line.plug > 0);
     if (line.plug === 0 && (!lesson || line.threats.length === 0)) {
       pull(line, chance, events);
-      if (open >= 2 && chance() < 0.5) pull(line, chance, events);
+      if (!lesson && open >= 2 && chance() < 0.5) pull(line, chance, events);
       line.plug = lesson ? S : Math.round((PLUGS[open] ?? 6.5) * (0.8 + 0.4 * chance()) * (1 + LONGER * Math.max(0, line.pulled - AT_HAND)) * S);
     }
     if (open >= 1) line.raid -= 1;
@@ -232,7 +244,7 @@ export function stepLine(state: GameState, line: LineState, events: GameEvent[])
   line.rng = rng.state;
 
   line.silent = now > 0 || lesson ? 0 : line.silent + 1;
-  if (line.silent >= SILENCE) { backToGate(state, state.rocks[0], events); return; }
+  if (line.silent >= SILENCE) { backToGate(state, state.rocks[0], events, true); return; }
   // While he waits for us with his first plug, no day goes by either.
   const worth = now === 0 ? (lesson ? 0 : -FORGETS) : lesson && line.threats.length > 0 ? 0 : now > open ? 1 : AGAIN;
   // A street that is open stays open.

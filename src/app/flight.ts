@@ -43,11 +43,11 @@ export class Voyage {
   #praise = 0;
 
   constructor(profile: Profile) {
-    const { tale, contract, charter, seed, joined } = profile, { name, goal, deadline } = contractsOf(tale)[contract], number = Number.parseInt(contract), first = charter === 1 && contract === '1';
+    const { tale, contract, charter, seed, joined, path } = profile, { name, goal, deadline } = contractsOf(tale)[contract], number = Number.parseInt(contract), first = charter === 1 && contract === '1';
     const roll = mixSeed(mixSeed(seed, number), 31), side = (roll & 8) === 0 ? 1 : -1, condition = conditionOf(profile), sky = condition === null ? QUIET : CONDITIONS[condition];
     const { start, step, lands } = first ? FIRST : LATER, across = first ? FIRST.across : (WAYS[(roll >>> 4) % WAYS.length] ?? WAYS[0]).map((x) => x * side);
-    // In the new story nobody meets Odo out there once his boat is lost.
-    const passes = tale !== null && number >= 3 ? PASSERS.filter(({ ship }) => ship !== 'odo') : PASSERS;
+    // In the new story nobody meets Odo out there once his ship is lost, nor the gunship once we have stopped it.
+    const passes = tale !== null && number >= 3 ? PASSERS.filter(({ ship }) => ship !== 'odo' && !(ship === 'gunship' && path.includes('5a'))) : PASSERS;
     // Only one more fits through the hoops.
     const [beside] = joined ?? [], at = start + step * 1.15, passer = passes[(number + charter - 2) % passes.length] ?? PASSERS[0];
     this.way = { war: contract === '1', condition, beside: beside === undefined ? null : { who: beside.who, how: beside.how, at: placeFor(beside) }, gates: across.map((x, n) => ({ x, at: start + n * step })), over: start + 2 * step + lands, passer: { ship: passer.ship, many: passer.many, at, side } };

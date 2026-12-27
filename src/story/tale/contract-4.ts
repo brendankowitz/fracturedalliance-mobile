@@ -3,6 +3,8 @@ import { FETCHING } from './contract-3';
 import { ABOUT_THREE } from './recordings';
 import type { TaleContract } from './types';
 
+/** Whoever is asked about a standing deal has signed a truce with Vex, however they came to it. */
+export const SIGNED = 'truce-signed';
 /** What Odo says of each demand, by its id in ../people.ts. The demands themselves are the same as ever. */
 export const ODO_ON_DEMANDS: Readonly<Record<string, string>> = {
   'vex-1': 'Forty credits, to exist! I have existed for free for years. Say no.',
@@ -52,8 +54,8 @@ export const CONTRACT_4: TaleContract = {
       id: '4-deal', who: 'vex', when: 'The truce is signed', lines: ['The court will buy greyline from you with every hauler. It will pay more than the market does.', 'There is paperwork. I mention it as a benefit.'],
       odo: 'I do not like it. It is a good price. That is what I do not like.',
       replies: [
-        { text: 'Make it a standing deal', likely: 'A few greyline every hauler, for a better price. Keep it and trust grows. Miss it and trust falls.', deed: 'deal', effects: [] },
-        { text: 'No deals', likely: 'Costs nothing. Vex files the refusal, happily.', effects: [] },
+        { text: 'Make it a standing deal', likely: 'A few greyline every hauler, for a better price. Keep it and trust grows. Miss it and trust falls.', deed: 'deal', effects: [], leaves: SIGNED },
+        { text: 'No deals', likely: 'Costs nothing. Vex files the refusal, happily.', effects: [], leaves: SIGNED },
       ],
     },
     {

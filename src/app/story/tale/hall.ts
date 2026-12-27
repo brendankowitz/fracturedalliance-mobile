@@ -1,13 +1,14 @@
 /** Inside the courthouse: who speaks when, where Odo goes meanwhile, and how it ends. The words are in src/story/tale. */
 import type { Tale } from '@game/tale';
+import { lastingNames } from '@progress/profile';
 import type { Courthouse, Place } from '@render/Courthouse';
 import type { Step } from '../../../story/tale/court';
 import type { Recording } from '../../../story/tale/recordings';
 import type { TaleTalk } from '../../../story/tale/types';
 import type { CueName } from '../../audio/cues';
+import { speech, spokenIn } from '../../audio/speech';
 import type { Game } from '../../Game';
 import { loadTale, taleWords } from '../told';
-import { spokenIn } from './rescue';
 
 /** Seconds that a noise lasts on the recording, and the quiet before the first. */
 const NOISE = 1.8, QUIET = 0.8;
@@ -18,9 +19,9 @@ const GOES: Readonly<Record<string, Place>> = { 'storm-tidy': 'middle', 'storm-c
 
 const isTalk = (step: Step): step is Extract<Step, { who: unknown }> => 'who' in step;
 /** The scene as this charter has it. */
-export function sceneFor(steps: readonly Step[], vex: Tale['vex'], { elder, kept }: Tale, path: readonly string[]): Step[] {
+export function sceneFor(steps: readonly Step[], vex: Tale['vex'], { elder, kept }: Tale, path: readonly string[], heard: readonly string[] = []): Step[] {
   const { isFor } = taleWords();
-  return steps.filter(({ only }) => isFor(only, { path, guest: true, vex, elder, kept: kept.length }));
+  return steps.filter(({ only }) => isFor(only, { path, guest: true, vex, elder, kept: kept.length, heard: lastingNames(heard) }));
 }
 
 /** `brokenOff` when the game has gone elsewhere. Then it has not been read, and begins from the top the next time. */
@@ -63,9 +64,10 @@ export class Reading {
     this.#since = 0;
     if (step === undefined) { this.#end('read'); return; }
     for (const id of talk?.voiced ?? []) this.place = GOES[id] ?? this.place;
-    if (talk !== null) this.#told.cue(talk.who === 'marlow' && !this.#hasMarlow ? 'call' : 'hail');
+    // Whoever has no voice is announced by a small noise.
+    const voiced = speech.say(talk?.voiced ?? []);
+    if (talk !== null && voiced === null) this.#told.cue(talk.who === 'marlow' && !this.#hasMarlow ? 'call' : 'hail');
     this.#hasMarlow ||= talk?.who === 'marlow';
-    // The recordings called `talk.voiced` will play here, one after another, and here only.
     if (!('recording' in step) && !('page' in step)) return;
     if ('recording' in step) { this.heard = 0; this.#next = QUIET; }
     this.place = 'table';
@@ -88,19 +90,18 @@ export class Reading {
     const next = this.recording.heard[this.heard];
     if (next === undefined) return;
     this.heard += 1;
-    // The recording called `next.id` will play here. A click is all that can be heard until then.
-    this.#told.cue('noise' in next ? 'click' : 'hail');
+    if ('noise' in next) { speech.hush(); this.#told.cue('click'); } else if (speech.say([next.id]) === null) this.#told.cue('hail');
     this.#next = 'noise' in next ? NOISE : spokenIn(next.text);
     this.#told.changed();
   }
   update(dt: number): void {
     if (this.#over) return;
     this.#since += dt;
-    if (this.plays) { this.#next -= dt; if (this.#next <= 0) this.#hear(); }
+    if (this.plays) { this.#next -= dt; if (this.#next <= 0 && !speech.goesOn) this.#hear(); }
     this.#picture?.draw(this.place, this.plays, dt);
   }
   breakOff(): void { this.#end('brokenOff'); }
-  #end(how: HowEnded): void { if (this.#over) return; this.#over = true; this.#told.done(how); }
+  #end(how: HowEnded): void { if (this.#over) return; this.#over = true; speech.hush(); this.#told.done(how); }
 }
 
 /** Goes in. The contract waits in the save meanwhile, and is won with the command that says that we have read the record. */
@@ -116,8 +117,9 @@ export async function openHall(game: Game): Promise<void> {
   if (loaded === null) { session.enter(false); return; }
   const [Picture] = loaded;
   if (game.screen !== 'play' || game.session !== session) return;
-  const { COURT, RECORDINGS } = taleWords();
-  const reading = new Reading(sceneFor(COURT, how, tale, [session.state.contract]), RECORDINGS[5], {
+  const { COURT, RECORDINGS, voicesIn } = taleWords(), steps = sceneFor(COURT, how, tale, [session.state.contract], session.heard);
+  speech.ready(voicesIn(steps));
+  const reading = new Reading(steps, RECORDINGS[5], {
     cue: (name) => { game.cue(name); }, changed: () => { game.redraw(); },
     done: (end) => {
       game.hall = null;

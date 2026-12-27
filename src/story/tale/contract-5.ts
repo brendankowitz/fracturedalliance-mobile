@@ -1,15 +1,20 @@
 /** What contracts 5a and 5b share: stop what no longer listens, find the orders, and decide what to do about Vex. What happens at the court is in court.ts. */
+import { SIGNED } from './contract-4';
 import type { TaleCall, TaleContract } from './types';
 
+const OF_MINE = 'Something of mine has stopped answering me. I do not mind telling you. ...I mind very much. I am telling you.';
 /** For whoever has no truce yet, and could have one. */
-export const TRUCE: TaleCall = {
-  id: '5-truce', who: 'vex', when: 'Day 2, only if there is no truce with Vex, and their trust is high enough to sign one', lines: ['You and this court have agreed on very little. I should like a truce all the same.', 'Something of mine has stopped answering me. I do not mind telling you. ...I mind very much. I am telling you.'],
+const FIRST_TRUCE: TaleCall = {
+  id: '5-truce', only: { unheard: SIGNED }, who: 'vex', when: 'Day 2, only if there is no truce with Vex, and their trust is high enough to sign one', lines: ['You and this court have agreed on very little. I should like a truce all the same.', OF_MINE],
   odo: 'It is a trap. I have never heard Vex ask for anything. It is a very sad trap.',
   replies: [
     { text: 'Sign it', likely: 'Vex\'s own raids stop. If we break it, Vex\'s trust drops to 0 and every other rival takes away 1.', deed: 'truce', effects: [] },
     { text: 'Not yet', likely: 'Costs nothing. The offer stays on the table, and Vex stays beside it.', effects: [] },
   ],
 };
+
+/** The same, for whoever signed one in contract 4 already. */
+export const TRUCE: readonly TaleCall[] = [FIRST_TRUCE, { ...FIRST_TRUCE, id: '5-truce-again', only: { heard: SIGNED }, lines: ['This court and you have signed a truce before. I still have the pen. I should like another.', OF_MINE] }];
 
 /** On the sheet between the two taps: taking the door off cannot be taken back, and closes the other way. */
 export const STORM_SURE = 'Vex can never be asked after this, and will not help us again. Any truce ends today.';

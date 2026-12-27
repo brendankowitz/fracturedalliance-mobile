@@ -4,9 +4,11 @@ import { friendsOf, shutBecause, type End } from '@game/harbour';
 import { LINE_DAYS } from '@game/line';
 import { FERRIES } from '@game/push';
 import type { GameState } from '@game/state';
+import { lastingNames } from '@progress/profile';
 import type { Step } from '../../story/tale/court';
 import type { TaleTalk } from '../../story/tale/types';
 import { urlOf } from '@render/pictures';
+import { useSpeech, useVoicesOf } from '../audio/useSpeech';
 import { Says } from '../components/Says';
 import type { Session } from '../Session';
 import { taleWords } from '../story/told';
@@ -15,20 +17,21 @@ import '../components/ending.css';
 const WAYS = ['choice', 'force'] as const;
 type Said = Step & (TaleTalk | { readonly recording: 5 | 6 | 7 });
 /** Those of the steps that are for this charter. */
-function mine(state: GameState, steps: readonly Step[]): readonly Said[] {
+function mine({ state, heard }: Session, steps: readonly Step[]): readonly Said[] {
   const { tale } = state, { isFor } = taleWords();
-  return steps.flatMap((step) => (!('page' in step) && tale !== null && isFor(step.only, { path: [], guest: true, vex: tale.vex, elder: tale.elder, kept: tale.kept.length }) ? [step] : []));
+  return steps.flatMap((step) => (!('page' in step) && tale !== null && isFor(step.only, { path: [], guest: true, vex: tale.vex, elder: tale.elder, kept: tale.kept.length, heard: lastingNames(heard) }) ? [step] : []));
 }
 /** So much of a recording is on one page, so that none of it is ever below the edge. */
 const PAGE = 3;
-/** What can be heard on one of them, from its first noise to its last, one page after another. Each voice and each noise will sound on its own page, and here only. */
+/** What can be heard on one of them, from its first noise to its last, one page after another. Each voice sounds on its own page. */
 function Recording({ n, go }: { readonly n: 5 | 6 | 7; readonly go: () => void }): ReactElement {
-  const { title, heard, after } = taleWords().RECORDINGS[n], [page, turn] = useState(0), pages = Math.ceil(heard.length / PAGE), last = page === pages - 1;
+  const { RECORDINGS, voicesOn } = taleWords(), { title, heard, after } = RECORDINGS[n], [page, turn] = useState(0), pages = Math.ceil(heard.length / PAGE), last = page === pages - 1, shown = heard.slice(page * PAGE, (page + 1) * PAGE);
+  useSpeech(voicesOn({ heard: shown }));
   return (
     <>
       <div className="led heard" role="status" data-testid="recording">
         <h2>{title}<small>{page + 1} of {pages}</small></h2>
-        {heard.slice(page * PAGE, (page + 1) * PAGE).map((each) => ('noise' in each ? <p key={each.noise} className="noise">({each.noise})</p> : <p key={each.id}>{each.text}</p>))}
+        {shown.map((each) => ('noise' in each ? <p key={each.noise} className="noise">({each.noise})</p> : <p key={each.id}>{each.text}</p>))}
         {last && <p className="amber">{after}</p>}
       </div>
       <button type="button" className="go whole" data-testid="answer" onClick={() => { if (last) go(); else turn(page + 1); }}>Go on</button>
@@ -37,11 +40,12 @@ function Recording({ n, go }: { readonly n: 5 | 6 | 7; readonly go: () => void }
 }
 /** What is seen over the panel while somebody says this: the chairs of the court of four peoples, which are the chairs of the supper too, or the one chair that is left. */
 const SEEN: Readonly<Record<string, 'last-four' | 'last-one'>> = { 'choice-bench': 'last-four', 'choice-no-judge': 'last-four', 'choice-supper': 'last-four', 'force-majesty': 'last-one' };
-/** One after another, and what is said to an answer in between. */
-function Told({ session, steps, done }: { readonly session: Session; readonly steps: readonly Step[]; readonly done: () => void }): ReactElement | null {
-  const [left, setLeft] = useState(() => mine(session.state, steps)), [now, ...later] = left;
+/** One after another, and what is said to an answer in between. It begins after the first `from` of them, and `on` hears how many are behind us, not counting one whose answer is still being talked about. */
+function Told({ session, steps, from = 0, on, done }: { readonly session: Session; readonly steps: readonly Step[]; readonly from?: number; readonly on?: (steps: number) => void; readonly done: () => void }): ReactElement | null {
+  const [all] = useState(() => mine(session, steps)), [left, setLeft] = useState(() => all.slice(from)), [now, ...later] = left;
+  useVoicesOf(left);
   if (now === undefined) return null;
-  const go = (after: readonly TaleTalk[]): void => { const next = [...mine(session.state, after), ...later]; if (next.length === 0) done(); else setLeft(next); };
+  const go = (after: readonly TaleTalk[]): void => { const next = [...mine(session, after), ...later], [first] = next; if (first === undefined) { done(); return; } if (all.includes(first)) on?.(all.indexOf(first)); setLeft(next); };
   if ('recording' in now) return <div className="join" key={`recording ${String(now.recording)}`}><Recording n={now.recording} go={() => { go([]); }} /></div>;
   const seen = now.voiced?.flatMap((id) => SEEN[id] ?? [])[0];
   return <div className="join" key={`${String(left.length)} ${now.lines.join('')}`}>{seen !== undefined && <img className="last-picture" src={urlOf(seen)} alt="" data-testid={seen} />}<Says talk={now} at={session.state} answer={go} /></div>;
@@ -108,10 +112,10 @@ export function Gate({ session }: { readonly session: Session }): ReactElement {
 }
 /** What everybody says when it is over, the last call, and then the last word of all. The picture behind it is all of Concord. */
 export function Afterwards({ session }: { readonly session: Session }): ReactElement | null {
-  const { end } = session.state.harbour, [said, setSaid] = useState(false);
+  const { end } = session.state.harbour;
   if (end === null) return null;
-  const { after, lastCall, last } = taleWords().TALE_ENDINGS[end];
-  if (!said) return <Told session={session} steps={[...after, lastCall]} done={() => { setSaid(true); }} />;
+  const { after, lastCall, last } = taleWords().TALE_ENDINGS[end], steps = [...after, lastCall], all = mine(session, steps).length;
+  if (session.told < all) return <Told session={session} steps={steps} from={session.told} on={(heard) => { session.toldOn(heard); }} done={() => { session.toldOn(all); }} />;
   return <div className="join"><div className="led center" role="status" data-testid="last"><h2>{last}</h2></div><button type="button" className="go whole" data-testid="close-story" autoFocus onClick={() => { session.send({ type: 'closeStory' }); }}>{end === 'choice' ? 'Leave the light on' : 'Put out the light'}</button></div>;
 }
 /** The way back to it, for whoever wanted to build first. */

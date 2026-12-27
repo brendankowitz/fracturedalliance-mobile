@@ -6,6 +6,7 @@ import { BOAT, kindnessAfter, newRescue, stepRescue, type Rescue, type RescueEve
 import type { Adrift } from '@render/Adrift';
 import type { RescueLine } from '../../../story/tale/rescue';
 import type { Cue, CueName } from '../../audio/cues';
+import { speech, spokenIn } from '../../audio/speech';
 import { freshSeed, type Game } from '../../Game';
 import { loadTale, taleWords } from '../told';
 
@@ -13,8 +14,6 @@ import { loadTale, taleWords } from '../told';
 export const THUMB = 58;
 /** How long we look at what went wrong before the next try, which is under way while Odo still speaks. */
 const AGAIN = 1.9;
-/** Seconds that somebody needs to say so much, and to take a breath after it. */
-export const spokenIn = (text: string): number => 0.9 + text.length / 15;
 /** These cannot wait until the last line is over. */
 const URGENT: ReadonlySet<RescueLine> = new Set<RescueLine>(['rescue-hard', 'rescue-seen-1', 'rescue-seen-2', 'rescue-out-1', 'rescue-kinder', 'rescue-aboard']);
 const CUES: Partial<Readonly<Record<RescueEvent, CueName>>> = { seen: 'glare', bump: 'place', hard: 'place', held: 'built', away: 'whoosh', found: 'glare', shot: 'broadside', burst: 'wreck', caught: 'siren', out: 'powerCut' };
@@ -54,7 +53,7 @@ export class Fetching {
     this.#told = told;
     this.flight = newRescue(seed, 0);
   }
-  show(picture: Pick<Adrift, 'draw' | 'knock'>): void { this.#picture = picture; this.#say('rescue-start'); }
+  show(picture: Pick<Adrift, 'draw' | 'knock'>): void { this.#picture = picture; speech.ready(Object.keys(taleWords().RESCUE_LINES)); this.#say('rescue-start'); }
 
   get said(): string { return taleWords().RESCUE_LINES[this.line]; }
   /** What the thumb has to do now, or null when that is plain. */
@@ -84,18 +83,17 @@ export class Fetching {
   rest(): void { this.thumb = null; if (!this.#over && this.flight.phase !== 'done') { this.waits = true; this.#told.changed(); } }
   get push(): Point | null { const { thumb } = this; return thumb === null ? null : { x: (thumb.at.x - thumb.from.x) / THUMB, y: (thumb.at.y - thumb.from.y) / THUMB }; }
 
-  /** One line after another, each with time to be spoken. */
+  /** One line after another, each with time to be spoken, or to be read. */
   #say(line: RescueLine): void {
     if (this.#said.has(line)) return;
     this.#said.add(line);
-    if (this.#speaks > 0 && !URGENT.has(line)) { this.#next.push(line); return; }
+    if ((this.#speaks > 0 || speech.goesOn) && !URGENT.has(line)) { this.#next.push(line); return; }
     this.#speak(line);
   }
   #speak(line: RescueLine): void {
     this.line = line;
     this.#speaks = spokenIn(taleWords().RESCUE_LINES[line]);
-    // The recording called `line` will play here, and here only.
-    this.#told.cue('hail');
+    if (speech.say([line]) === null) this.#told.cue('hail');
     this.#told.changed();
   }
 
@@ -108,7 +106,7 @@ export class Fetching {
   #on(dt: number): void {
     const { flight } = this;
     this.#speaks -= dt;
-    if (this.#speaks <= 0) { const next = this.#next.shift(); if (next !== undefined) this.#speak(next); }
+    if (this.#speaks <= 0 && !speech.goesOn) { const next = this.#next.shift(); if (next !== undefined) this.#speak(next); }
     for (const event of stepRescue(flight, this.push, dt)) this.#hear(event);
     this.#listen(dt);
     if (flight.phase === 'lost' && flight.since > AGAIN) this.#again();
@@ -153,7 +151,7 @@ export class Fetching {
   skip(): void { if (this.seen) this.#end('skipped'); }
   /** The game has gone elsewhere, and does not come back here by itself. */
   breakOff(): void { this.#end('brokenOff'); }
-  #end(how: HowEnded): void { if (this.#over) return; this.#over = true; this.#told.done(how); }
+  #end(how: HowEnded): void { if (this.#over) return; this.#over = true; speech.hush(); this.#told.done(how); }
 }
 
 /**

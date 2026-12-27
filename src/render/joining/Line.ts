@@ -17,7 +17,7 @@ import { Turned } from '../Turned';
 import { Beside } from './Beside';
 import { atTheGate } from './Dock';
 import { BERTHS, FERRY, Harbour, LOCKS, OUTWARDS } from './Harbour';
-import type { Noise } from './Meeting';
+import { BURNS, type Noise } from './Meeting';
 
 /** What is being drawn: the lamps it has been over, the one it would reach, and where its end is on the screen, or null when the arrows draw it. */
 export interface LineLook { readonly path: readonly number[]; readonly next: number | null; readonly at: Point | null; /** The lamp that it began at, when the finger is somewhere else. */ readonly from: number | null }
@@ -304,7 +304,7 @@ export class Line implements Scene<LineLook | null> {
         ship.view.visible = true;
         ship.view.alpha = Math.min(1, (1 - p) * 6);
         ship.pose(pose.x, pose.y, pose.heading);
-        ship.burn(this.#above, 0.8, motion.calm ? 0 : 0.1 * Math.sin(this.#time * 29 + k));
+        ship.burn(this.#above, 0.8, motion.calm ? 0 : 0.1 * Math.sin(this.#time * BURNS + k));
       }
       ships += 1;
     }

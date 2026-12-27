@@ -54,7 +54,10 @@ export const COURT: readonly Step[] = [
     ...ASKED, ...spoken('vex', { 'court-signature': 'Is it my signature that did it?' }),
     replies: [{ text: 'No. The call never reached you', after: [{ ...ASKED, ...spoken('vex', { 'court-no': '...No.', 'court-thanks': 'I see. Thank you. This court is adjourned for one minute. Please look at something else.' }) }] }],
   },
-  { ...spoken('odo', { 'turn-words': '"Somebody else is already coming."', 'turn-wreck': 'That is what he told me. In the wreck. Those words.', 'turn-once': 'And he was there "almost at once". He was. I had not called anybody yet.' }) },
+  { ...spoken('odo', { 'turn-words': '"Somebody else is already coming."', 'turn-wreck': 'That is what he told me. In the wreck. Those words.' }) },
+  // Only whoever saw the news of the funeral has heard him say so.
+  { only: { heard: '3-funeral' }, ...spoken('odo', { 'turn-once': 'And he was there "almost at once". He was. I had not called anybody yet.' }) },
+  { only: { unheard: '3-funeral' }, ...spoken('odo', { 'turn-quick': 'He did not have to think about it. He said it the way that one says good morning.' }) },
   {
     plain: 'Odo sits down.', ...spoken('odo', { 'turn-twenty': 'He was twenty. I came in from the boats, and he was still at his desk. I gave him soup.', 'turn-good-lad': 'I said, "Good lad."' }),
     replies: [
@@ -76,6 +79,10 @@ export const COURT: readonly Step[] = [
     look: 'advisor', ...spoken('marlow', { 'marlow-resigned': 'There. I have resigned. I was not asked to. It was lovely.', 'marlow-books': 'I could do your books. I know where all the money is. I was the one hiding it from you.' }),
     replies: [{ text: 'Welcome aboard, Marlow' }],
   },
-  { look: 'advisor', ...spoken('marlow', { 'marlow-fish': 'Is that Odo with you? ...That was never flour. Hello, Odo. Did you ever find the fish market?' }) },
-  { ...spoken('odo', { 'odo-fish': 'It was you! You sounded so tired! ...No. I never found it. I had such a nice talk instead.' }), replies: [{ text: 'Let us go home' }] },
+  // What we told them about the breathing, if they ever asked.
+  { look: 'advisor', only: { heard: '3-flour' }, ...spoken('marlow', { 'marlow-fish': 'Is that Odo with you? ...That was never flour. Hello, Odo. Did you ever find the fish market?' }) },
+  { look: 'advisor', only: { heard: '3-breathing', unheard: '3-flour' }, ...spoken('marlow', { 'marlow-pipes': 'Is that Odo with you? ...Those were never pipes. Hello, Odo. Did you ever find the fish market?' }) },
+  { look: 'advisor', only: { unheard: '3-breathing' }, ...spoken('marlow', { 'marlow-odo': 'Is that Odo with you? ...And I was so sorry about you. Hello, Odo. Did you ever find the fish market?' }) },
+  { ...spoken('odo', { 'odo-fish': 'It was you! You sounded so tired! ...No. I never found it. I had such a nice talk instead.' }) },
+  { ...spoken('odo', { 'odo-box': 'There was one more recording in that box. It is badly scratched. I will clean it. I have the time, and a soft cloth.' }), replies: [{ text: 'Let us go home' }] },
 ];

@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { shutBecause } from '@game/harbour';
 import type { Tale } from '@game/tale';
 import { parseProfile } from '@progress/profile';
+import { speech } from '../audio/speech';
 import { trialStore } from '../join/place';
 import { Session } from '../Session';
 import { loadTale, taleWords } from '../story/told';
@@ -83,19 +84,48 @@ describe('at the gate', () => {
 it.each([['-open', ALL, ['last-four', 'last-four'], 'Somebody rang. Somebody picked up.'], ['-open', NOTHING, ['last-four', 'last-four'], 'Somebody rang. Somebody picked up.'], ['-over', ALL, ['last-one'], 'Somebody rang. You ended the call.']] as const)('after %s everybody is heard among the chairs that are left, and then it is won', async (where, tale, chairs, last) => {
   const session = await at(where, tale), panel = show(session);
   expect([session.view, session.stopped]).toEqual(['dock', true]);
+  const say = vi.spyOn(speech, 'say');
+  say.mockClear();
   let recordings = '';
   const seen: string[] = [];
   while (screen.queryByTestId('answer') !== null) { if (screen.queryByTestId('recording') !== null) recordings += panel.text(); seen.push(...['last-four', 'last-one'].filter((id) => screen.queryByTestId(id) !== null)); panel.tap('answer'); }
   expect(seen).toEqual(chairs);
   // One recording, from its first page to its last, and every word of it.
-  expect(recordings.match(/1 of \d/g)).toEqual(['1 of 7']);
-  expect(recordings).toContain('7 of 7');
-  const { heard, after } = taleWords().RECORDINGS[7];
+  expect(recordings.match(/1 of \d/g)).toEqual(['1 of 6']);
+  expect(recordings).toContain('6 of 6');
+  const { heard, after } = taleWords().RECORDINGS[7], said = say.mock.calls.flat(2), { TALE_ENDINGS, voicesIn, voicesOn } = taleWords();
+  expect(new Set(said).size).toBe(said.length);
+  expect(said).toEqual(expect.arrayContaining([...voicesOn({ heard }), ...voicesIn([TALE_ENDINGS[where === '-open' ? 'choice' : 'force'].lastCall])]));
   for (const each of heard) expect(recordings).toContain('noise' in each ? each.noise : each.text);
   expect(recordings).toContain(after);
   expect(screen.getByTestId('last').textContent).toBe(last);
   panel.tap('close-story');
   expect(session.state.harbour.phase).toBe('over');
+});
+
+it.each(['-open', '-over'] as const)('the last scene goes on where it was when the game is opened again in the middle of it: %s', async (where) => {
+  let session = await at(where, ALL);
+  const heard: string[] = [], whole: string[] = [], first = show(session);
+  while (screen.queryByTestId('says') !== null || screen.queryByTestId('recording') !== null) { whole.push(first.text()); first.tap('answer'); }
+  cleanup();
+  session = await at(where, ALL);
+  for (let taps = 0; taps < whole.length; taps += 1) {
+    const panel = show(session), steps = session.told;
+    heard.push(panel.text());
+    // A recording is played again from its beginning, so it is heard to its end here.
+    do panel.tap('answer'); while (session.told === steps && screen.queryByTestId('last') === null);
+    cleanup();
+    session = new Session(session.state, session.heard, true);
+    show(session);
+    const over = screen.queryByTestId('last') !== null;
+    cleanup();
+    if (over) break;
+  }
+  expect(heard.length).toBeGreaterThan(5);
+  expect(new Set(heard).size).toBe(heard.length);
+  expect(whole.filter((text) => heard.includes(text))).toEqual(heard);
+  show(session);
+  expect(screen.getByTestId('last')).toBeDefined();
 });
 
 it('the card on the map leads to the gate once we lie there, and offers no flight', async () => {
@@ -105,4 +135,17 @@ it('the card on the map leads to the gate once we lie there, and offers no fligh
   expect(screen.queryByTestId('move')).toBeNull();
   fireEvent.click(screen.getByText('To the gate'));
   expect(session.view).toBe('dock');
+});
+
+it('says at the gate why we are there again, and promises only what is so', async () => {
+  const session = await at('-gate'), { harbour } = session.state, Top = dockView.Top ?? (() => null), said = (): string => { const { unmount } = render(<Top session={session} />), { textContent } = screen.getByRole('status'); unmount(); return textContent; };
+  expect(said()).toBe('At the harbour gate');
+  Object.assign(harbour, { tries: 1, cutOff: true });
+  expect(said()).toBe('He cut the call. Ring him again.');
+  harbour.streets[0] = 'open';
+  expect(said()).toBe('He cut the call. The deck that opened stays open. Ring him again.');
+  harbour.streets[1] = 'open';
+  expect(said()).toBe('He cut the call. The decks that opened stay open. Ring him again.');
+  harbour.cutOff = false;
+  expect(said()).toMatch(/^We are at the gate again/);
 });

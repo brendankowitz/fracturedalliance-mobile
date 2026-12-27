@@ -27,9 +27,17 @@ function ignore(promise: Promise<void>): void {
 /** After this long in the background an iPhone's context may say that it runs, and never be heard again. */
 const STALE_MS = 60_000;
 
+/** How loud everything else is while somebody speaks, and the seconds in which it goes, and waits before it comes back. */
+const BEHIND = 0.22, STEPS_BACK = 0.06, WAITS = 0.4, COMES_BACK = 0.3;
+/** Seconds in which a voice that is cut off fades, so that it does not click. */
+const CUT = 0.04;
+
 export class SoundEngine {
   #context: AudioContext | null = null;
   #output: AudioNode | null = null;
+  /** Every noise goes through here, and no voice does. */
+  #noises: GainNode | null = null;
+  #voice: { readonly source: AudioBufferSourceNode; readonly gain: GainNode; readonly over: () => void } | null = null;
   readonly #limiter = new VoiceLimiter();
   readonly #interrupted: () => void;
   /** Since when, or null while awake. */
@@ -54,7 +62,9 @@ export class SoundEngine {
         const context = this.#context = new Context();
         // Only Safari has this state, and the types do not know it.
         context.onstatechange = () => { if ((context.state as string) === 'interrupted') this.#interrupted(); };
-        this.#output = createOutput(this.#context);
+        this.#noises = context.createGain();
+        this.#noises.connect(context.destination);
+        this.#output = createOutput(context, this.#noises);
       }
       if (this.#context.state !== 'running') ignore(this.#context.resume());
     } catch {
@@ -81,6 +91,50 @@ export class SoundEngine {
     }
   }
 
+  /** Null for a file that is no sound, and while nothing can be heard anyway. */
+  async decode(file: ArrayBuffer): Promise<AudioBuffer | null> {
+    const context = this.#context;
+    if (context?.state !== 'running') return null;
+    // Decoding empties what it is given, and the same line may be said again.
+    try { return await context.decodeAudioData(file.slice(0)); } catch { return null; }
+  }
+  /** Somebody speaks, and every noise steps back. It is over at the end of it, or as soon as it is cut off. */
+  speak(sound: AudioBuffer): Promise<void> {
+    this.hush();
+    const context = this.#context, noises = this.#noises;
+    if (context?.state !== 'running' || noises === null) return Promise.resolve();
+    return new Promise((over) => {
+      try {
+        const source = context.createBufferSource(), gain = context.createGain();
+        source.buffer = sound;
+        source.connect(gain).connect(context.destination);
+        source.onended = () => { if (this.#voice?.source === source) this.#hushed(); };
+        this.#voice = { source, gain, over };
+        noises.gain.cancelScheduledValues(context.currentTime);
+        noises.gain.setTargetAtTime(BEHIND, context.currentTime, STEPS_BACK);
+        source.start();
+      } catch {
+        this.close();
+        over();
+      }
+    });
+  }
+  /** Whoever speaks falls silent at once. */
+  hush(): void {
+    const context = this.#context, voice = this.#voice;
+    if (context === null || voice === null) return;
+    voice.gain.gain.setTargetAtTime(0, context.currentTime, CUT / 4);
+    voice.source.stop(context.currentTime + CUT);
+    this.#hushed();
+  }
+  /** The noises come back after a moment, unless somebody else goes on speaking. */
+  #hushed(): void {
+    const context = this.#context, voice = this.#voice;
+    this.#voice = null;
+    if (context !== null) this.#noises?.gain.setTargetAtTime(1, context.currentTime + WAITS, COMES_BACK);
+    voice?.over();
+  }
+
   suspend(): void {
     // Told twice, as when the headphones come out in a pocket, it has slept since the first time.
     this.#asleep ??= Date.now();
@@ -97,9 +151,12 @@ export class SoundEngine {
 
   /** Cuts off everything, tails included. The next `unlock` starts afresh. */
   close(): void {
-    const context = this.#context;
+    const context = this.#context, voice = this.#voice;
     this.#context = null;
     this.#output = null;
+    this.#noises = null;
+    this.#voice = null;
+    voice?.over();
     this.#limiter.reset();
     if (context !== null && context.state !== 'closed') {
       try {
