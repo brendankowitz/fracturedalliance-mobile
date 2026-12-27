@@ -294,6 +294,8 @@ it('contract 7 asks once, about day 38, what becomes of the ship behind us, and 
   const on = (elder: 'asked' | 'pushed', vex: 'asked' | 'stormed', day: number): Call[] => {
     const state = game('7', { ...NEW_TALE, vex, elder }), heard: string[] = [...ABOARD], calls: Call[] = [];
     state.tick = (day - 1) * DAY;
+    state.relations.raids.hollum.sent = 2;
+    state.orders.small = { sent: 0, since: 30 * DAY };
     for (let call = nextCall(state, heard, charter); call !== null; call = nextCall(state, heard, charter)) { heard.push(call.id); calls.push(call); }
     return calls.filter(({ id }) => id === '7-lamp');
   };
@@ -305,6 +307,24 @@ it('contract 7 asks once, about day 38, what becomes of the ship behind us, and 
     expect(call?.voiced).toBeUndefined();
     // One of the two costs something, and the other is always open.
     expect(call?.replies.map(({ cost }) => cost)).toEqual([[{ crates: { ore: 'ember', n: -6 } }], undefined]);
+  }
+});
+
+it('contract 7 leaves at least four days between the lamp far behind us and the one that is weak, however long the second raid lasts', () => {
+  for (const lasts of [1, 6, 12]) for (const vex of ['asked', 'stormed'] as const) {
+    const state = game('7', { ...NEW_TALE, vex, elder: 'pushed' }), heard: string[] = [...ABOARD], days: Record<string, number> = {}, [anvil] = state.rocks;
+    let over = 0;
+    while (dayOf(state) < 70 && days['7-lamp'] === undefined) {
+      for (let call = nextCall(state, heard, charter); call !== null; call = nextCall(state, heard, charter)) { heard.push(call.id); days[call.id] = state.tick / DAY; }
+      step(state);
+      // They stay over us for so many days, and the way goes on whatever falls meanwhile.
+      const theirs = anvil.ships.filter(({ side }) => side === 'hollum');
+      if (theirs.length === 0) over = state.tick + lasts * DAY;
+      for (const ship of theirs) ship.hp = state.tick < over ? 1000 : 0;
+      state.result = null;
+    }
+    expect(days['7-lamp'], `${vex} ${lasts}`).toBeGreaterThanOrEqual((days['7-alone-elder'] ?? Infinity) + 4);
+    expect(days['7-lamp'], `${vex} ${lasts}`).toBeGreaterThanOrEqual(37);
   }
 });
 
