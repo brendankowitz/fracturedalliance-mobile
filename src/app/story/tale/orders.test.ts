@@ -6,7 +6,7 @@ import type { GameState } from '@game/state';
 import { step } from '@game/step';
 import { HEARING } from '@game/storm';
 import { NEW_TALE } from '@game/tale';
-import { deal, FETCHED, newProfile, settle } from '@progress/profile';
+import { deal, ABOARD, newProfile, settle } from '@progress/profile';
 import { ORDERS, STORM_SURE } from '../../../story/tale/contract-5';
 import { lastWord } from '..';
 import { Session } from '../../Session';
@@ -20,7 +20,7 @@ function met(contract: '5a' | '5b' = '5a'): Session {
   if (state.fleet.contempt !== null) Object.assign(state.fleet.contempt, { hp: 0, next: null });
   step(state);
   state.credits = 900;
-  return new Session(state, [FETCHED, ...[...opening, ...mid].filter((call) => !ORDERS.includes(call)).map(({ id }) => id)], false);
+  return new Session(state, [...ABOARD, ...[...opening, ...mid].filter((call) => !ORDERS.includes(call)).map(({ id }) => id)], false);
 }
 /** Answers whoever is on the line until nobody is, and gives who it was. `picks` says which reply to give, the first one where it does not. */
 function answer(session: Session, picks: Readonly<Record<string, number>> = {}): string[] {
@@ -51,6 +51,17 @@ describe('the orders with the seal of the court', () => {
     session.advance(0.1);
     // Odo speaks once Wren has hung up.
     expect(answer(session)).toEqual(['5-trouble', '5-trouble+', '5-trouble++']);
+    expect(session.heard.filter((id) => id.startsWith('5-trouble'))).toEqual(['5-trouble']);
+  });
+  it('are told of in the middle of a raid too, because the court can be asked meanwhile', () => {
+    const { state, heard } = met();
+    state.rocks[0].ships.push({ side: 'kryll', hull: 'raider' } as GameState['rocks'][0]['ships'][0]);
+    const session = new Session(state, heard, false);
+    expect(answer(session)).toEqual(['5a-orders', '5-choose', '5-ask-vex']);
+    // Nor does a raid that lasts until the hearing keep Wren from ringing.
+    state.storm.since = state.tick - 5 * DAY;
+    session.advance(0.1);
+    expect(answer(session)).toEqual(['5-appointment', '5-trouble', '5-trouble+', '5-trouble++']);
   });
   it('do not let anybody ask who cannot pay for it', () => {
     const session = met();

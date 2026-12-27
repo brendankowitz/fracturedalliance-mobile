@@ -7,7 +7,7 @@ import { contractsOf, type ContractId } from '@game/contracts';
 import { mendJoined } from '@game/joining';
 import { mendTale, NEW_TALE } from '@game/tale';
 import { isContract } from './check';
-import { browserStore, captainsFor, FETCHED, isNewer, newProfile, parseProfile, SOS_HEARD, taleStore, type Profile, type ProfileStore } from './profile';
+import { ABOARD, browserStore, captainsFor, isNewer, newProfile, parseProfile, taleStore, type Profile, type ProfileStore } from './profile';
 
 /** The contracts won on the way to one, by the first of every two roads unless the other is asked for. */
 function wayTo(contract: ContractId, by: readonly string[]): readonly ContractId[] {
@@ -26,7 +26,7 @@ export function taleFrom(address: URLSearchParams, seed: number): Profile {
     ...fresh, tale, contract, path, taleBest: Object.fromEntries(path.map((id) => [id, contractsOf(NEW_TALE)[id].deadline])), attempts: path.length, captain: captainsFor(seed)[0] ?? null, plans: past(2) ? ['turret'] : [],
     joined: mendJoined(null, tale),
     // Odo was fetched in the third.
-    heard: past(3) ? [SOS_HEARD, FETCHED] : [],
+    heard: past(3) ? ABOARD : [],
   };
 }
 

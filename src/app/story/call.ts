@@ -24,7 +24,7 @@ export interface Reply {
   readonly then: readonly Command[];
   /** The sheet that comes after it, where storming the court takes its second yes. */
   readonly opens?: 'sure';
-  /** What they say to that, at once. */
+  /** What comes at once after it: another call, or a page of this one. */
   readonly after?: Call;
 }
 /** Who or what is on the glass, in the new story. src/app/components/glass/looks.ts says how each of them looks. */
@@ -37,6 +37,8 @@ export interface Call {
   readonly replies: readonly Reply[];
   /** One that waits under Comms, and can be put off. The others ring until they are answered. */
   readonly waits?: boolean;
+  /** It is said to an answer, and belongs to the call that was answered: that is over, and heard, with the last page. */
+  readonly page?: true;
   /** By when it must be answered, in words. */
   readonly until?: string;
   /** What it means for the player, in plain words under theirs: the local condition of a contract, or what a crisis asks and costs. */
@@ -49,6 +51,8 @@ export interface Call {
   readonly look?: GlassLook;
   /** On the glass, it rings until somebody answers. The others are put through by themselves. */
   readonly rings?: true;
+  /** It rings, and cannot be ignored. */
+  readonly insists?: true;
   /** The picture on the news, and the two lines under it. */
   readonly news?: { readonly of: FigureId; readonly headline: string; readonly under: string };
   /** In a key scene, a lasting name for each line, by which its recorded voice will be found. Never change one. */
@@ -75,6 +79,8 @@ export interface ContractCalls {
   readonly sure?: Readonly<Partial<Record<TaleDeed, (state: GameState) => string>>>;
   /** Those that ring in the middle of a raid too. In the new story the others wait until it is over. */
   readonly alarms?: readonly string[];
+  /** Those that ring, and that nobody can ignore here, though they can elsewhere. */
+  readonly insists?: readonly string[];
 }
 
 const isCost = (effect: Effect): boolean => ('credits' in effect && effect.credits < 0) || ('crates' in effect && effect.crates.n < 0) || ('people' in effect && effect.people < 0);
@@ -110,9 +116,9 @@ interface Around {
   /** What tells the game that this reply was given, by its place among them. -1 is for "Not today". */
   readonly close?: (reply: number) => readonly Command[];
 }
-/** What is said to an answer, one after another. Nobody who rings later needs to know that it was heard. */
+/** What is said to an answer, one after another. */
 const afterwards = (state: GameState, id: string, all: readonly TaleTalk[], now?: SoFar): Call | undefined => all.filter(({ only }) => now === undefined || isFor(only, now)).reduceRight<Call | undefined>((next, talk, n) => ({
-  ...toCall(state, { ...talk, id: `${id}-after-${n}`, replies: [] }), waits: true, replies: [{ text: next === undefined ? 'All right' : 'Go on', then: [], ...(next === undefined ? {} : { after: next }) }],
+  ...toCall(state, { ...talk, id: `${id}-after-${n}`, replies: [] }), page: true, replies: [{ text: next === undefined ? 'All right' : 'Go on', then: [], ...(next === undefined ? {} : { after: next }) }],
 }), undefined);
 export function toCall(state: GameState, { replies, ...call }: Omit<Written, 'when'>, { deeds = {}, sure = {}, likely: brings = {}, rock = 0, now, close = () => [] }: Around = {}): Call {
   const { id } = call, ready = ({ text, likely: usual, effects = [], deed, sure: always, after = [] }: Written['replies'][number], n: number): Reply => {

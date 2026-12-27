@@ -222,6 +222,8 @@ export const LASTING = 'captain-';
 /** Odo's call for help, and that he was fetched. Once in a charter, also when the contract has to be begun again. */
 export const SOS_HEARD = `${LASTING}3-sos`;
 export const FETCHED = `${LASTING}fetched`;
+/** What whoever has him in the store room has heard. */
+export const ABOARD: readonly string[] = [SOS_HEARD, FETCHED, `${LASTING}3-aboard`, `${LASTING}3-mirrel`];
 export const mustFetch = ({ tale, heard }: Profile): boolean => tale !== null && heard.includes(SOS_HEARD) && !heard.includes(FETCHED);
 /** Goes on with the story. Only a flight that was flown to its end can be skipped in the charters after this one: another may never have been seen. */
 export const fetched = (profile: Profile, flown: boolean): Profile => (mustFetch(profile) ? { ...profile, heard: [...profile.heard, FETCHED], unlocks: flown ? [...new Set([...profile.unlocks, FETCHED])] : profile.unlocks } : profile);

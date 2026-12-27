@@ -1,4 +1,4 @@
-import { craftAt, isFlagship } from '@game/fleet';
+import { isFlagship } from '@game/fleet';
 import { joinLacks, wouldCome } from '@game/joining';
 import { homeOf } from '@game/relations';
 import { contractOf, dayOf, type GameState } from '@game/state';
@@ -7,7 +7,7 @@ import { contract6 as old } from '../contract-6';
 
 const from = (day: number): When => (s) => dayOf(s) >= day;
 const comeForUs = ({ rocks: [anvil] }: GameState): boolean => anvil.ships.some(({ side }) => side === 'hollum');
-const hasNoShips: When = (s) => dayOf(s) >= 4 && craftAt(s, 0).every(isFlagship);
+const hasNoShips: When = (s) => dayOf(s) >= 4 && s.fleet.ships.every(isFlagship);
 /** What the crew say of turrets, and of a damaged command centre, is as true here as it was in the old story. */
 const { '6-bare': bare = () => false, '6-hurt': hurt = () => false } = old.when;
 
@@ -22,7 +22,8 @@ export const contract6: ContractCalls = {
     '6-raid': comeForUs,
     '6-bare': bare, '6-hurt': hurt,
     '6-engines': (s) => dayOf(s) >= (contractOf(s).later?.engine ?? 0),
-    '6-ask-roof': (s) => dayOf(s) >= 5 && s.relations.trust.grund < (contractOf(s).joins?.trust ?? 0),
+    // It is asked once, so not before it can be paid for. Any earlier, and it would win them for whoever they did not like.
+    '6-ask-roof': (s) => dayOf(s) >= 25 && s.rocks[0].stores.verdite >= 10 && s.relations.trust.grund < (contractOf(s).joins?.trust ?? 0),
     '6-ask-raid': (s) => s.joining.held > 0 && !comeForUs(s),
     '6-ask-read': wouldCome,
     '6-push-start': (s) => { const home = homeOf(s, 'grund'); return home !== undefined && !wouldCome(s) && joinLacks(s, home.rock, 'pushed') === null; },

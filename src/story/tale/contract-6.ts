@@ -13,11 +13,11 @@ export const PLAY_SIX: readonly [TaleTalk, TaleTalk] = [
 /** What the Elder says as we go. Nothing is settled before the two rocks touch, so all of it is true for whoever will push them. */
 const ELDER: readonly TaleCall[] = [
   {
-    id: '6-ask-roof', who: 'elder', when: 'Day 5 or later, while their trust is too low to ask them', lines: ['Everybody who comes here wants something. Sit. It is all right. We only like to know.', 'First, the roof. We do not talk about the old days under a hole.'],
+    id: '6-ask-roof', who: 'elder', when: 'Day 25 or later, once there are 10 verdite in store, while their trust is too low to ask them', lines: ['Everybody who comes here wants something. Sit. It is all right. We only like to know.', 'First, the roof. We do not talk about the old days under a hole.'],
     odo: 'Take them good verdite. They will look at the back of it.',
     replies: [
       { text: 'We will mend your roof', likely: 'Costs 10 verdite. The Elder trusts us more.', effects: [{ crates: { ore: 'verdite', n: -10 } }, { trust: { who: 'grund', n: 1 } }] },
-      { text: 'Not today', likely: 'Costs nothing. The hole stays, and so does the question.', effects: [] },
+      { text: 'Not today', likely: 'Costs nothing. The hole stays.', effects: [] },
     ],
   },
   { id: '6-ask-raid', who: 'elder', when: 'The first harbour raid has been held off', lines: ['The harbour\'s ships came, and you stood in front of us. We saw it. We see most things. We have no curtains.', 'Nobody has stood there before. It is a good place to stand.'], replies: [{ text: 'We were passing' }] },

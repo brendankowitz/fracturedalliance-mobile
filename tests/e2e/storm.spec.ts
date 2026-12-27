@@ -5,7 +5,7 @@ import { BUILD_TICKS } from '../../src/game/content';
 import { newBuilding, type GameState } from '../../src/game/state';
 import { apply, step } from '../../src/game/step';
 import { NEW_TALE, type Tale } from '../../src/game/tale';
-import { FETCHED, newProfile } from '../../src/progress/profile';
+import { ABOARD, newProfile } from '../../src/progress/profile';
 import { TALE_STORY } from '../../src/story/tale/contracts';
 import { touching } from './touching';
 import { again, expectReach, expectWhole, KEY, start } from './between';
@@ -28,7 +28,7 @@ async function open(page: Page, run: GameState, orders = ORDERS): Promise<string
   page.on('pageerror', (error) => errors.push(error.message));
   // Whatever may ring in this contract has been answered.
   run.relations.calls = [];
-  await start(page, { ...newProfile(7), tale: TALE, contract, path: ['1', '2', '3a', '4'], captain: 'smuggler', flown: true, heard: ['captain-marlow', 'captain-vex', 'captain-odo', 'captain-elder', FETCHED, ...[...opening, ...mid].map(({ id }) => id).filter((id) => !ORDERS.includes(id)), ...orders], run });
+  await start(page, { ...newProfile(7), tale: TALE, contract, path: ['1', '2', '3a', '4'], captain: 'smuggler', flown: true, heard: ['captain-marlow', 'captain-vex', 'captain-odo', 'captain-elder', ...ABOARD, ...[...opening, ...mid].map(({ id }) => id).filter((id) => !ORDERS.includes(id)), ...orders], run });
   return errors;
 }
 /** What the save says: how the court was opened, and how far the contract is. */

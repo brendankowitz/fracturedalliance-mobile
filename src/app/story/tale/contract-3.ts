@@ -4,6 +4,9 @@ import type { When } from '../call';
 
 const from = (day: number): When => (s) => dayOf(s) >= day;
 
+/** For whoever has never picked up: as soon as what the job is has been said. */
+export const LATE_WHEN = { '3-sos': () => true, '3-aboard': () => true, '3-mirrel': () => true } satisfies Readonly<Record<string, When>>;
+
 export const GUEST_WHEN = {
   '3-closed': () => true,
   // We fly out at once, and nobody leaves in the middle of a raid. What Marlow has to say about the job comes before it in the list.

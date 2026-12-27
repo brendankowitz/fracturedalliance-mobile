@@ -1,4 +1,5 @@
 /** Contract 4: Vex asks for more each time, and Odo says no each time. He is wrong, and only Vex's trust says so. */
+import { FETCHING } from './contract-3';
 import { ABOUT_THREE } from './recordings';
 import type { TaleContract } from './types';
 
@@ -18,6 +19,7 @@ export const CONTRACT_4: TaleContract = {
   brief: ['Ship 320 crates by day 140.', 'Vex will send a demand every 12 days, and each is worse than the last.'],
   opening: [
     { id: '4-hello', who: 'marlow', when: 'At the start', lines: ['The Magistrate would like to talk, captain. At you, mostly. You will find it all under Comms.', '320 crates by day 140, please. Try not to agree to anything over 40 credits before lunch.'], replies: [{ text: 'Noted' }] },
+    ...FETCHING,
     {
       id: '4-refuse', who: 'odo', look: 'hiding', when: 'As soon as Marlow has rung off', lines: ['Has the desk gone? Good. Listen. Vex will ask you for things. Say no, every time.', 'You do not pay somebody who blew up your ship. My ship. I am so angry that I am lending it to you.'],
       plain: 'Vex trusts you more for each demand you meet. Each one you refuse brings ships.',
@@ -70,7 +72,7 @@ export const CONTRACT_4: TaleContract = {
     },
     { id: '4-agent', who: 'odo', look: 'hiding', when: 'Day 80 or later', lines: ['Under Comms you can hire one agent, and send them to look, to meddle, or to make it seem that somebody else did it.', 'If they are caught, it costs you 2 trust. So hire a short one.'], replies: [{ text: 'People really do that?', after: [{ who: 'odo', look: 'hiding', lines: ['Make it seem like somebody else? All the time! ...Why are you looking at me like that?'] }] }, { text: 'Noted' }] },
     {
-      id: '4-mirrel', who: 'crew', when: 'Day 90 or later', lines: ['Mirrel here. I wrote to Odo the week I stopped flying for him, when Wren took over his rosters. I gave it in at the harbour post.', 'He never answered. I have held that against him ever since. He says that he never had it.'],
+      id: '4-mirrel', who: 'crew', only: { guest: true }, when: 'Day 90 or later', lines: ['Mirrel here. I wrote to Odo the week I stopped flying for him, when Wren took over his rosters. I gave it in at the harbour post.', 'He never answered. I have held that against him ever since. He says that he never had it.'],
       odo: 'There is a gap behind the sorting shelf. Things fall in. I have lost whole sandwiches.',
       replies: [{ text: 'Do you believe that?', after: [{ who: 'crew', lines: ['About the sandwiches, yes.'] }] }, { text: 'What was in the letter?', after: [{ who: 'crew', lines: ['That I would miss him. I had put it more rudely.'] }] }],
     },

@@ -58,6 +58,8 @@ export class Session {
   #noteFor = 0;
   /** The calls that were ignored, and for how many more seconds each of them keeps quiet. */
   readonly #ignored = new Map<string, number>();
+  /** The call that was answered, and with what, while they still speak about it. Nothing is paid or heard before the last page, so whoever comes back in the middle finds it as it was. */
+  #answered: { readonly call: Call; readonly reply: Reply } | null = null;
   #owed = 0;
   #sinceDraw = 0;
   readonly #watchers = new Set<() => void>();
@@ -143,8 +145,7 @@ export class Session {
   #ring(): void {
     // Nobody rings while the player steers.
     if ((this.glass && this.touched) || this.call !== null || this.state.result !== null || this.#byHand) return;
-    // One that was ignored a moment ago lets the others through.
-    this.call = nextCall(this.state, [...this.heard, ...this.#ignored.keys()], this.#charter);
+    this.call = nextCall(this.state, this.heard, this.#charter, [...this.#ignored.keys()]);
     if (this.call !== null) this.changed();
   }
   #look(): void { if (!this.heard.includes(PLAYS_ON) && this.state.result === null && !this.#byHand) this.hopeless = outOfReach(this.state); }
@@ -161,13 +162,15 @@ export class Session {
   }
   answer(reply = this.call?.replies[0]): void {
     if (this.call === null || reply === undefined || !this.canGive(reply)) return;
-    const { id, rock = 0, waits = false } = this.call;
+    const { call, reply: given } = this.#answered ?? { call: this.call, reply }, { id, rock = 0, waits = false } = call, next = reply.after ?? null;
+    this.#answered = next?.page === true ? { call, reply: given } : null;
+    this.call = next;
+    if (this.#answered !== null) { this.changed(); return; }
     // One that waits leaves the state when it is answered, and may come again.
     if (!waits) this.heard = [...this.heard, id];
-    this.call = reply.after ?? null;
-    for (const effect of reply.cost ?? []) this.send({ type: 'effect', rock, effect });
-    for (const command of reply.then) this.send(command);
-    if (reply.opens !== undefined) this.weighing = reply.opens;
+    for (const effect of given.cost ?? []) this.send({ type: 'effect', rock, effect });
+    for (const command of given.then) this.send(command);
+    if (given.opens !== undefined) this.weighing = given.opens;
     this.#ring();
     this.changed();
   }
