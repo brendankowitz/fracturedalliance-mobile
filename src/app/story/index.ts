@@ -106,7 +106,7 @@ const isLeaving = ({ tale }: GameState, heard: readonly string[]): boolean => ta
  */
 export const nextCall = (state: GameState, heard: readonly string[], charter: Charter, ignored: readonly string[] = []): Call | null => (isLeaving(state, heard) ? null : ringing(state, [...heard, ...ignored], charter));
 const ringing = (state: GameState, heard: readonly string[], charter: Charter): Call | null =>
-  (state.mode === 'quick' ? crisisCall(state) ?? quickCall(state) : storyCall(state, heard, charter)) ?? (isRaided(state) ? null : findCall(state, charter.truth ?? 'clerk') ?? tabCall(state, heard));
+  (state.mode === 'quick' ? crisisCall(state) ?? quickCall(state, charter) : storyCall(state, heard, charter)) ?? (isRaided(state) ? null : findCall(state, charter.truth ?? 'clerk') ?? tabCall(state, heard));
 
 /** Marlow, the first time the crew goes unpaid in a charter, and in each belt. */
 function tabCall(state: GameState, heard: readonly string[]): Call | null {

@@ -13,6 +13,7 @@ import { taleFrom } from '@progress/address';
 import type { Profile } from '@progress/profile';
 import { Game } from '../Game';
 import { Session } from '../Session';
+import { NO_CHARTER } from '../story/call';
 import { quickCall } from '../story/quick';
 import { loadTale } from '../story/told';
 import { TELLS } from '../tells';
@@ -190,12 +191,22 @@ it('says that people are free only when somebody worked there', () => {
 });
 it.each(['patches', 'owned'] as const)('rings once as %s begins, and not always with the same voice', (scenario) => {
   const heard = [4, 5].map((seed) => {
-    const state = newGame('2', seed, scenarioSetup(scenario), 'quick'), call = quickCall(state);
+    const state = newGame('2', seed, scenarioSetup(scenario), 'quick'), call = quickCall(state, NO_CHARTER);
     apply(state, { type: 'answered' });
-    for (let n = 0; n < 12 * DAY; n += 1) { step(state); expect(quickCall(state)).toBeNull(); }
+    for (let n = 0; n < 12 * DAY; n += 1) { step(state); expect(quickCall(state, NO_CHARTER)).toBeNull(); }
     return call?.id;
   });
-  expect(heard).toEqual([`belt-${scenario}-0`, `belt-${scenario}-1`]);
+  expect(heard).not.toContain(undefined);
+  expect(new Set(heard).size).toBe(2);
+});
+it('brings what those write whom we forced, and lets those ring whom we asked, if it still knows', () => {
+  const heard = (charter: object): string[] => [...new Set(Array.from({ length: 12 }, (_, seed) => { const call = quickCall(newGame('2', seed, scenarioSetup('owned'), 'quick'), { ...NO_CHARTER, ...charter }); return `${call?.who}: ${call?.lines[0]?.slice(0, 24)}`; }))].sort();
+  const marlow = 'marlow: Good morning, Your Majes', vex = 'vex: Your permit to exist has', form = 'crew: There is a form from Vex', stone = 'crew: There is a stone from th', tale = { kept: [], burned: [], vex: 'asked', elder: 'asked' };
+  expect(heard({ tale, ended: 'force' })).toEqual([marlow, vex]);
+  expect(heard({ tale: { ...tale, vex: 'stormed' }, ended: 'force' })).toEqual([form, marlow]);
+  expect(heard({ tale: { ...tale, elder: 'pushed' }, ended: 'force' })).toEqual([stone, marlow, vex]);
+  // Another charter has begun since, or ended in the other way.
+  for (const charter of [{}, { tale, ended: null }, { tale, ended: 'choice' }]) expect(heard(charter)).toEqual([form, stone, marlow]);
 });
 it('counts a building that was shut as spared, and asks for no other', () => {
   const state = begun('owned'), [anvil] = state.rocks, mine = anvil.buildings.find(({ kind }) => kind === 'mine');

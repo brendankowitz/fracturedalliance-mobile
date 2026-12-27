@@ -3,9 +3,11 @@ import { allSeen } from '@game/belt';
 import type { ContractId } from '@game/contracts';
 import { hasBerth } from '@game/fleet';
 import { canAnger } from '@game/relations';
+import type { End } from '@game/harbour';
 import type { GameState } from '@game/state';
 import { undecided } from '@game/storm';
 import type { Command } from '@game/systems';
+import type { Tale } from '@game/tale';
 import type { FigureId } from '@render/figures';
 import type { EndingId } from '../../story/endings';
 import { isFor, type SoFar, type TaleCall as Written, type TaleDeed, type TaleSpeaker, type TaleTalk } from '../../story/tale/types';
@@ -64,7 +66,7 @@ export interface Call {
 }
 
 /** What the story so far has to do with who calls. */
-export interface Charter { readonly truth: TruthId | null; readonly path: readonly ContractId[]; /** How the charter before this one ended. */ readonly before: EndingId | null }
+export interface Charter { readonly truth: TruthId | null; readonly path: readonly ContractId[]; /** How the charter before this one ended. */ readonly before: EndingId | null; /** What was settled in the new story, and how that ended. */ readonly tale?: Tale | null; readonly ended?: End | null }
 /** For a contract that stands by itself. */
 export const NO_CHARTER: Charter = { truth: null, path: [], before: null };
 export type When = (state: GameState, charter: Charter) => boolean;
