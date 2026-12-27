@@ -17,6 +17,7 @@ import { fleet, type FleetCommand, type FleetEvent } from './fleet';
 import { joining, type JoiningCommand, type JoiningEvent } from './joining';
 import { harbour, type HarbourCommand, type HarbourEvent } from './harbour';
 import type { JourneyEvent } from './journeys';
+import { line, type LineCommand, type LineEvent } from './line';
 import { orders, type OrdersCommand, type OrdersEvent } from './orders';
 import { plans, type PlansCommand, type PlansEvent } from './plans';
 import { quick, type QuickCommand, type QuickEvent } from './quick';
@@ -50,6 +51,7 @@ interface Commands {
   storm: StormCommand;
   joining: JoiningCommand;
   harbour: HarbourCommand;
+  line: LineCommand;
 }
 /** Whatever acts on a rock says which, in `rock`. */
 export type Command = Commands[keyof Commands];
@@ -75,6 +77,7 @@ interface Events {
   storm: StormEvent;
   joining: JoiningEvent;
   harbour: HarbourEvent;
+  line: LineEvent;
 }
 /** Whatever happens on a rock says which, in `rock`. */
 export type GameEvent = Events[keyof Events];
@@ -102,4 +105,4 @@ export interface System {
 }
 
 /** Relations come last, so that they see everything the others did to a rival in the same tick. */
-export const SYSTEMS: readonly System[] = [colony, trade, plans, belt, raid, orders, fleet, barrage, burn, finds, quick, crisis, sides, court, storm, joining, harbour, relations];
+export const SYSTEMS: readonly System[] = [colony, trade, plans, belt, raid, orders, fleet, barrage, burn, finds, quick, crisis, sides, court, storm, joining, harbour, line, relations];

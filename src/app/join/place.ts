@@ -79,7 +79,8 @@ function newDock(at: string): GameState {
   step(state);
   if (at === 'gate') return state;
   apply(state, { type: 'playEvidence' });
-  apply(state, { type: 'chooseEnd', end: 'force' });
+  apply(state, { type: 'chooseEnd', end: at === 'line' ? 'choice' : 'force' });
+  if (at === 'line') return state;
   // `dock-3`: the third deck is in front of us.
   const { push, streets } = state.harbour, deck = Math.max(0, Math.min(DECKS, Number(at) || 0) - 1);
   if (push === undefined || deck === 0) return state;

@@ -23,6 +23,7 @@ export { TALE_FORKS } from '../../../story/tale/forks';
 export { TALE_FINDS } from '../../../story/tale/finds';
 export { TALE_ENDINGS } from '../../../story/tale/endings';
 export { BOATS, JOINING, PUSHING } from '../../../story/tale/joining';
+export { LINE } from '../../../story/tale/line';
 export { TALE_PEOPLE } from '../../../story/tale/people';
 export { STORM } from '../../../story/tale/storm';
 export { RESCUE_LINES } from '../../../story/tale/rescue';
