@@ -45,6 +45,10 @@ export class Session {
   #away = false;
   /** Kinds that can be built from now on, until the player has seen them light up in the strip. */
   fresh: readonly Kind[] = [];
+  /** What is being decided about the court of the new story: which way, or whether to storm it after all. */
+  weighing: 'ways' | 'sure' | null = null;
+  /** We are on the way into the court, and the clock waits outside. */
+  entering = false;
   /** The sheet behind the Credits box. */
   money = false;
   readonly #charter: Charter;
@@ -75,7 +79,7 @@ export class Session {
   /** The rock of ours that the panels are about, also while the player looks at somebody else's. */
   get home(): Colony { return this.colony.owner === 'us' ? this.colony : this.state.rocks[0]; }
   /** Something lies over the game, so whatever was being held is let go of. */
-  get covered(): boolean { return this.call !== null || this.menu || this.money || this.choosing || this.deciding || this.hopeless !== null; }
+  get covered(): boolean { return this.call !== null || this.menu || this.money || this.weighing !== null || this.entering || this.choosing || this.deciding || this.hopeless !== null; }
   say(note: string): void { this.note = note; this.#noteFor = NOTE_SECONDS; }
   hush(): void { this.note = ''; this.#noteFor = 0; }
 
@@ -151,6 +155,7 @@ export class Session {
     this.call = reply.after ?? null;
     for (const effect of reply.cost ?? []) this.send({ type: 'effect', rock, effect });
     for (const command of reply.then) this.send(command);
+    if (reply.opens !== undefined) this.weighing = reply.opens;
     this.#ring();
     this.changed();
   }
@@ -185,5 +190,8 @@ export class Session {
   turnTo(rock: number): void { if (this.rock !== rock) { this.rock = rock; this.changed(); } }
   #putDown(): void { this.looks.board = { kind: null, cell: null }; this.looks.map = { rock: null, from: null, pull: null, spot: null }; this.changed(); }
   setMenu(open: boolean): void { this.menu = open; this.changed(); }
+  weigh(what: Session['weighing']): void { this.weighing = what; this.changed(); }
+  /** False when the door could not be opened after all, so that it can be tried again. */
+  enter(entering = true): void { this.entering = entering; this.changed(); }
   setMoney(open: boolean): void { this.money = open; this.changed(); }
 }

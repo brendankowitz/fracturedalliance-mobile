@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { newGame } from '@game/newGame';
 import { newBuilding } from '@game/state';
@@ -38,4 +38,12 @@ it('says to wait when there is too little left of the Annex, and what the wait i
   expect(barrageView.hint?.(session)).toContain('Each launch weakens it');
   annex?.buildings.splice(5);
   expect(barrageView.hint?.(session)).toBe('Only 5 left standing. Wait, and they will build more.');
+});
+it('names the great shield of the Annex as it always has, when it stops everything', () => {
+  const session = aiming(), { state } = session;
+  Object.assign(state.barrage, { sent: 1, stock: { ...state.barrage.stock, blast: 1 } });
+  cleanup();
+  session.looks.barrage = { ...session.looks.barrage, from: { x: -60, y: 0 }, to: { x: 60, y: 0 } };
+  render(<barrageView.Panel session={session} />);
+  expect(screen.getByTestId('launch').textContent).toContain('All stopped by the great shield');
 });

@@ -22,6 +22,7 @@ import { CLUES } from '../clues';
 import { findCall } from '../finds';
 import { quote, waitingCall } from '../people';
 import { faceOf, rivalOf, shortOf, speakerOf } from '../who';
+import { ORDERS } from '../../../story/tale/contract-5';
 import { TALE_CALLS } from '.';
 
 vi.stubGlobal('matchMedia', () => new EventTarget());
@@ -31,7 +32,7 @@ const game = (contract: ContractId, tale: Tale | null = NEW_TALE): GameState => 
 
 it('knows when every call of the new story comes, and asks for none that is not written', () => {
   for (const id of IDS) {
-    const { opening, mid } = TALE_STORY[id], written = [...opening, ...mid].map((call) => call.id);
+    const { opening, mid } = TALE_STORY[id], written = [...opening, ...mid].filter((call) => !ORDERS.includes(call)).map((call) => call.id);
     expect(Object.keys(TALE_CALLS[id].when).sort(), id).toEqual(written.sort());
   }
 });

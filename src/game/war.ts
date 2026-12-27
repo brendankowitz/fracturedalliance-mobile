@@ -11,6 +11,7 @@ import { TICKS_PER_SECOND } from './content';
 import { cruise, fitted, GUN_ADDS, hullOf, lookOf, OVERDRIVE, RACK, RAM, SHIELD_PART, WAR } from './hulls';
 import { ALTITUDE, inPicture, pickTarget } from './raid';
 import { createRng, type Rng } from './rng';
+import { isGuarded } from './storm';
 import { at, NOBODY, type Colony, type GameState, type Rocket, type Ship } from './state';
 import type { GameEvent } from './systems';
 
@@ -241,7 +242,8 @@ function pilot(state: GameState, colony: Colony, ship: Ship, events: GameEvent[]
   } else {
     const foe = home || escorts(ship) ? pickFoe(colony, ship, foes) : undefined;
     if (foe !== undefined && (ship.mode !== 'form' || !home || distance(foe, ship) < BREAK)) throttle = hunt(state, colony, ship, foe, events);
-    else if (home) { ship.mode = 'form'; ship.coast = LAP; throttle = formUp(state, colony, ship); }
+    // Over the court, ours wait for whoever is still coming up.
+    else if (home || (ship.side === 'us' && isGuarded(state, colony))) { ship.mode = 'form'; ship.coast = LAP; throttle = formUp(state, colony, ship); }
     else bomb(state, colony, ship, events);
   }
   keepApart(colony, ship);

@@ -26,7 +26,7 @@ export function worth(colony: Colony, kind: Kind, cell: number, want?: Ore): num
 }
 
 /** What to build before this, or null when it can go up or only takes waiting for. */
-function neededFirst(state: GameState, colony: Colony, kind: Kind): Kind | null {
+export function neededFirst(state: GameState, colony: Colony, kind: Kind): Kind | null {
   const plan = supply(state, colony, true), power = (what: Kind): boolean => powerOf(state, what) > plan.power - plan.powerUsed;
   if (kind !== 'solar' && powerOf(state, kind) > 0 && power(kind)) return 'solar';
   if (BUILDINGS[kind].workers <= colony.people - plan.workersUsed || roomIn(plan) > colony.people) return null;

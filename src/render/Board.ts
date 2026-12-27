@@ -19,6 +19,7 @@ import { Effects } from './Effects';
 import { gunOf, headOf, muzzlesOf, pointHead, type Gun } from './guns';
 import { Lights } from './Lights';
 import { Missiles } from './Missiles';
+import { Leaving } from './Leaving';
 import { landOf } from './Rock';
 import { Shards } from './Shards';
 import { motion } from './motion';
@@ -108,6 +109,7 @@ export class Board implements Scene<Look> {
   /** The hauler, and the one that it was a moment ago, which fades out. */
   readonly #haulers: readonly Turned[];
   readonly #comings = new Comings();
+  readonly #leaving: Leaving;
   /** The tick that was last drawn, with its part. */
   #drawn = 0;
   readonly #beam = new Graphics();
@@ -203,7 +205,8 @@ export class Board implements Scene<Look> {
       this.#far, this.#rock, this.#bells.view, this.#craters, this.#tiles, this.#beam, this.#things, this.#missiles.marks, this.#dome, this.over, this.#ships.shadows, this.#below.view, ...this.#haulers.map(({ view }) => view),
       this.#ships.view, this.#missiles.view, this.#guests, this.#effects.view, this.#above.view,
     );
-    this.#guests.addChild(this.#visitor.view);
+    this.#leaving = new Leaving(art);
+    this.#guests.addChild(this.#visitor.view, this.#leaving.view);
     app.stage.addChild(this.#sky, this.#tide.view, this.#dust, this.#world);
     this.resize(0, 0);
   }
@@ -269,7 +272,7 @@ export class Board implements Scene<Look> {
     for (const event of events) {
       if (!('rock' in event) || event.rock !== rock) continue;
       switch (event.type) {
-        case 'placed': case 'scrapped': { const p = this.#top(event.cell); this.#effects.puff(p.x, p.y + 10, 46, 0.9); break; }
+        case 'placed': case 'scrapped': case 'packedUp': { const p = this.#top(event.cell); this.#effects.puff(p.x, p.y + 10, 46, 0.9); break; }
         case 'built': case 'repaired': { const p = this.#top(event.cell); this.#effects.sparks(p.x, p.y, 10, 34, 0x8fe8ff); this.#effects.flash(p.x, p.y, 90, 0x8fe8ff, 0.3); break; }
         case 'drilled': { const p = this.#top(event.cell); this.#effects.boom(p.x, p.y + 12, 26); this.#effects.puff(p.x, p.y + 14, 60, 1.5); this.#shake = 0.4; break; }
         case 'dug': { const p = this.#top(event.cell); this.#effects.sparks(p.x, p.y + 12, 4, 20, 0xffd98a); break; }
@@ -372,6 +375,7 @@ export class Board implements Scene<Look> {
     this.#missiles.draw(state, colony, part, dt, look.title !== undefined, this.#above);
     this.#passBy(state, colony, part, look);
     this.#visit(state, colony, part, dt, look);
+    this.#leaving.draw(state, rock, part, dt, this.#below, this.#above);
     this.#shoot(colony, part);
     this.#below.end();
     this.#above.end();

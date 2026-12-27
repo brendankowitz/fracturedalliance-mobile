@@ -11,7 +11,7 @@ export const TRUCE: TaleCall = {
   ],
 };
 
-/** Shown between the two taps: taking the door off cannot be taken back, and closes the other way. */
+/** On the sheet between the two taps: taking the door off cannot be taken back, and closes the other way. */
 export const STORM_SURE = 'Vex can never be asked after this, and will not help us again. Any truce ends today.';
 
 /** Once it is stopped, whichever it was. Nobody knows yet what the orders mean. */
@@ -27,11 +27,11 @@ export const ORDERS: readonly TaleCall[] = [
     replies: [{ text: 'Bring them home' }],
   },
   {
-    id: '5-choose', who: 'odo', look: 'hiding', when: 'As soon as that is answered, and again each day for whoever said "Not yet"', lines: ['By way of the harbour! Of course! Everything goes by way of the harbour. That is what a harbour is.', 'It is Vex\'s seal, my friend. There it is again. Get your coat. We are going to take the door off.'],
+    id: '5-choose', who: 'odo', look: 'hiding', when: 'As soon as that is answered. Whoever said "Not yet" finds the same choice on the court\'s rock', lines: ['By way of the harbour! Of course! Everything goes by way of the harbour. That is what a harbour is.', 'It is Vex\'s seal, my friend. There it is again. Get your coat. We are going to take the door off.'],
     plain: 'Nobody has asked Vex about these orders yet.',
     replies: [
-      { text: 'We ask Vex first', likely: 'Costs 120 credits in court fees, and 10 days of waiting. Any truce holds.', effects: [{ credits: -120 }], deed: 'ask-vex', after: [{ who: 'odo', look: 'hiding', lines: ['Ask? You want to ask? ...Very well. But I am coming too. I shall stand behind you and breathe.'] }] },
-      { text: 'We take the door off', likely: 'Ends any truce with Vex. We storm the court now, with what we have, and Vex will not be our friend again.', deed: 'storm-vex', sure: STORM_SURE, after: [{ who: 'odo', look: 'hiding', lines: ['Good! Good. ...Why do I feel ill? It will be the beans.'] }] },
+      { text: 'We ask Vex first', likely: 'Costs 120 credits in court fees, and 10 days of waiting. Any truce holds.', deed: 'ask-vex', after: [{ who: 'odo', look: 'hiding', lines: ['Ask? You want to ask? ...Very well. But I am coming too. I shall stand behind you and breathe.'] }] },
+      { text: 'We take the door off', likely: 'Ends any truce with Vex. We storm the court now, with what we have, and Vex will not be our friend again.', deed: 'storm-vex', after: [{ who: 'odo', look: 'hiding', lines: ['Good! Good. ...Why do I feel ill? It will be the beans.'] }] },
       { text: 'Not yet', likely: 'Costs nothing. The orders stay on the table, and Odo walks round it.', effects: [] },
     ],
   },

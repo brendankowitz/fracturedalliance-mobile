@@ -71,11 +71,13 @@ const soFar = ({ tale, contract }: Chapter, path: readonly ContractId[], heard: 
 /** The name a call is kept under once it was heard. */
 const nameOf = ({ id, once }: TaleCall): string => (once === true ? LASTING + id : id);
 
+/** About the orders with the seal of the court, in the new story. */
+const courtCall = (state: GameState, heard: readonly string[]): Call | null => (state.tale === null || state.storm.rock === null ? null : taleWords().ordersCall(state, heard));
 /** What the story rings by itself. The contract's own calls come first, then what gives the truth away. */
 function storyCall(state: GameState, heard: readonly string[], charter: Charter): Call | null {
   const { opening, mid } = storyOf(state), all: readonly TaleCall[] = [...opening, ...mid], { when, deeds, sure, likely } = callsOf(state), now = soFar(state, charter.path, heard);
   const due = all.find((call) => !heard.includes(nameOf(call)) && isFor(call.only, now) && !isSilent(state, call.who) && when[call.id]?.(state, charter) === true);
-  const call = remembered(state, heard, charter) ?? (due === undefined ? helpCall(state, heard) ?? copyCall(state, heard) ?? clueCall(state, heard, charter) : { ...toCall(state, due, { deeds, sure, likely }), id: nameOf(due) });
+  const call = remembered(state, heard, charter) ?? (due === undefined ? courtCall(state, heard) ?? helpCall(state, heard) ?? copyCall(state, heard) ?? clueCall(state, heard, charter) : { ...toCall(state, due, { deeds, sure, likely }), id: nameOf(due) });
   if (call === null) return null;
   // The sky of a contract goes with the first word about the job, not with the news.
   const sky = call.id === all.find(({ look }) => look !== 'news')?.id && state.condition !== null ? CONDITIONS[state.condition] : null;
@@ -99,8 +101,8 @@ function tabCall(state: GameState, heard: readonly string[]): Call | null {
 
 /** What somebody has to say about how a contract ended. After a war it is whoever lost it, or whoever won it over us: the one we refused, or whose ships are there when we took no side. */
 export function lastWord(state: GameState, how: 'won' | 'late' | 'command'): Said {
-  const story = storyOf(state), { won, lost } = story, war = 'war' in story ? story.war : undefined, against = refusedBy(state) ?? state.rocks[0].ships.map(({ side }) => side).find((side) => side === 'hollum' || side === 'grund') ?? null, beaten = losers(state).find((who) => isBroken(state, who));
-  if (how === 'won' && 'forced' in story && story.forced !== undefined && state.joining.pieces.at(-1)?.how === 'pushed') return story.forced;
+  const story = storyOf(state), { won, lost, forced } = story, war = 'war' in story ? story.war : undefined, against = refusedBy(state) ?? state.rocks[0].ships.map(({ side }) => side).find((side) => side === 'hollum' || side === 'grund') ?? null, beaten = losers(state).find((who) => isBroken(state, who));
+  if (how === 'won' && forced !== undefined && state.joining.pieces.at(-1)?.how === 'pushed') return forced;
   if (how === 'won') return (beaten === undefined ? undefined : war?.beaten[beaten]) ?? oneOf(state, won);
   return oneOf(state, how === 'late' ? lost.deadline : (against === null ? undefined : war?.beatUs[against]) ?? lost.command);
 }

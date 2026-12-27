@@ -75,7 +75,9 @@ export class Adrift {
   readonly #window = new Container();
   readonly #him = new Container();
   readonly #glass = new Graphics().circle(0, 0, WINDOW.radius).fill(0xffffff);
-  #half: (() => Texture) | null = null;
+  /** Puts the boat there once more. */
+  #half: (() => void) | null = null;
+  #plain: Texture | null = null;
   #shards: { readonly view: Sprite; readonly out: Point; readonly spin: number; readonly from: Point }[] = [];
   readonly #lights: Lights;
   readonly #trail = new Graphics();
@@ -124,15 +126,17 @@ export class Adrift {
     this.#world.addChild(this.#dust.view, this.#beam, this.#shape, this.#trail, this.#wreckage, this.#boat, this.#ship.view, this.#lights.view, this.#marks, this.#effects.view, this.#guard.view);
     this.#view.addChild(this.#sky, this.#world, this.#veil, this.#stick);
     app.stage.addChild(this.#view);
-    art.later('half-boat').then((texture) => { if (!this.#view.destroyed) this.#moor(() => texture); }, () => { if (!this.#view.destroyed) this.#moor(() => standIn(app.renderer)); });
+    art.later('half-boat').then((texture) => { if (!this.#view.destroyed) this.#moor(() => texture); }, () => { if (!this.#view.destroyed) this.#moor(() => standIn(app.renderer), true); });
     art.later('figure-odo_blanket').then((texture) => { if (!this.#view.destroyed) this.#board(texture); }, () => undefined);
     this.resize(0);
   }
 
-  /** `half` gives the picture of the boat, and makes it again if it was made here. */
-  #moor(half: () => Texture): void {
-    this.#half = half;
+  /** `half` gives the picture of the boat, and makes it again if it was made here. What was `made` here is ours to throw away. */
+  #moor(half: () => Texture, made = false): void {
+    this.#half = () => { this.#moor(half, made); };
+    this.#plain?.destroy(true);
     const texture = half();
+    this.#plain = made ? texture : null;
     this.#hull.texture = texture;
     this.#hull.width = HALF.width * HALF.scale;
     this.#hull.height = HALF.height * HALF.scale;
@@ -140,7 +144,7 @@ export class Adrift {
     this.#cut(texture);
   }
   /** The pieces were made by the graphics chip, and go when it is taken away. */
-  restored(): void { if (this.#half !== null) this.#moor(this.#half); }
+  restored(): void { this.#half?.(); }
   #cut(texture: Texture): void {
     for (const { view } of this.#shards) view.destroy({ texture: true, textureSource: true });
     this.#shards = [];
@@ -415,5 +419,6 @@ export class Adrift {
     for (const { view } of this.#shards) view.texture.destroy(true);
     this.#view.destroy({ children: true });
     this.#cone.destroy(true);
+    this.#plain?.destroy(true);
   }
 }

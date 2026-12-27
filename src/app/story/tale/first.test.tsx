@@ -314,6 +314,7 @@ describe('Odo is not named at the harbour once it is Wren’s', () => {
     const old = words(null), now = words(NEW_TALE);
     expect(old.match(/Odo|odo/g)?.length).toBe(5);
     expect(now).not.toMatch(/Odo|odo/);
-    expect(now.match(/Wren|wren|the harbour/g)?.length).toBe(5);
+    // Contract 6 of the new story is no war, and its goal names nobody at the harbour.
+    expect(now.match(/Wren|wren|the harbour/g)?.length).toBe(3);
   });
 });

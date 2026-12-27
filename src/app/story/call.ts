@@ -3,6 +3,7 @@ import { allSeen } from '@game/belt';
 import type { ContractId } from '@game/contracts';
 import { hasBerth } from '@game/fleet';
 import type { GameState } from '@game/state';
+import { undecided } from '@game/storm';
 import type { Command } from '@game/systems';
 import type { FigureId } from '@render/figures';
 import type { EndingId } from '../../story/endings';
@@ -19,6 +20,8 @@ export interface Reply {
   readonly cost?: readonly Effect[];
   /** What it sets in motion, once it is paid for. */
   readonly then: readonly Command[];
+  /** The sheet that comes after it, where storming the court takes its second yes. */
+  readonly opens?: 'sure';
   /** What they say to that, at once. */
   readonly after?: Call;
 }
@@ -77,6 +80,7 @@ const NOT_TODAY: Written['replies'][number] = { text: 'Not today', likely: 'Cost
 
 /** Why an answer could not bring what it says, in words for the player: rocks cannot light up when none are dark, and a ship needs a berth. Null when it can. */
 export function useless(state: GameState, reply: Reply): string | null {
+  if (reply.then.some(({ type }) => type === 'askCourt')) return undecided(state, 'asked');
   const effects = reply.then.flatMap((command) => (command.type === 'effect' ? [command.effect] : []));
   if (effects.some((effect) => 'scan' in effect) && allSeen(state)) return 'Every rock is lit already.';
   return effects.some((effect) => 'ship' in effect) && !hasBerth(state) ? 'Every berth is taken.' : null;

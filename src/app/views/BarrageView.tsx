@@ -5,6 +5,7 @@ import { inPieces } from '@game/belt';
 import { distance, ground, SIZE } from '@game/board';
 import { onOurSide } from '@game/sides';
 import type { Colony, GameState } from '@game/state';
+import { isCalm, misdrawn, posts } from '@game/storm';
 import { forecast } from '@render/forecast';
 import { urlOf } from '@render/pictures';
 import { useSure } from '../components/useSure';
@@ -66,7 +67,7 @@ function Load({ session, aim }: { readonly session: Session; readonly aim: () =>
 
 function Aim({ session, target, back }: { readonly session: Session; readonly target: Colony; readonly back: () => void }): ReactElement {
   const { state } = session, look = session.looks.barrage, { from, to } = look, use = inUse(session), { asked, ask } = useSure<'launch'>();
-  const shots = from === null || to === null ? [] : fallOf(state.barrage.stock, use, from, to), { flat, hurt, soaked } = forecast(state, target.rock, shots), many = use.reduce((sum, kind) => sum + state.barrage.stock[kind], 0), why = grounded(state, target.rock);
+  const shots = from === null || to === null ? [] : fallOf(state.barrage.stock, use, from, to), { flat, hurt, soaked } = forecast(state, target.rock, shots), many = use.reduce((sum, kind) => sum + state.barrage.stock[kind], 0), why = grounded(state, target.rock) ?? (from === null || to === null ? null : misdrawn(state, target.rock, from, to));
   return (
     <>
       {/* A line drawn with a finger can go anywhere. These are for keys and screen readers. */}
@@ -90,7 +91,7 @@ function Aim({ session, target, back }: { readonly session: Session; readonly ta
           ask('launch', () => { if (from !== null && to !== null) { session.send({ type: 'barrage', rock: target.rock, from, to, use }); session.looks.barrage = { ...session.looks.barrage, ...NO_LINE }; } });
         }}>
           {asked === null ? `Launch ${missiles(many)}` : `Sure? Launch ${many}`}
-          <small>{why ?? (shots.length === 0 ? 'Draw a line first' : soaked === shots.length ? 'All stopped by the great shield' : `Flattens up to ${flat.length}${hurt.length > 0 ? `, hits ${hurt.length} more` : ''}`)}</small>
+          <small>{why ?? (shots.length === 0 ? 'Draw a line first' : soaked === shots.length ? target.rock === state.storm.rock ? 'All stopped by the shield' : 'All stopped by the great shield' : `Flattens up to ${flat.length}${hurt.length > 0 ? `, hits ${hurt.length} more` : ''}`)}</small>
         </button>
       </div>
     </>
@@ -99,7 +100,7 @@ function Aim({ session, target, back }: { readonly session: Session; readonly ta
 
 function BarragePanel({ session }: { readonly session: Session }): ReactElement {
   const { state } = session, [aiming, setAiming] = useState(loadedNow(state) > 0), [chosen, choose] = useState<number | null>(null), [shown, setShown] = useState<number | null>(null);
-  const targets = targetsOf(state), target = targets.find(({ rock }) => rock === chosen) ?? targets.find(({ rock }) => rock === state.barrage.annex) ?? targets[0], air = airborne(state);
+  const targets = targetsOf(state), target = targets.find(({ rock }) => rock === chosen) ?? targets.find(({ rock }) => rock === (isCalm(state) ? state.storm.rock : state.barrage.annex)) ?? targets[0], air = airborne(state);
   // From the silos to the target, with the missiles. The answer stays up until it has been read.
   const { last } = state.barrage, landed = air === null && last !== null && shown === last.id && session.looks.barrage.from === null ? last : null, aloft = air?.salvo.id;
   if (aloft !== undefined && aloft !== shown) setShown(aloft);
@@ -140,8 +141,9 @@ export const barrageView: View<'barrage'> = {
     const stops = greatShield(state, colony.rock);
     if (colony.rock === state.barrage.annex && colony.buildings.length < 6) return `Only ${colony.buildings.length} left standing. Wait, and they will build more.`;
     if (stops === Infinity) return `Their shield stops everything until they fire, on day ${firesOn(state)}. Each launch weakens it.`;
-    if (from === null || to === null) return `Drag across their rock to draw the strike.${stopped ? ' The clock is stopped.' : ''}`;
-    if (stops > 0) return `Their great shield stops the first ${stops}. Decoys go first.`;
+    if (from !== null && to !== null && misdrawn(state, colony.rock, from, to) !== null) return 'That line hits the courthouse. Draw round it.';
+    if (from === null || to === null) return colony.rock === state.storm.rock ? `Drag round the courthouse. ${posts(state)} posts have to go.` : `Drag across their rock to draw the strike.${stopped ? ' The clock is stopped.' : ''}`;
+    if (stops > 0) return `${colony.rock === state.storm.rock ? 'Their shield posts stop' : 'Their great shield stops'} the first ${stops}. Decoys go first.`;
     return distance(from, to) < 110 ? 'A short line. It hits hard.' : 'A long line. It hits wide.';
   },
   drag(session, scene, { from, to, phase }) {
