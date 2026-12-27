@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { shutBecause } from '@game/harbour';
 import type { Tale } from '@game/tale';
@@ -101,6 +101,31 @@ it.each([['-open', ALL, ['last-four', 'last-four'], 'Somebody rang. Somebody pic
   expect(screen.getByTestId('last').textContent).toBe(last);
   panel.tap('close-story');
   expect(session.state.harbour.phase).toBe('over');
+});
+
+it.each(['-open', '-over'] as const)('the last scene goes on where it was when the game is opened again in the middle of it: %s', async (where) => {
+  let session = await at(where, ALL);
+  const heard: string[] = [], whole: string[] = [], first = show(session);
+  while (screen.queryByTestId('says') !== null || screen.queryByTestId('recording') !== null) { whole.push(first.text()); first.tap('answer'); }
+  cleanup();
+  session = await at(where, ALL);
+  for (let taps = 0; taps < whole.length; taps += 1) {
+    const panel = show(session), steps = session.told;
+    heard.push(panel.text());
+    // A recording is played again from its beginning, so it is heard to its end here.
+    do panel.tap('answer'); while (session.told === steps && screen.queryByTestId('last') === null);
+    cleanup();
+    session = new Session(session.state, session.heard, true);
+    show(session);
+    const over = screen.queryByTestId('last') !== null;
+    cleanup();
+    if (over) break;
+  }
+  expect(heard.length).toBeGreaterThan(5);
+  expect(new Set(heard).size).toBe(heard.length);
+  expect(whole.filter((text) => heard.includes(text))).toEqual(heard);
+  show(session);
+  expect(screen.getByTestId('last')).toBeDefined();
 });
 
 it('the card on the map leads to the gate once we lie there, and offers no flight', async () => {
