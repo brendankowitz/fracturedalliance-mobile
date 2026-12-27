@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { DAY } from '@game/content';
 import { newGame } from '@game/newGame';
-import { stayCost } from '@game/owned';
+import { crewOf, stayCost } from '@game/owned';
 import { scenarioSetup } from '@game/quick';
 import { finished, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
@@ -101,12 +101,39 @@ it('says who leaves with the next hauler and what it costs to keep them, and tak
   const state = begun('owned'), session = new Session(state, [], false), cost = stayCost(state);
   function Both(): ReactElement { useSession(session); return <><Header session={session} /><tradeView.Panel session={session} /></>; }
   render(<Both />);
-  expect(document.body.textContent).toMatch(new RegExp(`leaves? with it, or ${cost} cr`));
+  expect(document.body.textContent).toMatch(new RegExp(`leaves?The \\w+, or ${cost} cr`));
   const { credits } = state;
-  press(/who want/);
+  press(/to stay/);
   expect(state.credits).toBe(credits);
-  press(/^Really pay/);
-  expect([state.credits, state.owned.paid]).toEqual([credits - cost, true]);
+  press(/^Pay \d+\?/);
+  expect([state.credits, state.owned.answer]).toEqual([credits - cost, 'paid']);
+});
+it('puts out the building of whoever has had enough, on the second tap, and says so in Trade and on the rock', () => {
+  const state = begun('owned'), session = new Session(state, [], false), crew = crewOf(state);
+  if (crew === undefined) throw new Error('Nobody works');
+  function Both(): ReactElement { useSession(session); return <><tradeView.Panel session={session} /><rockView.Panel session={session} /></>; }
+  render(<Both />);
+  act(() => { session.looks.board = { kind: null, cell: crew.cell }; session.setSpeed(0); });
+  screen.getByText(/^Its crew has had enough/);
+  press(/^Put out the/);
+  expect(state.owned.answer).toBeNull();
+  press(/^Dark for good/);
+  expect(state.owned.answer).toBe('out');
+  screen.getByText('It stays dark');
+  screen.getByText(/^Dark for good\. Scrap it/);
+  expect(screen.queryByTestId('shut')).toBeNull();
+});
+it('sends people to the light once there are enough without work', () => {
+  const state = begun('owned'), session = new Session(state, [], false), [anvil] = state.rocks;
+  state.owned.light = { is: 'people', needs: 3, brings: 5, back: null };
+  anvil.people = 0;
+  function Trade(): ReactElement { useSession(session); return <tradeView.Panel session={session} />; }
+  render(<Trade />);
+  expect(screen.getByTestId('look')).toHaveProperty('disabled', true);
+  act(() => { anvil.people = 40; session.setSpeed(0); });
+  press(/^Send 3 to the light/);
+  expect(anvil.people).toBe(37);
+  screen.getByText('3 have gone to look');
 });
 it('shuts a building and opens it again, for nothing', () => {
   const state = begun('owned'), session = new Session(state, [], false), mine = state.rocks[0].buildings.find((b) => b.kind === 'mine' && finished(b));

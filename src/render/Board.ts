@@ -6,6 +6,7 @@ import { beltRock } from '@game/belt';
 import { effectHere, isIdle, openTo } from '@game/colony';
 import { BUILD_TICKS, TICKS_PER_SECOND, type Kind } from '@game/content';
 import { markOn } from '@game/glue';
+import { isOwned } from '@game/owned';
 import { isPatches } from '@game/patches';
 import { placeOf, wayBetween, type Piece } from '@game/pieces';
 import { inPicture, isWar, targetsOver } from '@game/raid';
@@ -20,6 +21,7 @@ import { Effects } from './Effects';
 import { gunOf, headOf, muzzlesOf, pointHead, type Gun } from './guns';
 import { Lights } from './Lights';
 import { Missiles } from './Missiles';
+import { Empty } from './Empty';
 import { Neighbours } from './Neighbours';
 import { Leaving } from './Leaving';
 import { landOf } from './Rock';
@@ -124,6 +126,7 @@ export class Board implements Scene<Look> {
   #parting: Parting | null = null;
   readonly #callers: Callers;
   #neighbours: Neighbours | null = null;
+  #empty: Empty | null = null;
   /** Whoever passes behind the rock, behind the title, and their flames. */
   readonly #far = new Container();
   readonly #flames: Lights;
@@ -770,6 +773,8 @@ export class Board implements Scene<Look> {
     if (parting !== undefined) { this.#leave(parting); return; }
     if (this.#neighbours === null && isPatches(state)) { this.#neighbours = new Neighbours(this.#art, state); this.#far.addChildAt(this.#neighbours.view, 0); }
     this.#neighbours?.update(state, dt);
+    if (this.#empty === null && isOwned(state)) { this.#empty = new Empty(this.#art); this.#far.addChildAt(this.#empty.far, 0); this.over.addChild(this.#empty.bag); }
+    this.#empty?.update(state, dt, (cell) => this.#spot(cell));
     this.#callers.view.visible = home;
     if (home) this.#callers.draw(state, part, this.#below);
     const odo = home ? odoPose(state, part) : null;

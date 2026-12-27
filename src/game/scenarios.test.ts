@@ -1,8 +1,8 @@
 import { expect, it, describe } from 'vitest';
 import { roomIn, supply } from './colony';
-import { DAY } from './content';
+import { BUILDINGS, DAY } from './content';
 import { newGame } from './newGame';
-import { stayCost, wantOut } from './owned';
+import { crewOf, goAnyway, goersOf, stayCost, wantOut } from './owned';
 import { FULL_PAY, INSTEAD, isPressing, PATIENCE, PEOPLES, SUPPER, staysHome, type People } from './patches';
 import { nextRaid } from './raid';
 import { scenarioSetup, scoreOf } from './quick';
@@ -84,7 +84,7 @@ describe('Concord in patches', () => {
     const state = begin('patches');
     while (state.patches.visit < SUPPER) visit(state, true);
     Object.assign(state.patches.short, { kryll: PATIENCE, us: 1 });
-    const failed = structuredClone(state);
+    const failed = JSON.parse(JSON.stringify(state)) as GameState;
     expect(visit(failed, false)).toContainEqual({ type: 'supperOver', held: false });
     expect(failed.patches.short).toEqual(state.patches.short);
     expect(visit(state, true)).toContainEqual({ type: 'supperOver', held: true });
@@ -152,19 +152,62 @@ describe('Concord owned', () => {
       expect(canBorrow({ ...state, credits: 0 })).toBe(false);
     }
   });
-  it('takes as many away as it said, and nobody once they are paid, for more each time', () => {
+  it('takes as many away as it said, and nobody once they are paid, though half of them ask again, for more', () => {
     const state = begin('owned');
     step(state);
     for (let n = 0; n < 4; n += 1) { const many = wantOut(state), { people } = state.rocks[0]; until(state, 'undocked'); expect(state.rocks[0].people).toBe(people - many); }
-    const cost = stayCost(state), { people } = state.rocks[0], { credits } = state;
+    const cost = stayCost(state), many = wantOut(state), { people } = state.rocks[0], { credits } = state;
     expect(apply(state, { type: 'keepPeople' })).toEqual([{ type: 'peoplePaid' }]);
     expect(state.credits).toBe(credits - cost);
     expect(apply(state, { type: 'keepPeople' })).toEqual([]);
+    expect(apply(state, { type: 'putOut' })).toEqual([]);
     until(state, 'undocked');
     expect(state.rocks[0].people).toBe(people);
-    expect(state.owned.paid).toBe(false);
-    expect(stayCost(state)).toBeGreaterThan(cost);
+    expect(state.owned.answer).toBe(null);
+    expect(wantOut(state)).toBeGreaterThan(Math.ceil(many / 2));
+    expect(stayCost(state) / wantOut(state)).toBeGreaterThan(cost / many);
     expect(scoreOf(state)).toBe(5);
+  });
+  it('puts out what the next to leave work in, for good, and keeps most of them', () => {
+    const state = begin('owned');
+    step(state);
+    const crew = crewOf(state), many = wantOut(state), { people } = state.rocks[0];
+    if (crew === undefined) throw new Error('Nobody works');
+    expect(apply(state, { type: 'putOut' })).toEqual([{ type: 'putOut', rock: 0, cell: crew.cell }]);
+    expect(apply(state, { type: 'shut', rock: 0, cell: crew.cell })).toEqual([]);
+    expect([crew.on, goersOf(state)]).toEqual([false, goAnyway(many)]);
+    until(state, 'undocked');
+    expect(state.rocks[0].people).toBe(people - goAnyway(many));
+    expect(crewOf(state)).not.toBe(crew);
+  });
+  it('is not the same crew every time, nor in every belt', () => {
+    const met = [1, 2, 3, 4].map((seed) => { const state = begin('owned', seed); step(state); return Array.from({ length: 5 }, () => { const kind = crewOf(state)?.kind; until(state, 'undocked'); return kind; }).join(' '); });
+    expect(new Set(met).size).toBe(4);
+    for (const kinds of met) expect(new Set(kinds.split(' ')).size).toBeGreaterThan(1);
+  });
+  it('shows a light on an empty rock, and gives something back only to who has people to send', () => {
+    const found = new Set<string>();
+    for (let seed = 1; seed < 9; seed += 1) {
+      const state = begin('owned', seed), [anvil] = state.rocks;
+      for (const { kind, cell } of [...anvil.buildings]) if (BUILDINGS[kind].workers > 0 && kind !== 'turret') apply(state, { type: 'shut', rock: 0, cell });
+      while (state.owned.light === null) { until(state, 'undocked'); anvil.people = 20; state.raid.coming = []; }
+      const { light } = state.owned;
+      anvil.people = supply(state, anvil).workersUsed + light.needs - 1;
+      expect(apply(state, { type: 'sendOut' })).toEqual([]);
+      anvil.people = 20;
+      expect(apply(state, { type: 'sendOut' })).toEqual([{ type: 'sentOut' }]);
+      expect(anvil.people).toBe(20 - light.needs);
+      expect(apply(state, { type: 'sendOut' })).toEqual([]);
+      until(state, 'undocked');
+      state.raid.coming = [];
+      expect(state.owned.light).toBe(light);
+      const want = wantOut(state), { people } = anvil;
+      until(state, 'broughtBack');
+      expect(anvil.people).toBe(people - want + light.needs + (light.is === 'people' ? light.brings : 0));
+      expect(state.owned.light).toBeNull();
+      found.add(light.is);
+    }
+    expect(found.size).toBe(2);
   });
   it('lets a building be shut and opened for nothing, and gives its workers to the next one', () => {
     const state = begin('owned');

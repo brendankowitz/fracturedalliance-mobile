@@ -2,7 +2,7 @@
 import { useState, type ReactElement } from 'react';
 import { stored, storeSize } from '@game/colony';
 import { DAY, LOAN, ORE, ORES, TANK, type Ore } from '@game/content';
-import { isOwned, stayCost, wantOut } from '@game/owned';
+import { goAnyway, goersOf, idleOn, isOwned, stayCost, wantOut } from '@game/owned';
 import { isPatches } from '@game/patches';
 import { rest } from '@game/quick';
 import { isTide } from '@game/tide';
@@ -14,6 +14,7 @@ import { nameOfOrder } from '../components/Orders';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
 import { shortOf } from '../story/who';
+import { thisOne, tired } from '../tells/owned';
 import { days } from '../tells/words';
 import { tapRock } from './RockView';
 import type { View } from './view';
@@ -47,12 +48,30 @@ function Fill({ session }: { readonly session: Session }): ReactElement {
   );
 }
 
-/** Pays whoever would leave with the next hauler. */
+/** The two answers to those who would leave with the next hauler: money, or their building. */
 function Keep({ session }: { readonly session: Session }): ReactElement {
-  const { asked, ask } = useSure<'keep'>(), { state } = session, cost = stayCost(state), many = wantOut(state), { paid } = state.owned;
+  const { asked, ask, forget } = useSure<'keep' | 'out'>(), { state } = session, cost = stayCost(state), many = wantOut(state), crew = tired(state), { answer } = state.owned;
+  if (asked !== null && answer !== null) forget();
+  if (answer !== null) { const n = goersOf(state); return <button type="button" className="go whole" data-testid="keep" disabled>{answer === 'paid' ? 'They stay' : 'It stays dark'}<small>{thisOne(state)} {n === 0 ? 'goes without them' : `takes ${n}`}</small></button>; }
   return (
-    <button type="button" className={`go whole ${asked === null ? '' : 'hot'}`} data-testid="keep" disabled={paid || state.credits < cost} onClick={() => { ask('keep', () => { session.send({ type: 'keepPeople' }); }); }}>
-      {paid ? 'They stay' : asked === null ? `Pay ${many === 1 ? 'the 1 who wants' : `the ${many} who want`} to leave` : `Really pay ${cost}?`}<small>{paid ? 'Until the hauler after this one' : `${cost} cr, and more the next time`}</small>
+    <div className="actions">
+      <button type="button" className={`go ${asked === 'keep' ? 'hot' : ''}`} data-testid="keep" disabled={many === 0 || state.credits < cost} onClick={() => { ask('keep', () => { session.send({ type: 'keepPeople' }); }); }}>
+        {asked === 'keep' ? `Pay ${cost}?` : `Pay ${many === 1 ? 'the 1' : `all ${many}`} to stay`}<small>{asked === 'keep' ? 'Half will ask again' : `${cost} cr, and more next time`}</small>
+      </button>
+      <button type="button" className={`go ${asked === 'out' ? 'hot' : 'dim'}`} data-testid="out" disabled={crew === null} onClick={() => { ask('out', () => { session.send({ type: 'putOut' }); }); }}>
+        {crew === null ? 'Nothing to put out' : asked === 'out' ? 'Dark for good?' : `Put out the ${crew.what}`}<small>{crew === null ? 'Nobody has work' : `Then ${goAnyway(many) || 'nobody'} of ${many} will leave`}</small>
+      </button>
+    </div>
+  );
+}
+/** Sends people to the light on the empty rock, once there is one. */
+function Look({ session }: { readonly session: Session }): ReactElement | null {
+  const { state } = session, { light } = state.owned;
+  if (light === null) return null;
+  const gone = light.back !== null, free = Math.max(0, idleOn(state));
+  return (
+    <button type="button" className="go" data-testid="look" disabled={gone || free < light.needs} onClick={() => { session.send({ type: 'sendOut' }); }}>
+      {gone ? `${light.needs} have gone to look` : `Send ${light.needs} to the light`}<small>{gone ? `Back after ${(light.back ?? 0) - state.owned.seen === 1 ? 'this hauler' : '2 haulers'}` : `${free} without work`}</small>
     </button>
   );
 }
@@ -79,6 +98,8 @@ function TradePanel({ session }: { readonly session: Session }): ReactElement {
       {sure === of ? <>Pay {TANK.cost} cr?<small>{name} for {TANK.people} people, {TANK.days} days</small></> : <>{name} tank<small>{TANK.cost} cr, {TANK.days} days</small></>}
     </button>
   );
+  // Ships with an order have no tanks, and nobody runs short of air where people only ever leave.
+  const tanked = (!patches || buying) && !isOwned(state);
   const wait = Math.ceil((here ? staysFor(state) : clock.ticks) / DAY);
   return (
     <section className="trade" aria-label="Trade">
@@ -96,8 +117,9 @@ function TradePanel({ session }: { readonly session: Session }): ReactElement {
       {owed > 0 && <p className="amber">{owed === 1 ? 'The next crate repays Marlow. It still counts.' : `The next ${owed} crates repay Marlow. They still count.`}</p>}
       {patches && !buying && <Fill session={session} />}
       <div className="actions">
-        {(!patches || buying) && tank('air', 'Air')}
-        {(!patches || buying) && tank('water', 'Water')}
+        {tanked && tank('air', 'Air')}
+        {tanked && tank('water', 'Water')}
+        {isOwned(state) && <Look session={session} />}
         {asks ? (
           <button type="button" className="go" data-testid="give" disabled={wanted === null} onClick={() => { for (const { ore, crates } of wanted ?? []) session.send({ type: 'load', rock, ore, crates }); }}>Fill it<small>{wanted === null ? 'Not enough yet' : `${wanted.reduce((sum, load) => sum + load.crates, 0)} crates`}</small></button>
         ) : (

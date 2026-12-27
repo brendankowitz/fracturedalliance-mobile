@@ -3,7 +3,7 @@ import { CELLS } from '@game/board';
 import { canBuild, costToBuild, fits, lacking, oreUnder, roomIn, stored, storeSize, supply, tightest } from '@game/colony';
 import { BUILDINGS, DAY, ORES, TICKS_PER_SECOND, type Kind, type Ore } from '@game/content';
 import { newGame } from '@game/newGame';
-import { stayCost, wantOut } from '@game/owned';
+import { crewOf, idleOn, isOut, stayCost } from '@game/owned';
 import { isLast, staysHome, SUPPER, type Order } from '@game/patches';
 import { canDeepen, drillCost, scenarioSetup } from '@game/quick';
 import type { Scenario } from '@game/rules';
@@ -73,24 +73,44 @@ function inPatches(state: GameState, careful: boolean): void {
 
 /** What it can do without, the first first. What keeps the others breathing is not on it. */
 const SHUTS: readonly Kind[] = ['refinery', 'canteen', 'mine', 'popgun', 'turret'];
-function inOwned(state: GameState, careful: boolean): void {
-  const [anvil] = state.rocks, clock = hauler(state), store = storeSize(anvil);
+/** Three ways of taking care: pay them for as long as there is money, put out whatever they are tired of, or whichever of the two is cheaper this time. */
+export type Way = 'pays' | 'shuts' | 'both';
+function inOwned(state: GameState, careful: boolean, way: Way): void {
+  const [anvil] = state.rocks, clock = hauler(state), store = storeSize(anvil), { owned } = state;
   if (clock.docked) for (const ore of ORES) apply(state, { type: 'load', rock: 0, ore, crates: 99 });
   if (!careful) { if (state.tick % (3 * DAY) === 0 && !build(state, 'mine', 0)) build(state, 'vault', 0); return; }
   mend(state);
-  if (clock.docked && staysFor(state) <= DAY && wantOut(state) > 0 && state.credits >= stayCost(state) + 90) apply(state, { type: 'keepPeople' });
+  // Whoever has no work can go and look.
+  if (owned.light !== null && owned.light.back === null) {
+    if (idleOn(state) >= owned.light.needs) apply(state, { type: 'sendOut' });
+  }
+  const crew = crewOf(state), cost = stayCost(state), pays = state.credits >= cost + 60;
+  if (clock.docked && staysFor(state) <= DAY && owned.answer === null) {
+    const guns = anvil.buildings.filter((b) => isTurret(b) && b.on).length, dear = crew !== undefined && isTurret(crew) && guns <= 1 + owned.seen / 4;
+    // Together: money while it is cheap for how many it keeps, and never the last guns.
+    const pay = way === 'pays' || (way === 'both' && (dear || cost < 0.55 * state.credits));
+    if (pay && pays) apply(state, { type: 'keepPeople' });
+    else if (way !== 'pays' && !dear) apply(state, { type: 'putOut' });
+  }
   const plan = supply(state, anvil, true);
   // Guns first: whoever is short of workers shuts what matters least.
   if (plan.workersUsed > anvil.people) { for (const kind of SHUTS) { const b = anvil.buildings.find((one) => one.kind === kind && one.shut !== true && finished(one)); if (b !== undefined) { apply(state, { type: 'shut', rock: 0, cell: b.cell }); return; } } }
-  const guns = anvil.buildings.filter(isTurret).length, wantGuns = Math.min(8, 1 + state.owned.seen / 2), keep = stayCost(state) * 0.6;
+  const guns = anvil.buildings.filter((b) => isTurret(b) && b.shut !== true).length, wantGuns = Math.min(8, 1 + owned.seen / 2), keep = way === 'shuts' ? 100 : cost * 0.6;
+  // Money is no use to whoever shuts things: it buys work for those who stay, and room for it.
+  if (way === 'shuts' && anvil.buildings.filter((b) => BUILDINGS[b.kind].workers > 0 && b.on).length < 5) {
+    if (build(state, 'mine', 100) || build(state, 'turret', 100)) return;
+    const dark = anvil.buildings.find((b) => isOut(state, b));
+    if (dark !== undefined) apply(state, { type: 'scrap', rock: 0, cell: dark.cell });
+    return;
+  }
   if (guns < wantGuns) { build(state, 'turret', state.raid.coming.length > 0 ? 100 : keep); return; }
-  if (have(state, 'mine') < 7 && state.owned.seen < 12) { build(state, 'mine', keep); return; }
-  if (store < 40 + 2 * state.owned.seen) { build(state, 'vault', keep); return; }
+  if (anvil.buildings.filter((b) => b.kind === 'mine' && b.shut !== true).length < 7 && owned.seen < 14) { build(state, 'mine', keep); return; }
+  if (store < 40 + 2 * owned.seen) { build(state, 'vault', keep); return; }
   if (have(state, 'refinery') < 2) build(state, 'refinery', keep);
 }
 
 export interface Outcome { readonly state: GameState; /** Of play at the usual pace. */ readonly minutes: number; readonly hits: number; readonly over: 'alone' | 'empty' | 'command' | 'endless' }
-export function playScenario(scenario: Scenario, seed: number, careful: boolean, look?: (state: GameState) => void, days = 700): Outcome {
+export function playScenario(scenario: Scenario, seed: number, careful: boolean, look?: (state: GameState) => void, days = 700, way: Way = 'both'): Outcome {
   const state = newGame('2', seed, scenarioSetup(scenario), 'quick'), [anvil] = state.rocks;
   let hits = 0;
   // Both calls are only words.
@@ -98,7 +118,7 @@ export function playScenario(scenario: Scenario, seed: number, careful: boolean,
   while (state.result === null && dayOf(state) < days) {
     for (const { type } of step(state)) if (type === 'hit' || type === 'destroyed') hits += 1;
     look?.(state);
-    if (state.tick % 20 === 0) (scenario === 'patches' ? inPatches : inOwned)(state, careful);
+    if (state.tick % 20 === 0) { if (scenario === 'patches') inPatches(state, careful); else inOwned(state, careful, way); }
   }
   const over = state.result === null ? 'endless' : !anvil.buildings.some(({ kind }) => kind === 'command') ? 'command' : anvil.people <= 0 ? 'empty' : 'alone';
   return { state, minutes: state.tick / TICKS_PER_SECOND / 60, hits, over };

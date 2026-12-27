@@ -1,25 +1,49 @@
 /** What there is to say in the belt that is all ours. */
 import { supply } from '@game/colony';
-import { DAY } from '@game/content';
-import { isOwned, stayCost, wantOut } from '@game/owned';
-import { finished } from '@game/state';
+import { DAY, type Kind } from '@game/content';
+import { crewOf, goersOf, idleOn, isOwned, wantOut } from '@game/owned';
+import { finished, type GameState } from '@game/state';
 import { hauler, staysFor } from '@game/trade';
 import type { Tells } from './tells';
+import { where } from '../where';
 import { days } from './words';
+
+/** Who works in what, and what they call it. */
+const CREWS: Readonly<Partial<Record<Kind, readonly [who: string, what: string]>>> = {
+  mine: ['miners', 'mine'], refinery: ['smelters', 'refinery'], canteen: ['cooks', 'canteen'], popgun: ['gunners', 'pop gun'], turret: ['gunners', 'turret'], catcher: ['gunners', 'catcher'], engine: ['stokers', 'engine'], silo: ['gunners', 'silo'],
+};
+/** The crew that has had enough, and what they work in. Null when everybody who is left is without work. */
+export function tired(state: GameState): { readonly who: string; readonly what: string; readonly cell: number } | null {
+  const b = crewOf(state), names = b && CREWS[b.kind];
+  return b === undefined || names === undefined ? null : { who: names[0], what: names[1], cell: b.cell };
+}
+/** Which hauler all this is about: the one that is here, or else the next one. */
+export const thisOne = (state: GameState): string => (hauler(state).docked ? 'This hauler' : 'The next hauler');
+const goes = (n: number, state: GameState): string => (n === 0 ? `${thisOne(state)} goes without them.` : `${thisOne(state)} takes ${n}.`);
 
 export const ownedTells: Tells = {
   notes: {
-    peoplePaid: () => 'They have put their bags down. The next hauler goes without them.',
+    peoplePaid: (_, state) => `They have put their bags down. ${goes(0, state)}`,
+    putOut: (_, state) => `It stays dark now, and most of them have found something else to do. ${goes(goersOf(state), state)}`,
     shut: () => 'Shut. It needs nobody now, and costs nothing.',
     opened: () => 'Open again.',
+    lightSeen: () => 'There is a light on a rock that was empty. Somebody could go and look: open Trade.',
+    sentOut: () => 'They have gone to look. They are back when two more haulers have left.',
+    broughtBack: ({ is, brings }) => (is === 'people' ? `They are back, and ${brings} more with them. Somebody had stayed there.` : `They are back, with ${brings} credits. Nobody had come for them.`),
   },
-  cues: { peoplePaid: { name: 'sell', pitch: -4 }, shut: { name: 'powerCut' }, opened: { name: 'built' } },
+  cues: { peoplePaid: { name: 'sell', pitch: -4 }, putOut: { name: 'powerCut', pitch: -3 }, shut: { name: 'powerCut' }, opened: { name: 'built' }, lightSeen: { name: 'gate' }, broughtBack: { name: 'gate', pitch: 3 } },
   urgent(state, colony) {
     if (!isOwned(state)) return null;
-    const many = wantOut(state), cost = stayCost(state), clock = hauler(state);
-    if (clock.docked && staysFor(state) <= 2 * DAY && !state.owned.paid && state.credits >= cost) return `${many} ${many === 1 ? 'leaves' : 'leave'} in ${days(staysFor(state))}. ${cost} credits would keep them: open Trade.`;
+    const many = wantOut(state), crew = tired(state), clock = hauler(state);
+    if (clock.docked && staysFor(state) <= 2 * DAY && state.owned.answer === null && many > 0) return `${many} ${many === 1 ? 'leaves' : 'leave'} in ${days(staysFor(state))}${crew === null ? '' : `, with the ${crew.who}`}: open Trade.`;
     // Nobody will come to run them, so what matters less has to make room for what matters more.
     const plan = supply(state, colony), idle = colony.buildings.some((b) => finished(b) && !b.hurt && !b.on && b.shut !== true);
     return idle && plan.powerUsed + 1 <= plan.power ? 'Too few people for all of it. Tap a building you can spare, and shut it.' : null;
+  },
+  calm(state) {
+    if (!isOwned(state)) return null;
+    const { light, answer } = state.owned, crew = tired(state), free = idleOn(state);
+    if (light !== null && light.back === null) return `A light on the empty rock. ${free >= light.needs ? `${light.needs} without work could look: open Trade.` : `It takes ${light.needs} without work, and you have ${Math.max(0, free)}.`}`;
+    return answer === null && crew !== null ? `The ${crew.who} have had enough, in the ${crew.what} ${where(crew.cell)}.` : null;
   },
 };

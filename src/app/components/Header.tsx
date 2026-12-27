@@ -4,7 +4,7 @@ import { DAY, ORE } from '@game/content';
 import { isCare } from '@game/glue';
 import { goalOf } from '@game/goal';
 import { aboard, askOf, MISSES } from '@game/quick';
-import { stayCost, wantOut } from '@game/owned';
+import { crewOf, goersOf, stayCost } from '@game/owned';
 import { SUPPER } from '@game/patches';
 import { contractOf, dayOf, deadlineOf, type GameState } from '@game/state';
 import { hauler, staysFor } from '@game/trade';
@@ -12,6 +12,7 @@ import { seamArt, urlOf } from '@render/pictures';
 import { raidWatch } from '../advice';
 import { banked, signed } from '../money';
 import type { Session } from '../Session';
+import { tired } from '../tells/owned';
 import { Icon, type IconName } from './icons';
 import { Orders } from './Orders';
 
@@ -28,8 +29,15 @@ function Need({ icon, name, used, have }: { readonly icon: IconName; readonly na
 
 /** Where everything is ours: who leaves with the next hauler, and what would keep them. */
 function Leavers({ state }: { readonly state: GameState }): ReactElement {
-  const { paid } = state.owned, many = wantOut(state), cost = stayCost(state);
-  return <div className={`goal ask ${paid ? 'full' : 'late'}`} data-testid="leavers"><div style={{ width: '100%' }} /><span>{paid ? 'Nobody leaves with it' : `${many} ${many === 1 ? 'leaves' : 'leave'} with it, or ${cost} cr`}</span></div>;
+  const { answer } = state.owned, many = goersOf(state), crew = tired(state), kind = crewOf(state)?.kind, clock = hauler(state);
+  return (
+    <div className="orders">
+      <div className={`tag ${answer !== null ? 'full' : clock.docked && staysFor(state) <= 2 * DAY ? 'warns' : 'late'}`} data-testid="leavers">
+        <span>{kind !== undefined && <img src={urlOf(`icon-${kind}`)} alt="" />}<b>{many === 0 ? 'Nobody leaves' : many === 1 ? '1 leaves' : `${many} leave`}</b></span>
+        <small>{answer === 'paid' ? 'They are paid to stay' : answer === 'out' ? 'The others found other work' : `${crew === null ? 'Nobody has work' : `The ${crew.who}`}, or ${stayCost(state)} cr`}</small>
+      </div>
+    </div>
+  );
 }
 
 /** In the open belt: which hauler, how soon, and what it asks for. */

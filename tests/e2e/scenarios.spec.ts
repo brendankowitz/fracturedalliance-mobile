@@ -45,13 +45,13 @@ for (const size of SIZES) test.describe(`at ${size.width} by ${size.height}`, ()
     expect((nav?.y ?? Infinity) + (nav?.height ?? 0)).toBeLessThanOrEqual(size.height);
   });
   test('what it costs to keep them is in sight, and paid on the second tap', async ({ page }) => {
-    await lobby(page, 'owned', (state) => state.owned.seen === 6 && hauler(state).docked && !state.owned.paid && state.credits > 2000);
+    await lobby(page, 'owned', (state) => state.owned.seen >= 5 && hauler(state).docked && state.owned.answer === null && state.owned.light !== null && state.credits > 2000);
     await page.getByTestId('belt-on').tap();
     await page.getByRole('button', { name: 'Trade' }).tap();
     await expectWhole(page);
     const credits = await page.getByTestId('credits').textContent();
     await page.getByTestId('keep').tap();
-    await expect(page.getByTestId('keep')).toContainText('Really pay');
+    await expect(page.getByTestId('keep')).toContainText('?');
     await expect(page.getByTestId('credits')).toHaveText(credits ?? '');
     await page.waitForTimeout(1000);
     await page.getByTestId('keep').tap();
