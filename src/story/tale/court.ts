@@ -79,12 +79,3 @@ export const COURT: readonly Step[] = [
   { look: 'advisor', ...spoken('marlow', { 'marlow-fish': 'Is that Odo with you? ...That was never flour. Hello, Odo. Did you ever find the fish market?' }) },
   { ...spoken('odo', { 'odo-fish': 'It was you! You sounded so tired! ...No. I never found it. I had such a nice talk instead.' }), replies: [{ text: 'Let us go home' }] },
 ];
-
-
-/** A few days later: what has become of the gunship, for whoever never met it, and for whoever did. */
-export const GUNSHIP: readonly TaleTalk[] = [
-  { who: 'vex', only: { path: '5b', vex: 'asked' }, lines: ['I flew out to the gunship myself, and showed the crew which of their orders were false. It was most of them.', 'It has come home. It is very embarrassed. It has filled in the form.'] },
-  { who: 'crew', only: { path: '5b', vex: 'stormed' }, lines: ['Nobody went out to the gunship, captain. It has drifted off, past the ice, with its lamps on.', 'People say they have seen it. People say it waved.'] },
-  { who: 'vex', only: { path: '5a', vex: 'asked' }, lines: ['The crew of the Contempt of Court have written to apologise to you. In alphabetical order.', 'I have written to them. I said that they had obeyed the seal, and that I would rather they had rung.'] },
-  { who: 'crew', only: { path: '5a', vex: 'stormed' }, lines: ['The gunship\'s crew would like to go home, captain. We told them that the court is shut.', 'They have asked if they may stay. One of them can make bread.'] },
-];

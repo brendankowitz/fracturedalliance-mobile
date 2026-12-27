@@ -29,8 +29,10 @@ const SPEAKERS: Readonly<Record<Speaker, Named>> = {
 };
 /** Marlow gives up their post in the fifth contract, and stays. */
 const ADVISOR: Named = { name: 'Marlow', from: 'Your advisor' };
+/** Nobody employs us any more: Marlow is ours, and everybody knows what Wren did. */
+export const isOnOurOwn = (at: Chapter): boolean => at.tale !== null && stage(at) >= 6;
 /** In the new story our own people have a badge and a light of their own. Helion's gold is for Helion alone. */
-export const isOurs = (who: Speaker, at: Chapter): boolean => at.tale !== null && (who === 'crew' || (who === 'marlow' && stage(at) >= 6));
+export const isOurs = (who: Speaker, at: Chapter): boolean => at.tale !== null && (who === 'crew' || (who === 'marlow' && isOnOurOwn(at)));
 export const speakerOf = (who: Speaker, at: Chapter): Named => (who === 'marlow' && isOurs(who, at) ? ADVISOR : SPEAKERS[who]);
 
 export type Face = 'vex' | 'odo' | 'odo-hiding' | 'elder' | 'wren';
@@ -40,7 +42,7 @@ export function faceOf(who: Speaker, at: Chapter): Face | null {
   return who === 'vex' || who === 'elder' || who === 'wren' ? who : null;
 }
 
-export const peopleOf = ({ tale }: Pick<Chapter, 'tale'>): Readonly<Record<Rival, Person>> => (tale === null ? PEOPLE : taleWords().TALE_PEOPLE);
+export const peopleOf = (at: Chapter): Readonly<Record<Rival, Person>> => (at.tale === null ? PEOPLE : isOnOurOwn(at) ? taleWords().KNOWN_PEOPLE : taleWords().TALE_PEOPLE);
 /** Who speaks for one of the three. */
 export const personOf = (who: Rival, at: Chapter): Named => speakerOf(peopleOf(at)[who].speaker, at);
 /** Whoever a rock on the map belongs to, at the start of a sentence. */

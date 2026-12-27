@@ -24,8 +24,7 @@ function* objects(value: unknown, path: string): Generator<readonly [string, Thi
   yield [path, value as Thing];
   for (const [key, inner] of Object.entries(value)) yield* objects(inner, `${path}.${key}`);
 }
-/** Not the old words, which some of these files still hand on. */
-const ALL = [...objects(EVERYTHING, 'tale')].filter(([at]) => !/\.contract\d\.contract/.test(at));
+const ALL = [...objects(EVERYTHING, 'tale')];
 /** Everything written, but for the notes to whoever wires it up. */
 const TEXTS = ALL.flatMap(([at, object]) => Object.entries(object).flatMap(([key, text]) => (typeof text === 'string' && key !== 'when' ? [[`${at}.${key}`, text] as const] : [])));
 const isTalk = (object: Thing): object is Thing & TaleTalk => 'who' in object && Array.isArray(object['lines']);
@@ -119,7 +118,7 @@ describe('who says what', () => {
     for (const way of WAYS) {
       const name = JSON.stringify(way);
       for (const story of STORIES) if (story.id === '4' || story.id > '5b' || way.path.includes(story.id)) expect(heard(story.won, way), `${story.id} ${name}`).toBeGreaterThan(0);
-      expect(heard(court.GUNSHIP, way), name).toBe(1);
+      expect(heard(contract6.CONTRACT_6.mid.filter(({ id }) => id.startsWith('6-gunship')), way), name).toBe(1);
       expect(heard(court.COURT, way), name).toBeGreaterThan(8);
       for (const ending of Object.values(endings.TALE_ENDINGS)) expect(heard(ending.during, way), name).toBeGreaterThanOrEqual(4);
     }

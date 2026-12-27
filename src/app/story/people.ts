@@ -6,6 +6,7 @@ import { DAY, ORE } from '@game/content';
 import { haulerPays, orderOf } from '@game/orders';
 import { atPeace, firstCall, ifMet, MOST_TRUST, shipsIfMet, TRUCE, type Waiting } from '@game/relations';
 import { dayOf, type GameState, type Rival } from '@game/state';
+import { FETCHED } from '@progress/profile';
 import type { Situation } from '../../story/people';
 import type { TaleSpeaker as Speaker } from '../../story/tale/types';
 import type { Reply as Written } from '../../story/types';
@@ -38,14 +39,14 @@ const TOO_WILLING: readonly (readonly string[])[] = [
   ['Paid, and promptly. So there is more.', 'If you pay the next one too, I shall come and look for it.'],
   ['You did not even argue. I have made a note of that.', 'Pay the next one as nicely, and I shall come and see what else you have.'],
 ];
-function demandCall(state: GameState, { id, who }: Waiting): Call | null {
+function demandCall(state: GameState, { id, who }: Waiting, heard: readonly string[]): Call | null {
   const { made, due } = state.relations.demands, asked = peopleOf(state)[who].demands[made - 1], then = ifMet(state);
   if (asked === undefined || due === null) return null;
   const { replies, ...call } = toCall(state, {
     id: `people-${id}`, who: peopleOf(state)[who].speaker, lines: asked.lines,
     replies: [demandReply(then === 'raid' ? { ...asked.meet, likely: withRaid(asked.meet.likely ?? '', shipsIfMet(state)) } : asked.meet), demandReply(asked.refuse, atPeace(state, who) ? ' It ends our truce.' : '')],
   });
-  const odo = hides(state) ? taleWords().ODO_ON_DEMANDS[asked.id] : undefined, after: Call = { id: `people-${id}-met`, who: call.who, lines: TOO_WILLING[Math.floor(made / 2) % TOO_WILLING.length] ?? [], waits: true, replies: [{ text: 'I see', then: [] }] };
+  const odo = hides(state) && heard.includes(FETCHED) ? taleWords().ODO_ON_DEMANDS[asked.id] : undefined, after: Call = { id: `people-${id}-met`, who: call.who, lines: TOO_WILLING[Math.floor(made / 2) % TOO_WILLING.length] ?? [], waits: true, replies: [{ text: 'I see', then: [] }] };
   return {
     ...call, ...(odo === undefined ? {} : { odo }), waits: true, until: `Answer within ${days(due - state.tick)}. No answer is a no.`,
     // Yes comes first, in the order they are written.
@@ -69,10 +70,10 @@ function repliesTo(state: GameState, { id, who, about }: Waiting): readonly Repl
 }
 
 /** The call that a rival is waiting to make, or null. */
-export function waitingCall(state: GameState, who: Rival): Call | null {
+export function waitingCall(state: GameState, who: Rival, heard: readonly string[] = []): Call | null {
   const waiting = firstCall(state, who);
   if (waiting === undefined) return null;
-  if (waiting.about === 'demand') return demandCall(state, waiting);
+  if (waiting.about === 'demand') return demandCall(state, waiting, heard);
   return { id: `people-${waiting.id}`, who: peopleOf(state)[who].speaker, lines: linesFor(state, who, waiting.about, waiting.line), waits: true, replies: repliesTo(state, waiting), ...(waiting.about === 'breakingWarning' ? { odd: true } : {}) };
 }
 

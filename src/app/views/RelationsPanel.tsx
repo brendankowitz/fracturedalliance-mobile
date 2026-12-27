@@ -47,7 +47,7 @@ function matter(state: GameState, who: Rival): string {
 }
 
 function Card({ session, who, open }: { readonly session: Session; readonly who: Rival; readonly open: () => void }): ReactElement {
-  const { state } = session, { name } = personOf(who, state), call = waitingCall(state, who), order = orderOf(state, who), trust = state.relations.trust[who];
+  const { state } = session, { name } = personOf(who, state), call = waitingCall(state, who, session.heard), order = orderOf(state, who), trust = state.relations.trust[who];
   return (
     <article className={`rival ${call !== null ? 'ringing' : ''}`} data-testid={`rival-${who}`}>
       <Face state={state} who={who} close />
@@ -150,7 +150,7 @@ function Agent({ session, who, back }: { readonly session: Session; readonly who
 export type Talking = { readonly who: Rival; readonly about: 'all' | 'agent' } | null;
 export function RelationsPanel({ session, talking, talk }: { readonly session: Session; readonly talking: Talking; readonly talk: (to: Talking) => void }): ReactElement {
   if (talking === null) return <div className="rivals">{RIVALS.map((who) => <Card key={who} session={session} who={who} open={() => { talk({ who, about: 'all' }); }} />)}</div>;
-  const { state } = session, { who, about } = talking, { name, from } = personOf(who, state), trust = state.relations.trust[who], call = waitingCall(state, who), truce = truceLeft(state, who);
+  const { state } = session, { who, about } = talking, { name, from } = personOf(who, state), trust = state.relations.trust[who], call = waitingCall(state, who, session.heard), truce = truceLeft(state, who);
   return (
     <div className={`rivals talk about-${about}`}>
       <div className="banner">
