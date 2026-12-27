@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { DAY } from '@game/content';
+import { DAY, ORES } from '@game/content';
 import { newGame } from '@game/newGame';
 import { crewOf, stayCost } from '@game/owned';
 import { payOf } from '@game/patches';
@@ -180,6 +180,15 @@ it('behind the Credits box says what each ship pays, and never that people will 
   expect(document.body.textContent).toContain(`${first.crates} ${first.ore} to go, you have ${first.crates}`);
   apply(state, { type: 'fillShip', order: 0 });
   expect(state.credits - credits).toBeCloseTo(pay ?? NaN);
+});
+it('keeps back what is ordered when the rest is sold', () => {
+  const state = begun('patches'), [first] = state.patches.orders, [anvil] = state.rocks;
+  if (first === undefined) throw new Error('Nobody came');
+  for (const ore of ORES) anvil.stores[ore] = 0;
+  anvil.stores[first.ore] = first.crates + 4;
+  render(<tradeView.Panel session={new Session(state, [], false)} />);
+  press(/^Sell the rest/);
+  expect(anvil.stores[first.ore]).toBe(first.crates);
 });
 it('ends with the score in words, and keeps it', () => {
   const game = playing(profileWith({ unlocks: ['end-force'], quickRun: begun('owned') }));

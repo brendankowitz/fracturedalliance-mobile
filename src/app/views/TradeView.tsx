@@ -86,9 +86,12 @@ type Deal = 'air' | 'water' | 'loan';
 function TradePanel({ session }: { readonly session: Session }): ReactElement {
   const { state, colony, rock } = session, clock = hauler(state), here = canLoad(state, colony), to = buyer(state, colony), owed = state.loan.owed, quick = state.mode === 'quick';
   const [side, setSide] = useState<'load' | 'buy'>('load'), wanted = state.quick.scenario === null && quick && here && !state.quick.full ? rest(state, colony) : null;
+  const patches = isPatches(state);
   // The engines want the ember of the great tide. Whoever means to sell it can, with the button next to it.
-  const kept = isTide(state), all = ORES.filter((ore) => !(kept && ore === 'ember')), count = all.reduce((sum, ore) => sum + colony.stores[ore], 0);
-  const patches = isPatches(state), buying = quick && side === 'buy', asks = quick && !patches && state.quick.scenario === null && here && !state.quick.full;
+  const kept = isTide(state), all = ORES.filter((ore) => !(kept && ore === 'ember')), ordered = (ore: Ore): number => (patches ? state.patches.orders.reduce((sum, order) => sum + (order.ore === ore ? order.crates - order.aboard : 0), 0) : 0);
+  // What a ship waits for is not sold to Odo with the rest. The button next to each ore still does it.
+  const over = (ore: Ore): number => Math.max(0, colony.stores[ore] - ordered(ore)), count = all.reduce((sum, ore) => sum + over(ore), 0), saves = count < all.reduce((sum, ore) => sum + colony.stores[ore], 0);
+  const buying = quick && side === 'buy', asks = quick && !patches && state.quick.scenario === null && here && !state.quick.full;
   // Money is never spent, nor crates promised, on the first tap. An offer that ends takes its question with it.
   const { asked: sure, ask, forget } = useSure<Deal>(), tanks = here && state.credits >= TANK.cost, lends = canBorrow(state);
   if (sure !== null && !(sure === 'loan' ? lends : tanks)) forget();
@@ -123,7 +126,7 @@ function TradePanel({ session }: { readonly session: Session }): ReactElement {
         {asks ? (
           <button type="button" className="go" data-testid="give" disabled={wanted === null} onClick={() => { for (const { ore, crates } of wanted ?? []) session.send({ type: 'load', rock, ore, crates }); }}>Fill it<small>{wanted === null ? 'Not enough yet' : `${wanted.reduce((sum, load) => sum + load.crates, 0)} crates`}</small></button>
         ) : (
-          <button type="button" className="go" data-testid="load-all" disabled={to === null || count === 0} onClick={() => { for (const ore of all) session.send({ type: 'load', rock, ore, crates: colony.stores[ore] }); }}>{to === 'odo' ? 'Sell all' : 'Load all'}<small>{kept ? 'Ember stays' : state.tab > 0 ? 'Half to the tab' : `${count} crates`}</small></button>
+          <button type="button" className={`go ${patches ? 'dim' : ''}`} data-testid="load-all" disabled={to === null || count === 0} onClick={() => { for (const ore of all) session.send({ type: 'load', rock, ore, crates: over(ore) }); }}>{to === 'odo' ? (saves ? 'Sell the rest' : 'Sell all') : 'Load all'}<small>{kept ? 'Ember stays' : state.tab > 0 ? 'Half to the tab' : `${count} crates`}</small></button>
         )}
       </div>
       {isOwned(state) && <Keep session={session} />}
