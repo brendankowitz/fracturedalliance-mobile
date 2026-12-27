@@ -8,9 +8,9 @@ export type Burnable = 1 | 2 | 3 | 4;
 /** Credits that Helion pays for each one burned, when the next contract begins: nearly a mine, or a habitat and a little over. Nobody needs it. */
 export const FURNACE_PAYS = 250;
 
-/** What comes along of the money that is left at the end of a contract: a fifth, and never more than this. */
+/** What comes along of the money that is left at the end of a contract: a fifth, and never more than this. Debts stay behind. */
 const SHARE = 5, MOST_BROUGHT = 400;
-export const broughtFrom = (credits: number): number => Math.min(MOST_BROUGHT, Math.floor(credits / SHARE));
+export const broughtFrom = (credits: number): number => Math.max(0, Math.min(MOST_BROUGHT, Math.floor(credits / SHARE)));
 
 export interface Tale {
   readonly kept: readonly Burnable[];

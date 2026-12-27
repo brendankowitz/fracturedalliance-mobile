@@ -81,7 +81,7 @@ describe('a recording that was won', () => {
 describe('money that is left at the end', () => {
   const won = (search: string, credits: number): Profile => settle(at(search), { ...deal(at(search)), result: 'won', credits });
   it('comes along by a fifth, and never more than 400', () => {
-    for (const [left, brings] of [[0, 0], [4, 0], [1563, 312], [2000, 400], [9000, 400]] as const) {
+    for (const [left, brings] of [[-60, 0], [0, 0], [4, 0], [1563, 312], [2000, 400], [9000, 400]] as const) {
       const next = won('tale=4', left);
       expect(next.tale?.brings).toBe(brings);
       expect(saved(next)).toEqual(next);
