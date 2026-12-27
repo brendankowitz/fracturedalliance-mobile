@@ -143,6 +143,12 @@ export function wayTo(line: LineState, from: number, isThere: (n: number) => boo
   }
   return null;
 }
+/** The highest deck that a line could reach over lit lamps and ferries, without those that he is after. */
+export function highestWay(line: LineState): number {
+  const seen = [0];
+  for (const here of seen) for (const n of LAMPS[here]?.to ?? []) if (!seen.includes(n) && isOut(line, n) && (line.dark[n] === 0 || ferryAt(line, n)?.state === 'there') && !line.threats.some((threat) => threat.lamp === n)) seen.push(n);
+  return Math.max(...seen.map((n) => LAMPS[n]?.deck ?? 0));
+}
 const goal = (line: LineState): number => Math.min(TOP, opened(line) + 1);
 /** Whether there is still a way up to whoever has not heard us yet, with these dark as well. Later on a ferry may have to help. */
 const isFair = (line: LineState, more: number): boolean =>

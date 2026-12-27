@@ -3,7 +3,7 @@ import { useEffect, type CSSProperties, type ReactElement } from 'react';
 import type { Point } from '@game/board';
 import { TICKS_PER_SECOND } from '@game/content';
 import { friendsOf, STREETS } from '@game/harbour';
-import { carried, isLit, isOut, laid, LAMPS, LINE_DAY, LINE_DAYS, reach, SILENCE, type LineState } from '@game/line';
+import { carried, highestWay, isLit, isOut, laid, LAMPS, LINE_DAY, LINE_DAYS, reach, SILENCE, type LineState } from '@game/line';
 import type { GameState } from '@game/state';
 import type { Line, LineLook } from '@render/joining/Line';
 import type { CueName } from '../audio/cues';
@@ -42,13 +42,13 @@ function saidIn(session: Session, line: LineState): string | null {
   return `${names[talk.who as keyof typeof names]}: “${line.taught || line.quiet !== null ? talk.lines.join(' ') : talk.lines[talk.voiced?.indexOf(id) ?? 0] ?? ''}”`;
 }
 function wordsFor(session: Session, line: LineState): string {
-  const { LINE } = taleWords(), hears = reach(line), open = openIn(session.state), end = line.cord.length > 1, said = saidIn(session, line);
+  const { LINE } = taleWords(), hears = reach(line), open = openIn(session.state), end = line.cord.length > 1, said = saidIn(session, line), ferry = line.ferries.some(({ state }) => state === 'home');
   if (said !== null) return said;
   if (!line.taught) return line.threats.length > 0 ? LINE.lesson : hears === 0 ? LINE.begin : LINE.heard[hears] ?? '';
   if (session.note !== '') return session.note;
   if (hears === 0) return end ? LINE.dark : LINE.dead;
   if (line.threats.some(({ by }) => by === 'ships')) return LINE.ships;
-  if (line.threats.length > 0) return LINE.plug;
+  if (line.threats.length > 0) return highestWay(line) >= hears ? LINE.plug : ferry ? LINE.plugFerry : LINE.plugWait;
   return hears <= open ? LINE.low : LINE.heard[hears] ?? '';
 }
 

@@ -113,7 +113,7 @@ it('the card on the map leads to the gate once we lie there, and offers no fligh
 });
 
 it('says at the gate why we are there again, and promises only what is so', async () => {
-  const session = await at('-gate'), { harbour } = session.state, said = (): string => { const { unmount } = render(<dockView.Top session={session} />), { textContent } = screen.getByRole('status'); unmount(); return textContent; };
+  const session = await at('-gate'), { harbour } = session.state, Top = dockView.Top ?? (() => null), said = (): string => { const { unmount } = render(<Top session={session} />), { textContent } = screen.getByRole('status'); unmount(); return textContent; };
   expect(said()).toBe('At the harbour gate');
   Object.assign(harbour, { tries: 1, cutOff: true });
   expect(said()).toBe('He cut the call. Ring him again.');

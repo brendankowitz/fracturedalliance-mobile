@@ -7,6 +7,9 @@ export const LINE = {
   low: 'Those who hear us believe us already. The next deck is still waiting.',
   heard: ['', 'The first deck is listening.', 'Two decks are listening now.', 'Three decks are listening.', 'All the way to the top. They all hear us.'],
   plug: 'He has his hand on a plug. Go round that lamp.',
+  /** When there is no way round it, with a ferry at its pier and without one. */
+  plugFerry: 'He has his hand on a plug. Have a ferry ready: there is no way round that one.',
+  plugWait: 'He has his hand on a plug, and there is no way round that one.',
   dark: 'That lamp is out. Go round it, or send a ferry there.',
   ships: 'His ships are after one of our lamps.',
   met: { kryll: 'Vex’s ships were there first.', grund: 'The Elder’s ships were there first.' },
