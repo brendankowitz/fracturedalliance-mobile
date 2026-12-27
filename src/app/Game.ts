@@ -18,7 +18,8 @@ import { PARTING } from '@render/paths';
 import type { SceneName, Scenes, Stage } from '@render/Stage';
 import type { CaptainId } from '../story/captains';
 import type { EndingId } from '../story/endings';
-import type { Talk, TruthId } from '../story/types';
+import type { Said } from '../story/tale/types';
+import type { TruthId } from '../story/types';
 import { cuesFor, type Cue, type CueName } from './audio/cues';
 import { SoundEngine } from './audio/SoundEngine';
 import { Show } from './director';
@@ -27,6 +28,7 @@ import { ANVIL, rockName } from './rockName';
 import { Session } from './Session';
 import { lastWord } from './story';
 import { loadTale } from './story/told';
+import type { Reading } from './story/tale/hall';
 import type { Fetching, HowEnded } from './story/tale/rescue';
 import { VIEWS } from './views';
 import { whyLost } from './why';
@@ -37,7 +39,7 @@ export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate
 /** What the last contract came to, for the screens after it. */
 export interface Outcome { readonly contract: ContractId; readonly day: number; readonly goal: Progress; readonly reason: 'late' | 'command' | 'gaveUp';
   /** Somebody's last word on it. Nobody has one for a captain who gave up. */
-  readonly said: Talk | null;
+  readonly said: Said | null;
   /** What went wrong, where the state shows it. */
   readonly why?: string | null }
 
@@ -79,6 +81,8 @@ export class Game {
   #fetching = false;
   /** Where somebody who had left was when they asked for it again, while it was still loading. */
   #wanted: { readonly screen: Screen; readonly session: Session | null } | null = null;
+  /** The courthouse, while we are inside. See `openHall`. */
+  hall: Reading | null = null;
   profile: Profile;
   session: Session | null = null;
   outcome: Outcome | null = null;
@@ -151,7 +155,7 @@ export class Game {
   /** For whoever is a guest here, and has something new to show. */
   redraw(): void { this.#changed(); }
   #changed(): void { this.version += 1; for (const watcher of this.#watchers) watcher(); }
-  #go(screen: Screen): void { this.#letGo(); this.screen = screen; if (screen !== 'guest') this.rescue?.breakOff(); this.#changed(); }
+  #go(screen: Screen): void { this.#letGo(); this.screen = screen; if (screen !== 'guest') { this.rescue?.breakOff(); this.hall?.breakOff(); } this.#changed(); }
 
   attach(host: HTMLElement): void {
     if (this.#host !== null) return;
@@ -379,8 +383,8 @@ export class Game {
     this.#looking = false;
     this.#stage?.show(VIEWS[session.view].scene);
     session.watch(() => { if (this.#finger !== null && (this.#open === null || this.#finger.view !== session.view)) this.#letGo(); });
-    // As soon as his call is answered.
-    session.watch(() => { if (this.session === session && session.state.mode === 'contract' && mustFetch({ ...this.profile, heard: session.heard })) void this.#fetch(); });
+    // As soon as his call is over.
+    session.watch(() => { if (this.session === session && session.call === null && session.state.mode === 'contract' && mustFetch({ ...this.profile, heard: session.heard })) void this.#fetch(); });
     session.listen((events) => {
       this.#stage?.scene?.events(session.state, session.rock, events);
       this.#sound.play(cuesFor(events));

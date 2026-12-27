@@ -10,12 +10,14 @@ import { TALE_FINDS } from './finds';
 import { TALE_FORKS } from './forks';
 import * as harbour from './harbour';
 import * as later from './later';
+import * as parting from './parting';
 import * as recordings from './recordings';
+import { RESCUE_LINES } from './rescue';
 import { isFor, type Only, type SoFar, type TaleCall, type TaleTalk } from './types';
 import { FINDS } from '../finds';
 import { PEOPLE } from '../people';
 
-const EVERYTHING = { contract3, contract4, contract5, contract6, contract7, court, endings, harbour, later, recordings, TALE_FINDS, TALE_FORKS };
+const EVERYTHING = { contract3, contract4, contract5, contract6, contract7, court, endings, harbour, later, parting, recordings, RESCUE_LINES, TALE_FINDS, TALE_FORKS };
 type Thing = Readonly<Record<string, unknown>>;
 function* objects(value: unknown, path: string): Generator<readonly [string, Thing]> {
   if (typeof value !== 'object' || value === null) return;
@@ -33,7 +35,7 @@ const callsOf = ({ opening, mid }: (typeof STORIES)[number]): readonly TaleCall[
 
 /** Every charter there can be at its end. */
 const WAYS: readonly SoFar[] = ['3a', '3b'].flatMap((three) => ['5a', '5b'].flatMap((five) => (['asked', 'stormed'] as const).flatMap((vex) => (['asked', 'pushed'] as const).flatMap((elder) =>
-  [0, 1, 2, 3, 4].map((kept) => ({ path: [three, '4', five], vex, elder, kept }))))));
+  [0, 1, 2, 3, 4].map((kept) => ({ path: [three, '4', five], guest: true, vex, elder, kept }))))));
 const heard = (all: readonly { readonly only?: Only }[], way: SoFar): number => all.filter(({ only }) => isFor(only, way)).length;
 
 describe('the words of contracts 3 to 7', () => {
@@ -51,6 +53,11 @@ describe('the words of contracts 3 to 7', () => {
       expect(text, at).not.toMatch(/\bplates?\b|publish|unlock/i);
       expect(text, at).not.toMatch(/\b(Vex|Marlow|Magistrate|Elder)\b[^.?!]*\b(he|she|him|her|his|hers)\b/);
     }
+  });
+
+  it('call a ship a ship. A boat is something on the sea that Concord had', () => {
+    // That night, a wave that froze, and a book from the library.
+    for (const [at, text] of TEXTS) if (!at.endsWith('.id') && /\bboats?\b|\b(sank|sunk)\b/i.test(text)) expect(text, at).toMatch(/east door|boat shed|You never did send the boats|I came in from the boats|down|It is about boats/);
   });
 
   it('give each call its own id and a reply', () => {
@@ -93,7 +100,7 @@ describe('who says what', () => {
   });
 
   it('lets Odo be wrong about Vex, but never the game', () => {
-    for (const [at, object] of ALL) if (typeof object['plain'] === 'string') expect(object['plain'], at).not.toMatch(/Vex (did|sank|tried|lied)/);
+    for (const [at, object] of ALL) if (typeof object['plain'] === 'string') expect(object['plain'], at).not.toMatch(/Vex (did|sank|blew|tried|lied)/);
     // One opinion for each of Vex's demands.
     expect(Object.keys(contract4.ODO_ON_DEMANDS)).toEqual(PEOPLE.kryll.demands.map(({ id }) => id));
   });

@@ -10,5 +10,5 @@ const SIGNS: Readonly<Record<People, readonly [colour: string, path: string]>> =
 };
 export function Sign({ who }: { readonly who: People }): ReactElement {
   const [colour, path] = SIGNS[who];
-  return <svg className="sign" viewBox="0 0 24 24" fill={colour} fillRule="evenodd" aria-hidden="true"><path d={path} /></svg>;
+  return <svg className="whose" viewBox="0 0 24 24" fill={colour} fillRule="evenodd" aria-hidden="true"><path d={path} /></svg>;
 }

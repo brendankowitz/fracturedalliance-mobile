@@ -126,7 +126,8 @@ describe('the rescue', () => {
       return r;
     };
     expect(ram(0, 1).phase).toBe('fly');
-    expect(ram(0, 0.7).phase).toBe('fly');
+    expect(ram(0, 0.9).phase).toBe('fly');
+    expect(ram(0, 0.7).phase).toBe('aboard');
     expect(ram(0, 0.4).phase).toBe('aboard');
     expect(ram(1, 1).phase).toBe('aboard');
     expect(ram(2, 1).phase).toBe('aboard');

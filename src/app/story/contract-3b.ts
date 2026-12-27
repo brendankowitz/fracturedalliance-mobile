@@ -2,7 +2,7 @@ import { DAY } from '@game/content';
 import { orderOf } from '@game/orders';
 import type { ContractCalls } from './call';
 
-export const contract3b: ContractCalls = {
+export const contract3b = {
   when: {
     '3b-hello': () => true,
     '3b-how': (s) => s.orders.made > 0,
@@ -11,4 +11,4 @@ export const contract3b: ContractCalls = {
     '3b-elder': (s) => orderOf(s, 'grund')?.passed === true,
     '3b-last': (s) => s.orders.filled > 1,
   },
-};
+} satisfies ContractCalls;

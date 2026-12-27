@@ -3,10 +3,12 @@ import { allSeen } from '@game/belt';
 import type { ContractId } from '@game/contracts';
 import { hasBerth } from '@game/fleet';
 import type { GameState } from '@game/state';
+import { undecided } from '@game/storm';
 import type { Command } from '@game/systems';
 import type { FigureId } from '@render/figures';
 import type { EndingId } from '../../story/endings';
-import type { Call as Written, Deed, Effect, Speaker, TruthId } from '../../story/types';
+import type { TaleCall as Written, TaleDeed, TaleSpeaker, TaleTalk } from '../../story/tale/types';
+import type { Effect, TruthId } from '../../story/types';
 
 export interface Reply {
   readonly text: string;
@@ -18,6 +20,8 @@ export interface Reply {
   readonly cost?: readonly Effect[];
   /** What it sets in motion, once it is paid for. */
   readonly then: readonly Command[];
+  /** The sheet that comes after it, where storming the court takes its second yes. */
+  readonly opens?: 'sure';
   /** What they say to that, at once. */
   readonly after?: Call;
 }
@@ -26,7 +30,7 @@ export type GlassLook = 'vex' | 'odo' | 'hiding' | 'elder' | 'wren' | 'marlow' |
 
 export interface Call {
   readonly id: string;
-  readonly who: Speaker;
+  readonly who: TaleSpeaker;
   readonly lines: readonly string[];
   readonly replies: readonly Reply[];
   /** One that waits under Comms, and can be put off. The others ring until they are answered. */
@@ -35,6 +39,8 @@ export interface Call {
   readonly until?: string;
   /** What it means for the player, in plain words under theirs: the local condition of a contract, or what a crisis asks and costs. */
   readonly plain?: string;
+  /** What Odo has to say about it, from the store room. It is only his opinion. */
+  readonly odo?: string;
   /** Something about whoever is calling is slightly wrong. */
   readonly odd?: boolean;
   /** On the glass, when it is not simply whoever is calling. */
@@ -60,11 +66,11 @@ export type When = (state: GameState, charter: Charter) => boolean;
 /** What one contract adds to its calls in src/story/contracts.ts. A call that is not in `when` never comes. */
 export interface ContractCalls {
   readonly when: Readonly<Record<string, When>>;
-  readonly deeds?: Readonly<Partial<Record<Deed, readonly Command[]>>>;
+  readonly deeds?: Readonly<Partial<Record<TaleDeed, readonly Command[]>>>;
   /** What the first answer to a call will bring as things are, where the words in src/story could promise too much. */
   readonly likely?: Readonly<Partial<Record<string, (state: GameState) => string>>>;
   /** What a deed comes to exactly, for one that is asked about twice. */
-  readonly sure?: Readonly<Partial<Record<Deed, (state: GameState) => string>>>;
+  readonly sure?: Readonly<Partial<Record<TaleDeed, (state: GameState) => string>>>;
 }
 
 const isCost = (effect: Effect): boolean => ('credits' in effect && effect.credits < 0) || ('crates' in effect && effect.crates.n < 0) || ('people' in effect && effect.people < 0);
@@ -74,6 +80,7 @@ const NOT_TODAY: Written['replies'][number] = { text: 'Not today', likely: 'Cost
 
 /** Why an answer could not bring what it says, in words for the player: rocks cannot light up when none are dark, and a ship needs a berth. Null when it can. */
 export function useless(state: GameState, reply: Reply): string | null {
+  if (reply.then.some(({ type }) => type === 'askCourt')) return undecided(state, 'asked');
   const effects = reply.then.flatMap((command) => (command.type === 'effect' ? [command.effect] : []));
   if (effects.some((effect) => 'scan' in effect) && allSeen(state)) return 'Every rock is lit already.';
   return effects.some((effect) => 'ship' in effect) && !hasBerth(state) ? 'Every berth is taken.' : null;
@@ -88,14 +95,19 @@ interface Around {
   /** What tells the game that this reply was given, by its place among them. -1 is for "Not today". */
   readonly close?: (reply: number) => readonly Command[];
 }
-export function toCall(state: GameState, { id, who, lines, replies }: Omit<Written, 'when'>, { deeds = {}, sure = {}, likely: brings = {}, rock = 0, close = () => [] }: Around = {}): Call {
-  const ready = ({ text, likely: usual, effects = [], deed }: Written['replies'][number], n: number): Reply => {
-    const likely = n === 0 ? brings[id]?.(state) ?? usual : usual, cost = effects.filter(isCost), exact = deed === undefined ? undefined : sure[deed]?.(state);
+/** What is said to an answer, one after another. Nobody who rings later needs to know that it was heard. */
+const afterwards = (state: GameState, id: string, all: readonly TaleTalk[]): Call | undefined => all.reduceRight<Call | undefined>((next, talk, n) => ({
+  ...toCall(state, { ...talk, id: `${id}-after-${n}`, replies: [] }), waits: true, replies: [{ text: next === undefined ? 'All right' : 'Go on', then: [], ...(next === undefined ? {} : { after: next }) }],
+}), undefined);
+export function toCall(state: GameState, { replies, ...call }: Omit<Written, 'when'>, { deeds = {}, sure = {}, likely: brings = {}, rock = 0, close = () => [] }: Around = {}): Call {
+  const { id } = call, ready = ({ text, likely: usual, effects = [], deed, sure: always, after = [] }: Written['replies'][number], n: number): Reply => {
+    const likely = n === 0 ? brings[id]?.(state) ?? usual : usual, cost = effects.filter(isCost), exact = (deed === undefined ? undefined : sure[deed]?.(state)) ?? always, next = afterwards(state, id, after);
     return {
       text, ...(likely === undefined ? {} : { likely }), ...(exact === undefined ? {} : { sure: exact }), ...(cost.length === 0 ? {} : { cost }),
       then: [...effects.filter((effect) => !isCost(effect)).map((effect) => ({ type: 'effect', rock, effect }) as const), ...(deed === undefined ? [] : deeds[deed] ?? []), ...close(n)],
+      ...(next === undefined ? {} : { after: next }),
     };
   };
   const all = replies.map(ready);
-  return { id, who, lines, rock, replies: all.some((reply) => reply.cost === undefined && useless(state, reply) === null) ? all : [...all, ready(NOT_TODAY, -1)] };
+  return { ...call, rock, replies: all.some((reply) => reply.cost === undefined && useless(state, reply) === null) ? all : [...all, ready(NOT_TODAY, -1)] };
 }

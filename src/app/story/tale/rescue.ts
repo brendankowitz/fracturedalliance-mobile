@@ -4,9 +4,10 @@ import { distance } from '@game/board';
 import { mixSeed } from '@game/rng';
 import { BOAT, kindnessAfter, newRescue, stepRescue, type Rescue, type RescueEvent } from '@game/rescue';
 import type { Adrift } from '@render/Adrift';
-import { RESCUE_LINES, type RescueLine } from '../../../story/tale/rescue';
+import type { RescueLine } from '../../../story/tale/rescue';
 import type { Cue, CueName } from '../../audio/cues';
 import { freshSeed, type Game } from '../../Game';
+import { loadTale, taleWords } from '../told';
 
 /** How far the thumb goes for full power, in pixels. */
 export const THUMB = 58;
@@ -55,7 +56,7 @@ export class Fetching {
   }
   show(picture: Pick<Adrift, 'draw' | 'knock'>): void { this.#picture = picture; this.#say('rescue-start'); }
 
-  get said(): string { return RESCUE_LINES[this.line]; }
+  get said(): string { return taleWords().RESCUE_LINES[this.line]; }
   /** What the thumb has to do now, or null when that is plain. */
   get hint(): string | null {
     const { flight: { phase, lit, near, ship, air, shots } } = this;
@@ -92,7 +93,7 @@ export class Fetching {
   }
   #speak(line: RescueLine): void {
     this.line = line;
-    this.#speaks = spokenIn(RESCUE_LINES[line]);
+    this.#speaks = spokenIn(taleWords().RESCUE_LINES[line]);
     // The recording called `line` will play here, and here only.
     this.#told.cue('hail');
     this.#told.changed();
@@ -163,7 +164,7 @@ export class Fetching {
 export async function openRescue(game: Game, { seed, seen, done }: { readonly seed: number; readonly seen: boolean; readonly done: (how: HowEnded) => void }): Promise<void> {
   const end = (how: HowEnded): void => { game.rescue = null; done(how); }, { screen, session } = game, elsewhere = (): boolean => game.screen !== screen || game.session !== session;
   try {
-    const { Adrift } = await import('@render/Adrift');
+    const [{ Adrift }] = await Promise.all([import('@render/Adrift'), loadTale()]);
     // Whoever has gone elsewhere while it was loading is not fetched back.
     if (elsewhere()) { end('brokenOff'); return; }
     const rescue = new Fetching(mixSeed(seed, 303), seen, { cue: (name, how) => { game.cue(name, how); }, changed: () => { game.redraw(); }, done: end });

@@ -10,7 +10,7 @@ import type { GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { NEW_TALE, type Tale } from '@game/tale';
 import { taleFrom } from '@progress/address';
-import { afterWin, deal, fetched, hasFetched, LASTING, mustFetch, newCharter, parseProfile, settle, SOS_HEARD, type Profile } from '@progress/profile';
+import { afterWin, deal, FETCHED, fetched, hasFetched, LASTING, mustFetch, newCharter, parseProfile, settle, SOS_HEARD, type Profile } from '@progress/profile';
 import { gunshipPose, hallsLight, odoPose } from '@render/paths';
 import { CONTRACT_STORY } from '../../../story/contracts';
 import { TALE_STORY } from '../../../story/tale/contracts';
@@ -19,7 +19,7 @@ import { CaptainScreen } from '../../components/Captains';
 import { PartingScreen } from '../../components/Parting';
 import { RecordingScreen } from '../../components/Recording';
 import { Game } from '../../Game';
-import { nextCall } from '..';
+import { nextCall, storyOf } from '..';
 import { loadTale } from '../told';
 import { blueprintOf } from '../../names';
 import { tradeTells } from '../../tells/trade';
@@ -150,18 +150,18 @@ describe('the call that only we hear', () => {
     const profile: Profile = { ...taleFrom(new URLSearchParams('tale=3a'), 5), flown: true, captain: 'union' }, run = deal(profile);
     run.tick = Math.round((day - 1) * DAY);
     change(run);
-    return { ...profile, run, heard: [...['marlow', 'vex', 'odo', 'elder'].map((who) => LASTING + who), '3a-hello', '3a-scout'] };
+    return { ...profile, run, heard: [...['marlow', 'vex', 'odo', 'elder'].map((who) => LASTING + who), '3-closed', '3a-hello', '3a-scout'] };
   };
   const rings = ({ run, heard }: Profile): string | undefined => (run === null ? undefined : nextCall(run, heard, NOBODY)?.id);
   const raider = (run: GameState): void => { run.rocks[0].ships.push({ side: 'kryll' } as GameState['rocks'][0]['ships'][0]); };
-  it('comes on day 6 of contract 3 of the new story, but not in the middle of a raid, nor twice', () => {
-    expect([rings(third(5)), rings(third(6)), rings(third(9))]).toEqual([undefined, SOS_HEARD, SOS_HEARD]);
-    expect(rings(third(6, (run) => { run.tale = null; }))).toBeUndefined();
+  it('comes on day 2 of contract 3 of the new story, but not in the middle of a raid, nor twice', () => {
+    expect([rings(third(1)), rings(third(2)), rings(third(9))]).toEqual([undefined, SOS_HEARD, SOS_HEARD]);
+    expect(rings(third(6, (run) => { run.tale = null; }))).not.toBe(SOS_HEARD);
     expect(rings(third(6, raider))).toBeUndefined();
     const heard = [...third(6).heard, SOS_HEARD];
     expect(rings({ ...third(6), heard })).toBeUndefined();
     // Whoever skipped the first two contracts has never spoken to Odo, and he has no time for that now.
-    expect(rings({ ...third(6), heard: ['3a-hello', '3a-scout'] })).toBe(SOS_HEARD);
+    expect(rings({ ...third(6), heard: ['3-closed', '3a-hello', '3a-scout'] })).toBe(SOS_HEARD);
   });
   it('is answered by flying out, comes again after a break, and is done once', async () => {
     const first = playing(third(6));
@@ -169,6 +169,9 @@ describe('the call that only we hear', () => {
     const { session } = first.game;
     act(() => { session?.setSpeed(1); for (let n = 0; n < 9; n += 1) session?.advance(0.1); });
     expect(session?.call?.id).toBe(SOS_HEARD);
+    act(() => { session?.answer(); });
+    // He has a word to say to that first.
+    expect([first.game.screen, session?.call?.lines[0]]).toEqual(['play', 'Good. I will put the kettle on. ...There is no kettle. Come anyway.']);
     act(() => { session?.answer(); });
     await vi.waitFor(() => { expect(first.game.screen).toBe('guest'); }, SOON);
     expect(first.game.rescue?.seen).toBe(false);
@@ -213,9 +216,10 @@ describe('the call that only we hear', () => {
       const { session } = at, day = session?.state.tick;
       expect(session?.call?.id).toBe(SOS_HEARD);
       act(() => { session?.answer(); });
+      act(() => { session?.answer(); });
       await vi.waitFor(() => { expect(mustFetch(parseProfile(text) ?? third(6))).toBe(false); expect(parseProfile(text)?.heard).toContain(SOS_HEARD); }, SOON);
-      // The clock goes on, and with it everything that looks for the call.
-      act(() => { at.session?.setSpeed(1); for (let n = 0; n < 60; n += 1) at.session?.advance(0.1); at.hold(); });
+      // The clock goes on once whoever rings next is answered, and with it everything that looks for the call.
+      act(() => { at.session?.setSpeed(1); for (let n = 0; n < 60; n += 1) { at.session?.answer(); at.session?.advance(0.1); } at.hold(); });
       await new Promise((done) => { setTimeout(done, 50); });
       expect([at.screen, at.rescue, mustFetch(at.profile), mustFetch(parseProfile(text) ?? third(6))]).toEqual(['play', null, false, false]);
       // Nobody has seen it yet, so a later charter must not offer to skip it.
@@ -322,14 +326,14 @@ describe('Odo is not named at the harbour once it is Wren’s', () => {
       found.push(goalOf(war).text, blueprintOf('friends', tale).gain);
       Object.assign(copied.plans, { copied: 1 });
       copied.tick = 20 * DAY;
-      const heard = [...['marlow', 'vex', 'odo', 'elder'].map((who) => LASTING + who), ...CONTRACT_STORY['3b'].opening.map(({ id }) => id)];
+      const heard = [...['marlow', 'vex', 'odo', 'elder'].map((who) => LASTING + who), ...storyOf(copied).opening.map(({ id }) => id), SOS_HEARD, FETCHED];
       for (let n = 0; n < 12; n += 1) { const call = nextCall(copied, heard, NOBODY); if (call === null) break; heard.push(call.id); if (call.id.includes('copy')) found.push(call.who); }
       return found.join(' | ');
     };
     const old = words(null), now = words(NEW_TALE);
     expect(old.match(/Odo|odo/g)?.length).toBe(5);
     expect(now).not.toMatch(/Odo|odo/);
-    // Two fewer than before, because the goal of contract 6 names no friend there.
+    // Contract 6 of the new story is no war, and its goal names nobody at the harbour.
     expect(now.match(/Wren|wren|the harbour/g)?.length).toBe(3);
   });
 });

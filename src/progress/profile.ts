@@ -11,6 +11,7 @@ import { mendJoined } from '@game/joining';
 import { newGame } from '@game/newGame';
 import { kindOf, scoreOf } from '@game/quick';
 import { apply } from '@game/step';
+import { CASH_BOX } from '@game/storm';
 import { mixSeed } from '@game/rng';
 import { BLUEPRINT_IDS, CAPTAIN_IDS, type BlueprintId, type ConditionId, type Scenario } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
@@ -160,6 +161,7 @@ export function deal(profile: Profile, again: Pick<GameState, 'seed' | 'conditio
   if (anvil !== undefined) state.belt.map[0] = { ...anvil, name: profile.rock };
   remember(state, profile);
   if (isPaid(profile)) state.credits += FURNACE_PAYS;
+  if (hasBox(profile)) state.credits += CASH_BOX;
   // Whoever was named for nothing still thinks about it, every time that the contract begins.
   for (const effect of wrongly(profile)) apply(state, { type: 'effect', rock: 0, effect });
   return state;
@@ -175,6 +177,8 @@ function remember(state: GameState, { before, path, trust, tale }: Profile): voi
   if (before === 'sell' && meets) for (const who of ['kryll', 'hollum', 'grund'] as const) state.relations.trust[who] = Math.max(0, state.relations.trust[who] - 1);
   if (before === 'tell' && meets) for (const who of ['kryll', 'hollum', 'grund'] as const) state.relations.truce[who] = state.tick;
 }
+/** Whoever stormed the court in the contract before this one comes home with its cash box, and has it again when that has to be begun again. */
+const hasBox = ({ tale, path }: Profile): boolean => tale?.vex === 'stormed' && contractsOf(tale)[path.at(-1) ?? '1'].storm !== undefined;
 /** What is left of what Helion paid, by the time there is another rock. */
 const RICH = 400;
 
@@ -218,8 +222,8 @@ export function hearNews(profile: Profile, of: number): Profile {
 /** What was said between a captain and the others when they first met is not said again in the same charter, nor what a full tab is. */
 export const LASTING = 'captain-';
 /** Odo's call for help, and that he was fetched. Once in a charter, also when the contract has to be begun again. */
-export const SOS_HEARD = `${LASTING}sos`;
-const FETCHED = `${LASTING}fetched`;
+export const SOS_HEARD = `${LASTING}3-sos`;
+export const FETCHED = `${LASTING}fetched`;
 export const mustFetch = ({ tale, heard }: Profile): boolean => tale !== null && heard.includes(SOS_HEARD) && !heard.includes(FETCHED);
 /** Goes on with the story. Only a flight that was flown to its end can be skipped in the charters after this one: another may never have been seen. */
 export const fetched = (profile: Profile, flown: boolean): Profile => (mustFetch(profile) ? { ...profile, heard: [...profile.heard, FETCHED], unlocks: flown ? [...new Set([...profile.unlocks, FETCHED])] : profile.unlocks } : profile);

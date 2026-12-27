@@ -1,7 +1,7 @@
 /** Contract 7: the harbour, and everybody we asked. The choice at its gate, and what follows, are in endings.ts. */
 import { CONTRACT_STORY, type ContractStory } from '../contracts';
 import type { Step } from './court';
-import type { TaleContract } from './types';
+import { spoken, type TaleContract } from './types';
 
 const ASKED = { elder: 'asked' } as const, PUSHED = { elder: 'pushed' } as const;
 
@@ -19,7 +19,7 @@ export const CONTRACT_7: TaleContract = {
     { id: '7-friend-vex', who: 'vex', only: { vex: 'asked' }, when: 'The first battle', lines: ['Some of my ships will fly beside you. If anybody asks, you are under arrest.', 'You are being arrested in the direction of the door.'], replies: [{ text: 'I will come quietly' }] },
     { id: '7-friend-elder', who: 'elder', only: ASKED, when: 'The first battle', lines: ['We are here. We brought everyone. Some of us brought chairs.'], replies: [{ text: 'It is good to see you' }] },
     { id: '7-alone-vex', who: 'crew', only: { vex: 'stormed' }, when: 'The first battle', lines: ['No court ships, captain. We did look. We had left a gap for them.'], replies: [{ text: 'Close the gap' }] },
-    { id: '7-alone-elder', who: 'crew', only: PUSHED, when: 'The day after the first battle', lines: ['There is one lamp on, in one of the Elder\'s boats. A long way behind us. It is not coming any closer.', 'Hobb waved. We think that it saw.'], replies: [{ text: 'Leave our lamps on too' }] },
+    { id: '7-alone-elder', who: 'crew', only: PUSHED, when: 'The day after the first battle', lines: ['There is one lamp on, in one of the Elder\'s ships. A long way behind us. It is not coming any closer.', 'Hobb waved. We think that it saw.'], replies: [{ text: 'Leave our lamps on too' }] },
     { id: '7-crew', who: 'crew', when: 'Day 30 or later', lines: ['You can see the old street plan from up here. That was the station. That was a park.', 'Half of us are from down there, you know. We never said. You never asked, and that was kind.'], replies: [{ text: 'Which street was yours?', after: [{ who: 'crew', lines: ['Lamp Street, mostly. The cook says that she was two doors down from a very good bakery. The cook says so every day.'] }] }] },
     { id: '7-helion', who: 'helion', when: 'Day 45 or later', lines: ['Helion reminds you that anything found on company time belongs to the company.', 'This includes rocks, ore, recordings, and any feelings about the recordings.'], replies: [{ text: 'I do not work for you' }] },
     { id: '7-odo', who: 'odo', when: 'Day 60 or later', lines: ['I can see my kitchen from here. The light is on, and somebody has tidied it.', 'Do you know what I keep thinking about? He always held my coat. I never once asked him if he was cold.'], replies: [{ text: 'Nearly home, Odo' }] },
@@ -54,7 +54,7 @@ export const WHAT_THEY_THINK: readonly Step[] = [
   { only: { kept: [4, 4] }, who: 'crew', lines: ['That is the whole set, captain. From the countdown to the east door. Nobody is calling it a trick.'] },
   { only: { kept: [1, 3] }, who: 'crew', lines: ['They are arguing, captain. There are pieces missing, and they want to know why. We said that there was a furnace.'] },
   { only: { kept: [0, 0] }, who: 'crew', lines: ['They say that two bits of old metal could be anything. They ask where the rest is, captain.', 'We all looked at our shoes.'] },
-  { only: ASKED, who: 'elder', lines: ['We are the ones at the east door. That is his voice. We say so here, in front of everybody.', 'Good evening, Wren. You never did send the boats.'] },
+  { only: ASKED, ...spoken('elder', { 'gate-voice': 'We are the ones at the east door. That is his voice. We say so here, in front of everybody.', 'gate-evening': 'Good evening, Wren. You never did send the boats.' }) },
   { only: PUSHED, who: 'crew', lines: ['They say that a voice can be copied. They want somebody who was at that door.', 'We had to tell them that nobody from the east door is speaking to us.'] },
   {
     who: 'wren', lines: ['That is a very old recording. A young man sat at his desk, all night, on his own.', 'Nobody has ever asked how he was.'],

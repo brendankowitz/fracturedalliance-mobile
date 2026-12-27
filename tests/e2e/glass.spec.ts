@@ -1,4 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
+import { CONTRACT_3A } from '../../src/story/tale/contract-3a';
+import { CONTRACT_3B } from '../../src/story/tale/contract-3b';
+import { CONTRACT_4 } from '../../src/story/tale/contract-4';
+import { ORDERS } from '../../src/story/tale/contract-5';
+import { CONTRACT_5A } from '../../src/story/tale/contract-5a';
+import { CONTRACT_5B } from '../../src/story/tale/contract-5b';
 
 const CALLERS = ['vex', 'odo', 'hiding', 'elder', 'wren', 'marlow', 'advisor', 'crew', 'news', 'sos', 'recording', 'somebody', 'demand', 'find'];
 /** Those that wait for somebody to answer. */
@@ -22,6 +28,21 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
     }
   });
 }
+/** Every call in contracts 3 to 5 of the new story, and whatever is said to its first answer. */
+const WRITTEN = [...new Map([CONTRACT_3A, CONTRACT_3B, CONTRACT_4, CONTRACT_5A, CONTRACT_5B].flatMap(({ opening, mid }) => [...opening, ...mid]).filter((call) => !ORDERS.includes(call)).map((call) => [call.id, call])).values()];
+test('at 360 by 640 every written call fits, with what Odo thinks of it', async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 360, height: 640 });
+  const small: string[] = [];
+  for (const { id, rings, odo } of WRITTEN) {
+    await page.goto(`/?glass=${id}`);
+    if (rings === true) await page.getByRole('button', { name: 'Answer' }).tap();
+    await expect(page.locator('.glassy.open'), id).toBeVisible({ timeout: 20_000 });
+    if (odo !== undefined) await expect(page.locator('.aside'), id).toContainText(odo);
+    if (await page.locator('.glassy').evaluate((over) => over.scrollHeight > over.clientHeight || [...over.querySelectorAll('.pane, .speech, .go')].some((piece) => { const { top, bottom } = piece.getBoundingClientRect(); return top < 0 || bottom > innerHeight; }))) small.push(id);
+  }
+  expect(small).toEqual([]);
+});
 test('an ordinary call needs no tap but the reply', async ({ page }) => {
   await call(page, 'odo');
   await page.getByRole('button', { name: 'You are very kind' }).tap();

@@ -55,11 +55,11 @@ export const HARBOUR: Person = {
     ],
     breakingWarning: [
       ['Captain, how very nice to hear you! No, nothing is wrong, nothing at all, why would it be? Lovely weather. We have weather.'],
-      ['I have moved some boats. It is only to clean under them. I should not look at them, if I were you. They are shy.'],
+      ['I have moved some ships. It is only to clean under them. I should not look at them, if I were you. They are shy.'],
       ['I wanted to tell you that everything is quite as usual here, and will be until about Thursday.'],
     ],
     attack: [
-      ['Some of our boats are on their way to you. There has been a misunderstanding. It is yours.'],
+      ['Some of our ships are on their way to you. There has been a misunderstanding. It is yours.'],
       ['I am sorry about this, captain. I have asked them to be neat.'],
       ['You may hear a noise shortly. Please do not ring. We are rather busy making it.'],
     ],
@@ -76,7 +76,7 @@ export const HARBOUR: Person = {
     orderOffer: [
       ['The harbour requires {n} crates of {ore} within {days} days. It will pay {pay}. The price is the price.'],
       ['{n} {ore}, {days} days, {pay} credits. I have rounded it. I always round it the same way.'],
-      ['Would you bring {n} crates of {ore} within {days} days? {pay} credits. Please leave them at the wall. Somebody will come out.'],
+      ['Would you bring {n} crates of {ore} within {days} days? {pay} credits. Please leave them at the outer clamp. Somebody will come out.'],
     ],
     orderFilled: [
       ['All there. I counted them from the window.'],
@@ -109,14 +109,14 @@ export const HARBOUR: Person = {
       ['It has been very bad luck. Anybody would say so.'],
     ],
     help: [
-      ['Some of my boats are near you. They may as well be useful.'],
+      ['Some of my ships are near you. They may as well be useful.'],
       ['You are in difficulties. I have sent somebody. I really have. You can see them from there.'],
-      ['We cannot have the belt untidy. My boats will be with you shortly.'],
+      ['We cannot have the belt untidy. My ships will be with you shortly.'],
     ],
   },
 };
 
-/** What the harbour says in contracts 6 and 7. The boats are full of people who believe him. */
+/** What the harbour says in contracts 6 and 7. The ships are full of people who believe him. */
 export const HARBOUR_KNOWN: Readonly<Record<Extract<Situation, 'greeting' | 'attack' | 'defeated'>, readonly (readonly string[])[]>> = {
   greeting: [
     ['Harbour. I am afraid that your line is very bad, captain. I can hardly hear you. I shall hang up now, in case.'],
@@ -131,7 +131,5 @@ export const HARBOUR_KNOWN: Readonly<Record<Extract<Situation, 'greeting' | 'att
   defeated: HARBOUR.says.defeated,
 };
 
-/** The harbour sells the plans now. In place of what Odo says when we buy some; what Marlow says ten days later still fits. */
-export const PLANS_SOLD: TaleTalk = { who: 'wren', lines: ['Your plans, captain. They were on their way to somebody else, and went astray. It happens.', 'I have wiped the coffee off. It was where the barrels go. I expect that you will manage.'] };
 /** In place of Marlow's words about Helion's tab, once there is no Helion to owe anything to. */
 export const EMPTY_PURSE: TaleTalk = { who: 'marlow', look: 'advisor', lines: ['We have run out of money, captain. It used to be Helion\'s money, so I never minded.', 'The crew are cross, and pay half rent. Sell some ore. Half of it pays the debt, and at 30 they are paid again.'] };

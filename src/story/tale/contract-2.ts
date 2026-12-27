@@ -33,7 +33,7 @@ export const contract2: ContractStory = {
       replies: [{ text: 'You are very thorough' }],
     },
     {
-      id: '2-help', who: 'odo', when: 'The last raid is over, and his boat is at the dock',
+      id: '2-help', who: 'odo', when: 'The last raid is over, and his ship is at the dock',
       lines: ['My friend! You were raided? I have sent help! It set off before the first one, so it is nearly early.', 'It is me. I have brought 60 credits and a bucket. Where is the fire?'],
       replies: [{ text: 'It is out, Odo', likely: 'Brings 60 credits. He leaves the bucket.', effects: [{ credits: 60 }] }],
     },

@@ -9,6 +9,7 @@ import { CaptainScreen } from './components/Captains';
 import { ChoiceScreen } from './components/ChoiceScreen';
 import { EndedScreen } from './components/Ended';
 import { FinaleScreen, NameScreen } from './components/Ending';
+import { HallOver } from './components/Hall';
 import { PartingScreen } from './components/Parting';
 import { Play } from './components/Play';
 import { RecordingScreen } from './components/Recording';
@@ -22,8 +23,11 @@ function where(event: PointerEvent): Point {
   return { x: event.clientX - box.left, y: event.clientY - box.top };
 }
 
-/** Whether a finger was lifted over the picture itself. A touch belongs to where it began, even when it ends on a panel. */
-const onPicture = (event: PointerEvent): boolean => event.currentTarget.contains(document.elementFromPoint(event.clientX, event.clientY));
+/** Whether a finger was lifted over the picture itself. A touch belongs to where it began, even when it ends on a panel. The button that names the next target lies in the middle of the picture, where lines are drawn, so it does not count. */
+function onPicture(event: PointerEvent): boolean {
+  const under = document.elementFromPoint(event.clientX, event.clientY);
+  return event.currentTarget.contains(under) || under?.closest('.other') != null;
+}
 
 export function App({ game }: { readonly game: Game }): ReactElement {
   useSyncExternalStore(game.watch, () => game.version);
@@ -47,6 +51,7 @@ export function App({ game }: { readonly game: Game }): ReactElement {
       {screen === 'title' && <Title game={game} />}
       {screen === 'flight' && <FlightOver game={game} />}
       {screen === 'guest' && game.rescue !== null && <RescueOver game={game} rescue={game.rescue} />}
+      {screen === 'guest' && game.hall !== null && <HallOver game={game} reading={game.hall} />}
       {screen === 'play' && session !== null && <Play game={game} session={session} />}
       {screen === 'plate' && <PlateScreen game={game} />}
       {screen === 'recording' && <RecordingScreen game={game} />}

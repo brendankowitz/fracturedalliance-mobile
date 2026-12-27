@@ -22,6 +22,6 @@ export const barrageTells: Tells = {
     if (coming) return 'Missiles are coming. They land where the rings are.';
     // Before their first answer there is still time to get ready for it.
     const { annex, sent, next } = state.barrage, ready = silos(colony) > 1 && colony.buildings.some(isTurret);
-    return annex !== null && sent === 0 && !ready && next - state.tick < WARNS * DAY ? `The Annex fires on day ${firesOn(state)}. A pop gun and a spare silo would help.` : null;
+    return annex !== null && state.storm.phase === 'shut' && sent === 0 && !ready && next - state.tick < WARNS * DAY ? `The Annex fires on day ${firesOn(state)}. A pop gun and a spare silo would help.` : null;
   },
 };

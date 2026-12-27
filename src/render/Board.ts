@@ -21,6 +21,7 @@ import { gunOf, headOf, muzzlesOf, pointHead, type Gun } from './guns';
 import { Lights } from './Lights';
 import { Missiles } from './Missiles';
 import { Neighbours } from './Neighbours';
+import { Leaving } from './Leaving';
 import { landOf } from './Rock';
 import { Shards } from './Shards';
 import { motion } from './motion';
@@ -111,6 +112,7 @@ export class Board implements Scene<Look> {
   /** The hauler, and the one that it was a moment ago, which fades out. */
   readonly #haulers: readonly Turned[];
   readonly #comings = new Comings();
+  readonly #leaving: Leaving;
   /** The tick that was last drawn, with its part. */
   #drawn = 0;
   readonly #beam = new Graphics();
@@ -210,7 +212,8 @@ export class Board implements Scene<Look> {
       this.#far, this.#rock, this.#bells.view, this.#craters, this.#tiles, this.#beam, this.#things, this.#missiles.marks, this.#dome, this.over, this.#ships.shadows, this.#below.view, ...this.#haulers.map(({ view }) => view),
       this.#ships.view, this.#missiles.view, this.#guests, this.#effects.view, this.#above.view,
     );
-    this.#guests.addChild(this.#visitor.view);
+    this.#leaving = new Leaving(art);
+    this.#guests.addChild(this.#visitor.view, this.#leaving.view);
     app.stage.addChild(this.#sky, this.#tide.view, this.#dust, this.#world);
     this.resize(0, 0);
   }
@@ -223,16 +226,13 @@ export class Board implements Scene<Look> {
     const middle = top + Math.min(Math.max(free / 2, overhead * scale), free - BELOW * scale * (1 - 0.3 * ease)), here = this.#here;
     // From here to all of them, and back.
     const p = here === null ? 0 : this.#all * this.#all * (3 - 2 * this.#all), fit = fitAll(this.#pieces.map(({ at }) => at), width, height, top, bottom), mix = (from: number, to: number): number => from + (to - from) * p;
-    this.#world.scale.set(mix(scale, fit.scale));
-    this.#aside = here === null ? 0 : mix(0, fit.x + here.x * fit.scale - width / 2);
+    // What we look at while Odo leaves comes to the upper middle of what is free.
+    const { x, y, near } = motion.calm || this.#parting === null ? { x: 0, y: 0, near: 0 } : this.#parting.look, size = mix(scale, fit.scale) * (1 + near * 0.9);
+    this.#world.scale.set(size);
+    this.#aside = (here === null ? 0 : mix(0, fit.x + here.x * fit.scale - width / 2)) - x * size * near;
     this.#world.x = width / 2 + this.#aside;
     this.#middle = here === null ? middle : mix(middle, fit.y + here.y * fit.scale);
-    // At the farewell what we look at comes to the upper middle of what is free.
-    if (motion.calm || this.#parting === null) { this.#world.y = this.#middle; return; }
-    const { x, y, near } = this.#parting.look, zoom = scale * (1 + near * 0.9);
-    this.#world.scale.set(zoom);
-    this.#world.x = width / 2 - x * zoom * near;
-    this.#middle = middle + (top + free * 0.42 - y * zoom - middle) * near;
+    this.#middle += (top + free * 0.42 - y * size - this.#middle) * near;
     this.#world.y = this.#middle;
   }
 
@@ -279,7 +279,7 @@ export class Board implements Scene<Look> {
     for (const event of events) {
       if (!('rock' in event) || event.rock !== rock) continue;
       switch (event.type) {
-        case 'placed': case 'scrapped': { const p = this.#top(event.cell); this.#effects.puff(p.x, p.y + 10, 46, 0.9); break; }
+        case 'placed': case 'scrapped': case 'packedUp': { const p = this.#top(event.cell); this.#effects.puff(p.x, p.y + 10, 46, 0.9); break; }
         case 'built': case 'repaired': { const p = this.#top(event.cell); this.#effects.sparks(p.x, p.y, 10, 34, 0x8fe8ff); this.#effects.flash(p.x, p.y, 90, 0x8fe8ff, 0.3); break; }
         case 'drilled': { const p = this.#top(event.cell); this.#effects.boom(p.x, p.y + 12, 26); this.#effects.puff(p.x, p.y + 14, 60, 1.5); this.#shake = 0.4; break; }
         case 'dug': { const p = this.#top(event.cell); this.#effects.sparks(p.x, p.y + 12, 4, 20, 0xffd98a); break; }
@@ -384,6 +384,7 @@ export class Board implements Scene<Look> {
     this.#missiles.draw(state, colony, part, dt, look.title !== undefined, this.#above);
     this.#passBy(state, colony, part, look);
     this.#visit(state, colony, part, dt, look);
+    this.#leaving.draw(state, rock, part, dt, this.#below, this.#above);
     this.#shoot(colony, part);
     this.#below.end();
     this.#above.end();

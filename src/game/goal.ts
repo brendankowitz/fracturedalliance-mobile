@@ -11,6 +11,7 @@ import { isPart } from './pieces';
 import { RUN_UP } from './ram';
 import { homeOf, MOST_TRUST, TRUCE, truceLeft } from './relations';
 import { losers, refusedBy } from './sides';
+import { courtGoal } from './storm';
 import { colonyAt, contractOf, dayOf, deadlineOf, finished, type GameState, type Side } from './state';
 
 /** As an instruction, to be followed by "by day 100". */
@@ -32,7 +33,9 @@ export function goalLine(goal: Goal): string {
 
 export interface Progress { readonly done: number; readonly of: number; readonly text: string }
 /** The goal is met when `done` reaches `of`. */
-export function goalOf(state: GameState): Progress {
+export const goalOf = (state: GameState): Progress => courtGoal(state) ?? firstGoal(state);
+/** What the contract itself asks for. Where the court comes after it, that is not all. */
+export function firstGoal(state: GameState): Progress {
   const { goal } = contractOf(state), { relations } = state;
   switch (goal.kind) {
     case 'ship': return { done: state.shipped, of: goal.crates, text: `Shipped ${state.shipped} of ${goal.crates} crates` };
