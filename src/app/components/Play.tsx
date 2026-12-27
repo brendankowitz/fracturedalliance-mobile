@@ -40,7 +40,7 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
   const inHand = holding.kind === null || holding.cell !== null || holding.again === true || danger ? null
     : hasPlans(state, holding.kind) ? 'Tap a lit spot.' : isComing(state, holding.kind) ? `The hauler brings the plans in ${days(landsIn(state, holding.kind))}.` : 'First the plans, and then the ground.';
   // A pause is when people think, so it says what to think about as well.
-  const next = loading ? 'Hold Load to keep the crates coming.' : advice(state, colony), idle = session.speed !== 0 ? next : `Paused. ${next === '' ? 'You can still build and trade.' : next}`;
+  const next = loading ? 'Hold Load to keep the crates coming.' : advice(state, colony, session.looks.board.all === true && session.view === 'rock'), idle = session.speed !== 0 ? next : `Paused. ${next === '' ? 'You can still build and trade.' : next}`;
   const tell = called(session.note !== '' ? session.note : inHand ?? view.hint?.(session) ?? idle);
   // With only the rock and the trade sheet, everything fits one row. After that the clock gets a row of its own.
   const crowded = views.length > 2;

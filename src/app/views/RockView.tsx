@@ -2,12 +2,12 @@
 import { useEffect, useRef, type ReactElement } from 'react';
 import { loadedNow, silos, siloRoom } from '@game/barrage';
 import type { Point } from '@game/board';
-import { beltRock, homes, moveTrip } from '@game/belt';
+import { beltRock, homes } from '@game/belt';
 import { canBuild, costOf, costToBuild, daysLeft, digging, digs, effectHere, fits, housesHere, isNoisy, lacking, openTo, oreUnder, refundOf, ruleOf, supply } from '@game/colony';
 import { BUILDINGS, DAY, DRILL, ORE, type Kind } from '@game/content';
 import { talkedTo, talkers } from '@game/care';
 import { isAllOut, markOn, stuck } from '@game/glue';
-import { pieceOf, placeOf } from '@game/pieces';
+import { pieceOf, placeOf, wayBetween } from '@game/pieces';
 import { canUpgrade, copyCost, isComing, landsIn, sellsCopy, upgradeCost, upgradeLacks } from '@game/plans';
 import { canDeepen, drillCost } from '@game/quick';
 import { hasAgents } from '@game/relations';
@@ -18,10 +18,10 @@ import type { Board } from '@render/Board';
 import { mapArt, urlOf } from '@render/pictures';
 import type { CueName } from '../audio/cues';
 import { useSure } from '../components/useSure';
-import { rockName } from '../rockName';
+import { called, rockName } from '../rockName';
 import type { Session } from '../Session';
 import { nameOf } from '../tells/belt';
-import { areComing, isStaffed } from '../tells/colony';
+import { areComing, isBeside, sendersTo, wantsPeople } from '../tells/colony';
 import { days, guns } from '../tells/words';
 import type { Drag, View } from './view';
 
@@ -222,10 +222,11 @@ function Visit({ session }: { readonly session: Session }): ReactElement {
 }
 
 const inTrouble = (state: GameState, colony: Colony): boolean => { const s = supply(state, colony); return underAttack(colony) || colony.people > Math.min(s.air, s.water) || colony.buildings.some((b) => b.hurt); };
-/** The rock of ours before or after the one on the screen, or null with only one. */
+/** The rock of ours before or after the one on the screen, or null without one. Those that lie together are in the order in which they lie, and their buttons point to where they are. The others go round in a ring. */
 function neighbour({ state, rock }: Session, step: 1 | -1): Colony | null {
-  const ours = homes(state), n = ours.findIndex((home) => home.rock === rock);
-  return ours.length < 2 || n < 0 ? null : ours[(n + step + ours.length) % ours.length] ?? null;
+  const where = (home: Colony): number => placeOf(state, home.rock)?.x ?? Infinity, ours = homes(state).sort((a, b) => (where(a) === where(b) ? 0 : where(a) - where(b))), n = ours.findIndex((home) => home.rock === rock);
+  const next = ours.length < 2 || n < 0 ? undefined : ours[(n + step + ours.length) % ours.length];
+  return next === undefined || (ours[n + step] === undefined && wayBetween(state, rock, next.rock) !== null) ? null : next;
 }
 const SWIPE = 70;
 /** The rock that a pull so far sideways turns to. */
@@ -235,10 +236,10 @@ function Hop({ session }: { readonly session: Session }): ReactElement | null {
   const before = neighbour(session, -1), after = neighbour(session, 1), start = useRef<{ readonly id: number; readonly x: number } | null>(null), swiped = useRef(false), covered = session.call !== null || session.menu;
   // A call or the menu ends a swipe, as it ends any other drag.
   useEffect(() => { if (covered) start.current = null; }, [covered]);
-  if (before === null || after === null) return null;
+  if (before === null && after === null) return null;
   const to = (colony: Colony, back: boolean): ReactElement => {
     const trouble = inTrouble(session.state, colony), name = nameOf(session.state, colony.rock);
-    return <button type="button" className={trouble ? 'trouble' : ''} aria-label={`Go to ${name}${trouble ? ', which needs help' : ''}`} onClick={() => { session.visit(colony.rock); }}>{back && '‹ '}{trouble && '! '}{name}{!back && ' ›'}</button>;
+    return <button type="button" className={`${back ? '' : 'ahead'} ${trouble ? 'trouble' : ''}`} aria-label={`Go to ${name}${trouble ? ', which needs help' : ''}`} onClick={() => { session.visit(colony.rock); }}>{back && '‹ '}{trouble && '! '}{name}{!back && ' ›'}</button>;
   };
   const all = session.looks.board.all === true;
   if (all) return <div className="hop"><h2>One place</h2></div>;
@@ -249,7 +250,7 @@ function Hop({ session }: { readonly session: Session }): ReactElement | null {
       onPointerUp={(event) => { const from = start.current; if (from?.id !== event.pointerId) return; start.current = null; const next = turned(session, event.clientX - from.x); swiped.current = next !== null; if (next !== null) session.visit(next.rock); }}
       onPointerCancel={(event) => { if (start.current?.id === event.pointerId) start.current = null; }}
       onClickCapture={(event) => { if (event.detail > 0 && swiped.current) event.stopPropagation(); }}>
-      {before !== after && to(before, true)}<h2>{nameOf(session.state, session.rock)}</h2>{placeOf(session.state, session.rock) !== null && <button type="button" className="both" data-testid="all" onClick={() => { stepBack(session); }}>See all</button>}{to(after, false)}
+      {before !== null && before !== after && to(before, true)}<h2>{nameOf(session.state, session.rock)}</h2>{placeOf(session.state, session.rock) !== null && <button type="button" className={after === null ? 'ahead' : 'both'} data-testid="all" onClick={() => { stepBack(session); }}>See all</button>}{after !== null && to(after, false)}
     </div>
   );
 }
@@ -301,17 +302,18 @@ function RockPanel({ session }: { readonly session: Session }): ReactElement {
   );
 }
 
-/** People for a rock that lies beside Anvil, as long as there is work there and nobody to do it. */
+/** People for a rock that is a part of our place, whenever the advice asks for them. */
 function Movers({ session }: { readonly session: Session }): ReactElement | null {
-  const { asked, ask } = useSure<'move'>(), { state, colony, rock } = session, trip = moveTrip(state, 0, rock);
-  if (rock === 0 || placeOf(state, rock) === null || isStaffed(colony)) return null;
-  const coming = areComing(state, rock) ? 'On their way' : trip.trouble;
+  const { asked, ask } = useSure<'move'>(), { state, colony, rock } = session, best = sendersTo(state, rock);
+  // Whoever would have to come from far away is sent in Scan, which shows the way.
+  if (best === null || !wantsPeople(state, colony) || !isBeside(state, best.from, rock)) return null;
+  const { from, trip, refused } = best, coming = areComing(state, rock) ? 'On their way' : refused;
   return (
     <button type="button" className={`card ${coming !== null ? 'off' : ''}`} data-testid="movers" disabled={coming !== null} onClick={() => {
-      const go = (): void => { session.send({ type: 'move', rock: 0, to: rock }); };
+      const go = (): void => { session.send({ type: 'move', rock: from, to: rock }); };
       if (trip.credits === 0) go(); else ask('move', go);
     }}>
-      <img src={urlOf('icon-habitat')} alt="" draggable={false} /><b>{asked === null ? 'Send people' : `Pay ${trip.credits}?`}</b><span className={coming === null ? 'green' : 'amber'}>{coming ?? `${trip.people} from ${rockName.is}, ${trip.days} ${trip.days === 1 ? 'day' : 'days'}`}</span>
+      <img src={urlOf('icon-habitat')} alt="" draggable={false} /><b>{asked === null ? 'Send people' : `Pay ${trip.credits}?`}</b><span className={coming === null ? 'green' : 'amber'}>{coming !== null ? called(coming) : `${trip.people} from ${called(nameOf(state, from))}, ${trip.days}\u00a0${trip.days === 1 ? 'day' : 'days'}`}</span>
     </button>
   );
 }

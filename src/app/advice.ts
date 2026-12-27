@@ -6,6 +6,8 @@ import { nextRaid, warning } from '@game/raid';
 import { STANDARD } from '@game/rules';
 import { contractOf, underAttack, type Colony, type GameState } from '@game/state';
 import { TELLS } from './tells';
+import { nameOf } from './tells/belt';
+import { colonyTells } from './tells/colony';
 import { crisisWatch } from './tells/crisis';
 import { days } from './tells/words';
 
@@ -41,9 +43,10 @@ export function raidWatch(state: GameState): RaidWatch | null {
   return { text: `Raid ${planned !== undefined && raid === (planned.day - 1) * DAY - state.tick ? `${sent + 1} ` : ''}in ${days(raid)}`, near: raid <= warning(state) };
 }
 
-/** The one line of advice that matters most just now. */
-export function advice(state: GameState, colony: Colony): string {
-  for (const { urgent } of TELLS) { const line = urgent?.(state, colony); if (typeof line === 'string') return line; }
-  for (const { calm } of TELLS) { const line = calm?.(state, colony); if (typeof line === 'string') return line; }
+/** The one line of advice that matters most just now. `all` is whether more than this rock is on the screen, so that what is said of it needs its name. */
+export function advice(state: GameState, colony: Colony, all = false): string {
+  for (const what of ['urgent', 'calm'] as const) {
+    for (const tells of TELLS) { const line = tells[what]?.(state, colony); if (typeof line === 'string') return all && tells === colonyTells ? `${nameOf(state, colony.rock)}: ${line}` : line; }
+  }
   return '';
 }
