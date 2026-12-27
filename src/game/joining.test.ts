@@ -174,6 +174,19 @@ describe('two rocks that are one place', () => {
     for (let n = 0; n < 20 * 30; n += 1) for (const event of step(state)) if (event.type === 'fired' && event.building === 9000) { fired += 1; expect(event.rock).toBe(0); expect(event.at.x).toBeGreaterThan(100); }
     expect(fired).toBeGreaterThan(3);
   });
+  it('an alert on either calls up the guns of both, and sends all of them home', () => {
+    const { state, there } = pair('asked'), [anvil] = state.rocks, crossed = there.crossUntil;
+    there.buildings = there.buildings.filter(({ kind }) => kind === 'command');
+    apply(state, { type: 'alert', rock: 0 });
+    // Nobody is called up where there is nothing to shoot with.
+    expect([anvil.alert, there.alert, there.crossUntil]).toEqual([true, false, crossed]);
+    apply(state, { type: 'alert', rock: 0 });
+    there.buildings.push(newBuilding(9000, 'turret', cellOf(1, 1), BUILD_TICKS));
+    apply(state, { type: 'alert', rock: 0 });
+    expect([anvil.alert, there.alert]).toEqual([true, true]);
+    apply(state, { type: 'alert', rock: there.rock });
+    expect([anvil.alert, there.alert]).toEqual([false, false]);
+  });
 });
 
 it('a raid is held off when nothing of ours was lost in it, whoever sent it', () => {

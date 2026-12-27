@@ -53,6 +53,8 @@ export class Joint {
   /** Sprites whose pictures may still be on their way. */
   #waiting: { readonly sprite: Sprite; readonly row: Row; readonly n: number }[] = [];
   readonly #laid: Laid[] = [];
+  /** Whether every stone and plate lies where it will stay, in its picture. */
+  #still = false;
   readonly #stones: Stone[] = [];
   readonly #shadow: Sprite;
   /** By the tick each of them set out. */
@@ -96,6 +98,7 @@ export class Joint {
   }
   /** Gives their pictures to those that have none yet. */
   #dress(): void {
+    if (this.#waiting.length === 0) return;
     this.#waiting = this.#waiting.filter(({ sprite, row, n }) => {
       const texture = this.#art.strip(row, ROWS[row].count)[n];
       if (sprite.destroyed) return false;
@@ -162,21 +165,22 @@ export class Joint {
   /** `down` goes from 0, before the way across is there, to 1, and `piled` is how much of the rubble there is. `heat` is what the stone still glows with. Returns where pieces have just come down. */
   update(dt: number, down = 1, piled = 1, heat = 0): Point[] {
     this.#dress();
-    const came: Point[] = [], asked = this.#mood === 'asked';
-    for (const { view, y, size, from } of this.#stones) {
+    const came: Point[] = [], asked = this.#mood === 'asked', still = this.#still && down >= 1 && piled >= 1;
+    if (!still) for (const { view, y, size, from } of this.#stones) {
       // It is pushed up out of the seam, and does not fall from the sky.
       const p = ease((piled - from) / 0.2), scale = this.#unit(view, 'rubble') * size;
       view.visible = p > 0;
       view.scale.set(scale * (0.55 + 0.45 * p), scale * (0.4 + 0.6 * p));
       view.y = y + 9 * (1 - p);
     }
-    for (const laid of this.#laid) {
+    if (!still) for (const laid of this.#laid) {
       const p = Math.max(0, Math.min(1, (down - laid.begin) / (laid.end - laid.begin))), row = laid.views.length > 1 ? 'bridge' : laid.at === HINGE ? 'plates' : 'clamps';
       // Those who are careful set it down. The others let it drop.
       const high = motion.calm ? 0 : asked ? 58 * (1 - ease(p)) : 74 * (1 - p * p);
       for (const view of laid.views) { view.visible = p > 0; view.alpha = Math.min(1, p * 4); view.scale.set(this.#unit(view, row)); view.position.set(laid.at.x, laid.at.y - high); }
       if (p >= 1 && !laid.down) { laid.down = true; came.push(laid.middle); }
     }
+    this.#still = this.#waiting.length === 0 && down >= 1 && piled >= 1;
     this.#shadow.alpha = 0.4 * ease(down);
     this.#lights.begin();
     const lit = Math.max(0, Math.min(1, down * 6 - 5));
