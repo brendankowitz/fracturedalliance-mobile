@@ -1,5 +1,5 @@
 import { DAY } from '@game/content';
-import { bondOf, SLEEP_DAYS } from '@game/relations';
+import { bondOf, openCalls, SLEEP_DAYS } from '@game/relations';
 import { atStart } from '../story/people';
 import { shortOf } from '../story/who';
 import type { Tells } from './tells';
@@ -27,11 +27,11 @@ export const relationsTells: Tells = {
     truceBroken: { name: 'refuse', pitch: -4 }, truceEnded: { name: 'siren', pitch: -4 }, help: { name: 'gate', pitch: 3 }, agentDone: { name: 'tap', pitch: 5 },
   },
   urgent(state) {
-    const { demands, calls } = state.relations, call = calls.find(({ about }) => about === 'demand');
+    const { demands } = state.relations, call = openCalls(state).find(({ about }) => about === 'demand');
     return call !== undefined && demands.due !== null && demands.due - state.tick <= 4 * DAY ? `${atStart(shortOf(call.who, state))} wants an answer within ${days(demands.due - state.tick)}. Open Comms.` : null;
   },
   calm(state) {
-    const [call] = state.relations.calls;
+    const [call] = openCalls(state);
     return call === undefined ? null : `${atStart(shortOf(call.who, state))} is calling. Open Comms to answer.`;
   },
 };

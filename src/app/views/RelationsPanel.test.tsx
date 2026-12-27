@@ -8,6 +8,8 @@ import { apply } from '@game/step';
 import { NEW_TALE } from '@game/tale';
 import { Session } from '../Session';
 import { loadTale } from '../story/told';
+import { relationsTells } from '../tells/relations';
+import { commsView } from './CommsView';
 import { RelationsPanel } from './RelationsPanel';
 
 vi.mock('@render/pictures', () => ({ urlOf: (name: string) => name, seamArt: (ore: string) => ore }));
@@ -101,4 +103,15 @@ it('shows a dark screen without a button for whoever does not answer, and the ot
   const { container } = render(<RelationsPanel session={session} talking={{ who: 'kryll', about: 'all' }} talk={() => undefined} />);
   expect(container.querySelector('.figure')).toBeNull();
   expect(container.querySelector('.unlit')).not.toBeNull();
+});
+it('does not ring in a save where a call waits of somebody who is gone, and still does for everybody else', () => {
+  const stormed = newGame('5a', 3, { ...PLAIN, tale: NEW_TALE }), pushed = newGame('7', 3, { ...PLAIN, tale: { ...NEW_TALE, vex: 'asked', elder: 'pushed' } });
+  Object.assign(stormed.storm, { phase: 'guard', how: 'stormed' });
+  for (const [state, gone, there] of [[stormed, 'kryll', 'hollum'], [pushed, 'grund', 'kryll']] as const) {
+    const session = new Session(state, [], true), rings = (): readonly unknown[] => [commsView.rings?.(session), relationsTells.calm?.(state, state.rocks[0])];
+    state.relations.calls = [{ id: 1, who: gone, about: 'agentCaught', line: 0 }];
+    expect(rings()).toEqual([false, null]);
+    state.relations.calls.push({ id: 2, who: there, about: 'agentCaught', line: 0 });
+    expect(rings()).toEqual([true, expect.stringContaining('is calling')]);
+  }
 });

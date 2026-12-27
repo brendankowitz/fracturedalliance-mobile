@@ -189,6 +189,8 @@ export const storm: System = {
         provoke(state, 'kryll', events);
         changeTrust(state, 'kryll', -MOST_TRUST, events);
         standDown(state, RIVALS);
+        // Whoever leaves the court leaves the phone as well, so none of their calls could ever be answered.
+        state.relations.calls = state.relations.calls.filter(({ who }) => who !== 'kryll');
         state.storm.how = 'stormed';
         enter(state, 'guard', events, 'courtStormed');
         return true;
