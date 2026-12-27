@@ -196,7 +196,7 @@ const TALE_4: ContractDef = CONTRACTS['4'];
 const WITH_COURT: BeltPlan = { rocks: 9, rivals: [{ who: 'kryll', strength: 3 }, { who: 'kryll', strength: 1, court: true }] };
 const TALE_5A: ContractDef = { ...CONTRACTS['5a'], storm: 'ships', belt: WITH_COURT, small: true };
 
-const TALE_5B: ContractDef = { ...CONTRACTS['5b'], storm: 'missiles', belt: WITH_COURT };
+const TALE_5B: ContractDef = { ...CONTRACTS['5b'], storm: 'missiles', belt: WITH_COURT, small: true };
 
 // Won by bringing the Elder's rock to ours. The harbour comes for that again and again, and will sign nothing until it is done.
 const TALE_6: ContractDef = {
@@ -219,6 +219,7 @@ const TALE_7: ContractDef = {
   name: 'The harbour', grant: 1800, goal: { kind: 'harbour' }, deadline: 120, plate: 7, next: [], ready: true,
   views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine'], raids: [], deals: true,
   harbour: { against: { who: 'hollum', first: 16, every: 17 }, ships: [[2, 2, 3, 4, 4], [2, 3, 4, 5, 5], [3, 4, 5, 6, 6]], gives: [4, 40, 76] },
+  small: true,
   belt: { rocks: 9, rivals: [{ who: 'hollum', strength: 5, away: 80, dock: true }, { who: 'kryll', strength: 3 }] },
 };
 

@@ -4,7 +4,7 @@ import { firesOn } from '@game/barrage';
 import { courtRock, guardsRecord, isLast } from '@game/court';
 import { beltRock, daysTo, homes, isWreck, lateFee, minesBetween, moveTrip, scoutTrip, settleTrip, type BeltCommand, type Trip } from '@game/belt';
 import { supply } from '@game/colony';
-import { canVisit, homeOf, isSpared, MOST_TRUST, raidsBy, truceLeft } from '@game/relations';
+import { bondOf, canVisit, homeOf, isSpared, MOST_TRUST, raidsBy, truceLeft } from '@game/relations';
 import { DAY, ORE, ORES } from '@game/content';
 import { breaksTruce, fleetDays, hasDock, isFlagship, isHome, sailors, stuck, type FleetCommand } from '@game/fleet';
 import { FREIGHTER, flightOf, freightTrip, resale, waitsFor, type Cargo, type Route } from '@game/freight';
@@ -18,6 +18,7 @@ import { shootsShips } from '@game/turrets';
 import type { BeltMap } from '@render/Map';
 import { mapArt, seamArt, urlOf } from '@render/pictures';
 import type { CueName } from '../audio/cues';
+import { BONDS } from '../components/Trust';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
 import { hasWhat, nameOf, titleOf } from '../tells/belt';
@@ -37,7 +38,12 @@ import './scan.css';
 
 const livesIn = (state: GameState, owner: Owner): string => (owner === 'us' ? 'Ours' : `${ownerOf(owner, state)} lives here.`);
 /** Who that is, and whether we stand with them. */
-const lives = (state: GameState, owner: Owner): string => `${livesIn(state, owner)}${state.sides.ally === owner ? ' We stand with them.' : ''}`;
+function lives(state: GameState, owner: Owner): string {
+  if (owner === 'us') return livesIn(state, owner);
+  const bond = bondOf(state, owner);
+  if (bond !== null) return `${bond === 'gone' ? `${ownerOf(owner, state)} lived here.` : livesIn(state, owner)} ${BONDS[bond]}.`;
+  return `${livesIn(state, owner)}${state.sides.ally === owner ? ' We stand with them.' : ''}`;
+}
 const away = (days: number): string => `${days} ${days === 1 ? 'day' : 'days'}`;
 const price = (credits: number): string => (credits === 0 ? 'free' : `${credits} cr`);
 
@@ -298,7 +304,7 @@ function Theirs({ session, rock, owner }: { readonly session: Session; readonly 
   const { state } = session, { contempt } = state.fleet, spot = beltRock(state, rock), { asked, ask } = useSure<'attack' | 'ram'>(), from = session.looks.map.from ?? bestFrom(state, rock), offer = offerOf(state, from, rock);
   if (spot === undefined) return <div />;
   const engines = enginesOn(state) > 0, ally = onOurSide(state, rock), lacks = engines && !spot.broken && !ally ? runLacks(state, rock) : null, comms = owner !== 'us' && !spot.broken && contractOf(state).views.includes('comms');
-  const known = owner === 'us' || spot.broken || canVisit(state, owner), fleet = comms ? offer?.send ?? null : null, trouble = fleet === null ? null : offer?.trip.trouble ?? null;
+  const known = owner === 'us' || spot.broken || canVisit(state, owner), fleet = comms ? offer?.send ?? null : null, trouble = fleet === null ? null : offer?.trip.trouble ?? null, bond = owner === 'us' ? null : bondOf(state, owner);
   // With a fleet and engines there are five buttons, and only a word fits on each.
   const short = engines && fleet !== null;
   return (
@@ -318,7 +324,7 @@ function Theirs({ session, rock, owner }: { readonly session: Session; readonly 
       </>
     }>
       {asked === 'ram' ? <RamWords state={state} rock={rock} /> : spot.broken ? <p>Broken. {contempt?.lair === rock && contempt.hp > 0 ? 'The gunship was out. It has no home now, and cannot mend.' : 'Nobody answers, and nobody waves.'}</p> : [
-        <p key="who">{fleet !== null ? waits(state, rock, owner, known) : `${lives(state, owner)} ${comms ? `Trust ${state.relations.trust[owner]} of ${MOST_TRUST}.` : lacks !== null ? '' : 'They wave when we go by.'}`}</p>,
+        <p key="who">{fleet !== null ? waits(state, rock, owner, known) : `${lives(state, owner)} ${comms ? bond !== null ? '' : `Trust ${state.relations.trust[owner]} of ${MOST_TRUST}.` : lacks !== null ? '' : 'They wave when we go by.'}`}</p>,
         lacks !== null ? <p key="lacks">{lacks}.</p> : null,
         comms ? <Standing key="now" state={state} owner={owner} rock={rock} trouble={trouble} attack={fleet !== null} known={known} /> : null,
       ]}

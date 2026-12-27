@@ -11,7 +11,7 @@ import { BUILD_TICKS, DAY, type Kind } from './content';
 import { courtRock } from './court';
 import { firstGoal, type Progress } from './goal';
 import { newWarship } from './hulls';
-import { changeTrust, forgetCalls, isBroken, MOST_TRUST, provoke } from './relations';
+import { changeTrust, forgetCalls, isBroken, MOST_TRUST, provoke, RIVALS } from './relations';
 import { colonyAt, contractOf, newBuilding, underAttack, type Building, type Colony, type GameState, type Rival } from './state';
 import type { GameEvent, System } from './systems';
 import type { Tale } from './tale';
@@ -101,11 +101,12 @@ function enter(state: GameState, phase: StormState['phase'], events: GameEvent[]
   state.storm.since = state.tick;
   events.push({ type });
 }
-/** Whoever was on the way to us turns round to watch. */
-function standDown(state: GameState): void {
-  state.raid.coming = [];
-  state.belt.journeys = state.belt.journeys.filter(({ kind, side }) => kind !== 'raid' || side === 'us');
-  for (const who of ['kryll', 'hollum', 'grund'] as const satisfies readonly Rival[]) {
+/** Whoever of these was on the way to us turns round. */
+function standDown(state: GameState, all: readonly Rival[]): void {
+  const isOne = (side: string): boolean => all.some((who) => who === side);
+  state.raid.coming = state.raid.coming.filter(({ who }) => !isOne(who));
+  state.belt.journeys = state.belt.journeys.filter(({ kind, side }) => kind !== 'raid' || !isOne(side));
+  for (const who of all) {
     state.relations.breaking[who] = null;
     forgetCalls(state, who, 'attack', 'breakingWarning');
   }
@@ -176,6 +177,8 @@ export const storm: System = {
       case 'askCourt':
         if (undecided(state, 'asked') !== null) return true;
         state.credits -= HEARING.cost;
+        // They have given us an appointment, and nobody raids whoever they are about to hear.
+        standDown(state, ['kryll']);
         state.storm.how = 'asked';
         enter(state, 'asked', events, 'courtAsked');
         return true;
@@ -185,7 +188,7 @@ export const storm: System = {
         if (state.relations.blame?.who === 'kryll') state.relations.blame = null;
         provoke(state, 'kryll', events);
         changeTrust(state, 'kryll', -MOST_TRUST, events);
-        standDown(state);
+        standDown(state, RIVALS);
         state.storm.how = 'stormed';
         enter(state, 'guard', events, 'courtStormed');
         return true;
@@ -203,7 +206,7 @@ export const storm: System = {
     if (colony === undefined) return;
     if (phase === 'shut') { const { done, of } = firstGoal(state); if (done >= of) enter(state, 'choice', events, 'choice'); }
     // Nobody is called away from a raid to a hearing.
-    if (phase === 'asked' && state.tick - since >= HEARING.days * DAY && !isPressed(state)) { standDown(state); enter(state, 'open', events, 'courtOpen'); }
+    if (phase === 'asked' && state.tick - since >= HEARING.days * DAY && !isPressed(state)) { standDown(state, RIVALS); enter(state, 'open', events, 'courtOpen'); }
     if (phase !== 'guard') return;
     if (contractOf(state).storm === 'ships') defend(state, colony, events); else tire(colony, events);
     if (contractOf(state).storm === 'ships' ? state.storm.guards <= 0 : posts(state) === 0) enter(state, 'open', events, 'courtOpen');

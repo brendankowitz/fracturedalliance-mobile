@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { goalOf } from '@game/goal';
 import { newGame } from '@game/newGame';
+import { PLAIN } from '@game/rules';
 import { NEW_TALE } from '@game/tale';
 import { newProfile } from '@progress/profile';
 import { Game } from '../Game';
@@ -70,6 +71,20 @@ it.each([['way', 'Day 79. Still to do: reach the courthouse.'], ['door', 'Day 79
   game.outcome = { contract: '7', day: 79, goal: goalOf(state), reason: 'command', said: null };
   render(<LostScreen game={game} />);
   screen.getByText(said);
+});
+
+it.each([
+  ['7', 'shut', 'Day 16. Still to do: reach the harbour.'], ['6', 'shut', 'Day 16. Trust 2 of 4, raids held off 0 of 3.'], ['5b', 'shut', 'Day 16. Best barrage: 0 of 6 buildings.'],
+  ['5a', 'choice', 'Day 16. Still to do: ask the court, or storm it.'], ['5b', 'asked', 'Day 16. The court would have seen us in 10 days.'], ['5a', 'guard', 'Day 16. Guards beaten: 0 of 8.'],
+] as const)('says in whole sentences how far the new story got: %s %s', (contract, phase, said) => {
+  const game = gameWith(JSON.stringify({ ...newProfile(3), tale: NEW_TALE })), state = newGame(contract, 3, { ...PLAIN, tale: NEW_TALE });
+  state.storm.phase = phase;
+  for (const reason of ['command', 'late'] as const) {
+    game.outcome = { contract, day: reason === 'late' ? 17 : 16, goal: goalOf(state), reason, said: null };
+    const { unmount } = render(<LostScreen game={game} />);
+    screen.getByText(said);
+    unmount();
+  }
 });
 
 it('says what comes along to the next contract, where there is one and something comes', () => {

@@ -14,7 +14,7 @@ import { voicesInCall } from '../../story/call';
 import { hides, rivalOf } from '../../story/who';
 import { Replies } from '../Calling';
 import { Figure } from '../Figure';
-import { moodOf, Trust } from '../Trust';
+import { isSour, Mood } from '../Trust';
 import { fromTop } from '../useSheet';
 import { Emblem } from './Emblem';
 import { LOOKS, lookFor } from './looks';
@@ -134,20 +134,20 @@ export function GlassCall({ session, call, answer, cue, calm }: { readonly sessi
     pane.current?.parentElement?.animate([{ transform: `translateY(${String(from - to)}px)` }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2, .8, .25, 1)' });
   }, [open, calm]);
 
-  const { relations } = state, rival = rivalOf(call.who, state), level = rival === null ? null : relations.trust[rival], odd = call.odd === true || (rival !== null && relations.breaking[rival] !== null);
+  const { relations } = state, rival = rivalOf(call.who, state), odd = call.odd === true || (rival !== null && relations.breaking[rival] !== null);
   // A find has a name and a place of its own.
   const { title, where } = open && call.scene !== undefined ? call.scene : { title: name, where: from };
   return (
     <div className={`over glassy of-${shows} ${open ? 'open' : 'ringing'} ${talks ? 'talking' : ''}`} style={{ '--light': light } as CSSProperties} ref={fromTop} role="dialog" aria-modal="true" aria-label={call.scene?.title ?? `Call from ${name}`} onClick={open || rings ? undefined : connect}>
       <div className="standing">
         <div className="pane" ref={pane}>
-          <div className="picture">{open ? <Picture look={look} call={call} talks={talks} still={calm} odd={odd} sour={level === 0} /> : sos && <Snow of="crackle" still={calm} />}</div>
+          <div className="picture">{open ? <Picture look={look} call={call} talks={talks} still={calm} odd={odd} sour={rival !== null && isSour(state, rival)} /> : sos && <Snow of="crackle" still={calm} />}</div>
           <div className="shine" aria-hidden="true" />
           {!open && <div className="rings" aria-hidden="true"><i /><i /><i /><Emblem look={look} /></div>}
           {!open && <div className="who"><small>Incoming call</small><h2>{sos ? from : name}</h2>{!sos && <p>{from}</p>}</div>}
           {open && <div className="status"><span className="lamp" />{sos ? 'SOS' : shows === 'recording' ? 'Line open' : call.scene !== undefined ? 'Found' : shows === 'news' ? 'Belt News' : 'On the line'}<Meter /></div>}
           {open && sos && <div className="plaque weak"><p>Signal weak</p><b>Air 2%<i /></b></div>}
-          {open && !sos && shows !== 'news' && <div className="plaque"><div><h2>{title}</h2><p>{where}</p></div>{level !== null && <div className="mood"><Trust trust={level} /><small>{moodOf(level)}</small></div>}</div>}
+          {open && !sos && shows !== 'news' && <div className="plaque"><div><h2>{title}</h2><p>{where}</p></div>{rival !== null && <div className="mood"><Mood state={state} who={rival} /></div>}</div>}
         </div>
         <div className="brass" style={{ backgroundImage: `url(${urlOf('glass-foot')})` }} aria-hidden="true"><i /><i /><i /></div>
       </div>

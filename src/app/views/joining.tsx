@@ -4,7 +4,7 @@ import { daysTo } from '@game/belt';
 import { joinCosts, joinLacks, MAY_FALL } from '@game/joining';
 import { burnsADay, enginesOn } from '@game/move';
 import { RUN_UP } from '@game/ram';
-import { MOST_TRUST, RIVALS } from '@game/relations';
+import { bondOf, MOST_TRUST, RIVALS } from '@game/relations';
 import type { Party } from '@game/sides';
 import { contractOf, type GameState } from '@game/state';
 import { canCall } from '@game/tale';
@@ -20,7 +20,7 @@ type How = 'asked' | 'pushed';
 
 /** What it does to everybody's trust, as the rules will have it. */
 function trusts(state: GameState, who: Party, how: How): string {
-  const costs = joinCosts(state, who, how), all = RIVALS.filter((each) => costs[each] !== 0).map((each) => `${shortOf(each, state)} ${costs[each] > 0 ? '+' : '−'}${Math.abs(costs[each])}`);
+  const costs = joinCosts(state, who, how), all = RIVALS.filter((each) => costs[each] !== 0 && bondOf(state, each) === null).map((each) => `${shortOf(each, state)} ${costs[each] > 0 ? '+' : '−'}${Math.abs(costs[each])}`);
   return all.length === 0 ? 'Nobody trusts us any less for it.' : `Trust: ${all.join(', ')}.`;
 }
 /** What will happen, before it does. */

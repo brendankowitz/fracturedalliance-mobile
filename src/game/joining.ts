@@ -14,7 +14,7 @@ import { RUN_UP } from './ram';
 import { ANNOUNCED_DAYS, changeTrust, comeFor, isBroken, MOST_TRUST, raidsBy, ring, RIVALS, silence, whatIf } from './relations';
 import { newRival } from './rival';
 import type { Party } from './sides';
-import { colonyAt, contractOf, newBuilding, newColony, type Building, type Colony, type GameState, type Rival } from './state';
+import { colonyAt, contractOf, newBuilding, newColony, underAttack, type Building, type Colony, type GameState, type Rival } from './state';
 import type { GameEvent, System } from './systems';
 import type { Tale } from './tale';
 import { hauler } from './trade';
@@ -67,7 +67,7 @@ export interface JoiningState {
   pieces: Piece[];
   /** Raids that a contract counts as held off, and how many buildings of ours the one that is on has cost so far. */
   held: number;
-  /** Not there before the first building falls, nor in a save from before it was counted. */
+  /** Only there while somebody is overhead and something has fallen. */
   fell?: number;
 }
 
@@ -240,11 +240,12 @@ function holdOff(state: GameState, events: GameEvent[]): void {
   for (const event of events) {
     if (!('rock' in event) || event.rock !== 0) continue;
     const { fell = 0 } = joining;
-    if (event.type === 'raid') joining.fell = 0;
     if (event.type === 'destroyed') joining.fell = fell + 1;
     if (event.type === 'raidOver' && fell > MAY_FALL) events.push({ type: 'raidMissed', fell });
     else if (event.type === 'raidOver') { joining.held += 1; events.push({ type: 'raidHeld', held: joining.held }); }
   }
+  // A second raid that arrives during the first belongs to it. What falls while nobody is overhead belongs to none.
+  if (!underAttack(state.rocks[0])) delete joining.fell;
   keepComing(state, plan.against, events);
 }
 /** Sends the next raid of somebody with a timetable once it is time to announce it. */

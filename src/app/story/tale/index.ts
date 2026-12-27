@@ -21,7 +21,7 @@ export { TALE_STORY } from '../../../story/tale/contracts';
 export { ODO_ON_DEMANDS } from '../../../story/tale/contract-4';
 export { TALE_FORKS } from '../../../story/tale/forks';
 export { TALE_FINDS } from '../../../story/tale/finds';
-export { AFTER, SOMETHING_ELSE } from '../../../story/tale/after';
+export { AFTER, ANOTHER_WAY, SOMETHING_ELSE } from '../../../story/tale/after';
 export { TALE_BELTS } from '../../../story/tale/belts';
 export { TALE_ENDINGS } from '../../../story/tale/endings';
 export { ALWAYS_PLAYED, AT_THE_GATE, IF_KEPT, THE_CHOICE, WHAT_THEY_THINK } from '../../../story/tale/contract-7';

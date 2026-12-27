@@ -170,13 +170,20 @@ export function PlateScreen({ game }: { readonly game: Game }): ReactElement | n
   );
 }
 
+/** The words of a goal that say what to do, and not how much of it was done. */
+const TO_DO = /^(Ask|Bring|Destroy|Fly|Get|Reach|Read) /;
 /** How far it got, as a reason to have another go. */
-function howClose({ goal, reason, contract, day }: Outcome, tale: Tale | null): string {
-  const { kind } = contractsOf(tale)[contract].goal, left = goal.of - goal.done, small = goal.text.charAt(0).toLowerCase() + goal.text.slice(1);
-  // These two say what to do, or where we were, and not how much of it was done.
-  if (['reach', 'destroyShip'].includes(kind)) return /^(At|On) /.test(goal.text) ? `Day ${day}, ${small}.` : `Day ${day}. Still to do: ${small}.`;
-  if (reason === 'command') return `Day ${day}, and ${/^(Odo|Wren)/.test(goal.text) ? goal.text : small}.`;
-  return kind === 'ship' && left <= goal.of / 4 ? `Only ${left} ${left === 1 ? 'crate' : 'crates'} short. So close.` : `${goal.text}.`;
+function howClose({ goal, reason, contract, day: now }: Outcome, tale: Tale | null): string {
+  // Time is up in the first moment after the last day.
+  const day = reason === 'late' ? now - 1 : now, { kind } = contractsOf(tale)[contract].goal, { text } = goal, left = goal.of - goal.done, small = text.charAt(0).toLowerCase() + text.slice(1);
+  if (TO_DO.test(text)) return `Day ${day}. Still to do: ${small}.`;
+  if (/^(At|On) /.test(text)) return `Day ${day}, ${small}.`;
+  // What was still to come does not come any more.
+  if (text.startsWith('The court sees us')) return `Day ${day}. ${text.replace('sees us', 'would have seen us')}.`;
+  // What only counts, with a colon or a comma in it, would not go on from an "and".
+  if (/^(Best|Guards|Posts|Trust \d)/.test(text)) return `Day ${day}. ${text}.`;
+  if (reason === 'command') return `Day ${day}, and ${/^(Odo|Wren)/.test(text) ? text : small}.`;
+  return kind === 'ship' && left <= goal.of / 4 ? `Only ${left} ${left === 1 ? 'crate' : 'crates'} short. So close.` : `${text}.`;
 }
 
 export function LostScreen({ game }: { readonly game: Game }): ReactElement {

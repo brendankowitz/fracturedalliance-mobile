@@ -3,7 +3,7 @@ import { useState, type ReactElement } from 'react';
 import { CONTRACTS, contractsOf, type ContractId } from '@game/contracts';
 import { SEEN } from '@game/finds';
 import { FURNACE_PAYS, type Tale } from '@game/tale';
-import { ENDS, hasSeen, type Profile } from '@progress/profile';
+import { ENDS, hasSeen, wasOpen, type Profile } from '@progress/profile';
 import { urlOf } from '@render/pictures';
 import { ENDINGS, type EndingId } from '../../story/endings';
 import { FINDS } from '../../story/finds';
@@ -123,12 +123,12 @@ function Shelves<Id extends string>({ names, first, show }: { readonly names: Re
 
 /** Both ends of the new story. Nobody hears of them here before having got to one, nor what the other is. */
 function Ends({ profile }: { readonly profile: Profile }): ReactElement {
-  const { AFTER, SOMETHING_ELSE, TALE_ENDINGS } = taleWords();
+  const { AFTER, ANOTHER_WAY, SOMETHING_ELSE, TALE_ENDINGS } = taleWords();
   return (
     <>
       {ENDS.map((end) => (hasSeen(profile, end)
         ? <article className="led about ended" key={end}><LastPicture end={end} /><div><h2>{AFTER[end].name}</h2><p>{AFTER[end].said}</p><p className="faint">{TALE_ENDINGS[end].last}</p></div></article>
-        : <article className="led about" key={end}><h2 className="faint">Not seen yet</h2><p>{SOMETHING_ELSE}</p></article>))}
+        : <article className="led about" key={end}><h2 className="faint">Not seen yet</h2><p>{wasOpen(profile, end) ? SOMETHING_ELSE : ANOTHER_WAY}</p></article>))}
     </>
   );
 }

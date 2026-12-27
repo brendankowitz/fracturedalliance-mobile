@@ -15,7 +15,7 @@ import { CASH_BOX } from '@game/storm';
 import { mixSeed } from '@game/rng';
 import { BLUEPRINT_IDS, CAPTAIN_IDS, type BlueprintId, type ConditionId, type Scenario } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
-import { broughtFrom, FURNACE_PAYS, mendTale, NEW_TALE, type Burnable, type Tale } from '@game/tale';
+import { broughtFrom, canCall, FURNACE_PAYS, mendTale, NEW_TALE, type Burnable, type Tale } from '@game/tale';
 import { PLANNED } from '@game/turrets';
 import type { CaptainId } from '../story/captains';
 import type { EndingId } from '../story/endings';
@@ -306,6 +306,8 @@ export function settle(profile: Profile, run: GameState): Profile {
 /** Which ends of the new story have been seen is kept with everything else that is known for good. */
 export const END_SEEN: Readonly<Record<End, string>> = { choice: 'end-choice', force: 'end-force' };
 export const hasSeen = ({ unlocks }: Profile, end: End): boolean => unlocks.includes(END_SEEN[end]);
+/** Whether an end that has not been seen could have been chosen at the gate where the other was, as far as is still known. By force can always be. */
+export const wasOpen = ({ ended, tale }: Profile, end: End): boolean => end === 'force' || (ended === 'force' && tale !== null && canCall(tale));
 /** Which end leaves each of the two belts behind. */
 export const LEFT_BY: Readonly<Record<Scenario, End>> = { patches: 'choice', owned: 'force' };
 export const BELT_AFTER: Readonly<Record<End, Scenario>> = { choice: 'patches', force: 'owned' };

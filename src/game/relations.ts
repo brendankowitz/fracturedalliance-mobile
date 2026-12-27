@@ -63,6 +63,8 @@ export interface Waiting {
   readonly about: Topic;
   /** Which of the ways to say it. The app wraps it round to those there are. */
   readonly line: number;
+  /** The order it is about. A save from before two of one buyer could be open says nothing of it. */
+  readonly order?: number;
 }
 export interface StandingDeal {
   readonly who: Rival;
@@ -185,10 +187,15 @@ export function wouldTrust(state: GameState, who: Rival): boolean {
 export const atPeace = (state: GameState, who: Rival): boolean => state.relations.truce[who] !== null;
 /** Whether nobody is left to talk to, or to send ships: their command is gone, or they have become a part of us. */
 export const isBroken = (state: GameState, who: Rival): boolean => state.relations.broken.includes(who) || isPart(state, who);
-/** Whether the court has been opened, in the new story. Whoever was asked is a friend, and one that was stormed is empty: either way no ship of Vex's ever comes for us again. */
-export const isSettled = ({ tale }: GameState, who: Rival): boolean => who === 'kryll' && tale !== null && tale.vex !== null;
+/** Whether the court has been opened, in the new story. Whoever was asked is a friend, and one that was stormed is empty: either way no ship of Vex's ever comes for us again. Nor does one while we have an appointment there. */
+export const isSettled = ({ tale, storm }: GameState, who: Rival): boolean => who === 'kryll' && tale !== null && (tale.vex !== null || storm.phase === 'asked');
 /** Whether we stormed them, so that nobody is there any more to sign, buy or be given anything. */
 export const hasLeft = ({ tale }: GameState, who: Rival): boolean => who === 'kryll' && tale?.vex === 'stormed';
+/** What somebody is to us for good, in the new story: a friend, once they have been asked, or gone, once they have been stormed or pushed. Null for as long as their trust still counts. The court is left as soon as the storm begins. */
+export function bondOf({ tale, storm, joining: { pieces }, relations: { broken } }: GameState, who: Rival): 'friend' | 'gone' | null {
+  const how = who === 'kryll' ? tale?.vex ?? (storm.how === 'stormed' ? storm.how : null) : pieces.find((piece) => piece.who === who)?.how ?? (who === 'grund' ? tale?.elder : null);
+  return how == null ? null : how === 'asked' && !broken.includes(who) ? 'friend' : 'gone';
+}
 /** Ticks until a truce runs out. */
 export function truceLeft(state: GameState, who: Rival): number | null {
   const signed = state.relations.truce[who];
@@ -229,10 +236,11 @@ export function speak(state: GameState, who: Rival, about: Situation): void {
   state.relations.lines += 1;
 }
 /** Has them call. The call waits until it is opened. A new one about the same thing takes the place of the old. */
-export function ring(state: GameState, who: Rival, about: Topic, events: GameEvent[]): void {
+export function ring(state: GameState, who: Rival, about: Topic, events: GameEvent[], order?: number): void {
   const { relations } = state, id = relations.lines;
-  forgetCalls(state, who, about);
-  relations.calls.push({ id, who, about, line: nextLine(state, who, about) });
+  // Each order has a call of its own.
+  relations.calls = relations.calls.filter((call) => call.who !== who || call.about !== about || call.order !== order);
+  relations.calls.push({ id, who, about, line: nextLine(state, who, about), ...(order === undefined ? {} : { order }) });
   relations.lines += 1;
   events.push({ type: 'calling', who });
 }
@@ -241,6 +249,10 @@ export const firstCall = ({ relations: { calls } }: GameState, who: Rival): Wait
   calls.find((call) => call.who === who && call.about === 'demand') ?? calls.find((call) => call.who === who);
 export function forgetCalls(state: GameState, who: Rival, ...about: readonly Topic[]): void {
   state.relations.calls = state.relations.calls.filter((call) => call.who !== who || !about.includes(call.about));
+}
+/** The call about an order that is over. */
+export function forgetOrder(state: GameState, id: number, who: Rival): void {
+  state.relations.calls = state.relations.calls.filter((call) => call.about !== 'orderOffer' || call.who !== who || (call.order !== undefined && call.order !== id));
 }
 
 /** How many buildings each ship of a raid goes for: the bigger the raid, the angrier. */
@@ -414,7 +426,7 @@ export const hasDeals = (state: GameState): boolean => contractOf(state).deals =
 export const hasAgents = (state: GameState): boolean => contractOf(state).agents === true;
 /** Whether their rock can be looked at. Where agents can be hired, one has to have been there, or our own ships. The Annex is in our sights from the start. */
 export const canVisit = (state: GameState, who: Rival): boolean => !hasAgents(state) || state.relations.known.includes(who) || onAnnex(state, who);
-export const canDeal = (state: GameState, who: Rival): boolean => hasDeals(state) && atPeace(state, who) && dealWith(state, who) === undefined;
+export const canDeal = (state: GameState, who: Rival): boolean => hasDeals(state) && (atPeace(state, who) || (bondOf(state, who) === 'friend' && !isBroken(state, who))) && dealWith(state, who) === undefined;
 
 /** Water that our own buildings make and nobody here needs. A hired tank is not ours to give away. */
 export const spareWater = (state: GameState): number => { const [anvil] = state.rocks; return supply(state, anvil).water - (anvil.tanks.water > state.tick ? TANK.people : 0) - anvil.people; };
@@ -646,7 +658,7 @@ export const relations: System = {
     name: 'relations',
     whole: shape<RelationsState>({
       trust: everyRival(upTo(MOST_TRUST)), grudge: everyRival(count), halfway: everyRival(flag), truce: everyRival(orNull(count)), broken: list(rival),
-      calls: list(shape<Waiting>({ id: count, who: rival, about: one('demand', 'truceOffer', 'breakingWarning', 'attack', 'orderOffer', 'agentCaught'), line: count })),
+      calls: list(shape<Waiting>({ id: count, who: rival, about: one('demand', 'truceOffer', 'breakingWarning', 'attack', 'orderOffer', 'agentCaught'), line: count, order: (id) => id === undefined || count(id) })),
       said: everyRival(orNull(shape<{ about: Situation; line: number }>({ about: one(...Object.keys(SITUATIONS)), line: count }))), lines: count, turns: (all) => all === undefined || (isRecord(all) && Object.values(all).every(count)), gifted: list(rival), offered: list(rival), known: list(rival),
       demands: shape<RelationsState['demands']>({ made: upTo(DEMAND.ships.length), refused: count, due: orNull(count), row: count }),
       breaking: everyRival(orNull(shape<{ due: number; ships: number }>({ due: count, ships: count }))),

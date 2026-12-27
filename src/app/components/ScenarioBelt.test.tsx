@@ -8,6 +8,7 @@ import { payOf } from '@game/patches';
 import { scenarioSetup } from '@game/quick';
 import { finished, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
+import { NEW_TALE } from '@game/tale';
 import { staysFor, hauler } from '@game/trade';
 import { taleFrom } from '@progress/address';
 import type { Profile } from '@progress/profile';
@@ -275,6 +276,16 @@ it('after the last contract leads to a new charter, the belt it has opened, and 
   screen.getByText('Concord in patches');
   screen.getByText('Not seen yet');
   expect(document.body.textContent).not.toContain('Concord whole');
+});
+it.each([[{ vex: 'stormed', elder: 'pushed' }, false], [{ vex: 'asked', elder: 'pushed' }, true], [{ vex: 'stormed', elder: 'asked' }, true]] as const)('speaks of a choice at the gate only to whoever had one there: %o', (settled, open) => {
+  const game = playing(profileWith({ unlocks: ['end-force'] })), atTheGate = 'There was something else that you could have done at the harbour gate.', before = 'It might have ended another way, long before the harbour gate.';
+  game.profile = { ...game.profile, ended: 'force', tale: { ...NEW_TALE, ...settled } };
+  const { unmount } = render(<EndedScreen game={game} />);
+  expect([screen.queryByText(atTheGate) !== null, screen.queryByText(before) !== null]).toEqual([open, !open]);
+  unmount();
+  render(<ArchiveScreen game={game} />);
+  press('Endings');
+  expect([screen.queryByText(atTheGate) !== null, screen.queryByText(before) !== null]).toEqual([open, !open]);
 });
 it('has no shelf for endings in the archive before one was seen', () => {
   render(<ArchiveScreen game={playing(profileWith({}))} />);

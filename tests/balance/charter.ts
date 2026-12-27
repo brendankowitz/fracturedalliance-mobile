@@ -247,7 +247,7 @@ function playOut(player: Player, state: GameState, road: Road, seed: number): vo
   const look = (): void => {
     player.look();
     // What somebody has ordered goes to them before the hauler gets any of it.
-    if (['5a', '6'].includes(state.contract)) for (const { id } of [...state.orders.open]) apply(state, { type: 'deliver', rock: 0, order: id, crates: 20 });
+    if (['5a', '5b', '6', '7'].includes(state.contract)) for (const { id } of [...state.orders.open]) apply(state, { type: 'deliver', rock: 0, order: id, crates: 20 });
     // Nobody raids much in the third, and in the fifth every credit goes into the ships or the missiles.
     if (!['2', '4', '6', '7'].includes(state.contract)) return;
     twins(state);

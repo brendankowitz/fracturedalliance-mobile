@@ -4,11 +4,14 @@ import { addColony, beltRock, homes, siteOf, type BeltRock } from '@game/belt';
 import { DAY } from '@game/content';
 import { newGame } from '@game/newGame';
 import { homeOf } from '@game/relations';
+import { PLAIN } from '@game/rules';
 import { newBuilding, newColony, type GameState } from '@game/state';
 import { apply } from '@game/step';
+import { NEW_TALE } from '@game/tale';
 import type { BeltMap } from '@render/Map';
 import { CONTRACT_STORY } from '../../story/contracts';
 import { Session } from '../Session';
+import { loadTale } from '../story/told';
 import { Dock } from './Dock';
 import { scanView } from './ScanView';
 
@@ -229,4 +232,13 @@ it('agrees with Comms about a rival: trust, their raid, a truce, and what an age
   panel(session, home);
   fireEvent.click(screen.getByRole('button', { name: 'Comms' }));
   expect(session.view).toBe('comms');
+});
+it('says on their rock who is with us and who is gone, whether or not a fleet could go there', async () => {
+  await loadTale();
+  for (const fleet of [true, false]) for (const [vex, words] of [['asked', 'Vex lives here. With us.'], ['stormed', 'Vex lived here. Gone.']] as const) {
+    const state = newGame(fleet ? '7' : '4', 5, { ...PLAIN, tale: { ...NEW_TALE, vex } }), { unmount } = panel(new Session(state, [], true), rockOf(state, ({ owner }) => owner === 'kryll').id);
+    expect(screen.getByTestId('card').textContent).toContain(words);
+    expect(screen.getByTestId('card').textContent).not.toContain('Trust');
+    unmount();
+  }
 });
