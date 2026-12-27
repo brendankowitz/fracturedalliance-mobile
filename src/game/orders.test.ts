@@ -113,4 +113,18 @@ describe('something small, in the new story', () => {
     expect(small.length).toBeGreaterThan(1);
     expect(new Set(small.map(({ who }) => who))).toEqual(new Set(['grund']));
   });
+  it('is over for the court once it is stormed, which still pays for what it has', () => {
+    const state = begin('5a');
+    until(state, 9);
+    const [open] = state.orders.open;
+    if (open === undefined) throw new Error('Nobody wants anything');
+    state.orders.open = [{ ...open, who: 'kryll', sent: 3 }];
+    state.storm.phase = 'guard';
+    state.storm.how = 'stormed';
+    const before = state.credits, trust = { ...state.relations.trust };
+    step(state);
+    expect(state.orders.open.filter(({ who }) => who === 'kryll')).toEqual([]);
+    expect(state.credits - before).toBeGreaterThan(2 * priceOf(state, open.ore));
+    expect(state.relations.trust).toEqual(trust);
+  });
 });

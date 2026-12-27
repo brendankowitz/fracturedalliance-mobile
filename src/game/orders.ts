@@ -8,7 +8,6 @@ import { DAY, ORE, ORES, type Ore } from './content';
 import { changeTrust, forgetCalls, GIFT, hasLeft, isBroken, ring, RIVALS, signsNothing, speak } from './relations';
 import { mixSeed } from './rng';
 import { contractOf, type GameState, type Rival } from './state';
-import { isCalm } from './storm';
 import type { GameEvent, System } from './systems';
 import { priceOf, shipOne } from './trade';
 
@@ -81,13 +80,15 @@ const nextOf = (state: GameState, who: Rival): number => (contractOf(state).orde
 function arriveSmall(state: GameState, events: GameEvent[]): void {
   const { orders } = state, small = orders.small ??= { sent: 0, since: state.tick };
   if (events.some(({ type }) => type === 'raid' || type === 'raidOver' || type === 'ordered')) small.since = state.tick;
+  // Whoever is stormed takes no more crates. What they have is paid for.
+  if (state.storm.how === 'stormed') for (const order of orders.open.filter(({ who }) => who === 'kryll')) { close(state, order); bank(state, (order.sent - order.unpaid) * priceOf(state, order.ore), events); }
   if (state.tick - small.since < SMALL.every * DAY) return;
   const room = (who: Rival): number => {
     const now = orderOf(state, who), today = Math.ceil(state.tick / DAY);
     return now?.small === true ? 0 : Math.min(SMALL.days, nextOf(state, who) - 1 - today, now === undefined ? Infinity : Math.floor(now.due / DAY) - 1 - today);
   };
-  // Nobody at the court shops while it is being stormed.
-  const buys = (who: Rival): boolean => !isBroken(state, who) && !signsNothing(state, who) && !(who === 'kryll' && isCalm(state));
+  // Nobody at the court shops once it is about the orders with their seal.
+  const buys = (who: Rival): boolean => !isBroken(state, who) && !signsNothing(state, who) && !(who === 'kryll' && state.storm.phase !== 'shut');
   const free = (who: Rival): Ore | undefined => [GIFT.likes[who], ...(who === 'kryll' ? [] : ORES)].find((ore) => !orders.open.some((order) => order.ore === ore));
   const [ask] = RIVALS.flatMap((_, n) => {
     const who = RIVALS[(small.sent + n) % RIVALS.length], ore = who === undefined ? undefined : free(who);
@@ -101,6 +102,9 @@ function arriveSmall(state: GameState, events: GameEvent[]): void {
   events.push({ type: 'ordered', who });
   ring(state, who, 'orderOffer', events);
 }
+
+/** The one that they have just rung about: whichever came last. An older one can be open for a few days more. */
+export const newestOf = (state: GameState, who: Rival): Order | undefined => state.orders.open.filter((order) => order.who === who).at(-1);
 
 function close(state: GameState, order: Order): void {
   state.orders.open = state.orders.open.filter((other) => other !== order);
