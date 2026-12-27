@@ -34,7 +34,7 @@ function Leavers({ state }: { readonly state: GameState }): ReactElement {
     <div className="orders">
       <div className={`tag ${answer !== null ? 'full' : clock.docked && staysFor(state) <= 2 * DAY ? 'warns' : 'late'}`} data-testid="leavers">
         <span>{kind !== undefined && <img src={urlOf(`icon-${kind}`)} alt="" />}<b>{many === 0 ? 'Nobody leaves' : many === 1 ? '1 leaves' : `${many} leave`}</b></span>
-        <small>{answer === 'paid' ? 'They are paid to stay' : answer === 'out' ? 'The others found other work' : `${crew === null ? 'Nobody has work' : `With the ${crew.who}`}, or pay ${stayCost(state)} cr`}</small>
+        <small>{answer === 'paid' ? 'They are paid to stay' : answer === 'closed' ? 'The others found other work' : `${crew === null ? 'Nobody has work' : `With the ${crew.who}`}, or pay ${stayCost(state)} cr`}</small>
       </div>
     </div>
   );

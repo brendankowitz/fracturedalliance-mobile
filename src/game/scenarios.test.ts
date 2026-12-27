@@ -160,7 +160,7 @@ describe('Concord owned', () => {
     expect(apply(state, { type: 'keepPeople' })).toEqual([{ type: 'peoplePaid' }]);
     expect(state.credits).toBe(credits - cost);
     expect(apply(state, { type: 'keepPeople' })).toEqual([]);
-    expect(apply(state, { type: 'putOut' })).toEqual([]);
+    expect(apply(state, { type: 'closeDown' })).toEqual([]);
     until(state, 'undocked');
     expect(state.rocks[0].people).toBe(people);
     expect(state.owned.answer).toBe(null);
@@ -168,12 +168,12 @@ describe('Concord owned', () => {
     expect(stayCost(state) / wantOut(state)).toBeGreaterThan(cost / many);
     expect(scoreOf(state)).toBe(5);
   });
-  it('puts out what the next to leave work in, for good, and keeps most of them', () => {
+  it('closes what the next to leave work in, for good, and keeps most of them', () => {
     const state = begin('owned');
     step(state);
     const crew = crewOf(state), many = wantOut(state), { people } = state.rocks[0];
     if (crew === undefined) throw new Error('Nobody works');
-    expect(apply(state, { type: 'putOut' })).toEqual([{ type: 'putOut', rock: 0, cell: crew.cell }]);
+    expect(apply(state, { type: 'closeDown' })).toEqual([{ type: 'closeDown', rock: 0, cell: crew.cell }]);
     expect(apply(state, { type: 'shut', rock: 0, cell: crew.cell })).toEqual([]);
     expect([crew.on, goersOf(state)]).toEqual([false, goAnyway(many)]);
     until(state, 'undocked');

@@ -19,7 +19,7 @@ export const TALE_BELTS: Readonly<Record<'patches' | 'owned', TaleBelt>> = {
   owned: {
     name: 'All yours',
     differs: 'You start rich, but nobody ever moves in, and every hauler takes some of your people away with it.',
-    tip: 'Pay whoever has had enough, or put out what they work in. It ends when nobody is left.',
+    tip: 'Pay whoever has had enough, or close what they work in for good. It ends when nobody is left.',
     record: 'There is nobody to tell.', nothing: 'They were gone before the hauler was.',
   },
 };

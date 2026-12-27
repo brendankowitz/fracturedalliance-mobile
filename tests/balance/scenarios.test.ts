@@ -19,13 +19,13 @@ it('in patches a careful player lasts 20 to 25 minutes, and no belt is lost with
   expect(middle(minutesOf(poor))).toBeLessThan(12);
   for (const [n, one] of good.entries()) expect(scoreOf(one.state)).toBeGreaterThan(scoreOf((poor[n] ?? one).state));
 }, 300000);
-it('when it is all ours paying and putting out both work, end differently, and are best together', () => {
+it('when it is all ours paying and closing both work, end differently, and are best together', () => {
   const play = (way: Way): Outcome[] => SEEDS.map((seed) => playScenario('owned', seed, true, undefined, 700, way)), pays = play('pays'), outs = play('shuts'), both = play('both'), poor = SEEDS.map((seed) => playScenario('owned', seed, false));
   const [least, most] = range(minutesOf([...pays, ...outs, ...both])), [worst, best] = range(minutesOf(poor)), money = (all: readonly Outcome[]): number => middle(all.map(({ state }) => state.credits).sort((a, b) => a - b));
   expect([least >= 13, most <= 29, most - least >= 8, worst >= 6, best <= 12]).toEqual([true, true, true, true, true]);
   for (const way of [pays, outs]) expect(middle(minutesOf(both))).toBeGreaterThan(middle(minutesOf(way)) + 2);
   // One ends with every lamp on and nothing in the bank, and the other rich and in the dark.
   expect(money(outs)).toBeGreaterThan(3 * money(pays));
-  expect(pays.every(({ state }) => state.owned.out.length === 0)).toBe(true);
-  expect(outs.every(({ state }) => state.owned.out.length > 5)).toBe(true);
+  expect(pays.every(({ state }) => state.owned.closed.length === 0)).toBe(true);
+  expect(outs.every(({ state }) => state.owned.closed.length > 5)).toBe(true);
 }, 400000);

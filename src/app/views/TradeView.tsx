@@ -49,16 +49,16 @@ function Fill({ session }: { readonly session: Session }): ReactElement {
 
 /** The two answers to those who would leave with the next hauler: money, or their building. */
 function Keep({ session }: { readonly session: Session }): ReactElement {
-  const { asked, ask, forget } = useSure<'keep' | 'out'>(), { state } = session, cost = stayCost(state), many = wantOut(state), crew = tired(state), { answer } = state.owned;
+  const { asked, ask, forget } = useSure<'keep' | 'close'>(), { state } = session, cost = stayCost(state), many = wantOut(state), crew = tired(state), { answer } = state.owned;
   if (asked !== null && answer !== null) forget();
-  if (answer !== null) { const n = goersOf(state); return <button type="button" className="go whole" data-testid="keep" disabled>{answer === 'paid' ? 'They stay' : 'It stays dark'}<small>{thisOne(state)} {n === 0 ? 'goes without them' : `takes ${n}`}</small></button>; }
+  if (answer !== null) { const n = goersOf(state); return <button type="button" className="go whole" data-testid="keep" disabled>{answer === 'paid' ? 'They stay' : 'It is closed'}<small>{thisOne(state)} {n === 0 ? 'goes without them' : `takes ${n}`}</small></button>; }
   return (
     <div className="actions">
       <button type="button" className={`go ${asked === 'keep' ? 'hot' : ''}`} data-testid="keep" disabled={many === 0 || state.credits < cost} onClick={() => { ask('keep', () => { session.send({ type: 'keepPeople' }); }); }}>
         {asked === 'keep' ? `Pay ${cost}?` : `Pay ${many === 1 ? 'the 1' : `all ${many}`} to stay`}<small>{asked === 'keep' ? 'Half will ask again' : `For ${cost} cr`}</small>
       </button>
-      <button type="button" className={`go ${asked === 'out' ? 'hot' : 'dim'}`} data-testid="out" disabled={crew === null} onClick={() => { ask('out', () => { session.send({ type: 'putOut' }); }); }}>
-        {crew === null ? 'Nothing to put out' : asked === 'out' ? 'Dark for good?' : `Put out the ${crew.what}`}<small>{crew === null ? 'Nobody has work' : `Then ${goAnyway(many) || 'nobody'} of ${many} will leave`}</small>
+      <button type="button" className={`go ${asked === 'close' ? 'hot' : 'dim'}`} data-testid="close-down" disabled={crew === null} onClick={() => { ask('close', () => { session.send({ type: 'closeDown' }); }); }}>
+        {crew === null ? 'Nothing to close' : asked === 'close' ? 'Really close it?' : `Close the ${crew.what} for good`}<small>{crew === null ? 'Nobody has work' : `Then ${goAnyway(many) || 'nobody'} of ${many} will leave`}</small>
       </button>
     </div>
   );

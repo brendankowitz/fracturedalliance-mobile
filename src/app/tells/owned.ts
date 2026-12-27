@@ -24,14 +24,14 @@ const goes = (n: number, state: GameState): string => (n === 0 ? `${thisOne(stat
 export const ownedTells: Tells = {
   notes: {
     peoplePaid: (_, state) => `They have put their bags down. ${goes(0, state)}`,
-    putOut: (_, state) => `It stays dark now, and most of them have found something else to do. ${goes(goersOf(state), state)}`,
+    closeDown: (_, state) => `Closed for good. Most of them have found something else to do. ${goes(goersOf(state), state)}`,
     shut: () => 'Shut. It needs nobody now, and costs nothing.',
     opened: () => 'Open again.',
     lightSeen: () => 'There is a light on a rock that was empty. Somebody could go and look: open Trade.',
     sentOut: () => 'They have gone to look. They are back when two more haulers have left.',
     broughtBack: ({ is, brings }) => (is === 'people' ? `They are back, and ${brings} more with them. Somebody had stayed there.` : `They are back, with ${brings} credits. Nobody had come for them.`),
   },
-  cues: { peoplePaid: { name: 'sell', pitch: -4 }, putOut: { name: 'powerCut', pitch: -3 }, shut: { name: 'powerCut' }, opened: { name: 'built' }, lightSeen: { name: 'gate' }, broughtBack: { name: 'gate', pitch: 3 } },
+  cues: { peoplePaid: { name: 'sell', pitch: -4 }, closeDown: { name: 'powerCut', pitch: -3 }, shut: { name: 'powerCut' }, opened: { name: 'built' }, lightSeen: { name: 'gate' }, broughtBack: { name: 'gate', pitch: 3 } },
   urgent(state, colony) {
     if (!isOwned(state)) return null;
     const many = wantOut(state), clock = hauler(state);

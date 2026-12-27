@@ -3,7 +3,7 @@ import { CELLS } from '@game/board';
 import { canBuild, costToBuild, fits, lacking, oreUnder, roomIn, stored, storeSize, supply, tightest } from '@game/colony';
 import { BUILDINGS, DAY, ORES, TICKS_PER_SECOND, type Kind, type Ore } from '@game/content';
 import { newGame } from '@game/newGame';
-import { crewOf, idleOn, isOut, stayCost } from '@game/owned';
+import { crewOf, idleOn, isClosed, stayCost } from '@game/owned';
 import { isLast, staysHome, SUPPER, type Order } from '@game/patches';
 import { canDeepen, drillCost, scenarioSetup } from '@game/quick';
 import type { Scenario } from '@game/rules';
@@ -73,7 +73,7 @@ function inPatches(state: GameState, careful: boolean): void {
 
 /** What it can do without, the first first. What keeps the others breathing is not on it. */
 const SHUTS: readonly Kind[] = ['refinery', 'canteen', 'mine', 'popgun', 'turret'];
-/** Three ways of taking care: pay them for as long as there is money, put out whatever they are tired of, or whichever of the two is cheaper this time. */
+/** Three ways of taking care: pay them for as long as there is money, close whatever they are tired of, or whichever of the two is cheaper this time. */
 export type Way = 'pays' | 'shuts' | 'both';
 function inOwned(state: GameState, careful: boolean, way: Way): void {
   const [anvil] = state.rocks, clock = hauler(state), store = storeSize(anvil), { owned } = state;
@@ -90,7 +90,7 @@ function inOwned(state: GameState, careful: boolean, way: Way): void {
     // Together: money while it is cheap for how many it keeps, and never the last guns.
     const pay = way === 'pays' || (way === 'both' && (dear || cost < 0.55 * state.credits));
     if (pay && pays) apply(state, { type: 'keepPeople' });
-    else if (way !== 'pays' && !dear) apply(state, { type: 'putOut' });
+    else if (way !== 'pays' && !dear) apply(state, { type: 'closeDown' });
   }
   const plan = supply(state, anvil, true);
   // Guns first: whoever is short of workers shuts what matters least.
@@ -99,8 +99,8 @@ function inOwned(state: GameState, careful: boolean, way: Way): void {
   // Money is no use to whoever shuts things: it buys work for those who stay, and room for it.
   if (way === 'shuts' && anvil.buildings.filter((b) => BUILDINGS[b.kind].workers > 0 && b.on).length < 5) {
     if (build(state, 'mine', 100) || build(state, 'turret', 100)) return;
-    const dark = anvil.buildings.find((b) => isOut(state, b));
-    if (dark !== undefined) apply(state, { type: 'scrap', rock: 0, cell: dark.cell });
+    const closed = anvil.buildings.find((b) => isClosed(state, b));
+    if (closed !== undefined) apply(state, { type: 'scrap', rock: 0, cell: closed.cell });
     return;
   }
   if (guns < wantGuns) { build(state, 'turret', state.raid.coming.length > 0 ? 100 : keep); return; }

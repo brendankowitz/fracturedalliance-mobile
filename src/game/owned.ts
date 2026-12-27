@@ -2,7 +2,7 @@
  * The other open belt after the new story: Concord is whole, and ours, and nobody wants to live there. No hauler brings
  * anybody, and each takes some of us with it. Every time it is the crew of one building that has had enough, and that
  * is known as soon as the hauler before it has left. There are three answers: pay them to stay, and they ask again the next
- * time together with whoever is next; put their building out for good, and half of them find something else to do; or let
+ * time together with whoever is next; close their building for good, and half of them find something else to do; or let
  * them go. Now and then there is a light on a rock that was thought empty, for whoever still has somebody to send.
  */
 import { count, list, one, orNull, shape } from './check';
@@ -23,19 +23,19 @@ export interface OwnedState {
   /** The building whose crew leaves next. Null when nobody has any work left to be tired of. */
   crew: number | null;
   /** What was done about them. */
-  answer: 'paid' | 'out' | null;
+  answer: 'paid' | 'closed' | null;
   /** How often anybody was paid, and how many of those who were still want to go. */
   stays: number;
   kept: number;
-  /** Buildings that were put out for good. */
-  out: number[];
+  /** Buildings that were closed for good. */
+  closed: number[];
   light: Light | null;
 }
 export type OwnedCommand =
   /** Pays those who would leave with the next hauler. */
   | { readonly type: 'keepPeople' }
-  /** Puts out the building whose crew wants to leave. Nobody will ever open it again. */
-  | { readonly type: 'putOut' }
+  /** Closes the building whose crew wants to leave. Nobody will ever open it again. */
+  | { readonly type: 'closeDown' }
   /** Sends people who have no work to look at the light. */
   | { readonly type: 'sendOut' }
   /** Shuts a building, or opens it again. It needs no workers and no power while it is shut. */
@@ -43,7 +43,7 @@ export type OwnedCommand =
 export type OwnedEvent =
   | { readonly type: 'peoplePaid' | 'lightSeen' | 'sentOut' }
   | { readonly type: 'broughtBack'; readonly is: Light['is']; readonly brings: number }
-  | { readonly type: 'shut' | 'opened' | 'putOut'; readonly rock: number; readonly cell: number };
+  | { readonly type: 'shut' | 'opened' | 'closeDown'; readonly rock: number; readonly cell: number };
 
 export const isOwned = ({ mode, quick }: GameState): boolean => mode === 'quick' && quick.scenario === 'owned';
 const rollFor = ({ seed, owned: { seen } }: GameState, purpose: number): ((sides: number) => number) => {
@@ -55,10 +55,10 @@ export function wantOut(state: GameState): number {
   const { owned: { seen, kept }, rocks: [anvil] } = state;
   return Math.min(anvil.people, 1 + Math.floor(seen / 4) + rollFor(state, 31)(4) + kept);
 }
-/** How many go all the same when what they work in is put out. The others find something else to do. */
+/** How many go all the same when what they work in is closed. The others find something else to do. */
 export const goAnyway = (many: number): number => Math.floor(many / 4);
 /** How many of them will, after what was done about it. */
-export const goersOf = (state: GameState): number => ({ paid: 0, out: goAnyway(wantOut(state)), none: wantOut(state) })[state.owned.answer ?? 'none'];
+export const goersOf = (state: GameState): number => ({ paid: 0, closed: goAnyway(wantOut(state)), none: wantOut(state) })[state.owned.answer ?? 'none'];
 /** What they want for staying. */
 export function stayCost(state: GameState): number {
   let each = 120;
@@ -69,7 +69,7 @@ export function stayCost(state: GameState): number {
 export const crewOf = ({ owned: { crew }, rocks: [anvil] }: GameState): Building | undefined => (crew === null ? undefined : anvil.buildings.find(({ id }) => id === crew));
 /** People without work. */
 export const idleOn = (state: GameState): number => state.rocks[0].people - supply(state, state.rocks[0]).workersUsed;
-export const isOut = ({ owned: { out } }: GameState, { id }: Building): boolean => out.includes(id);
+export const isClosed = ({ owned: { closed } }: GameState, { id }: Building): boolean => closed.includes(id);
 
 /** What stands there when we begin, in the order in which it gets its workers. */
 const PALACE: readonly Kind[] = ['habitat', 'habitat', 'habitat', 'habitat', 'life', 'life', 'water', 'water', 'solar', 'solar', 'solar', 'solar', 'solar', 'mine', 'mine', 'mine', 'turret', 'refinery', 'canteen'];
@@ -114,11 +114,11 @@ export const owned: System = {
   slice: {
     name: 'owned',
     whole: shape<OwnedState>({
-      seen: count, crew: orNull(count), answer: one(null, 'paid', 'out'), stays: count, kept: count, out: list(count),
+      seen: count, crew: orNull(count), answer: one(null, 'paid', 'closed'), stays: count, kept: count, closed: list(count),
       light: orNull(shape<Light>({ is: one('people', 'money'), needs: count, brings: count, back: orNull(count) })),
     }),
   },
-  start(state) { state.owned = { seen: 0, crew: null, answer: null, stays: 0, kept: 0, out: [], light: null }; },
+  start(state) { state.owned = { seen: 0, crew: null, answer: null, stays: 0, kept: 0, closed: [], light: null }; },
   apply(state, command: Command, events) {
     const { owned: now, rocks: [anvil] } = state;
     switch (command.type) {
@@ -130,13 +130,13 @@ export const owned: System = {
         events.push({ type: 'peoplePaid' });
         return true;
       }
-      case 'putOut': {
+      case 'closeDown': {
         const b = crewOf(state);
         if (!isOwned(state) || now.answer !== null || b === undefined) return true;
         b.shut = true;
-        now.out.push(b.id);
-        now.answer = 'out';
-        events.push({ type: 'putOut', rock: 0, cell: b.cell });
+        now.closed.push(b.id);
+        now.answer = 'closed';
+        events.push({ type: 'closeDown', rock: 0, cell: b.cell });
         return true;
       }
       case 'sendOut': {
@@ -149,7 +149,7 @@ export const owned: System = {
       }
       case 'shut': {
         const { rock, cell } = command, colony = colonyAt(state, rock), b = colony === undefined ? undefined : at(colony, cell);
-        if (!isOwned(state) || b === undefined || b.kind === 'command' || !finished(b) || isOut(state, b)) return true;
+        if (!isOwned(state) || b === undefined || b.kind === 'command' || !finished(b) || isClosed(state, b)) return true;
         if (b.shut === true) delete b.shut; else b.shut = true;
         events.push({ type: b.shut === true ? 'shut' : 'opened', rock, cell });
         return true;

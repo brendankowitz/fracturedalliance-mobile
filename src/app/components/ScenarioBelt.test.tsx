@@ -111,19 +111,19 @@ it('says who leaves with the next hauler and what it costs to keep them, and tak
   press(/^Pay \d+\?/);
   expect([state.credits, state.owned.answer]).toEqual([credits - cost, 'paid']);
 });
-it('puts out the building of whoever has had enough, on the second tap, and says so in Trade and on the rock', () => {
+it('closes the building of whoever has had enough, on the second tap, and says so in Trade and on the rock', () => {
   const state = begun('owned'), session = new Session(state, [], false), crew = crewOf(state);
   if (crew === undefined) throw new Error('Nobody works');
   function Both(): ReactElement { useSession(session); return <><tradeView.Panel session={session} /><rockView.Panel session={session} /></>; }
   render(<Both />);
   act(() => { session.looks.board = { kind: null, cell: crew.cell }; session.setSpeed(0); });
   screen.getByText(/^Its crew has had enough/);
-  press(/^Put out the/);
+  press(/^Close the .* for good/);
   expect(state.owned.answer).toBeNull();
-  press(/^Dark for good/);
-  expect(state.owned.answer).toBe('out');
-  screen.getByText('It stays dark');
-  screen.getByText(/^Dark for good\. Scrap it/);
+  press(/^Really close it/);
+  expect(state.owned.answer).toBe('closed');
+  screen.getByText('It is closed');
+  screen.getByText(/^Closed for good\. Scrap it/);
   expect(screen.queryByTestId('shut')).toBeNull();
 });
 it('sends people to the light once there are enough without work', () => {
