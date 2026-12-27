@@ -31,7 +31,7 @@ const ALL = { ...NOTHING, all: true } as const;
 function putDown(session: Session): void { session.looks.board = NOTHING; session.changed(); }
 
 /** Back until all that lies together is on the screen. */
-function stepBack(session: Session): void { session.looks.board = ALL; session.say('Tap a rock to go down to it.'); }
+function stepBack(session: Session): void { session.looks.board = ALL; session.say('Tap a rock to go down to it.'); session.changed(); }
 
 function choose(session: Session, kind: Kind): void {
   const { state, colony, looks } = session, { cell } = looks.board, keep = cell !== null && openTo(state, colony, kind).includes(cell);
