@@ -10,10 +10,10 @@ import { CONTRACT_3B } from './contract-3b';
 import { CONTRACT_4 } from './contract-4';
 import { CONTRACT_5A } from './contract-5a';
 import { CONTRACT_5B } from './contract-5b';
-import { contract6 } from './contract-6';
-import { contract7 } from './contract-7';
+import { CONTRACT_6 } from './contract-6';
+import { CONTRACT_7 } from './contract-7';
 import type { TaleContract } from './types';
 
 export const TALE_STORY: Readonly<Record<StoryContractId, ContractStory | TaleContract>> = {
-  '1': contract1, '2': contract2, '3a': CONTRACT_3A, '3b': CONTRACT_3B, '4': CONTRACT_4, '5a': CONTRACT_5A, '5b': CONTRACT_5B, '6': contract6, '7': contract7,
+  '1': contract1, '2': contract2, '3a': CONTRACT_3A, '3b': CONTRACT_3B, '4': CONTRACT_4, '5a': CONTRACT_5A, '5b': CONTRACT_5B, '6': CONTRACT_6, '7': CONTRACT_7,
 };

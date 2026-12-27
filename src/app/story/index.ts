@@ -30,7 +30,7 @@ import { findCall } from './finds';
 import { isSilent } from './people';
 import { quickCall } from './quick';
 import { taleWords } from './told';
-import { isWrens, type Chapter } from './who';
+import { isOnOurOwn, isWrens, type Chapter } from './who';
 
 export { NO_CHARTER, useless, type Call, type Charter, type GlassLook, type Reply } from './call';
 
@@ -77,7 +77,7 @@ const courtCall = (state: GameState, heard: readonly string[]): Call | null => (
 function storyCall(state: GameState, heard: readonly string[], charter: Charter): Call | null {
   const { opening, mid } = storyOf(state), all: readonly TaleCall[] = [...opening, ...mid], { when, deeds, sure, likely } = callsOf(state), now = soFar(state, charter.path, heard);
   const due = all.find((call) => !heard.includes(nameOf(call)) && isFor(call.only, now) && !isSilent(state, call.who) && when[call.id]?.(state, charter) === true);
-  const call = remembered(state, heard, charter) ?? (due === undefined ? courtCall(state, heard) ?? helpCall(state, heard) ?? copyCall(state, heard) ?? clueCall(state, heard, charter) : { ...toCall(state, due, { deeds, sure, likely }), id: nameOf(due) });
+  const call = remembered(state, heard, charter) ?? (due === undefined ? courtCall(state, heard) ?? helpCall(state, heard) ?? copyCall(state, heard) ?? clueCall(state, heard, charter) : { ...toCall(state, due, { deeds, sure, likely, now }), id: nameOf(due) });
   if (call === null) return null;
   // The sky of a contract goes with the first word about the job, not with the news.
   const sky = call.id === all.find(({ look }) => look !== 'news')?.id && state.condition !== null ? CONDITIONS[state.condition] : null;
@@ -96,13 +96,14 @@ export const nextCall = (state: GameState, heard: readonly string[], charter: Ch
 function tabCall(state: GameState, heard: readonly string[]): Call | null {
   const quick = state.mode === 'quick';
   if (!state.crewUnpaid || (quick ? state.quick.tabHeard : heard.includes(TAB_CALL.id))) return null;
-  return toCall(state, TAB_CALL, quick ? { close: () => [{ type: 'tabHeard' }] } : {});
+  return toCall(state, isOnOurOwn(state) ? { ...TAB_CALL, ...taleWords().EMPTY_PURSE } : TAB_CALL, quick ? { close: () => [{ type: 'tabHeard' }] } : {});
 }
 
 /** What somebody has to say about how a contract ended. After a war it is whoever lost it, or whoever won it over us: the one we refused, or whose ships are there when we took no side. */
 export function lastWord(state: GameState, how: 'won' | 'late' | 'command'): Said {
   const story = storyOf(state), { won, lost, forced } = story, war = 'war' in story ? story.war : undefined, against = refusedBy(state) ?? state.rocks[0].ships.map(({ side }) => side).find((side) => side === 'hollum' || side === 'grund') ?? null, beaten = losers(state).find((who) => isBroken(state, who));
-  if (how === 'won' && forced !== undefined && state.joining.pieces.at(-1)?.how === 'pushed') return forced;
+  const { harbour: { end } } = state, byForce = end === null ? state.joining.pieces.at(-1)?.how === 'pushed' : end === 'force';
+  if (how === 'won' && forced !== undefined && byForce) return forced;
   if (how === 'won') return (beaten === undefined ? undefined : war?.beaten[beaten]) ?? oneOf(state, won);
   return oneOf(state, how === 'late' ? lost.deadline : (against === null ? undefined : war?.beatUs[against]) ?? lost.command);
 }

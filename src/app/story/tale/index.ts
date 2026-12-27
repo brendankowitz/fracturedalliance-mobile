@@ -25,7 +25,8 @@ export { BOATS, JOINING } from '../../../story/tale/joining';
 export { TALE_COPY_CALLS } from '../../../story/tale/copies';
 export * as PARTING from '../../../story/tale/parting';
 export { FURNACE, RECORDINGS, written } from '../../../story/tale/recordings';
-export { TALE_PEOPLE } from '../../../story/tale/people';
+export { EMPTY_PURSE } from '../../../story/tale/harbour';
+export { KNOWN_PEOPLE, TALE_PEOPLE } from '../../../story/tale/people';
 export { STORM } from '../../../story/tale/storm';
 export { RESCUE_LINES } from '../../../story/tale/rescue';
 export const TALE_CALLS: Readonly<Record<ContractId, ContractCalls>> = {

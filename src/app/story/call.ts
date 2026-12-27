@@ -7,7 +7,7 @@ import { undecided } from '@game/storm';
 import type { Command } from '@game/systems';
 import type { FigureId } from '@render/figures';
 import type { EndingId } from '../../story/endings';
-import type { TaleCall as Written, TaleDeed, TaleSpeaker, TaleTalk } from '../../story/tale/types';
+import { isFor, type SoFar, type TaleCall as Written, type TaleDeed, type TaleSpeaker, type TaleTalk } from '../../story/tale/types';
 import type { Effect, TruthId } from '../../story/types';
 
 export interface Reply {
@@ -90,18 +90,20 @@ interface Around {
   readonly deeds?: ContractCalls['deeds'];
   readonly sure?: ContractCalls['sure'];
   readonly likely?: ContractCalls['likely'];
+  /** What this charter has come to, for what is only said to some. */
+  readonly now?: SoFar | undefined;
   /** Where everything a reply brings lands. Anvil when it is not given. */
   readonly rock?: number;
   /** What tells the game that this reply was given, by its place among them. -1 is for "Not today". */
   readonly close?: (reply: number) => readonly Command[];
 }
 /** What is said to an answer, one after another. Nobody who rings later needs to know that it was heard. */
-const afterwards = (state: GameState, id: string, all: readonly TaleTalk[]): Call | undefined => all.reduceRight<Call | undefined>((next, talk, n) => ({
+const afterwards = (state: GameState, id: string, all: readonly TaleTalk[], now?: SoFar): Call | undefined => all.filter(({ only }) => now === undefined || isFor(only, now)).reduceRight<Call | undefined>((next, talk, n) => ({
   ...toCall(state, { ...talk, id: `${id}-after-${n}`, replies: [] }), waits: true, replies: [{ text: next === undefined ? 'All right' : 'Go on', then: [], ...(next === undefined ? {} : { after: next }) }],
 }), undefined);
-export function toCall(state: GameState, { replies, ...call }: Omit<Written, 'when'>, { deeds = {}, sure = {}, likely: brings = {}, rock = 0, close = () => [] }: Around = {}): Call {
+export function toCall(state: GameState, { replies, ...call }: Omit<Written, 'when'>, { deeds = {}, sure = {}, likely: brings = {}, rock = 0, now, close = () => [] }: Around = {}): Call {
   const { id } = call, ready = ({ text, likely: usual, effects = [], deed, sure: always, after = [] }: Written['replies'][number], n: number): Reply => {
-    const likely = n === 0 ? brings[id]?.(state) ?? usual : usual, cost = effects.filter(isCost), exact = (deed === undefined ? undefined : sure[deed]?.(state)) ?? always, next = afterwards(state, id, after);
+    const likely = n === 0 ? brings[id]?.(state) ?? usual : usual, cost = effects.filter(isCost), exact = (deed === undefined ? undefined : sure[deed]?.(state)) ?? always, next = afterwards(state, id, after, now);
     return {
       text, ...(likely === undefined ? {} : { likely }), ...(exact === undefined ? {} : { sure: exact }), ...(cost.length === 0 ? {} : { cost }),
       then: [...effects.filter((effect) => !isCost(effect)).map((effect) => ({ type: 'effect', rock, effect }) as const), ...(deed === undefined ? [] : deeds[deed] ?? []), ...close(n)],

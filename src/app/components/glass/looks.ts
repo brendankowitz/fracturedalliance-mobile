@@ -30,7 +30,7 @@ export const LOOKS: Readonly<Record<GlassLook, Look>> = {
   crew: { name: 'Your crew', from: 'Anvil', light: '#35d4f5', shows: 'voice', badge: 'glass-ours' },
   news: { name: 'Belt News', from: 'To everybody', light: '#a8dcf0', shows: 'news' },
   sos: { name: 'SOS', from: 'The old rescue channel', light: '#ff7a2e', shows: 'wreck', face: 'odo_blanket', room: 'wreck' },
-  recording: { name: 'Engine desk', from: 'The last night', light: '#ffb347', shows: 'recording' },
+  recording: { name: 'Recording', from: 'The last night', light: '#ffb347', shows: 'recording' },
   // Nobody here has heard this voice before.
   somebody: { name: 'Somebody', from: 'A long way off', light: '#dfe8ff', shows: 'voice' },
 };

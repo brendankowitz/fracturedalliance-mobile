@@ -1,8 +1,8 @@
-/** What is said while the Elder's rock is brought together with ours, and after it. Stand-ins, until the scenes are written. */
+/** What is said while the Elder's rock is brought together with ours, and after it. */
 
-/** What is said of each of their boats while it comes over, and once it has turned round. */
+/** What is said of each of their ferries while it comes over, and once it has turned round. */
 export const BOATS: readonly (readonly [string, string])[] = [
-  ['The Elder: “That is the school boat. It never hurries.”', 'The school boat turned back. They will come by the bridge.'],
+  ['The Elder: “That is the school ferry. It never hurries.”', 'The school ferry turned back. They will come by the bridge.'],
   ['The Elder: “The soup is coming over. Mind the soup.”', 'The soup turned back. It will be cold.'],
   ['The Elder: “And there go my aunts. All eleven of them.”', 'The aunts turned back. They will mention it.'],
 ];
@@ -13,8 +13,8 @@ export const JOINING = {
     bridge: 'They build from their side, and we from ours.', rest: 'The Elder: “Come over. There is soup left.”',
   },
   pushed: {
-    way: ['They said no. Their sirens have started.', 'Their lights go out, street by street. Their boats are leaving.', 'The last boat is away. Nobody is there now.'],
+    way: ['The Elder: “You did not ask us. We would have remembered.”', 'Their lamps go out, street by street. They take the children first, and then the chairs.', 'The last of their ships is clear. We counted them twice, and then Hobb counted them.'],
     touch: 'They touch, and it holds. It will not move by itself.', push: 'Stone on stone. Their rock gives way, a little at a time.', rests: 'It rests, and cools. It does not slide back.', hot: 'Too hot! What stands beside the seam gives way.',
-    bridge: 'It has stopped. We lay plates over the seam.', rest: 'One half is lit, and the other is dark.',
+    bridge: 'It has stopped. We lay a steel bridge over the seam.', rest: 'One half is lit, and the other is dark.',
   },
 } as const;
