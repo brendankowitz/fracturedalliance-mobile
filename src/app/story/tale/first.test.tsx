@@ -10,7 +10,7 @@ import type { GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { NEW_TALE, type Tale } from '@game/tale';
 import { taleFrom } from '@progress/address';
-import { afterWin, deal, LASTING, mustFetch, newCharter, parseProfile, settle, SOS_HEARD, type Profile } from '@progress/profile';
+import { afterWin, deal, fetched, LASTING, mustFetch, newCharter, parseProfile, settle, SOS_HEARD, type Profile } from '@progress/profile';
 import { gunshipPose, hallsLight, odoPose } from '@render/paths';
 import { CONTRACT_STORY } from '../../../story/contracts';
 import { TALE_STORY } from '../../../story/tale/contracts';
@@ -27,6 +27,8 @@ import { tradeTells } from '../../tells/trade';
 vi.stubGlobal('matchMedia', () => new EventTarget());
 vi.stubGlobal('ResizeObserver', class { observe = vi.fn(); disconnect = vi.fn(); });
 beforeAll(loadTale);
+/** The flight is loaded when it is needed, which takes a busy machine a while. */
+const SOON = { timeout: 10_000 };
 const NOBODY = { truth: null, path: [], before: null };
 const game = (contract: '1' | '2' | '3b' | '4' | '6', tale: Tale | null, captain: GameState['captain'] = null): GameState => newGame(contract, 4, { ...PLAIN, tale, captain });
 
@@ -145,7 +147,7 @@ describe('the call that only we hear', () => {
     act(() => { session?.setSpeed(1); for (let n = 0; n < 9; n += 1) session?.advance(0.1); });
     expect(session?.call?.id).toBe(SOS_HEARD);
     act(() => { session?.answer(); });
-    await vi.waitFor(() => { expect(first.game.screen).toBe('guest'); });
+    await vi.waitFor(() => { expect(first.game.screen).toBe('guest'); }, SOON);
     expect(first.game.rescue?.seen).toBe(false);
     const saved = first.kept();
     expect([saved?.heard.includes(SOS_HEARD), saved === null || mustFetch(saved)]).toEqual([true, true]);
@@ -155,7 +157,7 @@ describe('the call that only we hear', () => {
 
     const again = playing(saved ?? third(6)), day = saved?.run?.tick;
     act(() => { again.game.play(); });
-    await vi.waitFor(() => { expect(again.game.screen).toBe('guest'); });
+    await vi.waitFor(() => { expect(again.game.screen).toBe('guest'); }, SOON);
     act(() => { for (let n = 0; n < 2 && again.game.rescue !== null; n += 1) { again.game.rescue.flight.phase = 'done'; again.game.rescue.update(0.01); } });
     expect([again.game.screen, again.game.session?.state.tick, again.game.session?.speed]).toEqual(['play', day, 0]);
     const after = again.kept();
@@ -164,14 +166,31 @@ describe('the call that only we hear', () => {
     const lost = settle(again.game.profile, { ...deal(third(6)), result: 'lost' });
     expect([mustFetch(lost), lost.heard.includes(SOS_HEARD)]).toEqual([false, true]);
   });
-  it('can be skipped by whoever has won contract 3 in an earlier charter', async () => {
-    const won = afterWin(third(6), '3a', 90), next = newCharter({ ...won, contract: '4' }, 9, 'union', true);
-    expect(next.heard).toEqual([]);
-    const { game: at } = playing({ ...third(6), taleBest: next.taleBest, heard: [...third(6).heard, SOS_HEARD] });
+  it('can be skipped by whoever has flown it before, whether that contract was won or not', async () => {
+    const first = fetched({ ...third(6), heard: [...third(6).heard, SOS_HEARD] }), next = newCharter(settle(first, { ...deal(third(6)), result: 'lost' }), 9, 'union');
+    expect([next.heard, next.taleBest['3a']]).toEqual([[], undefined]);
+    const { game: at } = playing({ ...third(6), unlocks: next.unlocks, heard: [...third(6).heard, SOS_HEARD] });
     act(() => { at.play(); });
-    await vi.waitFor(() => { expect(at.rescue?.seen).toBe(true); });
+    await vi.waitFor(() => { expect(at.rescue?.seen).toBe(true); }, SOON);
     act(() => { at.rescue?.skip(); });
     expect([at.screen, mustFetch(at.profile)]).toEqual(['play', false]);
+  });
+  it('is put off for nobody when the flight does not load', async () => {
+    const complaint = vi.spyOn(console, 'error').mockReturnValue(undefined);
+    vi.doMock('./rescue', () => { throw new Error('no connection'); });
+    vi.resetModules();
+    // The game asks for the file by itself, so it has to be a game that has not had it yet.
+    const { Game: Fresh } = await import('../../Game'), { loadTale: load } = await import('../told');
+    await load();
+    let text = JSON.stringify({ ...third(6), heard: [...third(6).heard, SOS_HEARD] });
+    const at = new Fresh({ read: () => text, write: (now) => { text = now; } });
+    act(() => { at.play(); });
+    await vi.waitFor(() => { expect(at.screen).toBe('play'); }, SOON);
+    expect(complaint).toHaveBeenCalled();
+    const kept = parseProfile(text);
+    expect([at.rescue, kept === null || mustFetch(kept), at.session?.state.tick]).toEqual([null, false, 5 * DAY]);
+    vi.doUnmock('./rescue');
+    complaint.mockRestore();
   });
 });
 
@@ -190,7 +209,9 @@ describe('the archive', () => {
     render(<ArchiveScreen game={at} />);
     fireEvent.click(screen.getByRole('button', { name: 'Old talk' }));
     screen.getByText('What people used to say.');
-    screen.getByRole('button', { name: 'Plate 5' });
+    fireEvent.click(screen.getByRole('button', { name: 'Recording 5' }));
+    screen.getByText('Recording five');
+    expect(document.body.textContent).not.toMatch(/plate/i);
     fireEvent.click(screen.getByRole('button', { name: 'Endings' }));
     screen.getByText('The clerk');
   });

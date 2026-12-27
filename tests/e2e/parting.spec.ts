@@ -60,7 +60,7 @@ test('answering the call for help leads out to the wreck, and back to the contra
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   // Somebody who has flown it in an earlier charter, and may skip it.
-  const profile: Profile = { ...taleFrom(new URLSearchParams('tale=3a'), 5), flown: true, captain: 'union', taleBest: { '3a': 90 } }, run = deal(profile);
+  const profile: Profile = { ...taleFrom(new URLSearchParams('tale=3a'), 5), flown: true, captain: 'union', unlocks: ['captain-fetched'] }, run = deal(profile);
   run.tick = 5 * DAY;
   const heard = ['captain-marlow', 'captain-vex', 'captain-odo', 'captain-elder', '3a-hello', '3a-scout'];
   await page.addInitScript(([key, save]) => { if (localStorage.getItem(key) === null) localStorage.setItem(key, save); }, [KEY, JSON.stringify({ ...profile, heard, run })] as const);

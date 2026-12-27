@@ -32,16 +32,17 @@ function platesFound({ profile }: Game): readonly { readonly key: string; readon
   });
 }
 
-function Plates({ game }: { readonly game: Game }): ReactElement {
+/** The new story calls them something that nobody has to ask about. */
+function Plates({ game, called = 'Plate' }: { readonly game: Game; readonly called?: string }): ReactElement {
   const found = platesFound(game), [open, setOpen] = useState(0), shown = found[Math.min(open, found.length - 1)];
   return (
     <>
       <div className="slots" role="group" aria-label="Plates">
-        {found.map(({ key, number }, n) => <button type="button" key={key} className={n === open ? 'on' : ''} aria-pressed={n === open} aria-label={`Plate ${number}`} onClick={() => { setOpen(n); }}>{number}</button>)}
+        {found.map(({ key, number }, n) => <button type="button" key={key} className={n === open ? 'on' : ''} aria-pressed={n === open} aria-label={`${called} ${number}`} onClick={() => { setOpen(n); }}>{number}</button>)}
         {Array.from({ length: 7 }, (_, n) => n + 1).filter((number) => !found.some((plate) => plate.number === number)).map((number) => <span key={number} aria-hidden="true">?</span>)}
       </div>
       {shown === undefined ? <p className="aside">Every contract you win turns up a piece of a very old recorder. You have none yet.</p> : (
-        <article className="plate"><h2>{shown.plate.title}</h2>{shown.plate.lines.map((line) => <p key={line}>{line}</p>)}<p className="faint">{shown.plate.after}</p></article>
+        <article className="plate"><h2>{shown.plate.title.replace('Plate', called)}</h2>{shown.plate.lines.map((line) => <p key={line}>{line}</p>)}<p className="faint">{shown.plate.after}</p></article>
       )}
     </>
   );
@@ -107,8 +108,8 @@ function OldTalk({ game }: { readonly game: Game }): ReactElement {
   return (
     <>
       <p className="aside"><b>What people used to say.</b> It is from your charters before this one, and they cannot all have been right.</p>
-      <Tabs names={{ plates: 'Plates', endings: 'Endings' }} open={part} choose={setPart} />
-      {part === 'plates' ? <Plates game={game} /> : <Endings game={game} />}
+      <Tabs names={{ plates: 'Recordings', endings: 'Endings' }} open={part} choose={setPart} />
+      {part === 'plates' ? <Plates game={game} called="Recording" /> : <Endings game={game} />}
     </>
   );
 }

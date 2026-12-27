@@ -210,9 +210,9 @@ export const LASTING = 'captain-';
 export const SOS_HEARD = `${LASTING}sos`;
 const FETCHED = `${LASTING}fetched`;
 export const mustFetch = ({ tale, heard }: Profile): boolean => tale !== null && heard.includes(SOS_HEARD) && !heard.includes(FETCHED);
-export const fetched = (profile: Profile): Profile => (mustFetch(profile) ? { ...profile, heard: [...profile.heard, FETCHED] } : profile);
-/** Whether he was fetched in an earlier charter: nobody wins contract 3 without it. */
-export const hasFetched = ({ taleBest }: Profile): boolean => taleBest['3a'] !== undefined || taleBest['3b'] !== undefined;
+export const fetched = (profile: Profile): Profile => (mustFetch(profile) ? { ...profile, heard: [...profile.heard, FETCHED], unlocks: [...new Set([...profile.unlocks, FETCHED])] } : profile);
+/** Whether he was ever fetched, in whichever charter. */
+export const hasFetched = ({ unlocks }: Profile): boolean => unlocks.includes(FETCHED);
 /** The contracts the player has to choose between before going on. Empty when there is nothing to choose. */
 export function choicesOf({ tale, run, path, contract }: Profile): readonly ContractId[] {
   const next = run === null && path.includes(contract) ? nextContracts(contract, tale) : [];
