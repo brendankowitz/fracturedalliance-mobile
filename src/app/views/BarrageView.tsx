@@ -91,7 +91,7 @@ function Aim({ session, target, back }: { readonly session: Session; readonly ta
           ask('launch', () => { if (from !== null && to !== null) { session.send({ type: 'barrage', rock: target.rock, from, to, use }); session.looks.barrage = { ...session.looks.barrage, ...NO_LINE }; } });
         }}>
           {asked === null ? `Launch ${missiles(many)}` : `Sure? Launch ${many}`}
-          <small>{why ?? (shots.length === 0 ? 'Draw a line first' : soaked === shots.length ? 'All stopped by the shield' : `Flattens up to ${flat.length}${hurt.length > 0 ? `, hits ${hurt.length} more` : ''}`)}</small>
+          <small>{why ?? (shots.length === 0 ? 'Draw a line first' : soaked === shots.length ? target.rock === state.storm.rock ? 'All stopped by the shield' : 'All stopped by the great shield' : `Flattens up to ${flat.length}${hurt.length > 0 ? `, hits ${hurt.length} more` : ''}`)}</small>
         </button>
       </div>
     </>
