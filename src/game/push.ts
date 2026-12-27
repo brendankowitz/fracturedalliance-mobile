@@ -20,6 +20,8 @@ export interface Threat {
   readonly lane: number;
   /** Seconds until it is here, which stand still once that is decided, and how long our guns have been on it. */
   left: number;
+  /** And how many it takes altogether. */
+  readonly flight: number;
   held: number;
   state: 'coming' | 'stopped' | 'through';
   /** Seconds since that was decided. */
@@ -74,8 +76,8 @@ export type PushEvent =
 export const pushes = ({ type }: { readonly type: string }): boolean => type === 'swing' || type === 'drive' || type === 'sound' || type === 'stepOut';
 
 export const DECKS = 4, EDGE = 6, GAP = 300;
-/** Whoever has been driven back before knows better where to stand: so much more our edge takes for each time, up to three. */
-const LEARNT = 3;
+/** Whoever has been driven back before knows better where to stand: so much more our edge takes for each time, up to so often. */
+const LEARNT = 2, OFTEN = 3;
 /** The ferries in each deck. */
 export const FERRIES = [3, 3, 4, 4] as const;
 /** Seconds of siren before the first of them leaves, between two of them, and from the last one until its lamps go out. */
@@ -84,6 +86,8 @@ const SIREN = 2.4, LIFT = 2.1, LAST = 1.6;
 const HUSH = 2.5;
 /** From when it is sent until it is here, and how long our guns have to be on it. */
 export const FLIGHT = { shot: 3.8, ship: 5 } as const;
+/** How much slower the first of them come, so that anybody can see how it is done. */
+const LEARNING = [2, 1.5] as const;
 const NEEDS = { shot: 0.45, ship: 0.95 } as const;
 /** Our guns reach whatever is this near. */
 export const RANGE = 2.3;
@@ -94,20 +98,20 @@ const COOLS = 0.42;
 const FAST = 19, CREEP = 7.5, WORK = 6;
 /** The edge can be this hot for so long before something beside it gives way. */
 const SCORCH = 1.6;
-/** Until everybody has understood that it is over. */
-const QUIET = 5;
+/** Until everybody has understood that it is over, and has seen how dark it is. */
+const QUIET = 8;
 /** Half as wide as the edge that they come down on, in the picture. */
 export const WIDE = 170;
 
 const TICK = 1 / TICKS_PER_SECOND;
 const towards = (seconds: number): number => TICK / (TICK + seconds);
 export const newPush = (tries: number): Push => ({
-  phase: 'closing', age: 0, since: 0, gap: GAP, speed: 9, on: false, aim: 0, guns: 0, threats: [], next: 3, sent: 0, lane: 0,
-  deck: 0, inside: 0, lift: 0, hurried: 0, power: 0, worked: 0, heat: 0, scorch: 0, edge: EDGE + Math.min(LEARNT, tries),
+  phase: 'closing', age: 0, since: 0, gap: GAP, speed: 9, on: false, aim: 0, guns: 0, threats: [], next: 1.5, sent: 0, lane: 0,
+  deck: 0, inside: 0, lift: 0, hurried: 0, power: 0, worked: 0, heat: 0, scorch: 0, edge: EDGE + LEARNT * Math.min(OFTEN, tries),
 });
 export const isPush: Check = shape<Push>({
   phase: one(...PHASES), age: number, since: number, gap: number, speed: number, on: flag, aim: number, guns: number,
-  threats: list(shape<Threat>({ kind: one('shot', 'ship'), lane: number, left: number, held: number, state: one('coming', 'stopped', 'through'), age: number })),
+  threats: list(shape<Threat>({ kind: one('shot', 'ship'), lane: number, left: number, flight: number, held: number, state: one('coming', 'stopped', 'through'), age: number })),
   next: number, sent: count, lane: number, deck: count, inside: count, lift: number, hurried: count, power: number, worked: number, heat: number, scorch: number, edge: count,
 });
 
@@ -140,7 +144,8 @@ function send(state: GameState, push: Push): void {
   push.lane = lane;
   push.next = EVERY[push.phase === 'closing' ? 0 : push.deck + 1] ?? 3;
   const kind = push.sent % 3 === 0 ? 'ship' : 'shot';
-  push.threats.push({ kind, lane, left: FLIGHT[kind], held: 0, state: 'coming', age: 0 });
+  const flight = FLIGHT[kind] * (LEARNING[push.sent - 1] ?? 1);
+  push.threats.push({ kind, lane, left: flight, flight, held: 0, state: 'coming', age: 0 });
 }
 function defend(state: GameState, push: Push, events: GameEvent[]): void {
   const cover = coverOf(state);

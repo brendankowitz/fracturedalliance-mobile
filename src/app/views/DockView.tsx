@@ -5,6 +5,7 @@ import { DECKS, FERRIES, nearest, type Push } from '@game/push';
 import { Icon } from '../components/icons';
 import type { Session } from '../Session';
 import { taleWords } from '../story/told';
+import { Afterwards, Gate } from './Gate';
 import './joining.css';
 import { Thumb, useKeys } from './thumb';
 import type { View } from './view';
@@ -16,11 +17,11 @@ const thumb = new Thumb({
 });
 
 /** Seconds that something said stays, before it is told again what to do. */
-const SAID = 6.5;
+const SAID = 5;
 const NAMES = { wren: 'Wren', odo: 'Odo', marlow: 'Marlow', crew: 'The crew' } as const;
 /** What somebody says at this moment, if anybody does. Each has a moment of their own. */
 function saidIn({ phase, deck, since }: Push): string | null {
-  const id = phase === 'clearing' && deck === 0 ? 'force-boats' : phase !== 'pushing' ? null : (['force-dark', 'force-kitchen', 'force-standing'] as const)[deck] ?? null;
+  const id = phase === 'clearing' && deck === 0 ? 'force-ferries' : phase === 'quiet' ? 'force-my-way' : phase !== 'pushing' ? null : (['force-dark', null, 'force-standing', 'force-kitchen'] as const)[deck] ?? null;
   const line = id === null || since > SAID ? undefined : taleWords().TALE_ENDINGS.force.during.find(({ voiced }) => voiced?.includes(id));
   return line === undefined ? null : `${NAMES[line.who as keyof typeof NAMES]}: “${line.lines.join(' ')}”`;
 }
@@ -30,6 +31,7 @@ function wordsFor(push: Push): string {
     case 'clearing': return hurried > 0 && lift > 1.7 ? PUSHING.hurried[(hurried - 1) % PUSHING.hurried.length] ?? PUSHING.clearing : saidIn(push) ?? PUSHING.clearing;
     case 'pushing': return heat >= 1 ? PUSHING.hot : saidIn(push) ?? (power < 0.2 && worked > 0.02 ? PUSHING.rests : PUSHING.empty);
     case 'resting': return PUSHING.done;
+    case 'quiet': return saidIn(push) ?? PUSHING.quiet;
     default: return PUSHING[phase];
   }
 }
@@ -66,8 +68,10 @@ function Result({ session, push }: { readonly session: Session; readonly push: P
 
 /** Everything on the picture swings the gun, and so does the big button while it is held. */
 function DockPanel({ session }: { readonly session: Session }): ReactElement | null {
-  const { push } = session.state.harbour;
+  const { push, phase: where, settled } = session.state.harbour;
   useKeys(thumb, session);
+  if (where === 'gate') return <div className="gate"><Gate session={session} /></div>;
+  if (settled) return <div className="gate"><Afterwards session={session} /></div>;
   if (push === undefined) return null;
   const { phase, on, aim } = push;
   if (phase === 'resting') return <Result session={session} push={push} />;
@@ -90,10 +94,9 @@ function DockPanel({ session }: { readonly session: Session }): ReactElement | n
     </div>
   );
 }
-function DockTop({ session }: { readonly session: Session }): ReactElement | null {
+function DockTop({ session }: { readonly session: Session }): ReactElement {
   const { push } = session.state.harbour;
-  if (push === undefined) return null;
-  return <header className="metal join-top"><p className="led" role="status">{wordsFor(push)}</p><button type="button" className="key small" aria-label="Menu" onClick={() => { session.setMenu(true); }}><Icon name="menu" /></button></header>;
+  return <header className="metal join-top"><p className="led" role="status">{push !== undefined ? wordsFor(push) : !session.state.harbour.settled ? 'At the harbour gate' : session.state.harbour.end === 'force' ? 'Concord' : 'The harbour is open'}</p><button type="button" className="key small" aria-label="Menu" onClick={() => { session.setMenu(true); }}><Icon name="menu" /></button></header>;
 }
 
 export const dockView: View<'dock'> = {

@@ -120,7 +120,7 @@ export class Line implements Scene<LineLook | null> {
     if (line === null) return;
     const hears = reach(line), risen = line.quiet === null ? 0 : ease((line.quiet + part) / QUIET, 0.45, 0.95) * TOP;
     // Whoever hears us has their lamps on. The others have turned them down, as they were told to. At the end it is still for a moment, and then all of them come on, one deck after another.
-    this.#harbour.update({ streets: streets.map((street, n) => (line.quiet !== null ? (risen > n + 0.4 ? 'open' : 'dark') : street === 'open' ? 'open' : hears > n ? 'lit' : 'dark')), open: line.quiet !== null && risen >= TOP - 0.1, ferries: 0 }, 1, dt);
+    this.#harbour.update({ streets: streets.map((street, n) => (line.quiet !== null ? (risen > n + 0.4 ? 'open' : 'dark') : street === 'open' ? 'open' : hears > n ? 'lit' : 'dark')), open: line.quiet !== null && risen >= TOP - 0.1, ferries: 0, kitchen: true }, 1, dt);
     this.#below.begin();
     this.#above.begin();
     this.#marks.clear();

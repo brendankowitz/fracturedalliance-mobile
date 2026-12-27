@@ -26,7 +26,7 @@ const FLICKER = 14, SPARKS = 0.35;
 const chance = (n: number): number => { const far = Math.sin(n * 127.1 + 311.7) * 43758.5453; return far - Math.floor(far); };
 /** Evening on both rocks, so that every lamp counts. */
 const EVENING = { asked: 0xa9a3c9, pushed: 0x9c93b4 } as const;
-const WINDOWS: Partial<Readonly<Record<Kind, number>>> = { command: 22, habitat: 26, life: 16, refinery: 18, vault: 12, water: 16 };
+export const WINDOWS: Partial<Readonly<Record<Kind, number>>> = { command: 22, habitat: 26, life: 16, refinery: 18, vault: 12, water: 16 };
 const AMBER = 0xffb45a, GREEN = 0x6dffb0;
 /** The marks along both edges that are to meet: how far along the edge, from its back corner. */
 const MARKS = [0.16, 0.5, 0.84] as const;

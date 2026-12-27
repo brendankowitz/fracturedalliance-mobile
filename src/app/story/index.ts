@@ -102,7 +102,8 @@ function tabCall(state: GameState, heard: readonly string[]): Call | null {
 /** What somebody has to say about how a contract ended. After a war it is whoever lost it, or whoever won it over us: the one we refused, or whose ships are there when we took no side. */
 export function lastWord(state: GameState, how: 'won' | 'late' | 'command'): Said {
   const story = storyOf(state), { won, lost, forced } = story, war = 'war' in story ? story.war : undefined, against = refusedBy(state) ?? state.rocks[0].ships.map(({ side }) => side).find((side) => side === 'hollum' || side === 'grund') ?? null, beaten = losers(state).find((who) => isBroken(state, who));
-  if (how === 'won' && forced !== undefined && state.joining.pieces.at(-1)?.how === 'pushed') return forced;
+  const { harbour: { end } } = state, byForce = end === null ? state.joining.pieces.at(-1)?.how === 'pushed' : end === 'force';
+  if (how === 'won' && forced !== undefined && byForce) return forced;
   if (how === 'won') return (beaten === undefined ? undefined : war?.beaten[beaten]) ?? oneOf(state, won);
   return oneOf(state, how === 'late' ? lost.deadline : (against === null ? undefined : war?.beatUs[against]) ?? lost.command);
 }

@@ -7,6 +7,7 @@ import { courtTells } from './court';
 import { crisisTells } from './crisis';
 import { findsTells } from './finds';
 import { fleetTells } from './fleet';
+import { harbourTells } from './harbour';
 import { joiningTells } from './joining';
 import { ordersTells } from './orders';
 import { quickTells } from './quick';
@@ -18,5 +19,5 @@ import { tradeTells } from './trade';
 import type { Tells } from './tells';
 
 export const TELLS: readonly Tells[] = [
-  crisisTells, raidTells, burnTells, joiningTells, sidesTells, barrageTells, fleetTells, relationsTells, ordersTells, courtTells, stormTells, beltTells, findsTells, quickTells, colonyTells, tradeTells,
+  crisisTells, raidTells, burnTells, joiningTells, sidesTells, barrageTells, fleetTells, relationsTells, ordersTells, courtTells, stormTells, harbourTells, beltTells, findsTells, quickTells, colonyTells, tradeTells,
 ];

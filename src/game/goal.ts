@@ -6,7 +6,7 @@ import { atCourt, BROADCAST_DAYS, broadcastDay, courtRock, endingDone, NEAR } fr
 import { BUILD_TICKS, DAY, ORE, type Kind } from './content';
 import { fleetDays } from './fleet';
 import { fastest } from './move';
-import { STREETS, type Street } from './harbour';
+import { harbourRock, isAtHarbour, STREETS, type Street } from './harbour';
 import { isPart } from './pieces';
 import { RUN_UP } from './ram';
 import { homeOf, MOST_TRUST, TRUCE, truceLeft } from './relations';
@@ -111,19 +111,19 @@ function tooLateToFire(state: GameState, days: number): string | null {
 }
 /** Days until an engine could run: none when one stands, whatever ails it, and no more than it takes to build one. */
 const engineIn = ({ rocks: [anvil] }: GameState): number => Math.min(BUILD_TICKS, ...anvil.buildings.flatMap(({ kind, built }) => (kind === 'engine' ? [Math.max(0, BUILD_TICKS - built)] : []))) / DAY;
-/** Whether the courthouse is further than three engines could take us, once the first of them can run. On slow orbits it may be coming nearer by itself, so nothing is said there. */
+/** Whether the courthouse, or the harbour, is further than three engines could take us, once the first of them can run. On slow orbits it may be coming nearer by itself, so nothing is said there. */
 function tooFar(state: GameState, days: number): string | null {
-  const court = courtRock(state);
-  if (state.court.phase !== 'way' || court === undefined || state.belt.shape === 'orbit') return null;
+  const court = contractOf(state).harbour === undefined ? courtRock(state) : harbourRock(state);
+  if (state.court.phase !== 'way' || isAtHarbour(state) || court === undefined || state.belt.shape === 'orbit') return null;
   const need = (daysTo(state, 0, court.id, 1) - NEAR) / fastest(state) + engineIn(state);
-  return need <= days ? null : `Tribunal is ${Math.ceil(need)} days away with three engines, and there ${days <= 1 ? 'is 1 day' : `are ${Math.ceil(days)}`} left.`;
+  return need <= days ? null : `${court.name} is ${Math.ceil(need)} days away with three engines, and there ${days <= 1 ? 'is 1 day' : `are ${Math.ceil(days)}`} left.`;
 }
 /** Why the contract cannot be won any more, in words for the player. Null while it can, or while nobody can tell. A kind of goal that can run out of road has its own case here. */
 export function outOfReach(state: GameState): string | null {
   const { goal } = contractOf(state), days = deadlineOf(state) - (state.tick / DAY);
-  if (state.mode !== 'contract' || days >= (goal.kind === 'reach' ? FAR_DAYS : enough())) return null;
+  if (state.mode !== 'contract' || days >= (goal.kind === 'reach' || goal.kind === 'harbour' ? FAR_DAYS : enough())) return null;
   if (goal.kind === 'barrage') return tooLateToFire(state, days);
-  if (goal.kind === 'reach') return tooFar(state, days);
+  if (goal.kind === 'reach' || goal.kind === 'harbour') return tooFar(state, days);
   if (goal.kind !== 'breakOrPeace') return null;
   const both = ['hollum', 'grund'] as const, { trust } = state.relations;
   if (losers(state).flatMap((who) => homeOf(state, who) ?? []).some(({ rock }) => canStrike(state, rock, days))) return null;

@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { beltRock, daysTo, drifted, SETTLERS } from '@game/belt';
 import { distance, type Point } from '@game/board';
 import { DAY } from '@game/content';
+import { isAtHarbour } from '@game/harbour';
 import { landsIn } from '@game/plans';
 import { burnsADay, enginesOn, flightLeft, flightPlan, type FlightPlan } from '@game/move';
 import { forecast, ramCosts, runLacks } from '@game/ram';
@@ -18,7 +19,7 @@ import { days } from '../tells/words';
 import { Card } from './Card';
 
 /** Whether it is worth talking of moving the rock at all. */
-export const canMove = (state: GameState): boolean => enginesOn(state) > 0 && state.burn.flight === null;
+export const canMove = (state: GameState): boolean => enginesOn(state) > 0 && state.burn.flight === null && !isAtHarbour(state);
 /** Opens the card for a flight to a place, or beside a rock. */
 export function planMove(session: Session, to: Point, beside: number | null): void {
   session.looks.map = { rock: beside, from: 0, pull: null, spot: { x: to.x, y: to.y, beside } };

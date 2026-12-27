@@ -23,8 +23,8 @@ export type HarbourPhase = 'away' | 'gate' | 'line' | 'push' | 'over';
 /** What has become of a street of theirs: its lamps are lit, its doors are open to us, its people are on their way to the boats, or it is dark and empty. */
 export type Street = 'lit' | 'open' | 'leaving' | 'dark';
 export const STREETS = 4;
-/** What a contract says of its harbour: who holds it and comes for us, and the days on which everybody we asked sends something. */
-export interface HarbourPlan { readonly against: Timetable; readonly gives: readonly number[] }
+/** What a contract says of its harbour: who holds it and comes for us, with how many ships when nobody, one or both of the others fly beside us, and the days on which everybody we asked sends something. */
+export interface HarbourPlan { readonly against: Omit<Timetable, 'ships'>; readonly ships: readonly [Timetable['ships'], Timetable['ships'], Timetable['ships']]; readonly gives: readonly number[] }
 
 export interface HarbourState {
   phase: HarbourPhase;
@@ -77,6 +77,8 @@ export const harbourRock = (state: GameState): BeltRock | undefined => {
 /** From the gate on nobody is late, and nobody begins again from the first day. */
 export const isAtHarbour = ({ harbour: { phase } }: GameState): boolean => phase !== 'away';
 
+/** Whether it lies over our left shoulder, close enough to see its lamps: from the gate on, and for good once it has opened to us. Pushed in, it is a part of our place like any other. */
+export const besideHarbour = ({ harbour: { phase, end } }: GameState): boolean => phase !== 'away' && end !== 'force';
 /** Why an ending is shown, but shut. Null when it is open. */
 export const shutBecause = ({ tale }: GameState, end: End): string | null => (end === 'force' || tale === null || canCall(tale) ? null : 'We pushed Vex and the Elder. Nobody is left to make the call with us');
 
@@ -118,7 +120,7 @@ const SENT: readonly Ore[] = ['ember', 'verdite'];
 function onTheWay(state: GameState, events: GameEvent[]): void {
   const plan = contractOf(state).harbour, [anvil] = state.rocks, friends = friendsOf(state);
   if (plan === undefined) return;
-  keepComing(state, plan.against, events);
+  keepComing(state, { ...plan.against, ships: plan.ships[friends.length] ?? plan.ships[0] }, events);
   if (friends.length > 0 && events.some((event) => event.type === 'raid' && event.rock === 0 && event.who === plan.against.who)) {
     friends.forEach((who, side) => { for (let n = 0; n < BRINGS[who].ships; n += 1) anvil.ships.push(newWarship(state, 'us', 'raider', { x: (side === 0 ? 1 : -1) * (300 + n * 60), y: 180 + n * 50, heading: side === 0 ? Math.PI : 0 }, { colours: who })); });
     events.push({ type: 'friendsHere', rock: 0, who: friends });

@@ -1,7 +1,9 @@
 /** Contract 7: the harbour, and everybody we asked. The choice at its gate, and what follows, are in endings.ts. */
-import { CONTRACT_STORY, type ContractStory } from '../contracts';
+import type { ContractStory } from '../contracts';
+import type { Call, Talk } from '../types';
 import type { Step } from './court';
-import { spoken, type TaleContract } from './types';
+import { WON_BY_FORCE } from './endings';
+import { spoken, type OneOf, type TaleCall, type TaleContract, type TaleTalk } from './types';
 
 const ASKED = { elder: 'asked' } as const, PUSHED = { elder: 'pushed' } as const;
 
@@ -68,5 +70,13 @@ export const THE_CHOICE: Readonly<Record<'both' | 'force', Step>> = {
   force: { who: 'marlow', look: 'advisor', lines: ['There is only one way left, captain. I did look for the other one.', 'It was two people, and we pushed them both.'] },
 };
 
-/** The old words, which are played until the calls above have their days in src/app/story/tale/contract-7.ts. */
-export const contract7: ContractStory = CONTRACT_STORY['7'];
+/** The same in the shape of the old story, until the one that rings the calls knows the new one. What is `only` for some is seen to by src/app/story/tale/contract-7.ts. */
+const rings = (call: TaleCall): call is TaleCall & Call => call.who !== 'somebody';
+const isTalk = (talk: TaleTalk): talk is TaleTalk & Talk => talk.who !== 'somebody';
+function first(said: OneOf): Talk {
+  const talk = said.find(isTalk);
+  if (talk === undefined) throw new Error('Nobody says it');
+  return talk;
+}
+const { opening, mid, won, lost } = CONTRACT_7;
+export const contract7: ContractStory = { ...CONTRACT_7, opening: opening.filter(rings), mid: mid.filter(rings), won: first(won), forced: first([WON_BY_FORCE]), lost: { deadline: first(lost.deadline), command: first(lost.command) } };

@@ -19,3 +19,9 @@
 @media (max-height: 700px) { .join { gap: 7px; } .join .hold { min-height: 48px; } .wheel { height: 44px; } .join-top .led { min-height: 50px; padding-block: 5px; font-size: 14px; } }
 .bar.thin { height: 5px; margin-top: 2px; } .on-dock .tell { min-height: 53px; align-content: start; }
 .knob.gun { border-radius: 14px 14px 8px 8px; background: radial-gradient(ellipse at 42% 25%, #cfe6ff, #5f86b4 60%, #2f4563); }
+/* At the gate: whoever speaks, and what we say to it. */
+.play.on-dock:has(.gate) .footprint { height: calc(min(330px, 47vh) + env(safe-area-inset-bottom)); }
+.sign { display: grid; place-items: center; color: #dfe8ff; } .sign > * { width: 72px; height: 72px; object-fit: contain; } .sign .emblem { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.gate .said { min-height: 104px; } .bar.believed i { background: linear-gradient(180deg, #ffe0a0, #e08a2a); transition: width .6s ease-out; } .gate .gauge b { min-width: 0; }
+.fa .option.way.shut { opacity: .75; filter: saturate(.5); }
+.gate .heard { display: grid; gap: 3px; max-height: 38vh; overflow-y: auto; font-size: 14px; line-height: 1.3; text-shadow: none; } .gate .heard p[class] { color: #8b93a6; }
