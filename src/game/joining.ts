@@ -65,9 +65,10 @@ export interface JoiningState {
   /** Nothing else on the belt moves until it is over. */
   run: Coming | null;
   pieces: Piece[];
-  /** Raids in which nothing of ours was destroyed, of those that a contract counts, and whether the one that is on has been worse than that. */
+  /** Raids that a contract counts as held off, and how many buildings of ours the one that is on has cost so far. */
   held: number;
-  spoiled: boolean;
+  /** Not there before the first building falls, nor in a save from before it was counted. */
+  fell?: number;
 }
 
 export type JoiningCommand =
@@ -80,8 +81,10 @@ export type JoiningCommand =
   | { readonly type: 'landed' };
 export type JoiningEvent =
   | { readonly type: 'joinBegan' | 'joined'; readonly rock: number }
-  /** A raid is over, and nothing of ours was destroyed in it. */
+  /** A raid is over, and it is one of those that count. */
   | { readonly type: 'raidHeld'; readonly held: number }
+  /** A raid is over that does not count, because it cost us so many buildings. */
+  | { readonly type: 'raidMissed'; readonly fell: number }
   /** A cart has come over with so many crates. */
   | { readonly type: 'carted'; readonly rock: number; readonly ore: Ore; readonly crates: number };
 export const joins = ({ type }: { readonly type: string }): boolean => type === 'line' || type === 'lean' || type === 'landed';
@@ -92,6 +95,9 @@ export const EVERY = DAY / 2, LOAD = 4;
 export const CROSSING = { asked: 135, pushed: 81 } as const;
 /** How far from Anvil a joined rock is on the map, to the side and up. */
 const NEXT_TO = 5;
+
+/** The most buildings that may fall in a raid that still counts as held off. Damage does not matter. */
+export const MAY_FALL = 1;
 
 const engine = (n: number): string => `${n} ${n === 1 ? 'engine' : 'engines'}`;
 /** Why nothing of ours is fired at a rock, or flown into it, where somebody is to be won over. Null when it may be. */
@@ -227,15 +233,17 @@ function cart(state: GameState, piece: Piece, events: GameEvent[]): void {
   piece.carts = [...piece.carts, { ore, crates, left: state.tick }];
 }
 
-/** Whoever does not want it to happen comes again and again. A raid counts as held off when nothing of ours was lost in it, whoever sent it: that is what the player is told. */
+/** Whoever does not want it to happen comes again and again. A raid counts as held off when it is over and hardly anything of ours fell in it, whoever sent it. */
 function holdOff(state: GameState, events: GameEvent[]): void {
   const plan = contractOf(state).joins, { joining } = state;
   if (plan === undefined || isPart(state, plan.who)) return;
   for (const event of events) {
     if (!('rock' in event) || event.rock !== 0) continue;
-    if (event.type === 'raid') joining.spoiled = false;
-    if (event.type === 'destroyed') joining.spoiled = true;
-    if (event.type === 'raidOver' && !joining.spoiled) { joining.held += 1; events.push({ type: 'raidHeld', held: joining.held }); }
+    const { fell = 0 } = joining;
+    if (event.type === 'raid') joining.fell = 0;
+    if (event.type === 'destroyed') joining.fell = fell + 1;
+    if (event.type === 'raidOver' && fell > MAY_FALL) events.push({ type: 'raidMissed', fell });
+    else if (event.type === 'raidOver') { joining.held += 1; events.push({ type: 'raidHeld', held: joining.held }); }
   }
   keepComing(state, plan.against, events);
 }
@@ -295,9 +303,9 @@ export const joining: System = {
   slice: {
     name: 'joining',
     // Put together only when a save is read, because these files import one another.
-    whole: (value) => shape<JoiningState>({ run: orNull(shape<Coming>({ ...wholeApproach, rock: count, who: one('hollum', 'grund'), lost: isLost })), pieces: list(isPiece), held: count, spoiled: flag })(value),
+    whole: (value) => shape<JoiningState>({ run: orNull(shape<Coming>({ ...wholeApproach, rock: count, who: one('hollum', 'grund'), lost: isLost })), pieces: list(isPiece), held: count, fell: (fell) => fell === undefined || count(fell) })(value),
   },
-  start(state) { state.joining = { run: null, pieces: [], held: 0, spoiled: false }; },
+  start(state) { state.joining = { run: null, pieces: [], held: 0 }; },
   // Whoever is still to be won over in this contract cannot have come along already, and a harbour that lies ahead of us was never pushed in.
   carryIn(state, { joined }) {
     const { joins, harbour } = contractOf(state);

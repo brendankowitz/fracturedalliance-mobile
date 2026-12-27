@@ -19,7 +19,9 @@ export function askThem(state: GameState, ask: (rock: string, who: string) => st
 export const joiningTells: Tells = {
   notes: {
     joined: () => 'Tap a rock to go down to it.',
-    raidHeld: ({ held }, state) => { const { held: of = 0 } = contractOf(state).joins ?? {}; return held > of ? 'Nothing of ours fell.' : `Nothing of ours fell. Raids held off: ${held} of ${of}.`; },
+    // Once there are enough, one more says nothing new.
+    raidHeld: ({ held }, state) => { const { held: of = 0, who } = contractOf(state).joins ?? {}; return who === undefined || held > of ? null : `That is ${held} of ${of}. ${atStart(shortOf(who, state))} saw it.`; },
+    raidMissed: ({ fell }, state) => (state.joining.held >= (contractOf(state).joins?.held ?? 0) ? null : `That one does not count: we lost ${fell} buildings.`),
   },
   cues: { raidHeld: { name: 'gate' } },
   urgent: (state) => (contractOf(state).joins !== undefined && commandHurt(state) ? 'Our command is damaged. One more hit and we lose. Tap it to repair it.' : null),
