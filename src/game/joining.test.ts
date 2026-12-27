@@ -7,6 +7,7 @@ import { BUILD_TICKS, DAY } from './content';
 import { freightTrip } from './freight';
 import { beginJoin, CROSSING, EVERY, isJoined, joining, type Joined } from './joining';
 import { flightPlan } from './move';
+import { isKept } from './pieces';
 import { newGame } from './newGame';
 import { launch } from './raid';
 import { homeOf, isBroken } from './relations';
@@ -175,13 +176,19 @@ describe('two rocks that are one place', () => {
   });
 });
 
+it('a raid is held off when nothing of ours was lost in it, whoever sent it', () => {
+  const state = newGame('6', 5, { ...PLAIN, tale: { kept: [], burned: [], vex: 'asked', elder: null } }), after = (...events: GameEvent[]): number => { joining.step(state, events); return state.joining.held; };
+  expect(after({ type: 'raid', rock: 0, who: 'hollum' }, { type: 'raidOver', rock: 0 })).toBe(1);
+  expect(after({ type: 'raid', rock: 0, who: 'grund' }, { type: 'raidOver', rock: 0 })).toBe(2);
+  expect(after({ type: 'raid', rock: 0, who: 'hollum' }, { type: 'destroyed', rock: 0, cell: 3, at: { x: 0, y: 0 } }, { type: 'raidOver', rock: 0 })).toBe(2);
+});
+
 describe('from one contract to the next', () => {
-  const next = (joined: Joined): GameState => newGame('7', 9, { ...PLAIN, carry: { trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, refused: null, flagship: { name: 'Late Fee', parts: ['gun'] } as never, craters: [], plans: [], copied: false, joined, unlocks: [], hints: 0 } });
+  const next = (joined: readonly Joined[]): GameState => newGame('7', 9, { ...PLAIN, carry: { trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, refused: null, flagship: { name: 'Late Fee', parts: ['gun'] } as never, craters: [], plans: [], copied: false, joined, unlocks: [], hints: 0 } });
   it('lies beside us again, with its people and buildings as we left them', () => {
-    const { state, there } = pair('asked', 'wild'), left = joining.carryOut?.(state).joined ?? null;
-    expect(left).not.toBeNull();
-    if (left === null) return;
-    expect(isJoined(JSON.parse(JSON.stringify(left)))).toBe(true);
+    const { state, there } = pair('asked', 'wild'), left = joining.carryOut?.(state).joined ?? [];
+    expect(left).toHaveLength(1);
+    expect((JSON.parse(JSON.stringify(left)) as unknown[]).every(isJoined)).toBe(true);
     const then = next(left), [piece] = then.joining.pieces, home = colonyAt(then, piece?.rock ?? -1), look = ({ buildings, people, site }: Colony): object => ({ people, site, buildings: buildings.map(({ kind, cell, hurt }) => [kind, cell, hurt]) });
     expect(home?.owner).toBe('us');
     expect(piece?.at).toEqual(state.joining.pieces[0]?.at);
@@ -193,9 +200,20 @@ describe('from one contract to the next', () => {
   it.each(['asked', 'pushed'] as const)('%s: one that nobody has seen join is a usual one', (how) => {
     const joined: Joined = { who: 'grund', how };
     expect(isJoined(joined)).toBe(true);
-    const then = next(joined), home = colonyAt(then, then.joining.pieces[0]?.rock ?? -1);
+    const then = next([joined]), home = colonyAt(then, then.joining.pieces[0]?.rock ?? -1);
     expect(home?.buildings.length).toBeGreaterThan(4);
     expect((home?.people ?? 0) > 0).toBe(how === 'asked');
+  });
+  it('has room for two, one to each side, and takes both along', () => {
+    const then = next([{ who: 'grund', how: 'pushed' }, { who: 'hollum', how: 'pushed' }]), [anvil] = then.belt.map, spots = then.joining.pieces.map(({ rock }) => beltRock(then, rock));
+    expect(then.joining.pieces.map(({ who, at }) => [who, Math.sign(at.x)])).toEqual([['grund', 1], ['hollum', -1]]);
+    expect(spots.map((spot) => Math.sign((spot?.x ?? 0) - (anvil?.x ?? 0)))).toEqual([1, -1]);
+    // Each keeps the ground free where the way comes down, on the side where that is.
+    const kept = [...then.joining.pieces].map(({ rock }) => Array.from({ length: 36 }, (_, cell) => cell).filter((cell) => isKept(then, rock, cell)));
+    expect(kept[0]).not.toEqual(kept[1]);
+    expect(Array.from({ length: 36 }, (_, cell) => cell).filter((cell) => isKept(then, 0, cell))).toHaveLength(2);
+    expect(joining.carryOut?.(then).joined?.map(({ who }) => who)).toEqual(['grund', 'hollum']);
+    expect(next(joining.carryOut?.(then).joined ?? []).joining.pieces.map(({ at }) => at)).toEqual(then.joining.pieces.map(({ at }) => at));
   });
   it('knows a damaged one', () => {
     for (const bad of [null, {}, { who: 'kryll', how: 'asked' }, { who: 'grund', how: 'asked', rock: {} }, { who: 'grund', how: 'asked', rock: { name: 'x', at: { x: 1, y: 1 }, site: { seams: [], craters: [] }, people: 1, buildings: [] } }]) expect(isJoined(bad)).toBe(false);

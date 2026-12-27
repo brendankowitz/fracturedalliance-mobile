@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { DAY, HAULER } from '@game/content';
 import { beltOfDay, dateOf } from '@game/code';
 import { courtRock } from '@game/court';
@@ -12,6 +12,9 @@ import { ready } from '../../tests/balance/courthouse';
 import { furnish } from '../../tests/balance/rammer';
 import { Game } from './Game';
 import { openRescue } from './story/tale/rescue';
+import { loadTale } from './story/told';
+
+beforeAll(loadTale);
 
 /** jsdom has no media queries. This one says whether the phone is on its side. */
 const phone = Object.assign(new EventTarget(), { matches: false });
@@ -135,8 +138,8 @@ describe('restarting', () => {
     expect([rung, game.session?.view, game.session?.state.sides.ally]).toEqual([['6-elder', '6-odo', '6-choose'], 'rock', deal(before).sides.ally]);
     expect(store.saved).toMatchObject({ contract: '6', licences: 3, trust: { hollum: 2, grund: 2 } });
   });
-  it.each([null, { who: 'grund', how: 'asked' }] as const)('undoes a rock that has become one with ours since, and keeps one that was with us before: %j', (joined) => {
-    const before: Profile = { ...newProfile(3), captain: 'smuggler', contract: '6', path: ['1', '2', '3a', '4', '5a'], plates: [1, 2, 3, 4, 5], flown: true, joined }, run = deal(before), first = run.joining.pieces.length, elder = homeOf(run, 'grund')?.rock ?? -1;
+  it.each([[null], [[{ who: 'hollum', how: 'asked' }]]] as const)('undoes a rock that has become one with ours since, and keeps one that was with us before: %j', (joined) => {
+    const before: Profile = { ...newProfile(3), captain: 'smuggler', contract: '6', path: ['1', '2', '3a', '4', '5a'], plates: [1, 2, 3, 4, 5], flown: true, joined, tale: joined === null ? null : { kept: [], burned: [], vex: 'asked', elder: null } }, run = deal(before), first = run.joining.pieces.length, elder = homeOf(run, 'grund')?.rock ?? -1;
     if (joined === null) {
       beginJoin(run, elder, 'grund', 'asked', []);
       for (let n = 0; n < 200 * 30 && run.joining.run !== null; n += 1) { apply(run, { type: 'landed' }); step(run); }

@@ -1,7 +1,7 @@
 /** The way to each new place: where the beacons hang, who goes by, and what is said before Anvil gets there. */
 import { contractsOf } from '@game/contracts';
 import { goalLine } from '@game/goal';
-import { USUALLY } from '@game/joining';
+import { placeFor } from '@game/joining';
 import { mixSeed } from '@game/rng';
 import { conditionOf, type Profile } from '@progress/profile';
 import type { Flight, Passer, Way } from '@render/Flight';
@@ -48,8 +48,9 @@ export class Voyage {
     const { start, step, lands } = first ? FIRST : LATER, across = first ? FIRST.across : (WAYS[(roll >>> 4) % WAYS.length] ?? WAYS[0]).map((x) => x * side);
     // In the new story nobody meets Odo out there once his boat is lost.
     const passes = tale !== null && number >= 3 ? PASSERS.filter(({ ship }) => ship !== 'odo') : PASSERS;
-    const at = start + step * 1.15, passer = passes[(number + charter - 2) % passes.length] ?? PASSERS[0];
-    this.way = { war: contract === '1', condition, beside: joined === null ? null : { who: joined.who, how: joined.how, at: joined.rock?.at ?? USUALLY[joined.how] }, gates: across.map((x, n) => ({ x, at: start + n * step })), over: start + 2 * step + lands, passer: { ship: passer.ship, many: passer.many, at, side } };
+    // Only one more fits through the hoops.
+    const [beside] = joined ?? [], at = start + step * 1.15, passer = passes[(number + charter - 2) % passes.length] ?? PASSERS[0];
+    this.way = { war: contract === '1', condition, beside: beside === undefined ? null : { who: beside.who, how: beside.how, at: placeFor(beside) }, gates: across.map((x, n) => ({ x, at: start + n * step })), over: start + 2 * step + lands, passer: { ship: passer.ship, many: passer.many, at, side } };
     this.contract = number;
     this.place = name;
     this.said = `${goalLine(goal)} by day ${deadline}.`;

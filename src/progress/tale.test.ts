@@ -1,5 +1,6 @@
 /** The new story in the save: how a charter of it begins, what it carries, and that the old one is never touched by it. */
 import { afterEach, describe, expect, it } from 'vitest';
+import { newApproach } from '@game/approach';
 import { contractsOf, nextContracts, type ContractId } from '@game/contracts';
 import { newGame } from '@game/newGame';
 import { contractOf } from '@game/state';
@@ -52,16 +53,29 @@ describe('which story a charter is of', () => {
 
 describe('a save of the new story', () => {
   it('comes back as it was, with a contract half played', () => {
-    const profile: Profile = { ...at('tale=6&vex=asked&burned=3'), joined: { who: 'grund', how: 'pushed' } }, run = deal(profile);
+    const profile: Profile = { ...at('tale=6&vex=asked&burned=3'), joined: [{ who: 'grund', how: 'pushed' }] }, run = deal(profile);
     for (let n = 0; n < 700; n += 1) step(run);
     expect(saved({ ...profile, run })).toEqual({ ...profile, run });
+  });
+  it('keeps the Elder’s rock beside us for as long as the story says that it came, and never has one in the old story', () => {
+    const profile = at('tale=6'), tale = { ...ASKED, elder: 'pushed' }, usual = [{ who: 'grund', how: 'pushed' }];
+    for (const joined of [null, 'x', [], [{ who: 'us', how: 'asked' }], { who: 'grund', how: 'pushed' }, [...usual, ...usual]]) expect(saved({ ...profile, tale, joined })?.joined, JSON.stringify(joined)).toEqual(usual);
+    expect(saved({ ...newProfile(5), joined: usual })?.joined).toBeNull();
+  });
+  it('refuses a run whose rocks cannot lie as it says', () => {
+    const profile: Profile = { ...at('tale=6'), joined: null }, run = deal(profile), elder = run.rocks.find(({ owner }) => owner === 'grund')?.rock ?? -1;
+    const piece = (rock: number, x = 246): object => ({ rock, who: 'grund', how: 'asked', at: { x, y: -154 }, carts: [] }), read = (pieces: readonly object[], coming: unknown = null, ours = false): unknown =>
+      saved({ ...profile, run: { ...run, rocks: run.rocks.map((colony) => (ours && colony.rock === elder ? { ...colony, owner: 'us' } : colony)), joining: { ...run.joining, run: coming, pieces } } })?.run ?? null;
+    const coming = { ...newApproach('asked'), rock: elder, who: 'grund', lost: { ours: [], theirs: [] } };
+    expect([read([]), read([piece(elder)], null, true), read([], coming)]).not.toContain(null);
+    for (const bad of [read([piece(elder)]), read([piece(0)]), read([piece(99)]), read([piece(elder), piece(elder, -246)], null, true), read([], { ...coming, rock: 0 }), read([], { ...coming, rock: 99 }), read([], coming, true)]) expect(bad).toBeNull();
   });
   it('stays in the new story however damaged, and keeps every choice that can still be read', () => {
     const profile = at('tale=6'), run = deal(profile), read = (tale: unknown): unknown => saved({ ...profile, run, tale })?.tale;
     expect(read({ kept: [1, 'x', 9], burned: [1, 2, 2], vex: 'asked', elder: 4 })).toEqual({ kept: [1], burned: [2], vex: 'asked', elder: null });
     expect(read({})).toEqual(NEW_TALE);
     expect(read(undefined)).toEqual(ASKED);
-    expect(saved({ ...profile, joined: { who: 'us', how: 'asked' } })?.joined).toBeNull();
+    expect(saved({ ...profile, joined: [{ who: 'us', how: 'asked' }] })?.joined).toBeNull();
     // A run is of the same story as its charter, or it is no run of it.
     expect(saved({ ...profile, run: { ...run, tale: null } })).toMatchObject({ tale: ASKED, run: null });
     expect(saved({ ...profile, run: { ...run, tale: { kept: [7] } } })).toMatchObject({ tale: ASKED, run: null });

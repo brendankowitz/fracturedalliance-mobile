@@ -16,6 +16,9 @@ export interface Piece {
   carts: readonly Cart[];
 }
 
+/** On which side of Anvil somebody's rock comes to lie, so that there is room for both: 1 is the right. */
+export const sideOf = (who: Party): 1 | -1 => (who === 'hollum' ? -1 : 1);
+
 export const pieceOf = ({ joining: { pieces } }: GameState, rock: number): Piece | undefined => pieces.find((piece) => piece.rock === rock);
 /** Where a rock lies from Anvil, or null when it is no part of the place. */
 export const placeOf = (state: GameState, rock: number): Point | null => (state.joining.pieces.length === 0 ? null : rock === 0 ? { x: 0, y: 0 } : pieceOf(state, rock)?.at ?? null);
@@ -38,6 +41,8 @@ export const keptBy = ({ x }: Point): { readonly ours: readonly number[]; readon
   const side = (cell: number): number => (x < 0 ? turned(cell) : cell);
   return { ours: [side(WAY.ours)], theirs: [WAY.theirs, ...BEHIND].map(side) };
 };
+/** How deep a cell lies behind the edge where a rock and Anvil meet, from 0 on, for one that lies there. */
+export function behindEdge({ x }: Point, cell: number, theirs: boolean): number { const n = x < 0 ? column(cell) : row(cell); return theirs ? SIZE - 1 - n : n; }
 export function isKept({ joining: { pieces } }: GameState, rock: number, cell: number): boolean {
   return pieces.some(({ rock: other, at }) => { const { ours, theirs } = keptBy(at); return (rock === 0 && ours.includes(cell)) || (rock === other && theirs.includes(cell)); });
 }

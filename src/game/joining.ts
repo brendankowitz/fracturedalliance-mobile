@@ -4,18 +4,19 @@
  */
 import { advance, homeward, newApproach, offsetOf, SIDE, wholeApproach, type Approach } from './approach';
 import { addColony, beltRock, daysTo } from './belt';
-import { CELLS, column, COMMAND_CELL, row, SIZE, touches, type Point, type Site } from './board';
+import { CELLS, column, COMMAND_CELL, row, touches, type Point, type Site } from './board';
 import { count, flag, list, number, one, orNull, shape, text, upTo, type Check } from './check';
 import { costOf, fits, roomIn, share, stored, storeSize, supply } from './colony';
 import { BUILD_TICKS, COMMAND, DAY, KINDS, ORE, ORES, type Kind, type Ore } from './content';
 import { burnsADay, enginesOn, skyOver } from './move';
-import { isPart, keptBy, type Cart, type Piece } from './pieces';
+import { behindEdge, isPart, keptBy, sideOf, type Cart, type Piece } from './pieces';
 import { RUN_UP } from './ram';
 import { ANNOUNCED_DAYS, changeTrust, comeFor, isBroken, MOST_TRUST, raidsBy, ring, RIVALS, silence, whatIf } from './relations';
 import { newRival } from './rival';
 import type { Party } from './sides';
 import { colonyAt, contractOf, newBuilding, newColony, type Building, type Colony, type GameState, type Rival } from './state';
 import type { GameEvent, System } from './systems';
+import type { Tale } from './tale';
 import { hauler } from './trade';
 
 /** What a contract says of somebody who is to be won over. */
@@ -47,6 +48,14 @@ export const isJoined: Check = shape<Joined>({
   who: one('hollum', 'grund'), how: one('asked', 'pushed'),
   rock: (value) => value === undefined || shape<NonNullable<Joined['rock']>>({ name: text, at: shape<Point>({ x: number, y: number }), site: isSite, people: count, buildings: areKept })(value),
 });
+
+/** What is good in a saved list of them. Nobody has any in the old story, and in the new one the Elder's rock is there once it has been decided how it came, however damaged the rest is. One by itself is from before there could be two. */
+export function mendJoined(saved: unknown, tale: Tale | null): readonly Joined[] | null {
+  if (tale === null) return null;
+  const read = (Array.isArray(saved) ? saved : [saved]).filter((each) => isJoined(each)) as Joined[], whole = read.filter(({ who }, n) => read.findIndex((other) => other.who === who) === n);
+  const all = tale.elder === null || whole.some(({ who }) => who === 'grund') ? whole : [{ who: 'grund', how: tale.elder } as const, ...whole];
+  return all.length === 0 ? null : all;
+}
 
 /** The way together that is being flown, and the ids of what has not stood through it so far. */
 export interface Coming extends Approach { readonly rock: number; readonly who: Party; lost: { ours: readonly number[]; theirs: readonly number[] } }
@@ -130,9 +139,11 @@ export function beginJoin(state: GameState, rock: number, who: Party, how: 'aske
   events.push({ type: 'joinBegan', rock });
 }
 
+/** Where it comes to lie, on its own side of us. */
+function liesAt(run: Coming): Point { const { x, y } = offsetOf(run); return { x: x * sideOf(run.who), y }; }
 /** The buildings nearest to where they meet, so many of them. Never the command centre. */
-const nearest = (colony: Colony, n: number, theirs: boolean): readonly number[] => {
-  const far = ({ cell: at }: Building): number => (theirs ? SIZE - 1 - row(at) : row(at));
+const nearest = (colony: Colony, n: number, at: Point, theirs: boolean): readonly number[] => {
+  const far = ({ cell: on }: Building): number => behindEdge(at, on, theirs);
   return colony.buildings.filter(({ kind }) => kind !== 'command').sort((a, b) => far(a) - far(b)).slice(0, n).map(({ id }) => id);
 };
 function fly(state: GameState, run: Coming, events: GameEvent[]): void {
@@ -140,7 +151,7 @@ function fly(state: GameState, run: Coming, events: GameEvent[]): void {
   if (there === undefined) { state.joining.run = null; return; }
   advance(run);
   const { landed, lost } = run;
-  if (landed !== null && (landed.ours > lost.ours.length || landed.theirs > lost.theirs.length)) run.lost = { ours: nearest(state.rocks[0], landed.ours, false), theirs: nearest(there, landed.theirs, true) };
+  if (landed !== null && (landed.ours > lost.ours.length || landed.theirs > lost.theirs.length)) run.lost = { ours: nearest(state.rocks[0], landed.ours, liesAt(run), false), theirs: nearest(there, landed.theirs, liesAt(run), true) };
   if (homeward(run) >= 1) settleIn(state, run, there, events);
 }
 
@@ -159,7 +170,7 @@ function clear(state: GameState, colony: Colony, cells: readonly number[]): void
 
 /** From here on it is one place. */
 function settleIn(state: GameState, run: Coming, there: Colony, events: GameEvent[]): void {
-  const { rock, who, mood: how, lost } = run, [anvil] = state.rocks, at = offsetOf(run), spot = beltRock(state, rock), { ours, theirs } = keptBy(at);
+  const { rock, who, mood: how, lost } = run, [anvil] = state.rocks, at = liesAt(run), spot = beltRock(state, rock), { ours, theirs } = keptBy(at);
   state.joining.run = null;
   anvil.buildings = anvil.buildings.filter(({ id }) => !lost.ours.includes(id));
   there.buildings = there.buildings.filter(({ id }) => !lost.theirs.includes(id));
@@ -209,7 +220,7 @@ function cart(state: GameState, piece: Piece, events: GameEvent[]): void {
   piece.carts = [...piece.carts, { ore, crates, left: state.tick }];
 }
 
-/** Whoever does not want it to happen comes again and again, and each time that nothing of ours is lost somebody has seen it. */
+/** Whoever does not want it to happen comes again and again. A raid counts as held off when nothing of ours was lost in it, whoever sent it: that is what the player is told. */
 function holdOff(state: GameState, events: GameEvent[]): void {
   const plan = contractOf(state).joins, { joining } = state;
   if (plan === undefined || isPart(state, plan.who)) return;
@@ -227,10 +238,11 @@ function holdOff(state: GameState, events: GameEvent[]): void {
 }
 
 /** Where one lies that nobody has seen join. */
-export const USUALLY = { asked: { x: 246, y: -154 }, pushed: { x: 214, y: -132 } } as const;
+const USUALLY = { asked: { x: 246, y: -154 }, pushed: { x: 214, y: -132 } } as const;
+export function placeFor({ who, how, rock }: Joined): Point { const { x, y } = USUALLY[how]; return rock?.at ?? { x: x * sideOf(who), y }; }
 /** Puts a rock that joined us in an earlier contract beside Anvil again, as we left it. */
-function bring(state: GameState, { who, how, rock }: Joined): void {
-  const { map } = state.belt, [anvil] = map, id = Math.max(...map.map((spot) => spot.id)) + 1;
+function bring(state: GameState, joined: Joined): void {
+  const { who, how, rock } = joined, { map } = state.belt, [anvil] = map, id = Math.max(...map.map((spot) => spot.id)) + 1;
   // Without a map there are no other rocks at all.
   if (anvil === undefined) return;
   map.push({ id, name: rock?.name ?? 'the Hold', look: 'map-rock-5', owner: 'us', seen: true, rich: [], ice: true, find: false, salvage: 0, broken: false, x: anvil.x, y: anvil.y });
@@ -245,19 +257,22 @@ function bring(state: GameState, { who, how, rock }: Joined): void {
       state.nextId += 1;
     }
   }
-  const at = rock?.at ?? USUALLY[how];
+  const at = placeFor(joined);
   addColony(state, there);
   clear(state, there, keptBy(at).theirs);
   state.joining.pieces.push({ rock: id, who, how, at, carts: [] });
   lieTogether(state);
   share(state, there);
 }
-/** The first rock that joined us, as it is now, for the next contract. */
-function leave(state: GameState): Joined | null {
-  const [first] = state.joining.pieces, there = first === undefined ? undefined : colonyAt(state, first.rock);
-  if (first === undefined || there === undefined) return null;
-  const { who, how, at } = first, { site, people, buildings } = there;
-  return { who, how, rock: { name: beltRock(state, first.rock)?.name ?? '', at, site, people, buildings: buildings.map(({ kind, cell: on, hurt }) => ({ kind, cell: on, hurt })) } };
+/** The rocks that joined us, as they are now, for the next contract. */
+function leave(state: GameState): readonly Joined[] | null {
+  const all = state.joining.pieces.flatMap(({ rock, who, how, at }): Joined[] => {
+    const there = colonyAt(state, rock);
+    if (there === undefined) return [];
+    const { site, people, buildings } = there;
+    return [{ who, how, rock: { name: beltRock(state, rock)?.name ?? '', at, site, people, buildings: buildings.map(({ kind, cell: on, hurt }) => ({ kind, cell: on, hurt })) } }];
+  });
+  return all.length === 0 ? null : all;
 }
 
 const isPiece: Check = shape<Piece>({
@@ -273,7 +288,7 @@ export const joining: System = {
   },
   start(state) { state.joining = { run: null, pieces: [], held: 0, spoiled: false }; },
   // Whoever is still to be won over in this contract cannot have come along already.
-  carryIn(state, { joined }) { if (joined !== null && joined.who !== contractOf(state).joins?.who) bring(state, joined); },
+  carryIn(state, { joined }) { for (const each of joined ?? []) if (each.who !== contractOf(state).joins?.who) bring(state, each); },
   carryOut: (state) => ({ joined: leave(state) }),
   apply(state, command, events) {
     const { run } = state.joining;

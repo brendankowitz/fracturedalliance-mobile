@@ -38,5 +38,5 @@ it('is not the same flight twice, and only the first of all is a long one', () =
 it('takes along a rock that has become one with ours, and only then', () => {
   expect(new Voyage(to('2')).way.beside).toBeNull();
   const at = { x: 190, y: -120 }, site = { seams: Array<null>(36).fill(null), craters: [] };
-  expect(new Voyage(to('7', { joined: { who: 'grund', how: 'pushed', rock: { name: 'the Hold', at, site, people: 0, buildings: [] } } })).way.beside).toEqual({ who: 'grund', how: 'pushed', at });
+  expect(new Voyage(to('7', { joined: [{ who: 'grund', how: 'pushed', rock: { name: 'the Hold', at, site, people: 0, buildings: [] } }] })).way.beside).toEqual({ who: 'grund', how: 'pushed', at });
 });
