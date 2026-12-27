@@ -715,7 +715,8 @@ export class Board implements Scene<Look> {
 
   /** Whatever goes by behind the rock while the game is played, and does nothing. */
   #passBy(state: GameState, colony: Colony, part: number, { title }: Look): void {
-    if (title !== undefined) return;
+    // Whoever looks at the title is not to know of any of them.
+    if (title !== undefined) { this.#halls.visible = false; return; }
     const home = colony.rock === 0, halls = home ? hallsLight(state) : 0, pose = home ? gunshipPose(state, part) : null;
     this.#halls.visible = halls > 0;
     this.#halls.alpha = halls * (motion.calm ? 0.9 : 0.86 + 0.1 * Math.sin(this.#time * 0.9));
