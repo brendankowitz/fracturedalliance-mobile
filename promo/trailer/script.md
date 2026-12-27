@@ -2,7 +2,7 @@
 
 <!-- Written by promo/trailer/script.py from shots.json. Change that, not this. -->
 
-Script and shot list, 2:22 long, for a wide screen. Spoken lines are the game's own, some of them shortened, except in the opening, the neighbours, the Elder's in shots 5c and 21b, and the threat in 21b.
+Script and shot list, 2:22 long, for a wide screen. Spoken lines are the game's own, some of them shortened, except in the opening, the neighbours, the Elder's in shots 5c, 21b and 22.
 
 `promo/trailer/build.sh` makes every board again. Shots marked *play* are filmed from the game.
 
@@ -62,7 +62,7 @@ The offer, and the wrong answer.
 | Shot | Time | Made from | Picture | Words | Sound |
 |---|---|---|---|---|---|
 | 21b | 1:44 | `opening.py drift` | The drifting pieces of Concord, coming back to each other. | **Elder:** "We are forging the alliance that unites our people. By choice..." | The music stops. One low note. |
-| 22 | 1:51 | `cine.py bell` | Under Anvil. Three engine bells catch, one, two, three, and fill the frame. | **You:** "...or by force." | Each engine is a rising chord. The music comes back at full height. |
+| 22 | 1:51 | `cine.py bell` | Under Anvil. Three engine bells catch, one, two, three, and fill the frame. | **Elder:** "...or by force." | Each engine is a rising chord. The music comes back at full height. |
 | 23 | 1:56 | `cine.py ram` | The poster shot. Anvil, burning, tips toward Tribunal and the courthouse on top of it. | **Vex:** "You are approaching a court of law with an asteroid." | The theme at its biggest. |
 | 24 | 2:02 | *play* | Real play. Impact in six seconds. Then shorter and shorter looks at everybody in it, and back to the rocks. |  | No words. Everything climbs in pitch. |
 | 25 | 2:08 | titles | Cut to black one frame before contact. Do not show the hit. That is what the game is for. | **Marlow:** "Lovely flying... Your Majesty." | Nothing. Then Marlow, trying to sound cheerful. |

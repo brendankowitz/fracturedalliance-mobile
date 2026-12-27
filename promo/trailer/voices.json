@@ -524,20 +524,29 @@
   },
   {
     "shot": 22,
-    "who": "You",
+    "who": "Elder",
     "line": "...or by force.",
-    "direction": "[low, close to the microphone] [calm, cold, faintly amused] ...or by force.",
-    "voice": "Susan - Conversational and Outgoing",
-    "voice_id": "lbTRyHxEsc1cLSDZGLHW",
+    "direction": "[deep voice] [slowly] [gently] By choice... [long pause] [low, dark, calm, with quiet menace] ...or by force.",
+    "voice": "Romulus - Deep, Mysterious",
+    "voice_id": "7lJ2JuXZKHyck5zlS7XQ",
     "model": "eleven_v4",
+    "flow": "eTz8PbStYWKQ7Hs7d90o",
     "takes": [
       {
-        "id": "4jFsZWN4cugAgSfuY9FL",
-        "seconds": 1.9
+        "id": "EgkY4IX1gL0a891umgbK",
+        "seconds": 4.3
       },
       {
-        "id": "4UwNDQkK22MASBliFkbG",
-        "seconds": 1.8
+        "id": "Moc467FYLAzQKoEsNQFI",
+        "seconds": 5.5
+      },
+      {
+        "id": "3Z0cVVO4xlKjDiaIPp9Q",
+        "seconds": 5.6
+      },
+      {
+        "id": "kK2At8pm3qkVnUF2K1b0",
+        "seconds": 7.6
       }
     ]
   },

@@ -14,9 +14,9 @@
     { "file": "12-odo-3", "shot": 12, "at": 0.4 },
     { "file": "13-elder-1", "shot": 13, "at": 0.3, "skip": [2.8, 3.9], "gain": 1.15 },
     { "file": "31-elder-1", "shot": 31, "at": 0.3, "gain": 1.15 },
-    { "file": "22-you-2", "shot": 31, "at": 5.9, "gain": 1.25 },
+    { "file": "22-elder-1", "shot": 31, "at": 5.9, "skip": [0, 2.4], "gain": 1.15 },
     { "file": "23-vex-1", "shot": 23, "at": 0.7, "gain": 1.25 },
-    { "file": "25-marlow-1", "shot": 25, "at": 0.6, "gain": 1.1 }
+    { "file": "25-marlow-1", "shot": 25, "at": 0.6, "lift": [2.2, 3.5, 11], "gain": 1.1 }
   ],
   "music": [
     { "file": "part1", "from": 47.5, "to": 90.5, "gain": 0.8, "in": 0.3, "out": 1.8 },
