@@ -18,7 +18,7 @@ export function CaptainScreen({ game }: { readonly game: Game }): ReactElement {
   const three = captainsFor(game.offer), [chosen, setChosen] = useState<CaptainId | null>(null), [typing, setTyping] = useState(false), { asked, ask, forget } = useSure<'leave' | 'ahead'>(), [name, setName] = useState(rockName.is);
   const id = chosen !== null && three.includes(chosen) ? chosen : three[0] ?? 'union', captain = CAPTAINS[id], first = isUntouched(game.profile), ahead = canSkipAhead(game.profile);
   // Only a charter that could still be won is worth a question.
-  const ends = !first && game.profile.licences > 0 && game.profile.ending === null, unnamed = game.profile.ending === 'ram' && !game.named;
+  const ends = !first && game.profile.licences > 0 && game.profile.ending === null && game.profile.ended === null, unnamed = game.profile.ending === 'ram' && !game.named;
   const sign = (skip: boolean): void => { if (!unnamed || game.callRock(name)) game.startCharter(id, skip); }, go = (skip: boolean): void => { if (ends) ask(skip ? 'ahead' : 'leave', () => { sign(skip); }); else sign(skip); };
   return (
     <Deck game={game} label="Choose your captain" hero={<div className="room"><div key={id} className="bust"><Figure who={id} /></div></div>}>

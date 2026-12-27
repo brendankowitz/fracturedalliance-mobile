@@ -41,7 +41,7 @@ export function Flaw({ captain, quick = false, contract = '1' }: { readonly capt
 }
 
 /** A row of buttons of which one is down. */
-export function Tabs<Id extends string>({ names, open, choose }: { readonly names: Readonly<Record<Id, string>>; readonly open: Id; readonly choose: (id: Id) => void }): ReactElement {
+export function Tabs<Id extends string>({ names, open, choose }: { readonly names: Readonly<Partial<Record<Id, string>>>; readonly open: Id; readonly choose: (id: Id) => void }): ReactElement {
   return (
     <div className="tabs" role="group">
       {(Object.keys(names) as Id[]).map((id) => <button type="button" key={id} aria-pressed={id === open} onClick={() => { choose(id); }}>{names[id]}</button>)}

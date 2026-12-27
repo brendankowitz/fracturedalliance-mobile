@@ -1,5 +1,5 @@
 /** Contract 7: the harbour, and everybody we asked. The choice at its gate, and what follows, are in endings.ts. */
-import { PLAY_SIX } from './contract-6';
+import { PLAY_SIX, SIX_READ } from './contract-6';
 import type { Step } from './court';
 import { WON_BY_FORCE } from './endings';
 import { spoken, type TaleContract } from './types';
@@ -18,11 +18,15 @@ export const CONTRACT_7: TaleContract = {
   ],
   mid: [
     {
-      id: '7-empty-hall', only: PUSHED, who: 'odo', when: 'As soon as that is answered', lines: ['The scratched one is clean, my friend. I finished it last night.', 'I had meant to play it to the Elder. This is where they would have sat.'],
+      id: '7-empty-hall', only: { ...PUSHED, unheard: SIX_READ }, who: 'odo', when: 'As soon as that is answered', lines: ['The scratched one is clean, my friend. I finished it last night.', 'I had meant to play it to the Elder. This is where they would have sat.'],
       replies: [{ text: 'Play recording six', after: [
         ...PLAY_SIX,
         { who: 'odo', plain: 'It plays in an empty hall. The lamps have been switched off, in a row.', lines: ['That is him. That is how he said it to me. With the little stop in the middle.', 'They could have told everybody whose voice that is. They were the only ones who could. ...It is a very big hall.'] },
       ] }],
+    },
+    {
+      id: '7-empty-chairs', only: { ...PUSHED, heard: SIX_READ }, who: 'odo', when: 'As soon as that is answered', lines: ['They heard it to the end, my friend, and they trusted us with whose voice it was. And we pushed them all the same.'],
+      plain: 'Their hall is empty. The lamps have been switched off, in a row.', replies: [{ text: 'I know, Odo' }],
     },
     { id: '7-pushed-vex', who: 'vex', only: { vex: 'asked', elder: 'pushed' }, when: 'Day 2 or later', lines: ['You have joined two places without a form. I would overlook the form.', 'You asked me, captain. I had thought that it was a habit.'], replies: [{ text: 'There was no time', after: [{ who: 'vex', lines: ['There was no time that night, either. I stamped it.'] }] }] },
     { id: '7-friend-vex', who: 'vex', only: { vex: 'asked' }, when: 'After the first harbour raid, while the court ships are still beside ours', lines: ['Some of my ships will fly beside you. If anybody asks, you are under arrest.', 'You are being arrested in the direction of the door.'], replies: [{ text: 'I will come quietly' }] },

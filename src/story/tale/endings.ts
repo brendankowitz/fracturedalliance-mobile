@@ -15,7 +15,7 @@ export interface TaleEnding {
   readonly lastCall: Step;
   /** The very last words, under the last picture. */
   readonly last: string;
-  /** Said in the open belt that this ending leaves behind. */
+  /** Of the open belt that this ending leaves behind. One of the calls is heard as it begins, before any ship has come. */
   readonly belt: { readonly note: string; readonly calls: readonly TaleTalk[] };
 }
 
@@ -69,8 +69,8 @@ const CHOICE: TaleEnding = {
   belt: {
     note: 'Concord is in patches, and it is everybody\'s. All four peoples trade.',
     calls: [
-      { who: 'odo', lines: ['My friend! Supper was last night. It is still going. We have run out of chairs again, so bring one.', 'Do not bring beans.'] },
-      { who: 'marlow', look: 'advisor', lines: ['Good morning, captain! There is a new rock, for whoever would like one. I would ask the neighbours first.', 'We do that now. It takes all day. It is lovely.'] },
+      { who: 'odo', lines: ['My friend! We are laying the table. We have run out of chairs again, so bring one.'] },
+      { who: 'marlow', look: 'advisor', lines: ['Good morning, captain! It is two ships at a time again. I would ask the neighbours what they need first.'] },
     ],
   },
 };

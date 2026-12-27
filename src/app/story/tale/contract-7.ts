@@ -14,7 +14,7 @@ export const contract7: ContractCalls = {
   when: {
     '7-hello': () => true,
     '7-wren': () => true,
-    '7-empty-hall': () => true,
+    '7-empty-hall': () => true, '7-empty-chairs': () => true,
     '7-pushed-vex': onTheWay(2),
     '7-friend-vex': areBeside('kryll'), '7-friend-elder': areBeside('grund'),
     '7-alone-vex': (s) => raids(s) > 0, '7-alone-elder': (s) => raids(s) > 1,

@@ -67,7 +67,7 @@ describe('blueprints', () => {
     expect(digging(state, anvil)).toBe(2);
     expect(daysLeft(state, anvil, cell)).toBe(40);
     const events = Array.from({ length: 40 }, () => { anvil.stores.ember = 0; return run(state, DAY); }).flat();
-    expect(events).toContainEqual({ type: 'dry', rock: 0, cell });
+    expect(events).toContainEqual({ type: 'dry', rock: 0, cell, ore: 'ember' });
     expect(anvil.site.seams[cell]).toBeNull();
     expect(digging(state, anvil)).toBe(0);
     expect(run(state, 3 * DAY).some((e) => e.type === 'dug')).toBe(false);

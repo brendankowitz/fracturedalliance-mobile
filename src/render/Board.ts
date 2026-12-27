@@ -7,6 +7,8 @@ import { effectHere, isIdle, openTo } from '@game/colony';
 import { BUILD_TICKS, TICKS_PER_SECOND, type Kind } from '@game/content';
 import { markOn } from '@game/glue';
 import { besideHarbour } from '@game/harbour';
+import { isOwned } from '@game/owned';
+import { isPatches } from '@game/patches';
 import { placeOf, wayBetween, type Piece } from '@game/pieces';
 import { inPicture, isWar, targetsOver } from '@game/raid';
 import { colonyAt, finished, type Building, type Colony, type GameState } from '@game/state';
@@ -20,11 +22,14 @@ import { Effects } from './Effects';
 import { gunOf, headOf, muzzlesOf, pointHead, type Gun } from './guns';
 import { Lights } from './Lights';
 import { Missiles } from './Missiles';
+import { Empty } from './Empty';
+import { Neighbours } from './Neighbours';
 import { Leaving } from './Leaving';
 import { isHarbour, landOf } from './Rock';
 import { Shards } from './Shards';
 import { motion } from './motion';
 import { newSearch, search, type Search } from './searching';
+import { Callers } from './Callers';
 import { Comings } from './Comings';
 import { Parting } from './Parting';
 import { DOCK, flybyPose, gunshipPose, hallsLight, haulerPose, MOORING, odoPose, type Berth, type Pose } from './paths';
@@ -122,6 +127,9 @@ export class Board implements Scene<Look> {
   /** The ship of whoever runs the harbour, where he deals with whoever is on the rock. */
   #odo: Turned | null = null;
   #parting: Parting | null = null;
+  readonly #callers: Callers;
+  #neighbours: Neighbours | null = null;
+  #empty: Empty | null = null;
   /** Whoever passes behind the rock, behind the title, and their flames. */
   readonly #far = new Container();
   readonly #flames: Lights;
@@ -196,6 +204,8 @@ export class Board implements Scene<Look> {
     this.#far.addChild(this.#halls, this.#flames.view);
     this.#haulers = [new Turned(art, 'docking'), new Turned(art, 'docking')];
     this.#visitor = new Turned(art, 'gunship');
+    this.#callers = new Callers(art);
+    this.#guests.addChild(this.#callers.view);
     this.#ghost = new Sprite();
     this.#ghost.visible = false;
     this.#beam.blendMode = 'add';
@@ -299,6 +309,8 @@ export class Board implements Scene<Look> {
           this.#effects.crate(this.#art.still(seamArt(event.ore)), from, this.#top(vault?.cell ?? 14));
           break;
         }
+        // What a ship has left for us is somewhere on the rock, so that is where to look.
+        case 'shipsLeft': for (const { help } of event.news) if (help !== undefined && 'cell' in help) { const p = this.#top(help.cell); this.#effects.puff(p.x, p.y + 10, 70, 2); this.#effects.flash(p.x, p.y, 130, 0x9fffd0, 0.8); } break;
         case 'dry': { const p = this.#top(event.cell); this.#effects.puff(p.x, p.y + 10, 60, 1.6); break; }
         case 'fired': {
           const b = colony.buildings.find(({ id }) => id === event.building), stood = b && this.#stood.get(b.id);
@@ -752,7 +764,7 @@ export class Board implements Scene<Look> {
 
   #visit(state: GameState, colony: Colony, part: number, dt: number, { title, parting }: Look): void {
     // Only Anvil has visitors. The hauler makes room for the last one.
-    const home = colony.rock === 0, pose = title !== undefined ? title.hauler : home && parting === undefined ? haulerPose(state, part) : null;
+    const home = colony.rock === 0, pose = title !== undefined ? title.hauler : home && parting === undefined && !isPatches(state) ? haulerPose(state, part) : null;
     const now = state.tick + part, seen = this.#comings.follow(pose, dt, now - this.#drawn);
     this.#drawn = now;
     this.#beam.clear();
@@ -771,6 +783,12 @@ export class Board implements Scene<Look> {
       }
     });
     if (parting !== undefined) { this.#leave(parting); return; }
+    if (this.#neighbours === null && isPatches(state)) { this.#neighbours = new Neighbours(this.#art, state); this.#far.addChildAt(this.#neighbours.view, 0); }
+    this.#neighbours?.update(state, dt);
+    if (this.#empty === null && isOwned(state)) { this.#empty = new Empty(this.#art); this.#far.addChildAt(this.#empty.far, 0); this.over.addChild(this.#empty.bag); }
+    this.#empty?.update(state, dt, (cell) => this.#spot(cell));
+    this.#callers.view.visible = home;
+    if (home) this.#callers.draw(state, part, this.#below);
     const odo = home ? odoPose(state, part) : null;
     if (this.#odo !== null) this.#odo.view.visible = odo !== null;
     if (odo !== null) {

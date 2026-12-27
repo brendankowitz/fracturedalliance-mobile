@@ -4,6 +4,7 @@ import { beltRock } from '@game/belt';
 import { daily, fedHabitats, stored } from '@game/colony';
 import { CANTEEN, ORE, TAB, UPKEEP } from '@game/content';
 import { payFor } from '@game/orders';
+import { isPatches, payOf } from '@game/patches';
 import { DEALS } from '@game/relations';
 import type { Colony, GameState } from '@game/state';
 import { takings, waterLeft } from '@game/takings';
@@ -13,7 +14,8 @@ import { CONDITIONS } from '../names';
 import type { Session } from '../Session';
 import { atStart } from '../story/people';
 import { shortOf } from '../story/who';
-import { days } from '../tells/words';
+import { days, lander, theTab } from '../tells/words';
+import { nameOfOrder } from './Orders';
 import { fromTop, useSheet } from './useSheet';
 
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -36,7 +38,7 @@ function EachDay({ state }: { readonly state: GameState }): ReactElement {
         const { each, halved, rent, canteen, running, upkeep } = daily(state, colony);
         return <Sum key={colony.rock} name={atStart(nameOf(state, colony))} of={`${count(colony.people, 'person pays', 'people pay')} ${rate(each)}${halved ? ', halved' : ''}. ${canteen > 0 ? `Canteen ${canteen}. ` : ''}${count(running, 'building costs', 'buildings cost')} ${UPKEEP}.`} n={rent + canteen - upkeep} />;
       })}
-      {dueOf(state) > 0 && <Sum name="To Helion’s tab" of="Half of a good day" n={-dueOf(state)} />}
+      {dueOf(state) > 0 && <Sum name={`To ${theTab(state)}`} of="Half of a good day" n={-dueOf(state)} />}
       <Sum name="Every day" n={banked(state)} total />
     </ul>
   );
@@ -54,8 +56,19 @@ function AtHauler({ state }: { readonly state: GameState }): ReactElement {
         return 'crates' in terms ? <Sum key={who} name={name} of={sent >= terms.crates ? 'All aboard' : `${terms.crates - sent} ${ORE[terms.ore].name.toLowerCase()} to go, you have ${anvil.stores[terms.ore]}`} n={credits} about={credits > 0} />
           : <Sum key={who} name={name} of={`Needs water for ${terms.spare} to spare, you ${hauler(state).docked ? '' : 'will '}have ${Math.max(0, waterLeft(state))}`} n={credits} />;
       })}
-      {state.tab > 0 && <Sum name="To Helion’s tab" of={`You owe ${Math.ceil(state.tab)}. It takes half of these sales`} n={-Math.round(tab)} about={tab > 0} />}
+      {state.tab > 0 && <Sum name={`To ${theTab(state)}`} of={`You owe ${Math.ceil(state.tab)}. It takes half of these sales`} n={-Math.round(tab)} about={tab > 0} />}
       {orders.open.map((order) => <Sum key={order.id} name={`${atStart(shortOf(order.who, state))}’s order`} of={`${order.crates - order.sent} ${ORE[order.ore].name.toLowerCase()} to go, at any time${state.tab > 0 ? '. Half goes to the tab' : ''}`} n={payFor(order)} />)}
+    </ul>
+  );
+}
+
+/** Ships that pay for what they ordered, and for nothing else. */
+function AtShips({ state }: { readonly state: GameState }): ReactElement {
+  const { stores } = state.rocks[0], { ships, tab } = payOf(state);
+  return (
+    <ul className="sums">
+      {state.patches.orders.map((order, n) => { const left = order.crates - order.aboard, pay = Math.round(ships[n] ?? 0); return <Sum key={order.who} name={nameOfOrder(order)} of={left === 0 ? 'Full, and paid' : `${left} ${ORE[order.ore].name.toLowerCase()} to go, you have ${stores[order.ore]}`} n={pay} about={pay > 0} />; })}
+      {state.tab > 0 && <Sum name={`To ${theTab(state)}`} of={`You owe ${Math.ceil(state.tab)}. It takes half of these sales`} n={-Math.round(tab)} about={tab > 0} />}
     </ul>
   );
 }
@@ -69,9 +82,9 @@ export function MoneySheet({ session }: { readonly session: Session }): ReactEle
         <div className="led center"><h2>{Math.floor(state.credits).toLocaleString('en')} credits</h2></div>
         <div className="led about">
           <EachDay state={state} />
-          <p>{many && `${atStart(nameOf(state, rock))}: `}{whyRent(state, rock)} {Math.floor(state.credits) === 0 && (state.tab === 0 ? 'What upkeep you cannot pay goes on Helion’s tab.' : state.tab < TAB.most ? '' : 'No more is written on it.')}</p>
-          <h3>{clock.docked ? `The hauler is here for ${days(staysFor(state))}` : `When the hauler lands, in ${days(clock.ticks)}`}</h3>
-          <AtHauler state={state} />
+          <p>{many && `${atStart(nameOf(state, rock))}: `}{whyRent(state, rock)} {Math.floor(state.credits) === 0 && (state.tab === 0 ? `What upkeep you cannot pay goes on ${theTab(state)}.` : state.tab < TAB.most ? '' : 'No more is written on it.')}</p>
+          <h3>{clock.docked ? `The ${lander(state)} is here for ${days(staysFor(state))}` : `When the ${lander(state)} lands, in ${days(clock.ticks)}`}</h3>
+          {isPatches(state) ? <AtShips state={state} /> : <AtHauler state={state} />}
         </div>
         <div className="led about"><h3 className="tip">To earn more{many && ` on ${nameOf(state, rock)}`}</h3><p>{howToRaise(state, rock)}</p>
           {sky !== null && <><h3>{sky.name}</h3><p>{sky.line}</p></>}</div>

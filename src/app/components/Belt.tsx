@@ -2,15 +2,19 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import { beltOfDay, codeOf, seedOf } from '@game/code';
 import { MISSES, setupOf } from '@game/quick';
+import type { Scenario } from '@game/rules';
 import type { ShapeId } from '@game/shapes';
+import { scenariosFor } from '@progress/profile';
 import type { GameState } from '@game/state';
 import { urlOf } from '@render/pictures';
 import { CAPTAINS } from '../../story/captains';
-import { freshSeed, type Game } from '../Game';
+import { freshSeed, type BeltOutcome, type Game } from '../Game';
 import { CONDITIONS, LAYOUTS, QUIET, SHAPES, stoodUpTo } from '../names';
+import { taleWords } from '../story/told';
 import { CodeEntry } from './CodeEntry';
 import { Figure } from './Figure';
-import { Deck, Flaw } from './Deck';
+import { Deck, Flaw, Tabs } from './Deck';
+import { Concord, ScenarioLobby, ScenarioOver } from './ScenarioBelt';
 import { useSure } from './useSure';
 
 /** The belt from far above. Ours is the green one. */
@@ -25,10 +29,29 @@ function Chart({ shape }: { readonly shape: ShapeId }): ReactElement {
   );
 }
 
+/** Which belt it is to be. There is nothing to choose until an ending of the new story has been seen. */
+function Kinds({ game }: { readonly game: Game }): ReactElement | null {
+  const after = scenariosFor(game.profile);
+  if (after.length === 0) return null;
+  const { TALE_BELTS } = taleWords(), names = Object.fromEntries([['any', 'Any belt'], ...after.map((scenario) => [scenario, TALE_BELTS[scenario].name])]) as Record<Scenario | 'any', string>;
+  return <Tabs names={names} open={game.scenario ?? 'any'} choose={(kind) => { game.offerScenario(kind === 'any' ? null : kind); }} />;
+}
+
 export function BeltLobby({ game }: { readonly game: Game }): ReactElement {
+  const { scenario } = game;
+  if (scenario === null) return <AnyBelt game={game} />;
+  return (
+    <Deck game={game} label="Open belt" hero={<Concord scenario={scenario} />}>
+      <Kinds game={game} />
+      <ScenarioLobby key={scenario} game={game} scenario={scenario} />
+      <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Back</button>
+    </Deck>
+  );
+}
+function AnyBelt({ game }: { readonly game: Game }): ReactElement {
   const { offer, profile, today } = game, { captain, shape, condition } = setupOf(offer), { quickRun, quickBest, quickDay } = profile, [typing, setTyping] = useState(false), { asked, ask } = useSure<number>();
   const who = CAPTAINS[captain], sky = condition === null ? QUIET : CONDITIONS[condition], best = quickBest[shape], daily = beltOfDay(today), isDaily = offer === daily;
-  const done = quickDay?.day === today ? quickDay.best : null, left = quickRun?.seed === offer ? quickRun.quick.filled : null, sure = asked === offer;
+  const done = quickDay?.day === today ? quickDay.best : null, left = quickRun?.seed === offer && quickRun.quick.scenario === null ? quickRun.quick.filled : null, sure = asked === offer;
   const start = (): void => { if (quickRun === null) game.startBelt(); else ask(offer, () => { game.startBelt(); }); };
   return (
     <Deck game={game} label="Open belt" hero={
@@ -40,6 +63,7 @@ export function BeltLobby({ game }: { readonly game: Game }): ReactElement {
     }>
       {typing ? <CodeEntry read={seedOf} use={(seed) => { game.offerBelt(seed); setTyping(false); }} close={() => { setTyping(false); }} /> : (
         <>
+          <Kinds game={game} />
           <div className="led about">
             <h2>{SHAPES[shape].name}{best !== undefined && <span className="amber">Best {best}</span>}</h2><p>{SHAPES[shape].line}</p>
             <h3>{who.name}</h3><p><span className="green">{who.gift}</span> <Flaw captain={captain} quick /></p>
@@ -47,7 +71,7 @@ export function BeltLobby({ game }: { readonly game: Game }): ReactElement {
           </div>
           {Object.keys(quickBest).length === 0 && <p className="aside">Fill every hauler. Each one wants more, and three that leave short end it.</p>}
           {left === null
-            ? <button type="button" className={`go whole ${sure ? 'hot' : ''}`} data-testid="belt-start" onClick={start}>{sure ? 'Throw the other belt away?' : 'Start'}{quickRun !== null && <small>{sure ? `${codeOf(quickRun.seed) ?? 'It'} ends here, ${quickRun.quick.filled} filled` : 'You have another belt half played'}</small>}</button>
+            ? <button type="button" className={`go whole ${sure ? 'hot' : ''}`} data-testid="belt-start" onClick={start}>{sure ? 'Throw the other belt away?' : 'Start'}{quickRun !== null && <small>{sure ? quickRun.quick.scenario !== null ? `${taleWords().TALE_BELTS[quickRun.quick.scenario].name} ends here` : `${codeOf(quickRun.seed) ?? 'It'} ends here, ${quickRun.quick.filled} filled` : 'You have another belt half played'}</small>}</button>
             : <button type="button" className="go whole" data-testid="belt-on" onClick={() => { game.carryOnBelt(); }}>Carry on<small>{left} filled so far</small></button>}
           <div className="actions">
             {isDaily ? null : <button type="button" className="go dim" onClick={() => { game.offerBelt(daily); }}>Today&apos;s<small>{done === null ? 'Same for all' : `You: ${done}`}</small></button>}
@@ -69,9 +93,12 @@ function whyOver({ quick, rocks: [anvil] }: GameState): string {
 
 type Shared = 'making' | 'ready' | 'failed';
 export function BeltOver({ game }: { readonly game: Game }): ReactElement | null {
-  const { belt } = game, [picture, setPicture] = useState<{ readonly file: File; readonly url: string } | null>(null), [status, setStatus] = useState<Shared>('making'), [tries, setTries] = useState(0);
+  const { belt } = game, scenario = belt?.state.quick.scenario ?? null;
+  return belt === null ? null : scenario === null ? <AnyOver game={game} belt={belt} /> : <ScenarioOver game={game} state={belt.state} scenario={scenario} before={belt.best} />;
+}
+function AnyOver({ game, belt }: { readonly game: Game; readonly belt: BeltOutcome }): ReactElement {
+  const [picture, setPicture] = useState<{ readonly file: File; readonly url: string } | null>(null), [status, setStatus] = useState<Shared>('making'), [tries, setTries] = useState(0);
   useEffect(() => {
-    if (belt === null) return undefined;
     const { now, over } = belt.state.crisis;
     let url: string | null = null, gone = false;
     // The drawing comes with the renderer, which is here by now.
@@ -83,7 +110,6 @@ export function BeltOver({ game }: { readonly game: Game }): ReactElement | null
     }, () => { if (!gone) setStatus('failed'); });
     return () => { gone = true; if (url !== null) URL.revokeObjectURL(url); };
   }, [belt, tries]);
-  if (belt === null) return null;
   const { quick, seed, crisis } = belt.state, record = quick.filled > belt.best, code = codeOf(seed), gap = belt.best - quick.filled;
   const share = async (): Promise<void> => {
     if (picture === null) return;

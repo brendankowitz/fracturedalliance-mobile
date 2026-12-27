@@ -7,6 +7,7 @@ import { colonyAt, type Colony, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import type { Command, GameEvent } from '@game/systems';
 import type { Looks } from '@render/Stage';
+import { TRUCE_SIGNED } from '@progress/profile';
 import { greeted, NO_CHARTER, nextCall, useless, type Call, type Charter, type Reply } from './story';
 import { TELLS } from './tells';
 import type { ViewId } from './views/view';
@@ -67,7 +68,7 @@ export class Session {
 
   constructor(state: GameState, heard: readonly string[], paused: boolean, charter: Charter = NO_CHARTER) {
     this.state = state;
-    this.glass = state.tale !== null;
+    this.glass = state.tale !== null || state.quick.scenario !== null;
     this.#charter = charter;
     this.heard = heard;
     if (paused) this.speed = 0;
@@ -114,10 +115,19 @@ export class Session {
   get #pace(): number { return !this.#byHand ? this.speed : Math.min(1, this.speed); }
 
   send(command: Command): boolean {
+    if (command.type === 'join' && command.how === 'asked' && this.#hearFirst()) return false;
     const events = apply(this.state, command);
     this.#tell(events);
     this.changed();
     return events.length > 0;
+  }
+
+  /** In the new story, whatever is still to be said before the Elder can be asked is said now, also while the game stands still. */
+  #hearFirst(): boolean {
+    if (!this.glass || this.call !== null) return false;
+    this.call = nextCall(this.state, this.heard, this.#charter, [...this.#ignored.keys()]);
+    if (this.call !== null) this.changed();
+    return this.call !== null;
   }
 
   /** Moves on by real seconds. */
@@ -176,6 +186,8 @@ export class Session {
   }
 
   #tell(events: readonly GameEvent[]): void {
+    // Contract 5 asks whether there was one before it.
+    if (this.state.tale !== null && Number.parseInt(this.state.contract) < 5 && !this.heard.includes(TRUCE_SIGNED) && events.some((event) => event.type === 'truceSigned' && event.who === 'kryll')) this.heard = [...this.heard, TRUCE_SIGNED];
     if (events.some(({ type }) => type === 'atTheDoor')) this.#away = false;
     if (events.some(({ type }) => type === 'ramBegan')) { this.open('burn'); this.rock = 0; }
     if (events.some(({ type }) => type === 'ramOver')) this.visit(0);

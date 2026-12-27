@@ -5,6 +5,8 @@ import { spoken, type TaleCall, type TaleContract, type TaleTalk } from './types
 const ASKED = { elder: 'asked' } as const, PUSHED = { elder: 'pushed' } as const;
 const FIRST_HALF = 3, SIX = RECORDINGS[6].heard;
 const played = (heard: readonly Heard[]): TaleTalk => ({ who: 'somebody', look: 'recording', lines: written({ heard }), voiced: heard.flatMap((sound) => ('id' in sound ? [sound.id] : [])) });
+/** Left by whoever has played it to the Elder, whatever they did after that. */
+export const SIX_READ = '6-read';
 /** Recording six, in two halves that fit on the glass. */
 export const PLAY_SIX: readonly [TaleTalk, TaleTalk] = [
   played(SIX.slice(0, FIRST_HALF)),
@@ -26,7 +28,7 @@ const ELDER: readonly TaleCall[] = [
     id: '6-ask-read', who: 'elder', when: 'They trust us enough, and enough raids have been held off', lines: ['You have a piece of metal, and you walk round it. So it is about us.', 'Read it to us. Slowly. There is time.'],
     odo: 'It is clean, my friend. I finished it last night. I stopped at the first word. It is for them to hear.',
     replies: [{
-      text: 'Play recording six', after: [
+      text: 'Play recording six', leaves: SIX_READ, after: [
         ...PLAY_SIX,
         spoken('elder', { 'voice-know': 'We know that voice. We have had thirty-one years to remember it.', 'voice-week': 'We heard it again when we rang the harbour about our roof, a while ago. We put it down, and did not know why. Now we know why.' }),
         spoken('elder', { 'voice-nobody': 'So. Nobody ignored us. Nobody was told.', 'voice-chair': 'We have been angry with three peoples for thirty-one years. We shall need a bigger chair, to apologise from.' }),

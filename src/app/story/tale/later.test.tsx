@@ -2,6 +2,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ContractId } from '@game/contracts';
+import { joinLacks } from '@game/joining';
 import { DAY } from '@game/content';
 import { newGame } from '@game/newGame';
 import { PLAIN } from '@game/rules';
@@ -105,15 +106,19 @@ describe('contracts 4 and 5', () => {
     for (const command of rang?.replies[0]?.then ?? []) apply(state, command);
     expect(state.relations.truce.kryll).not.toBeNull();
   });
-  it('remembers a truce that was signed in the fourth', () => {
-    const four = game('4'), heard = [...ABOARD, ...[...storyOf(four).opening, ...storyOf(four).mid].map(({ id }) => id).filter((id) => id !== '4-deal')];
-    four.relations.truce.kryll = 0;
-    const session = new Session(four, heard, false, charter);
-    expect(session.call?.id).toBe('4-deal');
-    session.answer(session.call?.replies[1]);
-    const five = Object.assign(game('5a'), { tick: 2 * DAY });
+  it.each(['3a', '3b', '4'] as const)('remembers a truce that was really signed before, however it was: %s', (contract) => {
+    const before = game(contract), session = new Session(before, [...ABOARD], false, charter), five = Object.assign(game('5a'), { tick: 2 * DAY });
+    const asks = (): string | undefined => nextCall(five, [...session.heard.filter((id) => id.startsWith(LASTING)), ...ABOARD, '5a-hello', '5a-dock'], charter)?.id;
     five.relations.trust.kryll = 3;
-    expect(nextCall(five, [...session.heard.filter((id) => id.startsWith(LASTING)), '5a-hello', '5a-dock'], charter)?.id).toBe('5-truce-again');
+    before.relations.trust.kryll = 2;
+    session.send({ type: 'truce', who: 'kryll' });
+    expect(asks()).toBe('5-truce');
+    before.relations.trust.kryll = 3;
+    before.relations.trust.grund = 3;
+    session.send({ type: 'truce', who: 'grund' });
+    expect(asks()).toBe('5-truce');
+    session.send({ type: 'truce', who: 'kryll' });
+    expect(asks()).toBe('5-truce-again');
   });
   it('have the Elder speak of the library before anything can fall on it, or not at all', () => {
     const state = game('5b'), ids = (): readonly string[] => { const heard = [...ABOARD]; for (let call = nextCall(state, heard, charter); call !== null; call = nextCall(state, heard, charter)) heard.push(call.id); return heard; };
@@ -240,6 +245,18 @@ describe('contract 6', () => {
     expect(ids()).toEqual(expect.arrayContaining(['6-ask-raid', '6-ask-read']));
     expect(ids()).not.toContain('6-ask-roof');
   });
+  it('has the Elder hear recording six before they are asked to come, also while the game stands still, and leaves that to contract 7', () => {
+    const { state } = on(), { opening, mid } = storyOf(state), home = state.rocks.find(({ owner }) => owner === 'grund')?.rock ?? -1;
+    state.tick = 40 * DAY;
+    state.joining.held = 3;
+    const session = new Session(state, [...ABOARD, ...[...opening, ...mid].map(({ id }) => id).filter((id) => id !== '6-ask-read')], true, charter), ask = (): boolean => session.send({ type: 'join', rock: home, how: 'asked' });
+    expect(session.call).toBeNull();
+    state.relations.trust.grund = 4;
+    expect([joinLacks(state, home, 'asked'), ask(), session.call?.id, state.joining.run]).toEqual([null, false, '6-ask-read', null]);
+    for (let n = 0; n < 9 && session.call !== null; n += 1) session.answer();
+    expect(session.heard).toContain(`${LASTING}6-read`);
+    expect([ask(), state.joining.run === null]).toEqual([true, false]);
+  });
   it('lends a ship only to whoever has none', () => {
     const { state, ids } = on({}, ['1', '2', '3a', '4', '5b']);
     state.tick = 58 * DAY;
@@ -258,8 +275,8 @@ describe('contract 6', () => {
 });
 
 it('contract 7 lets only those speak who are still with us', () => {
-  const heard = (vex: 'asked' | 'stormed', elder: 'asked' | 'pushed'): readonly string[] => {
-    const state = game('7', { ...NEW_TALE, vex, elder }), ids = [...ABOARD];
+  const heard = (vex: 'asked' | 'stormed', elder: 'asked' | 'pushed', ...known: readonly string[]): readonly string[] => {
+    const state = game('7', { ...NEW_TALE, vex, elder }), ids = [...ABOARD, ...known];
     state.tick = 40 * DAY;
     state.relations.raids.hollum.sent = 2;
     state.rocks[0].ships = [...(vex === 'asked' ? ['kryll'] : []), ...(elder === 'asked' ? ['grund'] : [])].map((colours) => ({ side: 'us', colours }) as GameState['rocks'][0]['ships'][0]);
@@ -269,6 +286,8 @@ it('contract 7 lets only those speak who are still with us', () => {
   expect(heard('asked', 'asked')).toEqual(['7-friend-vex', '7-friend-elder']);
   expect(heard('stormed', 'pushed')).toEqual(['7-empty-hall', '7-alone-vex', '7-alone-elder']);
   expect(heard('asked', 'pushed')).toEqual(['7-empty-hall', '7-pushed-vex', '7-friend-vex', '7-alone-elder']);
+  // The Elder has heard recording six already, and so have we.
+  expect(heard('stormed', 'pushed', `${LASTING}6-read`)).toEqual(['7-empty-chairs', '7-alone-vex', '7-alone-elder']);
 });
 
 it('contract 7 has our friends speak while they are there, and our crew once a raid is over, not when the next one is planned', () => {
