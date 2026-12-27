@@ -113,6 +113,22 @@ describe('something small, in the new story', () => {
     expect(small.length).toBeGreaterThan(1);
     expect(new Set(small.map(({ who }) => who))).toEqual(new Set(['grund']));
   });
+  it('is asked for by our friends on the way to the harbour, and by nobody at its gate', () => {
+    const buyers = (vex: 'asked' | 'stormed', elder: 'asked' | 'pushed', atGate = false): readonly string[] => {
+      const state = newGame('7', 4, { ...PLAIN, tale: { ...tale, vex, elder } }), all = new Set<string>();
+      if (atGate) state.harbour.phase = 'gate';
+      for (let day = 2; day < 60; day += 1) {
+        state.raid.coming = [];
+        for (const event of until(state, day)) if (event.type === 'ordered') all.add(event.who);
+      }
+      return [...all].sort();
+    };
+    expect(buyers('asked', 'asked')).toEqual(['grund', 'kryll']);
+    expect(buyers('stormed', 'asked')).toEqual(['grund']);
+    expect(buyers('asked', 'pushed')).toEqual(['kryll']);
+    expect(buyers('stormed', 'pushed')).toEqual([]);
+    expect(buyers('asked', 'asked', true)).toEqual([]);
+  });
   it('is over for the court once it is stormed, which still pays for what it has', () => {
     const state = begin('5a');
     until(state, 9);

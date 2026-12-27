@@ -5,7 +5,8 @@
 import { bank } from './colony';
 import { count, flag, list, one, shape, type Check } from './check';
 import { DAY, ORE, ORES, type Ore } from './content';
-import { changeTrust, forgetCalls, GIFT, hasLeft, isBroken, ring, RIVALS, signsNothing, speak } from './relations';
+import { isAtHarbour } from './harbour';
+import { bondOf, changeTrust, forgetCalls, GIFT, hasLeft, isBroken, ring, RIVALS, signsNothing, speak } from './relations';
 import { mixSeed } from './rng';
 import { contractOf, type GameState, type Rival } from './state';
 import type { GameEvent, System } from './systems';
@@ -82,13 +83,14 @@ function arriveSmall(state: GameState, events: GameEvent[]): void {
   if (events.some(({ type }) => type === 'raid' || type === 'raidOver' || type === 'ordered')) small.since = state.tick;
   // Whoever is stormed takes no more crates. What they have is paid for.
   if (state.storm.how === 'stormed') for (const order of orders.open.filter(({ who }) => who === 'kryll')) { close(state, order); bank(state, (order.sent - order.unpaid) * priceOf(state, order.ore), events); }
-  if (state.tick - small.since < SMALL.every * DAY) return;
+  // Nobody asks for crates at the gate of the harbour, where everything stands still.
+  if (isAtHarbour(state) || state.tick - small.since < SMALL.every * DAY) return;
   const room = (who: Rival): number => {
     const now = orderOf(state, who), today = Math.ceil(state.tick / DAY);
     return now?.small === true ? 0 : Math.min(SMALL.days, nextOf(state, who) - 1 - today, now === undefined ? Infinity : Math.floor(now.due / DAY) - 1 - today);
   };
-  // Nobody at the court shops once it is about the orders with their seal.
-  const buys = (who: Rival): boolean => !isBroken(state, who) && !signsNothing(state, who) && !(who === 'kryll' && state.storm.phase !== 'shut');
+  // Nobody at the court shops once it is about the orders with their seal. The Elder still does from beside us, if they came of their own accord.
+  const buys = (who: Rival): boolean => (bondOf(state, who) ?? (isBroken(state, who) ? 'gone' : 'friend')) === 'friend' && !signsNothing(state, who) && !(who === 'kryll' && state.storm.phase !== 'shut');
   const free = (who: Rival): Ore | undefined => [GIFT.likes[who], ...(who === 'kryll' ? [] : ORES)].find((ore) => !orders.open.some((order) => order.ore === ore));
   const [ask] = RIVALS.flatMap((_, n) => {
     const who = RIVALS[(small.sent + n) % RIVALS.length], ore = who === undefined ? undefined : free(who);
