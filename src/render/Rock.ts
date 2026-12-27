@@ -17,7 +17,7 @@ export function landOf(state: GameState, { rock, owner }: Colony): string {
 }
 export const isTribunal = (state: GameState, rock: number): boolean => beltRock(state, rock)?.look === 'map-tribunal';
 
-interface Stood { readonly view: Container; readonly body: Sprite; readonly gun: Gun | undefined; readonly head: Sprite | null; readonly at: Point }
+interface Stood { readonly view: Container; readonly body: Sprite; readonly gun: Gun | undefined; readonly head: Sprite | null; readonly at: Point; recoil: number }
 
 export class RockPicture {
   readonly view = new Container();
@@ -84,8 +84,10 @@ export class RockPicture {
     view.addChild(body);
     if (head !== null) view.addChild(head);
     this.#things.addChild(view);
-    return { view, body, gun, head, at };
+    return { view, body, gun, head, at, recoil: 0 };
   }
+  /** A gun on it has fired, and kicks back. */
+  fired(building: number): void { const stood = this.#stood.get(building); if (stood !== undefined) stood.recoil = 1; }
 
   /** `push` is how hard the engines burn: 0 is off, 1 the usual, and more is too much. Returns where it smokes. */
   update(colony: Colony, dt: number, push = 0, heat: Readonly<Record<number, number>> = {}): Point[] {
@@ -121,7 +123,8 @@ export class RockPicture {
       const p = put(stood.view, stood.at);
       stood.body.tint = b.hurt ? 0x8d7468 : b.on ? 0xffffff : 0x8f94a6;
       if (stood.head !== null && stood.gun !== undefined) {
-        pointHead(stood.head, this.#art, stood.gun, b.aim);
+        stood.recoil = Math.max(0, stood.recoil - dt * 9);
+        pointHead(stood.head, this.#art, stood.gun, b.aim, stood.recoil);
         stood.head.tint = stood.body.tint;
       }
       if (b.hurt) smoking.push({ x: p.x, y: p.y - 18 });

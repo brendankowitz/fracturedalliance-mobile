@@ -39,6 +39,8 @@ export class Beside {
     }
     if (rock === 0) for (const piece of pieces) joint(piece, this.between);
   }
+  /** One of them has a gun with this id, or none has. */
+  fired(building: number): void { for (const { picture } of this.#near) picture.fired(building); }
   /** `part` is how far it is to the next tick. */
   update(state: GameState, part: number, dt: number): void {
     for (const { rock, picture, gloom } of this.#near) {

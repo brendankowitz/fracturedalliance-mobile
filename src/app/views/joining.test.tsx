@@ -64,6 +64,8 @@ it('asks first and says what it does, and then they come', () => {
   session.setSpeed(0);
   tap('asked');
   expect(sent).toEqual([]);
+  // A friendly question is not in the colour of danger.
+  expect(screen.getByTestId('asked').className).not.toContain('hot');
   expect(text()).toContain('They bring their rock to ours, and stay.');
   expect(text()).toContain('Trust: the Elder +1.');
   tap('asked');

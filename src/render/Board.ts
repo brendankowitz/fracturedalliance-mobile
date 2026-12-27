@@ -271,6 +271,7 @@ export class Board implements Scene<Look> {
           const at = b === undefined ? event.at : this.#barrel(b, event.at);
           this.#effects.flash(at.x, at.y, event.building === null ? 26 : 34, this.#tint(event.building === null ? 'ship' : 'turret', event.side), 0.1);
           if (stood !== undefined) { stood.recoil = 1; stood.search.off = stood.search.to = 0; }
+          else if (event.building !== null) this.#beside?.fired(event.building);
           break;
         }
         case 'shipHit': this.#effects.sparks(event.at.x, event.at.y, 3, 18, 0xffd08a); break;
