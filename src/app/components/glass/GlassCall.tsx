@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { urlOf } from '@render/pictures';
 import type { CueName } from '../../audio/cues';
 import { speech } from '../../audio/speech';
+import { useLeaving } from '../../audio/useSpeech';
 import { called } from '../../rockName';
 import type { Session } from '../../Session';
 import type { Call, GlassLook, Reply } from '../../story';
@@ -86,6 +87,7 @@ export function GlassCall({ session, call, answer, cue, calm }: { readonly sessi
   const early = useRef(session.touched);
   const connect = (): void => { stood.current = pane.current?.getBoundingClientRect().top ?? null; cue('answer'); setLine(look); };
 
+  useLeaving();
   useEffect(() => {
     if (open) return undefined;
     // The face and the voice are fetched while it rings.

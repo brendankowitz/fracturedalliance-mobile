@@ -100,7 +100,7 @@ export class Reading {
     this.#picture?.draw(this.place, this.plays, dt);
   }
   breakOff(): void { this.#end('brokenOff'); }
-  #end(how: HowEnded): void { if (this.#over) return; this.#over = true; speech.hush(); this.#told.done(how); }
+  #end(how: HowEnded): void { if (this.#over) return; this.#over = true; speech.leave(); this.#told.done(how); }
 }
 
 /** Goes in. The contract waits in the save meanwhile, and is won with the command that says that we have read the record. */

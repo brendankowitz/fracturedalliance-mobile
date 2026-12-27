@@ -13,7 +13,8 @@ function silence(): ArrayBuffer {
 function mouth() {
   let end: (() => void) | null = null;
   const over = (): void => { const now = end; end = null; now?.(); };
-  return { over, decode: vi.fn((file: ArrayBuffer) => Promise.resolve(file.byteLength > 44 ? { duration: 60 } as AudioBuffer : null)), speak: vi.fn(() => new Promise<void>((done) => { end = done; })), hush: vi.fn(over) };
+  // What it has still to say stands still, as if the phone had taken the sound away.
+  return { over, awake: true, whenAwake: () => Promise.resolve(), left: 60, decode: vi.fn((file: ArrayBuffer) => Promise.resolve(file.byteLength > 44 ? { duration: 60 } as AudioBuffer : null)), speak: vi.fn(() => new Promise<void>((done) => { end = done; })), hush: vi.fn(over) };
 }
 const asked: string[] = [];
 let answer: (url: string) => Promise<Response>;
@@ -56,9 +57,29 @@ it('has the next two lines on their way while one is said, and goes on from wher
   await settle();
   expect(asked.slice(3)).toEqual(['d.mp3']);
   void speech.say(['f']);
+  // What was skipped comes last, and was only begun.
   expect(asked.slice(4)).toEqual(['f.mp3', 'g.mp3']);
   for (let n = 0; n < 9; n += 1) { for (const now of come.values()) now(); await settle(); }
-  expect([...asked].sort()).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => `${id}.mp3`));
+  expect([...new Set(asked)].sort()).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => `${id}.mp3`));
+  expect(asked.filter((url) => url === 'a.mp3')).toHaveLength(1);
+});
+/** Files that never come, and which of them are still wanted. */
+function slow(): () => string[] {
+  const open = new Set<string>();
+  vi.stubGlobal('fetch', vi.fn((url: string, { signal }: { signal: AbortSignal }) => new Promise((_, no) => { open.add(url); signal.addEventListener('abort', () => { open.delete(url); no(new Error('aborted')); }); })));
+  return () => [...open];
+}
+it('has three files on their way at most, however fast somebody taps', () => {
+  const { speech } = begin(), open = slow(), ids = Array.from({ length: 20 }, (_, n) => `line-${String(n)}`);
+  speech.ready(ids);
+  for (const [n, id] of ids.slice(0, 14).entries()) { void speech.say([id]); expect(open()).toEqual([n, n + 1, n + 2].map((at) => `line-${String(at)}.mp3`)); }
+});
+it('fetches nothing more once the scene has been left', async () => {
+  const { speech } = begin(), open = slow();
+  speech.ready(['one', 'two', 'three', 'four', 'five']);
+  speech.leave();
+  await settle();
+  expect([open(), vi.mocked(fetch).mock.calls.length]).toEqual([[], 3]);
 });
 it('is over soon after a voice should have been, when the phone has taken the sound away', async () => {
   const { speech, to } = begin();
