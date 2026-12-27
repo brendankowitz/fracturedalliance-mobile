@@ -147,6 +147,13 @@ it('shuts a building and opens it again, for nothing', () => {
   press(/^Open it/);
   expect([mine.shut ?? false, state.credits]).toEqual([false, credits]);
 });
+it('counts a building that was shut as spared, and asks for no other', () => {
+  const state = begun('owned'), [anvil] = state.rocks, mine = anvil.buildings.find(({ kind }) => kind === 'mine');
+  if (mine === undefined) throw new Error('No mine');
+  while (staysFor(state) <= 2 * DAY) step(state);
+  apply(state, { type: 'shut', rock: 0, cell: mine.cell });
+  expect(says(state)).not.toMatch(/shut it/);
+});
 it('says which hauler goes without them, in the note and in Trade', () => {
   const docked = begun('owned'), between = begun('owned');
   while (hauler(between).docked) step(between);

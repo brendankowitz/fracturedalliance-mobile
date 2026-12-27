@@ -15,7 +15,7 @@ import { days, lander, people } from './words';
 /** Whether anybody of ours is on the way there. */
 export const areComing = (state: GameState, rock: number): boolean => state.belt.journeys.some(({ kind, side, to }) => kind === 'settlers' && side === 'us' && to === rock);
 /** Buildings that have waited a day for want of something. */
-const idle = (state: GameState, { buildings }: Colony): boolean => buildings.some((b) => b.built >= DAY && !b.hurt && !b.on && markOn(state, b) !== 'glue');
+const idle = (state: GameState, { buildings }: Colony): boolean => buildings.some((b) => b.built >= DAY && !b.hurt && !b.on && b.shut !== true && markOn(state, b) !== 'glue');
 const hasPower = ({ power, powerUsed }: Supply): boolean => powerUsed + 1 <= power;
 /** Whether another mine here waits for people alone. */
 const wantsMiners = (state: GameState, colony: Colony): boolean => lacking(state, colony, 'mine')?.includes('worker') === true && roomIn(supply(state, colony, true)) > colony.people;
