@@ -15,7 +15,7 @@ export const nameOfOrder = ({ who }: Order): string => (who === null ? 'Supper' 
 function Tag({ state, order }: { readonly state: GameState; readonly order: Order }): ReactElement {
   const { who, ore, crates, aboard } = order, { docked, ticks } = hauler(state), full = aboard >= crates, have = docked ? aboard : Math.min(crates, state.rocks[0].stores[ore]), left = days(docked ? staysFor(state) : ticks), last = !full && isPressing(state, order);
   return (
-    <div className={`tag ${full ? 'full' : last ? 'last' : docked && staysFor(state) <= 2 * DAY ? 'late' : ''}`} data-testid={`order-${who ?? 'supper'}`}
+    <div className={`tag ${full ? 'full' : last ? 'warns' : docked && staysFor(state) <= 2 * DAY ? 'late' : ''}`} data-testid={`order-${who ?? 'supper'}`}
       role="img" aria-label={`${nameOfOrder(order)}: ${have} of ${crates} ${ORE[ore].name.toLowerCase()} ${docked ? 'aboard' : 'in store'}, ${left} ${docked ? 'left' : 'until they land'}${last ? ', and the last time they come short' : ''}`}>
       <span>{who === null ? PEOPLES.map((each) => <Sign key={each} who={each} />) : <Sign who={who} />}<img src={urlOf(`icon-${seamArt(ore)}`)} alt="" /><b>{have}/{crates}</b></span>
       <small>{full ? 'Full, thank you' : `${last ? 'Last time' : nameOfOrder(order)}, ${left}`}</small>
