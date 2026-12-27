@@ -189,9 +189,9 @@ export const isBroken = (state: GameState, who: Rival): boolean => state.relatio
 export const isSettled = ({ tale }: GameState, who: Rival): boolean => who === 'kryll' && tale !== null && tale.vex !== null;
 /** Whether we stormed them, so that nobody is there any more to sign, buy or be given anything. */
 export const hasLeft = ({ tale }: GameState, who: Rival): boolean => who === 'kryll' && tale?.vex === 'stormed';
-/** What somebody is to us for good, in the new story: a friend, once they have been asked, or gone, once they have been stormed or pushed. Null for as long as their trust still counts. */
-export function bondOf({ tale, relations: { broken } }: GameState, who: Rival): 'friend' | 'gone' | null {
-  const how = who === 'kryll' ? tale?.vex : who === 'grund' ? tale?.elder : null;
+/** What somebody is to us for good, in the new story: a friend, once they have been asked, or gone, once they have been stormed or pushed. Null for as long as their trust still counts. The court is left as soon as the storm begins. */
+export function bondOf({ tale, storm, joining: { pieces }, relations: { broken } }: GameState, who: Rival): 'friend' | 'gone' | null {
+  const how = who === 'kryll' ? tale?.vex ?? (storm.how === 'stormed' ? storm.how : null) : pieces.find((piece) => piece.who === who)?.how ?? (who === 'grund' ? tale?.elder : null);
   return how == null ? null : how === 'asked' && !broken.includes(who) ? 'friend' : 'gone';
 }
 /** Ticks until a truce runs out. */

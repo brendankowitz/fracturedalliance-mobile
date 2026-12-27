@@ -53,3 +53,18 @@ it('wants no presents and no papers from a friend, who takes a standing deal wit
   // Nobody is there to make a deal with.
   expect(() => asked(state, 'grund', 'Standing deal')).toThrow();
 });
+it('has nobody on the line at the court from the storm on, whatever Vex said last, and gives no presents there', () => {
+  const state = newGame('5a', 3, { ...PLAIN, tale: NEW_TALE }), session = new Session(state, [], true);
+  const read = (talking: { who: Rival; about: 'all' } | null): string => { const { container, unmount } = render(<RelationsPanel session={session} talking={talking} talk={() => undefined} />), words = container.textContent; unmount(); return words; };
+  state.relations.said.kryll = { about: 'gift', line: 0 };
+  expect(read({ who: 'kryll', about: 'all' })).toContain('Send a gift');
+  state.storm.phase = 'choice';
+  expect(apply(state, { type: 'stormCourt' })).toContainEqual({ type: 'courtStormed' });
+  for (const [phase, words] of [['guard', 'The court has blown its whistle. Nobody answers.'], ['open', 'The court is empty. Nobody answers.']] as const) {
+    state.storm.phase = phase;
+    expect(read(null)).toContain(`Magistrate Vex${words}Gone`);
+    const talk = read({ who: 'kryll', about: 'all' });
+    expect(talk).toContain(words);
+    expect(talk).not.toContain('Send a gift');
+  }
+});

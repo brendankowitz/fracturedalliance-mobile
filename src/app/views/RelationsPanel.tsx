@@ -2,9 +2,10 @@
 import type { ReactElement } from 'react';
 import { ORE } from '@game/content';
 import { orderOf } from '@game/orders';
+import { isPart } from '@game/pieces';
 import {
   AGENTS, agentDays, agentOut, bondOf, canDeal, canGift, giftFor, canSend, canSign, canVisit, CAUGHT_TRUST, DEALS, dealWith, firstCall, GIFT, giftBrings, hasAgents, hasDeals, homeOf, isBroken, isRaiding, MOST_TRUST, pointless,
-  hasLeft, RIVALS, scapegoat, signsNothing, takesNothing, SLEEP_DAYS, TRUCE, TRUCE_TRUST, truceLeft, type Task,
+  RIVALS, scapegoat, signsNothing, takesNothing, SLEEP_DAYS, TRUCE, TRUCE_TRUST, truceLeft, type Task,
 } from '@game/relations';
 import { enemyOf } from '@game/sides';
 import type { GameState, Rival } from '@game/state';
@@ -12,7 +13,7 @@ import { Portrait } from '../components/Portrait';
 import { isSour, Mood } from '../components/Trust';
 import { useSure } from '../components/useSure';
 import type { Session } from '../Session';
-import { atStart, quote, waitingCall } from '../story/people';
+import { atStart, noAnswer, quote, waitingCall } from '../story/people';
 import { faceOf, peopleOf, personOf, shortOf } from '../story/who';
 import { days } from '../tells/words';
 import { LoadOrder, OrderBar, OrdersPanel } from './OrdersPanel';
@@ -36,13 +37,13 @@ function brief(said: string): string {
 /** The one thing about them that matters most now. */
 function matter(state: GameState, who: Rival): string {
   const { demands } = state.relations, call = firstCall(state, who), order = orderOf(state, who), left = truceLeft(state, who);
-  const joined = state.joining.pieces.find((piece) => piece.who === who);
-  if (joined !== undefined) return joined.how === 'asked' ? 'Lives beside us now.' : 'Left when we pushed. Nobody answers.';
-  if (isBroken(state, who)) return 'Has nothing more to say.';
-  if (hasLeft(state, who)) return 'The court is empty. Nobody answers.';
+  const silent = noAnswer(state, who), beside = isPart(state, who);
+  if (silent !== null) return silent;
+  if (isBroken(state, who) && !beside) return 'Has nothing more to say.';
   if (call?.about === 'demand' && demands.due !== null) return `Calling with a demand. Answer within ${days(demands.due - state.tick)}.`;
   if (call !== undefined) return 'Calling you now.';
   if (order !== undefined) return `${order.crates} ${ORE[order.ore].name.toLowerCase()} for ${order.pay} cr`;
+  if (beside) return 'Lives beside us now.';
   if (left !== null) return `Truce holds for ${days(left)}.`;
   return brief(quote(state, who));
 }
@@ -160,7 +161,7 @@ export function RelationsPanel({ session, talking, talk }: { readonly session: S
         <div className="about">
           <h2>{name}</h2><small className="people">{from}</small>
           <div className="marks"><Mood state={state} who={who} /></div>
-          <p className="quote">{about === 'agent' ? errand(state, who) : quote(state, who)}</p>
+          <p className="quote">{about === 'agent' ? errand(state, who) : noAnswer(state, who) ?? quote(state, who)}</p>
           {about === 'all' && truce !== null && <p className="amber">Truce holds for {days(truce)}.</p>}
         </div>
       </div>

@@ -4,7 +4,7 @@
  */
 import { DAY, ORE } from '@game/content';
 import { haulerPays, newestOf } from '@game/orders';
-import { atPeace, firstCall, ifMet, MOST_TRUST, shipsIfMet, TRUCE, type Waiting } from '@game/relations';
+import { atPeace, bondOf, firstCall, ifMet, MOST_TRUST, shipsIfMet, TRUCE, type Waiting } from '@game/relations';
 import { dayOf, type GameState, type Rival } from '@game/state';
 import { FETCHED } from '@progress/profile';
 import type { Situation } from '../../story/people';
@@ -77,6 +77,11 @@ export function waitingCall(state: GameState, who: Rival, heard: readonly string
   return { id: `people-${waiting.id}`, who: peopleOf(state)[who].speaker, lines: linesFor(state, who, waiting.about, waiting.line), waits: true, replies: repliesTo(state, waiting), ...(waiting.about === 'breakingWarning' ? { odd: true } : {}) };
 }
 
+/** Why nobody is on the line any more, or null while somebody is. What they said before that would sound as if nothing had happened. */
+export function noAnswer(state: GameState, who: Rival): string | null {
+  if (bondOf(state, who) !== 'gone') return null;
+  return who !== 'kryll' ? 'Left when we pushed. Nobody answers.' : state.storm.phase === 'guard' ? 'The court has blown its whistle. Nobody answers.' : 'The court is empty. Nobody answers.';
+}
 /** What they last said, for under their name in Comms. Before that, a greeting that changes with the days. */
 export function quote(state: GameState, who: Rival): string {
   const said = state.relations.said[who];
