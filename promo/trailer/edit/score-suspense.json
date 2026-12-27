@@ -1,0 +1,10 @@
+{
+  "music": [
+    { "file": "climb", "from": 0.78, "to": 27.2, "gain": 0.9, "in": 1, "out": 0, "under": 0.55 },
+    { "file": "sing", "from": 28.9, "to": 47.8, "gain": 0.95, "in": 0.2, "out": 0.8, "under": 0.55 },
+    { "file": "part1", "from": 47.5, "to": 90.5, "gain": 0.8, "in": 0.3, "out": 1.8 },
+    { "file": "part2", "from": 90.7, "to": 106, "gain": 0.95, "in": 0, "out": 1.8 },
+    { "file": "rise", "from": 104.5, "to": 128.5, "gain": 0.66, "skip": 2.62, "in": 0.5, "out": 0, "under": 0.6 },
+    { "file": "part1", "from": 132.5, "to": 142.5, "gain": 0.6, "in": 0.2, "out": 2.5 }
+  ]
+}

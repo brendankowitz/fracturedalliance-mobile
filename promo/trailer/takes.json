@@ -19,6 +19,39 @@
       "style": "Epic orchestral trailer climax, instrumental, D minor, 94 BPM. Taiko and snare from the very first beat, driving low strings, blazing brass playing the theme, rising engine-like chords, full wordless choir. Builds without letting up to the biggest moment near the end, then an abrupt hard stop.",
       "avoid": "synth, electronic beat, piano lead, soft intro, fade out, vocals with words",
       "notUsed": "0da23afc-e80f-479c-89f9-802e29893da7"
+    },
+    {
+      "file": "music/climb.wav",
+      "service": "ElevenLabs",
+      "model": "eleven_music_v2_5",
+      "flow": "gW65eigBfvrF9VviA7I0",
+      "id": "7f8yJzuEdN1VlhtZaS5t",
+      "seconds": 60,
+      "prompt": "Epic orchestral sci-fi film trailer climax, instrumental, D minor, 94 BPM. The first seven seconds are hushed: one low held string note and a slow, quiet, deep pulse, full of suspense. At seven seconds one gigantic low brass blast hits. Then a relentless, driving string ostinato with taiko drums and heavy low brass hits, climbing in key and pitch every two bars, with blazing horns and full wordless choir joining, more and more urgent, never letting up, to an overwhelming peak in the last two seconds, then an abrupt dead stop with no tail. No synth beat, no drum kit, no piano, no fade out.",
+      "made": "ffmpeg -af \"volume='if(lt(t,10.4),2.2,if(lt(t,11),2.2-(t-10.4)*2,1))':eval=frame\"",
+      "usedBy": "edit/score-suspense.json"
+    },
+    {
+      "file": "music/sing.wav",
+      "service": "ElevenLabs",
+      "model": "eleven_music_v2_5",
+      "flow": "gW65eigBfvrF9VviA7I0",
+      "id": "5oJnxvlNAG5O0w0ZWQRS",
+      "seconds": 19,
+      "prompt": "Dark, haunting cinematic film trailer interlude, D minor, slow, 94 BPM. A lone, intimate, breathy female voice sings a slow, sad, wordless melody on \"ooh\" and \"ah\", close and fragile, in a huge empty reverberant space, over a barely audible cold string drone. In the second half a soft, deep, slow heartbeat drum and quiet pulsing low strings come in underneath, and the voice grows stronger and more defiant. Ends on a held, unresolved note. Sparse and restrained. No words, no piano, no electronic beat, no big drums.",
+      "made": "as it came",
+      "usedBy": "edit/score-suspense.json"
+    },
+    {
+      "file": "music/rise.wav",
+      "service": "ElevenLabs",
+      "model": "eleven_music_v2_5",
+      "flow": "gW65eigBfvrF9VviA7I0",
+      "id": "uZREko8lv6oRsNOkLS3A",
+      "seconds": 42,
+      "prompt": "Epic dark cinematic film trailer climax, D minor, 94 BPM. The first seven seconds are hushed: a lone breathy female voice on a slow wordless \"ooh\" over one low held string note, full of suspense. At seven seconds one gigantic low brass blast and drum hit. Then huge slow stomping war drums with a driving, urgent string ostinato and heavy low brass hits, while the same female voice soars above, powerful, defiant, wordless \"ah\", joined by full choir. Climbs in pitch and intensity without letting up to an overwhelming peak in the last two seconds, then an abrupt dead stop with no tail. No words, no piano, no synth beat, no fade out.",
+      "made": "ffmpeg -af \"volume='if(lt(t,9.6),3,if(lt(t,10.2),3-(t-9.6)*3.33,1))':eval=frame\"",
+      "usedBy": "edit/score-suspense.json"
     }
   ],
   "sfx": [

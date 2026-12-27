@@ -78,8 +78,8 @@ const Words = ({ line, len, turn }) => { const f = useCurrentFrame(), bits = lin
 
 const Sound = ({ cue, quiet = [] }) => { const f = useCurrentFrame(), t = cue.from + f / FPS, len = cue.to - cue.from;
   const fade = (cue.in ? go(f / FPS, 0, cue.in, 0, 1) : 1) * (cue.out ? go(f / FPS, len - cue.out, len, 1, 0) : 1);
-  // Music steps back while somebody speaks.
-  const duck = quiet.reduce((least, [a, b]) => Math.min(least, interpolate(t, [a - 0.25, a, b, b + 0.5], [1, 0.38, 0.38, 1], mid)), 1);
+  // Music steps back while somebody speaks, to `under` of what it was.
+  const duck = quiet.reduce((least, [a, b]) => Math.min(least, interpolate(t, [a - 0.25, a, b, b + 0.5], [1, cue.under ?? 0.38, cue.under ?? 0.38, 1], mid)), 1);
   return <Html5Audio src={staticFile(`audio/${cue.file}.wav`)} trimBefore={at(cue.skip ?? 0)} volume={cue.gain * fade * duck} />; };
 const Cue = (p) => <Sequence from={at(p.cue.from)} durationInFrames={at(p.cue.to) - at(p.cue.from)}><Sound {...p} /></Sequence>;
 

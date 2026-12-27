@@ -1,6 +1,7 @@
 /* Cuts the trailer. Usage: node promo/trailer/edit/cut.mjs <media dir> <out.mp4> [more flags for `remotion render`]
    The media dir holds poses/ (puppets.py, which wants the sound first: POSES=0 makes only that), film/ (FILM=<dir> npm run screenshots),
-   and voices/, music/ and sfx/, which cannot be made again. */
+   and voices/, music/ and sfx/, which cannot be made again.
+   SCORE=score-suspense gives it other music: whatever that file has takes the place of the same part of mix.json. */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -8,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const H = dirname(fileURLToPath(import.meta.url)), R = resolve(H, '../../..'), [media, out, ...flags] = process.argv.slice(2);
 if (out === undefined) { console.error('usage: cut.mjs <media dir> <out.mp4> [remotion flags]'); process.exit(2); }
-const M = resolve(media), P = M + '/cut', mix = JSON.parse(readFileSync(H + '/mix.json', 'utf8'));
+const M = resolve(media), P = M + '/cut', mix = { ...JSON.parse(readFileSync(H + '/mix.json', 'utf8')), ...(process.env.SCORE ? JSON.parse(readFileSync(`${H}/${process.env.SCORE}.json`, 'utf8')) : {}) };
 for (const d of ['', '/film', '/audio', '/art', '/poses']) mkdirSync(P + d, { recursive: true });
 const ff = (...a) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...a]);
 const fresh = (to, from) => existsSync(to) && statSync(to).mtimeMs > Math.max(statSync(from).mtimeMs, statSync(H + '/mix.json').mtimeMs);
