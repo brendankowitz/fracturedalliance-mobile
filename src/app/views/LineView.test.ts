@@ -7,8 +7,8 @@ import { PLAIN } from '@game/rules';
 import { apply, step } from '@game/step';
 import type { Line } from '@render/joining/Line';
 import { Session } from '../Session';
-import { loadTale } from '../story/told';
-import { lineView } from './LineView';
+import { loadTale, taleWords } from '../story/told';
+import { lineView, MEANWHILE, press, saidNow } from './LineView';
 
 beforeAll(loadTale);
 /** As large as it is on the smallest phone. */
@@ -86,6 +86,50 @@ describe('drawing the call on', () => {
     for (let n = 0; n < 70; n += 1) step(session.state);
     expect(carried(line)).toEqual([0, 1, 4, 6, 9, 12]);
   });
+});
+
+describe('without a hand over the picture', () => {
+  it('a thumb that comes down below the lamps draws on from the end of the line, and further than it goes itself', () => {
+    const { session, line } = begun(), from = { x: place(0).x - 150, y: place(0).y + 20 }, way = (n: number): Point => ({ x: from.x + (place(n).x - place(0).x) / 1.5, y: from.y + (place(n).y - place(0).y) / 1.5 });
+    draw(session, from, ...[1, 4, 6, 9].map(way));
+    expect(line.cord).toEqual([0, 1, 4, 6, 9]);
+    expect(session.looks.line).toBeNull();
+  });
+  it('and begins before a lamp that he is after, so that it goes round it', () => {
+    const { session, line } = begun();
+    draw(session, ...[0, 1, 4, 6, 9, 12, 15].map(place));
+    Object.assign(line, { taught: true, threats: [{ lamp: 9, by: 'plug', left: WARNING, met: false }] });
+    const from = { x: place(0).x - 150, y: place(0).y }, way = (n: number): Point => ({ x: from.x + (place(n).x - place(6).x) / 1.5, y: from.y + (place(n).y - place(6).y) / 1.5 });
+    draw(session, from, ...[7, 10, 12].map(way));
+    expect(line.cord).toEqual([0, 1, 4, 6, 7, 10, 12, 15]);
+  });
+  it('the arrows do the same', () => {
+    const { session, line } = begun();
+    for (const key of ['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp']) expect(press(session, key)).toBe(true);
+    expect(line.cord).toHaveLength(5);
+    draw(session, ...line.cord.map(place));
+    const { cord } = line, third = cord[3] ?? 0;
+    Object.assign(line, { taught: true, threats: [{ lamp: third, by: 'plug', left: WARNING, met: false }] });
+    for (const key of ['ArrowRight', 'ArrowUp', 'ArrowLeft', 'ArrowUp']) press(session, key);
+    expect(line.cord).not.toContain(third);
+    expect(press(session, 'a')).toBe(false);
+  });
+});
+
+it('everybody who has something to say meanwhile has one moment for it, and only if they are with us', () => {
+  const { session, line } = begun(), all = taleWords().TALE_ENDINGS.choice.during.flatMap(({ voiced }) => voiced ?? []), seen = new Set<string>();
+  const look = (): void => { const id = saidNow(session, line); if (id !== null) seen.add(id); };
+  draw(session, ...[0, 1, 4, 6].map(place));
+  for (let plug = 360; plug > 0; plug -= 30) { line.plug = plug; look(); }
+  line.taught = true;
+  for (let day = 0; day < 20; day += 0.25) { line.heard = day / 20; session.state.harbour.streets.fill('open', 0, Math.floor(day / 5)); look(); }
+  line.quiet = 0;
+  look();
+  expect([...seen].sort()).toEqual([...all].sort());
+  const { tale } = session.state;
+  if (tale !== null) Object.assign(tale, { vex: 'stormed', elder: 'pushed' });
+  line.quiet = null;
+  for (const { open, id } of MEANWHILE.filter((each) => 'friend' in each)) { line.heard = open / 4; session.state.harbour.streets.fill('lit').fill('open', 0, open); expect(saidNow(session, line)).not.toBe(id); }
 });
 
 it('every lamp has room for a thumb on the smallest phone, and leads somewhere and back', () => {

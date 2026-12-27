@@ -1,7 +1,7 @@
 /** The call that is held open: a cord of light through the harbour, from lamp to lamp. It reads the state and never changes it. */
 import { Container, Graphics, Sprite, type Application } from 'pixi.js';
 import type { Point } from '@game/board';
-import { friendsOf } from '@game/harbour';
+import { friendsOf, type Street } from '@game/harbour';
 import { carried, DARK, FADES, isLit, isOut, laid, LAMPS, QUIET, reach, SAILS, TOP, WARNING, type LineState } from '@game/line';
 import type { GameState } from '@game/state';
 import type { GameEvent } from '@game/systems';
@@ -19,12 +19,14 @@ import { atTheGate } from './Dock';
 import { BERTHS, FERRY, Harbour, LOCKS, OUTWARDS } from './Harbour';
 import type { Noise } from './Meeting';
 
-/** What the thumb is drawing: the lamps it has been over, the one it would reach, and where it is on the screen. */
-export interface LineLook { readonly path: readonly number[]; readonly next: number | null; readonly at: Point }
+/** What is being drawn: the lamps it has been over, the one it would reach, and where its end is on the screen, or null when the arrows draw it. */
+export interface LineLook { readonly path: readonly number[]; readonly next: number | null; readonly at: Point | null; /** The lamp that it began at, when the finger is somewhere else. */ readonly from: number | null }
 
 /** Where our own rock lies from theirs, and how much room there has to be around the lamps, in pixels of the screen. */
 const OURS: Point = { x: 250, y: 200 };
 const ROOM = { side: 25, over: 30, under: 44 };
+/** The kitchen under the awning, in the middle of the second deck. */
+const KITCHEN: Point = { x: -6, y: -8 };
 const GOLD = 0xffc35a, WHITE = 0xfff2d0, GREEN = 0x6dffb0, RED = 0xff5a4a, GREY = 0x8b93ab, ICE = 0x8fd0ff;
 /** How often a lamp that is about to go out blinks in a second. Never more than three times. */
 const BLINKS = 2.4;
@@ -32,8 +34,12 @@ const BLINKS = 2.4;
 const WAVES = 1.5, FAST = 3.2;
 /** The size of the bulb of a lamp. What a finger takes hold of is much wider. */
 const BULB = 5;
+/** Those that hang beside the dock and not over it: each stands on a buoy, which is moored to the edge here. */
+const MOORED: Readonly<Record<number, Point>> = { 17: { x: 143, y: 14 }, 20: { x: 132, y: -52 }, 22: { x: 74, y: -126 } };
+/** Seconds that somebody takes to carry a new lamp to its place. */
+const CARRIES = 2.2;
 /** The parts of the still time at the end in which the light goes up, in which the cord goes, and in which we step back until we see all of it. */
-const RISES = [0.36, 0.9] as const, GOES = [0.28, 0.42] as const, BACK = [0.4, 1] as const;
+const RISES = [0.27, 0.68] as const, GOES = [0.2, 0.32] as const, BACK = [0.8, 1] as const;
 
 const ease = (p: number, from = 0, to = 1): number => { const q = Math.max(0, Math.min(1, (p - from) / (to - from))); return q * q * (3 - 2 * q); };
 const chance = (n: number): number => { const far = Math.sin(n * 127.1 + 311.7) * 43758.5453; return far - Math.floor(far); };
@@ -64,6 +70,9 @@ export class Line implements Scene<LineLook | null> {
   #frame = { x: 0, y: 0, scale: 1 };
   #time = 0;
   #noises: Noise[] = [];
+  /** The lamps that stand, each with the time from which it does, and who is on the way with one. */
+  readonly #stands = new Map<number, number>();
+  readonly #walks: { readonly from: Point; readonly to: Point; readonly begun: number }[] = [];
   /** Ships that have done what they came for, or were turned away, and how long ago. */
   #gone: { readonly from: Point; readonly met: 'kryll' | 'grund' | null; age: number } | null = null;
 
@@ -124,7 +133,41 @@ export class Line implements Scene<LineLook | null> {
       }
       if (event.type === 'shipsMet') { this.#gone = { from: spotOf(event.lamp), met: friendsOf(state)[event.lamp % Math.max(1, friendsOf(state).length)] ?? null, age: 0 }; this.#noises.push('back'); }
       if (event.type === 'ferrySent') this.#noises.push('boat');
+      if (event.type === 'street' && event.now === 'open') this.#opened(event.street);
       if (event.type === 'deckHears' && !motion.calm) { const p = spotOf(event.deck * 3 + 3); this.#effects.ring(p.x, p.y, 150, GOLD, 0.9); }
+    }
+  }
+
+  /** Each of them has a small moment of its own when the doors open: lanterns on the street, the kitchen that puts the soup on, and every glass on the deck that rings. */
+  #opened(street: number): void {
+    const at = LOCKS[street];
+    if (at === undefined) return;
+    this.#effects.flash(at.x, at.y, 220, GOLD, 0.7);
+    if (motion.calm) return;
+    if (street === 0) for (let n = 0; n < 7; n += 1) this.#walks.push({ from: { x: at.x + 40 - 14 * n, y: at.y - 22 + 8 * n }, to: { x: at.x - 6 - 15 * n, y: at.y + 30 + 7 * n }, begun: this.#time + 0.12 * n });
+    if (street === 1) for (let n = 0; n < 5; n += 1) this.#effects.puff(KITCHEN.x + 9 * (n - 2), KITCHEN.y - 5 * n, 26 + 7 * n, 2.2 + 0.4 * n, 10);
+    if (street === 2) for (const [n, { x, y, deck }] of LAMPS.entries()) if (deck === 3 && n < 17) this.#effects.ring(x, y, 100, ICE, 1.1);
+  }
+  /** Whoever opens a street puts lamps out for the next one. They are carried there from the doors. */
+  #carry(line: LineState, streets: readonly Street[]): void {
+    const first = this.#stands.size === 0, from = LOCKS[Math.max(0, streets.lastIndexOf('open'))] ?? { x: 0, y: 0 };
+    LAMPS.forEach(({ x, y }, n) => {
+      if (this.#stands.has(n) || !isOut(line, n)) return;
+      this.#stands.set(n, first || motion.calm ? 0 : this.#time + CARRIES);
+      if (!first && !motion.calm) this.#walks.push({ from, to: { x, y: y + 12 }, begun: this.#time });
+    });
+    for (const [n, stands] of this.#stands) {
+      if (stands === 0 || this.#time < stands) continue;
+      this.#stands.set(n, 0);
+      this.#effects.ring(spotOf(n).x, spotOf(n).y, 70, GOLD, 0.7);
+    }
+    for (const walk of [...this.#walks]) {
+      const p = (this.#time - walk.begun) / CARRIES, { from: a, to: b } = walk;
+      if (p >= 1) { this.#walks.splice(this.#walks.indexOf(walk), 1); continue; }
+      if (p < 0) continue;
+      const much = Math.min(1, p * 6, (1 - p) * 8), x = a.x + (b.x - a.x) * ease(p), y = a.y + (b.y - a.y) * ease(p) - 2 * Math.abs(Math.sin(p * 20));
+      this.#above.spot(x, y, 30, GOLD, 0.6 * much);
+      this.#above.spot(x, y, 8, WHITE, much);
     }
   }
 
@@ -142,6 +185,7 @@ export class Line implements Scene<LineLook | null> {
     this.#marks.clear();
     this.#listen(streets.map((street, n) => (line.quiet !== null ? Math.max(0, Math.min(1, (risen - n) * 1.5)) : street === 'open' ? 1 : hears > n ? 0.55 : 0)));
     if (line.quiet === null || over < GOES[1]) this.#cord(line, 1 - ease(over, ...GOES));
+    this.#carry(line, streets);
     this.#lamps(line, look, risen);
     this.#threaten(line, part);
     if (look !== null) this.#drawn(line, look);
@@ -224,9 +268,11 @@ export class Line implements Scene<LineLook | null> {
   #lamps(line: LineState, look: LineLook | null, risen: number): void {
     const live = carried(line), end = look?.path.at(-1) ?? live.at(-1) ?? 0, asks = line.quiet === null && (look !== null || live.length === line.cord.length) && (reach(line) < TOP || look !== null);
     LAMPS.forEach(({ x, y, to, deck }, n) => {
-      if (n === 0 || !isOut(line, n)) return;
-      const dark = line.dark[n] ?? 0, on = line.quiet === null ? live.includes(n) : risen > Math.max(0, deck - 1), loose = line.loose.includes(n), post = this.#marks;
-      post.moveTo(x, y + 4).lineTo(x, y + 14).stroke({ color: 0x1b1d2a, width: 2.6 }).ellipse(x, y + 15, 5, 2.6).fill(0x1b1d2a);
+      if (n === 0 || !isOut(line, n) || this.#stands.get(n) !== 0) return;
+      const dark = line.dark[n] ?? 0, on = line.quiet === null ? live.includes(n) : risen > Math.max(0, deck - 1), loose = line.loose.includes(n), post = this.#marks, edge = MOORED[n];
+      if (edge !== undefined) this.#buoy(x, y + 17, edge);
+      post.moveTo(x, y + 4).lineTo(x, y + 15).stroke({ color: edge === undefined ? 0x1b1d2a : 0xa8977a, width: 2.6 });
+      if (edge === undefined) post.ellipse(x, y + 15, 5, 2.6).fill(0x1b1d2a);
       if (dark > 0) {
         // Out: an empty ring with a stroke through it, which fills again until somebody lights it.
         post.circle(x, y, 9).fill({ color: 0x0b0d18, alpha: 0.95 }).stroke({ color: GREY, width: 1.6, alpha: 0.55 });
@@ -245,6 +291,15 @@ export class Line implements Scene<LineLook | null> {
         post.circle(x, y, 13 + 3 * beat).stroke({ color: GREEN, width: 2, alpha: 0.45 + 0.4 * beat });
       }
     });
+  }
+
+  /** A small float, with the rope that keeps it by the dock. */
+  #buoy(x: number, y: number, edge: Point): void {
+    const m = this.#marks;
+    m.moveTo(x, y + 2).quadraticCurveTo((x + edge.x) / 2, Math.max(y, edge.y) + 12, edge.x, edge.y).stroke({ color: 0x07080f, width: 3, alpha: 0.7 });
+    m.moveTo(x, y + 2).quadraticCurveTo((x + edge.x) / 2, Math.max(y, edge.y) + 12, edge.x, edge.y).stroke({ color: 0x8a7a62, width: 1.5 });
+    m.circle(edge.x, edge.y, 2.6).fill(0x8a7a62);
+    m.ellipse(x, y + 3, 11, 7).fill(0x3a1c14).ellipse(x, y + 1, 11, 6.4).fill(0xb8482c).ellipse(x, y - 0.5, 8, 4.2).fill(0xe8dcc4).ellipse(x, y - 1.5, 4.4, 2.3).fill(0x2a2f3e);
   }
 
   /** A lamp that he is about to put out blinks, and a ring closes round it. His ships fly up to theirs. */
@@ -294,9 +349,10 @@ export class Line implements Scene<LineLook | null> {
 
   /** What the thumb is drawing. The lamp it would reach shines wider than a finger is. */
   #drawn(line: LineState, { path, next, at }: LineLook): void {
-    const { scale, position } = this.#world, finger = { x: (at.x - position.x) / scale.x, y: (at.y - position.y) / scale.y }, last = path.at(-1), dash = path.length > 1;
+    const { scale, position } = this.#world, finger = at === null ? null : { x: (at.x - position.x) / scale.x, y: (at.y - position.y) / scale.y }, last = path.at(-1), dash = path.length > 1;
     if (dash) path.forEach((n, i) => { const before = path[i - 1]; if (before !== undefined) { this.#stretch(spotOf(before), spotOf(n), GREEN, 2.8, 0.9); this.#below.beam(spotOf(before), spotOf(n), 22, GREEN, 0.4); } });
     if (last === undefined) return;
+    if (finger === null) { this.#marks.circle(spotOf(last).x, spotOf(last).y, 16).stroke({ color: GREEN, width: 3 }); return; }
     const to = next === null ? finger : spotOf(next);
     this.#stretch(spotOf(last), to, GREEN, 2.8, 0.9);
     this.#above.spot(finger.x, finger.y, 60, GREEN, 0.35);

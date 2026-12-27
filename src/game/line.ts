@@ -80,7 +80,7 @@ const RAIDS = 3 * LINE_DAY;
 /** So long nobody may hear us before he has cut the call for good. */
 export const SILENCE = 3 * LINE_DAY;
 /** The still moment at the end: he stands there, and then the light goes up from deck to deck. */
-export const QUIET = 11 * S;
+export const QUIET = 12 * S;
 /** What a day is worth when only those hear us who believe us already, and what is lost on one when nobody does. */
 const AGAIN = 0.85, FORGETS = 0.1;
 /** How much of the way what we kept takes off, when they believe all of it. */

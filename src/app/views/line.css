@@ -4,3 +4,7 @@
 .on-line .join-top .led { height: 62px; font-size: 14px; }
 .on-line .bottom:empty, .on-line .alarm-glow { display: none; }
 .on-line .tell { min-height: 46px; align-content: start; }
+/* Four doors: shut, listening with light round it, and open. */
+.on-line .tell b { display: flex; align-items: center; justify-content: space-between; gap: 6px; } .doors { display: flex; gap: 4px; }
+.doors i { width: 13px; height: 19px; border-radius: 6px 6px 2px 2px; background: #1a2030; box-shadow: inset 0 0 0 1.5px #46506a; }
+.doors i.hears { box-shadow: inset 0 0 0 1.5px #ffc35a, 0 0 6px #ffc35a88; } .doors i.open { background: linear-gradient(90deg, #fff2d0, #ffb84a 62%, #4a3014 64%); box-shadow: 0 0 8px #ffc35acc; }
