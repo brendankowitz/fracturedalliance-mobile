@@ -87,7 +87,7 @@ const FORCE: TaleEnding = {
     },
   ],
   during: [
-    spoken('wren', { 'force-boats': 'All ferries, please. In good order. No. In any order. Please.' }),
+    spoken('wren', { 'force-ferries': 'All ferries, please. In good order. No. In any order. Please.' }),
     spoken('crew', { 'force-dark': 'The first street has gone dark, captain. That was the last ferry out of it. We counted them twice.' }),
     spoken('odo', { 'force-kitchen': 'That is my kitchen. Everybody is out of it. ...Go slower.' }),
     { look: 'advisor', ...spoken('marlow', { 'force-standing': 'I could stop one of them. I am not touching anything. I am only saying that I have stood up.' }) },

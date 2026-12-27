@@ -1,7 +1,7 @@
 /** Contract 6: win the Elder, by asking or by pushing. Nobody employs us any more. The harbour raids us, and means well. */
 import { CONTRACT_STORY, type ContractStory } from '../contracts';
 import type { Step } from './court';
-import type { TaleCall, TaleContract } from './types';
+import { spoken, type TaleCall, type TaleContract } from './types';
 
 const ASKED = { elder: 'asked' } as const, PUSHED = { elder: 'pushed' } as const;
 
@@ -34,10 +34,10 @@ const PUSHING: readonly TaleCall[] = [
 /** When the two rocks touch, and recording 6 is played: to the Elder, or in their empty hall. */
 export const THE_VOICE: readonly Step[] = [
   { recording: 6 },
-  { only: ASKED, who: 'elder', lines: ['We know that voice. We have had thirty-one years to remember it.', 'We heard it again this week, on the harbour\'s line. We put it down, and did not know why. Now we know why.'], replies: [
-    { text: 'It is Wren', after: [{ only: ASKED, who: 'elder', lines: ['So. Nobody ignored us. Nobody was told.', 'We have been angry with three peoples for thirty-one years. We shall need a bigger chair, to apologise from.'] }] },
+  { only: ASKED, ...spoken('elder', { 'voice-know': 'We know that voice. We have had thirty-one years to remember it.', 'voice-week': 'We heard it again this week, on the harbour\'s line. We put it down, and did not know why. Now we know why.' }), replies: [
+    { text: 'It is Wren', after: [{ only: ASKED, ...spoken('elder', { 'voice-nobody': 'So. Nobody ignored us. Nobody was told.', 'voice-chair': 'We have been angry with three peoples for thirty-one years. We shall need a bigger chair, to apologise from.' }) }] },
   ] },
-  { only: ASKED, who: 'elder', lines: ['A log shows a desk. It does not show a hand. We can say whose it was.', 'We will say so in front of his own people. Bring your rock closer. Slowly. We have put out lamps, so that you can see the edge.'], replies: [{ text: 'Here we come' }] },
+  { only: ASKED, ...spoken('elder', { 'voice-hand': 'A log shows a desk. It does not show a hand. We can say whose it was.', 'voice-closer': 'We will say so in front of his own people. Bring your rock closer. Slowly. We have put out lamps, so that you can see the edge.' }), replies: [{ text: 'Here we come' }] },
   { only: PUSHED, who: 'odo', plain: 'It plays in an empty hall. The lamps have been switched off, in a row.', lines: ['That is him. That is how he said it to me. With the little stop in the middle.', 'They could have told everybody whose voice that is. They were the only ones who could. ...It is a very big hall.'], replies: [{ text: 'We have the recording' }] },
 ];
 

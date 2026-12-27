@@ -1,7 +1,7 @@
 /** Contract 7: the harbour, and everybody we asked. The choice at its gate, and what follows, are in endings.ts. */
 import { CONTRACT_STORY, type ContractStory } from '../contracts';
 import type { Step } from './court';
-import type { TaleContract } from './types';
+import { spoken, type TaleContract } from './types';
 
 const ASKED = { elder: 'asked' } as const, PUSHED = { elder: 'pushed' } as const;
 
@@ -54,7 +54,7 @@ export const WHAT_THEY_THINK: readonly Step[] = [
   { only: { kept: [4, 4] }, who: 'crew', lines: ['That is the whole set, captain. From the countdown to the east door. Nobody is calling it a trick.'] },
   { only: { kept: [1, 3] }, who: 'crew', lines: ['They are arguing, captain. There are pieces missing, and they want to know why. We said that there was a furnace.'] },
   { only: { kept: [0, 0] }, who: 'crew', lines: ['They say that two bits of old metal could be anything. They ask where the rest is, captain.', 'We all looked at our shoes.'] },
-  { only: ASKED, who: 'elder', lines: ['We are the ones at the east door. That is his voice. We say so here, in front of everybody.', 'Good evening, Wren. You never did send the boats.'] },
+  { only: ASKED, ...spoken('elder', { 'gate-voice': 'We are the ones at the east door. That is his voice. We say so here, in front of everybody.', 'gate-evening': 'Good evening, Wren. You never did send the boats.' }) },
   { only: PUSHED, who: 'crew', lines: ['They say that a voice can be copied. They want somebody who was at that door.', 'We had to tell them that nobody from the east door is speaking to us.'] },
   {
     who: 'wren', lines: ['That is a very old recording. A young man sat at his desk, all night, on his own.', 'Nobody has ever asked how he was.'],
