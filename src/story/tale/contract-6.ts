@@ -1,13 +1,16 @@
 /** Contract 6: win the Elder, by asking or by pushing. Nobody employs us any more. The harbour raids us, and means well. */
-import { RECORDINGS, written } from './recordings';
+import { RECORDINGS, written, type Heard } from './recordings';
 import { spoken, type TaleCall, type TaleContract, type TaleTalk } from './types';
 
 const ASKED = { elder: 'asked' } as const, PUSHED = { elder: 'pushed' } as const;
-const FIRST_HALF = 3, SIX = written(RECORDINGS[6]);
+const FIRST_HALF = 3, SIX = RECORDINGS[6].heard;
+const played = (heard: readonly Heard[]): TaleTalk => ({ who: 'somebody', look: 'recording', lines: written({ heard }), voiced: heard.flatMap((sound) => ('id' in sound ? [sound.id] : [])) });
+/** Left by whoever has played it to the Elder, whatever they did after that. */
+export const SIX_READ = '6-read';
 /** Recording six, in two halves that fit on the glass. */
 export const PLAY_SIX: readonly [TaleTalk, TaleTalk] = [
-  { who: 'somebody', look: 'recording', lines: SIX.slice(0, FIRST_HALF) },
-  { who: 'somebody', look: 'recording', lines: SIX.slice(FIRST_HALF), plain: RECORDINGS[6].after },
+  played(SIX.slice(0, FIRST_HALF)),
+  { ...played(SIX.slice(FIRST_HALF)), plain: RECORDINGS[6].after },
 ];
 
 /** What the Elder says as we go. Nothing is settled before the two rocks touch, so all of it is true for whoever will push them. */
@@ -20,15 +23,16 @@ const ELDER: readonly TaleCall[] = [
       { text: 'Not today', likely: 'Costs nothing. The hole stays.', effects: [] },
     ],
   },
-  { id: '6-ask-raid', who: 'elder', when: 'The first harbour raid has been held off', lines: ['The harbour\'s ships came, and you stood in front of us. We saw it. We see most things. We have no curtains.', 'Nobody has stood there before. It is a good place to stand.'], replies: [{ text: 'We were passing' }] },
+  { id: '6-ask-raid', who: 'elder', when: 'The first harbour raid has been held off', lines: ['The harbour\'s ships came to your rock. You held them off, and stayed. We saw it. We see most things. We have no curtains.', 'You could have moved out of the way. Most do. It is a good place to stand.'], replies: [{ text: 'It is where we live' }] },
   {
     id: '6-ask-read', who: 'elder', when: 'They trust us enough, and enough raids have been held off', lines: ['You have a piece of metal, and you walk round it. So it is about us.', 'Read it to us. Slowly. There is time.'],
+    odo: 'It is clean, my friend. I finished it last night. I stopped at the first word. It is for them to hear.',
     replies: [{
-      text: 'Play recording six', after: [
+      text: 'Play recording six', leaves: SIX_READ, after: [
         ...PLAY_SIX,
-        spoken('elder', { 'voice-know': 'We know that voice. We have had thirty-one years to remember it.', 'voice-week': 'We heard it again this week, on the harbour\'s line. We put it down, and did not know why. Now we know why.' }),
+        spoken('elder', { 'voice-know': 'We know that voice. We have had thirty-one years to remember it.', 'voice-week': 'We heard it again when we rang the harbour about our roof, a while ago. We put it down, and did not know why. Now we know why.' }),
         spoken('elder', { 'voice-nobody': 'So. Nobody ignored us. Nobody was told.', 'voice-chair': 'We have been angry with three peoples for thirty-one years. We shall need a bigger chair, to apologise from.' }),
-        { ...spoken('elder', { 'voice-hand': 'A log shows a desk. It does not show a hand. We can say whose it was.', 'voice-closer': 'We will say so in front of his own people. Bring your rock closer. Slowly. We have put out lamps, so that you can see the edge.' }), plain: 'Open Scan, tap their rock, and ask them.' },
+        { ...spoken('elder', { 'voice-hand': 'A log shows a desk. It does not show a hand. We can say whose it was.', 'voice-closer': 'We will say so in front of his own people. Ask us over, and we will bring our rock to yours. Slowly. We have put out lamps.' }), plain: 'Open Scan, tap their rock, and ask them.' },
       ],
     }],
   },
@@ -38,11 +42,18 @@ const ELDER: readonly TaleCall[] = [
   },
 ];
 
+/** What will convince them, for whoever has kept any of the first four, and for whoever has burned them all. */
+const THE_ELDER = 'And somebody who was there, and has never told a lie in their life. That is not me, my friend. That is the Elder.';
+const CONVINCE: readonly TaleTalk[] = [
+  { who: 'odo', only: { kept: [1, 4] }, lines: ['The recordings. The ones we kept.', THE_ELDER] },
+  { who: 'odo', only: { kept: [0, 0] }, lines: ['The two recordings that are left.', THE_ELDER] },
+];
+
 /** What has become of the gunship, for whoever never met it, and for whoever did. */
 const LATER = 'Day 14 or later';
 const GUNSHIP: readonly TaleCall[] = [
-  { id: '6-gunship-home', who: 'vex', only: { path: '5b', vex: 'asked' }, when: LATER, lines: ['I flew out to the gunship myself, and showed the crew which of their orders were false. It was most of them.', 'It has come home. It is very embarrassed. It has filled in the form.'], replies: [{ text: 'Is there a form for that?' }] },
-  { id: '6-gunship-adrift', who: 'crew', only: { path: '5b', vex: 'stormed' }, when: LATER, lines: ['Nobody went out to the gunship, captain. It has drifted off, past the ice, with its lamps on.', 'People say they have seen it. People say it waved.'], replies: [{ text: 'Wave back' }] },
+  { id: '6-gunship-home', who: 'vex', only: { path: '5b', vex: 'asked', heard: '5b-gunship' }, when: LATER, lines: ['I flew out to the gunship myself, and showed the crew which of their orders were false. It was most of them.', 'It has come home. It is very embarrassed. It has filled in the form.'], replies: [{ text: 'Is there a form for that?' }] },
+  { id: '6-gunship-adrift', who: 'crew', only: { path: '5b', vex: 'stormed', heard: '5b-gunship' }, when: LATER, lines: ['Nobody went out to the gunship, captain. It has drifted off, past the ice, with its lamps on.', 'People say they have seen it. People say it waved.'], replies: [{ text: 'Wave back' }] },
   { id: '6-gunship-sorry', who: 'vex', only: { path: '5a', vex: 'asked' }, when: LATER, lines: ['The crew of the Contempt of Court have written to apologise to you. In alphabetical order.', 'I have written to them. I said that they had obeyed the seal, and that I would rather they had rung.'], replies: [{ text: 'So would I' }] },
   { id: '6-gunship-bread', who: 'crew', only: { path: '5a', vex: 'stormed' }, when: LATER, lines: ['The gunship\'s crew would like to go home, captain. We told them that the court is shut.', 'They have asked if they may stay. One of them can make bread.'], replies: [{ text: 'Then they stay' }] },
 ];
@@ -56,11 +67,11 @@ export const CONTRACT_6: TaleContract = {
     { id: '6-money-crew', who: 'crew', only: { vex: 'stormed' }, when: 'As soon as that is answered', lines: ['We have counted the court\'s money, captain. It is enough for engines.', 'There was a note in the box. It said "For repairs to the door". We thought you should know.'], replies: [{ text: 'Put it to use' }] },
     {
       id: '6-home-vex', who: 'odo', only: { vex: 'asked' }, when: 'As soon as that is answered', lines: ['I rang home! I said, it is me, it is Odo! They told me that I ought to be ashamed.', 'Wren has said that I am Vex\'s prisoner, and that my voice is a trick. So now my own people are coming to rescue me. With guns.'],
-      replies: [{ text: 'What will convince them?', after: [{ who: 'odo', lines: ['The recordings. And somebody who was there, and has never told a lie in their life. That is not me, my friend. That is the Elder.'] }] }],
+      replies: [{ text: 'What will convince them?', after: CONVINCE }],
     },
     {
       id: '6-home-you', who: 'odo', only: { vex: 'stormed' }, when: 'As soon as that is answered', lines: ['I rang home! I said, it is me, it is Odo! They told me that I ought to be ashamed.', 'Wren has said that I am your prisoner, and my voice is a trick. After the court, they believe it. They are coming to rescue me. With guns.'],
-      replies: [{ text: 'What will convince them?', after: [{ who: 'odo', lines: ['The recordings. And somebody who was there, and has never told a lie in their life. That is not me, my friend. That is the Elder.'] }] }],
+      replies: [{ text: 'What will convince them?', after: CONVINCE }],
     },
     {
       id: '6-elder', who: 'elder', when: 'Day 3', lines: ['The harbour has put ships along our wall. It says that we are too close. We have not moved. The sky has.', 'We called for help once. We do not do it twice. So this is not a call. We are only telling you.'],
@@ -94,13 +105,13 @@ export const CONTRACT_6: TaleContract = {
   ],
   mid: [
     { id: '6-engines', who: 'marlow', look: 'advisor', when: 'Day 8 or later', lines: ['You may build your own engines now, captain. 600 credits each, on the front rim, and they burn 1 ember a day.', 'With those you can fly the rock. You can also lean it on somebody. I shall leave that sentence there.'], replies: [{ text: 'I will be careful' }] },
-    { id: '6-ships-vex', who: 'vex', only: { path: '5b', vex: 'asked' }, when: 'Day 4 or later, if contract 5a was skipped and there is no ship but Late Fee', lines: ['The court lends you a ship. Please open Fleet, and drag on what you need.', 'You have to sign for it. You also have to sign for the pen.'], replies: [{ text: 'Where do I sign?', likely: 'Brings a fighter.', effects: [{ ship: 'fighter' }] }] },
-    { id: '6-ships-crew', who: 'crew', only: { path: '5b', vex: 'stormed' }, when: 'Day 4 or later, if contract 5a was skipped and there is no ship but Late Fee', lines: ['Nobody will lend us ships, so we asked the cook\'s sister. She has one. It is mostly a bakery.', 'Open Fleet, captain, and drag some guns on. Leave the oven in. The pilot insists.'], replies: [{ text: 'The oven can stay', likely: 'Brings a scout.', effects: [{ ship: 'scout' }] }] },
+    { id: '6-ships-vex', who: 'vex', only: { path: '5b', vex: 'asked' }, when: 'Day 60 or later, if contract 5a was skipped and there is no ship but Late Fee', lines: ['The court lends you a ship. Please open Fleet, and drag on what you need.', 'You have to sign for it. You also have to sign for the pen.'], replies: [{ text: 'Where do I sign?', likely: 'Brings a fighter.', effects: [{ ship: 'fighter' }] }] },
+    { id: '6-ships-crew', who: 'crew', only: { path: '5b', vex: 'stormed' }, when: 'Day 60 or later, if contract 5a was skipped and there is no ship but Late Fee', lines: ['Nobody will lend us ships, so we asked the cook\'s sister. She has one. It is mostly a bakery.', 'Open Fleet, captain, and drag some guns on. Leave the oven in. The pilot insists.'], replies: [{ text: 'The oven can stay', likely: 'Brings a scout.', effects: [{ ship: 'scout' }] }] },
     { id: '6-raid', who: 'crew', when: 'The first harbour ships are seen', lines: ['Harbour ships, captain! They are shouting that they have come to set Odo free.', 'We can only hold them off. Nobody wants to hurt them. Half of them send us a card at new year.'], odo: 'I am free! Go home! Have you eaten? ...They cannot hear me. They look thin.', replies: [{ text: 'Hold them off, gently' }] },
     { id: '6-bare', who: 'crew', when: 'Ships are coming for us, no turret works, and no ship but Late Fee is at home', lines: ['Ships are coming, captain, and not one turret up here works. We counted twice. It did not take long.', 'If the command centre falls, the whole contract goes with it. A turret beside it would help us sleep.'], replies: [{ text: 'A turret, then' }] },
     { id: '6-hurt', who: 'crew', when: 'The first time our command centre is damaged', lines: ['That was the command centre, captain! It is still standing. One more hit and it is not, and then we have lost.', 'Tap it and repair it before anything else. The kettle can wait. We cannot believe we said that.'], replies: [{ text: 'Repair it now' }] },
     ...ELDER, ...GUNSHIP,
-    { id: '6-soup', who: 'crew', when: 'Day 10 or later', lines: ['So it was Odo at the soup, all that time. We have held a meeting about it.', 'We would like it to go on, please.'], odo: 'I heard them vote. It was unanimous! I wept in the leeks.', replies: [{ text: 'So would I' }] },
+    { id: '6-soup', only: { heard: '3-soup' }, who: 'crew', when: 'Day 10 or later', lines: ['So it was Odo at the soup, all that time. We have held a meeting about it.', 'We would like it to go on, please.'], odo: 'I heard them vote. It was unanimous! I wept in the leeks.', replies: [{ text: 'So would I' }] },
     { id: '6-late', who: 'wren', when: 'Day 80 or later', lines: ['Everything is quite calm here, captain. Some of our ferries are late. It is only the ones that ask questions.', 'I have been one step behind for thirty-one years. You would be surprised how little anybody looks back.'], replies: [{ text: 'We are looking now' }] },
   ],
   won: [

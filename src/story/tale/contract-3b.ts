@@ -27,6 +27,6 @@ export const CONTRACT_3B: TaleContract = {
   won: [{ who: 'marlow', lines: ['Three orders, three happy customers! Well. Three customers.', 'You have a talent for this. Do be careful. Head office promotes people for less.'] }],
   lost: {
     deadline: [{ who: 'marlow', lines: ['The orders have run out, captain, and so have the buyers. That is one licence.', 'The harbour has sent back an empty box, and charged us for the box.'] }],
-    command: [{ who: 'crew', lines: ['Command is gone, captain. We saved the crates, the bows and the cook.', 'Mirrel saved a very large sack of flour. It thanked her.'] }],
+    command: [{ who: 'crew', only: { guest: true }, lines: ['Command is gone, captain. We saved the crates, the bows and the cook.', 'Mirrel saved a very large sack of flour. It thanked her.'] }, { who: 'crew', lines: ['Command is gone, captain. We saved the crates, the bows and the cook.', 'Mirrel went back for the big spoon. Nobody had asked her to.'] }],
   },
 };

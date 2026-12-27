@@ -35,6 +35,6 @@ export const CONTRACT_3A: TaleContract = {
   won: [{ who: 'marlow', lines: ['20 crates of nightglass! Head office has its vase.', 'They have put it in a cupboard, for safety. You did beautifully, captain.'] }],
   lost: {
     deadline: [{ who: 'marlow', lines: ['Day 130, captain, and no vase. That is one licence.', 'The harbour found some. It has sent us a photograph of it, and a bill for the photograph.'] }],
-    command: [{ who: 'crew', lines: ['Command is gone, captain. We are all on the other rock, sitting on Steve.', 'Mirrel brought a very large sack of flour across. It coughs.'] }],
+    command: [{ who: 'crew', only: { guest: true }, lines: ['Command is gone, captain. We are all on the other rock, sitting on Steve.', 'Mirrel brought a very large sack of flour across. It coughs.'] }, { who: 'crew', lines: ['Command is gone, captain. We are all on the other rock, sitting on Steve.', 'Mirrel brought the soup pot across. It is the only thing here that is warm.'] }],
   },
 };

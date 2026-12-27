@@ -207,6 +207,10 @@ export function hearNews(profile: Profile, of: number): Profile {
 }
 /** What was said between a captain and the others when they first met is not said again in the same charter, nor what a full tab is. */
 export const LASTING = 'captain-';
+/** What of it was heard, by the names that the words know it by. */
+export const lastingNames = (heard: readonly string[]): readonly string[] => heard.flatMap((id) => (id.startsWith(LASTING) ? [id.slice(LASTING.length)] : []));
+/** Left when a truce with Vex is really signed. The words that ask for it are in src/story/tale/contract-5.ts. */
+export const TRUCE_SIGNED = `${LASTING}truce-signed`;
 /** Odo's call for help, and that he was fetched. Once in a charter, also when the contract has to be begun again. */
 export const SOS_HEARD = `${LASTING}3-sos`;
 export const FETCHED = `${LASTING}fetched`;

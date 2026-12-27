@@ -8,6 +8,7 @@ import type { GameState } from '@game/state';
 import { undecided } from '@game/storm';
 import type { Command } from '@game/systems';
 import type { Tale } from '@game/tale';
+import { LASTING } from '@progress/profile';
 import type { FigureId } from '@render/figures';
 import type { EndingId } from '../../story/endings';
 import { isFor, type SoFar, type TaleCall as Written, type TaleDeed, type TaleSpeaker, type TaleTalk } from '../../story/tale/types';
@@ -24,6 +25,8 @@ export interface Reply {
   readonly cost?: readonly Effect[];
   /** What it sets in motion, once it is paid for. */
   readonly then: readonly Command[];
+  /** Kept with the calls that were heard, under this name. */
+  readonly leaves?: string;
   /** The sheet that comes after it, where storming the court takes its second yes. */
   readonly opens?: 'sure';
   /** What comes at once after it: another call, or a page of this one. */
@@ -63,6 +66,13 @@ export interface Call {
   readonly rock?: number;
   /** A picture instead of the caller, for something found. */
   readonly scene?: { readonly art: string; readonly title: string; readonly where: string };
+}
+
+/** The lasting names of all that may still be said in this call: its own lines, then what follows each reply, and so on. */
+export function voicesInCall(call: Call): string[] {
+  const all = [call];
+  for (const { replies } of all) all.push(...replies.flatMap(({ after }) => after ?? []));
+  return all.flatMap(({ voiced }) => voiced ?? []);
 }
 
 /** What the story so far has to do with who calls. */
@@ -123,12 +133,12 @@ const afterwards = (state: GameState, id: string, all: readonly TaleTalk[], now?
   ...toCall(state, { ...talk, id: `${id}-after-${n}`, replies: [] }), page: true, replies: [{ text: next === undefined ? 'All right' : 'Go on', then: [], ...(next === undefined ? {} : { after: next }) }],
 }), undefined);
 export function toCall(state: GameState, { replies, ...call }: Omit<Written, 'when'>, { deeds = {}, sure = {}, likely: brings = {}, rock = 0, now, close = () => [] }: Around = {}): Call {
-  const { id } = call, ready = ({ text, likely: usual, effects = [], deed, sure: always, after = [] }: Written['replies'][number], n: number): Reply => {
+  const { id } = call, ready = ({ text, likely: usual, effects = [], deed, sure: always, leaves, after = [] }: Written['replies'][number], n: number): Reply => {
     const likely = n === 0 ? brings[id]?.(state) ?? usual : usual, cost = effects.filter(isCost), exact = (deed === undefined ? undefined : sure[deed]?.(state)) ?? always, next = afterwards(state, id, after, now);
     return {
       text, ...(likely === undefined ? {} : { likely: trusting(state, effects, likely) }), ...(exact === undefined ? {} : { sure: exact }), ...(cost.length === 0 ? {} : { cost }),
       then: [...effects.filter((effect) => !isCost(effect)).map((effect) => ({ type: 'effect', rock, effect }) as const), ...(deed === undefined ? [] : deeds[deed] ?? []), ...close(n)],
-      ...(next === undefined ? {} : { after: next }),
+      ...(leaves === undefined ? {} : { leaves: LASTING + leaves }), ...(next === undefined ? {} : { after: next }),
     };
   };
   const all = replies.map(ready);

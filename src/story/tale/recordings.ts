@@ -98,8 +98,8 @@ export const RECORDINGS: Readonly<Record<1 | 2 | 3 | 4 | 5 | 6 | 7, Recording>> 
       say('rec-7-not-1', 'harbour', 'The engine desk is not answering.'),
       say('rec-7-get-them', 'desk', 'The leaders\' room! Did you get them?'),
       say('rec-7-not-2', 'harbour', 'I rang at once. They are not answering.'),
-      say('rec-7-door', 'door', 'We need boats at the east door.'),
-      say('rec-7-coming-1', 'harbour', 'Somebody else is already coming.'),
+      // Everybody has heard that call by now, on recording six.
+      { noise: 'The east door rings. We know what it was told.' },
       say('rec-7-thirty', 'lifeboat', 'This is the lifeboat. Lifeboat has room for thirty. Please advise.'),
       say('rec-7-coming-2', 'harbour', 'Somebody else is already coming.'),
       say('rec-7-wait', 'lifeboat', 'Thank you. Lifeboat will wait.'),

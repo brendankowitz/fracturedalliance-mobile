@@ -6,9 +6,11 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { urlOf } from '@render/pictures';
 import type { CueName } from '../../audio/cues';
 import { speech } from '../../audio/speech';
+import { useLeaving } from '../../audio/useSpeech';
 import { called } from '../../rockName';
 import type { Session } from '../../Session';
 import type { Call, GlassLook, Reply } from '../../story';
+import { voicesInCall } from '../../story/call';
 import { hides, rivalOf } from '../../story/who';
 import { Replies } from '../Calling';
 import { Figure } from '../Figure';
@@ -85,6 +87,7 @@ export function GlassCall({ session, call, answer, cue, calm }: { readonly sessi
   const early = useRef(session.touched);
   const connect = (): void => { stood.current = pane.current?.getBoundingClientRect().top ?? null; cue('answer'); setLine(look); };
 
+  useLeaving();
   useEffect(() => {
     if (open) return undefined;
     // The face and the voice are fetched while it rings.
@@ -111,10 +114,13 @@ export function GlassCall({ session, call, answer, cue, calm }: { readonly sessi
   const meant = (event: MouseEvent): void => { if (early.current && event.detail > 0) event.stopPropagation(); early.current = false; };
   useEffect(() => {
     if (!open) return undefined;
-    // Their own voice, or else the one short sound by which they are known.
+    // All of it, whatever we reply, so that the next page can speak as soon as it is tapped.
+    speech.ready(voicesInCall(call));
+    // Their own voice, or else, also when that does not come, the one short sound by which they are known.
     const voice = speech.say(call.voiced ?? []), { own } = LOOKS[look];
-    if (voice === null && own !== undefined) cue(own);
     let gone = false;
+    const known = (): void => { if (!gone && own !== undefined) cue(own); };
+    if (voice === null) known(); else void voice.then((heard) => { if (!heard) known(); });
     const quiet = (): void => { if (!gone) setSilent(call.id); }, clock = setTimeout(() => { if (voice === null) quiet(); else void voice.then(quiet); }, call.lines.join('').length * LETTER);
     return () => { gone = true; clearTimeout(clock); speech.hush(); };
     // What is said is the same for as long as its name is.

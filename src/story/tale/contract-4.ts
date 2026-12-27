@@ -3,6 +3,8 @@ import { FETCHING } from './contract-3';
 import { ABOUT_THREE } from './recordings';
 import type { TaleContract } from './types';
 
+/** Whoever has signed a truce with Vex before contract 5, however they came to it. The game itself leaves this mark. */
+export const SIGNED = 'truce-signed';
 /** What Odo says of each demand, by its id in ../people.ts. The demands themselves are the same as ever. */
 export const ODO_ON_DEMANDS: Readonly<Record<string, string>> = {
   'vex-1': 'Forty credits, to exist! I have existed for free for years. Say no.',

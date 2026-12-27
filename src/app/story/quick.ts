@@ -17,7 +17,7 @@ const FORCED: Tale = { ...NEW_TALE, vex: 'stormed', elder: 'pushed' };
 /** Whoever rings as a belt after the new story begins. After that the glass stays dark. */
 function firstCall(state: GameState, scenario: Scenario, { path, tale, ended }: Charter): Call | null {
   const end = LEFT_BY[scenario], { TALE_ENDINGS, isFor } = taleWords(), { vex, elder, kept } = ended === end && tale != null ? tale : FORCED;
-  const calls = TALE_ENDINGS[end].belt.calls.filter(({ only }) => isFor(only, { path, guest: true, vex, elder, kept: kept.length })), n = state.seed % calls.length, talk = calls[n];
+  const calls = TALE_ENDINGS[end].belt.calls.filter(({ only }) => isFor(only, { path, guest: true, vex, elder, kept: kept.length, heard: [] })), n = state.seed % calls.length, talk = calls[n];
   if (talk === undefined || state.quick.demands > 0) return null;
   return { ...toCall(state, { id: `belt-${scenario}-${n}`, replies: [{ text: 'Goodbye' }], ...talk, who: talk.who === 'somebody' ? 'crew' : talk.who }, { close: () => [{ type: 'answered' }] }), ...(talk.look === undefined ? {} : { look: talk.look }) };
 }

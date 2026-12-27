@@ -7,6 +7,7 @@ import { colonyAt, type Colony, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import type { Command, GameEvent } from '@game/systems';
 import type { Looks } from '@render/Stage';
+import { TRUCE_SIGNED } from '@progress/profile';
 import { greeted, NO_CHARTER, nextCall, useless, type Call, type Charter, type Reply } from './story';
 import { TELLS } from './tells';
 import type { ViewId } from './views/view';
@@ -20,7 +21,7 @@ const QUIET_SECONDS = 15;
 const REDRAW_SECONDS = 0.12;
 /** Kept with the calls that were heard. */
 const READ = '7-read';
-/** The same, with how many steps of the last scene have been heard behind it. */
+/** The same, with how many steps of the last scene have been heard behind it, and how many pages of the next one. */
 const TOLD = '7-told-';
 /** Kept with the calls that were heard, and forgotten with them once the contract is over or begun again. */
 const PLAYS_ON = 'plays-on';
@@ -101,8 +102,8 @@ export class Session {
   get hasRead(): boolean { return this.heard.includes(READ); }
   read(): void { this.heard = [...this.heard, READ]; this.changed(); }
   /** How many steps of the last scene have been heard. Whoever opens the game again in the middle of it goes on from there. */
-  get told(): number { return Number(this.heard.find((id) => id.startsWith(TOLD))?.slice(TOLD.length) ?? 0); }
-  toldOn(steps: number): void { this.heard = [...this.heard.filter((id) => !id.startsWith(TOLD)), `${TOLD}${String(steps)}`]; this.changed(); }
+  get told(): { readonly steps: number; readonly pages: number } { const [steps = 0, pages = 0] = this.heard.find((id) => id.startsWith(TOLD))?.slice(TOLD.length).split('-').map(Number) ?? []; return { steps, pages }; }
+  toldOn(steps: number, pages = 0): void { this.heard = [...this.heard.filter((id) => !id.startsWith(TOLD)), `${TOLD}${String(steps)}-${String(pages)}`]; this.changed(); }
   /** Whether everything has been said after the last act, or null before it is over. */
   get #allSaid(): boolean | null { const { settled, phase } = this.state.harbour; return settled ? phase === 'over' : null; }
   /** While we stand at the harbour gate nothing goes on, nor does it once all is over. Whoever goes back up from the gate to build lets it. */
@@ -114,10 +115,19 @@ export class Session {
   get #pace(): number { return !this.#byHand ? this.speed : Math.min(1, this.speed); }
 
   send(command: Command): boolean {
+    if (command.type === 'join' && command.how === 'asked' && this.#hearFirst()) return false;
     const events = apply(this.state, command);
     this.#tell(events);
     this.changed();
     return events.length > 0;
+  }
+
+  /** In the new story, whatever is still to be said before the Elder can be asked is said now, also while the game stands still. */
+  #hearFirst(): boolean {
+    if (!this.glass || this.call !== null) return false;
+    this.call = nextCall(this.state, this.heard, this.#charter, [...this.#ignored.keys()]);
+    if (this.call !== null) this.changed();
+    return this.call !== null;
   }
 
   /** Moves on by real seconds. */
@@ -167,7 +177,7 @@ export class Session {
     this.call = next;
     if (this.#answered !== null) { this.changed(); return; }
     // One that waits leaves the state when it is answered, and may come again.
-    if (!waits) this.heard = [...this.heard, id];
+    if (!waits) this.heard = [...this.heard, id, ...(given.leaves === undefined ? [] : [given.leaves])];
     for (const effect of given.cost ?? []) this.send({ type: 'effect', rock, effect });
     for (const command of given.then) this.send(command);
     if (given.opens !== undefined) this.weighing = given.opens;
@@ -176,6 +186,8 @@ export class Session {
   }
 
   #tell(events: readonly GameEvent[]): void {
+    // Contract 5 asks whether there was one before it.
+    if (this.state.tale !== null && Number.parseInt(this.state.contract) < 5 && !this.heard.includes(TRUCE_SIGNED) && events.some((event) => event.type === 'truceSigned' && event.who === 'kryll')) this.heard = [...this.heard, TRUCE_SIGNED];
     if (events.some(({ type }) => type === 'atTheDoor')) this.#away = false;
     if (events.some(({ type }) => type === 'ramBegan')) { this.open('burn'); this.rock = 0; }
     if (events.some(({ type }) => type === 'ramOver')) this.visit(0);

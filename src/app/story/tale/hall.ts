@@ -1,5 +1,6 @@
 /** Inside the courthouse: who speaks when, where Odo goes meanwhile, and how it ends. The words are in src/story/tale. */
 import type { Tale } from '@game/tale';
+import { lastingNames } from '@progress/profile';
 import type { Courthouse, Place } from '@render/Courthouse';
 import type { Step } from '../../../story/tale/court';
 import type { Recording } from '../../../story/tale/recordings';
@@ -18,9 +19,9 @@ const GOES: Readonly<Record<string, Place>> = { 'storm-tidy': 'middle', 'storm-c
 
 const isTalk = (step: Step): step is Extract<Step, { who: unknown }> => 'who' in step;
 /** The scene as this charter has it. */
-export function sceneFor(steps: readonly Step[], vex: Tale['vex'], { elder, kept }: Tale, path: readonly string[]): Step[] {
+export function sceneFor(steps: readonly Step[], vex: Tale['vex'], { elder, kept }: Tale, path: readonly string[], heard: readonly string[] = []): Step[] {
   const { isFor } = taleWords();
-  return steps.filter(({ only }) => isFor(only, { path, guest: true, vex, elder, kept: kept.length }));
+  return steps.filter(({ only }) => isFor(only, { path, guest: true, vex, elder, kept: kept.length, heard: lastingNames(heard) }));
 }
 
 /** `brokenOff` when the game has gone elsewhere. Then it has not been read, and begins from the top the next time. */
@@ -100,7 +101,7 @@ export class Reading {
     this.#picture?.draw(this.place, this.plays, dt);
   }
   breakOff(): void { this.#end('brokenOff'); }
-  #end(how: HowEnded): void { if (this.#over) return; this.#over = true; speech.hush(); this.#told.done(how); }
+  #end(how: HowEnded): void { if (this.#over) return; this.#over = true; speech.leave(); this.#told.done(how); }
 }
 
 /** Goes in. The contract waits in the save meanwhile, and is won with the command that says that we have read the record. */
@@ -116,7 +117,7 @@ export async function openHall(game: Game): Promise<void> {
   if (loaded === null) { session.enter(false); return; }
   const [Picture] = loaded;
   if (game.screen !== 'play' || game.session !== session) return;
-  const { COURT, RECORDINGS, voicesIn } = taleWords(), steps = sceneFor(COURT, how, tale, [session.state.contract]);
+  const { COURT, RECORDINGS, voicesIn } = taleWords(), steps = sceneFor(COURT, how, tale, [session.state.contract], session.heard);
   speech.ready(voicesIn(steps));
   const reading = new Reading(steps, RECORDINGS[5], {
     cue: (name) => { game.cue(name); }, changed: () => { game.redraw(); },

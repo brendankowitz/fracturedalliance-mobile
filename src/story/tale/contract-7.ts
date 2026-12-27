@@ -1,5 +1,5 @@
 /** Contract 7: the harbour, and everybody we asked. The choice at its gate, and what follows, are in endings.ts. */
-import { PLAY_SIX } from './contract-6';
+import { PLAY_SIX, SIX_READ } from './contract-6';
 import type { Step } from './court';
 import { WON_BY_FORCE } from './endings';
 import { spoken, type TaleContract } from './types';
@@ -18,17 +18,21 @@ export const CONTRACT_7: TaleContract = {
   ],
   mid: [
     {
-      id: '7-empty-hall', only: PUSHED, when: 'As soon as that is answered', ...PLAY_SIX[0],
-      replies: [{ text: 'Go on', after: [
-        PLAY_SIX[1],
+      id: '7-empty-hall', only: { ...PUSHED, unheard: SIX_READ }, who: 'odo', when: 'As soon as that is answered', lines: ['The scratched one is clean, my friend. I finished it last night.', 'I had meant to play it to the Elder. This is where they would have sat.'],
+      replies: [{ text: 'Play recording six', after: [
+        ...PLAY_SIX,
         { who: 'odo', plain: 'It plays in an empty hall. The lamps have been switched off, in a row.', lines: ['That is him. That is how he said it to me. With the little stop in the middle.', 'They could have told everybody whose voice that is. They were the only ones who could. ...It is a very big hall.'] },
       ] }],
+    },
+    {
+      id: '7-empty-chairs', only: { ...PUSHED, heard: SIX_READ }, who: 'odo', when: 'As soon as that is answered', lines: ['They heard it to the end, my friend, and they trusted us with whose voice it was. And we pushed them all the same.'],
+      plain: 'Their hall is empty. The lamps have been switched off, in a row.', replies: [{ text: 'I know, Odo' }],
     },
     { id: '7-pushed-vex', who: 'vex', only: { vex: 'asked', elder: 'pushed' }, when: 'Day 2 or later', lines: ['You have joined two places without a form. I would overlook the form.', 'You asked me, captain. I had thought that it was a habit.'], replies: [{ text: 'There was no time', after: [{ who: 'vex', lines: ['There was no time that night, either. I stamped it.'] }] }] },
     { id: '7-friend-vex', who: 'vex', only: { vex: 'asked' }, when: 'After the first harbour raid, while the court ships are still beside ours', lines: ['Some of my ships will fly beside you. If anybody asks, you are under arrest.', 'You are being arrested in the direction of the door.'], replies: [{ text: 'I will come quietly' }] },
     { id: '7-friend-elder', who: 'elder', only: ASKED, when: 'After the first harbour raid, while the Elder\'s ships are still beside ours', lines: ['We are here. We brought everyone. Some of us brought chairs.'], replies: [{ text: 'It is good to see you' }] },
     { id: '7-alone-vex', who: 'crew', only: { vex: 'stormed' }, when: 'After the first harbour raid', lines: ['No court ships, captain. We did look. We had left a gap for them.'], replies: [{ text: 'Close the gap' }] },
-    { id: '7-alone-elder', who: 'crew', only: PUSHED, when: 'After the second harbour raid', lines: ['There is one lamp on, in one of the Elder\'s ships. A long way behind us. It is not coming any closer.', 'Hobb waved. We think that it saw.'], replies: [{ text: 'Leave our lamps on too' }] },
+    { id: '7-alone-elder', who: 'crew', only: PUSHED, when: 'After the second harbour raid', lines: ['There is one lamp on, in one of the Elder\'s ships. A long way behind us. It is not coming any closer.', 'Hobb, who does our lamps, waved one at it. We think that it saw.'], replies: [{ text: 'Leave our lamps on too' }] },
     { id: '7-crew', who: 'crew', when: 'Day 30 or later', lines: ['You can see the old street plan from up here. That was the station. That was a park.', 'Half of us are from down there, you know. We never said. You never asked, and that was kind.'], replies: [{ text: 'Which street was yours?', after: [{ who: 'crew', lines: ['Lamp Street, mostly. The cook says that she was two doors down from a very good bakery. The cook says so every day.'] }] }] },
     { id: '7-helion', who: 'helion', when: 'Day 45 or later', lines: ['Helion reminds you that anything found on company time belongs to the company.', 'This includes rocks, ore, recordings, and any feelings about the recordings.'], replies: [{ text: 'I do not work for you' }] },
     { id: '7-odo', who: 'odo', when: 'Day 60 or later', lines: ['I can see my kitchen from here. The light is on, and somebody has tidied it.', 'Do you know what I keep thinking about? He always held my coat. I never once asked him if he was cold.'], replies: [{ text: 'Nearly home, Odo' }] },
@@ -58,7 +62,7 @@ export const IF_KEPT: Readonly<Record<1 | 2 | 3 | 4, string>> = {
 };
 export const ALWAYS_PLAYED: Readonly<Record<5 | 6, string>> = {
   5: 'The click. The girl who works the switchboard now has put her hand over her mouth. She knows that click.',
-  6: 'The east door. They have all gone very quiet. They all know somebody who talks like that.',
+  6: 'The last of it: "No, no. Somebody else is... already coming." They have all gone very quiet. They all know somebody who talks like that.',
 };
 export const WHAT_THEY_THINK: readonly Step[] = [
   { only: { kept: [4, 4] }, who: 'crew', lines: ['That is the whole set, captain. From the countdown to the east door. Nobody is calling it a trick.'] },

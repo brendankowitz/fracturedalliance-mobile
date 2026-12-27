@@ -4,7 +4,7 @@ import { CONTRACTS, type ContractId } from '@game/contracts';
 import { isBroken } from '@game/relations';
 import { losers, refusedBy } from '@game/sides';
 import { dayOf, underAttack, type GameState } from '@game/state';
-import { FETCHED, LASTING, REMEMBERED, SOS_HEARD } from '@progress/profile';
+import { FETCHED, LASTING, lastingNames, REMEMBERED, SOS_HEARD } from '@progress/profile';
 import { CAPTAINS } from '../../story/captains';
 import { CONTRACT_STORY, type ContractStory } from '../../story/contracts';
 import { ENDINGS } from '../../story/endings';
@@ -67,7 +67,7 @@ function copyCall(state: GameState, heard: readonly string[]): Call | null {
   return due === undefined ? null : toCall(state, due);
 }
 /** What this charter has come to, for words that are only said in some. */
-const soFar = ({ tale, contract }: Chapter, path: readonly ContractId[], heard: readonly string[] = []): SoFar => ({ path: [...path, contract], guest: heard.includes(FETCHED), vex: tale?.vex ?? null, elder: tale?.elder ?? null, kept: tale?.kept.length ?? 0 });
+const soFar = ({ tale, contract }: Chapter, path: readonly ContractId[], heard: readonly string[] = []): SoFar => ({ path: [...path, contract], guest: heard.includes(FETCHED), vex: tale?.vex ?? null, elder: tale?.elder ?? null, kept: tale?.kept.length ?? 0, heard: lastingNames(heard) });
 /** The name a call is kept under once it was heard. */
 const nameOf = ({ id, once }: TaleCall): string => (once === true ? LASTING + id : id);
 
@@ -117,17 +117,17 @@ function tabCall(state: GameState, heard: readonly string[]): Call | null {
 }
 
 /** What somebody has to say about how a contract ended. After a war it is whoever lost it, or whoever won it over us: the one we refused, or whose ships are there when we took no side. */
-export function lastWord(state: GameState, how: 'won' | 'late' | 'command'): Said {
+export function lastWord(state: GameState, how: 'won' | 'late' | 'command', heard: readonly string[] = []): Said {
   const story = storyOf(state), { won, lost, forced } = story, war = 'war' in story ? story.war : undefined, against = refusedBy(state) ?? state.rocks[0].ships.map(({ side }) => side).find((side) => side === 'hollum' || side === 'grund') ?? null, beaten = losers(state).find((who) => isBroken(state, who));
   const { harbour: { end } } = state, byForce = end === null ? state.joining.pieces.at(-1)?.how === 'pushed' : end === 'force';
   if (how === 'won' && forced !== undefined && byForce) return forced;
-  if (how === 'won') return (beaten === undefined ? undefined : war?.beaten[beaten]) ?? oneOf(state, won);
-  return oneOf(state, how === 'late' ? lost.deadline : (against === null ? undefined : war?.beatUs[against]) ?? lost.command);
+  if (how === 'won') return (beaten === undefined ? undefined : war?.beaten[beaten]) ?? oneOf(state, won, heard);
+  return oneOf(state, how === 'late' ? lost.deadline : (against === null ? undefined : war?.beatUs[against]) ?? lost.command, heard);
 }
 /** The one that is for this charter. The last is for whoever none was written for. */
-function oneOf(state: GameState, words: TaleTalk | OneOf): TaleTalk {
+function oneOf(state: GameState, words: TaleTalk | OneOf, heard: readonly string[]): TaleTalk {
   if ('who' in words) return words;
-  const now = soFar(state, []), found = words.find(({ only }) => isFor(only, now)) ?? words.at(-1);
+  const now = soFar(state, [], heard), found = words.find(({ only }) => isFor(only, now)) ?? words.at(-1);
   if (found === undefined) throw new Error(`Nobody has a last word on contract ${state.contract}`);
   return found;
 }

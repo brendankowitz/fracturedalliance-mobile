@@ -91,8 +91,8 @@ it.each([['-open', ALL, ['last-four', 'last-four'], 'Somebody rang. Somebody pic
   while (screen.queryByTestId('answer') !== null) { if (screen.queryByTestId('recording') !== null) recordings += panel.text(); seen.push(...['last-four', 'last-one'].filter((id) => screen.queryByTestId(id) !== null)); panel.tap('answer'); }
   expect(seen).toEqual(chairs);
   // One recording, from its first page to its last, and every word of it.
-  expect(recordings.match(/1 of \d/g)).toEqual(['1 of 7']);
-  expect(recordings).toContain('7 of 7');
+  expect(recordings.match(/1 of \d/g)).toEqual(['1 of 6']);
+  expect(recordings).toContain('6 of 6');
   const { heard, after } = taleWords().RECORDINGS[7], said = say.mock.calls.flat(2), { TALE_ENDINGS, voicesIn, voicesOn } = taleWords();
   expect(new Set(said).size).toBe(said.length);
   expect(said).toEqual(expect.arrayContaining([...voicesOn({ heard }), ...voicesIn([TALE_ENDINGS[where === '-open' ? 'choice' : 'force'].lastCall])]));
@@ -110,10 +110,10 @@ it.each(['-open', '-over'] as const)('the last scene goes on where it was when t
   cleanup();
   session = await at(where, ALL);
   for (let taps = 0; taps < whole.length; taps += 1) {
-    const panel = show(session), steps = session.told;
+    const panel = show(session), told = (): string => JSON.stringify(session.told), before = told();
     heard.push(panel.text());
-    // A recording is played again from its beginning, so it is heard to its end here.
-    do panel.tap('answer'); while (session.told === steps && screen.queryByTestId('last') === null);
+    // What is said to an answer belongs to its step.
+    do panel.tap('answer'); while (told() === before && screen.queryByTestId('last') === null);
     cleanup();
     session = new Session(session.state, session.heard, true);
     show(session);
@@ -121,7 +121,7 @@ it.each(['-open', '-over'] as const)('the last scene goes on where it was when t
     cleanup();
     if (over) break;
   }
-  expect(heard.length).toBeGreaterThan(5);
+  expect(heard.filter((text) => /\d of 6/.test(text))).toHaveLength(6);
   expect(new Set(heard).size).toBe(heard.length);
   expect(whole.filter((text) => heard.includes(text))).toEqual(heard);
   show(session);

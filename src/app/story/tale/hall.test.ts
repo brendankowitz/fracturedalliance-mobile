@@ -34,7 +34,7 @@ afterEach(() => { vi.restoreAllMocks(); speech.goesOn = false; });
 
 describe('the scene in the courthouse', () => {
   it('has every line of it spoken once, and is announced by a small noise only where nobody was recorded', () => {
-    const say = vi.spyOn(speech, 'say').mockReturnValue(Promise.resolve()), { reading, cues } = begin(scene('asked', 4)), said = through(reading), { voicesOn, RECORDINGS } = taleWords();
+    const say = vi.spyOn(speech, 'say').mockReturnValue(Promise.resolve(true)), { reading, cues } = begin(scene('asked', 4)), said = through(reading), { voicesOn, RECORDINGS } = taleWords();
     expect(say.mock.calls.flat(2).sort()).toEqual([...said, ...voicesOn(RECORDINGS[5])].sort());
     expect(cues).not.toContain('hail');
     expect(cues).toContain('click');
@@ -58,6 +58,12 @@ describe('the scene in the courthouse', () => {
     expect(asked.filter((id) => id.startsWith('storm-'))).toEqual([]);
     expect(stormed.filter((id) => id.startsWith('court-'))).toEqual([]);
     for (const said of [asked, stormed]) { expect(said).toContain('turn-words'); expect(said).toContain('marlow-resigned'); expect(new Set(said).size).toBe(said.length); }
+  });
+  it('has Marlow and Odo come back only to what was really said', () => {
+    const { COURT } = taleWords(), said = (...heard: readonly string[]): string => sceneFor(COURT, 'asked', { ...NEW_TALE, vex: 'asked' }, ['5a'], heard).flatMap((step) => ('voiced' in step ? step.voiced ?? [] : [])).filter((id) => /marlow-(fish|pipes|odo)|turn-(once|quick)/.test(id)).join(' ');
+    expect(said()).toBe('turn-quick marlow-odo');
+    expect(said('captain-3-breathing')).toBe('turn-quick marlow-pipes');
+    expect(said('captain-3-breathing', 'captain-3-flour', 'captain-3-funeral')).toBe('turn-once marlow-fish');
   });
   it('knows how many of the recordings were kept', () => {
     const lines = ([0, 2, 4] as const).map((kept) => through(begin(scene('stormed', kept)).reading).filter((id) => id.startsWith('marlow-kept')));
