@@ -8,6 +8,7 @@ import { canVisit, homeOf, isSpared, MOST_TRUST, raidsBy, truceLeft } from '@gam
 import { DAY, ORE, ORES } from '@game/content';
 import { breaksTruce, fleetDays, hasDock, isFlagship, isHome, sailors, stuck, type FleetCommand } from '@game/fleet';
 import { FREIGHTER, flightOf, freightTrip, resale, waitsFor, type Cargo, type Route } from '@game/freight';
+import { harbourRock } from '@game/harbour';
 import { barred } from '@game/joining';
 import { enginesOn, flightPlan } from '@game/move';
 import { RUN_UP, runLacks } from '@game/ram';
@@ -27,6 +28,7 @@ import { days as inDays, guns } from '../tells/words';
 import { Card } from './Card';
 import { BuyerCard, CourtCard } from './court';
 import { WinCard } from './joining';
+import { HarbourCard, isTheHarbour } from './harbour';
 import { MoveButton, MoveCard, RamButton, RamWords, UnderWay, canMove, planMove } from './moving';
 import type { Drag, View } from './view';
 import './scan.css';
@@ -334,7 +336,7 @@ function ScanPanel({ session }: { readonly session: Session }): ReactElement | n
   );
   if (spot !== null) return <>{list}<div className="slot" key="move"><MoveCard session={session} spot={spot} back={() => { hold(session, spot.beside, spot.beside === null ? null : 0); }} gone={() => { hold(session, null); }} /></div></>;
   if (rock === null) return list;
-  return <>{list}<div className="slot" key={rock}>{isCourt ? <CourtCard session={session} rock={rock} close={close} /> : look === 'map-helion' ? <BuyerCard session={session} rock={rock} close={close} /> : owner === 'us' ? <Ours session={session} rock={rock} /> : owner === null ? <Free session={session} rock={rock} /> : owner === contractOf(session.state).joins?.who ? <WinCard session={session} rock={rock} who={owner} /> : <Theirs session={session} rock={rock} owner={owner} />}</div></>;
+  return <>{list}<div className="slot" key={rock}>{isTheHarbour(session, rock) ? <HarbourCard session={session} rock={rock} close={close} /> : isCourt ? <CourtCard session={session} rock={rock} close={close} /> : look === 'map-helion' ? <BuyerCard session={session} rock={rock} close={close} /> : owner === 'us' ? <Ours session={session} rock={rock} /> : owner === null ? <Free session={session} rock={rock} /> : owner === contractOf(session.state).joins?.who ? <WinCard session={session} rock={rock} who={owner} /> : <Theirs session={session} rock={rock} owner={owner} />}</div></>;
 }
 
 /** The day after which there is time for scouting in a contract that is about crates. */
@@ -344,6 +346,8 @@ function hint({ state, looks }: Session): string | null {
   const hit = homes(state).find(underAttack);
   if (hit !== undefined) return `Raiders at ${nameOf(state, hit.rock)}! Tap it, and go there.`;
   if (looks.map.fleet === true) return 'Pull a line to where the fleet should go.';
+  const dock = harbourRock(state);
+  if (dock !== undefined && state.harbour.phase === 'away' && state.burn.flight === null) return canMove(state) ? `Tap ${nameOf(state, dock.id)} to take the whole rock there.` : `The whole rock has to fly to ${nameOf(state, dock.id)}. Build a rock engine under Rock.`;
   if (isLast(state) && state.court.phase === 'way' && canMove(state)) return `Tap ${courtRock(state)?.name ?? 'Tribunal'} to take the whole rock there.`;
   if (state.court.phase === 'sell' && canMove(state)) return 'Tap Helion’s ship to take the record there.';
   const whom = contractOf(state).joins?.who, theirs = whom === undefined ? undefined : homeOf(state, whom);

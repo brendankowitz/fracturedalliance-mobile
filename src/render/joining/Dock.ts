@@ -1,9 +1,10 @@
 /** Beside the harbour: at its gate, and while it is pushed in, one deck after another. It reads the state and never changes it. */
 import { Container, Graphics, Sprite, type Application } from 'pixi.js';
-import { TAU, type Point } from '@game/board';
+import { ground, TAU, type Point } from '@game/board';
 import { betweenPush, coverOf, DECKS, FERRIES, nearest, pushedIn, RANGE, WIDE, type Push, type Threat } from '@game/push';
 import { PUSHED_TO } from '@game/harbour';
-import type { GameState } from '@game/state';
+import { inPicture } from '@game/raid';
+import { colonyAt, type GameState } from '@game/state';
 import type { GameEvent } from '@game/systems';
 import { place, type Art } from '../art';
 import { Effects } from '../Effects';
@@ -18,7 +19,8 @@ import { Turned } from '../Turned';
 import { Beside } from './Beside';
 import { BERTHS, FERRY, Harbour, HORNS, LOCKS } from './Harbour';
 import { Joint, seamAt } from './Joint';
-import type { Noise } from './Meeting';
+import { WINDOWS, type Noise } from './Meeting';
+import { fitAll } from './pieces';
 
 /** What the player holds over it: nothing. */
 export type DockLook = null;
@@ -37,6 +39,8 @@ const ROUND = 0.34, HORN = 1.6, SPARKS = 0.34;
 const AWAY = 7, WALK = 3.4;
 /** Seconds after everything has stopped until the light in Odo's kitchen goes out as well. It is the last. */
 const KITCHEN = 2.6;
+/** Seconds that it takes to step back, once it is over, until all of Concord is on the screen. */
+const STEPS_BACK = 5;
 const GUN = gunOf('turret'), GUN_SIZE = 1;
 
 const ease = (p: number, from = 0, to = 1): number => { const q = Math.max(0, Math.min(1, (p - from) / (to - from))); return q * q * (3 - 2 * q); };
@@ -85,6 +89,8 @@ export class Dock implements Scene<DockLook> {
   #barrel = 0;
   #push = 0;
   #off: Point = TOUCH;
+  /** How far we have stepped back to see all of Concord, from 0 to 1. */
+  #back = 0;
 
   constructor(app: Application, art: Art) {
     this.#app = app;
@@ -113,10 +119,11 @@ export class Dock implements Scene<DockLook> {
     this.#shade.clear().rect(0, 0, width, height).fill({ color: 0x05060d, alpha: 0.34 });
   }
   /** Keeps both of them between the panels: ours low, and the harbour over its left shoulder. */
-  #frame(gap: number): void {
+  #frame(gap: number, all: readonly Point[]): void {
     const { width, height } = this.#app.screen, { top, bottom } = this.#room, free = Math.max(200, height - top - bottom), scale = Math.min(width / WIDTH, free / (HIGH + 0.45 * gap)), over = Math.max(0, free - (HIGH + gap) * scale);
-    this.#world.scale.set(scale);
-    this.#world.position.set(width / 2 + 140 * scale, height - bottom - over / 2 - 226 * scale);
+    const fit = fitAll(all, width, height, top, bottom), p = ease(this.#back), mix = (from: number, to: number): number => from + (to - from) * p;
+    this.#world.scale.set(mix(scale, fit.scale));
+    this.#world.position.set(mix(width / 2 + 140 * scale, fit.x), mix(height - bottom - over / 2 - 226 * scale, fit.y));
   }
 
   /** What becomes of whatever he sends, and of whoever leaves. */
@@ -141,16 +148,17 @@ export class Dock implements Scene<DockLook> {
     const { harbour } = state, push = harbour.push === undefined ? null : betweenPush(harbour.push, part);
     this.#time += dt;
     this.#wake(state);
-    const gap = push?.gap ?? (harbour.phase === 'gate' ? AT_THE_GATE : 0), p = push === null ? Number(harbour.settled) : pushedIn(push);
+    const byForce = harbour.end === 'force', gap = push?.gap ?? (byForce ? 0 : AT_THE_GATE), p = push === null ? Number(byForce && harbour.settled) : pushedIn(push);
     // The gate is nearer to us than anything else there, and it goes under first.
     this.#off = { x: TOUCH.x + (PUSHED_TO.x - TOUCH.x) * p - gap * 0.1, y: TOUCH.y + (PUSHED_TO.y - TOUCH.y) * p - gap + (motion.calm || gap === 0 ? 0 : Math.sin(this.#time * 0.45) * 2) };
     this.#harbour.view.position.set(this.#off.x, this.#off.y);
-    this.#frame(gap);
+    this.#back = harbour.settled ? (motion.calm ? 1 : Math.min(1, this.#back + dt / STEPS_BACK)) : 0;
+    this.#frame(gap, [this.#off, ...state.joining.pieces.map(({ at }) => at)]);
     this.#below.begin();
     this.#above.begin();
     this.#marks.clear();
     const left = push === null ? BERTHS.length : FERRIES.slice(push.deck + (push.phase === 'pushing' ? 1 : 0)).reduce((sum, n) => sum + n, 0) - (push.phase === 'clearing' ? (FERRIES[push.deck] ?? 0) - push.inside : 0);
-    this.#harbour.update({ streets: harbour.streets, open: harbour.streets.every((street) => street === 'open'), ferries: Math.min(BERTHS.length, left), kitchen: !harbour.settled && (push === null || (push.phase !== 'resting' && (push.phase !== 'quiet' || push.since < KITCHEN))) }, 1, dt);
+    this.#harbour.update({ streets: harbour.streets, open: harbour.streets.every((street) => street === 'open'), ferries: Math.min(BERTHS.length, left), kitchen: !(byForce && harbour.settled) && (push === null || (push.phase !== 'resting' && (push.phase !== 'quiet' || push.since < KITCHEN))) }, 1, dt);
     this.#fly(push, dt);
     this.#burn(state, push, dt);
     if (push !== null) {
@@ -160,6 +168,9 @@ export class Dock implements Scene<DockLook> {
       this.#grind(push, dt);
       this.#bind(push, dt);
     }
+    this.#windows(state, 0, { x: 0, y: 0 });
+    // Whoever had it done to them has put their own light out.
+    if (!(byForce && harbour.settled)) for (const { rock, at } of state.joining.pieces) this.#windows(state, rock, at);
     if (harbour.phase === 'gate') this.#crowd(harbour.heard);
     this.#depart(dt);
     this.#gun.visible = push !== null && push.phase !== 'quiet' && push.phase !== 'resting';
@@ -175,10 +186,22 @@ export class Dock implements Scene<DockLook> {
     this.#ours.view.tint = dim(DUSK.ground, EVENING);
     this.#near.addChild(this.#ours.view);
     if (state.joining.pieces.length === 0) return;
-    this.#beside = new Beside(this.#art, state, 0);
+    this.#beside = new Beside(this.#art, state, 0, false);
     for (const view of [this.#beside.behind, this.#beside.between, this.#beside.before]) view.tint = dim(DUSK.ground, EVENING);
     this.#near.addChildAt(this.#beside.behind, 0);
     this.#near.addChild(this.#beside.between, this.#beside.before);
+  }
+
+  /** The light in the windows of one of our rocks, where anybody lives. */
+  #windows(state: GameState, rock: number, at: Point): void {
+    const colony = colonyAt(state, rock);
+    if (colony === undefined || colony.people === 0) return;
+    for (const { kind, cell, on } of colony.buildings) {
+      const high = WINDOWS[kind], p = inPicture(ground(cell));
+      if (high === undefined || !on) continue;
+      this.#above.spot(at.x + p.x, at.y + p.y - high, 54, AMBER, 0.34);
+      this.#above.spot(at.x + p.x, at.y + p.y - high, 18, 0xffe6b0, 0.5);
+    }
   }
 
   /** Everybody who has come to the gate to hear, each with a lantern. The more of it they believe, the more of them there are. */

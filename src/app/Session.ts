@@ -64,7 +64,7 @@ export class Session {
     if (paused) this.speed = 0;
     if (state.burn.run !== null) this.view = 'burn';
     if (state.joining.run !== null) this.view = 'joining';
-    if (state.harbour.push !== undefined || state.harbour.phase === 'gate') this.view = 'dock';
+    if (state.harbour.push !== undefined || state.harbour.phase === 'gate' || this.#allSaid === false) this.view = 'dock';
     this.#look();
     this.#ring();
   }
@@ -90,8 +90,10 @@ export class Session {
   toDoor(): void { this.#away = false; this.changed(); }
   get hasRead(): boolean { return this.heard.includes(READ); }
   read(): void { this.heard = [...this.heard, READ]; this.changed(); }
-  /** While we stand at the harbour gate nothing goes on. Whoever goes back up to build lets it. */
-  get atGate(): boolean { return this.state.harbour.phase === 'gate' && this.view === 'dock'; }
+  /** Whether everything has been said after the last act, or null before it is over. */
+  get #allSaid(): boolean | null { const { settled, phase } = this.state.harbour; return settled ? phase === 'over' : null; }
+  /** While we stand at the harbour gate nothing goes on, nor does it once all is over. Whoever goes back up from the gate to build lets it. */
+  get atGate(): boolean { return this.#allSaid === false || (this.state.harbour.phase === 'gate' && this.view === 'dock'); }
   get stopped(): boolean { return this.speed === 0 || this.atGate || this.covered || this.state.result !== null; }
 
   /** The rock is being flown by hand, so Fast has to wait until that is over, and so has everybody who would ring. */
@@ -168,6 +170,7 @@ export class Session {
     if (events.some((event) => event.type === 'endChosen' && event.end === 'choice')) { this.visit(0); this.looks.board = { kind: null, cell: null, all: true }; }
     // Both of them at first, as they were a moment ago.
     if (events.some(({ type }) => type === 'joined')) { this.visit(0); this.looks.board = { kind: null, cell: null, all: true }; }
+    if (events.some(({ type }) => type === 'harbourSettled')) { this.open('dock'); this.rock = 0; }
     for (const event of events) if (event.type === 'plansLanded') this.fresh = event.kinds; else if (event.type === 'plansCopied') this.fresh = [event.kind];
     for (const event of events) for (const { notes } of TELLS) {
       const note = (notes?.[event.type] as ((event: GameEvent, state: GameState) => string | null) | undefined)?.(event, this.state);

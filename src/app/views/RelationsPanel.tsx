@@ -4,7 +4,7 @@ import { ORE } from '@game/content';
 import { orderOf } from '@game/orders';
 import {
   AGENTS, agentDays, agentOut, atPeace, canDeal, canGift, giftFor, canSend, canSign, canVisit, CAUGHT_TRUST, DEALS, dealWith, firstCall, GIFT, giftBrings, hasAgents, hasDeals, homeOf, isBroken, isRaiding, MOST_TRUST, pointless,
-  RIVALS, scapegoat, signsNothing, SLEEP_DAYS, TRUCE, TRUCE_TRUST, truceLeft, type Task,
+  RIVALS, scapegoat, signsNothing, takesNothing, SLEEP_DAYS, TRUCE, TRUCE_TRUST, truceLeft, type Task,
 } from '@game/relations';
 import { enemyOf } from '@game/sides';
 import type { GameState, Rival } from '@game/state';
@@ -81,7 +81,7 @@ function offers(session: Session, who: Rival, openAgent: () => void): readonly O
   const ore = giftFor(state, who), oreName = ORE[ore].name.toLowerCase(), liked = ore === GIFT.likes[who], gifted = relations.gifted.includes(who);
   const gift: Offer = {
     name: gifted ? 'Gift sent' : 'Send a gift', able: canGift(state, who, ore), go: () => { session.send({ type: 'present', who, ore }); },
-    line: gifted ? 'One each contract' : trust === MOST_TRUST ? 'No need for gifts' : `${GIFT.crates} ${oreName}, we have ${stores[ore]}`,
+    line: takesNothing(state, who) ? 'He sends them back' : gifted ? 'One each contract' : trust === MOST_TRUST ? 'No need for gifts' : `${GIFT.crates} ${oreName}, we have ${stores[ore]}`,
     sure: `Send ${GIFT.crates} ${oreName}?`, result: liked ? pleased(state, who) : 'Not what they like. No trust for it',
   };
   const left = truceLeft(state, who);

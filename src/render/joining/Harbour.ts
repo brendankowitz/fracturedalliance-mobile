@@ -27,8 +27,8 @@ export interface HarbourState { readonly streets: readonly Street[]; /** Whether
 export const BESIDE: Point = { x: -262, y: -196 };
 export const NIGHT = 0.7;
 /** As it is when nobody pushes. */
-export function harbourOf({ harbour: { streets, phase } }: GameState): HarbourState {
-  return { streets, open: streets.every((street) => street === 'open'), ferries: BERTHS.length, kitchen: true, low: phase === 'line' };
+export function harbourOf({ harbour: { streets, phase, settled } }: GameState): HarbourState {
+  return { streets, open: streets.every((street) => street === 'open'), ferries: BERTHS.length, kitchen: true, low: phase === 'line' && !settled };
 }
 
 const LOW = 0.3;

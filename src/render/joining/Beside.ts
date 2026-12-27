@@ -22,11 +22,12 @@ export class Beside {
   readonly #near: Near[] = [];
   readonly #joints: { readonly piece: Piece; readonly joint: Joint }[] = [];
 
-  constructor(art: Art, state: GameState, rock: number) {
+  /** `dock` is false for a picture that has the harbour in it already. */
+  constructor(art: Art, state: GameState, rock: number, dock = true) {
     const { pieces } = state.joining, here = placeOf(state, rock) ?? { x: 0, y: 0 }, seen = ({ x, y }: Point): Point => ({ x: x - here.x, y: y - here.y });
     // Whatever lies lower on the screen is nearer to us.
     const all = [{ rock: 0, at: { x: 0, y: 0 } }, ...pieces].filter((one) => one.rock !== rock).sort((a, b) => a.at.y - b.at.y);
-    if (besideHarbour(state)) {
+    if (dock && besideHarbour(state)) {
       const { x, y } = seen(BESIDE);
       this.#harbour = new Harbour(art);
       this.#harbour.view.position.set(x, y);

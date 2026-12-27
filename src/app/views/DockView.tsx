@@ -5,7 +5,7 @@ import { DECKS, FERRIES, nearest, type Push } from '@game/push';
 import { Icon } from '../components/icons';
 import type { Session } from '../Session';
 import { taleWords } from '../story/told';
-import { Gate } from './Gate';
+import { Afterwards, Gate } from './Gate';
 import './joining.css';
 import { Thumb, useKeys } from './thumb';
 import type { View } from './view';
@@ -68,9 +68,10 @@ function Result({ session, push }: { readonly session: Session; readonly push: P
 
 /** Everything on the picture swings the gun, and so does the big button while it is held. */
 function DockPanel({ session }: { readonly session: Session }): ReactElement | null {
-  const { push, phase: where } = session.state.harbour;
+  const { push, phase: where, settled } = session.state.harbour;
   useKeys(thumb, session);
   if (where === 'gate') return <div className="gate"><Gate session={session} /></div>;
+  if (settled) return <div className="gate"><Afterwards session={session} /></div>;
   if (push === undefined) return null;
   const { phase, on, aim } = push;
   if (phase === 'resting') return <Result session={session} push={push} />;
@@ -95,7 +96,7 @@ function DockPanel({ session }: { readonly session: Session }): ReactElement | n
 }
 function DockTop({ session }: { readonly session: Session }): ReactElement {
   const { push } = session.state.harbour;
-  return <header className="metal join-top"><p className="led" role="status">{push === undefined ? 'At the harbour gate' : wordsFor(push)}</p><button type="button" className="key small" aria-label="Menu" onClick={() => { session.setMenu(true); }}><Icon name="menu" /></button></header>;
+  return <header className="metal join-top"><p className="led" role="status">{push !== undefined ? wordsFor(push) : !session.state.harbour.settled ? 'At the harbour gate' : session.state.harbour.end === 'force' ? 'Concord' : 'The harbour is open'}</p><button type="button" className="key small" aria-label="Menu" onClick={() => { session.setMenu(true); }}><Icon name="menu" /></button></header>;
 }
 
 export const dockView: View<'dock'> = {

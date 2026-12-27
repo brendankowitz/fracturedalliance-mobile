@@ -24,3 +24,4 @@
 .sign { display: grid; place-items: center; color: #dfe8ff; } .sign > * { width: 72px; height: 72px; object-fit: contain; } .sign .emblem { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .gate .said { min-height: 104px; } .bar.believed i { background: linear-gradient(180deg, #ffe0a0, #e08a2a); transition: width .6s ease-out; } .gate .gauge b { min-width: 0; }
 .fa .option.way.shut { opacity: .75; filter: saturate(.5); }
+.gate .heard { display: grid; gap: 3px; max-height: 38vh; overflow-y: auto; font-size: 14px; line-height: 1.3; text-shadow: none; } .gate .heard p[class] { color: #8b93a6; }

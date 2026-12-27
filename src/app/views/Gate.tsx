@@ -12,16 +12,24 @@ import { taleWords } from '../story/told';
 import '../components/ending.css';
 
 const WAYS = ['choice', 'force'] as const;
-/** Those of the steps that are for this charter. Nothing is shown at the gate but what somebody says. */
-function mine(state: GameState, steps: readonly Step[]): readonly (TaleTalk & Step)[] {
+type Said = Step & (TaleTalk | { readonly recording: 5 | 6 | 7 });
+/** Those of the steps that are for this charter. */
+function mine(state: GameState, steps: readonly Step[]): readonly Said[] {
   const { tale } = state, { isFor } = taleWords();
-  return steps.flatMap((step) => ('who' in step && tale !== null && isFor(step.only, { path: [], vex: tale.vex, elder: tale.elder, kept: tale.kept.length }) ? [step] : []));
+  return steps.flatMap((step) => (!('page' in step) && tale !== null && isFor(step.only, { path: [], vex: tale.vex, elder: tale.elder, kept: tale.kept.length }) ? [step] : []));
+}
+/** What can be heard on one of them, from its first noise to its last. */
+function Recording({ n, go }: { readonly n: 5 | 6 | 7; readonly go: () => void }): ReactElement {
+  const { title, heard } = taleWords().RECORDINGS[n];
+  return <><div className="led heard" role="status" data-testid="recording"><h2>{title}</h2>{heard.map((each) => ('noise' in each ? <p key={each.noise} className="noise">({each.noise})</p> : <p key={each.id}>{each.text}</p>))}</div><button type="button" className="go whole" data-testid="answer" autoFocus onClick={go}>Go on</button></>;
 }
 /** One after another, and what is said to an answer in between. */
 function Told({ session, steps, done }: { readonly session: Session; readonly steps: readonly Step[]; readonly done: () => void }): ReactElement | null {
   const [left, setLeft] = useState(() => mine(session.state, steps)), [now, ...later] = left;
   if (now === undefined) return null;
-  return <div className="join" key={`${String(left.length)} ${now.lines.join('')}`}><Says talk={now} at={session.state} answer={(after) => { const next = [...mine(session.state, after), ...later]; if (next.length === 0) done(); else setLeft(next); }} /></div>;
+  const go = (after: readonly TaleTalk[]): void => { const next = [...mine(session.state, after), ...later]; if (next.length === 0) done(); else setLeft(next); };
+  if ('recording' in now) return <div className="join" key="recording"><Recording n={now.recording} go={() => { go([]); }} /></div>;
+  return <div className="join" key={`${String(left.length)} ${now.lines.join('')}`}><Says talk={now} at={session.state} answer={go} /></div>;
 }
 
 const believed = (heard: number): string => (heard < 0.25 ? 'Hardly anybody' : heard < 0.45 ? 'Some of them' : heard < 0.7 ? 'Most of them' : 'Nearly all of them');
@@ -82,6 +90,14 @@ export function Gate({ session }: { readonly session: Session }): ReactElement {
   if (session.hasRead) return <Choice session={session} />;
   if (!heard) return <Evidence session={session} done={() => { setHeard(true); }} />;
   return <Told key="think" session={session} steps={[...WHAT_THEY_THINK, THE_CHOICE[shutBecause(state, 'choice') === null ? 'both' : 'force']]} done={() => { session.read(); }} />;
+}
+/** What everybody says when it is over, the last call, and then the last word of all. The picture behind it is all of Concord. */
+export function Afterwards({ session }: { readonly session: Session }): ReactElement | null {
+  const { end } = session.state.harbour, [said, setSaid] = useState(false);
+  if (end === null) return null;
+  const { after, lastCall, last } = taleWords().TALE_ENDINGS[end];
+  if (!said) return <Told session={session} steps={[...after, lastCall]} done={() => { setSaid(true); }} />;
+  return <div className="join"><div className="led center" role="status" data-testid="last"><h2>{last}</h2></div><button type="button" className="go whole" data-testid="close-story" autoFocus onClick={() => { session.send({ type: 'closeStory' }); }}>Put out the light</button></div>;
 }
 /** The way back to it, for whoever wanted to build first. */
 export const GateButton = ({ session }: { readonly session: Session }): ReactElement => <button type="button" className="go down" data-testid="gate" onClick={() => { session.open('dock'); }}>Back to the gate<small>Choose how this ends</small></button>;
