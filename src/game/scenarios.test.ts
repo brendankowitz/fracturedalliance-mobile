@@ -4,7 +4,9 @@ import { BUILDINGS, DAY } from './content';
 import { newGame } from './newGame';
 import { crewOf, goAnyway, goersOf, stayCost, wantOut } from './owned';
 import { FULL_PAY, INSTEAD, isPressing, PATIENCE, PEOPLES, SUPPER, staysHome, type People } from './patches';
+import { canUpgrade } from './plans';
 import { nextRaid } from './raid';
+import { raise } from './raise';
 import { scenarioSetup, scoreOf } from './quick';
 import type { Scenario } from './rules';
 import { at, finished, type GameState } from './state';
@@ -179,6 +181,19 @@ describe('Concord owned', () => {
     until(state, 'undocked');
     expect(state.rocks[0].people).toBe(people - goAnyway(many));
     expect(crewOf(state)).not.toBe(crew);
+  });
+  it('loses at least one of them however few there are, and never runs again as something else', () => {
+    expect([0, 1, 2, 3, 4, 8].map(goAnyway)).toEqual([0, 1, 1, 1, 1, 2]);
+    const state = begin('owned'), [anvil] = state.rocks;
+    step(state);
+    const cell = raise(state, anvil, 'popgun'), gun = cell === null ? undefined : at(anvil, cell);
+    if (gun === undefined) throw new Error('No pop gun');
+    expect(canUpgrade(state, gun)).toBe(true);
+    state.owned.crew = gun.id;
+    apply(state, { type: 'closeDown' });
+    expect(canUpgrade(state, gun)).toBe(false);
+    expect(apply(state, { type: 'upgrade', rock: 0, cell: gun.cell })).toEqual([]);
+    expect(at(anvil, gun.cell)).toBe(gun);
   });
   it('is not the same crew every time, nor in every belt', () => {
     const met = [1, 2, 3, 4].map((seed) => { const state = begin('owned', seed); step(state); return Array.from({ length: 5 }, () => { const kind = crewOf(state)?.kind; until(state, 'undocked'); return kind; }).join(' '); });

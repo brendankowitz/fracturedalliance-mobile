@@ -25,6 +25,7 @@ import type { Session } from '../Session';
 import { shortOf } from '../story/who';
 import { nameOf, titleOf } from '../tells/belt';
 import { areComing, isBeside, sendersTo, wantsPeople } from '../tells/colony';
+import { thisOne } from '../tells/owned';
 import { days, guns } from '../tells/words';
 import type { Drag, View } from './view';
 
@@ -117,7 +118,7 @@ function describe(state: GameState, colony: Colony, b: Building): string {
   if (tidied !== null) return tidied;
   if (b.hurt) return 'Damaged. Another hit will destroy it.';
   if (isClosed(state, b)) return 'Closed for good. Scrap it if you want the ground.';
-  if (crewOf(state) === b && state.owned.answer === null) return 'Its crew has had enough, and leaves with the next hauler. Open Trade to keep them, or to close it for good.';
+  if (crewOf(state) === b && state.owned.answer === null) return `Its crew has had enough, and leaves with ${thisOne(state).toLowerCase()}. Open Trade to keep them, or to close it for good.`;
   if (b.shut === true) return 'Shut. It needs nobody, and costs nothing.';
   if (b.kind === 'mine' && oreUnder(colony, b.cell) === null) return 'The seam has run dry. Scrap it, and dig somewhere else.';
   if (!b.on) return 'Stopped: not enough power or workers.';

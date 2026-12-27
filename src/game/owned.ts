@@ -2,7 +2,7 @@
  * The other open belt after the new story: Concord is whole, and ours, and nobody wants to live there. No hauler brings
  * anybody, and each takes some of us with it. Every time it is the crew of one building that has had enough, and that
  * is known as soon as the hauler before it has left. There are three answers: pay them to stay, and they ask again the next
- * time together with whoever is next; close their building for good, and half of them find something else to do; or let
+ * time together with whoever is next; close their building for good, and most of them find something else to do; or let
  * them go. Now and then there is a light on a rock that was thought empty, for whoever still has somebody to send.
  */
 import { count, list, one, orNull, shape } from './check';
@@ -13,6 +13,7 @@ import { planRaid } from './raid';
 import { createRng, mixSeed } from './rng';
 import { at, colonyAt, finished, type Building, type GameState } from './state';
 import type { Command, GameEvent, System } from './systems';
+import { hauler, leaving, staysFor } from './trade';
 import { PLANNED } from './turrets';
 
 /** Somebody still lives there and would come over, or only their money is left. */
@@ -57,10 +58,15 @@ export function wantOut(state: GameState): number {
   const { owned: { seen, kept }, rocks: [anvil] } = state;
   return Math.min(anvil.people, 1 + Math.floor(seen / 4) + rollFor(state, 31)(4) + kept);
 }
-/** How many go all the same when what they work in is closed. The others find something else to do. */
-export const goAnyway = (many: number): number => Math.floor(many / 4);
+/** How many go all the same when what they work in is closed. The others find something else to do. It is never nobody, or a few people with one pop gun would hold out for ever. */
+export const goAnyway = (many: number): number => Math.min(many, Math.max(1, Math.floor(many / 4)));
 /** How many of them will, after what was done about it. */
 export const goersOf = (state: GameState): number => ({ paid: 0, closed: goAnyway(wantOut(state)), none: wantOut(state) })[state.owned.answer ?? 'none'];
+/** Everybody who goes with this hauler, or the next one: first whoever is short of air or water, whom no money keeps, and then the crew out of those who are left. */
+export function goingOf(state: GameState): { readonly lack: number; readonly crew: number } {
+  const { docked, ticks } = hauler(state), [anvil] = state.rocks, then = { ...state, tick: state.tick + ticks }, lack = Math.min(anvil.people, leaving(state, docked ? staysFor(state) : ticks + staysFor(then)));
+  return { lack, crew: goersOf({ ...state, rocks: [{ ...anvil, people: anvil.people - lack }, ...state.rocks.slice(1)] }) };
+}
 /** What they want for staying. */
 export function stayCost(state: GameState): number {
   let each = 120;

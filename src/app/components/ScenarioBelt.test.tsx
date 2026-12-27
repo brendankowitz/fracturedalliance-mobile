@@ -119,7 +119,7 @@ it('closes the building of whoever has had enough, on the second tap, and says s
   function Both(): ReactElement { useSession(session); return <><tradeView.Panel session={session} /><rockView.Panel session={session} /></>; }
   render(<Both />);
   act(() => { session.looks.board = { kind: null, cell: crew.cell }; session.setSpeed(0); });
-  screen.getByText(/^Its crew has had enough/);
+  screen.getByText(/^Its crew has had enough, and leaves with this hauler\./);
   press(/^Close the .* for good/);
   expect(state.owned.answer).toBeNull();
   press(/^Really close the/);
@@ -151,6 +151,34 @@ it('shuts a building and opens it again, for nothing', () => {
   const { credits } = state;
   press(/^Open it/);
   expect([mine.shut ?? false, state.credits]).toEqual([false, credits]);
+});
+it('counts whoever goes for want of water too, and lets exactly so many go', () => {
+  const state = begun('owned'), [anvil] = state.rocks;
+  for (const b of anvil.buildings.filter(({ kind }) => kind === 'water')) apply(state, { type: 'shut', rock: 0, cell: b.cell });
+  state.raid.coming = [];
+  while (staysFor(state) > 2) step(state);
+  anvil.short = 60 * DAY;
+  render(<Header session={new Session(state, [], false)} />);
+  const text = screen.getByTestId('leavers').textContent, { people } = anvil;
+  expect(text).toMatch(/for want of water/);
+  while (hauler(state).docked) step(state);
+  expect(text).toContain(`${people - anvil.people} leave`);
+});
+it('names no price while everybody is away at the light, and says which hauler brings them back', () => {
+  const state = begun('owned');
+  state.rocks[0].people = 0;
+  Object.assign(state.owned, { light: { is: 'people', needs: 3, brings: 5, back: state.owned.seen + 1 } });
+  const both = (): ReactElement => { const session = new Session(state, [], false); return <><Header session={session} /><tradeView.Panel session={session} /></>; };
+  const shown = render(both());
+  expect(screen.getByTestId('leavers').textContent).toBe('Nobody leavesEverybody is at the light');
+  expect(screen.queryByTestId('keep')).toBeNull();
+  expect(screen.getByTestId('look').textContent).toContain('Back after this hauler');
+  shown.unmount();
+  state.rocks[0].people = 5;
+  while (hauler(state).docked) step(state);
+  Object.assign(state.owned, { light: { is: 'people', needs: 3, brings: 5, back: state.owned.seen + 1 } });
+  render(both());
+  expect(screen.getByTestId('look').textContent).toContain('Back after the next hauler');
 });
 it('says that people are free only when somebody worked there', () => {
   const state = begun('owned'), [anvil] = state.rocks, says = (kind: 'mine' | 'solar'): string | null | undefined => {

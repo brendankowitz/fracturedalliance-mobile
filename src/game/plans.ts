@@ -3,6 +3,7 @@ import { count, list, one, orNull, shape } from './check';
 import { costOf, powerOf, supply } from './colony';
 import type { Kind } from './content';
 import { stuck } from './glue';
+import { isClosed } from './owned';
 import { isBroken } from './relations';
 import { at, colonyAt, contractOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
 import type { System } from './systems';
@@ -48,7 +49,7 @@ export function sellsCopy(state: GameState, kind: Kind): boolean {
 }
 
 const FROM = 'popgun', TO = 'turret';
-export const canUpgrade = (state: GameState, b: Building): boolean => b.kind === FROM && finished(b) && !b.hurt && contractOf(state).buildings.includes(TO) && state.plans.owned.includes(TO);
+export const canUpgrade = (state: GameState, b: Building): boolean => b.kind === FROM && finished(b) && !b.hurt && !isClosed(state, b) && contractOf(state).buildings.includes(TO) && state.plans.owned.includes(TO);
 export const upgradeCost = (state: GameState): number => costOf(state, TO) - costOf(state, FROM);
 /** Why it cannot be done now, in words for the player. Null when it can. */
 export function upgradeLacks(state: GameState, colony: Colony, b: Building): string | null {

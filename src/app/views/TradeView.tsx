@@ -48,17 +48,19 @@ function Fill({ session }: { readonly session: Session }): ReactElement {
 }
 
 /** The two answers to those who would leave with the next hauler: money, or their building. */
-function Keep({ session }: { readonly session: Session }): ReactElement {
+function Keep({ session }: { readonly session: Session }): ReactElement | null {
   const { asked, ask, forget } = useSure<'keep' | 'close'>(), { state } = session, cost = stayCost(state), many = wantOut(state), crew = tired(state), { answer } = state.owned;
   if (asked !== null && answer !== null) forget();
-  if (answer !== null) { const n = goersOf(state); return <button type="button" className="go whole" data-testid="keep" disabled>{answer === 'paid' ? 'They stay' : 'It is closed'}<small>{thisOne(state)} {n === 0 ? 'goes without them' : `takes ${n}`}</small></button>; }
+  if (answer !== null) { const n = goersOf(state); return <button type="button" className="go whole" data-testid="keep" disabled>{answer === 'paid' ? 'They stay' : 'It is closed'}<small>{thisOne(state)} {n === 0 ? 'goes without them' : `takes ${n} of them`}</small></button>; }
+  // Everybody is away at the light.
+  if (many === 0) return null;
   return (
     <div className="actions">
-      <button type="button" className={`go ${asked === 'keep' ? 'hot' : ''}`} data-testid="keep" disabled={many === 0 || state.credits < cost} onClick={() => { ask('keep', () => { session.send({ type: 'keepPeople' }); }); }}>
+      <button type="button" className={`go ${asked === 'keep' ? 'hot' : ''}`} data-testid="keep" disabled={state.credits < cost} onClick={() => { ask('keep', () => { session.send({ type: 'keepPeople' }); }); }}>
         {asked === 'keep' ? `Pay ${cost}?` : `Pay ${many === 1 ? 'the 1' : `all ${many}`} to stay`}<small>{asked === 'keep' ? 'Half will ask again' : `For ${cost} cr`}</small>
       </button>
       <button type="button" className={`go ${asked === 'close' ? 'hot' : 'dim'}`} data-testid="close-down" disabled={crew === null} onClick={() => { ask('close', () => { session.send({ type: 'closeDown' }); }); }}>
-        {crew === null ? 'Nothing to close' : asked === 'close' ? `Really close the ${crew.what} for good?` : `Close the ${crew.what} for good`}<small>{crew === null ? 'Nobody has work' : `Then ${goAnyway(many) || 'nobody'} of ${many} will leave`}</small>
+        {crew === null ? 'Nothing to close' : asked === 'close' ? `Really close the ${crew.what} for good?` : `Close the ${crew.what} for good`}<small>{crew === null ? 'Nobody has work' : `Then ${goAnyway(many)} of ${many} will leave`}</small>
       </button>
     </div>
   );
@@ -70,7 +72,7 @@ function Look({ session }: { readonly session: Session }): ReactElement | null {
   const gone = light.back !== null, free = Math.max(0, idleOn(state));
   return (
     <button type="button" className="go" data-testid="look" disabled={gone || free < light.needs} onClick={() => { session.send({ type: 'sendOut' }); }}>
-      {gone ? `${light.needs} have gone to look` : `Send ${light.needs} to the light`}<small>{gone ? `Back after ${(light.back ?? 0) - state.owned.seen === 1 ? 'this hauler' : '2 haulers'}` : `${free} without work`}</small>
+      {gone ? `${light.needs} have gone to look` : `Send ${light.needs} to the light`}<small>{gone ? `Back after ${(light.back ?? 0) - state.owned.seen === 1 ? thisOne(state).toLowerCase() : '2 haulers'}` : `${free} without work`}</small>
     </button>
   );
 }

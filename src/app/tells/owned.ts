@@ -1,7 +1,7 @@
 /** What there is to say in the belt that is all ours. */
 import { supply } from '@game/colony';
 import { DAY, type Kind } from '@game/content';
-import { crewOf, goersOf, idleOn, isOwned, wantOut } from '@game/owned';
+import { crewOf, goersOf, goingOf, idleOn, isOwned, wantOut } from '@game/owned';
 import { finished, type GameState } from '@game/state';
 import { hauler, staysFor } from '@game/trade';
 import type { Tells } from './tells';
@@ -19,12 +19,15 @@ export function tired(state: GameState): { readonly who: string; readonly what: 
 }
 /** Which hauler all this is about: the one that is here, or else the next one. */
 export const thisOne = (state: GameState): string => (hauler(state).docked ? 'This hauler' : 'The next hauler');
-const goes = (n: number, state: GameState): string => (n === 0 ? `${thisOne(state)} goes without them.` : `${thisOne(state)} takes ${n}.`);
+const goes = (n: number, state: GameState): string => (n === 0 ? `${thisOne(state)} goes without them.` : `${thisOne(state)} takes ${n} of them.`);
 
 export const ownedTells: Tells = {
   notes: {
     peoplePaid: (_, state) => `They have unpacked. ${goes(0, state)}`,
-    closeDown: (_, state) => `Closed for good. Most of them have found something else to do. ${goes(goersOf(state), state)}`,
+    closeDown(_, state) {
+      const go = goersOf(state), stay = wantOut(state) - go;
+      return `Closed for good. ${stay === 0 ? '' : `${stay} of them ${stay === 1 ? 'has' : 'have'} found something else to do. `}${goes(go, state)}`;
+    },
     shut: ({ frees }) => `Shut. ${frees ? 'Its people are free for other work, and it' : 'It'} costs nothing.`,
     opened: () => 'Open again.',
     lightSeen: () => 'There is a light on the empty rock. Somebody could go and look: open Trade.',
@@ -34,8 +37,8 @@ export const ownedTells: Tells = {
   cues: { peoplePaid: { name: 'sell', pitch: -4 }, closeDown: { name: 'powerCut', pitch: -3 }, shut: { name: 'powerCut' }, opened: { name: 'built' }, lightSeen: { name: 'gate' }, broughtBack: { name: 'gate', pitch: 3 } },
   urgent(state, colony) {
     if (!isOwned(state)) return null;
-    const many = wantOut(state), clock = hauler(state);
-    if (clock.docked && staysFor(state) <= 2 * DAY && state.owned.answer === null && many > 0) return `${many} ${many === 1 ? 'leaves' : 'leave'} in ${days(staysFor(state))}: open Trade.`;
+    const { lack, crew } = goingOf(state), many = lack + crew, clock = hauler(state);
+    if (clock.docked && staysFor(state) <= 2 * DAY && state.owned.answer === null && crew > 0) return `${many} ${many === 1 ? 'leaves' : 'leave'} in ${days(staysFor(state))}: open Trade.`;
     // Nobody will come to run them, so what matters less has to make room for what matters more.
     const plan = supply(state, colony), idle = colony.buildings.some((b) => finished(b) && !b.hurt && !b.on && b.shut !== true);
     return idle && plan.powerUsed + 1 <= plan.power ? 'Too few people for all of it. Tap a building you can spare, and shut it.' : null;

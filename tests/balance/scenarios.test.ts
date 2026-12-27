@@ -29,3 +29,8 @@ it('when it is all ours paying and closing both work, end differently, and are b
   expect(pays.every(({ state }) => state.owned.closed.length === 0)).toBe(true);
   expect(outs.every(({ state }) => state.owned.closed.length > 5)).toBe(true);
 }, 400000);
+it('when it is all ours nobody holds out for ever behind pop guns', () => {
+  const all = SEEDS.map((seed) => playScenario('owned', seed, true, undefined, 700, 'guns'));
+  expect(range(minutesOf(all))[1]).toBeLessThanOrEqual(30);
+  expect(Math.max(...all.map(({ state }) => scoreOf(state)))).toBeLessThanOrEqual(30);
+}, 400000);

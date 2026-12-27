@@ -4,7 +4,7 @@ import { DAY, ORE } from '@game/content';
 import { isCare } from '@game/glue';
 import { goalOf } from '@game/goal';
 import { aboard, askOf, MISSES } from '@game/quick';
-import { crewOf, goersOf, stayCost } from '@game/owned';
+import { crewOf, goingOf, stayCost } from '@game/owned';
 import { SUPPER } from '@game/patches';
 import { contractOf, dayOf, deadlineOf, type GameState } from '@game/state';
 import { hauler, staysFor } from '@game/trade';
@@ -29,12 +29,13 @@ function Need({ icon, name, used, have }: { readonly icon: IconName; readonly na
 
 /** Where everything is ours: who leaves with the next hauler, and what would keep them. */
 function Leavers({ state }: { readonly state: GameState }): ReactElement {
-  const { answer } = state.owned, many = goersOf(state), crew = tired(state), kind = crewOf(state)?.kind, clock = hauler(state);
+  const { answer } = state.owned, { lack, crew: want } = goingOf(state), many = lack + want, crew = tired(state), kind = crewOf(state)?.kind, clock = hauler(state), [anvil] = state.rocks, { air, water } = supply(state, anvil);
+  const others = answer === 'paid' ? 'They are paid to stay' : answer === 'closed' ? 'Their building is closed' : anvil.people === 0 ? 'Everybody is at the light' : `${crew === null ? 'Nobody has work' : `With the ${crew.who}`}, or pay ${stayCost(state)} cr`;
   return (
     <div className="orders">
-      <div className={`tag ${answer !== null ? 'full' : clock.docked && staysFor(state) <= 2 * DAY ? 'warns' : 'late'}`} data-testid="leavers">
+      <div className={`tag ${answer !== null && lack === 0 ? 'full' : clock.docked && staysFor(state) <= 2 * DAY ? 'warns' : 'late'}`} data-testid="leavers">
         <span>{kind !== undefined && <img src={urlOf(`icon-${kind}`)} alt="" />}<b>{many === 0 ? 'Nobody leaves' : many === 1 ? '1 leaves' : `${many} leave`}</b></span>
-        <small>{answer === 'paid' ? 'They are paid to stay' : answer === 'closed' ? 'The others found other work' : `${crew === null ? 'Nobody has work' : `With the ${crew.who}`}, or pay ${stayCost(state)} cr`}</small>
+        <small>{lack > 0 ? `${lack} for want of ${air < water ? 'air' : 'water'}${want === 0 || crew === null ? '' : `, ${want} with the ${crew.who}`}` : others}</small>
       </div>
     </div>
   );

@@ -73,13 +73,20 @@ function inPatches(state: GameState, careful: boolean): void {
 
 /** What it can do without, the first first. What keeps the others breathing is not on it. */
 const SHUTS: readonly Kind[] = ['refinery', 'canteen', 'mine', 'popgun', 'turret'];
-/** Three ways of taking care: pay them for as long as there is money, close whatever they are tired of, or whichever of the two is cheaper this time. */
-export type Way = 'pays' | 'shuts' | 'both';
+/** Three ways of taking care: pay them for as long as there is money, close whatever they are tired of, or whichever of the two is cheaper this time. The fourth looks for a way never to lose: it closes every time, and puts up a pop gun where that stood. */
+export type Way = 'pays' | 'shuts' | 'both' | 'guns';
 function inOwned(state: GameState, careful: boolean, way: Way): void {
   const [anvil] = state.rocks, clock = hauler(state), store = storeSize(anvil), { owned } = state;
   if (clock.docked) for (const ore of ORES) apply(state, { type: 'load', rock: 0, ore, crates: 99 });
   if (!careful) { if (state.tick % (3 * DAY) === 0 && !build(state, 'mine', 0)) build(state, 'vault', 0); return; }
   mend(state);
+  if (way === 'guns') {
+    if (clock.docked) apply(state, { type: 'closeDown' });
+    const closed = anvil.buildings.find((b) => isClosed(state, b));
+    if (closed !== undefined) apply(state, { type: 'scrap', rock: 0, cell: closed.cell });
+    if (anvil.buildings.filter((b) => isTurret(b) && b.shut !== true).length < Math.max(1, anvil.people)) build(state, 'popgun', 0);
+    return;
+  }
   // Whoever has no work can go and look.
   if (owned.light !== null && owned.light.back === null) {
     if (idleOn(state) >= owned.light.needs) apply(state, { type: 'sendOut' });
@@ -113,8 +120,8 @@ export interface Outcome { readonly state: GameState; /** Of play at the usual p
 export function playScenario(scenario: Scenario, seed: number, careful: boolean, look?: (state: GameState) => void, days = 700, way: Way = 'both'): Outcome {
   const state = newGame('2', seed, scenarioSetup(scenario), 'quick'), [anvil] = state.rocks;
   let hits = 0;
-  // Both calls are only words.
-  for (let n = 0; n < 2; n += 1) apply(state, { type: 'answered' });
+  // The call is only words.
+  apply(state, { type: 'answered' });
   while (state.result === null && dayOf(state) < days) {
     for (const { type } of step(state)) if (type === 'hit' || type === 'destroyed') hits += 1;
     look?.(state);
