@@ -7,7 +7,7 @@ root = pathlib.Path(__file__).parents[2]
 out = pathlib.Path(sys.argv[1]); (out / 'art').mkdir(parents=True, exist_ok=True)
 shutil.copy(sys.argv[2], out / 'hero.jpg'); shutil.copy(root / 'docs/screens.jpg', out)
 PICS = {'Command': 'command', 'Mine': 'icon-mine', 'Solar': 'icon-solar', 'Habitat': 'icon-habitat', 'Life dome': 'icon-life', 'Waterworks': 'icon-water', 'Ice': 'icon-seam-ice', 'Refinery': 'icon-refinery', 'Vault': 'icon-vault',
-        'Turret': 'icon-turret', 'Shield': 'icon-shield', 'Reactor': 'icon-reactor', 'Silo': 'icon-silo', 'Engine': 'icon-engine', 'Greyline': 'icon-seam-selenium', 'Ember': 'icon-seam-asteros',
+        'Turret': 'icon-turret', 'Shield': 'icon-shield', 'Silo': 'icon-silo', 'Engine': 'icon-engine', 'Greyline': 'icon-seam-selenium', 'Ember': 'icon-seam-asteros',
         'Verdite': 'icon-seam-crystalite', 'Nightglass': 'icon-seam-quazinc', 'Scout': 'icon-scout', 'Fighter': 'icon-fighter', 'Bastion': 'icon-bastion', 'Blast': 'icon-blast', 'Scatter': 'icon-scatter',
         'Burner': 'icon-burner', 'Breaker': 'icon-breaker', 'Decoy': 'icon-decoy'}
 # What of a face always shows, from the back to the front.

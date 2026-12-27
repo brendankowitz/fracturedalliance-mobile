@@ -1,4 +1,7 @@
-/** The pictures in the README. A scripted player brings each colony to its moment, and the real game draws it. */
+/**
+ * The pictures in the README and in docs/story. A scripted player brings each colony to its moment, and the real game draws it.
+ * Those for the README give nothing away that happens after contract 2: `readme.rows.ts` says which go where.
+ */
 import { expect, test, type Page } from '@playwright/test';
 import { gluedNow } from '../../src/game/care';
 import { DAY, type Kind } from '../../src/game/content';
@@ -10,25 +13,27 @@ import { areBurning, isHigh } from '../../src/game/tide';
 import type { CrisisId } from '../../src/story/crises';
 import { apply, step } from '../../src/game/step';
 import { hauler } from '../../src/game/trade';
-import { CONTRACT_STORY, type StoryContractId } from '../../src/story/contracts';
-import { TRUTHS } from '../../src/story/truths';
-import { deal, newProfile, type Profile } from '../../src/progress/profile';
+import { NEW_TALE } from '../../src/game/tale';
+import { TALE_STORY } from '../../src/story/tale/contracts';
+import { ABOARD, deal, hearNews, LASTING, newProfile, type Profile } from '../../src/progress/profile';
 import { mason } from '../balance/captain';
 import { BALANCED, besides, GUARDED, play } from '../balance/player';
-import { tribunal, usual } from '../balance/court';
-import { FILLER, GOOD_TURRETS, MIX, talker } from '../balance/people';
 import { HABITS, playBelt } from '../balance/quick';
-import { fly, ready, STEADY } from '../balance/rammer';
 import { SENSIBLE, settle } from '../balance/settler';
 import { film, readyToFilm } from './film';
 
 const KEY = 'fractured-alliance.profile.2';
+/** Somebody who has got this far, and has kept every recording on the way. */
+function charter(contract: ContractId, seed = 7): Profile {
+  const stage = Number.parseInt(contract);
+  return { ...newProfile(seed), tale: { ...NEW_TALE, kept: ([1, 2, 3, 4] as const).filter((n) => n < stage) }, contract, path: (['1', '2', '3a', '4'] as const).filter((id) => Number.parseInt(id) < stage), flown: true, heard: allHeard(contract) };
+}
 /** A day on which the scripted player has two rocks and a freighter. */
 const MAP_DAY = 45;
 
 /** A colony on a chosen day of a contract. */
-function colony(contract: ContractId, day: number, heard: readonly string[] = allHeard(contract)): Profile {
-  const profile: Profile = { ...newProfile(contract === '1' ? 26 : 7), contract, flown: true, heard };
+function colony(contract: '1' | '2', day: number): Profile {
+  const profile = charter(contract, contract === '1' ? 26 : 7);
   const run = deal(profile);
   play(run, contract === '1' ? BALANCED : GUARDED, 0.5, true, Math.round((day - 1) * DAY));
   run.rocks[0].alert = false;
@@ -63,7 +68,7 @@ test('flight', async ({ page }) => {
 });
 
 test('call', async ({ page }) => {
-  await open(page, { ...newProfile(7), contract: '2', flown: true });
+  await open(page, { ...charter('2'), heard: [] });
   await page.getByTestId('start').tap();
   await expect(page.getByRole('dialog', { name: /Vex/ })).toBeVisible();
   await page.waitForTimeout(600);
@@ -98,24 +103,25 @@ test('raid', async ({ page }) => {
   await snap(page, 'raid');
 });
 
-test('plate', async ({ page }) => {
+test('recording', async ({ page }) => {
   const profile = colony('2', 57);
   if (profile.run !== null) { profile.run.shipped = 238; profile.run.rocks[0].stores.ember = 5; }
   await carryOn(page, profile);
   await page.getByRole('button', { name: 'Trade' }).tap();
   await page.getByTestId('load-all').tap({ timeout: 30_000 });
-  await expect(page.getByTestId('onward')).toBeVisible({ timeout: 15_000 });
-  await page.waitForTimeout(500);
-  await snap(page, 'plate');
+  await page.getByTestId('onward').tap({ timeout: 15_000 });
+  await page.waitForTimeout(1500);
+  await snap(page, 'recording');
 });
 
 /** The third contract, once a freighter goes to and fro between two rocks. */
 function belt(day: number): Profile {
-  const profile: Profile = { ...newProfile(7), contract: '3a', path: ['1', '2'], flown: true, heard: allHeard('3a') };
+  const profile = charter('3a');
   const run = deal(profile);
   settle(run, SENSIBLE, Math.round((day - 1) * DAY));
   run.rocks.forEach((rock) => { rock.alert = false; });
   run.finds.open = null;
+  run.relations.calls = [];
   return { ...profile, run };
 }
 
@@ -160,7 +166,7 @@ function round(seed: number): Profile {
   if (habit === undefined) throw new Error('Nobody to play');
   playBelt(seed, habit, {}, (state) => { if (state.quick.hauler === 9 && hauler(state).docked && state.quick.call === null && state.finds.open === null && state.quick.gifts.length === 0) seen.late ??= structuredClone(state); });
   if (seen.late === undefined) throw new Error('The round never got that far');
-  return { ...newProfile(7), contract: '3a', path: ['1', '2'], plates: [1, 2], flown: true, quickBest: { ring: 9, core: 11 }, quickRun: seen.late };
+  return { ...charter('3a'), quickBest: { ring: 9, core: 11 }, quickRun: seen.late };
 }
 
 test('round and postcard', async ({ page }) => {
@@ -184,7 +190,7 @@ function inCrisis(id: CrisisId, is: (state: GameState) => boolean): Profile {
   if (habit === undefined) throw new Error('Nobody to play');
   for (let seed = 1; seed < 200 && seen.moment === undefined; seed += 1) if (crisisOf(seed) === id) playBelt(seed, habit, {}, (state) => { if (seen.moment === undefined && state.crisis.news.length === 0 && state.quick.call === null && state.finds.open === null && state.quick.gifts.length === 0 && is(state)) seen.moment = structuredClone(state); });
   if (seen.moment === undefined) throw new Error('It never came to that');
-  return { ...newProfile(7), contract: '3a', path: ['1', '2'], plates: [1, 2], flown: true, quickRun: seen.moment };
+  return { ...charter('3a'), quickRun: seen.moment };
 }
 for (const [id, is] of [
   ['recall', ({ crisis: { closer }, rocks: [anvil] }) => closer !== null && anvil.ships.some((ship) => ship.id === closer && ship.y > 0)],
@@ -199,48 +205,41 @@ for (const [id, is] of [
   await snap(page, id);
 });
 
-/** Every call of a contract, and every clue, so that none comes up over the picture. */
-const allHeard = (contract: StoryContractId): string[] => [...CONTRACT_STORY[contract].opening, ...CONTRACT_STORY[contract].mid, ...TRUTHS.flatMap(({ tell, falseTrail }) => [...tell.calls, ...falseTrail.calls])].map(({ id }) => id);
-/** A contract with neighbours to talk to, played by somebody who does. */
-function talking(contract: '3b' | '4', day: number): Profile {
-  const profile: Profile = { ...newProfile(7), contract, path: ['1', '2'], plates: [1, 2], flown: true, heard: allHeard(contract) }, run = deal(profile);
-  play(run, contract === '4' ? GOOD_TURRETS : BALANCED, 0.5, true, Math.round((day - 1) * DAY), contract === '4' ? talker(MIX, false) : FILLER);
-  run.rocks[0].alert = false;
-  return { ...profile, run };
+/** Every call of a contract, also by the names of those that come once in a charter, so that none comes up over the picture. */
+function allHeard(contract: ContractId): string[] {
+  const { opening, mid } = TALE_STORY[contract];
+  return [...(Number.parseInt(contract) > 2 ? ABOARD : []), ...[...opening, ...mid].flatMap(({ id }) => [id, LASTING + id])];
 }
-
 test('choice', async ({ page }) => {
-  await open(page, { ...newProfile(7), contract: '2', path: ['1', '2'], plates: [1, 2], flown: true });
+  await open(page, hearNews({ ...charter('2'), path: ['1', '2'], tale: { ...NEW_TALE, kept: [1, 2] } }, 1));
   await page.getByTestId('start').tap();
   await page.getByRole('button', { name: /The long haul/ }).tap();
   await page.waitForTimeout(700);
   await snap(page, 'choice');
 });
 
-test('comms', async ({ page }) => {
-  await carryOn(page, talking('3b', 32), false);
+test('neighbours', async ({ page }) => {
+  // In the open belt everybody is who they were at the start.
+  await open(page, round(belt42('Copper Goose')));
+  await page.getByRole('button', { name: 'Open belt' }).tap();
+  await page.getByTestId('belt-on').tap();
   await page.getByRole('button', { name: 'Comms', exact: true }).tap();
   await page.waitForTimeout(900);
-  await snap(page, 'comms');
+  await snap(page, 'neighbours');
 });
 
-test('demand', async ({ page }) => {
-  const profile = talking('4', 60), { run } = profile, waits = (): boolean => run?.relations.calls.some(({ about }) => about === 'demand') ?? true;
-  if (run === null) throw new Error('Nobody to ask');
-  while (!waits() && run.result === null) step(run);
-  run.credits = 640;
-  await carryOn(page, profile, false);
-  await page.getByRole('button', { name: 'Comms', exact: true }).tap();
-  await page.getByRole('button', { name: 'Answer' }).first().tap();
+test('elder', async ({ page }) => {
+  await page.goto('/?glass=3b-elder');
+  await expect(page.getByRole('dialog', { name: /Elder/ })).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(900);
-  await snap(page, 'demand');
+  await snap(page, 'elder');
 });
 
 const HOME = ['mine', 'mine', 'solar', 'habitat', 'solar', 'mine', 'water', 'life', 'turret', 'habitat', 'solar', 'mine', 'solar', 'refinery'] as const satisfies readonly Kind[];
 const ARMED = { '5a': [...HOME, 'habitat', 'mine', 'solar', 'turret', 'vault'], '5b': [...HOME, 'turret', 'solar', 'silo', 'silo', 'shield', 'solar', 'habitat', 'mine', 'turret'] } as const satisfies Readonly<Record<string, readonly Kind[]>>;
 /** One of the two wars, once everything is built. */
 function war(contract: '5a' | '5b', day: number): { profile: Profile; run: GameState } {
-  const profile: Profile = { ...newProfile(7), contract, path: ['1', '2', '3a', '4'], plates: [1, 2, 3, 4], flown: true, heard: allHeard(contract) }, run = deal(profile);
+  const profile = charter(contract), run = deal(profile);
   // Money is no object, and whatever is hit is mended.
   const mend = mason();
   play(run, ARMED[contract], 0.5, true, Math.round((day - 1) * DAY), besides((state) => { state.credits = Math.max(state.credits, 1500); mend(state); }));
@@ -289,45 +288,40 @@ test('aiming and barrage', async ({ page }) => {
   await snap(page, 'barrage');
 });
 
-/** Tribunal, from the first moment that `is` one for a picture. */
-function atTribunal(play: (watch: (state: GameState) => void) => unknown, is: (state: GameState) => boolean): Profile {
-  const seen: { moment?: GameState } = {};
-  play((state) => { if (seen.moment === undefined && is(state)) seen.moment = structuredClone(state); });
-  if (seen.moment === undefined) throw new Error('It never came to that');
-  seen.moment.rocks[0].alert = false;
-  return { ...newProfile(7), contract: '7', path: ['1', '2', '3a', '4', '5b', '6'], plates: [1, 2, 3, 4, 5, 6], flown: true, named: 'nobody', heard: allHeard('7'), run: seen.moment };
-}
-
-test('sides', async ({ page }) => {
-  await open(page, { ...newProfile(7), contract: '6', path: ['1', '2', '3a', '4', '5b'], plates: [1, 2, 3, 4, 5], flown: true, trust: { kryll: 1, hollum: 2, grund: 2 }, heard: allHeard('6').filter((id) => id !== '6-choose') });
+test('court', async ({ page }) => {
+  // The warship is gone, and somebody has asked to see the record.
+  const { profile, run } = war('5a', 25);
+  run.fleet.sunk = ['Contempt of Court'];
+  if (run.fleet.contempt !== null) Object.assign(run.fleet.contempt, { hp: 0, next: null });
+  step(run);
+  apply(run, { type: 'stormCourt' });
+  run.storm.guards = 0;
+  step(run);
+  run.relations.calls = [];
+  await open(page, profile);
   await page.getByTestId('start').tap();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.waitForTimeout(900);
-  await snap(page, 'sides');
-});
-
-test('ram', async ({ page }) => {
-  // Somebody strong enough to send ships and missiles out, seconds before we meet.
-  const run = ready(9, { who: 'grund', strength: 5, engines: 3 });
-  for (let age = 9; age <= 750; age += 9) fly(run, STEADY, age);
-  await open(page, { ...newProfile(7), contract: '3a', path: ['1', '2'], flown: true, run });
-  await page.getByTestId('start').tap();
-  await page.getByTestId('go-on').tap();
-  const button = await page.getByTestId('overburn').boundingBox(), touch = await page.context().newCDPSession(page);
-  if (button === null) throw new Error('Nothing to hold');
-  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: button.x + button.width / 2, y: button.y + button.height / 2 }] });
-  await expect(page.locator('.ram-top')).toContainText('Impact 6 s', { timeout: 30_000 });
-  await snap(page, 'ram');
-});
-
-test('guard', async ({ page }) => {
-  await carryOn(page, atTribunal((watch) => tribunal('steady', 'tell', 4, usual(4), watch), ({ court, rocks: [anvil], tick }) => court.phase === 'guard' && tick - court.since > 70 && anvil.ships.length > 6));
+  await page.getByTestId('enter').tap({ timeout: 30_000 });
+  await expect(page.getByTestId('hall')).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(1500);
-  await snap(page, 'guard');
+  await snap(page, 'court');
+});
+
+test('joining', async ({ page }) => {
+  await page.goto('/?join=asked');
+  await page.getByTestId('go-on').tap({ timeout: 30_000 });
+  await page.waitForTimeout(9000);
+  await snap(page, 'joining');
+});
+
+test('harbour', async ({ page }) => {
+  await page.goto('/?join=dock-gate');
+  await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(2500);
+  await snap(page, 'harbour');
 });
 
 test('money', async ({ page }) => {
-  const profile = talking('4', 40);
+  const profile = colony('2', 57);
   if (profile.run !== null) Object.assign(profile.run.rocks[0].stores, { greyline: 6, ember: 9 });
   await carryOn(page, profile, false);
   await page.getByRole('button', { name: /^Credits/ }).tap();
@@ -337,7 +331,7 @@ test('money', async ({ page }) => {
 });
 
 test('plans', async ({ page }) => {
-  const profile = talking('4', 14);
+  const profile = colony('2', 14);
   if (profile.run !== null) { profile.run.credits = 620; profile.run.plans.owned = []; profile.run.plans.coming = []; }
   await carryOn(page, profile, false);
   await page.getByRole('button', { name: /^Twin turret/ }).tap();
