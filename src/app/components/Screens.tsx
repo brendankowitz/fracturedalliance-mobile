@@ -173,8 +173,9 @@ export function PlateScreen({ game }: { readonly game: Game }): ReactElement | n
 /** The words of a goal that say what to do, and not how much of it was done. */
 const TO_DO = /^(Ask|Bring|Destroy|Fly|Get|Reach|Read) /;
 /** How far it got, as a reason to have another go. */
-function howClose({ goal, reason, contract, day }: Outcome, tale: Tale | null): string {
-  const { kind } = contractsOf(tale)[contract].goal, { text } = goal, left = goal.of - goal.done, small = text.charAt(0).toLowerCase() + text.slice(1);
+function howClose({ goal, reason, contract, day: now }: Outcome, tale: Tale | null): string {
+  // Time is up in the first moment after the last day.
+  const day = reason === 'late' ? now - 1 : now, { kind } = contractsOf(tale)[contract].goal, { text } = goal, left = goal.of - goal.done, small = text.charAt(0).toLowerCase() + text.slice(1);
   if (TO_DO.test(text)) return `Day ${day}. Still to do: ${small}.`;
   if (/^(At|On) /.test(text)) return `Day ${day}, ${small}.`;
   // What was still to come does not come any more.

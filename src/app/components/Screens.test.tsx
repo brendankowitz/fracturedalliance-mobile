@@ -80,7 +80,7 @@ it.each([
   const game = gameWith(JSON.stringify({ ...newProfile(3), tale: NEW_TALE })), state = newGame(contract, 3, { ...PLAIN, tale: NEW_TALE });
   state.storm.phase = phase;
   for (const reason of ['command', 'late'] as const) {
-    game.outcome = { contract, day: 16, goal: goalOf(state), reason, said: null };
+    game.outcome = { contract, day: reason === 'late' ? 17 : 16, goal: goalOf(state), reason, said: null };
     const { unmount } = render(<LostScreen game={game} />);
     screen.getByText(said);
     unmount();
