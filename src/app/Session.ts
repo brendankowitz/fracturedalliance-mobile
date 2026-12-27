@@ -30,7 +30,7 @@ export class Session {
   /** The rock on the screen. Anvil is 0. */
   rock = 0;
   /** What the player is holding over each scene. */
-  readonly looks: Looks = { board: { kind: null, cell: null }, map: { rock: null, from: null, pull: null, spot: null }, barrage: { from: null, to: null, kept: [] }, burn: null };
+  readonly looks: Looks = { board: { kind: null, cell: null }, map: { rock: null, from: null, pull: null, spot: null }, barrage: { from: null, to: null, kept: [] }, burn: null, joining: null };
   call: Call | null = null;
   /** Whether calls come on the pane of glass, as in the new story. */
   glass: boolean;
@@ -63,6 +63,7 @@ export class Session {
     this.heard = heard;
     if (paused) this.speed = 0;
     if (state.burn.run !== null) this.view = 'burn';
+    if (state.joining.run !== null) this.view = 'joining';
     this.#look();
     this.#ring();
   }
@@ -90,8 +91,9 @@ export class Session {
   read(): void { this.heard = [...this.heard, READ]; this.changed(); }
   get stopped(): boolean { return this.speed === 0 || this.covered || this.state.result !== null; }
 
-  /** A run is flown by hand, so Fast has to wait until it is over. */
-  get #pace(): number { return this.state.burn.run === null ? this.speed : Math.min(1, this.speed); }
+  /** The rock is being flown by hand, so Fast has to wait until that is over, and so has everybody who would ring. */
+  get #byHand(): boolean { return this.state.burn.run !== null || this.state.joining.run !== null; }
+  get #pace(): number { return !this.#byHand ? this.speed : Math.min(1, this.speed); }
 
   send(command: Command): boolean {
     const events = apply(this.state, command);
@@ -123,13 +125,13 @@ export class Session {
   }
 
   #ring(): void {
-    // Nobody rings during a ramming run.
-    if ((this.glass && this.touched) || this.call !== null || this.state.result !== null || this.state.burn.run !== null) return;
+    // Nobody rings while the player steers.
+    if ((this.glass && this.touched) || this.call !== null || this.state.result !== null || this.#byHand) return;
     // One that was ignored a moment ago lets the others through.
     this.call = nextCall(this.state, [...this.heard, ...this.#ignored.keys()], this.#charter);
     if (this.call !== null) this.changed();
   }
-  #look(): void { if (!this.heard.includes(PLAYS_ON) && this.state.result === null && this.state.burn.run === null) this.hopeless = outOfReach(this.state); }
+  #look(): void { if (!this.heard.includes(PLAYS_ON) && this.state.result === null && !this.#byHand) this.hopeless = outOfReach(this.state); }
   playOn(): void { this.heard = [...this.heard, PLAYS_ON]; this.hopeless = null; this.changed(); }
   /** Opens a call that waits under Comms. */
   take(call: Call): void { this.call = greeted(this.state, this.heard, call); this.changed(); }
@@ -157,6 +159,9 @@ export class Session {
     if (events.some(({ type }) => type === 'atTheDoor')) this.#away = false;
     if (events.some(({ type }) => type === 'ramBegan')) { this.open('burn'); this.rock = 0; }
     if (events.some(({ type }) => type === 'ramOver')) this.visit(0);
+    if (events.some(({ type }) => type === 'joinBegan')) { this.open('joining'); this.rock = 0; }
+    // Both of them at first, as they were a moment ago.
+    if (events.some(({ type }) => type === 'joined')) { this.visit(0); this.looks.board = { kind: null, cell: null, all: true }; }
     for (const event of events) if (event.type === 'plansLanded') this.fresh = event.kinds; else if (event.type === 'plansCopied') this.fresh = [event.kind];
     for (const event of events) for (const { notes } of TELLS) {
       const note = (notes?.[event.type] as ((event: GameEvent, state: GameState) => string | null) | undefined)?.(event, this.state);

@@ -23,6 +23,7 @@ export { TALE_COPY_CALLS } from '../../../story/tale/copies';
 export * as PARTING from '../../../story/tale/parting';
 export { FURNACE, RECORDINGS, written } from '../../../story/tale/recordings';
 export { SOS } from '../../../story/tale/sos';
+export { BOATS, JOINING } from '../../../story/tale/joining';
 export { TALE_PEOPLE } from '../../../story/tale/people';
 export const TALE_CALLS: Readonly<Record<ContractId, ContractCalls>> = {
   '1': contract1, '2': contract2, '3a': contract3a, '3b': contract3b, '4': contract4, '5a': contract5a, '5b': contract5b, '6': contract6, '7': contract7,

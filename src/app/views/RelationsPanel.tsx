@@ -4,7 +4,7 @@ import { ORE } from '@game/content';
 import { orderOf } from '@game/orders';
 import {
   AGENTS, agentDays, agentOut, atPeace, canDeal, canGift, giftFor, canSend, canSign, canVisit, CAUGHT_TRUST, DEALS, dealWith, firstCall, GIFT, giftBrings, hasAgents, hasDeals, homeOf, isBroken, isRaiding, MOST_TRUST, pointless,
-  RIVALS, scapegoat, SLEEP_DAYS, TRUCE, TRUCE_TRUST, truceLeft, type Task,
+  RIVALS, scapegoat, signsNothing, SLEEP_DAYS, TRUCE, TRUCE_TRUST, truceLeft, type Task,
 } from '@game/relations';
 import { enemyOf } from '@game/sides';
 import type { GameState, Rival } from '@game/state';
@@ -36,6 +36,8 @@ function brief(said: string): string {
 /** The one thing about them that matters most now. */
 function matter(state: GameState, who: Rival): string {
   const { demands } = state.relations, call = firstCall(state, who), order = orderOf(state, who), left = truceLeft(state, who);
+  const joined = state.joining.pieces.find((piece) => piece.who === who);
+  if (joined !== undefined) return joined.how === 'asked' ? 'Lives beside us now.' : 'Left when we pushed. Nobody answers.';
   if (isBroken(state, who)) return 'Has nothing more to say.';
   if (call?.about === 'demand' && demands.due !== null) return `Calling with a demand. Answer within ${days(demands.due - state.tick)}.`;
   if (call !== undefined) return 'Calling you now.';
@@ -85,7 +87,7 @@ function offers(session: Session, who: Rival, openAgent: () => void): readonly O
   const left = truceLeft(state, who);
   const truce: Offer = {
     name: left !== null ? 'Truce signed' : 'Sign a truce', able: canSign(state, who), go: () => { session.send({ type: 'truce', who }); },
-    line: left !== null ? `${days(left)} left` : trust < TRUCE_TRUST ? `Needs trust ${TRUCE_TRUST}` : isRaiding(state, who) ? 'After their raid' : `Holds for ${TRUCE.days} days`, sure: 'Sign it?', result: 'Break it and lose all trust',
+    line: left !== null ? `${days(left)} left` : signsNothing(state, who) ? 'He will not hear of it' : trust < TRUCE_TRUST ? `Needs trust ${TRUCE_TRUST}` : isRaiding(state, who) ? 'After their raid' : `Holds for ${TRUCE.days} days`, sure: 'Sign it?', result: 'Break it and lose all trust',
   };
   const terms = DEALS[who], deal = dealWith(state, who), away = agentOut(state), home = homeOf(state, who);
   const wants = 'crates' in terms ? `${terms.crates} ${ORE[terms.ore].name.toLowerCase()} a hauler` : `Water for ${terms.spare}, to spare`;

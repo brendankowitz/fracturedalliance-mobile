@@ -4,6 +4,7 @@ import { CELLS, COMMAND_CELL, CRATERS, ENGINE_CELLS, dealSite, touches, type Poi
 import { SMALL_ENGINE, BUILD_TICKS, BUILDINGS, CANTEEN, COMFORT, COMMAND, DAY, DRILL, HOUSING, ORES, REFINERY_REACH, RENT, TAB, TANK, UPKEEP, VAULT_STORE, type Kind, type Ore } from './content';
 import { isRich } from './finds';
 import { isAllOut, markOn, stuck } from './glue';
+import { isKept, wayBetween } from './pieces';
 import { createRng } from './rng';
 import { at, colonyAt, contractOf, dayOf, deadlineOf, finished, newBuilding, type Building, type Colony, type GameState } from './state';
 import type { Command, GameEvent, System } from './systems';
@@ -158,7 +159,7 @@ export const daysLeft = (state: GameState, colony: Colony, cell: number): number
 /** Whether the ground suits a building, whatever it costs. */
 export function fits(state: GameState, colony: Colony, kind: Kind, cell: number): boolean {
   const seam = colony.site.seams[cell];
-  if (at(colony, cell) !== undefined || colony.site.craters.includes(cell)) return false;
+  if (at(colony, cell) !== undefined || colony.site.craters.includes(cell) || isKept(state, colony.rock, cell)) return false;
   if (kind === 'mine') return oreUnder(colony, cell) !== null;
   // It sits right on top of its bell, whatever lies there. No other rock has bells.
   if (kind === 'engine') return colony.rock === 0 && ENGINE_CELLS.includes(cell);
@@ -331,11 +332,17 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
       events.push({ type: 'scrapped', rock, cell: command.cell });
       break;
     }
-    case 'alert':
-      colony.alert = !colony.alert;
-      if (colony.alert) colony.crossUntil = state.tick + state.rules.alertRentDays * DAY;
+    case 'alert': {
+      // The guns of rocks that lie together shoot as one, so they are all called up, and all sent home.
+      const on = !colony.alert;
+      for (const each of [colony, ...state.rocks.filter((other) => wayBetween(state, rock, other.rock) !== null)]) {
+        if (each !== colony && on && !each.buildings.some(isTurret)) continue;
+        each.alert = on;
+        if (on) each.crossUntil = state.tick + state.rules.alertRentDays * DAY;
+      }
       events.push({ type: 'alert', rock });
       break;
+    }
     case 'effect':
       if (!affords(state, colony, command.effect)) break;
       take(state, colony, command.effect);

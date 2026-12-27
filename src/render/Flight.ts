@@ -1,10 +1,12 @@
 /** Anvil on its way to a new place, engines burning. The player steers it through three beacons, and somebody goes by. */
-import { Application, Container, Graphics, Sprite } from 'pixi.js';
-import { cellOf, ground } from '@game/board';
+import { Application, Container, Graphics, Sprite, Texture } from 'pixi.js';
+import { cellOf, ground, type Point } from '@game/board';
+import type { Party } from '@game/sides';
 import { inPicture } from '@game/raid';
 import type { ConditionId } from '@game/rules';
 import { sizeOf, type Art, type Turning } from './art';
 import { Bells } from './Bells';
+import { Joint } from './joining/Joint';
 import { Lights } from './Lights';
 import { motion } from './motion';
 import { along, type Pose } from './paths';
@@ -17,6 +19,8 @@ export interface Way {
   /** Whether the war is still to be seen behind us. */
   readonly war: boolean;
   readonly condition: ConditionId | null;
+  /** A rock that has become one with ours, and flies along. */
+  readonly beside?: { readonly who: Party; readonly how: 'asked' | 'pushed'; readonly at: Point } | null;
   /** Where each beacon hangs, and when the rock gets there. */
   readonly gates: readonly { readonly at: number; readonly x: number }[];
   readonly over: number;
@@ -27,6 +31,8 @@ export interface Way {
 const LIGHTS: Readonly<Partial<Record<ConditionId, readonly number[]>>> = { festival: [0xff7ab0, 0xffd36a, 0x7ff0b4, 0x8fb8ff], rush: [0xffb347, 0xc79bff], minefield: [0xff4a3a] };
 /** A beacon is a hoop lying flat, seen from above. The rock is about 100 to each side at its widest, so it fits with a little to spare. */
 const HOOP = { across: 140, deep: 44, lamps: 10 } as const, ROCK = 0.52, SPARE = 44;
+/** Two rocks are wider than one. Both are drawn smaller then, and the hoops are larger, so that as much is to spare as before. */
+const PAIR = { rock: 0.4, hoop: 1.2 } as const;
 const SPEED = 150;
 /** How long a ship takes to go by, and how far behind it the next one is. */
 const PASSING = 4.6, BEHIND = 0.45, TRAIL = 14;
@@ -42,6 +48,7 @@ export class Flight {
   readonly #streaks = new Graphics();
   readonly #rock = new Container();
   readonly #bells: Bells;
+  #joint: Joint | null = null;
   readonly #drift: Drift[] = [];
   /** The far half of each hoop goes behind the rock and the near half in front, so the rock flies through it. */
   readonly #gates: { readonly far: Graphics; readonly near: Graphics }[];
@@ -74,10 +81,18 @@ export class Flight {
       this.#drift.push({ view, light, pace: 0.7 + ((n * 31) % 10) / 12 });
     }
     this.#gates = way.gates.map(() => ({ far: new Graphics(), near: new Graphics() }));
+    const { beside = null } = way;
+    if (beside !== null) this.#rock.addChild(this.#other(beside));
     this.#rock.addChild(this.#still('home'));
     this.#rock.addChild(this.#bells.view);
     this.#rock.addChild(this.#still('command'));
-    this.#rock.scale.set(ROCK);
+    this.#rock.scale.set(beside === null ? ROCK : PAIR.rock);
+    if (beside !== null) {
+      this.#joint = new Joint(art, beside.how, beside.at);
+      this.#rock.addChild(this.#joint.view);
+      // What goes through the hoops is the middle of the two.
+      this.#rock.pivot.set(beside.at.x / 2, beside.at.y / 2);
+    }
     const { passer } = way;
     this.#flames = new Lights(art.glow);
     this.#passers = passer === null ? [] : Array.from({ length: passer.many }, () => new Turned(art, passer.ship, 0.8));
@@ -93,6 +108,15 @@ export class Flight {
     this.#sky.width = 390 * cover; this.#sky.height = 844 * cover; this.#sky.x = (width - this.#sky.width) / 2;
     this.#world.scale.set(width / 390);
     this.#world.position.set(width / 2, height * 0.6);
+  }
+  /** The one beside ours. Its picture may come a moment later. */
+  #other({ who, at }: NonNullable<Way['beside']>): Container {
+    const view = new Container(), land = this.#still('home');
+    land.texture = Texture.EMPTY;
+    this.#art.later(`rival-${who}`).then((texture) => { if (!land.destroyed) { land.texture = texture; const { width, height } = sizeOf('home'); land.width = width; land.height = height; } }, () => undefined);
+    view.addChild(land, this.#still('command'));
+    view.position.set(at.x, at.y);
+    return view;
   }
   #still(name: string): Sprite {
     const size = sizeOf(name), sprite = new Sprite(this.#art.still(name));
@@ -115,6 +139,7 @@ export class Flight {
     this.#rock.position.set(this.#x + Math.sin(this.#age * 31) * shake, Math.sin(this.#age * 1.3) * (motion.calm ? 0 : 5) + Math.cos(this.#age * 37) * shake);
     this.#rock.rotation = (this.#aim - this.#x) * 0.0011;
     this.#bells.burn([{ push }, { push }, { push }], dt);
+    this.#joint?.update(dt);
     this.#streaks.clear();
     for (let n = 0; n < 40; n += 1) {
       const y = ((n * 97 + this.#age * (260 + (n % 7) * 60) * push) % 1000) - 560, x = ((n * 61) % 400) - 200;
@@ -171,7 +196,7 @@ export class Flight {
 
   /** Draws the far half (-1) or the near half (1) of a hoop, `since` seconds after the rock reached it. */
   #drawHoop(half: Graphics, n: number, since: number, side: -1 | 1): void {
-    const { across, deep, lamps } = HOOP, hit = this.#hit[n], knocked = hit === undefined ? 0 : hit * since, color = hit === undefined ? 0xffb347 : hit === 0 ? 0x7ff0b4 : 0x8a90a0;
+    const wide = this.#joint === null ? 1 : PAIR.hoop, across = HOOP.across * wide, deep = HOOP.deep * wide, { lamps } = HOOP, hit = this.#hit[n], knocked = hit === undefined ? 0 : hit * since, color = hit === undefined ? 0xffb347 : hit === 0 ? 0x7ff0b4 : 0x8a90a0;
     const flash = hit === 0 ? Math.max(0, 1 - since * 1.6) : 0, near = side === 1;
     const arc = (grow: number, stroke: { color: number; width: number; alpha: number }): void => {
       for (let k = 0; k <= 24; k += 1) {

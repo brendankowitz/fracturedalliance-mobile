@@ -310,6 +310,7 @@ describe('Odo is not named at the harbour once it is Wren’s', () => {
     const old = words(null), now = words(NEW_TALE);
     expect(old.match(/Odo|odo/g)?.length).toBe(5);
     expect(now).not.toMatch(/Odo|odo/);
-    expect(now.match(/Wren|wren|the harbour/g)?.length).toBe(5);
+    // Two fewer than before, because the goal of contract 6 names no friend there.
+    expect(now.match(/Wren|wren|the harbour/g)?.length).toBe(3);
   });
 });

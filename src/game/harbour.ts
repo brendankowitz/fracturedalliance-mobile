@@ -1,0 +1,146 @@
+/**
+ * The last contract of the new story: the harbour on the edge of the map, what we play them at its gate, and the two ways
+ * in which it can end. What is said of all this is in src/story/tale. Held open, the call is played in line.ts.
+ */
+import { beltRock, type BeltRock } from './belt';
+import { COMMAND_CELL, distance } from './board';
+import { count, flag, list, number, one, orNull, shape } from './check';
+import { NEAR } from './court';
+import { BUILD_TICKS } from './content';
+import { isLine, newLine, stepLine, type LineState } from './line';
+import { contractOf, newBuilding, type Colony, type GameState, type Rival } from './state';
+import type { GameEvent, System } from './systems';
+import { canCall, type Tale } from './tale';
+
+export type End = 'choice' | 'force';
+/** On the way there, at the gate, in one of the two endings, and after it. */
+export type HarbourPhase = 'away' | 'gate' | 'line' | 'push' | 'over';
+/** What has become of a street of theirs: its lamps are lit, its doors are open to us, its people are on their way to the boats, or it is dark and empty. */
+export type Street = 'lit' | 'open' | 'leaving' | 'dark';
+export const STREETS = 4;
+/** What a contract says of its harbour. */
+export interface HarbourPlan { readonly who: Rival }
+
+export interface HarbourState {
+  phase: HarbourPhase;
+  /** The tick it began. */
+  since: number;
+  /** The way that was chosen. A lost attempt takes it back. */
+  end: End | null;
+  /** Whether they have been played what we have, and how far his own people believed us then, from 0 to 1. */
+  played: boolean;
+  heard: number;
+  /** From the gate inwards. */
+  streets: Street[];
+  line: LineState | null;
+  /** The last act is done, and only what is said after it is still to come. A save from then goes on there. */
+  settled: boolean;
+  /** Attempts that ended at the gate again. */
+  tries: number;
+}
+export type HarbourCommand =
+  /** At the gate: everything that was kept, and whoever came to say that it is true. */
+  | { readonly type: 'playEvidence' }
+  /** Once they have heard it. Refused while `shutBecause` says why. */
+  | { readonly type: 'chooseEnd'; readonly end: End }
+  /** Everything after it has been said, and the last call answered. This is what wins the contract. */
+  | { readonly type: 'closeStory' };
+export type HarbourEvent =
+  | { readonly type: 'atTheGate' | 'evidencePlayed' | 'backAtTheGate' | 'harbourSettled' }
+  | { readonly type: 'endChosen'; readonly end: End }
+  /** A street of theirs has changed. 0 is the one at the gate. */
+  | { readonly type: 'street'; readonly street: number; readonly now: Street };
+
+/** How far they believe us with nothing in our hands, for each recording that was kept, and for somebody who was at that door. */
+const BELIEF = { least: 0.1, each: 0.1, witness: 0.25 } as const;
+export const heardFrom = ({ kept, elder }: Tale): number => BELIEF.least + BELIEF.each * kept.length + (elder === 'asked' ? BELIEF.witness : 0);
+
+/** Who comes to help: everybody we asked. */
+export const friendsOf = ({ tale }: GameState): readonly Rival[] => [...(tale?.vex === 'asked' ? ['kryll' as const] : []), ...(tale?.elder === 'asked' ? ['grund' as const] : [])];
+export const harbourRock = (state: GameState): BeltRock | undefined => { const who = contractOf(state).harbour?.who; return who === undefined ? undefined : state.belt.map.find(({ owner }) => owner === who); };
+/** From the gate on nobody is late, and nobody begins again from the first day. */
+export const isAtHarbour = ({ harbour: { phase } }: GameState): boolean => phase !== 'away';
+
+/** Why an ending is shown, but shut. Null when it is open. */
+export const shutBecause = ({ tale }: GameState, end: End): string | null => (end === 'force' || tale === null || canCall(tale) ? null : 'We pushed Vex and the Elder. Nobody is left to make the call with us');
+
+function enter(state: GameState, phase: HarbourPhase): void { Object.assign(state.harbour, { phase, since: state.tick }); }
+/** The next street that is still only lit opens its doors. */
+export function openStreet(state: GameState, events: GameEvent[]): void { turnStreet(state, state.harbour.streets.indexOf('lit'), 'open', events); }
+export function turnStreet(state: GameState, street: number, now: Street, events: GameEvent[]): void {
+  const { streets } = state.harbour;
+  if (streets[street] === undefined || streets[street] === now) return;
+  streets[street] = now;
+  events.push({ type: 'street', street, now });
+}
+
+/**
+ * Whether losing the command centre there is no end of the contract. From the gate on it is not: whoever is flying the
+ * attack leaves, the command stands again, damaged, and we are at the gate with the choice still to make.
+ */
+export function backToGate(state: GameState, colony: Colony, events: GameEvent[]): boolean {
+  const { harbour } = state;
+  if (colony !== state.rocks[0] || !isAtHarbour(state) || harbour.settled) return false;
+  if (!colony.buildings.some(({ kind }) => kind === 'command')) {
+    colony.buildings.push({ ...newBuilding(state.nextId, 'command', COMMAND_CELL, BUILD_TICKS), hurt: true });
+    state.nextId += 1;
+  }
+  Object.assign(colony, { ships: colony.ships.filter(({ side }) => side === 'us'), shots: [], missiles: [], rockets: [], focus: null });
+  state.raid.coming = [];
+  state.belt.journeys = state.belt.journeys.filter(({ kind, side }) => side === 'us' || kind !== 'raid');
+  Object.assign(harbour, { end: null, line: null, streets: newStreets(), tries: harbour.tries + 1 });
+  enter(state, 'gate');
+  events.push({ type: 'backAtTheGate' });
+  return true;
+}
+
+const newStreets = (): Street[] => Array<Street>(STREETS).fill('lit');
+const newHarbour = (): HarbourState => ({ phase: 'away', since: 0, end: null, played: false, heard: 0, streets: newStreets(), line: null, settled: false, tries: 0 });
+/** Whether we lie beside it, and nothing is being fought over our heads. */
+function reached(state: GameState): boolean {
+  const there = harbourRock(state), anvil = beltRock(state, 0);
+  return there !== undefined && anvil !== undefined && state.burn.flight === null && distance(anvil, there) <= NEAR && state.rocks[0].ships.every(({ side }) => side === 'us');
+}
+function settle(state: GameState, events: GameEvent[]): void { state.harbour.settled = true; events.push({ type: 'harbourSettled' }); }
+
+export const harbour: System = {
+  slice: {
+    name: 'harbour',
+    // Put together only when a save is read, because these files import one another.
+    whole: (value) => shape<HarbourState>({
+      phase: one('away', 'gate', 'line', 'push', 'over'), since: count, end: one(null, 'choice', 'force'), played: flag, heard: number, streets: (all) => list(one('lit', 'open', 'leaving', 'dark'))(all) && (all as unknown[]).length === STREETS,
+      line: orNull(isLine), settled: flag, tries: count,
+    })(value),
+  },
+  start(state) { state.harbour = newHarbour(); },
+  apply(state, command, events) {
+    const { harbour: now, tale } = state;
+    switch (command.type) {
+      case 'playEvidence':
+        if (now.phase !== 'gate' || now.played || tale === null) return true;
+        now.played = true;
+        now.heard = heardFrom(tale);
+        events.push({ type: 'evidencePlayed' });
+        return true;
+      case 'chooseEnd':
+        if (now.phase !== 'gate' || !now.played || shutBecause(state, command.end) !== null) return true;
+        now.end = command.end;
+        enter(state, command.end === 'choice' ? 'line' : 'push');
+        if (command.end === 'choice') now.line = newLine(state);
+        events.push({ type: 'endChosen', end: command.end });
+        return true;
+      case 'closeStory':
+        if (now.settled && now.phase !== 'over') enter(state, 'over');
+        return true;
+      default: return false;
+    }
+  },
+  step(state, events) {
+    const { harbour: now } = state;
+    if (contractOf(state).harbour === undefined || now.settled) return;
+    if (now.phase === 'away') { if (reached(state)) { enter(state, 'gate'); events.push({ type: 'atTheGate' }); } return; }
+    if (now.phase !== 'line' || now.line === null) return;
+    stepLine(state, now.line, events);
+    if (now.streets.every((street) => street === 'open')) settle(state, events);
+  },
+};

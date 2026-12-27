@@ -155,6 +155,17 @@ export const RECIPES: Readonly<Record<CueName, readonly Layer[]>> = {
     { wave: 'noise', filter: 'lowpass', q: 0.7, at: 1.05, from: 4200, to: 90, seconds: 3.4, attack: 0.004, level: 0.7 },
     { wave: 'noise', filter: 'lowpass', q: 0.7, at: 1.9, from: 420, to: 60, seconds: 4, attack: 0.6, level: 0.4 },
   ],
+  // Something very heavy is set down, and settles.
+  thud: [
+    { wave: 'sine', from: 82, to: 27, seconds: 1.3, level: 0.55 },
+    { wave: 'noise', filter: 'lowpass', q: 0.8, from: 620, to: 70, seconds: 1.6, attack: 0.02, level: 0.4 },
+  ],
+  // One turn of stone against stone. They come one over the other, so that it never stops.
+  grind: [
+    { wave: 'noise', filter: 'bandpass', q: 2.6, from: 150, to: 340, seconds: 2, attack: 0.7, level: 0.5 },
+    { wave: 'noise', filter: 'bandpass', q: 8, at: 0.3, from: 760, to: 540, seconds: 1.5, attack: 0.6, level: 0.16 },
+    { wave: 'sawtooth', from: 37, to: 31, seconds: 2, attack: 0.6, level: 0.14 },
+  ],
   // Somebody comes on the old channel: a breath of static, and a click.
   hail: [
     { wave: 'noise', filter: 'bandpass', q: 1.2, from: 1900, to: 1300, seconds: 0.16, attack: 0.03, level: 0.07 },

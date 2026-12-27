@@ -6,7 +6,7 @@ import { beltOfDay, CODES } from '@game/code';
 import type { Kind } from '@game/content';
 import { CONTRACTS, contractsOf, nextContracts, type ContractId } from '@game/contracts';
 import { PLAIN_FLAGSHIP } from '@game/fleet';
-import { isJoined, type Joined } from '@game/joining';
+import { mendJoined } from '@game/joining';
 import { newGame } from '@game/newGame';
 import { kindOf, scoreOf } from '@game/quick';
 import { apply } from '@game/step';
@@ -401,7 +401,7 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
     // Before there were plans anybody could build the twin turret from contract 2 on, also whoever lost that one. More tries than wins tell of a loss. Whoever is playing it now has them in the run, and keeps them when it is started again.
     plans: data['plans'] === undefined && (path.some((id) => id !== '1') || (playing !== '1' && (whole?.contract === playing || isWhole(attempts, path.length + 1)))) ? ['turret'] : those(data['plans'], isPlan),
     copied: flag(data, 'copied', false),
-    joined: isJoined(joined) ? joined as Joined : null,
+    joined: mendJoined(joined, tale),
     unlocks: those(data['unlocks'], isText),
     hints: amount(data, 'hints', 0, 4),
     // Also of contracts that only a later version can play, so that going back to this one loses nothing.
