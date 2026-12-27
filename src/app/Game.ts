@@ -77,6 +77,8 @@ export class Game {
   /** The flight to somebody who called for help, while we are on it. See `openRescue`. */
   rescue: Fetching | null = null;
   #fetching = false;
+  /** Where somebody who had left was when they asked for it again, while it was still loading. */
+  #wanted: { readonly screen: Screen; readonly session: Session | null } | null = null;
   profile: Profile;
   session: Session | null = null;
   outcome: Outcome | null = null;
@@ -295,13 +297,15 @@ export class Game {
   heardNews(of: number): void { if (!this.#catchUp()) return; this.profile = hearNews(this.profile, of); this.#save(); if (isParting(this.profile)) this.#changed(); else this.play(); }
   /** Flies out to Odo, and then goes on with the contract as it was left. */
   async #fetch(): Promise<void> {
-    if (this.#fetching) return;
+    if (this.#fetching) { this.#wanted = { screen: this.screen, session: this.session }; return; }
     this.#fetching = true;
+    this.#wanted = null;
     this.hold();
     const { screen, session } = this, elsewhere = (): boolean => this.screen !== screen || this.session !== session, done = (how: HowEnded): void => {
       this.#fetching = false;
-      // Another screen is up already. The flight comes again when the charter is resumed.
-      if (how === 'brokenOff' || !this.#catchUp()) return;
+      // Another screen is up already. The flight comes again when the charter is resumed, or now, for whoever has asked for that and is still waiting.
+      if (how === 'brokenOff') { if (this.#wanted?.screen === this.screen && this.#wanted.session === this.session) this.play(); return; }
+      if (!this.#catchUp()) return;
       // A contract that is still open would be saved over this, with only what was heard in it.
       this.#save();
       this.session = null;

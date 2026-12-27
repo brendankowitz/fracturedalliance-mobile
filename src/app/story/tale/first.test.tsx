@@ -233,6 +233,25 @@ describe('the call that only we hear', () => {
       expect(open).toHaveBeenCalledTimes(1);
     });
   });
+  it.each(['./rescue', '@render/Adrift'])('opens by itself for whoever has left and asked for it again while %s was loading', async (file) => {
+    let arrive = (): void => undefined;
+    const real = await vi.importActual<Record<string, unknown>>(file), waits = new Promise<Record<string, unknown>>((come) => { arrive = () => { come({ ...real }); }; }), asked = vi.fn(() => waits);
+    vi.doMock(file, () => asked());
+    vi.resetModules();
+    const { Game: Fresh } = await import('../../Game'), { loadTale: load } = await import('../told');
+    await load();
+    let text = JSON.stringify({ ...third(6), heard: [...third(6).heard, SOS_HEARD] });
+    const at = new Fresh({ read: () => text, write: (now) => { text = now; } });
+    act(() => { at.play(); });
+    await vi.waitFor(() => { expect(asked).toHaveBeenCalled(); }, SOON);
+    act(() => { at.archive(); at.title(); at.play(); at.play(); });
+    expect(at.screen).toBe('title');
+    act(() => { arrive(); });
+    await vi.waitFor(() => { expect(at.screen).toBe('guest'); }, SOON);
+    expect(hasFetched(at.profile)).toBe(false);
+    vi.doUnmock(file);
+    vi.resetModules();
+  });
   it.each(['./rescue', '@render/Adrift'])('pulls nobody back from another screen when %s fails late, and comes again', async (file) => {
     const complaint = vi.spyOn(console, 'error').mockReturnValue(undefined);
     let fail = (): void => undefined;
