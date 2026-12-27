@@ -7,6 +7,7 @@ import { NEW_TALE } from '@game/tale';
 import type { Barrage } from '@render/Barrage';
 import { CONTRACT_STORY } from '../../story/contracts';
 import { Session } from '../Session';
+import { loadTale } from '../story/told';
 import { barrageView } from './BarrageView';
 
 function aiming(): Session {
@@ -49,7 +50,8 @@ it('names the great shield of the Annex as it always has, when it stops everythi
   render(<barrageView.Panel session={session} />);
   expect(screen.getByTestId('launch').textContent).toContain('All stopped by the great shield');
 });
-it('aims at the court alone while it is being stormed, and at Vex’s own rock until then', () => {
+it('aims at the court alone while it is being stormed, and at Vex’s own rock until then', async () => {
+  await loadTale();
   const state = newGame('5b', 4, { ...PLAIN, tale: NEW_TALE }), others = (): number => { const { container, unmount } = render(<barrageView.Panel session={session} />), n = container.querySelectorAll('.other').length; unmount(); return n; };
   state.rocks[0].buildings.push({ ...newBuilding(900, 'silo', 0, 1e6), on: true });
   state.barrage.stock.blast = 4;
