@@ -4,7 +4,7 @@
  *
  * There is one mouth. Whoever begins to speak ends whoever spoke before.
  */
-import { taleWords } from '../story/told';
+import { voiceUrl } from '../story/told';
 import type { SoundEngine } from './SoundEngine';
 
 /** Seconds that somebody needs to say so much, and to take a breath after it. */
@@ -64,4 +64,4 @@ export class Speech {
   }
 }
 
-export const speech = new Speech((id) => taleWords().voiceUrl(id));
+export const speech = new Speech(voiceUrl);

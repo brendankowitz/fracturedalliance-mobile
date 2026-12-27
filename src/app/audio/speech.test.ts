@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { Speech } from './speech';
+import { speech as ours, Speech } from './speech';
 
 /** A tenth of a second of nothing, as a file: 8000 samples a second, of eight bits each. */
 function silence(): ArrayBuffer {
@@ -99,4 +99,9 @@ it('fetches nothing that nobody has recorded, and nothing at all when it is turn
   expect(speech.say(['one'])).toBeNull();
   await settle();
   expect([asked, to.speak.mock.calls]).toEqual([[], []]);
+});
+it('stops nothing where the words of the new story have not been loaded', () => {
+  Object.assign(ours, { on: true, mouth: mouth() });
+  expect(() => { ours.ready(['sos-dead']); }).not.toThrow();
+  expect(ours.say(['sos-dead'])).toBeNull();
 });
