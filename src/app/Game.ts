@@ -290,26 +290,26 @@ export class Game {
     if (this.#fetching) return;
     this.#fetching = true;
     this.hold();
-    const { screen, session } = this, done = (how: HowEnded): void => {
+    const { screen, session } = this, elsewhere = (): boolean => this.screen !== screen || this.session !== session, done = (how: HowEnded): void => {
       this.#fetching = false;
       // Another screen is up already. The flight comes again when the charter is resumed.
       if (how === 'brokenOff' || !this.#catchUp()) return;
       // A contract that is still open would be saved over this, with only what was heard in it.
       this.#save();
       this.session = null;
-      this.profile = fetched(this.profile);
+      this.profile = fetched(this.profile, how === 'finished');
       this.#save();
       this.play();
     };
     try {
       const { openRescue } = await import('./story/tale/rescue');
       // Whoever has gone elsewhere while it was loading is not fetched back.
-      if (this.screen !== screen || this.session !== session) { done('brokenOff'); return; }
+      if (elsewhere()) { done('brokenOff'); return; }
       await openRescue(this, { seed: this.profile.seed, seen: hasFetched(this.profile), done });
     } catch (error) {
-      // Nobody may be kept from the rest of the story by a file that did not come.
+      // Nobody may be kept from the rest of the story by a file that did not come, nor fetched back by it.
       console.error(error);
-      done('skipped');
+      done(elsewhere() ? 'brokenOff' : 'skipped');
     }
   }
   /** Names the rock of the next charter. False when that one has begun in another tab, and the title is here instead. */

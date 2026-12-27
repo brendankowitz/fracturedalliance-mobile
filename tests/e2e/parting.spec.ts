@@ -68,6 +68,8 @@ test('answering the call for help leads out to the wreck, and back to the contra
   await page.getByTestId('start').tap();
   await page.getByRole('button', { name: 'Answer' }).tap({ timeout: 20_000 });
   await expect(page.getByRole('dialog', { name: 'Call from SOS' })).toContainText('Nobody else listens to it');
+  // The replies are there once the pane has come up.
+  await expect(page.getByRole('button', { name: 'I am on my way' })).toBeVisible();
   await expectWhole(page);
   await page.getByRole('button', { name: 'I am on my way' }).tap();
   await expect(page.getByRole('dialog', { name: 'Call from SOS' })).toContainText('There is no kettle');
