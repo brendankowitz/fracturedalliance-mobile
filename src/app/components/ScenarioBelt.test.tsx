@@ -85,7 +85,7 @@ it('says when a full ship can be had, and what happens if not, and never speaks 
   for (const { ore } of [first, second]) state.rocks[0].stores[ore] = 0;
   state.patches.short[first.who] = 1;
   while (staysFor(state) > DAY) { step(state); for (const { ore } of [first, second]) state.rocks[0].stores[ore] = 0; }
-  expect(says(state)).toMatch(/Left short again, they stay at home/);
+  expect(says(state)).toMatch(/^The .* want \d+ .* in 1 day, or they stay at home\.$/);
   state.rocks[0].stores[first.ore] = first.crates;
   expect(says(state)).toMatch(/^You have the .*: open Trade\.$/);
 });

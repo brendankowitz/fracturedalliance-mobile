@@ -32,7 +32,7 @@ function pressing(state: GameState): Order | undefined {
   const weight = (order: Order): number => (order.who === null ? 1 : isLast(state, order.who) ? 3 : isPressing(state, order) ? 2 : staysHome(state, order.who) ? 0 : 1);
   return state.patches.orders.filter((order) => left(order) > 0).sort((a, b) => weight(b) - weight(a))[0];
 }
-const threat = (state: GameState, order: Order): string => (order.who === null || !isPressing(state, order) ? '' : isLast(state, order.who) ? ' Left short again, it is over.' : ' Left short again, they stay at home.');
+const threat = (state: GameState, order: Order): string => (order.who === null || !isPressing(state, order) ? '' : isLast(state, order.who) ? ', or it is over' : ', or they stay at home');
 
 export const patchesTells: Tells = {
   notes: {
@@ -45,13 +45,17 @@ export const patchesTells: Tells = {
     if (!isPatches(state) || !hauler(state).docked) return null;
     const { orders } = state.patches, ready = orders.find((order) => left(order) > 0 && colony.stores[order.ore] >= left(order)), next = pressing(state);
     if (ready !== undefined) return `You have the ${amount(ready)} for ${ready.who === null ? 'supper' : `the ${PEOPLE_HERE[ready.who]}`}: open Trade.`;
-    return next !== undefined && staysFor(state) <= 2 * DAY ? `They leave in ${days(staysFor(state))}. ${next.who === null ? 'Supper still wants' : `${The(next.who)} still want`} ${amount(next)}.${threat(state, next)}` : null;
+    if (next === undefined || staysFor(state) > 2 * DAY) return null;
+    const time = days(staysFor(state)), risk = threat(state, next);
+    // Never more than two lines, or the panel for trade has no room under it on a small phone.
+    if (risk !== '' && next.who !== null) return `${The(next.who)} want ${amount(next)} in ${time}${risk}.`;
+    return `They leave in ${time}. ${next.who === null ? 'Supper still wants' : `${The(next.who)} still want`} ${amount(next)}.`;
   },
   calm(state) {
     if (!isPatches(state)) return null;
     const { patches: { orders, visit } } = state, next = pressing(state), clock = hauler(state);
     if (next === undefined) return clock.docked ? 'Everybody has what they came for.' : null;
-    if (threat(state, next) !== '' && next.who !== null) return `${The(next.who)} want ${amount(next)}.${threat(state, next)}`;
+    if (threat(state, next) !== '' && next.who !== null) return `${The(next.who)} want ${amount(next)}${threat(state, next)}.`;
     if (!clock.docked && visit % SUPPER === 0) return `Odo’s supper in ${days(clock.ticks)}. All four come, for ${orders[0]?.crates ?? 0} verdite.`;
     return clock.docked ? `The ships are here for ${days(staysFor(state))}. Odo sells what you lack.` : `The next ships come in ${days(clock.ticks)}.`;
   },
