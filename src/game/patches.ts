@@ -99,7 +99,10 @@ function deal(state: GameState): void {
   const { patches, seed } = state, { visit } = patches;
   if (visit % SUPPER === 0) { patches.orders = [{ who: null, ore: 'verdite', crates: 4 * Math.round(wants(visit) * 0.35), dearer: false, aboard: 0 }]; return; }
   const roll = throwsFor(seed, visit, 12), ores = mixed(visit < RARE_FROM ? ORES.filter((ore) => ore !== 'nightglass') : ORES, roll);
-  patches.orders = guestsOf(state, visit).map((who, n) => {
+  const guests = guestsOf(state, visit);
+  // Only the Hollum bring workers, and whoever has too few of them cannot dig for nightglass. The other ship asks for that.
+  if (ores[guests.indexOf('hollum')] === 'nightglass') ores.unshift(...ores.splice(1, 1));
+  patches.orders = guests.map((who, n) => {
     const ore = ores[n] ?? 'greyline', dearer = staysHome(state, who);
     return { who, ore, crates: Math.round(wants(visit) * (ore === 'nightglass' ? 0.5 : 1) * (dearer ? DEARER : 1)), dearer, aboard: 0 };
   });
