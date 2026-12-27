@@ -193,11 +193,11 @@ describe('the call that only we hear', () => {
     expect([mustFetch(lost), lost.heard.includes(SOS_HEARD)]).toEqual([false, true]);
   });
   it('gets through at the start of contract 5 to whoever has ignored it all along, and leads out and back', async () => {
-    const profile: Profile = { ...taleFrom(new URLSearchParams('tale=5a'), 5), flown: true, captain: 'union' }, late = playing({ ...profile, run: deal(profile), heard: [...['marlow', 'vex', 'odo', 'elder'].map((who) => LASTING + who), '5a-hello', '5a-dock'] });
+    const profile: Profile = { ...taleFrom(new URLSearchParams('tale=5a'), 5), flown: true, captain: 'union' }, late = playing({ ...profile, run: deal(profile), heard: [...['marlow', 'vex', 'odo', 'elder'].map((who) => LASTING + who)] });
     act(() => { late.game.play(); });
     const { session } = late.game;
     act(() => { session?.setSpeed(1); for (let n = 0; n < 9; n += 1) session?.advance(0.1); });
-    expect([session?.call?.id, session?.call?.rings]).toEqual([SOS_HEARD, undefined]);
+    expect([session?.call?.id, session?.call?.rings, session?.call?.insists]).toEqual([SOS_HEARD, true, true]);
     act(() => { session?.answer(); session?.answer(); });
     await vi.waitFor(() => { expect(late.game.screen).toBe('guest'); }, SOON);
     act(() => { for (let n = 0; n < 2 && late.game.rescue !== null; n += 1) { late.game.rescue.flight.phase = 'done'; late.game.rescue.update(0.01); } });

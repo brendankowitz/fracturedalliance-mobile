@@ -76,6 +76,8 @@ describe('contract 3', () => {
     const session = new Session(game('3b'), ['3-closed', '3b-hello', SOS_HEARD, FETCHED], false, charter);
     expect(session.call?.id).toBe(`${LASTING}3-aboard`);
     session.answer(session.call?.replies[0]);
+    // Whoever comes back now has not heard it yet.
+    expect(session.heard).not.toContain(`${LASTING}3-aboard`);
     expect([session.call?.who, session.call?.lines[0]]).toEqual(['odo', 'Wren? He told me that help was coming. He would never say that if it were not so.']);
     session.answer();
     expect(session.call?.id).toBe(`${LASTING}3-mirrel`);
@@ -129,11 +131,17 @@ describe('contracts 4 and 5', () => {
     expect(session.heard).not.toContain('4-refuse');
     expect(played(game('4'), 1).map(({ id }) => id)).toEqual(['4-hello', '3-sos', '3-aboard', '3-mirrel', '4-refuse']);
   });
-  it.each([['5a', '5a-dock'], ['5b', '5b-silo']] as const)('have him get through by himself in the end: %s', (contract, last) => {
-    const rang = played(game(contract), 1), at = rang.findIndex(({ id }) => id === '3-sos');
-    expect(rang.slice(at - 1, at + 3).map(({ id }) => id)).toEqual([last, '3-sos', '3-aboard', '3-mirrel']);
-    expect(rang[at]?.call.rings).toBeUndefined();
-    expect(played(game(contract), 1, [...ABOARD]).map(({ id }) => id)).not.toContain('3-sos');
+  it.each(['5a', '5b'] as const)('do not begin the fifth without him: %s', (contract) => {
+    const state = game(contract), rang = played(state, 1);
+    expect(rang.slice(0, 4).map(({ id }) => id)).toEqual(['3-sos', '3-aboard', '3-mirrel', `${contract}-hello`]);
+    expect(played(game(contract), 1, [...ABOARD]).map(({ id }) => id)[0]).toBe(`${contract}-hello`);
+    // Until he has been answered there is nobody else to talk to, and no way to put him off.
+    const session = new Session(game(contract), [], false, charter);
+    render(<GlassCall session={session} call={session.call ?? { id: '', who: 'odo', lines: [], replies: [] }} answer={() => undefined} cue={() => undefined} calm />);
+    screen.getByRole('button', { name: 'Answer' });
+    expect(screen.queryByRole('button', { name: 'Ignore' })).toBeNull();
+    // The weather still goes with what the job is.
+    expect(nextCall({ ...state, condition: 'dust' }, [...ABOARD], charter)?.plain).toMatch(/: /);
   });
   it('wait until a raid is over, but for the alarms', () => {
     const next = (contract: ContractId, days: number, heard: readonly string[], raided = true, tale: Tale | null = NEW_TALE): string | undefined => {
@@ -215,13 +223,66 @@ it('contract 7 lets only those speak who are still with us', () => {
   const heard = (vex: 'asked' | 'stormed', elder: 'asked' | 'pushed'): readonly string[] => {
     const state = game('7', { ...NEW_TALE, vex, elder }), ids = [...ABOARD];
     state.tick = 40 * DAY;
-    state.relations.raids.hollum.last = 30 * DAY;
+    state.relations.raids.hollum.sent = 2;
+    state.rocks[0].ships = [...(vex === 'asked' ? ['kryll'] : []), ...(elder === 'asked' ? ['grund'] : [])].map((colours) => ({ side: 'us', colours }) as GameState['rocks'][0]['ships'][0]);
     for (let call = nextCall(state, ids, charter); call !== null; call = nextCall(state, ids, charter)) ids.push(call.id);
     return ids.filter((id) => /empty|pushed|friend|alone/.test(id));
   };
   expect(heard('asked', 'asked')).toEqual(['7-friend-vex', '7-friend-elder']);
   expect(heard('stormed', 'pushed')).toEqual(['7-empty-hall', '7-alone-vex', '7-alone-elder']);
   expect(heard('asked', 'pushed')).toEqual(['7-empty-hall', '7-pushed-vex', '7-friend-vex', '7-alone-elder']);
+});
+
+it('contract 7 has our friends speak while they are there, and our crew once a raid is over, not when the next one is planned', () => {
+  const rang = (vex: 'asked' | 'stormed', elder: 'asked' | 'pushed'): Readonly<Record<string, number>> => {
+    const state = game('7', { ...NEW_TALE, vex, elder }), heard: string[] = [...ABOARD], days: Record<string, number> = {}, [anvil] = state.rocks;
+    // Nobody falls: the raids are what counts here.
+    while (dayOf(state) < 50) {
+      for (let call = nextCall(state, heard, charter); call !== null; call = nextCall(state, heard, charter)) {
+        heard.push(call.id);
+        if (!/friend|alone/.test(call.id)) continue;
+        days[call.id] = dayOf(state);
+        expect(anvil.ships.some(({ colours }) => colours === (call.who === 'vex' ? 'kryll' : 'grund')), call.id).toBe(call.id.startsWith('7-friend'));
+      }
+      step(state);
+      if (state.tick % (DAY / 10) === 0) for (const ship of anvil.ships) if (ship.side === 'hollum') ship.hp = 0;
+    }
+    return days;
+  };
+  const together = rang('asked', 'asked'), alone = rang('stormed', 'pushed');
+  expect(Object.keys(together)).toEqual(['7-friend-vex', '7-friend-elder']);
+  expect(together['7-friend-vex']).toBeGreaterThanOrEqual(16);
+  expect(together['7-friend-elder']).toBeLessThan(20);
+  expect(Object.keys(alone)).toEqual(['7-alone-vex', '7-alone-elder']);
+  expect(alone['7-alone-vex']).toBeGreaterThanOrEqual(16);
+  expect(alone['7-alone-elder']).toBeGreaterThan((alone['7-alone-vex'] ?? 0) + 1);
+});
+
+describe('what is said to an answer', () => {
+  it('is heard, paid for and given with its last page, so whoever comes back in the middle has lost nothing, and has it once', () => {
+    const state = game('4'), credits = state.credits, session = new Session(state, [], false, charter), call = toCall(state, { id: 'x', who: 'crew', lines: ['Well?'], replies: [{ text: 'Yes', effects: [{ credits: -30 }, { crates: { ore: 'verdite', n: 2 } }], after: [{ who: 'crew', lines: ['One.'] }, { who: 'crew', lines: ['Two.'] }] }] }), had = state.rocks[0].stores.verdite;
+    session.call = call;
+    session.answer();
+    expect([session.call.lines[0], session.heard.includes('x'), state.credits]).toEqual(['One.', false, credits]);
+    session.answer();
+    expect([session.call.lines[0], session.heard.includes('x'), state.credits]).toEqual(['Two.', false, credits]);
+    session.answer();
+    expect([session.heard.filter((id) => id === 'x').length, session.heard.some((id) => id.startsWith('x-')), state.credits, state.rocks[0].stores.verdite]).toEqual([1, false, credits - 30, had + 2]);
+  });
+  it.each([['6', '6-ask-read'], ['7', '7-empty-hall']] as const)('can be begun again after a reload in contract %s', (contract, id) => {
+    const state = game(contract, { ...NEW_TALE, vex: 'asked', elder: contract === '7' ? 'pushed' : null }), { opening, mid } = storyOf(state), heard = [...ABOARD, ...[...opening, ...mid].map((call) => call.id).filter((each) => each !== id)];
+    state.joining.held = 3;
+    state.relations.trust.grund = 4;
+    const session = new Session(state, heard, false, charter);
+    expect(session.call?.id).toBe(id);
+    session.answer();
+    session.answer();
+    expect(session.call?.page).toBe(true);
+    const back = new Session(state, session.heard, false, charter);
+    expect(back.call?.id).toBe(id);
+    for (let n = 0; n < 9 && back.call !== null; n += 1) back.answer();
+    expect(new Session(state, back.heard, false, charter).call).toBeNull();
+  });
 });
 
 describe('Odo, whom everybody thinks dead', () => {

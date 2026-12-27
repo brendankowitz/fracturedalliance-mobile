@@ -72,7 +72,7 @@ export const CONTRACT_4: TaleContract = {
     },
     { id: '4-agent', who: 'odo', look: 'hiding', when: 'Day 80 or later', lines: ['Under Comms you can hire one agent, and send them to look, to meddle, or to make it seem that somebody else did it.', 'If they are caught, it costs you 2 trust. So hire a short one.'], replies: [{ text: 'People really do that?', after: [{ who: 'odo', look: 'hiding', lines: ['Make it seem like somebody else? All the time! ...Why are you looking at me like that?'] }] }, { text: 'Noted' }] },
     {
-      id: '4-mirrel', who: 'crew', when: 'Day 90 or later', lines: ['Mirrel here. I wrote to Odo the week I stopped flying for him, when Wren took over his rosters. I gave it in at the harbour post.', 'He never answered. I have held that against him ever since. He says that he never had it.'],
+      id: '4-mirrel', who: 'crew', only: { guest: true }, when: 'Day 90 or later', lines: ['Mirrel here. I wrote to Odo the week I stopped flying for him, when Wren took over his rosters. I gave it in at the harbour post.', 'He never answered. I have held that against him ever since. He says that he never had it.'],
       odo: 'There is a gap behind the sorting shelf. Things fall in. I have lost whole sandwiches.',
       replies: [{ text: 'Do you believe that?', after: [{ who: 'crew', lines: ['About the sandwiches, yes.'] }] }, { text: 'What was in the letter?', after: [{ who: 'crew', lines: ['That I would miss him. I had put it more rudely.'] }] }],
     },

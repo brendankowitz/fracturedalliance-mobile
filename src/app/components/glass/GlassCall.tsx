@@ -144,7 +144,7 @@ export function GlassCall({ session, call, answer, cue, calm }: { readonly sessi
           <Replies key={String(deaf)} session={session} call={call} answer={answer} />
           {call.until !== undefined && <button type="button" className="go dim whole" onClick={() => { session.putOff(); }}>Let me think about it</button>}
         </div>
-          : <div className="pick" key={String(deaf)} inert={deaf}><button type="button" className="go dim" onClick={() => { cue('tap'); session.ignore(); }}>Ignore</button><button type="button" className="go take" autoFocus onClick={connect}>Answer</button></div>}
+          : <div className="pick" key={String(deaf)} inert={deaf}>{call.insists !== true && <button type="button" className="go dim" onClick={() => { cue('tap'); session.ignore(); }}>Ignore</button>}<button type="button" className="go take" autoFocus onClick={connect}>Answer</button></div>}
       </div>
     </div>
   );

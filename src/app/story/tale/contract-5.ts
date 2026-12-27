@@ -9,6 +9,6 @@ export const SHARED_WHEN = {
   '5-truce': (s) => dayOf(s) >= 2 && canSign(s, 'kryll'),
   'rec-4-kept': (s) => dayOf(s) >= 2 && s.tale?.kept.includes(4) === true, 'rec-4-burned': (s) => dayOf(s) >= 2 && s.tale?.burned.includes(4) === true,
 } satisfies Readonly<Record<string, When>>;
-/** Without Odo nobody would be there to talk about the court, so this time he gets through. */
+/** The rest of the story has Odo in it, so nothing goes on before he has been fetched. */
 export const INSISTS = ['3-sos'];
 export const DEEDS: NonNullable<ContractCalls['deeds']> = { truce: [{ type: 'truce', who: 'kryll' }] };

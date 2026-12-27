@@ -9,7 +9,7 @@ export const CLOSED: TaleCall = {
   replies: [{ text: 'Poor Odo' }],
 };
 
-/** He rings, is fetched, and moves in. Whoever has never picked up in contract 3 hears from him again at the start of 4 and 5. */
+/** He rings, is fetched, and moves in. Whoever never picked up in contract 3 hears from him again in 4, and 5 does not begin without him. */
 export const FETCHING: readonly TaleCall[] = [
   {
     id: '3-sos', once: true, look: 'sos', rings: true, when: 'Day 2, once Marlow has said what the job is. Ignored, it rings again after a short while',

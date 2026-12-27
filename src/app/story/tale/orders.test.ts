@@ -51,6 +51,17 @@ describe('the orders with the seal of the court', () => {
     session.advance(0.1);
     // Odo speaks once Wren has hung up.
     expect(answer(session)).toEqual(['5-trouble', '5-trouble+', '5-trouble++']);
+    expect(session.heard.filter((id) => id.startsWith('5-trouble'))).toEqual(['5-trouble']);
+  });
+  it('are told of in the middle of a raid too, because the court can be asked meanwhile', () => {
+    const { state, heard } = met();
+    state.rocks[0].ships.push({ side: 'kryll', hull: 'raider' } as GameState['rocks'][0]['ships'][0]);
+    const session = new Session(state, heard, false);
+    expect(answer(session)).toEqual(['5a-orders', '5-choose', '5-ask-vex']);
+    // Nor does a raid that lasts until the hearing keep Wren from ringing.
+    state.storm.since = state.tick - 5 * DAY;
+    session.advance(0.1);
+    expect(answer(session)).toEqual(['5-appointment', '5-trouble', '5-trouble+', '5-trouble++']);
   });
   it('do not let anybody ask who cannot pay for it', () => {
     const session = met();

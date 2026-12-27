@@ -84,23 +84,18 @@ function courtCall(state: GameState, heard: readonly string[]): Call | null {
   const call = taleWords().ordersCall(state, heard);
   return call !== null && isHiding(call) && !heard.includes(FETCHED) ? courtCall(state, [...heard, call.id]) : call;
 }
-/** In the new story nobody has time to talk in the middle of a raid, but for alarms, and for Vex when it is about the court. */
+/** In the new story nobody has time to talk in the middle of a raid, but for alarms, and about the court: that can be decided meanwhile, and what was not said before would be lost. */
 const isRaided = ({ tale, rocks: [anvil] }: GameState): boolean => tale !== null && underAttack(anvil);
-/** Put through at once, without asking. */
-function answered(call: TaleCall): TaleCall {
-  const { rings, ...rest } = call;
-  return rings === undefined ? call : rest;
-}
 /** What the story rings by itself. The contract's own calls come first, then what gives the truth away. */
 function storyCall(state: GameState, heard: readonly string[], charter: Charter): Call | null {
   const { opening, mid } = storyOf(state), all: readonly TaleCall[] = [...opening, ...mid], { when, deeds, sure, likely, alarms = [], insists = [] } = callsOf(state), now = soFar(state, charter.path, heard), raided = isRaided(state);
   const due = all.find((call) => !heard.includes(nameOf(call)) && isFor(call.only, now) && !isSilent(state, call.who) && (now.guest || !isHiding(call)) && (!raided || alarms.includes(call.id)) && when[call.id]?.(state, charter) === true);
-  if (raided && due === undefined) { const court = courtCall(state, heard); return court?.who === 'vex' ? court : null; }
-  const rings = remembered(state, heard, charter) ?? (due === undefined ? courtCall(state, heard) ?? helpCall(state, heard) ?? copyCall(state, heard) ?? clueCall(state, heard, charter) : { ...toCall(state, insists.includes(due.id) ? answered(due) : due, { deeds, sure, likely, now }), id: nameOf(due) });
+  const rings = due === undefined && raided ? courtCall(state, heard) : remembered(state, heard, charter) ?? (due === undefined ? courtCall(state, heard) ?? helpCall(state, heard) ?? copyCall(state, heard) ?? clueCall(state, heard, charter)
+    : { ...toCall(state, due, { deeds, sure, likely, now }), id: nameOf(due), ...(insists.includes(due.id) ? { insists: true as const } : {}) });
   if (rings === null) return null;
   const call = state.tale === null || now.guest ? rings : withoutOdo(rings);
   // The sky of a contract goes with the first word about the job, not with the news.
-  const sky = call.id === all.find(({ look }) => look !== 'news')?.id && state.condition !== null ? CONDITIONS[state.condition] : null;
+  const sky = call.id === all.find(({ look, once }) => look !== 'news' && once !== true)?.id && state.condition !== null ? CONDITIONS[state.condition] : null;
   return helloFrom(call.who, state, heard) ?? (sky === null ? call : { ...call, plain: `${sky.name}: ${sky.line}` });
 }
 /** We have promised to fetch Odo, and are on our way out. */

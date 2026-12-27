@@ -1,11 +1,13 @@
 /** When the calls of contract 7 come in the new story. What is said at the gate, and after it, is no call. */
 import { isAtHarbour } from '@game/harbour';
-import { DAY } from '@game/content';
-import { dayOf, type GameState } from '@game/state';
+import { raidsBy } from '@game/relations';
+import { dayOf, type GameState, type Rival } from '@game/state';
 import type { ContractCalls, When } from '../call';
 
-/** The day after the harbour first came for us, or later by so many days. */
-const attacked = (state: GameState, days = 0): boolean => { const { last } = state.relations.raids.hollum; return last !== null && state.tick > last + days * DAY; };
+/** How often the harbour has come for us. The next raid is planned as soon as one is over, so those that are still to come do not count. While they are here nobody rings. */
+const raids = (state: GameState): number => state.relations.raids.hollum.sent - raidsBy(state, 'hollum').length;
+/** Their ships fly beside ours. They stay for a day or so after a raid. */
+const areBeside = (who: Rival): When => ({ rocks: [anvil] }) => anvil.ships.some(({ side, colours }) => side === 'us' && colours === who);
 const onTheWay = (day: number): When => (s) => !isAtHarbour(s) && dayOf(s) >= day;
 
 export const contract7: ContractCalls = {
@@ -14,8 +16,8 @@ export const contract7: ContractCalls = {
     '7-wren': () => true,
     '7-empty-hall': () => true,
     '7-pushed-vex': onTheWay(2),
-    '7-friend-vex': (s) => attacked(s), '7-friend-elder': (s) => attacked(s), '7-alone-vex': (s) => attacked(s),
-    '7-alone-elder': (s) => attacked(s, 1),
+    '7-friend-vex': areBeside('kryll'), '7-friend-elder': areBeside('grund'),
+    '7-alone-vex': (s) => raids(s) > 0, '7-alone-elder': (s) => raids(s) > 1,
     '7-crew': onTheWay(30),
     '7-helion': onTheWay(45),
     '7-odo': onTheWay(60),

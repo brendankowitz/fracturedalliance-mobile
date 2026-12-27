@@ -9,11 +9,11 @@ type Known = TaleTalk & { readonly who: Call['who'] };
 /** Everybody who speaks here has a name. */
 const isKnown = (talk: TaleTalk): talk is Known => talk.who !== 'somebody';
 /** One after another on the same line, each with a tap to go on. */
-function chain(id: string, talks: readonly TaleTalk[]): Call | undefined {
+function chain(id: string, talks: readonly TaleTalk[], page = false): Call | undefined {
   const [talk, ...rest] = talks.filter(isKnown);
   if (talk === undefined) return undefined;
-  const { who, lines, look, plain, voiced } = talk, after = chain(`${id}+`, rest);
-  return { id, who, lines, ...(look === undefined ? {} : { look }), ...(plain === undefined ? {} : { plain }), ...(voiced === undefined ? {} : { voiced }), replies: [{ text: 'Go on', then: [], ...(after === undefined ? {} : { after }) }] };
+  const { who, lines, look, plain, voiced } = talk, after = chain(`${id}+`, rest, true);
+  return { id, who, lines, ...(page ? { page } : {}), ...(look === undefined ? {} : { look }), ...(plain === undefined ? {} : { plain }), ...(voiced === undefined ? {} : { voiced }), replies: [{ text: 'Go on', then: [], ...(after === undefined ? {} : { after }) }] };
 }
 /** What each of the two ways into the court does. What is said to it waits until it has really been decided, which can be on our own sheet as well. */
 function decides({ deed, likely }: TaleReply): Partial<Reply> {
@@ -28,7 +28,7 @@ function toCall(call: TaleCall): Call | null {
   return {
     ...said,
     replies: replies.map((reply) => {
-      const after = reply.deed === undefined ? chain(`${id}+`, [...reply.after ?? [], ...aside]) : undefined;
+      const after = reply.deed === undefined ? chain(`${id}+`, [...reply.after ?? [], ...aside], true) : undefined;
       return { text: reply.text, then: [], ...(reply.likely === undefined ? {} : { likely: reply.likely }), ...decides(reply), ...(after === undefined ? {} : { after }) };
     }),
   };
