@@ -11,7 +11,7 @@ export const harbourTells: Tells = {
   notes: {
     friendsHere: ({ who }, state) => `${atStart(who.map((each) => shortOf(each, state)).join(' and '))} ${who.length === 1 ? 'has' : 'have'} sent ships. They fight for us.`,
     friendGave: ({ who, credits, ore, crates }, state) => (credits === 0 && crates === 0 ? null : `${atStart(shortOf(who, state))} sent us ${credits > 0 ? `${credits} credits` : `${crates} ${ORE[ore].name.toLowerCase()}`}.`),
-    backAtTheGate: () => 'We are at the gate again. Nothing is lost for good.',
+    backAtTheGate: () => 'We are at the gate again. What stands, stands. The rest can be built again before the next try.',
   },
   cues: { friendsHere: { name: 'gate', pitch: 3 }, friendGave: { name: 'sell' }, atTheGate: { name: 'dock', pitch: -4 }, evidencePlayed: { name: 'gate' }, street: { name: 'gate', pitch: 5 } },
   calm(state) {

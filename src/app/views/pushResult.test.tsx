@@ -8,6 +8,7 @@ import { parseProfile } from '@progress/profile';
 import { trialStore } from '../join/place';
 import { Session } from '../Session';
 import { loadTale } from '../story/told';
+import { harbourTells } from '../tells/harbour';
 import { dockView } from './DockView';
 
 vi.mock('@render/pictures', () => ({ urlOf: (name: string) => name }));
@@ -54,4 +55,9 @@ it('says nothing about it in a save from before anybody counted', async () => {
   const profile = JSON.stringify({ ...parseProfile((await trialStore('dock')).read()), run: state }), back = parseProfile(profile)?.run;
   if (back === null || back === undefined) throw new Error('The save cannot be read');
   expect(result(back)).not.toContain('our buildings');
+});
+it('promises nothing at the gate that is not so', async () => {
+  const state = await begin(), said = harbourTells.notes?.backAtTheGate?.({ type: 'backAtTheGate' }, state);
+  expect(said).not.toContain('Nothing is lost');
+  expect(said).toContain('can be built again');
 });
