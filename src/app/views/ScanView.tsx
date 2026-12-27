@@ -38,7 +38,12 @@ import './scan.css';
 
 const livesIn = (state: GameState, owner: Owner): string => (owner === 'us' ? 'Ours' : `${ownerOf(owner, state)} lives here.`);
 /** Who that is, and whether we stand with them. */
-const lives = (state: GameState, owner: Owner): string => `${livesIn(state, owner)}${state.sides.ally === owner ? ' We stand with them.' : ''}`;
+function lives(state: GameState, owner: Owner): string {
+  if (owner === 'us') return livesIn(state, owner);
+  const bond = bondOf(state, owner);
+  if (bond !== null) return `${bond === 'gone' ? `${ownerOf(owner, state)} lived here.` : livesIn(state, owner)} ${BONDS[bond]}.`;
+  return `${livesIn(state, owner)}${state.sides.ally === owner ? ' We stand with them.' : ''}`;
+}
 const away = (days: number): string => `${days} ${days === 1 ? 'day' : 'days'}`;
 const price = (credits: number): string => (credits === 0 ? 'free' : `${credits} cr`);
 
@@ -319,7 +324,7 @@ function Theirs({ session, rock, owner }: { readonly session: Session; readonly 
       </>
     }>
       {asked === 'ram' ? <RamWords state={state} rock={rock} /> : spot.broken ? <p>Broken. {contempt?.lair === rock && contempt.hp > 0 ? 'The gunship was out. It has no home now, and cannot mend.' : 'Nobody answers, and nobody waves.'}</p> : [
-        <p key="who">{fleet !== null ? waits(state, rock, owner, known) : `${lives(state, owner)} ${comms ? bond !== null ? `${BONDS[bond]}.` : `Trust ${state.relations.trust[owner]} of ${MOST_TRUST}.` : lacks !== null ? '' : 'They wave when we go by.'}`}</p>,
+        <p key="who">{fleet !== null ? waits(state, rock, owner, known) : `${lives(state, owner)} ${comms ? bond !== null ? '' : `Trust ${state.relations.trust[owner]} of ${MOST_TRUST}.` : lacks !== null ? '' : 'They wave when we go by.'}`}</p>,
         lacks !== null ? <p key="lacks">{lacks}.</p> : null,
         comms ? <Standing key="now" state={state} owner={owner} rock={rock} trouble={trouble} attack={fleet !== null} known={known} /> : null,
       ]}
