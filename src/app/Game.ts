@@ -9,14 +9,16 @@ import { setupOf } from '@game/quick';
 import type { BlueprintId } from '@game/rules';
 import { dayOf, type GameState } from '@game/state';
 import {
-  blueprintsFor, choicesOf, choose, deal, isAhead, isNewer, isUntouched, joined, lasting, mustName, name, newCharter, newProfile, nextTale, openProfile, parseOther, pick, settle, unseenFrom,
+  blueprintsFor, choicesOf, choose, deal, decide, fetched, hasFetched, isAhead, isNewer, isParting, isUntouched, joined, mustFetch, lasting, mustName, name, newCharter, newProfile, nextTale, openProfile, parseOther, part, pick, settle, undecided, unseenFrom,
   type Friend, type Profile, type ProfileStore, type Settings,
 } from '@progress/profile';
 import { motion } from '@render/motion';
+import { PARTING } from '@render/paths';
 import type { SceneName, Scenes, Stage } from '@render/Stage';
 import type { CaptainId } from '../story/captains';
 import type { EndingId } from '../story/endings';
-import type { Talk, TruthId } from '../story/types';
+import type { Said } from '../story/tale/types';
+import type { TruthId } from '../story/types';
 import { cuesFor, type Cue, type CueName } from './audio/cues';
 import { SoundEngine } from './audio/SoundEngine';
 import { Show } from './director';
@@ -25,17 +27,17 @@ import { ANVIL, rockName } from './rockName';
 import { Session } from './Session';
 import { lastWord } from './story';
 import { loadTale } from './story/told';
-import type { Fetching } from './story/tale/rescue';
+import type { Fetching, HowEnded } from './story/tale/rescue';
 import { VIEWS } from './views';
 import { whyLost } from './why';
 import type { Drag, ViewId } from './views/view';
 
-export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'lost' | 'over' | 'choice'
+export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'recording' | 'parting' | 'lost' | 'over' | 'choice'
   | 'captain' | 'name' | 'finale' | 'blueprint' | 'belt' | 'beltOver' | 'archive' | 'settings' | 'guest';
 /** What the last contract came to, for the screens after it. */
 export interface Outcome { readonly contract: ContractId; readonly day: number; readonly goal: Progress; readonly reason: 'late' | 'command' | 'gaveUp';
   /** Somebody's last word on it. Nobody has one for a captain who gave up. */
-  readonly said: Talk | null;
+  readonly said: Said | null;
   /** What went wrong, where the state shows it. */
   readonly why?: string | null }
 
@@ -60,7 +62,7 @@ const SIDEWAYS = '(pointer: coarse) and (orientation: landscape) and (min-width:
 
 /** The screens that ask something, and whether a charter still waits for the answer. */
 const ASKED: Partial<Record<Screen, (profile: Profile) => boolean>> = {
-  captain: isUntouched, blueprint: (profile) => blueprintsFor(profile).length > 0, choice: (profile) => choicesOf(profile).length > 0, name: mustName, flight: ({ run, flown }) => run === null && !flown,
+  captain: isUntouched, recording: (profile) => undecided(profile) !== null, parting: isParting, blueprint: (profile) => blueprintsFor(profile).length > 0, choice: (profile) => choicesOf(profile).length > 0, name: mustName, flight: ({ run, flown }) => run === null && !flown,
 };
 
 export class Game {
@@ -70,9 +72,12 @@ export class Game {
   voyage: Voyage | null = null;
   /** The flight to somebody who called for help, while we are on it. See `openRescue`. */
   rescue: Fetching | null = null;
+  #fetching = false;
   profile: Profile;
   session: Session | null = null;
   outcome: Outcome | null = null;
+  /** Where we are with Odo's last visit: what he says, seconds since he cast off, or what comes after. */
+  parting: 'goodbye' | number | 'news' = 'news';
   belt: BeltOutcome | null = null;
   /** The seed of the charter or the belt that is being offered. */
   offer = 0;
@@ -248,6 +253,10 @@ export class Game {
     if (profile.licences <= 0) { this.#go('over'); return; }
     if (profile.ending !== null) { this.#last(profile.ending); return; }
     if (!flown && isUntouched(profile)) { this.offerCharter(profile.seed); return; }
+    if (undecided(profile) !== null) { this.#go('recording'); return; }
+    // Whoever has just won it still has the colony to see his boat leave from.
+    if (isParting(profile)) { this.parting = this.session?.state.result === 'won' ? 'goodbye' : 'news'; this.session?.visit(0); this.#go('parting'); return; }
+    if (mustFetch(profile)) { void this.#fetch(); return; }
     if (run === null && blueprintsFor(profile).length > 0) { this.#go('blueprint'); return; }
     if (choicesOf(profile).length > 0) { this.#go('choice'); return; }
     if (mustName(profile)) { this.#go('name'); return; }
@@ -264,6 +273,34 @@ export class Game {
     this.play();
   }
   pick(id: BlueprintId, friend: Friend | null): void { if (!this.#catchUp()) return; this.profile = pick(this.profile, id, friend); this.#save(); this.play(); }
+  decide(what: 'kept' | 'burned'): void { if (!this.#catchUp()) return; this.profile = decide(this.profile, what); this.#save(); this.play(); }
+  castOff(): void { this.parting = 0; this.#changed(); }
+  hearNews(): void { this.parting = 'news'; this.#changed(); }
+  parted(): void { if (!this.#catchUp()) return; this.profile = part(this.profile); this.#save(); this.play(); }
+  /** Flies out to Odo, and then goes on with the contract as it was left. */
+  async #fetch(): Promise<void> {
+    if (this.#fetching) return;
+    this.#fetching = true;
+    this.hold();
+    const { screen, session } = this, done = (how: HowEnded): void => {
+      this.#fetching = false;
+      // Another screen is up already. The flight comes again when the charter is resumed.
+      if (how === 'brokenOff' || !this.#catchUp()) return;
+      this.profile = fetched(this.profile);
+      this.#save();
+      this.play();
+    };
+    try {
+      const { openRescue } = await import('./story/tale/rescue');
+      // Whoever has gone elsewhere while it was loading is not fetched back.
+      if (this.screen !== screen || this.session !== session) { done('brokenOff'); return; }
+      await openRescue(this, { seed: this.profile.seed, seen: hasFetched(this.profile), done });
+    } catch (error) {
+      // Nobody may be kept from the rest of the story by a file that did not come.
+      console.error(error);
+      done('skipped');
+    }
+  }
   /** Names the rock of the next charter. False when that one has begun in another tab, and the title is here instead. */
   callRock(name: string): boolean { if (!this.#catchUp()) return false; this.named = true; this.profile = { ...this.profile, rock: name.trim() === '' ? ANVIL : name.trim() }; this.#settled(); this.#save(); return true; }
   /** Names whoever did it, or nobody. What they say to that is on the same screen, which goes on by itself. */
@@ -305,6 +342,8 @@ export class Game {
     this.#ending = 0;
     this.#stage?.show(VIEWS[session.view].scene);
     session.watch(() => { if (this.#finger !== null && (this.#open === null || this.#finger.view !== session.view)) this.#letGo(); });
+    // As soon as his call is over.
+    session.watch(() => { if (this.session === session && session.call === null && session.state.mode === 'contract' && mustFetch({ ...this.profile, heard: session.heard })) void this.#fetch(); });
     session.listen((events) => {
       this.#stage?.scene?.events(session.state, session.rock, events);
       this.#sound.play(cuesFor(events));
@@ -319,7 +358,7 @@ export class Game {
   /** Spares the battery while nothing happens that a player would see. */
   #hasten(): void {
     const { session, screen } = this, unseen = this.#broken || this.sideways || document.visibilityState === 'hidden';
-    const busy = this.#finger !== null || this.#ending > 0 || screen === 'flight' || screen === 'finale' || screen === 'guest' || screen === 'title' || (screen === 'play' && session?.stopped === false);
+    const busy = this.#finger !== null || this.#ending > 0 || screen === 'flight' || screen === 'finale' || screen === 'guest' || screen === 'title' || screen === 'parting' || (screen === 'play' && session?.stopped === false);
     this.#stage?.hurry(unseen ? 'none' : busy ? 'full' : 'half');
   }
 
@@ -340,6 +379,7 @@ export class Game {
     const { session } = this;
     if (session !== null) {
       session.advance(seconds);
+      if (this.screen === 'parting') this.#sail(session, dt);
       // Another tab has gone further.
       if (this.session !== session) return;
       stage.warm(session.state);
@@ -356,6 +396,18 @@ export class Game {
       for (this.#owed += dt * TICKS_PER_SECOND; this.#owed >= 1; this.#owed -= 1) stage.scene?.events(show.state, 0, show.step((sheets) => stage.hold(sheets)));
       stage.scene?.draw(show.state, 0, { kind: null, cell: null, title: show.look(this.#owed, this.screen === 'title') }, this.#owed, dt);
     }
+  }
+
+  /** His boat goes on, and the interface hears of it when there is something else to say. */
+  #sail(session: Session, dt: number): void {
+    const before = this.parting;
+    if (typeof before === 'string') return;
+    const now = before + dt, passes = (at: number): boolean => before < at && now >= at;
+    this.parting = now > PARTING.over ? 'news' : now;
+    session.looks.board = { kind: null, cell: null, parting: now };
+    if (PARTING.shots.some(passes)) this.cue('zap');
+    if (passes(PARTING.hit)) this.cue('wreck');
+    if (passes(PARTING.hit) || passes(PARTING.said) || this.parting === 'news') this.#changed();
   }
 
   #settle(state: GameState, gaveUp = false): void {

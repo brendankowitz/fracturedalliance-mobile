@@ -3,7 +3,7 @@ import type { ContractId } from '@game/contracts';
 import type { Rival } from '@game/state';
 import type { Tale } from '@game/tale';
 import { PEOPLE, type Person } from '../../story/people';
-import type { Speaker } from '../../story/types';
+import type { TaleSpeaker as Speaker } from '../../story/tale/types';
 import { taleWords } from './told';
 
 /** Where we are in which story. A state and a profile both say so. */
@@ -12,9 +12,9 @@ export interface Chapter { readonly tale: Tale | null; readonly contract: Contra
 export const OLD: Chapter = { tale: null, contract: '7' };
 const stage = ({ contract }: Chapter): number => Number.parseInt(contract);
 /** Whether the harbour is Wren's. Before that he only answers its calls. */
-const isWrens = (at: Chapter): boolean => at.tale !== null && stage(at) >= 3;
+export const isWrens = (at: Chapter): boolean => at.tale !== null && stage(at) >= 3;
 /** Odo lives with us in secret, until the court has heard him. */
-const hides = (at: Chapter): boolean => isWrens(at) && stage(at) <= 5;
+export const hides = (at: Chapter): boolean => isWrens(at) && stage(at) <= 5;
 
 interface Named { readonly name: string; readonly from: string }
 const SPEAKERS: Readonly<Record<Speaker, Named>> = {
@@ -25,6 +25,7 @@ const SPEAKERS: Readonly<Record<Speaker, Named>> = {
   wren: { name: 'Wren', from: 'The harbour' },
   crew: { name: 'Your crew', from: 'Anvil' },
   helion: { name: 'Helion', from: 'Head office' },
+  somebody: { name: 'Somebody', from: 'A long way off' },
 };
 /** Marlow gives up their post in the fifth contract, and stays. */
 const ADVISOR: Named = { name: 'Marlow', from: 'Your advisor' };

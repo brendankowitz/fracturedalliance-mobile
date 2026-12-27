@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { ORE } from '@game/content';
 import { colonyAt, type GameState } from '@game/state';
 import { urlOf } from '@render/pictures';
-import type { Talk } from '../../story/types';
+import type { Said as Words } from '../../story/tale/types';
 import type { Session } from '../Session';
 import { called } from '../rockName';
 import { useless, type Call, type Reply } from '../story';
@@ -26,7 +26,7 @@ export function Badge(): ReactElement {
 }
 
 /** Somebody's last word on a contract, under its result. */
-export function Said({ talk, at = OLD }: { readonly talk: Talk; readonly at?: Chapter }): ReactElement {
+export function Said({ talk, at = OLD }: { readonly talk: Words; readonly at?: Chapter }): ReactElement {
   const face = faceOf(talk.who, at);
   return (
     <div className="led said" data-testid="said">

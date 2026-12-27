@@ -1,5 +1,4 @@
 /** Contract 3b: three orders, and the losers remember. */
-import { CONTRACT_STORY, type ContractStory } from '../contracts';
 import { CLOSED, GUEST } from './contract-3';
 import type { TaleContract } from './types';
 
@@ -31,6 +30,3 @@ export const CONTRACT_3B: TaleContract = {
     command: [{ who: 'crew', lines: ['Command is gone, captain. We saved the crates, the bows and the cook.', 'Mirrel saved a very large sack of flour. It thanked her.'] }],
   },
 };
-
-/** The old words, which are played until the calls above have their days in src/app/story/tale/contract-3b.ts. */
-export const contract3b: ContractStory = CONTRACT_STORY['3b'];

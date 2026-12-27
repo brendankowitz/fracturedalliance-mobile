@@ -1,9 +1,10 @@
 /** Who the next charter is for. One of three, and the others are other stories. */
 import { useState, type ReactElement } from 'react';
 import { codeOf, seedOf } from '@game/code';
-import { canSkipAhead, captainsFor, isUntouched } from '@progress/profile';
+import { canSkipAhead, captainsFor, isUntouched, nextTale } from '@progress/profile';
 import { CAPTAINS, type CaptainId } from '../../story/captains';
 import type { Game } from '../Game';
+import { giftOf } from '../names';
 import { rockName } from '../rockName';
 import { CodeEntry } from './CodeEntry';
 import { Deck, Flaw } from './Deck';
@@ -26,7 +27,7 @@ export function CaptainScreen({ game }: { readonly game: Game }): ReactElement {
           <div className="led about">
             <h2>{captain.name}</h2>
             <p>{captain.about.join(' ')}</p>
-            <p className="green">{captain.gift}</p>
+            <p className="green">{giftOf(id, nextTale(game.profile))}</p>
             <p><Flaw captain={id} /></p>
           </div>
           <div className="faces" role="group" aria-label="Captains">
@@ -38,7 +39,7 @@ export function CaptainScreen({ game }: { readonly game: Game }): ReactElement {
           <button type="button" className={`go whole ${asked === 'leave' ? 'hot' : ''}`} data-testid="sign" onClick={() => { go(false); }}>
             {asked === 'leave' ? ENDS : `Sign on as ${captain.name.replace('The', 'the')}`}
           </button>
-          {ahead && <button type="button" className={`go whole ${asked === 'ahead' ? 'hot' : 'dim'}`} onClick={() => { go(true); }}>{asked === 'ahead' ? ENDS : <>Start at contract 4<small>With two blueprints, because you have been there</small></>}</button>}
+          {ahead && <button type="button" className={`go whole ${asked === 'ahead' ? 'hot' : 'dim'}`} onClick={() => { go(true); }}>{asked === 'ahead' ? ENDS : game.profile.tale === null ? <>Start at contract 4<small>With two blueprints, because you have been there</small></> : <>Start at contract 3<small>Two blueprints. Recordings one and two are kept</small></>}</button>}
           <div className="actions">
             <button type="button" className="go dim" onClick={() => { game.title(); }}>Back</button>
             <button type="button" className="go dim" onClick={() => { setTyping(true); }}>Belt code<small>{codeOf(game.offer) ?? 'Use a friend\'s'}</small></button>

@@ -4,9 +4,9 @@ import { contractsOf, nextContracts, type ContractId } from '@game/contracts';
 import { newGame } from '@game/newGame';
 import { contractOf } from '@game/state';
 import { step } from '@game/step';
-import { NEW_TALE, type Tale } from '@game/tale';
+import { FURNACE_PAYS, NEW_TALE, type Tale } from '@game/tale';
 import { onward, storeFor, taleFrom } from './address';
-import { afterWin, canSkipAhead, choicesOf, deal, isNewer, joined, lasting, mustName, newCharter, newProfile, nextTale, parseOther, parseProfile, settle, taleStore, type Profile } from './profile';
+import { afterWin, blueprintsFor, canSkipAhead, choicesOf, choose, deal, decide, isNewer, isParting, joined, lasting, mustName, newCharter, newProfile, nextTale, parseOther, parseProfile, part, settle, taleStore, undecided, type Profile } from './profile';
 
 const at = (words: string): Profile => taleFrom(new URLSearchParams(words), 5);
 const saved = (profile: object): Profile | null => parseProfile(JSON.stringify(profile));
@@ -24,9 +24,8 @@ describe('which story a charter is of', () => {
     expect(nextTale(fresh) === null || version > 4).toBe(true);
   });
   it('is the new one again after the new one, with nothing settled and nothing of how the old one ended', () => {
-    const next = newCharter({ ...at('tale=6&vex=stormed&burned=2'), ending: 'sell' }, 9, 'union', true);
+    const next = newCharter({ ...at('tale=6&vex=stormed&burned=2'), ending: 'sell' }, 9, 'union');
     expect(next).toMatchObject({ tale: NEW_TALE, contract: '1', path: [], joined: null, before: null, blueprints: [], picks: 0 });
-    expect(canSkipAhead(at('tale=6'))).toBe(false);
   });
   it('picks the contracts, and goes with the run from one to the next', () => {
     const profile = at('tale=4&burned=2'), run = deal(profile);
@@ -48,6 +47,56 @@ describe('which story a charter is of', () => {
     expect(afterWin({ ...newProfile(5), taleBest: { 1: 90 } }, '1', 80)).toMatchObject({ plates: [1], best: { 1: 80 }, taleBest: { 1: 90 } });
   });
   it('names nobody, and has no truth in its runs', () => { expect(mustName({ ...at('tale=6'), contract: '7' })).toBe(false); });
+});
+
+describe('a recording that was won', () => {
+  const won = afterWin(at('tale=1'), '1', 90);
+  it('waits to be kept or burned, once, and until then nothing else goes on', () => {
+    expect([undecided(at('tale=1')), undecided(won), undecided({ ...won, tale: null })]).toEqual([null, 1, null]);
+    for (const what of ['kept', 'burned'] as const) {
+      const after = decide(won, what);
+      expect(after.tale).toEqual({ ...NEW_TALE, [what]: [1] });
+      expect(undecided(after)).toBeNull();
+      expect(decide(after, 'kept')).toBe(after);
+      expect(saved(after)).toEqual(after);
+      // Winning it once more turns up nothing new.
+      expect(undecided(afterWin({ ...after, contract: '1' }, '1', 80))).toBeNull();
+    }
+    expect(undecided(afterWin(at('tale=5a'), '5a', 90))).toBeNull();
+  });
+  it('is paid for when the next contract begins, and only then, however often that is begun', () => {
+    const credits = (profile: Profile): number => deal(profile).credits, kept = decide(won, 'kept'), burned = decide(won, 'burned');
+    expect(credits(burned) - credits(kept)).toBe(FURNACE_PAYS);
+    const lost = settle(burned, { ...deal(burned), result: 'lost' });
+    expect(credits(lost) - credits({ ...lost, tale: kept.tale })).toBe(FURNACE_PAYS);
+    expect(credits(at('tale=4&burned=1,2')) - credits(at('tale=4'))).toBe(0);
+    expect(credits(at('tale=4&burned=3')) - credits(at('tale=4'))).toBe(FURNACE_PAYS);
+  });
+});
+
+describe('after contract 2', () => {
+  it('Odo leaves before anything else is chosen, once', () => {
+    const won = afterWin(at('tale=2'), '2', 90);
+    expect([isParting(at('tale=2')), isParting(won), isParting({ ...won, tale: null })]).toEqual([false, true, false]);
+    const after = part(won);
+    expect(isParting(after)).toBe(false);
+    expect(saved(after)).toEqual(after);
+    expect(part(after)).toBe(after);
+    expect(isParting(choose(after, '3a'))).toBe(false);
+  });
+});
+
+describe('playing again', () => {
+  it('can begin past what teaches the game, once contract 4 was reached in the new story', () => {
+    expect([canSkipAhead(at('tale=3a')), canSkipAhead(at('tale=4')), canSkipAhead(at('tale=6'))]).toEqual([false, true, true]);
+    const next = newCharter(at('tale=4&burned=1,2'), 9, 'union', true);
+    expect(next).toMatchObject({ tale: { ...NEW_TALE, kept: [1, 2] }, path: ['1', '2'], plans: ['turret'], picks: 2, captain: 'union' });
+    // What happened to Odo is still to be heard, and then there is a choice of two, as for everybody else.
+    expect([undecided(next), isParting(next), blueprintsFor(next).length, choicesOf(next)]).toEqual([null, true, 3, ['3a', '3b']]);
+    expect(saved(next)).toEqual(next);
+    expect(deal(choose(next, '3b'))).toMatchObject({ contract: '3b', result: null });
+    expect(newCharter(at('tale=2'), 9, 'union', true)).toMatchObject({ contract: '1', path: [] });
+  });
 });
 
 describe('a save of the new story', () => {

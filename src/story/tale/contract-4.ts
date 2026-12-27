@@ -1,5 +1,5 @@
 /** Contract 4: Vex asks for more each time, and Odo says no each time. He is wrong, and only Vex's trust says so. */
-import { CONTRACT_STORY, type ContractStory } from '../contracts';
+import { ABOUT_THREE } from './recordings';
 import type { TaleContract } from './types';
 
 /** What Odo says of each demand, by its id in ../people.ts. The demands themselves are the same as ever. */
@@ -19,7 +19,7 @@ export const CONTRACT_4: TaleContract = {
   opening: [
     { id: '4-hello', who: 'marlow', when: 'At the start', lines: ['The Magistrate would like to talk, captain. At you, mostly. You will find it all under Comms.', '320 crates by day 140, please. Try not to agree to anything over 40 credits before lunch.'], replies: [{ text: 'Noted' }] },
     {
-      id: '4-refuse', who: 'odo', look: 'hiding', when: 'As soon as Marlow has rung off', lines: ['Has the desk gone? Good. Listen. Vex will ask you for things. Say no, every time.', 'You do not pay somebody who sank your boat. My boat. I am so angry that I am lending it to you.'],
+      id: '4-refuse', who: 'odo', look: 'hiding', when: 'As soon as Marlow has rung off', lines: ['Has the desk gone? Good. Listen. Vex will ask you for things. Say no, every time.', 'You do not pay somebody who blew up your ship. My ship. I am so angry that I am lending it to you.'],
       plain: 'Vex trusts you more for each demand you meet. Each one you refuse brings ships.',
       replies: [
         { text: 'What if it was not Vex?', after: [{ who: 'odo', look: 'hiding', lines: ['Then who? It was Vex\'s own seal. Nobody borrows a seal, my friend. It is not a ladder.'] }] },
@@ -35,6 +35,7 @@ export const CONTRACT_4: TaleContract = {
     { id: '4-freight', who: 'marlow', when: 'Day 62, only if contract 3a was skipped', lines: ['Head office is lending you a freighter, and a small second rock to send it to.', 'It carries ore, water or air between the two. Raiders are very fond of it, so do keep an eye out.'], replies: [{ text: 'Understood' }] },
   ],
   mid: [
+    ...ABOUT_THREE,
     { id: '4-alarm', who: 'crew', when: 'The first ships that Vex sends are seen', lines: ['Vex is sending ships, captain. When they get here, tap Alert. The turrets fire twice as fast, and we all get to shout.', 'And do answer Vex, under Comms. A demand that nobody meets comes back with ships.'], replies: [{ text: 'Alert, then Comms' }] },
     { id: '4-why', who: 'marlow', when: 'After the second demand', lines: ['You can refuse the Magistrate, and be raided. You can pay twice in a row, and be raided for looking rich.', 'I have a chart of which is cheaper. It is on fire. I should build a turret.'], replies: [{ text: 'On it' }] },
     {
@@ -84,6 +85,3 @@ export const CONTRACT_4: TaleContract = {
     command: [{ who: 'vex', lines: ['Your command building has been closed by the court. And by the ships. It was mainly the ships.'] }],
   },
 };
-
-/** The old words, which are played until the calls above have their days in src/app/story/tale/contract-4.ts. */
-export const contract4: ContractStory = CONTRACT_STORY['4'];

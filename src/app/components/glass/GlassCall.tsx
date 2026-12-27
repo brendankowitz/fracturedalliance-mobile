@@ -140,7 +140,7 @@ export function GlassCall({ session, call, answer, cue, calm }: { readonly sessi
       </div>
       <div className="metal sheet call" onClickCapture={open || rings ? meant : undefined}>
         {open || !rings ? <div className="says" key={call.id} inert={deaf}>
-          <div className="led speech">{call.lines.map((said) => <p key={said}>{called(said)}</p>)}{call.plain !== undefined && <p className="amber until">{call.plain}</p>}{call.until !== undefined && <p className="amber until">{call.until}</p>}</div>
+          <div className="led speech">{call.lines.map((said) => <p key={said}>{called(said)}</p>)}{call.plain !== undefined && <p className="amber until">{call.plain}</p>}{call.until !== undefined && <p className="amber until">{call.until}</p>}{call.odo !== undefined && <p className="aside"><b>Odo, from the store room</b>{called(call.odo)}</p>}</div>
           <Replies key={String(deaf)} session={session} call={call} answer={answer} />
           {call.until !== undefined && <button type="button" className="go dim whole" onClick={() => { session.putOff(); }}>Let me think about it</button>}
         </div>

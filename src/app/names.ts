@@ -7,7 +7,8 @@ import type { Gift } from '@game/quick';
 import type { BlueprintId, ConditionId } from '@game/rules';
 import type { ShapeId } from '@game/shapes';
 import type { GameState } from '@game/state';
-import type { CaptainId } from '../story/captains';
+import type { Tale } from '@game/tale';
+import { CAPTAINS, type CaptainId } from '../story/captains';
 import { CRISES, type CrisisId } from '../story/crises';
 
 export interface Card {
@@ -33,6 +34,13 @@ export const BLUEPRINTS: Readonly<Record<BlueprintId, Card>> = {
   buried: { name: 'Buried vaults', art: 'icon-vault', gain: 'Raiders cannot find vaults.', price: 'They look for habitats.' },
   insured: { name: 'Well insured', art: 'icon-shield', gain: 'What is destroyed pays back its price, and half again.' },
 };
+
+/** As it reads in the story that is being played. In the new one the harbour has changed hands by the time anybody there can trust us. */
+export const blueprintOf = (id: BlueprintId, tale: Tale | null): Card =>
+  (id === 'friends' && tale !== null ? { ...BLUEPRINTS.friends, gain: 'Begin each contract at trust 3 with the harbour, or with the Elder.' } : BLUEPRINTS[id]);
+
+/** What a captain is good for, as it reads in the story that is being played. By the time anybody can sell to it, the harbour is not Odo's any more. */
+export const giftOf = (id: CaptainId, tale: Tale | null): string => (tale === null ? CAPTAINS[id].gift : CAPTAINS[id].gift.replace('Odo', 'the harbour'));
 
 export interface Told { readonly name: string; readonly line: string }
 export const CONDITIONS: Readonly<Record<ConditionId, Told>> = {

@@ -23,7 +23,8 @@ import { Shards } from './Shards';
 import { motion } from './motion';
 import { newSearch, search, type Search } from './searching';
 import { Comings } from './Comings';
-import { DOCK, flybyPose, haulerPose, MOORING, odoPose, type Berth, type Pose } from './paths';
+import { Parting } from './Parting';
+import { DOCK, flybyPose, gunshipPose, hallsLight, haulerPose, MOORING, odoPose, type Berth, type Pose } from './paths';
 import { skyOf } from './pictures';
 import { Tide } from './Tide';
 import type { Scene } from './scene';
@@ -36,6 +37,8 @@ export interface Look {
   readonly cell: number | null;
   /** Only behind the title. */
   readonly title?: TitleLook;
+  /** Seconds since Odo's boat has cast off for the last time. */
+  readonly parting?: number;
   /** It was built a moment ago and only stayed in hand. */
   readonly again?: true;
 }
@@ -63,6 +66,11 @@ const DUSK = { ground: [0x74, 0x72, 0xa8], sky: [0x8a, 0x6c, 0x9c] } as const;
 const WINDOWS: Partial<Readonly<Record<Kind, number>>> = { command: 22, habitat: 26, life: 16, refinery: 18, vault: 12, water: 16 };
 const dim = (by: readonly [number, number, number], dusk: number): number => by.reduce((tint, full) => tint * 256 + Math.round(255 + (full - 255) * dusk), 0);
 interface Ash { readonly x: number; readonly y: number; readonly size: number; readonly mark: Sprite; age: number; smoke: number; burst: number }
+/** A star from far away, with rays, and windows if you look twice. */
+const HALLS = [
+  { x: 0, y: 0, wide: 84, high: 84, tint: 0xa8632a }, { x: 0, y: 0, wide: 92, high: 9, tint: 0xffc988 }, { x: 0, y: 0, wide: 9, high: 74, tint: 0xffc988 },
+  { x: 0, y: 0, wide: 24, high: 24, tint: 0xfff0d0 }, { x: -9, y: 5, wide: 9, high: 9, tint: 0xffd08a }, { x: 10, y: 4, wide: 8, high: 8, tint: 0xffd08a },
+] as const;
 /** Where the cloth of the caretakers' flag hangs, from the middle of its building's square, with a little to spare for a finger. */
 const CLOTH = { x: -8, y: -30, half: { x: 23, y: 15 } } as const;
 interface Stood { readonly view: Container; readonly body: Sprite; readonly gun: Gun | undefined; readonly head: Sprite | null; readonly scaffold: Sprite; readonly mask: Graphics; readonly mark: Graphics; readonly deep: Sprite; readonly kitchen: Kitchen | null; recoil: number; smoke: number; readonly search: Search; tag: { readonly is: 'flag' | 'glue'; readonly sprite: Sprite } | null }
@@ -101,12 +109,15 @@ export class Board implements Scene<Look> {
   readonly #visitor: Turned;
   /** Whoever comes to see us and does not fight. */
   readonly #guests = new Container();
-  /** Odo's ship, where he deals with whoever is on the rock. */
+  /** The ship of whoever runs the harbour, where he deals with whoever is on the rock. */
   #odo: Turned | null = null;
+  #parting: Parting | null = null;
   /** Whoever passes behind the rock, behind the title, and their flames. */
   readonly #far = new Container();
   readonly #flames: Lights;
   readonly #passers = new Map<Turning, Turned>();
+  /** Somewhere behind all that, the Elder's halls. */
+  readonly #halls = new Container();
   readonly #ghost: Sprite;
   /** Where warheads have just come down. */
   #ashes: Ash[] = [];
@@ -147,7 +158,18 @@ export class Board implements Scene<Look> {
     this.#below = new Lights(art.glow);
     this.#above = new Lights(art.glow);
     this.#flames = new Lights(art.glow);
-    this.#far.addChild(this.#flames.view);
+    for (const { x, y, wide, high, tint } of HALLS) {
+      const light = new Sprite(art.glow);
+      light.anchor.set(0.5);
+      light.blendMode = 'add';
+      light.tint = tint;
+      light.position.set(x, y);
+      light.width = wide;
+      light.height = high;
+      this.#halls.addChild(light);
+    }
+    this.#halls.position.set(-150, -224);
+    this.#far.addChild(this.#halls, this.#flames.view);
     this.#haulers = [new Turned(art, 'docking'), new Turned(art, 'docking')];
     this.#visitor = new Turned(art, 'gunship');
     this.#ghost = new Sprite();
@@ -175,9 +197,12 @@ export class Board implements Scene<Look> {
     this.#room = { top, bottom };
     const { width, height } = this.#app.screen, free = height - top - bottom, ease = this.#up * this.#up * (3 - 2 * this.#up), close = this.#in * this.#in * (3 - 2 * this.#in), overhead = OVERHEAD + (BATTLE - OVERHEAD) * ease + (AIMING - OVERHEAD) * close * (1 - ease);
     const scale = Math.min(width / WIDE, Math.max(0.6 - 0.08 * ease, free / (overhead + BELOW)));
-    this.#world.scale.set(scale);
-    this.#world.x = width / 2;
+    const { x, y, near } = motion.calm || this.#parting === null ? { x: 0, y: 0, near: 0 } : this.#parting.look, zoom = 1 + near * 0.9;
+    this.#world.scale.set(scale * zoom);
+    this.#world.x = width / 2 - x * scale * zoom * near;
     this.#middle = top + Math.min(Math.max(free / 2, overhead * scale), free - BELOW * scale * (1 - 0.3 * ease));
+    // What we look at comes to the upper middle of what is free.
+    this.#middle += (top + free * 0.42 - y * scale * zoom - this.#middle) * near;
     this.#world.y = this.#middle;
   }
 
@@ -315,7 +340,8 @@ export class Board implements Scene<Look> {
     this.#evening(colony, look.title);
     this.#ships.draw(state, colony, part, dt, look.title === undefined, this.#below, this.#above);
     this.#missiles.draw(state, colony, part, dt, look.title !== undefined, this.#above);
-    this.#visit(state, colony, part, dt, look.title);
+    this.#passBy(state, colony, part, look);
+    this.#visit(state, colony, part, dt, look);
     this.#shoot(colony, part);
     this.#below.end();
     this.#above.end();
@@ -639,7 +665,7 @@ export class Board implements Scene<Look> {
     }
   }
 
-  #visit(state: GameState, colony: Colony, part: number, dt: number, title: TitleLook | undefined): void {
+  #visit(state: GameState, colony: Colony, part: number, dt: number, { title, parting }: Look): void {
     // Only Anvil has visitors.
     const home = colony.rock === 0, pose = title !== undefined ? title.hauler : home ? haulerPose(state, part) : null;
     const now = state.tick + part, seen = this.#comings.follow(pose, dt, now - this.#drawn);
@@ -659,10 +685,11 @@ export class Board implements Scene<Look> {
         this.#beam.poly([DOCK.x - 26 * k, DOCK.y + 14, DOCK.x + 26 * k, DOCK.y + 14, 4 + 62 * k, -10, 4 - 62 * k, -10]).fill({ color: 0xffd68c, alpha: 0.02 * moored * alpha });
       }
     });
+    if (parting !== undefined) { this.#leave(parting); return; }
     const odo = home ? odoPose(state, part) : null;
     if (this.#odo !== null) this.#odo.view.visible = odo !== null;
     if (odo !== null) {
-      if (this.#odo === null) { this.#odo = new Turned(this.#art, 'odo'); this.#guests.addChild(this.#odo.view); }
+      if (this.#odo === null) { this.#odo = new Turned(this.#art, state.tale !== null && Number.parseInt(state.contract) >= 3 ? 'freighter' : 'odo'); this.#guests.addChild(this.#odo.view); }
       this.#odo.pose(odo.x, odo.y, odo.heading);
       this.#odo.burn(this.#below, odo.thrust, motion.calm ? 0 : Math.random() * 0.25);
     }
@@ -677,6 +704,31 @@ export class Board implements Scene<Look> {
     }
   }
 
+  /** His boat casts off, and does not get far. */
+  #leave(parting: number): void {
+    if (this.#odo !== null) this.#odo.view.visible = false;
+    this.#visitor.view.visible = false;
+    if (this.#parting === null) { this.#parting = new Parting(this.#art); this.#guests.addChild(this.#parting.view); }
+    if (this.#parting.draw(parting, this.#effects, this.#below, this.#above)) this.#shake = 0.8;
+    if (!motion.calm) this.resize(this.#room.top, this.#room.bottom);
+  }
+
+  /** Whatever goes by behind the rock while the game is played, and does nothing. */
+  #passBy(state: GameState, colony: Colony, part: number, { title }: Look): void {
+    if (title !== undefined) return;
+    const home = colony.rock === 0, halls = home ? hallsLight(state) : 0, pose = home ? gunshipPose(state, part) : null;
+    this.#halls.visible = halls > 0;
+    this.#halls.alpha = halls * (motion.calm ? 0.9 : 0.86 + 0.1 * Math.sin(this.#time * 0.9));
+    let ship = this.#passers.get('contempt');
+    this.#flames.begin();
+    if (ship !== undefined) ship.view.visible = pose !== null;
+    if (pose === null) { this.#flames.end(); return; }
+    if (ship === undefined) { ship = new Turned(this.#art, 'contempt', 0.9); this.#passers.set('contempt', ship); this.#far.addChild(ship.view); }
+    ship.pose(pose.x, pose.y, pose.heading);
+    ship.burn(this.#flames, pose.thrust, motion.calm ? 0 : Math.random() * 0.25);
+    this.#flames.end();
+  }
+
   #shoot(colony: Colony, part: number): void {
     for (const shot of colony.shots) {
       const p = Math.min(1, (shot.age + part) / shot.life), slug = shot.kind === 'slug', back = Math.max(0, p - (slug ? 0.22 : 0.34));
@@ -689,6 +741,7 @@ export class Board implements Scene<Look> {
 
   destroy(): void {
     this.#shards?.destroy();
+    this.#parting?.destroy();
     for (const view of [this.#sky, this.#tide.view, this.#dust, this.#world]) { this.#app.stage.removeChild(view); view.destroy({ children: true }); }
   }
 }

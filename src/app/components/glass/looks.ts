@@ -1,7 +1,7 @@
 /** Everybody who can be on the glass, and how they look there. To change a caller, change a line here. */
 import type { FigureId } from '@render/figures';
 import type { GlassLook } from '../../story';
-import type { Speaker } from '../../../story/types';
+import type { TaleSpeaker as Speaker } from '../../../story/tale/types';
 import { faceOf, speakerOf, type Chapter } from '../../story/who';
 
 export interface Look {
@@ -35,7 +35,7 @@ export const LOOKS: Readonly<Record<GlassLook, Look>> = {
   somebody: { name: 'Somebody', from: 'A long way off', light: '#dfe8ff', shows: 'voice' },
 };
 
-const BY_SPEAKER: Readonly<Record<Speaker, GlassLook>> = { vex: 'vex', odo: 'odo', elder: 'elder', wren: 'wren', marlow: 'marlow', helion: 'helion', crew: 'crew' };
+const BY_SPEAKER: Readonly<Record<Speaker, GlassLook>> = { vex: 'vex', odo: 'odo', elder: 'elder', wren: 'wren', marlow: 'marlow', helion: 'helion', crew: 'crew', somebody: 'somebody' };
 /** A call may say how it looks. Otherwise it is whoever speaks, as they are by now. */
 export function lookFor({ who, look }: { readonly who: Speaker; readonly look?: GlassLook }, at: Chapter): GlassLook {
   if (look !== undefined) return look;

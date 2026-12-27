@@ -3,21 +3,21 @@ import { useState, type ReactElement } from 'react';
 import type { BlueprintId } from '@game/rules';
 import { blueprintsFor, type Friend } from '@progress/profile';
 import type { Game } from '../Game';
-import { BLUEPRINTS, giftCard } from '../names';
+import { blueprintOf, giftCard } from '../names';
 import type { Session } from '../Session';
 import { Deck, Option, Tabs } from './Deck';
 
 const FRIENDS: Readonly<Record<Friend, string>> = { hollum: 'Uncle Odo', grund: 'The Elder' };
 
 export function BlueprintScreen({ game }: { readonly game: Game }): ReactElement {
-  const { picks } = game.profile, three = blueprintsFor(game.profile), [chosen, setChosen] = useState<BlueprintId | null>(null), [friend, setFriend] = useState<Friend>('hollum');
+  const { picks, tale } = game.profile, three = blueprintsFor(game.profile), [chosen, setChosen] = useState<BlueprintId | null>(null), [friend, setFriend] = useState<Friend>('hollum');
   return (
     <Deck game={game} label="Choose a blueprint">
       <div className="led"><h2>Keep one blueprint</h2><p>{picks > 1 ? 'It lasts this whole charter. Then choose one more.' : 'It lasts for the rest of this charter.'}</p></div>
-      {three.map((id) => <Option key={id} card={BLUEPRINTS[id]} on={id === chosen} choose={() => { setChosen(id); }} />)}
-      {chosen === 'friends' && <Tabs names={FRIENDS} open={friend} choose={setFriend} />}
+      {three.map((id) => <Option key={id} card={blueprintOf(id, tale)} on={id === chosen} choose={() => { setChosen(id); }} />)}
+      {chosen === 'friends' && <Tabs names={tale === null ? FRIENDS : { ...FRIENDS, hollum: 'The harbour' }} open={friend} choose={setFriend} />}
       <button type="button" className="go whole" data-testid="keep" disabled={chosen === null} onClick={() => { if (chosen !== null) { game.pick(chosen, chosen === 'friends' ? friend : null); setChosen(null); } }}>
-        {chosen === null ? 'Choose one' : `Keep ${BLUEPRINTS[chosen].name}`}
+        {chosen === null ? 'Choose one' : `Keep ${blueprintOf(chosen, tale).name}`}
       </button>
     </Deck>
   );
