@@ -3,6 +3,7 @@ import { DAY, VAULT_STORE } from '@game/content';
 import { goalOf } from '@game/goal';
 import { contractOf, type Colony, type GameState } from '@game/state';
 import { buyer, canLoad, hauler, staysFor } from '@game/trade';
+import { shortOf } from '../story/who';
 import { canAdd } from './build';
 import type { Tells } from './tells';
 import { days } from './words';
@@ -31,7 +32,7 @@ export const tradeTells: Tells = {
     }
     // What a mine has dug since the store was emptied can wait for the last day.
     if (canLoad(state, colony) && stored(colony) >= (staysFor(state) > DAY && !finishes(state, colony) ? WORTH_A_TRIP : 1)) return `Hauler here for ${days(staysFor(state))}. Open Trade to load it.`;
-    if (buyer(state, colony) === 'odo' && stored(colony) >= storeSize(colony)) return 'The store is full. Odo will take some off your hands: open Trade.';
+    if (buyer(state, colony) === 'odo' && stored(colony) >= storeSize(colony)) return `The store is full. ${shortOf('hollum', state)} will take some off your hands: open Trade.`;
     if (stored(colony) < storeSize(colony) || digging(state, colony) === 0) return null;
     // On the last day before it lands, a vault would come too late to be filled.
     return `The store is full. ${clock.ticks > DAY && canAdd(state, colony, 'vault') ? `A vault holds ${VAULT_STORE} more. ` : ''}Next hauler in ${days(clock.ticks)}.`;

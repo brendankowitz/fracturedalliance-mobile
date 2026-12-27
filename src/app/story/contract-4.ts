@@ -5,7 +5,7 @@ import type { ContractCalls } from './call';
 
 const raidsBy = (s: GameState, n: number): boolean => { const { sent, last } = s.relations.raids.kryll; return sent >= n && last !== null && s.tick > last + DAY && !underAttack(s.rocks[0]); };
 
-export const contract4: ContractCalls = {
+export const contract4 = {
   when: {
     '4-hello': () => true,
     '4-truce': (s) => dayOf(s) >= 5 && s.relations.trust.kryll < TRUCE_TRUST,
@@ -21,4 +21,4 @@ export const contract4: ContractCalls = {
     '4-elder': (s) => raidsBy(s, 2),
   },
   deeds: { truce: [{ type: 'truce', who: 'kryll' }], deal: [{ type: 'deal', who: 'kryll' }] },
-};
+} satisfies ContractCalls;

@@ -50,11 +50,11 @@ export function goalOf(state: GameState): Progress {
     case 'barrage': return { done: state.barrage.best, of: goal.buildings, text: `Best barrage: ${state.barrage.best} of ${goal.buildings} buildings` };
     case 'breakOrPeace': {
       const sides = ['hollum', 'grund'] as const, least = Math.min(...sides.map((who) => relations.trust[who]));
-      const broken = losers(state).filter((who) => relations.broken.includes(who));
-      if (broken.length > 0) return { done: goal.trust, of: goal.trust, text: broken.length > 1 ? 'Both commands are broken' : `${broken[0] === 'hollum' ? 'Odo' : 'The Elder'}’s command is broken` };
-      const against = refusedBy(state);
+      const broken = losers(state).filter((who) => relations.broken.includes(who)), harbour = state.tale === null ? 'Odo' : 'Wren';
+      if (broken.length > 0) return { done: goal.trust, of: goal.trust, text: broken.length > 1 ? 'Both commands are broken' : `${broken[0] === 'hollum' ? harbour : 'The Elder'}’s command is broken` };
+      const against = refusedBy(state), whose = against === 'grund' ? 'The Elder’s' : `${harbour}’s`;
       if (against === null || least >= goal.trust) return { done: least, of: goal.trust, text: `Trust with both: ${least} of ${goal.trust}` };
-      const left = state.sides.walls[against], walls = contractOf(state).sides?.walls[against] ?? 0, whose = against === 'hollum' ? 'Odo’s' : 'The Elder’s';
+      const left = state.sides.walls[against], walls = contractOf(state).sides?.walls[against] ?? 0;
       return { done: walls - left, of: walls + 1, text: left === walls ? `${whose} command still stands` : left === 0 ? `${whose} command has no walls left` : `${whose} command: ${left} of ${walls} walls left` };
     }
     case 'join': {

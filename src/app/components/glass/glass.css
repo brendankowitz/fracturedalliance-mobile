@@ -57,6 +57,8 @@
 
 /* The words, on the console it stands on. */
 .fa .over.glassy .sheet.call { flex: none; margin: 0; padding: 14px 12px calc(14px + env(safe-area-inset-bottom)); } .glassy .sheet::before { border-radius: 0; }
+/* He is not on the line, so it stands apart, in his own light. */
+.glassy .speech .aside { margin-top: 3px; padding-top: 7px; border-top: 1px solid #ffffff1f; color: #ffcf8f; font-size: 14px; font-style: italic; } .glassy .aside b { display: block; font-size: 12px; font-style: normal; color: #ffb347; }
 .glassy .says { display: flex; flex-direction: column; gap: 11px; } .glassy.ringing .says .go { filter: brightness(.42) saturate(.5); } .glassy.ringing .says .go > *, .glassy.ringing .says .speech > * { visibility: hidden; } .fa .glassy.ringing .says .go { color: transparent; }
 .glassy .pick { display: grid; grid-template-columns: 1fr 1.5fr; gap: 13px; } .glassy .pick .go { min-height: 60px; font-size: 19px; }
 .lefty .glassy .pick { grid-template-columns: 1.5fr 1fr; } .lefty .glassy .pick .take { order: -1; }

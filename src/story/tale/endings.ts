@@ -38,7 +38,7 @@ const CHOICE: TaleEnding = {
     spoken('crew', { 'choice-street': 'One street has opened its doors, captain. They have put a lamp out, so that the next street can see.' }),
     { ...VEX, ...spoken('vex', { 'choice-letter': 'He has written me a letter of complaint. It has arrived. That is how I know that he is desperate.' }) },
     { ...ELDER, ...spoken('elder', { 'choice-ringing': 'We are ringing the harbour again. All of us, one after another. This time they put us through.' }) },
-    spoken('odo', { 'choice-brill': 'Brill rang me! She cooked on my boats for forty years. She said, "You sound thin." She knew me, my friend!' }),
+    spoken('odo', { 'choice-brill': 'Brill rang me! She cooked on my ferries for forty years. She said, "You sound thin." She knew me, my friend!' }),
     spoken('wren', { 'choice-doors': 'They are opening the doors. I did not tell them to. Nobody is asking me.' }),
   ],
   after: [
@@ -78,17 +78,17 @@ const FORCE: TaleEnding = {
   id: 'force', name: 'Light the engines',
   means: 'Push the harbour in, slowly, with sirens and time to get clear, while he throws everything at you. Then all of Concord is yours.',
   before: [
-    { look: 'advisor', ...spoken('marlow', { 'force-sirens': 'I shall sound the sirens, and I shall count the boats. Nobody moves until I have counted them.', 'force-handle': 'You have your hand on the handle, captain. I know that handle.' }) },
+    { look: 'advisor', ...spoken('marlow', { 'force-sirens': 'I shall sound the sirens, and I shall count the ferries. Nobody moves until I have counted them.', 'force-handle': 'You have your hand on the handle, captain. I know that handle.' }) },
     { ...VEX, ...spoken('vex', { 'force-advise': 'This court advises you to stop. I am saying it once. I shall not have to write it down. I will remember.' }) },
     { ...ELDER, ...spoken('elder', { 'force-ask': 'You asked us. It took you a long time, and we thought better of you for it. Why will you not ask them?' }) },
     {
-      ...spoken('odo', { 'force-people': 'They are my people. They will go to the boats, and they will help each other in. I taught them that.', 'force-quick': 'I would sooner not say anything else just now.' }),
+      ...spoken('odo', { 'force-people': 'They are my people. They will go to the ferries, and they will help each other in. I taught them that.', 'force-quick': 'I would sooner not say anything else just now.' }),
       replies: [{ text: 'It will soon be over', after: [spoken('odo', { 'force-captain': 'Yes, captain.' })] }],
     },
   ],
   during: [
-    spoken('wren', { 'force-boats': 'All boats, please. In good order. No. In any order. Please.' }),
-    spoken('crew', { 'force-dark': 'The first street has gone dark, captain. That was the last boat out of it. We counted them twice.' }),
+    spoken('wren', { 'force-ferries': 'All ferries, please. In good order. No. In any order. Please.' }),
+    spoken('crew', { 'force-dark': 'The first street has gone dark, captain. That was the last ferry out of it. We counted them twice.' }),
     spoken('odo', { 'force-kitchen': 'That is my kitchen. Everybody is out of it. ...Go slower.' }),
     { look: 'advisor', ...spoken('marlow', { 'force-standing': 'I could stop one of them. I am not touching anything. I am only saying that I have stood up.' }) },
     spoken('wren', { 'force-my-way': 'You see? Nobody asked them. You did it my way.' }),

@@ -1,5 +1,4 @@
 /** Contract 3a: find a rock with nightglass, while the harbour looks for the same one. */
-import { CONTRACT_STORY, type ContractStory } from '../contracts';
 import { CLOSED, GUEST } from './contract-3';
 import type { TaleContract } from './types';
 
@@ -39,6 +38,3 @@ export const CONTRACT_3A: TaleContract = {
     command: [{ who: 'crew', lines: ['Command is gone, captain. We are all on the other rock, sitting on Steve.', 'Mirrel brought a very large sack of flour across. It coughs.'] }],
   },
 };
-
-/** The old words, which are played until the calls above have their days in src/app/story/tale/contract-3a.ts. */
-export const contract3a: ContractStory = CONTRACT_STORY['3a'];

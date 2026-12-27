@@ -46,6 +46,10 @@ export interface ContractDef {
   readonly raids: readonly Raid[];
   /** The day a Chelk ship comes to look, and only looks. */
   readonly flyby?: number;
+  /** The day Vex's own gunship goes by. It is only seen. */
+  readonly gunship?: number;
+  /** The day Odo's boat comes to our dock, and stays. */
+  readonly guest?: number;
   /** Its map. Without one there is no belt to see. */
   readonly belt?: BeltPlan;
   /** Special orders, in the order they arrive. */
@@ -176,7 +180,7 @@ export const FALLING_BELT: ContractDef = { ...OPEN_BELT, buildings: ['engine', .
 
 const TALE_1: ContractDef = CONTRACTS['1'];
 
-const TALE_2: ContractDef = CONTRACTS['2'];
+const TALE_2: ContractDef = { ...CONTRACTS['2'], gunship: 52, guest: 70 };
 
 const TALE_3A: ContractDef = CONTRACTS['3a'];
 

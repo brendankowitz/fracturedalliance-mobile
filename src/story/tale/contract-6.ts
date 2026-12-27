@@ -1,7 +1,7 @@
 /** Contract 6: win the Elder, by asking or by pushing. Nobody employs us any more. The harbour raids us, and means well. */
 import { CONTRACT_STORY, type ContractStory } from '../contracts';
 import type { Step } from './court';
-import type { TaleCall, TaleContract } from './types';
+import { spoken, type TaleCall, type TaleContract } from './types';
 
 const ASKED = { elder: 'asked' } as const, PUSHED = { elder: 'pushed' } as const;
 
@@ -21,23 +21,23 @@ const ASKING: readonly TaleCall[] = [
   { id: '6-ask-raid', who: 'elder', only: ASKED, when: 'After the first harbour raid is held off, once we have asked', lines: ['The harbour\'s ships came, and you stood in front of us. We saw it. We see most things. We have no curtains.', 'Nobody has stood there before. It is a good place to stand.'], replies: [{ text: 'We were passing' }] },
   { id: '6-ask-read', who: 'elder', only: ASKED, when: 'Their trust is high enough to be asked for the last time', lines: ['You have a piece of metal, and you walk round it. So it is about us.', 'Read it to us. Slowly. There is time.'], replies: [{ text: 'Play recording six' }] },
 ];
-/** Pushing: sirens, boats, lights, and then nobody. */
+/** Pushing: sirens, ships, lights, and then nobody. */
 const PUSHING: readonly TaleCall[] = [
   {
     id: '6-push-start', who: 'elder', only: PUSHED, when: 'Our engines are lit and turned towards their rock', lines: ['You have lit your engines. We see them. You did not ask us anything. We would have remembered.', 'We are taking the children first, and then the chairs. Give us time.'],
     replies: [{ text: 'Take all the time you need', after: [{ who: 'elder', lines: ['That is kind. It is a strange place to keep it.'] }] }, { text: 'It is for Concord', after: [{ who: 'elder', lines: ['They said so the last time.'] }] }],
   },
-  { id: '6-push-boats', who: 'crew', only: PUSHED, when: 'Halfway there', lines: ['The last of their boats is clear, captain. We counted them twice, and then Hobb counted them.', 'Hobb is Grund. Hobb has stopped talking to us. It is hard to tell, but we can tell.'], replies: [{ text: 'Keep the sirens on' }] },
+  { id: '6-push-boats', who: 'crew', only: PUSHED, when: 'Halfway there', lines: ['The last of their ships is clear, captain. We counted them twice, and then Hobb counted them.', 'Hobb is Grund. Hobb has stopped talking to us. It is hard to tell, but we can tell.'], replies: [{ text: 'Keep the sirens on' }] },
   { id: '6-push-vex', who: 'vex', only: { vex: 'asked', elder: 'pushed' }, when: 'The day after the rocks have touched', lines: ['You have joined two places without a form. I would overlook the form.', 'You asked me, captain. I had thought that it was a habit.'], replies: [{ text: 'There was no time', after: [{ who: 'vex', lines: ['There was no time that night, either. I stamped it.'] }] }] },
 ];
 
 /** When the two rocks touch, and recording 6 is played: to the Elder, or in their empty hall. */
 export const THE_VOICE: readonly Step[] = [
   { recording: 6 },
-  { only: ASKED, who: 'elder', lines: ['We know that voice. We have had thirty-one years to remember it.', 'We heard it again this week, on the harbour\'s line. We put it down, and did not know why. Now we know why.'], replies: [
-    { text: 'It is Wren', after: [{ only: ASKED, who: 'elder', lines: ['So. Nobody ignored us. Nobody was told.', 'We have been angry with three peoples for thirty-one years. We shall need a bigger chair, to apologise from.'] }] },
+  { only: ASKED, ...spoken('elder', { 'voice-know': 'We know that voice. We have had thirty-one years to remember it.', 'voice-week': 'We heard it again this week, on the harbour\'s line. We put it down, and did not know why. Now we know why.' }), replies: [
+    { text: 'It is Wren', after: [{ only: ASKED, ...spoken('elder', { 'voice-nobody': 'So. Nobody ignored us. Nobody was told.', 'voice-chair': 'We have been angry with three peoples for thirty-one years. We shall need a bigger chair, to apologise from.' }) }] },
   ] },
-  { only: ASKED, who: 'elder', lines: ['A log shows a desk. It does not show a hand. We can say whose it was.', 'We will say so in front of his own people. Bring your rock closer. Slowly. We have put out lamps, so that you can see the edge.'], replies: [{ text: 'Here we come' }] },
+  { only: ASKED, ...spoken('elder', { 'voice-hand': 'A log shows a desk. It does not show a hand. We can say whose it was.', 'voice-closer': 'We will say so in front of his own people. Bring your rock closer. Slowly. We have put out lamps, so that you can see the edge.' }), replies: [{ text: 'Here we come' }] },
   { only: PUSHED, who: 'odo', plain: 'It plays in an empty hall. The lamps have been switched off, in a row.', lines: ['That is him. That is how he said it to me. With the little stop in the middle.', 'They could have told everybody whose voice that is. They were the only ones who could. ...It is a very big hall.'], replies: [{ text: 'We have the recording' }] },
 ];
 
@@ -73,7 +73,7 @@ export const CONTRACT_6: TaleContract = {
       odo: 'Ask them. Please. I have seen what comes of not asking. I was in it.',
       replies: [
         { text: 'Ask the Elder', likely: 'Takes goods and time, with the harbour raiding us. Their people stay, and the Elder can speak for us at the harbour.', deed: 'ask-elder', effects: [] },
-        { text: 'Push the rocks together', likely: 'Takes engines and ember. Their people leave in their boats, everybody trusts us less, and nobody speaks for us at the harbour.', deed: 'push-elder', effects: [] },
+        { text: 'Push the rocks together', likely: 'Takes engines and ember. Their people leave in their ships, everybody trusts us less, and nobody speaks for us at the harbour.', deed: 'push-elder', effects: [] },
       ],
     },
   ],
@@ -86,11 +86,11 @@ export const CONTRACT_6: TaleContract = {
     { id: '6-hurt', who: 'crew', when: 'The first time our command centre is damaged', lines: ['That was the command centre, captain! It is still standing. One more hit and it is not, and then we have lost.', 'Tap it and repair it before anything else. The kettle can wait. We cannot believe we said that.'], replies: [{ text: 'Repair it now' }] },
     ...ASKING, ...PUSHING,
     { id: '6-soup', who: 'crew', when: 'Day 10 or later', lines: ['So it was Odo at the soup, all that time. We have held a meeting about it.', 'We would like it to go on, please.'], odo: 'I heard them vote. It was unanimous! I wept in the leeks.', replies: [{ text: 'So would I' }] },
-    { id: '6-late', who: 'wren', when: 'Day 80 or later', lines: ['Everything is quite calm here, captain. Some of our boats are late. It is only the ones that ask questions.', 'I have been one step behind for thirty-one years. You would be surprised how little anybody looks back.'], replies: [{ text: 'We are looking now' }] },
+    { id: '6-late', who: 'wren', when: 'Day 80 or later', lines: ['Everything is quite calm here, captain. Some of our ferries are late. It is only the ones that ask questions.', 'I have been one step behind for thirty-one years. You would be surprised how little anybody looks back.'], replies: [{ text: 'We are looking now' }] },
   ],
   won: [
     { who: 'elder', only: ASKED, lines: ['Two rocks, and one street down the middle. Somebody has already put a bench on it.', 'Our children have been over your fence eleven times. When you go to the harbour, we are coming with you.'] },
-    { who: 'crew', only: PUSHED, lines: ['It is done, captain. The two rocks are one. You can walk right across.', 'Nobody has. There is a chair in the middle of their hall. They must have run out of room in the boats.'] },
+    { who: 'crew', only: PUSHED, lines: ['It is done, captain. The two rocks are one. You can walk right across.', 'Nobody has. There is a chair in the middle of their hall. They must have run out of room in the ships.'] },
   ],
   lost: {
     deadline: [{ who: 'marlow', look: 'advisor', lines: ['Day 150, captain, and we are all still shouting across a gap. That is one licence.', 'I only brought so many. I ought to have filled my pockets.'] }],

@@ -2,7 +2,7 @@
  * The seven recordings. Together they are the night Concord broke, and the same in every charter.
  * Until the fifth, nobody can know that a call was held back. Until the sixth, nobody hears by whom.
  */
-import type { TaleCall, TaleTalk } from './types';
+import type { TaleCall } from './types';
 
 /** Who has to be cast for a voice. `desk` is Marlow, thirty-one years ago, behind so much noise that nobody can tell. */
 export type OldVoice = 'loudspeaker' | 'child' | 'parent' | 'leader-chelk' | 'leader-hollum' | 'leader-grund' | 'leader-human' | 'desk' | 'harbour' | 'door' | 'shed' | 'lifeboat' | 'odo';
@@ -14,6 +14,8 @@ export interface Recording {
   readonly heard: readonly Heard[];
   readonly after: string;
 }
+/** How it is written on the screen: what is said in quotes, and what is only heard in brackets. */
+export const written = ({ heard }: Pick<Recording, 'heard'>): readonly string[] => heard.map((sound) => ('text' in sound ? `"${sound.text}"` : `[${sound.noise}]`));
 
 const say = (id: string, voice: OldVoice, text: string): Heard => ({ id, voice, text });
 
@@ -110,28 +112,32 @@ export const RECORDINGS: Readonly<Record<1 | 2 | 3 | 4 | 5 | 6 | 7, Recording>> 
   },
 };
 
-/** Marlow, when one of the first four is found: it can be burned for money, or kept. What it pays is the game's to say. */
-export const BURN_OR_KEEP: Readonly<Record<3 | 4, TaleTalk>> = {
-  3: { who: 'marlow', lines: ['Another bit of old metal, captain! You do find them.', 'Pop it in the furnace. The client is very keen, and pays by the piece.'] },
-  4: { who: 'marlow', lines: ['Ah. That one. It is badly scratched, I should think. I would not listen to it.', 'Do burn it, please. ...I am only reading out what it says here.'] },
+/** What Marlow says of each of the first four, because head office has told them to. */
+export const FURNACE: Readonly<Record<1 | 2 | 3 | 4, readonly string[]>> = {
+  1: ['Old scrap! Do pop it in the furnace, captain. Head office has a client who pays for every one that is burned.'],
+  2: ['Another one? The furnace again, please. I asked who the client was. They said "a client".'],
+  3: ['Another bit of old metal, captain! You do find them.', 'Pop it in the furnace. The client is very keen, and pays by the piece.'],
+  4: ['Ah. That one. It is badly scratched, I should think. I would not listen to it.', 'Do burn it, please. ...I am only reading out what it says here.'],
 };
 
-/** What is said a day after it was burned or kept. */
-export const ABOUT_THEM: readonly TaleCall[] = [
+/** What is said a day after the third was burned or kept, and further down, the fourth. */
+export const ABOUT_THREE: readonly TaleCall[] = [
   {
-    id: 'rec-3-kept', who: 'odo', look: 'hiding', when: 'After recording 3 was kept, as contract 4 begins', lines: ['That was my soup! "And there is soup." I was at the back, with the pot.', 'Everybody was so happy, my friend. I had forgotten that part.'],
+    id: 'rec-3-kept', once: true, who: 'odo', look: 'hiding', when: 'After recording 3 was kept, as contract 4 begins', lines: ['That was my soup! "And there is soup." I was at the back, with the pot.', 'Everybody was so happy, my friend. I had forgotten that part.'],
     replies: [{ text: 'It sounded like good soup' }],
   },
   {
-    id: 'rec-3-burned', who: 'odo', look: 'hiding', when: 'After recording 3 was burned, as contract 4 begins', lines: ['You burned it? It had my soup on it.', 'No, no. It is your furnace. I only thought that it would be nice to hear them all again.'],
+    id: 'rec-3-burned', once: true, who: 'odo', look: 'hiding', when: 'After recording 3 was burned, as contract 4 begins', lines: ['You burned it? It had my soup on it.', 'No, no. It is your furnace. I only thought that it would be nice to hear them all again.'],
     replies: [{ text: 'I am sorry, Odo' }],
   },
+];
+export const ABOUT_FOUR: readonly TaleCall[] = [
   {
-    id: 'rec-4-kept', who: 'marlow', when: 'After recording 4 was kept, as contract 5 begins', lines: ['You kept that one. No, that is quite all right.', 'It is only that I know how it goes. Shall we talk about ore?'],
+    id: 'rec-4-kept', once: true, who: 'marlow', when: 'After recording 4 was kept, as contract 5 begins', lines: ['You kept that one. No, that is quite all right.', 'It is only that I know how it goes. Shall we talk about ore?'],
     replies: [{ text: 'Are you all right, Marlow?', after: [{ who: 'marlow', lines: ['Lovely, thank you. Nobody has asked for a while.'] }] }, { text: 'Let us talk about ore' }],
   },
   {
-    id: 'rec-4-burned', who: 'marlow', when: 'After recording 4 was burned, as contract 5 begins', lines: ['The client says thank you for the furnace. I say it too.', 'I had thought that I would feel lighter. Shall we talk about ore?'],
+    id: 'rec-4-burned', once: true, who: 'marlow', when: 'After recording 4 was burned, as contract 5 begins', lines: ['The client says thank you for the furnace. I say it too.', 'I had thought that I would feel lighter. Shall we talk about ore?'],
     replies: [{ text: 'Let us talk about ore' }],
   },
 ];
