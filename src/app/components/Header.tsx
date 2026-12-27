@@ -52,7 +52,7 @@ function Haulers({ session: { state, colony } }: { readonly session: Session }):
 export function Header({ session }: { readonly session: Session }): ReactElement {
   const { state, home: colony } = session, goal = goalOf(state), deadline = deadlineOf(state), s = supply(state, colony), ships = contractOf(state).goal.kind === 'ship';
   const balance = banked(state), left = deadline - dayOf(state), raid = raidWatch(state);
-  const quick = state.mode === 'quick', { scenario } = state.quick, { visit } = state.patches, comes = scenario === 'patches' ? (visit % SUPPER === 0 ? 'Supper' : `Ships, ${SUPPER - visit % SUPPER} to supper`) : `Hauler ${scenario === 'owned' ? state.owned.seen + 1 : state.quick.hauler}`, clock = hauler(state), wait = Math.ceil((clock.docked ? staysFor(state) : clock.ticks) / DAY);
+  const quick = state.mode === 'quick', { scenario } = state.quick, { visit } = state.patches, comes = scenario === 'patches' ? (visit % SUPPER === 0 ? 'Supper' : `${SUPPER - visit % SUPPER} to supper`) : `Hauler ${scenario === 'owned' ? state.owned.seen + 1 : state.quick.hauler}`, clock = hauler(state), wait = Math.ceil((clock.docked ? staysFor(state) : clock.ticks) / DAY);
   return (
     <header className="metal top">
       <div className="readouts">

@@ -7,6 +7,7 @@ import { BeltLobby, BeltOver } from './components/Belt';
 import { BlueprintScreen } from './components/Blueprints';
 import { CaptainScreen } from './components/Captains';
 import { ChoiceScreen } from './components/ChoiceScreen';
+import { EndedScreen } from './components/Ended';
 import { FinaleScreen, NameScreen } from './components/Ending';
 import { PartingScreen } from './components/Parting';
 import { Play } from './components/Play';
@@ -53,6 +54,7 @@ export function App({ game }: { readonly game: Game }): ReactElement {
       {(screen === 'lost' || screen === 'over') && <LostScreen game={game} />}
       {screen === 'choice' && <ChoiceScreen game={game} />}
       {screen === 'name' && <NameScreen game={game} />}
+      {screen === 'ended' && <EndedScreen game={game} />}
       {screen === 'finale' && <FinaleScreen game={game} />}
       {screen === 'captain' && <CaptainScreen game={game} />}
       {screen === 'blueprint' && <BlueprintScreen game={game} />}

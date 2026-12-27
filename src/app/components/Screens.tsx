@@ -45,7 +45,7 @@ export function MenuSheet({ game, session }: { readonly game: Game; readonly ses
         {side === 'settings' ? <div className="side"><Switches game={game} /></div> : (
           <div className="led side about">
             {captain !== null && <><h3>{CAPTAINS[captain].name}</h3><p><span className="green">{CAPTAINS[captain].gift.replace('Odo', shortOf('hollum', state))}</span> <Flaw captain={captain} quick={quick} contract={state.contract} /></p></>}
-            <h3>{sky.name}</h3><p>{sky.line}</p>
+            {scenario === null && <><h3>{sky.name}</h3><p>{sky.line}</p></>}
             {scenario !== null && <><h3>What is different</h3><p>{taleWords().TALE_BELTS[scenario].differs}</p><p>{taleWords().TALE_BELTS[scenario].tip}</p></>}
             {scenario === null && <h3>{held.length === 0 ? 'No blueprints yet' : held.length === 1 ? 'One blueprint' : `${held.length} blueprints`}</h3>}
             {held.map((id) => { const { name, gain, price } = blueprintOf(id, state.tale); return <p key={id}><b>{name}.</b> {gain} {price !== undefined && <span className="red">{price}</span>}</p>; })}
@@ -79,10 +79,11 @@ export function HopelessSheet({ game, session, why }: { readonly game: Game; rea
 
 /** One line on what the big button leads to. */
 function waiting(profile: Profile): { readonly line: string; readonly button: string } {
-  const { tale, contract, run, licences, ending } = profile, { goal, deadline } = contractsOf(tale)[contract];
+  const { tale, contract, run, licences, ending, ended } = profile, { goal, deadline } = contractsOf(tale)[contract];
   if (licences <= 0) return { line: 'Your charter is over. There is always another.', button: 'See how it ended' };
   if (run !== null) return { line: `${goalOf(run).text}, day ${dayOf(run)}.`, button: 'Carry on' };
   if (ending !== null) return { line: `${ENDINGS[ending].name}: that is how it ended.`, button: 'See it again' };
+  if (ended !== null) return { line: `${taleWords().AFTER[ended].name}: that is how it ended.`, button: 'See it again' };
   if (undecided(profile) !== null) return { line: 'Your miners have found a recording.', button: 'Listen to it' };
   if (isParting(profile)) return { line: 'Somebody is on the line.', button: 'Answer' };
   if (blueprintsFor(profile).length > 0) return { line: 'A blueprint is waiting to be chosen.', button: 'Choose it' };

@@ -33,7 +33,7 @@ import { whyLost } from './why';
 import type { Drag, ViewId } from './views/view';
 
 export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'recording' | 'parting' | 'lost' | 'over' | 'choice'
-  | 'captain' | 'name' | 'finale' | 'blueprint' | 'belt' | 'beltOver' | 'archive' | 'settings' | 'guest';
+  | 'captain' | 'name' | 'finale' | 'blueprint' | 'belt' | 'beltOver' | 'archive' | 'settings' | 'guest' | 'ended';
 /** What the last contract came to, for the screens after it. */
 export interface Outcome { readonly contract: ContractId; readonly day: number; readonly goal: Progress; readonly reason: 'late' | 'command' | 'gaveUp';
   /** Somebody's last word on it. Nobody has one for a captain who gave up. */
@@ -259,6 +259,7 @@ export class Game {
     const { profile } = this, { run, flown } = profile;
     if (profile.licences <= 0) { this.#go('over'); return; }
     if (profile.ending !== null) { this.#last(profile.ending); return; }
+    if (profile.ended !== null) { this.session = null; this.#go('ended'); return; }
     if (!flown && isUntouched(profile)) { this.offerCharter(profile.seed); return; }
     if (undecided(profile) !== null) { this.#go('recording'); return; }
     // Whoever has just won it still has the colony to see his boat leave from.
@@ -460,9 +461,9 @@ export class Game {
     this.#save();
   }
   #finish(state: GameState): void {
-    const { ending, licences } = this.profile;
+    const { ending, ended, licences } = this.profile;
     if (state.mode === 'contract' && state.result === 'won' && ending !== null) { this.#last(ending); return; }
-    this.#go(state.mode === 'quick' ? 'beltOver' : state.result === 'won' ? 'plate' : licences > 0 ? 'lost' : 'over');
+    this.#go(state.mode === 'quick' ? 'beltOver' : state.result === 'won' ? (ended === null ? 'plate' : 'ended') : licences > 0 ? 'lost' : 'over');
   }
   /** The last picture. Whoever leaves before the last word finds it again behind the big button. */
   #last(ending: EndingId): void { this.session = null; this.#demo = null; this.#stage?.showFinale(ending); this.#go('finale'); }

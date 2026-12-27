@@ -10,8 +10,10 @@ import { haulerPose } from './paths';
 import { Turned } from './Turned';
 
 const LOOKS: Readonly<Record<People, Turning>> = { kryll: 'raider', hollum: 'odo', grund: 'grund', us: 'freighter' };
-/** How far from the middle of the dock each lies, for two and for four. */
-const BERTHS: Readonly<Record<number, readonly number[]>> = { 2: [-58, 62], 4: [-128, -42, 44, 130] };
+/** All four have to fit side by side over the rock of a phone. */
+const SIZES: Readonly<Record<People, number>> = { kryll: 0.9, hollum: 0.85, grund: 0.72, us: 0.72 };
+/** How far from the middle of the dock each lies: two by two, and when all four are here, with the smallest at the edge of the screen. */
+const PAIR = [-52, 56], ALL: Readonly<Record<People, number>> = { hollum: -128, grund: -50, us: 34, kryll: 104 };
 
 export class Callers {
   readonly view = new Container();
@@ -28,8 +30,8 @@ export class Callers {
     if (pose === null) return;
     this.#here.forEach((who, n) => {
       let ship = this.#ships.get(who);
-      if (ship === undefined) { ship = new Turned(this.#art, LOOKS[who]); this.#ships.set(who, ship); this.view.addChild(ship.view); }
-      ship.pose(pose.x + (BERTHS[this.#here.length]?.[n] ?? 0), pose.y + (n % 2) * 10, pose.heading);
+      if (ship === undefined) { ship = new Turned(this.#art, LOOKS[who], SIZES[who]); this.#ships.set(who, ship); this.view.addChild(ship.view); }
+      ship.pose(pose.x + (this.#here.length > 2 ? ALL[who] : PAIR[n] ?? 0), pose.y + (n % 2) * 10, pose.heading);
       ship.burn(flames, pose.thrust, motion.calm ? 0 : Math.random() * 0.25);
     });
   }
