@@ -1,7 +1,8 @@
 /** What stands over the line has to be something that can be done just then. */
 import { render, screen } from '@testing-library/react';
 import { beforeAll, expect, it, vi } from 'vitest';
-import { DARK, WARNING, type LineState } from '@game/line';
+import { TICKS_PER_SECOND } from '@game/content';
+import { DARK, SAILS, WARNING, type LineState } from '@game/line';
 import { parseProfile } from '@progress/profile';
 import { trialStore } from '../join/place';
 import { Session } from '../Session';
@@ -45,4 +46,16 @@ it('offers a ferry for a dark lamp only while one is ready', async () => {
   expect(said()).toBe('That lamp is out. Send a ferry there.');
   line.cord = [0];
   expect(said()).toBe('It is quiet on the line. Take it up again from the last lamp.');
+});
+it('says that a ferry holds the line only once it does', async () => {
+  const { session, line, said } = await held([0, 1, 4]);
+  line.dark[6] = DARK;
+  session.send({ type: 'lay', path: [4, 6, 9] });
+  expect(said()).toBe('A ferry is on its way up there.');
+  for (let ticks = 0; ticks <= SAILS + 2; ticks += 1) {
+    const there = line.ferries.some(({ state }) => state === 'there');
+    expect(said()).toBe(there ? 'A ferry holds the line up there.' : 'A ferry is on its way up there.');
+    session.advance(1 / TICKS_PER_SECOND);
+  }
+  expect(line.ferries[0]?.state).toBe('there');
 });

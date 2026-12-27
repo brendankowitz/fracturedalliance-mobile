@@ -63,7 +63,7 @@ export interface LineState {
 }
 export type LineCommand = /** The cord goes along these from the first of them, which carries the call already. */ { readonly type: 'lay'; readonly path: readonly number[] };
 export type LineEvent =
-  | { readonly type: 'plugSeen' | 'lampOut' | 'shipsSeen' | 'shipsMet' | 'ferryHit' | 'ferrySent' | 'lineLaid'; readonly lamp: number }
+  | { readonly type: 'plugSeen' | 'lampOut' | 'shipsSeen' | 'shipsMet' | 'ferryHit' | 'ferrySent' | 'ferryThere' | 'lineLaid'; readonly lamp: number }
   | { readonly type: 'deckHears'; readonly deck: number }
   | { readonly type: 'nobodyLeft' };
 
@@ -209,7 +209,10 @@ export function stepLine(state: GameState, line: LineState, events: GameEvent[])
     // It lets go as soon as the lamp shines again, or when nobody has any use for it there.
     if (ferry.state !== 'hurt' && (line.dark[ferry.lamp] === 0 || !line.cord.includes(ferry.lamp))) { ferry.state = 'home'; continue; }
     ferry.left = Math.max(0, ferry.left - 1);
-    if (ferry.left === 0) ferry.state = ferry.state === 'hurt' ? 'home' : 'there';
+    if (ferry.left > 0 || ferry.state === 'there') continue;
+    if (ferry.state === 'hurt') { ferry.state = 'home'; continue; }
+    ferry.state = 'there';
+    events.push({ type: 'ferryThere', lamp: ferry.lamp });
   }
   line.fades = Math.max(0, line.fades - 1);
   if (line.fades === 0) line.loose = [];
