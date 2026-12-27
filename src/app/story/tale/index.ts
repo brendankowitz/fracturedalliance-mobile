@@ -21,6 +21,7 @@ export { courtWord, ordersCall } from './orders';
 export { TALE_STORY } from '../../../story/tale/contracts';
 export { TALE_FORKS } from '../../../story/tale/forks';
 export { TALE_FINDS } from '../../../story/tale/finds';
+export { BOATS, JOINING } from '../../../story/tale/joining';
 export { TALE_PEOPLE } from '../../../story/tale/people';
 export { STORM } from '../../../story/tale/storm';
 export { RESCUE_LINES } from '../../../story/tale/rescue';

@@ -8,6 +8,7 @@ import { storeSize, stored, supply } from './colony';
 import { count, flag, one, orNull, shape, type Check, type Checks } from './check';
 import { DAY, ORE, ORES, TANK, type Ore } from './content';
 import { sendOff, type Journey } from './journeys';
+import { wayBetween } from './pieces';
 import { warning } from './raid';
 import { createRng } from './rng';
 import { isQuiet } from './seeker';
@@ -63,6 +64,7 @@ export const makes = (state: GameState, colony: Colony, of: 'air' | 'water'): bo
 export function freightTrip(state: GameState, from: number, to: number, cargo: Cargo): Trip {
   const a = colonyAt(state, from), b = colonyAt(state, to), toll = tollFor(state, from, to), credits = FREIGHTER.cost;
   const trouble = a?.owner !== 'us' || b?.owner !== 'us' || a === b ? 'Not our rock'
+    : wayBetween(state, from, to) !== null ? 'Carts go across by themselves'
     : state.belt.routes.some((other) => !other.sold && other.from === from && other.to === to && other.cargo === cargo) ? 'One does that already'
     : (credits > state.credits ? `Short ${Math.ceil(credits - state.credits)} cr` : null);
   return {

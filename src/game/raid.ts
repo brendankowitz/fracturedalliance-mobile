@@ -7,9 +7,11 @@ import { DAY, ORES, SHIELD, TICKS_PER_SECOND } from './content';
 import { fallAt, type Warhead } from './barrage';
 import { bringContempt } from './contempt';
 import { scramble } from './fleet';
+import { backToGate } from './harbour';
 import { HULLS, newShip, newWarship, type Hull } from './hulls';
 import { sendOff } from './journeys';
 import { missesUs } from './move';
+import { pieceOf } from './pieces';
 import { APART_DAYS, isSpared, makeWay } from './relations';
 import { createRng } from './rng';
 import { STANDARD } from './rules';
@@ -112,6 +114,7 @@ export function strike(state: GameState, colony: Colony, cell: number, from: Poi
   events.push({ type: 'destroyed', rock, cell, at: from });
   if (building.kind === 'command') {
     // Losing Anvil's loses the contract.
+    if (backToGate(state, colony, events)) return;
     if (colony === state.rocks[0]) { state.result = 'lost'; events.push({ type: 'lost' }); return; }
     events.push({ type: 'fallen', rock, owner: colony.owner });
   }
@@ -154,7 +157,8 @@ export function clearDay(state: GameState, who: Raider | null, rock: number, day
 export function planRaid(state: GameState, { due = 0, volleys = 2, ...raid }: Omit<Coming, 'due' | 'volleys'> & Partial<Coming>, events: GameEvent[], first = false): number {
   if (isCalm(state)) return Math.max(due, state.tick);
   const day = clearDay(state, raid.who, raid.rock, Math.max(due, state.tick + Math.ceil(Math.max(STANDARD.raidWarningDays, state.rules.raidWarningDays) * DAY)), first);
-  state.raid.coming.push({ ...raid, volleys, due: day });
+  // Whoever comes for one rock of a place comes for all of it, and that is over Anvil.
+  state.raid.coming.push({ ...raid, rock: pieceOf(state, raid.rock) === undefined ? raid.rock : 0, volleys, due: day });
   setOff(state, events);
   return day;
 }
@@ -290,11 +294,12 @@ function soon(colony: Colony, id: number, ticks: number): Point | null {
   return inPicture(at, at.high);
 }
 
-function runTurret(state: GameState, colony: Colony, turret: Building, stats: TurretStats, events: GameEvent[]): void {
+/** `from` is where its rock lies in the picture of this one, when it stands on another rock of the same place. */
+function runTurret(state: GameState, colony: Colony, turret: Building, stats: TurretStats, events: GameEvent[], from: Point = { x: 0, y: 0 }): void {
   turret.cool = Math.max(0, turret.cool - (colony.alert ? 2 : 1));
   // An agent can put a turret to sleep for a while.
   if (!turret.on || turret.restUntil > state.tick || (colony.owner === 'us' && state.rules.turretsNeedAlert && !colony.alert)) return;
-  const here = ground(turret.cell);
+  const spot = ground(turret.cell), here = { x: spot.x + from.x, y: spot.y + from.y / FLAT };
   // Whatever the rounds in the air will finish is left to them.
   const coming = (id: number): number => colony.shots.reduce((sum, shot) => sum + (shot.kind === 'turret' && shot.target === id ? shot.damage : 0), 0);
   // Whoever spares us still shoots at anybody else. Under a truce our ships are here for the gunship alone. A missile is an attack, and so are ships that came with something for the ground before it was signed.
@@ -307,10 +312,10 @@ function runTurret(state: GameState, colony: Colony, turret: Building, stats: Tu
   if (Math.abs(off) > stats.aim || turret.cool > 0) return;
   turret.cool = stats.every;
   turret.hits = 1 - turret.hits;
-  const from = muzzle(turret, stats), life = Math.max(ROUND.least, Math.round(distance(from, inPicture(target, target.high)) / ROUND.speed));
+  const tip = muzzle(turret, stats), start = { x: tip.x + from.x, y: tip.y + from.y }, life = Math.max(ROUND.least, Math.round(distance(start, inPicture(target, target.high)) / ROUND.speed));
   const damage = 'warhead' in target ? stats.missiles : stats.damage * (colony.ships.some((s) => s.id === target.id && s.hull === 'contempt') ? stats.belly[state.fleet.contempt?.act ?? 0] ?? 1 : 1);
-  colony.shots.push({ side: colony.owner, kind: 'turret', sky: true, damage, from, to: soon(colony, target.id, life) ?? inPicture(target, target.high), target: target.id, life, age: 0 });
-  events.push({ type: 'fired', rock: colony.rock, side: colony.owner, at: from, building: turret.id });
+  colony.shots.push({ side: colony.owner, kind: 'turret', sky: true, damage, from: start, to: soon(colony, target.id, life) ?? inPicture(target, target.high), target: target.id, life, age: 0 });
+  events.push({ type: 'fired', rock: colony.rock, side: colony.owner, at: start, building: turret.id });
 }
 
 function land(state: GameState, colony: Colony, events: GameEvent[]): void {
@@ -344,6 +349,8 @@ export function stepRaid(state: GameState, colony: Colony, events: GameEvent[]):
     ship.y += sin(ship.heading) * ship.speed * PER_TICK;
   }
   for (const b of colony.buildings) { const stats = turretStats(b.kind); if (stats !== undefined) runTurret(state, colony, b, stats, events); }
+  // The turrets of whatever lies beside Anvil for good shoot along.
+  if (colony === state.rocks[0]) for (const { rock, at: from } of state.joining.pieces) for (const b of colonyAt(state, rock)?.buildings ?? []) { const stats = turretStats(b.kind); if (stats !== undefined) runTurret(state, colony, b, stats, events, from); }
   land(state, colony, events);
   colony.ships = colony.ships.filter((s) => s.hp > 0 && !(s.mode === 'leave' && (s.y < -EDGE - 60 || Math.abs(s.x) > EDGE || s.y > EDGE)));
   if (before && !underAttack(colony)) {

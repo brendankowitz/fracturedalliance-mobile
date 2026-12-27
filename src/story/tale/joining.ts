@@ -1,0 +1,20 @@
+/** What is said while the Elder's rock is brought together with ours, and after it. Stand-ins, until the scenes are written. */
+
+/** What is said of each of their boats while it comes over, and once it has turned round. */
+export const BOATS: readonly (readonly [string, string])[] = [
+  ['The Elder: “That is the school boat. It never hurries.”', 'The school boat turned back. They will come by the bridge.'],
+  ['The Elder: “The soup is coming over. Mind the soup.”', 'The soup turned back. It will be cold.'],
+  ['The Elder: “And there go my aunts. All eleven of them.”', 'The aunts turned back. They will mention it.'],
+];
+export const JOINING = {
+  asked: {
+    way: ['The Elder: “You read it to the end. We will come and stand by you.”', 'Their lamps go on for us, street by street.', 'The Elder: “Gently now. My teapot is still on its shelf.”'],
+    touch: 'The Elder: “Was that it? I have sat down harder.”', broke: 'The Elder: “That was the shelf. I have another.”',
+    bridge: 'They build from their side, and we from ours.', rest: 'The Elder: “Come over. There is soup left.”',
+  },
+  pushed: {
+    way: ['They said no. Their sirens have started.', 'Their lights go out, street by street. Their boats are leaving.', 'The last boat is away. Nobody is there now.'],
+    touch: 'They touch, and it holds. It will not move by itself.', push: 'Stone on stone. Their rock gives way, a little at a time.', rests: 'It rests, and cools. It does not slide back.', hot: 'Too hot! What stands beside the seam gives way.',
+    bridge: 'It has stopped. We lay plates over the seam.', rest: 'One half is lit, and the other is dark.',
+  },
+} as const;

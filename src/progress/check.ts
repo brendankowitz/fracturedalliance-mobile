@@ -50,11 +50,17 @@ const differ = (values: readonly number[]): boolean => new Set(values).size === 
 
 /** A contract that ends at the court has one, on a rock where somebody lives. Only testers have a save from before it was built. */
 const hasCourt = ({ contract, tale, storm: { rock }, rocks }: GameState): boolean => (contractsOf(tale)[contract].storm === undefined ? rock === null : rocks.some((colony) => colony.rock === rock));
+/** The rocks of one place: each only once, never Anvil itself, and all of them ours. Whoever is still coming belongs to somebody else. */
+function liesRight({ joining: { pieces, run: coming }, rocks }: GameState): boolean {
+  const ownerOf = (rock: number): Colony['owner'] | undefined => rocks.find((each) => each.rock === rock)?.owner;
+  return differ(pieces.map(({ rock }) => rock)) && differ(pieces.map(({ at }) => Math.sign(at.x))) && pieces.every(({ rock }) => rock !== 0 && ownerOf(rock) === 'us') && (coming === null || (ownerOf(coming.rock) ?? 'us') !== 'us');
+}
+
 function isRun(value: unknown): value is GameState {
   if (!run(value) || !isRecord(value) || !SYSTEMS.every(({ slice }) => slice === undefined || slice.whole(value[slice.name]))) return false;
   const state = value as unknown as GameState, ids = [...state.rocks.flatMap((c) => [...c.buildings, ...c.ships, ...c.missiles, ...c.rockets]), ...state.belt.journeys].map((thing) => thing.id), [anvil] = state.rocks;
   return isContract(state.contract, state.tale) && hasCourt(state) && differ(ids) && ids.every((id) => id < state.nextId) && differ(state.rocks.map((c) => c.rock)) && state.rocks.every((c) => differ(c.buildings.map((b) => b.cell)))
-    && state.raid.sent <= contractsOf(state.tale)[state.contract].raids.length && anvil.rock === 0 && anvil.owner === 'us'
+    && state.raid.sent <= contractsOf(state.tale)[state.contract].raids.length && anvil.rock === 0 && anvil.owner === 'us' && liesRight(state)
     // Only a colony whose story is over has no command centre, or one that is still in the crash that took it. It can even have won in that crash.
     && (state.result !== null || state.burn.run?.phase === 'crash' || anvil.buildings.some((b) => b.kind === 'command'));
 }

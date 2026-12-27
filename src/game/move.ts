@@ -6,6 +6,7 @@ import { DAY } from './content';
 import { courtRock, leaveCourt, mustStay, tooLate } from './court';
 import { goHome } from './contempt';
 import type { Journey } from './journeys';
+import { pieceOf } from './pieces';
 import type { Raider } from './raid';
 import { isEnemy, underAttack, type Colony, type GameState } from './state';
 import type { GameEvent } from './systems';
@@ -72,7 +73,7 @@ function ticksTo(here: Point, place: (ticks: number) => Point, pace: number): nu
 interface Course extends Point { readonly ticks: number }
 /** The way to where we would come to rest: as soon as we can beside a rock, or right where the player pointed. `late` is 1 when the belt has already moved in this tick, and we have not. It is below 0 for a flight that begins so many ticks from now, and then we may begin it somewhere else. */
 function courseTo(state: GameState, to: Point, beside: number | null, pace: number, late = 0, anvil: Point | undefined = state.belt.map[0]): Course | null {
-  const rock = beside === null ? undefined : beltRock(state, beside), others = state.belt.map.filter(({ id }) => id !== 0);
+  const rock = beside === null ? undefined : beltRock(state, beside), others = state.belt.map.filter(({ id }) => id !== 0 && pieceOf(state, id) === undefined);
   if (anvil === undefined) return null;
   const free = ({ ticks, ...at }: Course): boolean => distance(inside(state, at), at) < NEAR && others.every((other) => distance(drifted(state, other, ticks - late), at) >= ROOM);
   const place = inside(state, to), off = rock === undefined ? [] : ROUND.map(({ x, y }) => (ticks: number): Point => { const there = drifted(state, rock, ticks - late); return { x: there.x + x * BESIDE, y: there.y + y * BESIDE }; });
@@ -128,7 +129,7 @@ export function flightPlan(state: GameState, to: Point, beside: number | null): 
   return {
     at: { x: at.x, y: at.y }, days: all, ember: all * a, lasts, flown, ends: anvilIn(state, at, pace, flown, flown), missed: visitsUntil(state, state.tick + flown),
     attack: attacks.find(({ finds }) => finds) ?? attacks[0] ?? null,
-    trouble: mustStay(state) ?? (engines === 0 ? 'Needs a working engine' : state.burn.flight !== null ? 'We are under way' : skyOver(state.rocks[0]) !== null ? skyOver(state.rocks[0])
+    trouble: mustStay(state) ?? (beside !== null && pieceOf(state, beside) !== undefined ? 'It lies beside us already' : engines === 0 ? 'Needs a working engine' : state.burn.flight !== null ? 'We are under way' : skyOver(state.rocks[0]) !== null ? skyOver(state.rocks[0])
       : clock.docked ? `The hauler is tied up here for ${say(days(staysFor(state)))} more`
       : course === null ? 'No room for us there' : tooLate(state, beside, backIn(state, at, ticks)) !== null ? tooLate(state, beside, backIn(state, at, ticks))
       : distance(here, at) < 2 ? 'We are there already' : lasts === 0 ? `Needs ${a} ember for the first day` : null),
