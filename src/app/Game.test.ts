@@ -40,6 +40,29 @@ function playing(profile: Profile): { game: Game; store: Kept } {
   return { game, store };
 }
 
+it('knows of every finger that is down, also when a session begins under one', () => {
+  const finger = (type: string, pointerId: number): void => { window.dispatchEvent(Object.assign(new Event(type), { pointerId })); };
+  const { game } = playing(nearlyWon()), touched = (): boolean | undefined => game.session?.touched;
+  finger('pointerdown', 2);
+  finger('pointerdown', 3);
+  finger('pointerup', 3);
+  expect(touched()).toBe(true);
+  game.title();
+  game.play();
+  expect(touched()).toBe(true);
+  finger('pointercancel', 2);
+  expect(touched()).toBe(false);
+  // Whoever leaves with a finger down lifts it without a word to us.
+  finger('pointerdown', 4);
+  window.dispatchEvent(new Event('pagehide'));
+  expect(touched()).toBe(false);
+  // Nor is one down for ever whose lifting was lost: the first finger of the next touch says that there is no other.
+  finger('pointerdown', 5);
+  window.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerId: 6, isPrimary: true }));
+  finger('pointerup', 6);
+  expect(touched()).toBe(false);
+});
+
 describe('the end of a contract', () => {
   it('is saved as won the moment the last crate is loaded, and survives leaving before the plate', () => {
     const { game, store } = playing(nearlyWon());

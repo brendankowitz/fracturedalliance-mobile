@@ -14,6 +14,8 @@ export type Speed = 0 | 1 | 2;
 type Listener = (events: readonly GameEvent[]) => void;
 
 const NOTE_SECONDS = 3.2;
+/** After a call was ignored, until the same one may ring again. */
+const QUIET_SECONDS = 15;
 const REDRAW_SECONDS = 0.12;
 /** Kept with the calls that were heard. */
 const READ = '7-read';
@@ -30,6 +32,10 @@ export class Session {
   /** What the player is holding over each scene. */
   readonly looks: Looks = { board: { kind: null, cell: null }, map: { rock: null, from: null, pull: null, spot: null }, barrage: { from: null, to: null, kept: [] }, burn: null };
   call: Call | null = null;
+  /** Whether calls come on the pane of glass, as in the new story. */
+  glass: boolean;
+  /** Whether a finger is on the screen. Nobody comes on the glass while it is, or they would cut into whatever it is doing. */
+  touched = false;
   note = '';
   version = 0;
   menu = false;
@@ -47,6 +53,8 @@ export class Session {
   money = false;
   readonly #charter: Charter;
   #noteFor = 0;
+  /** The calls that were ignored, and for how many more seconds each of them keeps quiet. */
+  readonly #ignored = new Map<string, number>();
   #owed = 0;
   #sinceDraw = 0;
   readonly #watchers = new Set<() => void>();
@@ -54,6 +62,7 @@ export class Session {
 
   constructor(state: GameState, heard: readonly string[], paused: boolean, charter: Charter = NO_CHARTER) {
     this.state = state;
+    this.glass = state.tale !== null;
     this.#charter = charter;
     this.heard = heard;
     if (paused) this.speed = 0;
@@ -104,6 +113,7 @@ export class Session {
     if (this.#sinceDraw > REDRAW_SECONDS && !this.stopped) { this.#sinceDraw = 0; this.changed(); }
   }
   #play(seconds: number): void {
+    for (const [id, left] of this.#ignored) if (left > seconds) this.#ignored.set(id, left - seconds); else this.#ignored.delete(id);
     this.#owed += Math.min(seconds, 0.1) * TICKS_PER_SECOND * this.#pace;
     const events: GameEvent[] = [];
     while (this.#owed >= 1) { this.#owed -= 1; events.push(...step(this.state)); }
@@ -118,8 +128,9 @@ export class Session {
 
   #ring(): void {
     // Nobody rings during a ramming run.
-    if (this.call !== null || this.state.result !== null || this.state.burn.run !== null) return;
-    this.call = nextCall(this.state, this.heard, this.#charter);
+    if ((this.glass && this.touched) || this.call !== null || this.state.result !== null || this.state.burn.run !== null) return;
+    // One that was ignored a moment ago lets the others through.
+    this.call = nextCall(this.state, [...this.heard, ...this.#ignored.keys()], this.#charter);
     if (this.call !== null) this.changed();
   }
   #look(): void { if (!this.heard.includes(PLAYS_ON) && this.state.result === null && this.state.burn.run === null) this.hopeless = outOfReach(this.state); }
@@ -128,6 +139,8 @@ export class Session {
   take(call: Call): void { this.call = greeted(this.state, this.heard, call); this.changed(); }
   /** Closes it unanswered. It goes on waiting. */
   putOff(): void { if (this.call?.waits !== true) return; this.call = null; this.#ring(); this.changed(); }
+  /** Hangs up on a call that rings. It is never lost: nobody has heard it yet, so it rings again. */
+  ignore(): void { if (this.call?.rings !== true) return; this.#ignored.set(this.call.id, QUIET_SECONDS); this.call = null; this.changed(); }
   /** Whether it can be paid for, and brings what it says. */
   canGive(reply: Reply): boolean {
     return useless(this.state, reply) === null && (reply.cost ?? []).every((effect) => affords(this.state, colonyAt(this.state, this.call?.rock ?? 0) ?? this.state.rocks[0], effect));

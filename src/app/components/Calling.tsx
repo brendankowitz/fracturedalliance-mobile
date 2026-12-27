@@ -47,7 +47,7 @@ export function lackingFor(state: GameState, { cost = [] }: Reply, rock = 0): st
 }
 
 /** What there is to say. A reply that costs something asks first, and one that cannot be paid for is greyed out. */
-function Replies({ session, call, answer }: { readonly session: Session; readonly call: Call; readonly answer: (reply: Reply) => void }): ReactElement {
+export function Replies({ session, call, answer }: { readonly session: Session; readonly call: Call; readonly answer: (reply: Reply) => void }): ReactElement {
   const { asked, ask } = useSure<string>();
   return (
     <>

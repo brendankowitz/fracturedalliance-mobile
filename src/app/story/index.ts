@@ -31,7 +31,7 @@ import { quickCall } from './quick';
 import { taleWords } from './told';
 import type { Chapter } from './who';
 
-export { NO_CHARTER, useless, type Call, type Charter, type Reply } from './call';
+export { NO_CHARTER, useless, type Call, type Charter, type GlassLook, type Reply } from './call';
 
 export const CONTRACT_CALLS: Readonly<Record<ContractId, ContractCalls>> = {
   '1': contract1, '2': contract2, '3a': contract3a, '3b': contract3b, '4': contract4, '5a': contract5a, '5b': contract5b, '6': contract6, '7': contract7,

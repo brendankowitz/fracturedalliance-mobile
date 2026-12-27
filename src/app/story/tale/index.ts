@@ -17,6 +17,7 @@ import { contract7 } from './contract-7';
 export { HALL, HALL_RECORDING } from '../../../story/tale/hall';
 export { TALE_STORY } from '../../../story/tale/contracts';
 export { TALE_FORKS } from '../../../story/tale/forks';
+export { TALE_FINDS } from '../../../story/tale/finds';
 export { TALE_PEOPLE } from '../../../story/tale/people';
 export { STORM } from '../../../story/tale/storm';
 export { RESCUE_LINES } from '../../../story/tale/rescue';

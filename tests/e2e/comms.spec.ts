@@ -48,6 +48,18 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       expect(Number((await page.getByTestId('credits').innerText()).replace(/,/g, ''))).toBeGreaterThan(before + 200);
     });
 
+    test('somebody waits: the key that rings can still be read', async ({ page }) => {
+      await comms(page, '4', 10, ['4-hello', '4-truce', '4-orders'], () => undefined);
+      await page.getByRole('button', { name: 'Rock', exact: true }).tap();
+      const key = page.locator('.key.rings');
+      await expect(key).toHaveText('Comms');
+      // Nothing is drawn over it, and it stands like its neighbour, but for its light.
+      expect(await key.evaluate((ringing) => {
+        const beside = ringing.previousElementSibling ?? ringing.nextElementSibling, stands = (one: Element | null): (string | number)[] => (one instanceof HTMLElement ? [one.offsetHeight, one.offsetTop, one.querySelector('svg')?.clientWidth ?? 0, getComputedStyle(one).display] : []);
+        return { over: getComputedStyle(ringing, '::before').content, asBeside: String(stands(ringing)) === String(stands(beside)), icon: (ringing.querySelector('svg')?.clientWidth ?? 0) > 15 };
+      })).toEqual({ over: 'none', asBeside: true, icon: true });
+    });
+
     test('a demand: put it off, then pay, and nothing is spent at the first tap on a gift', async ({ page }) => {
       await comms(page, '4', 10, ['4-hello', '4-truce', '4-orders'], (state) => { state.credits = 500; state.rocks[0].stores.greyline = 12; });
       await page.getByRole('button', { name: 'Answer' }).tap();

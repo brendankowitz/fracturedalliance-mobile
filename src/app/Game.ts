@@ -101,6 +101,8 @@ export class Game {
   #owed = 0;
   #ending = 0;
   readonly #lessMotion = window.matchMedia(LESS_MOTION);
+  /** Every finger that is down, wherever it is. */
+  readonly #down = new Set<number>();
   /** The finger that went down on the picture, and where. Only the same one, lifted there, is a tap. */
   #finger: { readonly id: number; readonly from: Point; readonly view: ViewId; readonly held: number | null; at: Point; dragging: boolean } | null = null;
 
@@ -127,11 +129,13 @@ export class Game {
     this.sideways = turned.matches;
     turned.addEventListener('change', () => { this.sideways = turned.matches; this.hold(); this.#hasten(); this.#changed(); });
     // Heard before the picture hears it, so that a finger that goes down on a button is not a tap on the rock later.
-    window.addEventListener('pointerdown', (event) => { this.#untouched = 0; if (event.pointerId === this.#finger?.id) this.#letGo(); }, true);
+    window.addEventListener('pointerdown', (event) => { this.#untouched = 0; if (event.isPrimary) this.#down.clear(); this.#down.add(event.pointerId); this.#touch(); if (event.pointerId === this.#finger?.id) this.#letGo(); }, true);
     // A browser only lets sound start inside a tap.
-    window.addEventListener('pointerup', () => { if (this.profile.settings.sound) this.#sound.unlock(); });
+    window.addEventListener('pointercancel', (event) => { this.#down.delete(event.pointerId); this.#touch(); });
+    window.addEventListener('pointerup', (event) => { this.#down.delete(event.pointerId); this.#touch(); if (this.profile.settings.sound) this.#sound.unlock(); });
   }
 
+  #touch(): void { if (this.session !== null) this.session.touched = this.#down.size > 0; }
   readonly watch = (watcher: () => void): (() => void) => { this.#watchers.add(watcher); return () => { this.#watchers.delete(watcher); }; };
   /** For whoever is a guest here, and has something new to show. */
   redraw(): void { this.#changed(); }
@@ -227,7 +231,8 @@ export class Game {
   /** The interface is gone, and with it everything that could be drawn for. */
   broke(): void { this.#broken = true; this.hold(); this.#hasten(); }
   carryOn(): void { this.graphics = 'fine'; this.#changed(); }
-  #leave(): void { this.hold(); this.#sound.suspend(); }
+  /** Nobody tells us of a finger that is lifted while we are away. */
+  #leave(): void { this.#down.clear(); this.#touch(); this.hold(); this.#sound.suspend(); }
   /** Forgets everything. Letting go of the contract stops it from being saved again on the way out. */
   clear(): void {
     this.#catchUp();
@@ -299,6 +304,7 @@ export class Game {
     const session = new Session(state, this.profile.heard, paused, this.profile);
     this.#demo = null;
     this.session = session;
+    this.#touch();
     this.#ending = 0;
     this.#stage?.show(VIEWS[session.view].scene);
     session.watch(() => { if (this.#finger !== null && (this.#open === null || this.#finger.view !== session.view)) this.#letGo(); });
