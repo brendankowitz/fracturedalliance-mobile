@@ -58,7 +58,7 @@ export const CONTRACT_4: TaleContract = {
       id: '4-folder', who: 'wren', when: 'Day 40 or later', lines: ['I understand that the court has a folder about you. Papers do go astray in the harbour post, captain. It is very sad.', 'Yours could be next. The fee is 80 credits.'],
       odo: 'He can do that? Lose things on purpose? ...What a clever boy.',
       replies: [
-        { text: 'Lose my folder', likely: 'Costs 80 credits, and 1 trust with Vex, who notices. Brings back 20 greyline in fines, if there is room for it all.', effects: [{ credits: -80 }, { trust: { who: 'kryll', n: -1 } }, { crates: { ore: 'greyline', n: 20 } }] },
+        { text: 'Lose my folder', likely: 'Costs 80 credits, and 1 trust with Vex. Brings back up to 20 greyline in fines.', effects: [{ credits: -80 }, { trust: { who: 'kryll', n: -1 } }, { crates: { ore: 'greyline', n: 20 } }] },
         { text: 'Leave my folder alone', likely: 'Costs nothing. Wren says that he never mentioned it.', effects: [] },
       ],
     },
