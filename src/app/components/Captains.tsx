@@ -36,7 +36,7 @@ export function CaptainScreen({ game }: { readonly game: Game }): ReactElement {
               <button type="button" key={other} className={other === id ? 'on' : ''} aria-pressed={other === id} aria-label={CAPTAINS[other].name} onClick={() => { setChosen(other); forget(); }}><Figure who={other} habit={other === id} name={CAPTAINS[other].name} /></button>
             ))}
           </div>
-          {old && <p className="aside">{ends ? 'A new charter tells a new story and ends the old one for good. What you found is kept.' : 'This charter tells a new story. What you found stays in the archive.'}</p>}
+          {old && <p className="aside">{ends ? 'A new charter tells a new story and ends the old one for good.' : 'A new charter tells a new story.'} What you found is kept.</p>}
           {unnamed && <Naming name={name} change={setName} />}
           <button type="button" className={`go whole ${asked === 'leave' ? 'hot' : ''}`} data-testid="sign" onClick={() => { go(false); }}>
             {asked === 'leave' ? ENDS : `Sign on as ${captain.name.replace('The', 'the')}`}
