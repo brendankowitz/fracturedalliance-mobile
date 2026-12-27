@@ -10,6 +10,7 @@ import { provoke } from './relations';
 import { arm } from './rival';
 import { barred } from './joining';
 import { onOurSide, OUR_SIDE } from './sides';
+import { courtBars, courtShield, isCourt, misdrawn } from './storm';
 import { at, colonyAt, contractOf, finished, newBuilding, type Colony, type GameState, type Missile, type Side } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { chance } from './war';
@@ -126,7 +127,8 @@ export const canUse = (state: GameState, warhead: Warhead): boolean => warhead !
 export const loadCost = (add: readonly Warhead[]): number => add.reduce((sum, kind) => sum + WARHEAD[kind].cost, 0);
 
 const EVERY_CELL = Array.from({ length: CELLS }, (_, cell) => cell);
-const nearest = (p: Point): number => EVERY_CELL.reduce((best, cell) => (distance(ground(cell), p) < distance(ground(best), p) ? cell : best), 0);
+/** The cell that a place on the ground is nearest to. */
+export const nearest = (p: Point): number => EVERY_CELL.reduce((best, cell) => (distance(ground(cell), p) < distance(ground(best), p) ? cell : best), 0);
 
 /** Where each warhead of a barrage comes down. Decoys go first. The preview and the strike both come from here. */
 export function fallOf(stock: Readonly<Stock>, use: readonly Warhead[], from: Point, to: Point): MissilesLoad['shots'] {
@@ -140,20 +142,20 @@ export function fallOf(stock: Readonly<Stock>, use: readonly Warhead[], from: Po
   return [...along(new Array<Warhead>(use.includes('decoy') ? stock.decoy : 0).fill('decoy')), ...along(mixed)];
 }
 
-/** What stands in a cell and beside it, nearest first, for warheads that come apart. Bits of one are not what takes our command centre, however thin its walls. */
-const around = (colony: Colony, cell: number): number[] => [cell, ...colony.buildings.filter((b) => colony.owner !== 'us' || b.kind !== 'command').map((b) => b.cell).filter((other) => touches(other, cell)).sort((a, b) => distance(ground(a), ground(cell)) - distance(ground(b), ground(cell)))];
+/** What stands in a cell and beside it, nearest first, for warheads that come apart. Bits of one are not what takes our command centre, however thin its walls, nor do they fall on the courthouse. */
+const around = (state: GameState, colony: Colony, cell: number): number[] => [cell, ...colony.buildings.filter((b) => (colony.owner !== 'us' && !isCourt(state, colony.rock)) || b.kind !== 'command').map((b) => b.cell).filter((other) => touches(other, cell)).sort((a, b) => distance(ground(a), ground(cell)) - distance(ground(b), ground(cell)))];
 /** The cells one warhead hits, one entry for each hit. */
 function cellsHit(state: GameState, colony: Colony, warhead: Warhead, cell: number): number[] {
   switch (warhead) {
     case 'blast': case 'breaker': return [cell, cell];
-    case 'scatter': return around(colony, cell).slice(0, state.rules.scatterSplits && colony.owner !== 'us' ? 6 : 3);
+    case 'scatter': return around(state, colony, cell).slice(0, state.rules.scatterSplits && colony.owner !== 'us' ? 6 : 3);
     case 'burner': return [cell];
     case 'decoy': return [];
   }
 }
 
 /** How many missiles of a barrage the great shield over a rock would stop now. */
-export const greatShield = (state: GameState, rock: number): number => (rock === state.barrage.annex ? GREAT_SHIELD[Math.min(state.barrage.sent, GREAT_SHIELD.length - 1)] ?? 0 : 0);
+export const greatShield = (state: GameState, rock: number): number => (rock === state.barrage.annex ? GREAT_SHIELD[Math.min(state.barrage.sent, GREAT_SHIELD.length - 1)] ?? 0 : isCourt(state, rock) ? courtShield(state) : 0);
 
 /** The day the Annex next fires. */
 export function firesOn(state: GameState): number {
@@ -201,6 +203,8 @@ export function grounded(state: GameState, rock: number): string | null {
   if (target === undefined || target.owner === 'us' || inPieces(state, rock)) return 'Nothing to fire at';
   if (onOurSide(state, rock)) return OUR_SIDE;
   if (barred(state, rock) !== null) return barred(state, rock);
+  const court = courtBars(state, rock, 'missiles');
+  if (court !== null) return court;
   if (!state.rocks.some((colony) => colony.owner === 'us' && silos(colony) > 0)) return 'Needs a working silo';
   if (loadedNow(state) === 0) return 'The silos are empty';
   return greatShield(state, rock) === Infinity ? 'Nothing gets in until they fire' : null;
@@ -224,7 +228,7 @@ function apply(state: GameState, command: Command, events: GameEvent[]): boolean
   if (command.type !== 'barrage') return false;
   const target = colonyAt(state, command.rock), shots = fallOf(barrage.stock, command.use, command.from, command.to);
   const home = state.rocks.find((colony) => colony.owner === 'us' && silos(colony) > 0);
-  if (target === undefined || home === undefined || grounded(state, command.rock) !== null || shots.length === 0) return true;
+  if (target === undefined || home === undefined || grounded(state, command.rock) !== null || misdrawn(state, command.rock, command.from, command.to) !== null || shots.length === 0) return true;
   if (target.owner !== 'us' && target.rock !== barrage.annex) provoke(state, target.owner, events);
   for (const kind of command.use) barrage.stock[kind] = 0;
   launchSalvo(state, 'us', home.rock, target.rock, shots, state.tick + flight(), events);
@@ -244,7 +248,8 @@ function restore(state: GameState, annex: Colony): void {
 /** What the Annex sends. It grows, for as long as it has the silos. */
 function answer(state: GameState, events: GameEvent[]): void {
   const { barrage } = state, annex = barrage.annex === null ? undefined : colonyAt(state, barrage.annex), [anvil] = state.rocks;
-  if (annex === undefined) return;
+  // Once the order that it ran on has been found, it is switched off.
+  if (annex === undefined || state.storm.phase !== 'shut') return;
   restore(state, annex);
   if (state.tick < barrage.next) return;
   // It is never more than a colony of this size can mend.

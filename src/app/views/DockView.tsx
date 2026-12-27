@@ -21,7 +21,7 @@ const SAID = 5;
 const NAMES = { wren: 'Wren', odo: 'Odo', marlow: 'Marlow', crew: 'The crew' } as const;
 /** What somebody says at this moment, if anybody does. Each has a moment of their own. */
 function saidIn({ phase, deck, since }: Push): string | null {
-  const id = phase === 'clearing' && deck === 0 ? 'force-boats' : phase === 'quiet' ? 'force-my-way' : phase !== 'pushing' ? null : (['force-dark', null, 'force-standing', 'force-kitchen'] as const)[deck] ?? null;
+  const id = phase === 'clearing' && deck === 0 ? 'force-ferries' : phase === 'quiet' ? 'force-my-way' : phase !== 'pushing' ? null : (['force-dark', null, 'force-standing', 'force-kitchen'] as const)[deck] ?? null;
   const line = id === null || since > SAID ? undefined : taleWords().TALE_ENDINGS.force.during.find(({ voiced }) => voiced?.includes(id));
   return line === undefined ? null : `${NAMES[line.who as keyof typeof NAMES]}: “${line.lines.join(' ')}”`;
 }

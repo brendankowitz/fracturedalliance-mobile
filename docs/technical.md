@@ -115,10 +115,11 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/app/money.ts` | Why the credits go up or down, in words. Its figures come from `daily` in `src/game/colony.ts`, which the rules pay by, and from `src/game/takings.ts`, which loads the next hauler in a copy |
 | `src/app/story` | When each call in `src/story` comes, and what a reply does |
 | `src/story` | Every word people say, as plain data |
+| `src/story/tale`, `src/app/story/tale`, `src/game/tale.ts` | A second story, its words, when its calls come, and what it keeps in the save. `src/app/story/told.ts` loads its words, and only for whoever plays it |
 | `src/progress/profile.ts` | Licences, plates and saves. An app can pass in its own store |
 | `src/progress/check.ts` | Checks every field of a save, fills in what is new and drops a run it cannot trust |
 
-A day is 180 ticks of a thirtieth of a second. The game saves every day, and when it is put away. Saves are at version 3, under the key `fractured-alliance.profile.2`, which has kept its name from version 2. Version 3 has the same fields as version 2, which is still read: the new number is there so that a window with an older game leaves the save alone. A version 1 save is read once and left as it was, and a save from a newer game is never written over.
+A day is 180 ticks of a thirtieth of a second. The game saves every day, and when it is put away. Saves are at version 4, under the key `fractured-alliance.profile.2`, which has kept its name from version 2. Versions 2 and 3 are still read. Version 3 has the same fields as version 2, and version 4 adds which story a charter is played in (`tale`, null for the one that the game was released with), what its choices have settled, and its best days. Each new number is there so that a window with an older game leaves the save alone. A version 1 save is read once and left as it was, and a save from a newer game is never written over.
 
 The game was called *Fractured Alliance* until December 2026. The keys and the caches that phones already hold keep `fractured-alliance` in their names, because renaming them would lose people's saves and leave old caches behind. The repository and its address have not changed either. The Chelk are still `kryll` in the code, because saves use that word too.
 

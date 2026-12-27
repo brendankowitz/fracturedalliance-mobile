@@ -13,6 +13,7 @@ import { isPart } from './pieces';
 import { createRng } from './rng';
 import { isLast } from './court';
 import { enemyOf, refusedBy } from './sides';
+import { isCalm } from './storm';
 import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState, type Owner, type Rival } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { newShip, newWarship } from './hulls';
@@ -250,6 +251,7 @@ function nextHunt({ rocks: [anvil], fleet: { contempt }, belt: { journeys }, tic
 
 /** Sends a raid for what they think of us. Under a truce they first break it, and that takes longer. */
 export function comeFor(state: GameState, who: Rival, ships: number, events: GameEvent[]): void {
+  if (isCalm(state)) return;
   const { relations } = state, days = atPeace(state, who) ? BREAKING_DAYS : ANNOUNCED_DAYS, due = nextDue(state, who, days), before = relations.breaking[who];
   // They are on their way already, and only bring more.
   if (before !== null) { relations.breaking[who] = { ...before, ships: Math.max(ships, before.ships) }; return; }
@@ -613,8 +615,8 @@ function step(state: GameState, events: GameEvent[]): void {
   // Nobody can be talked to before Comms opens, so until then nobody takes offence either.
   if (state.tick % DAY !== 0 || !contractOf(state).views.includes('comms')) return;
   demand(state, events);
-  for (const who of RIVALS) if (!isBroken(state, who)) { keepTruce(state, who, events); angers(state, who, events); }
-  payBack(state, events);
+  for (const who of RIVALS) if (!isBroken(state, who)) { keepTruce(state, who, events); if (!isCalm(state)) angers(state, who, events); }
+  if (!isCalm(state)) payBack(state, events);
 }
 
 /** All that they can have said last. A save with anything else in it is not one of ours. */

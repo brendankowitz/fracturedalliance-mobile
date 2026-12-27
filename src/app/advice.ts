@@ -21,6 +21,8 @@ function nextThreat(state: GameState): { readonly what: string; readonly left: n
     if (journey.kind === 'raid' && journey.load.contempt === true) due.push({ what: 'Gunship', left: journey.due - tick, near: true });
   }
   if (state.rocks.some(({ owner, missiles }) => owner === 'us' && missiles.some(({ side }) => side !== 'us'))) due.push({ what: 'Missiles', left: 0, near: true });
+  // Once the way to the court is in question, both of these have done their worst.
+  if (state.storm.phase !== 'shut') return due.sort((a, b) => a.left - b.left)[0] ?? null;
   if (contempt !== null && contempt.next !== null && contempt.hp > 0) due.push({ what: 'Gunship', left: contempt.next - tick, near: false });
   const annex = state.rocks.find(({ rock, owner }) => rock === barrage.annex && owner !== 'us');
   if (annex !== undefined && silos(annex) > 0) due.push({ what: 'Missiles', left: barrage.next + warning(state) - tick, near: false });

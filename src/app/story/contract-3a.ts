@@ -7,7 +7,7 @@ const FEW = 10;
 /** Odo waves when one of his scouts is out. If none has been by this day, he waves anyway. */
 const waves = (s: GameState): boolean => dayOf(s) >= 16 && (dayOf(s) >= 30 || s.belt.journeys.some(({ kind, side }) => kind === 'scout' && side === 'hollum'));
 
-export const contract3a: ContractCalls = {
+export const contract3a = {
   when: {
     '3a-hello': () => true,
     '3a-scout': () => true,
@@ -18,4 +18,4 @@ export const contract3a: ContractCalls = {
     '3a-offer': (s) => s.rocks[0].stores.nightglass >= 4,
     '3a-late': (s) => dayOf(s) >= 95 && s.shippedOf.nightglass < FEW,
   },
-};
+} satisfies ContractCalls;

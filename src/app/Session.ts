@@ -2,6 +2,7 @@
 import { affords } from '@game/colony';
 import { TICKS_PER_SECOND, type Kind } from '@game/content';
 import { outOfReach } from '@game/goal';
+import { isOnLine } from '@game/line';
 import { colonyAt, type Colony, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import type { Command, GameEvent } from '@game/systems';
@@ -30,7 +31,7 @@ export class Session {
   /** The rock on the screen. Anvil is 0. */
   rock = 0;
   /** What the player is holding over each scene. */
-  readonly looks: Looks = { board: { kind: null, cell: null }, map: { rock: null, from: null, pull: null, spot: null }, barrage: { from: null, to: null, kept: [] }, burn: null, joining: null, dock: null };
+  readonly looks: Looks = { board: { kind: null, cell: null }, map: { rock: null, from: null, pull: null, spot: null }, barrage: { from: null, to: null, kept: [] }, burn: null, joining: null, dock: null, line: null };
   call: Call | null = null;
   /** Whether calls come on the pane of glass, as in the new story. */
   glass: boolean;
@@ -45,6 +46,10 @@ export class Session {
   #away = false;
   /** Kinds that can be built from now on, until the player has seen them light up in the strip. */
   fresh: readonly Kind[] = [];
+  /** What is being decided about the court of the new story: which way, or whether to storm it after all. */
+  weighing: 'ways' | 'sure' | null = null;
+  /** We are on the way into the court, and the clock waits outside. */
+  entering = false;
   /** The sheet behind the Credits box. */
   money = false;
   readonly #charter: Charter;
@@ -65,6 +70,7 @@ export class Session {
     if (state.burn.run !== null) this.view = 'burn';
     if (state.joining.run !== null) this.view = 'joining';
     if (state.harbour.push !== undefined || state.harbour.phase === 'gate' || this.#allSaid === false) this.view = 'dock';
+    if (isOnLine(state)) this.view = 'line';
     this.#look();
     this.#ring();
   }
@@ -76,7 +82,7 @@ export class Session {
   /** The rock of ours that the panels are about, also while the player looks at somebody else's. */
   get home(): Colony { return this.colony.owner === 'us' ? this.colony : this.state.rocks[0]; }
   /** Something lies over the game, so whatever was being held is let go of. */
-  get covered(): boolean { return this.call !== null || this.menu || this.money || this.choosing || this.deciding || this.hopeless !== null; }
+  get covered(): boolean { return this.call !== null || this.menu || this.money || this.weighing !== null || this.entering || this.choosing || this.deciding || this.hopeless !== null; }
   say(note: string): void { this.note = note; this.#noteFor = NOTE_SECONDS; }
   hush(): void { this.note = ''; this.#noteFor = 0; }
 
@@ -97,7 +103,7 @@ export class Session {
   get stopped(): boolean { return this.speed === 0 || this.atGate || this.covered || this.state.result !== null; }
 
   /** The rock is being flown by hand, so Fast has to wait until that is over, and so has everybody who would ring. */
-  get #byHand(): boolean { return this.state.burn.run !== null || this.state.joining.run !== null || this.state.harbour.push !== undefined; }
+  get #byHand(): boolean { return this.state.burn.run !== null || this.state.joining.run !== null || this.state.harbour.push !== undefined || isOnLine(this.state); }
   get #pace(): number { return !this.#byHand ? this.speed : Math.min(1, this.speed); }
 
   send(command: Command): boolean {
@@ -156,6 +162,7 @@ export class Session {
     this.call = reply.after ?? null;
     for (const effect of reply.cost ?? []) this.send({ type: 'effect', rock, effect });
     for (const command of reply.then) this.send(command);
+    if (reply.opens !== undefined) this.weighing = reply.opens;
     this.#ring();
     this.changed();
   }
@@ -166,8 +173,8 @@ export class Session {
     if (events.some(({ type }) => type === 'ramOver')) this.visit(0);
     if (events.some(({ type }) => type === 'joinBegan')) { this.open('joining'); this.rock = 0; }
     if (events.some(({ type }) => type === 'atTheGate' || type === 'backAtTheGate')) { this.open('dock'); this.rock = 0; }
-    // The call is held open from our own rock.
-    if (events.some((event) => event.type === 'endChosen' && event.end === 'choice')) { this.visit(0); this.looks.board = { kind: null, cell: null, all: true }; }
+    if (events.some((event) => event.type === 'endChosen' && event.end === 'force')) { this.open('dock'); this.rock = 0; }
+    if (events.some((event) => event.type === 'endChosen' && event.end === 'choice')) { this.open('line'); this.rock = 0; }
     // Both of them at first, as they were a moment ago.
     if (events.some(({ type }) => type === 'joined')) { this.visit(0); this.looks.board = { kind: null, cell: null, all: true }; }
     if (events.some(({ type }) => type === 'harbourSettled')) { this.open('dock'); this.rock = 0; }
@@ -194,5 +201,8 @@ export class Session {
   turnTo(rock: number): void { if (this.rock !== rock) { this.rock = rock; this.changed(); } }
   #putDown(): void { this.looks.board = { kind: null, cell: null }; this.looks.map = { rock: null, from: null, pull: null, spot: null }; this.changed(); }
   setMenu(open: boolean): void { this.menu = open; this.changed(); }
+  weigh(what: Session['weighing']): void { this.weighing = what; this.changed(); }
+  /** False when the door could not be opened after all, so that it can be tried again. */
+  enter(entering = true): void { this.entering = entering; this.changed(); }
   setMoney(open: boolean): void { this.money = open; this.changed(); }
 }

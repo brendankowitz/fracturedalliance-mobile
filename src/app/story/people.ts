@@ -7,10 +7,12 @@ import { haulerPays, orderOf } from '@game/orders';
 import { atPeace, firstCall, ifMet, MOST_TRUST, shipsIfMet, TRUCE, type Waiting } from '@game/relations';
 import { dayOf, type GameState, type Rival } from '@game/state';
 import type { Situation } from '../../story/people';
-import type { Reply as Written, Speaker } from '../../story/types';
+import type { TaleSpeaker as Speaker } from '../../story/tale/types';
+import type { Reply as Written } from '../../story/types';
 import { days } from '../tells/words';
 import { toCall, type Call, type Reply } from './call';
-import { peopleOf, shortOf } from './who';
+import { taleWords } from './told';
+import { hides, peopleOf, shortOf } from './who';
 
 export const atStart = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
@@ -43,9 +45,9 @@ function demandCall(state: GameState, { id, who }: Waiting): Call | null {
     id: `people-${id}`, who: peopleOf(state)[who].speaker, lines: asked.lines,
     replies: [demandReply(then === 'raid' ? { ...asked.meet, likely: withRaid(asked.meet.likely ?? '', shipsIfMet(state)) } : asked.meet), demandReply(asked.refuse, atPeace(state, who) ? ' It ends our truce.' : '')],
   });
-  const after: Call = { id: `people-${id}-met`, who: call.who, lines: TOO_WILLING[Math.floor(made / 2) % TOO_WILLING.length] ?? [], waits: true, replies: [{ text: 'I see', then: [] }] };
+  const odo = hides(state) ? taleWords().ODO_ON_DEMANDS[asked.id] : undefined, after: Call = { id: `people-${id}-met`, who: call.who, lines: TOO_WILLING[Math.floor(made / 2) % TOO_WILLING.length] ?? [], waits: true, replies: [{ text: 'I see', then: [] }] };
   return {
-    ...call, waits: true, until: `Answer within ${days(due - state.tick)}. No answer is a no.`,
+    ...call, ...(odo === undefined ? {} : { odo }), waits: true, until: `Answer within ${days(due - state.tick)}. No answer is a no.`,
     // Yes comes first, in the order they are written.
     replies: replies.map((reply, n) => ({ ...reply, then: [...reply.then, { type: 'answer', met: n === 0 }], ...(n === 0 && then === 'warning' ? { after } : {}) })),
   };

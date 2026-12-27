@@ -46,6 +46,10 @@ export interface ContractDef {
   readonly raids: readonly Raid[];
   /** The day a Chelk ship comes to look, and only looks. */
   readonly flyby?: number;
+  /** The day Vex's own gunship goes by. It is only seen. */
+  readonly gunship?: number;
+  /** The day Odo's boat comes to our dock, and stays. */
+  readonly guest?: number;
   /** Its map. Without one there is no belt to see. */
   readonly belt?: BeltPlan;
   /** Special orders, in the order they arrive. */
@@ -69,6 +73,8 @@ export interface ContractDef {
   };
   readonly joins?: JoinPlan;
   readonly harbour?: HarbourPlan;
+  /** Where the new story goes to the court once the goal is met: what it is stormed with, if it is stormed. */
+  readonly storm?: 'ships' | 'missiles';
   /** The most trust that they start with, however well we parted. Whoever was made a friend by a blueprint is one all the same. */
   readonly mostTrust?: Readonly<Partial<Record<Rival, number>>>;
   /** Buildings that cannot be built from the first day, and the day from which they can. */
@@ -176,7 +182,7 @@ export const FALLING_BELT: ContractDef = { ...OPEN_BELT, buildings: ['engine', .
 
 const TALE_1: ContractDef = CONTRACTS['1'];
 
-const TALE_2: ContractDef = CONTRACTS['2'];
+const TALE_2: ContractDef = { ...CONTRACTS['2'], gunship: 52, guest: 70 };
 
 const TALE_3A: ContractDef = CONTRACTS['3a'];
 
@@ -184,9 +190,11 @@ const TALE_3B: ContractDef = CONTRACTS['3b'];
 
 const TALE_4: ContractDef = CONTRACTS['4'];
 
-const TALE_5A: ContractDef = CONTRACTS['5a'];
+/** Vex's rock comes first, so that whatever looks for their home finds that, and not the court. One rock more makes room for it. */
+const WITH_COURT: BeltPlan = { rocks: 9, rivals: [{ who: 'kryll', strength: 3 }, { who: 'kryll', strength: 1, court: true }] };
+const TALE_5A: ContractDef = { ...CONTRACTS['5a'], storm: 'ships', belt: WITH_COURT };
 
-const TALE_5B: ContractDef = CONTRACTS['5b'];
+const TALE_5B: ContractDef = { ...CONTRACTS['5b'], storm: 'missiles', belt: WITH_COURT };
 
 // Won by bringing the Elder's rock to ours. The harbour comes for that again and again, and will sign nothing until it is done.
 const TALE_6: ContractDef = {

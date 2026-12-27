@@ -182,6 +182,12 @@ export const RECIPES: Readonly<Record<CueName, readonly Layer[]>> = {
     { wave: 'triangle', at, from: 640, to: 590, seconds: 0.24, attack: 0.002, level: 0.09 },
     { wave: 'noise', filter: 'lowpass', q: 1, at, from: 1500, to: 300, seconds: 0.05, attack: 0.002, level: 0.3 },
   ] as const),
+  // Somebody a long time ago puts down a switch on a line that is open.
+  click: [
+    { wave: 'noise', filter: 'highpass', q: 1, from: 2600, to: 2100, seconds: 0.03, attack: 0.001, level: 0.32 },
+    { wave: 'sine', at: 0.012, from: 340, to: 180, seconds: 0.07, attack: 0.002, level: 0.26 },
+    { wave: 'noise', filter: 'lowpass', q: 0.6, at: 0.1, from: 900, to: 700, seconds: 1.5, attack: 0.3, level: 0.035 },
+  ],
   // The light falls on us.
   glare: [
     { wave: 'sawtooth', from: 98, to: 104, seconds: 0.9, attack: 0.05, level: 0.12 },

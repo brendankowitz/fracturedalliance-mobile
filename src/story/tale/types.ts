@@ -12,6 +12,8 @@ export type TaleDeed = Deed | 'rescue' | 'ask-vex' | 'storm-vex' | 'ask-elder' |
 /** For whom something is said. What is not named here makes no difference to it. */
 export interface Only {
   readonly path?: StoryContractId;
+  /** Only once Odo has been fetched. */
+  readonly guest?: true;
   readonly vex?: 'asked' | 'stormed';
   readonly elder?: 'asked' | 'pushed';
   /** How many of the first four recordings are still there, from and to. */
@@ -27,6 +29,8 @@ export interface TaleTalk extends Omit<Talk, 'who'> {
   /** What can be seen, or what the game itself says. It is always true. */
   readonly plain?: string;
 }
+/** Something said once, by anybody there is. */
+export type Said = Pick<TaleTalk, 'who' | 'lines'>;
 export interface TaleReply extends Omit<Reply, 'deed'> {
   readonly deed?: TaleDeed;
   /** Shown between the two taps, for what cannot be taken back. */
@@ -38,9 +42,12 @@ export interface TaleCall extends Omit<Call, 'who' | 'replies'>, TaleTalk {
   readonly replies: readonly TaleReply[];
   /** What Odo has to say about it, from the store room. He is wrong about Vex, and only he ever says so. */
   readonly odo?: string;
+  /** Not again in the same charter, also when its contract has to be begun again. */
+  readonly once?: true;
   /** It rings until somebody answers. */
   readonly rings?: true;
-  readonly news?: { readonly of: 'odo' | 'wren'; readonly headline: string; readonly under: string };
+  /** `of` is the name of a picture in design/art/figures.json. */
+  readonly news?: { readonly of: 'motkaj' | 'wren'; readonly headline: string; readonly under: string };
 }
 
 /** The first one that is `only` for this charter is the one that is said. */
@@ -56,7 +63,7 @@ export interface TaleContract extends Omit<ContractStory, 'opening' | 'mid' | 'w
 export const spoken = (who: TaleSpeaker, words: Readonly<Record<string, string>>): Pick<TaleTalk, 'who' | 'lines' | 'voiced'> & { readonly voiced: readonly string[] } => ({ who, lines: Object.values(words), voiced: Object.keys(words) });
 
 /** What a charter has settled so far, as far as the words need to know. */
-export interface SoFar { readonly path: readonly string[]; readonly vex: 'asked' | 'stormed' | null; readonly elder: 'asked' | 'pushed' | null; readonly kept: number }
-export const isFor = (only: Only | undefined, { path, vex, elder, kept }: SoFar): boolean => only === undefined
-  || (only.path === undefined || path.includes(only.path)) && (only.vex === undefined || only.vex === vex) && (only.elder === undefined || only.elder === elder)
+export interface SoFar { readonly path: readonly string[]; readonly guest: boolean; readonly vex: 'asked' | 'stormed' | null; readonly elder: 'asked' | 'pushed' | null; readonly kept: number }
+export const isFor = (only: Only | undefined, { path, guest, vex, elder, kept }: SoFar): boolean => only === undefined
+  || (only.path === undefined || path.includes(only.path)) && (only.guest === undefined || guest) && (only.vex === undefined || only.vex === vex) && (only.elder === undefined || only.elder === elder)
   && (only.kept === undefined || kept >= only.kept[0] && kept <= only.kept[1]);

@@ -88,6 +88,8 @@ describe('from the gate on', () => {
   });
   it('the contract is won only once everything after it has been said', () => {
     const state = chosen('choice'), seen: string[] = [];
+    // Everybody is convinced. How that is done is played in line.test.ts.
+    Object.assign(state.harbour.line ?? {}, { heard: 1 });
     for (let n = 0; n < LINE_DAYS * DAY && !state.harbour.settled; n += 1) { state.rocks[0].ships = []; seen.push(...types(step(state)).filter((type) => type === 'street' || type === 'harbourSettled')); }
     expect(seen).toEqual(['street', 'street', 'street', 'street', 'harbourSettled']);
     expect([state.result, goalOf(state).done]).toEqual([null, 0]);

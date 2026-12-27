@@ -17,6 +17,7 @@ import { fleet, type FleetCommand, type FleetEvent } from './fleet';
 import { joining, type JoiningCommand, type JoiningEvent } from './joining';
 import { harbour, type HarbourCommand, type HarbourEvent } from './harbour';
 import type { JourneyEvent } from './journeys';
+import { line, type LineCommand, type LineEvent } from './line';
 import { orders, type OrdersCommand, type OrdersEvent } from './orders';
 import { plans, type PlansCommand, type PlansEvent } from './plans';
 import { quick, type QuickCommand, type QuickEvent } from './quick';
@@ -24,6 +25,7 @@ import { raid, type RaidCommand, type RaidEvent } from './raid';
 import { relations, type RelationsCommand, type RelationsEvent } from './relations';
 import { sides, type SidesCommand, type SidesEvent } from './sides';
 import type { GameState, Slices } from './state';
+import { storm, type StormCommand, type StormEvent } from './storm';
 import { trade, type TradeCommand, type TradeEvent } from './trade';
 
 /** Something a reply or a find brings or costs. The system that owns the thing it changes carries it out. */
@@ -48,6 +50,8 @@ interface Commands {
   court: CourtCommand;
   joining: JoiningCommand;
   harbour: HarbourCommand;
+  storm: StormCommand;
+  line: LineCommand;
 }
 /** Whatever acts on a rock says which, in `rock`. */
 export type Command = Commands[keyof Commands];
@@ -72,6 +76,8 @@ interface Events {
   court: CourtEvent;
   joining: JoiningEvent;
   harbour: HarbourEvent;
+  storm: StormEvent;
+  line: LineEvent;
 }
 /** Whatever happens on a rock says which, in `rock`. */
 export type GameEvent = Events[keyof Events];
@@ -99,4 +105,4 @@ export interface System {
 }
 
 /** Relations come last, so that they see everything the others did to a rival in the same tick. */
-export const SYSTEMS: readonly System[] = [colony, trade, plans, belt, raid, orders, fleet, barrage, burn, finds, quick, crisis, sides, court, joining, harbour, relations];
+export const SYSTEMS: readonly System[] = [colony, trade, plans, belt, raid, orders, fleet, barrage, burn, finds, quick, crisis, sides, court, storm, joining, harbour, line, relations];

@@ -4,7 +4,7 @@ import { crossing, HOT, SIDE, type Mood } from '@game/approach';
 import { addColony, beltRock, siteOf } from '@game/belt';
 import { cellOf } from '@game/board';
 import { BUILD_TICKS, DAY, type Kind } from '@game/content';
-import { harbourRock, STREETS } from '@game/harbour';
+import { harbourRock } from '@game/harbour';
 import { beginJoin } from '@game/joining';
 import { newGame } from '@game/newGame';
 import { colonyAt, contractOf, newBuilding, newColony, type Colony, type GameState } from '@game/state';
@@ -80,8 +80,8 @@ function newDock(at: string): GameState {
   if (at === 'gate') return state;
   apply(state, { type: 'playEvidence' });
   apply(state, { type: 'chooseEnd', end: at === 'line' || at === 'open' ? 'choice' : 'force' });
-  if (at === 'line') { state.harbour.streets.fill('open', 0, 2); return state; }
-  if (at === 'open') { Object.assign(state.harbour.line ?? {}, { heard: 1 }); for (let n = 0; n < STREETS; n += 1) step(state); return state; }
+  if (at === 'line') return state;
+  if (at === 'open') { Object.assign(state.harbour.line ?? {}, { heard: 1 }); while (!state.harbour.settled) step(state); return state; }
   // `dock-3`: the third deck is in front of us.
   const { push, streets } = state.harbour, deck = Math.max(0, Math.min(DECKS, Number(at) || 0) - 1);
   if (push === undefined) return state;

@@ -1,12 +1,16 @@
-/** `?glass=<caller>`: the pane of glass over a rock at work, to look at. Nothing of the player's is read or saved. */
+/** `?glass=<caller>`, or the id of any call in the later contracts of the new story: the pane of glass over a rock at work, to look at. Nothing of the player's is read or saved. */
 import { fits } from '@game/colony';
 import { CELLS } from '@game/board';
 import { BUILD_TICKS, DAY, type Kind } from '@game/content';
+import type { ContractId } from '@game/contracts';
 import { newGame } from '@game/newGame';
+import { PLAIN } from '@game/rules';
 import { newBuilding, type GameState } from '@game/state';
+import { NEW_TALE, type Tale } from '@game/tale';
 import { newProfile, type ProfileStore } from '@progress/profile';
 import { Game } from '../../Game';
-import type { Call, GlassLook } from '../../story';
+import { storyOf, type Call, type GlassLook } from '../../story';
+import { toCall } from '../../story/call';
 
 const reply = (text: string, more: Partial<Call['replies'][number]> = {}): Call['replies'][number] => ({ text, then: [], ...more });
 const SAMPLES: Readonly<Partial<Record<GlassLook | 'demand' | 'find', Omit<Call, 'id'>>>> = {
@@ -24,15 +28,16 @@ const SAMPLES: Readonly<Partial<Record<GlassLook | 'demand' | 'find', Omit<Call,
   advisor: { who: 'marlow', look: 'advisor', lines: ['I have resigned. I was not asked to. It was lovely.'], replies: [reply('Welcome aboard')] },
   crew: { who: 'crew', lines: ['We are all here, captain. We have put the kettle on.'], replies: [reply('Lovely')] },
   marlow: { who: 'marlow', lines: ['Good news, captain! Head office has noticed you.', 'That is also the bad news.'], replies: [reply('How do they sound?')] },
-  news: { who: 'crew', look: 'news', news: { of: 'motkaj', headline: 'Uncle Odo', under: 'Boat destroyed. No survivors.' }, lines: ['The harbour is closed until further notice. Wren asks everybody to stay calm, and to queue on the left.'], replies: [reply('Turn it off')] },
+  news: { who: 'crew', look: 'news', news: { of: 'motkaj', headline: 'Uncle Odo', under: 'Ship destroyed. No survivors.' }, lines: ['The harbour is closed until further notice. Wren asks everybody to stay calm, and to queue on the left.'], replies: [reply('Turn it off')] },
   sos: { who: 'odo', look: 'sos', rings: true, voiced: ['sos-dead', 'sos-fetch'], lines: ['My friend. I am told I am dead.', 'I would like to be fetched before it is true.'], replies: [reply('I am on my way')] },
-  somebody: { who: 'crew', look: 'somebody', rings: true, lines: ['Hello? We were told, a long time ago, that there was no answer.', 'Is anybody there?'], replies: [reply('Yes. We are here.')] },
+  somebody: { who: 'somebody', rings: true, lines: ['Hello? We were told, a long time ago, that there was no answer.', 'Is anybody there?'], replies: [reply('Yes. We are here.')] },
   recording: { who: 'crew', look: 'recording', lines: ['“Can we stop? I can stop mine. I cannot stop seven.”', 'Nobody answers.'], replies: [reply('Play it again'), reply('Keep it safe')] },
 };
+const LATER = ['3a', '3b', '4', '5a', '5b'] as const;
 const BUILT: readonly Kind[] = ['mine', 'mine', 'mine', 'solar', 'solar', 'solar', 'habitat', 'habitat', 'life', 'refinery', 'water', 'popgun'];
 
-function atWork(): GameState {
-  const state = newGame('2', 11), [anvil] = state.rocks;
+function atWork(contract: ContractId, tale: Tale | null): GameState {
+  const state = newGame(contract, 11, { ...PLAIN, tale }), [anvil] = state.rocks;
   BUILT.forEach((kind, n) => {
     const open = Array.from({ length: CELLS }, (_, cell) => cell).filter((cell) => fits(state, anvil, kind, cell)), cell = open[(n * 5) % open.length];
     if (cell !== undefined) anvil.buildings.push(newBuilding(100 + n, kind, cell, BUILD_TICKS));
@@ -45,15 +50,19 @@ function atWork(): GameState {
 /** The game with somebody on the line, or null when nobody is asked for. They call again a moment after they are gone. */
 export function glassGame(search: string): Game | null {
   const asked = new URLSearchParams(search).get('glass'), sample = asked === null ? undefined : SAMPLES[asked as keyof typeof SAMPLES];
-  if (sample === undefined) return null;
-  let text: string | null = JSON.stringify({ ...newProfile(11), captain: 'union', contract: '2', path: ['1'], flown: true, run: atWork(), heard: ['notice', 'guard'] });
+  if (asked === null) return null;
+  // Whatever is asked for twice in a contract is the same call, so the first will do.
+  const contract = sample !== undefined ? '2' : LATER.find((id) => asked.startsWith(id)) ?? (asked.startsWith('5') || asked.startsWith('rec-4') ? '5a' : asked.startsWith('rec-') ? '4' : '3a'), tale = sample === undefined ? NEW_TALE : null;
+  let text: string | null = JSON.stringify({ ...newProfile(11), captain: 'union', tale, contract, path: ['1'], flown: true, run: atWork(contract, tale), heard: ['notice', 'guard'] });
   const store: ProfileStore = { read: () => text, write: (next) => { text = next; } };
   const game = new Game(store), quiet = game.watch(() => {
     if (game.screen === 'title') { game.play(); return; }
     const { session } = game;
     if (session === null) return;
     quiet();
-    const call = (): void => { session.glass = true; session.call = { id: `glass-${String(Date.now())}`, ...sample }; session.changed(); };
+    const story = tale === null ? null : storyOf(session.state), written = story === null ? undefined : [...story.opening, ...story.mid].find(({ id }) => id === asked), what = sample ?? (written === undefined ? null : toCall(session.state, written));
+    if (what === null) return;
+    const call = (): void => { session.glass = true; session.call = { ...what, id: `glass-${String(Date.now())}` }; session.changed(); };
     let next = 0;
     session.watch(() => { if (session.call === null && next === 0) next = window.setTimeout(() => { next = 0; call(); }, 3000); });
     call();

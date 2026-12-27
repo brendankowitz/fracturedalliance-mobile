@@ -16,7 +16,7 @@ type Said = Step & (TaleTalk | { readonly recording: 5 | 6 | 7 });
 /** Those of the steps that are for this charter. */
 function mine(state: GameState, steps: readonly Step[]): readonly Said[] {
   const { tale } = state, { isFor } = taleWords();
-  return steps.flatMap((step) => (!('page' in step) && tale !== null && isFor(step.only, { path: [], vex: tale.vex, elder: tale.elder, kept: tale.kept.length }) ? [step] : []));
+  return steps.flatMap((step) => (!('page' in step) && tale !== null && isFor(step.only, { path: [], guest: true, vex: tale.vex, elder: tale.elder, kept: tale.kept.length }) ? [step] : []));
 }
 /** What can be heard on one of them, from its first noise to its last. */
 function Recording({ n, go }: { readonly n: 5 | 6 | 7; readonly go: () => void }): ReactElement {

@@ -32,7 +32,7 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
     id: '1', name: 'First rock',
     brief: ['Ship 240 crates by day 100.', 'Mines alone will not get you there. People will, and people need air.'],
     opening: [
-      { id: 'hello', who: 'marlow', when: 'At the start', lines: ['Lovely flying, captain! That rock is yours now. Well, ours.', 'Helion wants 240 crates by day 100. Dig a bit, sell a bit. Nobody ever got hurt selling a bit.'], replies: [{ text: 'Will do' }] },
+      { id: 'hello', who: 'marlow', when: 'At the start', lines: ['Lovely flying, captain! That rock is yours now. Well, ours.', 'Helion wants 240 crates by day 100. Dig a bit, sell a bit. Let\'s get this mining operation back online.'], replies: [{ text: 'Will do' }] },
     ],
     mid: [
       { id: 'hauler', who: 'marlow', when: 'The first hauler lands', lines: ['There is your hauler. Open Trade and hold an ore to load it.', 'It leaves in five days, full or not. New people arrive on it too, if you have room for them.'], replies: [{ text: 'Loading' }] },
@@ -50,7 +50,7 @@ export const CONTRACT_STORY: Readonly<Record<StoryContractId, ContractStory>> = 
     id: '2', name: 'Company',
     brief: ['Ship 240 crates by day 120.', 'Magistrate Vex has complained about your existence, and will visit three times.'],
     opening: [
-      { id: 'notice', who: 'vex', when: 'At the start', lines: ['This is Magistrate Vex. Your existence has come to the attention of this court.', 'It was not applied for. There will be three hearings. You may bring a roof.'], replies: REPLY.noted },
+      { id: 'notice', who: 'vex', when: 'At the start', lines: ['This is Magistrate Vex. Your existence has come to the attention of this court.', 'It was not applied for. There will be three hearings. Prepare for justice.'], replies: REPLY.noted },
       { id: 'guard', who: 'marlow', when: 'Day 2 or later', lines: ['Ignore the crab. But do build two or three pop guns before day 22. They reach the whole sky, so put them anywhere.', 'Head office still wants 240 crates by day 120. Your scout, Late Fee, will help when it can.'], replies: REPLY.onIt },
     ],
     mid: [

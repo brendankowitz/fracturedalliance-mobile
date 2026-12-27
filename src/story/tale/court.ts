@@ -25,8 +25,8 @@ export const COURT: readonly Step[] = [
       { text: 'Everybody says it was you', after: [{ ...ASKED, ...spoken('vex', { 'court-everybody': 'Yes. Every day. So I looked for our copy, to see if they were right. I was afraid that they were.', 'court-none': 'There is no copy. It was never sent from here.' }) }] },
     ],
   },
-  { ...ASKED, plain: 'The door opens. He was told to wait outside.', ...spoken('odo', { 'court-sank': 'Then who sank me?' }) },
-  { ...ASKED, ...spoken('vex', { 'court-dead': 'You are dead. I have the certificate.', 'court-speech': 'I had written a speech. They sent my boat back at the harbour wall. It was four pages.' }) },
+  { ...ASKED, plain: 'The door opens. He was told to wait outside.', ...spoken('odo', { 'court-blew': 'Then who blew me up?' }) },
+  { ...ASKED, ...spoken('vex', { 'court-dead': 'You are dead. I have the certificate.', 'court-speech': 'I had written a speech. They sent my ship back at the harbour gate. It was four pages.' }) },
   { ...ASKED, ...spoken('odo', { 'court-pages': 'You wrote four pages? About me?', 'court-cards': 'I sent you a card every new year. Thirty-one cards. You never wrote back.' }) },
   { ...ASKED, ...spoken('vex', { 'court-wrote': 'I wrote to you every new year. I kept the copies.', 'court-angry': 'I thought that you were too angry to answer.' }) },
   {

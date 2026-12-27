@@ -53,7 +53,7 @@ describe('at the gate', () => {
     expect(panel.text()).toContain(`Shut. ${shutBecause(session.state, 'choice') ?? '?'}.`);
     expect(screen.getByTestId('way-force')).toHaveProperty('disabled', false);
   });
-  it.each([['choice', 'line', 'rock'], ['force', 'push', 'dock']] as const)('asks a second time before anything begins: %s', async (end, phase, view) => {
+  it.each([['choice', 'line', 'line'], ['force', 'push', 'dock']] as const)('asks a second time before anything begins: %s', async (end, phase, view) => {
     const session = await at('-gate', ALL), panel = show(session);
     hear(panel);
     panel.tap(`way-${end}`);

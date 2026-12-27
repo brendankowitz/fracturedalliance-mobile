@@ -1,0 +1,6 @@
+/* The lamps never move under a finger, whatever the panel says. */
+.play.on-line .footprint { height: calc(138px + env(safe-area-inset-bottom)); }
+/* Nor whatever is said, up to three lines of it. */
+.on-line .join-top .led { height: 62px; font-size: 14px; }
+.on-line .bottom:empty, .on-line .alarm-glow { display: none; }
+.on-line .tell { min-height: 46px; align-content: start; }
