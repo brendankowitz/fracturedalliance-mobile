@@ -5,11 +5,15 @@ import { ORES, type Kind, type Ore } from '@game/content';
 import { joinLacks } from '@game/joining';
 import { burnsADay, enginesOn, flightPlan } from '@game/move';
 import { GIFT, homeOf } from '@game/relations';
-import { dayOf, type GameState, type Rival } from '@game/state';
+import { dayOf, underAttack, type GameState, type Rival } from '@game/state';
 import { apply } from '@game/step';
 import { hauler } from '@game/trade';
 import { taleFrom } from '@progress/address';
 import { deal } from '@progress/profile';
+import { NO_CHARTER, toCall } from '../../src/app/story/call';
+import { contract6 } from '../../src/app/story/tale/contract-6';
+import { CONTRACT_6 } from '../../src/story/tale/contract-6';
+import { isFor } from '../../src/story/tale/types';
 import { mason } from './captain';
 import type { Hand } from './crossfire';
 import { play, type Played } from './player';
@@ -18,9 +22,11 @@ export const WAYS = ['asked', 'pushed'] as const;
 export type Way = (typeof WAYS)[number];
 
 export const LIKED = { kryll: 3, hollum: 3, grund: 3 }, DISLIKED = { kryll: 1, hollum: 0, grund: 0 };
+/** By the way that is lent a ship. */
+const PATH = ['1', '2', '3a', '4', '5b', '6'];
 /** The contract as it begins for somebody who has asked Vex, and parted from the others like this. */
 export function begin(seed: number, trust: Readonly<Record<Rival, number>>): GameState {
-  const state = deal({ ...taleFrom(new URLSearchParams('tale=6'), seed), captain: null, trust });
+  const state = deal({ ...taleFrom(new URLSearchParams('tale=6&by=3a,5b'), seed), captain: null, trust });
   state.plans.owned = ['turret'];
   return state;
 }
@@ -41,7 +47,23 @@ const LISTS: Readonly<Record<Way, readonly Kind[]>> = {
   pushed: ['mine', 'mine', 'solar', 'vault', 'habitat', 'mine', 'turret', 'solar', 'mine', 'engine', 'solar', 'engine', 'habitat', 'refinery', 'turret', 'mine', 'water', 'life', 'solar', 'mine', 'shield', 'mine', 'solar'],
 };
 
-export function win(way: Way, hand: Hand, seed: number, watch: (state: GameState) => void = () => undefined, trust = LIKED): Played {
+/** Every call that brings or costs something, answered with its first reply as soon as it rings. The others only talk. */
+function calls(way: Way): (state: GameState) => void {
+  let left = [...CONTRACT_6.opening, ...CONTRACT_6.mid].filter(({ only, replies }) => (replies[0]?.effects ?? []).length > 0 && isFor(only, { path: PATH, guest: true, vex: 'asked', elder: null, kept: 0 }));
+  return (state) => {
+    if (underAttack(state.rocks[0])) return;
+    for (const call of left.filter(({ id }) => contract6.when[id]?.(state, NO_CHARTER) === true)) {
+      left = left.filter((other) => other !== call);
+      // Whoever pushes has no use for the Elder's trust.
+      if (way === 'pushed' && call.who === 'elder') continue;
+      const [reply] = toCall(state, call).replies;
+      for (const effect of reply?.cost ?? []) apply(state, { type: 'effect', rock: 0, effect });
+      for (const command of reply?.then ?? []) apply(state, command);
+    }
+  };
+}
+
+export function win(way: Way, hand: Hand, seed: number, watch: (state: GameState) => void = () => undefined, trust = LIKED, answers = calls(way)): Played {
   const state = begin(seed, trust), rebuild = mason(), steady = hand === 'steady';
   // A careless one looks at the rock now and then, and at Comms less often.
   const looks = (every: number): boolean => steady || dayOf(state) % every === 0;
@@ -56,6 +78,7 @@ export function win(way: Way, hand: Hand, seed: number, watch: (state: GameState
     want: (now) => (now.rocks[0].buildings.length < 2 ? undefined : ORES.find((ore) => wanted(now, ore) > now.rocks[0].stores[ore])),
     manage(now) {
       watch(now);
+      answers(now);
       if (now.joining.run !== null) { steer(now, hand); return; }
       if (looks(9)) rebuild(now);
       const target = homeOf(now, 'grund');

@@ -209,7 +209,9 @@ describe('contract 6', () => {
   });
   it('lends a ship only to whoever has none', () => {
     const { state, ids } = on({}, ['1', '2', '3a', '4', '5b']);
-    state.tick = 5 * DAY;
+    state.tick = 58 * DAY;
+    expect(ids()).not.toContain('6-ships-vex');
+    state.tick = 59 * DAY;
     expect(ids()).toContain('6-ships-vex');
     state.fleet.ships.push({ id: 900, name: 'Second Helping', hull: 'fighter', parts: [], whole: 1, at: 0, ready: 0, stays: false, flown: false });
     expect(ids()).not.toContain('6-ships-vex');
