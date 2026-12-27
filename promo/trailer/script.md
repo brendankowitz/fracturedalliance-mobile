@@ -73,7 +73,7 @@ The name, and where to play it.
 
 | Shot | Time | Made from | Picture | Words | Sound |
 |---|---|---|---|---|---|
-| 27 | 2:12 | titles | The title over the belt. The tagline lands two seconds later. | On screen: Asteroid Alliance. | The theme, once, on a single trumpet. |
+| 27 | 2:12 | titles | The title over the belt. | On screen: Asteroid Alliance. | The theme, once, on a single trumpet. |
 | 28 | 2:17 | titles | Three phones, three moments, one address. |  | The theme, quietly, to its last note. |
 
 ## Before it is published

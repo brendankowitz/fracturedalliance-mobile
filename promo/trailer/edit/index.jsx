@@ -70,7 +70,6 @@ const Shot = ({ shot, len }) => { const f = useCurrentFrame() * 30 / FPS, low = 
     {shot.img !== 'black' && <AbsoluteFill style={{ boxShadow: 'inset 0 0 150px #000b' }} />}
     {shot.card && <div style={{ position: 'absolute', textShadow: '0 2px 14px #000,0 0 3px #000', opacity: go(f, 10, 22, 0, 1) * go(f, len - 10, len - 2, 1, 0), ...(low ? { left: 0, right: 0, top: '14%', textAlign: 'center', fontSize: 52, fontWeight: 500 } : { left: 50, top: BAR + 22, fontSize: 40, fontWeight: 700 }) }}>{shot.card}</div>}</AbsoluteFill>; };
 
-const Tagline = () => <div style={{ position: 'absolute', left: 0, right: 0, bottom: 14, textAlign: 'center', fontSize: 32, fontWeight: 500, opacity: go(useCurrentFrame(), 58, 67, 0, 1) }}>Everyone was there. Everyone kept quiet.</div>;
 
 /** What is being said, a sentence or two at a time (`turn` in mix.json: when, in seconds, the second is heard), for whoever watches without sound. */
 const Words = ({ line, len, turn }) => { const f = useCurrentFrame(), bits = line.match(/[^.?!]+[.?!]+/g).reduce((all, s) => { const last = all.at(-1); if (last && (last + s).length < 46) all[all.length - 1] = last + s; else all.push(s.trim()); return all; }, []), total = bits.join('').length;
@@ -92,7 +91,6 @@ const Trailer = ({ shots, mix, spoken, poses }) => {
   return <AbsoluteFill style={{ background: '#000', color: '#f4ead2', fontFamily: 'Chakra' }}>
     {shots.map((s) => <Sequence key={s.n} from={at(starts[s.n])} durationInFrames={at(s.d)}><Shot shot={s} len={s.d * 30} /></Sequence>)}
     {[{ top: 0 }, { bottom: 0 }].map((side, i) => <div key={i} style={{ position: 'absolute', left: 0, right: 0, height: BAR, background: '#000', ...side }} />)}
-    <Sequence from={at(starts[27])} durationInFrames={at(shots.find((s) => s.n === 27).d)}><Tagline /></Sequence>
     {voices.map((v) => <React.Fragment key={v.file}><Cue cue={v} /><Sequence from={at(v.from)} durationInFrames={Math.min(at(v.to) + 6, ...voices.filter((o) => o.from > v.from).map((o) => at(o.from))) - at(v.from)}><Words line={v.line} turn={v.turn} len={at(v.to) - at(v.from)} /></Sequence></React.Fragment>)}
     {mix.music.map((m, i) => <Cue key={i} cue={m} quiet={voices.map((v) => [v.from, v.to])} />)}
     {mix.sounds.map((m, i) => <Cue key={i} cue={m} />)}
