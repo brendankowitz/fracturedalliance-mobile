@@ -26,12 +26,19 @@ it('when it is all ours paying and closing both work, end differently, and are b
   expect(middle(late)).toBeGreaterThan(middle(minutesOf(both)));
   expect([middle(late) <= 38, Math.max(...late) <= 45]).toEqual([true, true]);
   const [least, most] = range(minutesOf([...pays, ...outs, ...both])), [worst, best] = range(minutesOf(poor)), money = (all: readonly Outcome[]): number => middle(all.map(({ state }) => state.credits).sort((a, b) => a - b));
-  expect([least >= 12, most <= 29, most - least >= 8, worst >= 6, best <= 12]).toEqual([true, true, true, true, true]);
+  // The best saw off 29 haulers, and the last of them leaves half a minute after the count.
+  expect([least >= 12, most <= 30, most - least >= 8, worst >= 6, best <= 12]).toEqual([true, true, true, true, true]);
   for (const way of [pays, outs]) expect(middle(minutesOf(both))).toBeGreaterThan(middle(minutesOf(way)) + 2);
   // One ends with every lamp on and nothing in the bank, and the other rich and in the dark.
   expect(money(outs)).toBeGreaterThan(3 * money(pays));
   expect(pays.every(({ state }) => state.owned.closed.length === 0)).toBe(true);
   expect(outs.every(({ state }) => state.owned.closed.length > 5)).toBe(true);
+}, 400000);
+it('when it is all ours nobody holds out for ever with whoever the lights bring', () => {
+  const all = SEEDS.map((seed) => playScenario('owned', seed, true, undefined, 1100, 'light'));
+  expect(all.every(({ state }) => state.owned.closed.length > 5)).toBe(true);
+  expect(middle(minutesOf(all))).toBeLessThanOrEqual(38);
+  expect(Math.max(...all.map(({ state }) => scoreOf(state)))).toBeLessThanOrEqual(45);
 }, 400000);
 it('when it is all ours nobody holds out for ever behind pop guns', () => {
   const all = SEEDS.map((seed) => playScenario('owned', seed, true, undefined, 700, 'guns'));

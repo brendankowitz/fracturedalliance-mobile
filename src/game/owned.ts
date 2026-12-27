@@ -100,6 +100,8 @@ function nextCrew(state: GameState): void {
   const able = state.rocks[0].buildings.filter((b) => BUILDINGS[b.kind].workers > 0 && b.on);
   state.owned.crew = able[rollFor(state, 32)(able.length)]?.id ?? null;
 }
+/** Fewer and fewer still live out there as time goes by, or whoever goes to every light would hold out for hours. */
+const found = (roll: number, seen: number): number => Math.max(1, roll - Math.floor(seen / 6));
 /** The first light is seen after five haulers or seven, and the others after six more each. No raid sets out in those days. */
 const LIGHTS = { from: 5, every: 6 } as const;
 function lookAround(state: GameState, events: GameEvent[]): void {
@@ -108,7 +110,7 @@ function lookAround(state: GameState, events: GameEvent[]): void {
   owned.light = null;
   if (owned.seen < first || (owned.seen - first) % LIGHTS.every !== 0) return;
   const is = roll(2) === 0 ? 'people' : 'money', needs = 3 + roll(4);
-  owned.light = { is, needs, brings: is === 'people' ? needs + 1 + roll(3) : 100 * (6 + 2 * owned.seen + roll(5)), back: null };
+  owned.light = { is, needs, brings: is === 'people' ? found(needs + 1 + roll(3), owned.seen) : 100 * (6 + 2 * owned.seen + roll(5)), back: null };
   events.push({ type: 'lightSeen' });
 }
 /** Whoever was sent is back, with what they have found. */

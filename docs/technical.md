@@ -178,17 +178,18 @@ The open belt is played by people with different habits, on 36 belts each. Round
 | Buys all that Odo has | 7.7 | 11.3 |
 | Never repairs or looks after anyone | 5.4 | 8.2 |
 
-The two belts after the story are played on 24 seeds each (`tests/balance/scenarios.ts`), in minutes at normal speed. When it is all ours, a minute is one hauler:
+The two belts after the story are played on 24 seeds each (`tests/balance/scenarios.ts`), in haulers seen off. One takes about a minute at normal speed:
 
 | Belt | Player | Shortest | Middle | Longest |
 |---|---|---|---|---|
-| All yours | Pays them to stay for as long as there is money | 15 | 18 | 21 |
+| All yours | Pays them to stay for as long as there is money | 15 | 18 | 20 |
 | All yours | Closes what they are tired of | 12 | 16 | 22 |
-| All yours | Whichever is cheaper this time | 23 | 25 | 28 |
-| All yours | Closes everything first, and pays only for the last few | 20 | 28 | 37 |
+| All yours | Whichever is cheaper this time | 22 | 25 | 29 |
+| All yours | Closes everything first, and pays only for the last few | 20 | 26 | 37 |
+| All yours | Never pays, and sends whoever it can free to every light | 26 | 32 | 39 |
 | All yours | Does neither | 7 | 9 | 11 |
 
-What they want for staying grows by 16% with every hauler, whether anybody was paid or not. When it only grew with each payment, whoever saved it all up for the last few people lasted for up to 79 haulers. In patches a careful player lasts 20 to 25 minutes in the middle of the belts, and a careless one less than 12.
+What they want for staying grows by 16% with every hauler, whether anybody was paid or not. When it only grew with each payment, whoever saved it all up for the last few people lasted for up to 79 haulers. The lights bring one person fewer for every six haulers, but always somebody. When they brought as many as at the start, whoever went to every one of them lasted for up to 60. In patches a careful player lasts 20 to 25 minutes in the middle of the belts, and a careless one less than 12.
 
 After hauler 7 (5 on the long drift) a crisis is announced, and it arrives before hauler 9 (7) leaves. A third of the belts get the recall, a third the great tide, and a third the caretakers. Losing costs one miss, and never the last one. Holding forgives a miss, or counts as a full hauler when there is none, and the next two haulers ask for a third less.
 

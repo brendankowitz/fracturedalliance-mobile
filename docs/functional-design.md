@@ -522,9 +522,9 @@ Each ending leaves a belt of its own behind, for whoever has seen it. There is n
 - Nobody ever moves in, and every hauler takes some of your people away. It is always the crew of one building that has had enough, and you are told which.
 - **Pay them** to stay. Half of them ask again with the next hauler, and staying gets dearer with every hauler that comes, paid or not.
 - **Close what they work in,** for good. Most of them then find something else to do.
-- **Or let them go.** Now and then there is a light on a rock that was thought empty. People without work can go and look, and come back with more people, or with money.
+- **Or let them go.** Now and then there is a light on a rock that was thought empty. People without work can go and look, and come back with more people, or with money. The later it is, the fewer people they find.
 - Any building can be shut for a while and opened again, for nothing. Then it needs no workers and no power.
-- It ends when nobody is left. The score is how many haulers you saw off. Paying and closing work equally well, and best together: 23 to 28 haulers. Whoever closes everything first and saves up for the last few people may last longer, with luck up to 37.
+- It ends when nobody is left. The score is how many haulers you saw off. Paying and closing work equally well, and best together: 22 to 29 haulers. Whoever saves everything up for the last few people may last longer, and so may whoever goes to every light, with luck up to 39.
 
 ## No two charters alike
 

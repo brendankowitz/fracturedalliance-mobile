@@ -75,12 +75,13 @@ function inPatches(state: GameState, careful: boolean): void {
 const SHUTS: readonly Kind[] = ['refinery', 'canteen', 'mine', 'popgun', 'turret'];
 /**
  * Three ways of taking care: pay them for as long as there is money, close whatever they are tired of, or whichever of the
- * two is cheaper this time. The other two look for a way never to lose. One closes every time, and puts up a pop gun where
- * that stood. The other closes everything first, behind shields, and saves all its money for the last few people.
+ * two is cheaper this time. The other three look for a way never to lose. One closes every time, and puts up a pop gun where
+ * that stood. The second closes everything first, behind shields, and saves all its money for the last few people. The last
+ * never pays anybody: it closes every time, and frees whoever it takes to go to every light.
  */
-export type Way = 'pays' | 'shuts' | 'both' | 'guns' | 'late';
+export type Way = 'pays' | 'shuts' | 'both' | 'guns' | 'late' | 'light';
 const FEW = 5;
-/** Whoever pays late shuts even what is still at work, so that enough people are free to go to the light, and opens it again after. */
+/** Some shut even what is still at work, so that enough people are free to go to the light, and opens it again after. */
 function freeForLight(state: GameState): void {
   const [anvil] = state.rocks, { light } = state.owned;
   if (light === null || light.back !== null) { for (const b of anvil.buildings) if (b.shut === true && !isClosed(state, b)) apply(state, { type: 'shut', rock: 0, cell: b.cell }); return; }
@@ -92,7 +93,8 @@ function inOwned(state: GameState, careful: boolean, way: Way): void {
   if (clock.docked) for (const ore of ORES) apply(state, { type: 'load', rock: 0, ore, crates: 99 });
   if (!careful) { if (state.tick % (3 * DAY) === 0 && !build(state, 'mine', 0)) build(state, 'vault', 0); return; }
   mend(state);
-  if (way === 'guns') {
+  if (way === 'guns' || way === 'light') {
+    if (way === 'light') { freeForLight(state); apply(state, { type: 'sendOut' }); }
     if (clock.docked) apply(state, { type: 'closeDown' });
     const closed = anvil.buildings.find((b) => isClosed(state, b));
     if (closed !== undefined) apply(state, { type: 'scrap', rock: 0, cell: closed.cell });
