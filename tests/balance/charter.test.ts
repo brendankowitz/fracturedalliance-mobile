@@ -14,10 +14,15 @@ const { CHARTERS: folder, SEEDS: seeds = '1', CAPTAINS: captains = '0' } = proce
 
 describe.skipIf(folder !== undefined)('a whole charter', () => {
   it.each([['by asking', KIND], ['by force', HARD]] as const)('can be played to its last word, %s', (_, road) => {
-    const { profile, said } = whole(1, 0, road);
+    const { profile, said } = whole(2, 0, road);
     expect(profile.path).toEqual(['1', '2', road.third, '4', road.fifth, '6', '7']);
     expect(profile.tale).toMatchObject({ vex: road.vex, elder: road.elder, [road.recordings]: [1, 2, 3, 4] });
     expect(said.at(-2)?.id).toBe('last');
+  }, 300_000);
+  it('waits for Odo in contract 5, for whoever never picked up', () => {
+    const { said, profile } = whole(2, 0, { ...KIND, late: true });
+    expect(said.filter(({ id }) => id === 'captain-3-sos').map(({ contract, reply }) => [contract, reply === 'Ignore'])).toEqual([['3a', true], ['4', true], ['5a', false]]);
+    expect(profile.path.at(-1)).toBe('7');
   }, 300_000);
 });
 

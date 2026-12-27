@@ -42,6 +42,8 @@ import { commodore, storming, surveyor } from './stormer';
 export interface Road {
   readonly third: '3a' | '3b'; readonly fifth: '5a' | '5b'; readonly recordings: 'kept' | 'burned';
   readonly vex: 'asked' | 'stormed'; readonly elder: 'asked' | 'pushed'; readonly end: End;
+  /** Hangs up on Odo's SOS for as long as the game allows it. */
+  readonly late?: true;
 }
 /** Something that a player gets to read or hear. */
 export interface Said { readonly contract: ContractId; /** Null between two contracts. */ readonly day: number | null; readonly id: string; readonly who: string; readonly lines: readonly string[]; /** What we said to that. */ readonly reply?: string | undefined }
@@ -133,7 +135,8 @@ class Player {
   #answerAll(): void {
     for (let n = 0; this.session.call !== null; n += 1) {
       if (n > 80) throw new Error(`Never off the phone: ${this.session.call.id}`);
-      this.#answer(this.session.call);
+      const { call } = this.session;
+      if (this.#road.late === true && call.id.endsWith('3-sos') && call.insists !== true) { this.say(call.id, call.who, call.lines, 'Ignore'); this.session.ignore(); this.session.advance(1e-9); } else this.#answer(call);
     }
     if (this.session.weighing === 'sure') this.#sure();
     if (mustFetch(this.profile)) this.#fetch();
