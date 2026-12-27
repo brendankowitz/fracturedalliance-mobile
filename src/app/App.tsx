@@ -20,8 +20,11 @@ function where(event: PointerEvent): Point {
   return { x: event.clientX - box.left, y: event.clientY - box.top };
 }
 
-/** Whether a finger was lifted over the picture itself. A touch belongs to where it began, even when it ends on a panel. */
-const onPicture = (event: PointerEvent): boolean => event.currentTarget.contains(document.elementFromPoint(event.clientX, event.clientY));
+/** Whether a finger was lifted over the picture itself. A touch belongs to where it began, even when it ends on a panel. The button that names the next target lies in the middle of the picture, where lines are drawn, so it does not count. */
+function onPicture(event: PointerEvent): boolean {
+  const under = document.elementFromPoint(event.clientX, event.clientY);
+  return event.currentTarget.contains(under) || under?.closest('.other') != null;
+}
 
 export function App({ game }: { readonly game: Game }): ReactElement {
   useSyncExternalStore(game.watch, () => game.version);

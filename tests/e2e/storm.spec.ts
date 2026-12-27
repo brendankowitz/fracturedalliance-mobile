@@ -1,11 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { newGame } from '../../src/game/newGame';
 import { PLAIN } from '../../src/game/rules';
-import type { GameState } from '../../src/game/state';
+import { BUILD_TICKS } from '../../src/game/content';
+import { newBuilding, type GameState } from '../../src/game/state';
 import { apply, step } from '../../src/game/step';
 import { NEW_TALE } from '../../src/game/tale';
 import { newProfile } from '../../src/progress/profile';
 import { TALE_STORY } from '../../src/story/tale/contracts';
+import { touching } from './touching';
 import { again, expectReach, expectWhole, KEY, start } from './between';
 
 /** The contract's own goal is met, and nothing has been decided. */
@@ -89,6 +91,23 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) t
     expect(read).toBe(1);
     await expect(page.getByRole('button', { name: 'Next contract' })).toBeVisible({ timeout: 30_000 });
     expect(await saved(page)).toEqual({ vex: 'stormed', phase: null });
+    expect(errors).toEqual([]);
+  });
+
+  test('a line round the courthouse may end on the button that lies there', async ({ page }) => {
+    const run = met('5b'), [anvil] = run.rocks;
+    apply(run, { type: 'stormCourt' });
+    for (const [n, kind] of (['solar', 'silo', 'silo'] as const).entries()) { anvil.buildings.push(newBuilding(run.nextId, kind, [30, 31, 32][n] ?? 0, BUILD_TICKS)); run.nextId += 1; }
+    run.barrage.stock.blast = 4;
+    const errors = await open(page, run);
+    await page.getByRole('button', { name: /^Missiles/ }).tap();
+    const button = await page.locator('.other').boundingBox(), touch = await touching(page);
+    if (button === null) throw new Error('there is no button');
+    const to = { x: button.x + button.width / 2, y: button.y + button.height / 2 }, from = { x: to.x + 100, y: to.y - 40 };
+    await touch('touchStart', [{ id: 1, ...from }]);
+    for (let n = 1; n <= 6; n += 1) await touch('touchMove', [{ id: 1, x: from.x + ((to.x - from.x) * n) / 6, y: from.y + ((to.y - from.y) * n) / 6 }]);
+    await touch('touchEnd', []);
+    await expect(page.getByTestId('launch')).not.toContainText('Draw a line first');
     expect(errors).toEqual([]);
   });
 });
