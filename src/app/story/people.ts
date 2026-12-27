@@ -46,7 +46,7 @@ function demandCall(state: GameState, { id, who }: Waiting, heard: readonly stri
     id: `people-${id}`, who: peopleOf(state)[who].speaker, lines: asked.lines,
     replies: [demandReply(then === 'raid' ? { ...asked.meet, likely: withRaid(asked.meet.likely ?? '', shipsIfMet(state)) } : asked.meet), demandReply(asked.refuse, atPeace(state, who) ? ' It ends our truce.' : '')],
   });
-  const odo = hides(state) && heard.includes(FETCHED) ? taleWords().ODO_ON_DEMANDS[asked.id] : undefined, after: Call = { id: `people-${id}-met`, who: call.who, lines: TOO_WILLING[Math.floor(made / 2) % TOO_WILLING.length] ?? [], waits: true, replies: [{ text: 'I see', then: [] }] };
+  const odo = hides(state) && heard.includes(FETCHED) ? taleWords().ODO_ON_DEMANDS[asked.id] : undefined, after: Call = { id: `people-${id}-met`, who: call.who, lines: TOO_WILLING[Math.floor(made / 2) % TOO_WILLING.length] ?? [], ...(state.tale === null ? { waits: true } : { page: true }), replies: [{ text: 'I see', then: [] }] };
   return {
     ...call, ...(odo === undefined ? {} : { odo }), waits: true, until: `Answer within ${days(due - state.tick)}. No answer is a no.`,
     // Yes comes first, in the order they are written.

@@ -1,4 +1,5 @@
 /** Contract 5b: a rock full of missiles that no longer listens to anybody. */
+import { FETCHING } from './contract-3';
 import { ORDERS, TRUCE, WON } from './contract-5';
 import { ABOUT_FOUR } from './recordings';
 import type { TaleContract } from './types';
@@ -7,6 +8,7 @@ export const CONTRACT_5B: TaleContract = {
   id: '5b', name: 'Answering fire',
   brief: ['Flatten six buildings in one barrage by day 150.', 'They have silos too. Then find out who sent the orders.'],
   opening: [
+    ...FETCHING,
     { id: '5b-hello', who: 'marlow', when: 'At the start', lines: ['The Chelk have something called the Annex, captain. It is a rock full of missiles and shelving. It has stopped taking calls.', 'Flatten six of its buildings in one barrage by day 150. Head office says five is just rude.'], replies: [{ text: 'And if they fire back?' }] },
     { id: '5b-silo', who: 'marlow', when: 'As soon as the first call is answered', lines: ['Then you will see it coming, with a ring wherever it lands. Turrets shoot missiles down, bless them.', 'Build silos, and fill them. Then draw a line across their rock: short hits hard, long hits wide.'], replies: [{ text: 'On it' }] },
     TRUCE,
