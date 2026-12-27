@@ -23,6 +23,8 @@ const REPAIR_DAYS = 5;
 export function newRival(state: GameState, rock: number, who: Rival, strength: number): Colony {
   const place = beltRock(state, rock);
   if (place === undefined) throw new Error(`No rock ${rock} on the map`);
+  // Nobody has ever dug or built anything there but the harbour itself, which is a picture of its own.
+  if (place.look === 'map-harbour') { state.nextId += 1; return newColony(rock, who, { seams: Array<null>(CELLS).fill(null), craters: [] }, 0, state.nextId - 1); }
   const rng = createRng(mixSeed(state.seed, 1000 + rock)), colony = newColony(rock, who, siteOf(state, place), 0, state.nextId);
   state.nextId += 1;
   settle(state, colony, [...(isWar(state) ? [...AT_WAR, ...OWN[who]] : EVERYONE), ...STRONGER.slice(0, strength).flat()], rng);

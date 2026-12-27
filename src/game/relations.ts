@@ -366,8 +366,8 @@ function breakTruces(state: GameState, events: GameEvent[]): void {
 export const isRaiding = (state: GameState, who: Rival): boolean =>
   raidsBy(state, who).length > 0 || state.rocks.some(({ owner, ships }) => owner === 'us' && ships.some(({ side }) => side === who) && !ships.some(({ side, hull }) => side === who && hull === 'contempt'));
 /** What has been announced still comes. A truce is for afterwards. */
-/** Whoever comes for us because of whom we want beside us signs nothing before that is settled. */
-export const signsNothing = (state: GameState, who: Rival): boolean => { const { joins } = contractOf(state); return joins?.against.who === who && !isPart(state, joins.who); };
+/** Whoever comes for us because of whom we want beside us signs nothing before that is settled, and whoever has something to hide never does. */
+export const signsNothing = (state: GameState, who: Rival): boolean => { const { joins, harbour } = contractOf(state); return harbour?.against.who === who || (joins?.against.who === who && !isPart(state, joins.who)); };
 export const canSign = (state: GameState, who: Rival): boolean => !signsNothing(state, who) && state.relations.trust[who] >= TRUCE_TRUST && !atPeace(state, who) && !isBroken(state, who) && !isRaiding(state, who);
 /** An offer that can no longer be signed is taken back, and may be made again. */
 function takeBack(state: GameState): void {
@@ -385,8 +385,9 @@ function sign(state: GameState, who: Rival, events: GameEvent[]): void {
   events.push({ type: 'truceSigned', who });
 }
 
-export const canGift = ({ relations, rocks: [{ stores }] }: GameState, who: Rival, ore: Ore): boolean =>
-  !relations.gifted.includes(who) && !relations.broken.includes(who) && relations.trust[who] < MOST_TRUST && stores[ore] >= GIFT.crates;
+/** In the last contract of the new story he cannot be bought either. */
+export const takesNothing = (state: GameState, who: Rival): boolean => contractOf(state).harbour?.against.who === who;
+export const canGift = (state: GameState, who: Rival, ore: Ore): boolean => { const { relations, rocks: [{ stores }] } = state; return !takesNothing(state, who) && !relations.gifted.includes(who) && !relations.broken.includes(who) && relations.trust[who] < MOST_TRUST && stores[ore] >= GIFT.crates; };
 /** What we could send: what they like, or else whatever there is enough of. */
 export const giftFor = (state: GameState, who: Rival): Ore => [GIFT.likes[who], ...ORES].find((ore) => canGift(state, who, ore)) ?? GIFT.likes[who];
 
