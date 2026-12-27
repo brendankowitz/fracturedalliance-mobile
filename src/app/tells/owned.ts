@@ -37,8 +37,12 @@ export const ownedTells: Tells = {
   cues: { peoplePaid: { name: 'sell', pitch: -4 }, closeDown: { name: 'powerCut', pitch: -3 }, shut: { name: 'powerCut' }, opened: { name: 'built' }, lightSeen: { name: 'gate' }, broughtBack: { name: 'gate', pitch: 3 } },
   urgent(state, colony) {
     if (!isOwned(state)) return null;
-    const { lack, crew } = goingOf(state), many = lack + crew, clock = hauler(state);
-    if (clock.docked && staysFor(state) <= 2 * DAY && state.owned.answer === null && crew > 0) return `${many} ${many === 1 ? 'leaves' : 'leave'} in ${days(staysFor(state))}: open Trade.`;
+    const { lack, of, crew } = goingOf(state), clock = hauler(state), go = (n: number): string => `${n} ${n === 1 ? 'leaves' : 'leave'} in ${days(staysFor(state))}`;
+    if (clock.docked && staysFor(state) <= 2 * DAY) {
+      // Nothing in Trade keeps those.
+      if (lack > 0) return `${go(lack)}: not enough ${of}.`;
+      if (state.owned.answer === null && crew > 0) return `${go(crew)}: open Trade.`;
+    }
     // Nobody will come to run them, so what matters less has to make room for what matters more.
     const plan = supply(state, colony), idle = colony.buildings.some((b) => finished(b) && !b.hurt && !b.on && b.shut !== true);
     return idle && plan.powerUsed + 1 <= plan.power ? 'Too few people for all of it. Tap a building you can spare, and shut it.' : null;

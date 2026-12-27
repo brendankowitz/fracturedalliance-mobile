@@ -29,13 +29,13 @@ function Need({ icon, name, used, have }: { readonly icon: IconName; readonly na
 
 /** Where everything is ours: who leaves with the next hauler, and what would keep them. */
 function Leavers({ state }: { readonly state: GameState }): ReactElement {
-  const { answer } = state.owned, { lack, crew: want } = goingOf(state), many = lack + want, crew = tired(state), kind = crewOf(state)?.kind, clock = hauler(state), [anvil] = state.rocks, { air, water } = supply(state, anvil);
-  const others = answer === 'paid' ? 'They are paid to stay' : answer === 'closed' ? 'Their building is closed' : anvil.people === 0 ? 'Everybody is at the light' : `${crew === null ? 'Nobody has work' : `With the ${crew.who}`}, or pay ${stayCost(state)} cr`;
+  const { answer } = state.owned, { lack, of, crew: want } = goingOf(state), many = lack + want, crew = tired(state), kind = crewOf(state)?.kind, clock = hauler(state);
+  const others = answer === 'paid' ? 'They are paid to stay' : answer === 'closed' ? 'Their building is closed' : state.rocks[0].people === 0 ? 'Everybody is at the light' : `${crew === null ? 'Nobody has work' : `With the ${crew.who}`}, or pay ${stayCost(state)} cr`;
   return (
     <div className="orders">
       <div className={`tag ${answer !== null && lack === 0 ? 'full' : clock.docked && staysFor(state) <= 2 * DAY ? 'warns' : 'late'}`} data-testid="leavers">
         <span>{kind !== undefined && <img src={urlOf(`icon-${kind}`)} alt="" />}<b>{many === 0 ? 'Nobody leaves' : many === 1 ? '1 leaves' : `${many} leave`}</b></span>
-        <small>{lack > 0 ? `${lack} for want of ${air < water ? 'air' : 'water'}${want === 0 || crew === null ? '' : `, ${want} with the ${crew.who}`}` : others}</small>
+        <small>{lack > 0 ? `${lack} ${lack === 1 ? 'lacks' : 'lack'} ${of}${want === 0 || crew === null ? '' : `, ${want} with the ${crew.who}`}` : others}</small>
       </div>
     </div>
   );

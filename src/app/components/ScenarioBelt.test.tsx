@@ -160,7 +160,8 @@ it('counts whoever goes for want of water too, and lets exactly so many go', () 
   anvil.short = 60 * DAY;
   render(<Header session={new Session(state, [], false)} />);
   const text = screen.getByTestId('leavers').textContent, { people } = anvil;
-  expect(text).toMatch(/for want of water/);
+  expect(text).toMatch(/ lacks? water/);
+  expect(says(state)).toMatch(/^\d+ leaves? in 1 day: not enough water\.$/);
   while (hauler(state).docked) step(state);
   expect(text).toContain(`${people - anvil.people} leave`);
 });

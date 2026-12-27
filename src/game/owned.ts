@@ -63,9 +63,10 @@ export const goAnyway = (many: number): number => Math.min(many, Math.max(1, Mat
 /** How many of them will, after what was done about it. */
 export const goersOf = (state: GameState): number => ({ paid: 0, closed: goAnyway(wantOut(state)), none: wantOut(state) })[state.owned.answer ?? 'none'];
 /** Everybody who goes with this hauler, or the next one: first whoever is short of air or water, whom no money keeps, and then the crew out of those who are left. */
-export function goingOf(state: GameState): { readonly lack: number; readonly crew: number } {
+export function goingOf(state: GameState): { readonly lack: number; readonly of: 'air' | 'water'; readonly crew: number } {
   const { docked, ticks } = hauler(state), [anvil] = state.rocks, then = { ...state, tick: state.tick + ticks }, lack = Math.min(anvil.people, leaving(state, docked ? staysFor(state) : ticks + staysFor(then)));
-  return { lack, crew: goersOf({ ...state, rocks: [{ ...anvil, people: anvil.people - lack }, ...state.rocks.slice(1)] }) };
+  const { air, water } = supply(state, anvil);
+  return { lack, of: air < water ? 'air' : 'water', crew: goersOf({ ...state, rocks: [{ ...anvil, people: anvil.people - lack }, ...state.rocks.slice(1)] }) };
 }
 /** What they want for staying. */
 export function stayCost(state: GameState): number {
