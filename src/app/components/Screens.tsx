@@ -206,7 +206,7 @@ export function WordsScreen({ game }: { readonly game: Game }): ReactElement {
   return (
     <div className={`over solid ${wordless ? '' : 'late'}`} role={wordless ? 'alert' : 'status'}>
       <div className="metal sheet">
-        <div className="led center">{wordless ? <><h2 className="red">The story did not come</h2><p>Check your connection and try again. Your save is as you left it.</p></> : <><h2>Fetching the story</h2><p>On a slow connection this can take a moment.</p></>}</div>
+        <div className="led center">{wordless ? <><h2 className="red">The story did not come</h2><p>Check your connection and try again. Your save is as you left it.</p></> : <><h2>Fetching the story</h2><p>This can take a moment.</p></>}</div>
         {/* What fails twice may be the release that is kept. */}
         {wordless && <button type="button" className="go whole" data-testid="words-again" onClick={() => { if (again) startAfresh(true); else { setAgain(true); void game.fetchWords(); } }}>Try again</button>}
         <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Title</button>
