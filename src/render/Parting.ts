@@ -10,12 +10,16 @@ import { Turned } from './Turned';
 
 /** Seconds a shot is on its way. */
 const FLIES = 0.32;
+/** When the gunship has seen enough. It leaves below the wreck, and not over it. */
+const STAYS = 10.2;
 /** Where the boat would be going, had it been let. */
-const boatAt = (age: number): Pose => along(MOORING, { x: -120, y: -150 }, { x: -70, y: -222 }, { x: 150, y: -236 }, (age / 6.6) ** 1.5);
+const boatAt = (age: number): Pose => along(MOORING, { x: -120, y: -150 }, { x: -70, y: -222 }, { x: 150, y: -236 }, (age / 11.4) ** 1.5);
 /** It comes no nearer than it has to. */
-const gunshipAt = (age: number): Pose => (age < 5.4
-  ? along({ x: 330, y: -128 }, { x: 260, y: -134 }, { x: 200, y: -146 }, { x: 142, y: -156 }, 1 - (1 - age / 5.4) ** 2)
-  : along({ x: 142, y: -156 }, { x: 90, y: -166 }, { x: -60, y: -90 }, { x: -340, y: -60 }, ((age - 5.4) / 4.6) ** 1.8));
+const gunshipAt = (age: number): Pose => (age < STAYS
+  ? along({ x: 300, y: -140 }, { x: 220, y: -150 }, { x: 140, y: -168 }, { x: 74, y: -178 }, 1 - (1 - Math.min(1, Math.max(0, age - 2) / 5)) ** 2)
+  : along({ x: 74, y: -178 }, { x: 40, y: -170 }, { x: 10, y: -40 }, { x: -400, y: 10 }, ((age - STAYS) / 5) ** 1.6));
+/** How near we are, from 0 to 1: nearer while he waves, and back again once there is nothing to be done. */
+const nearness = (age: number): number => { const p = Math.min(1, Math.max(0, (age - 0.6) / 3.6), Math.max(0, (PARTING.over - age) / 2.2)); return p * p * (3 - 2 * p); };
 
 export class Parting {
   readonly view = new Container();
@@ -27,18 +31,23 @@ export class Parting {
   #smoke = 0;
 
   constructor(art: Art) {
-    this.#gunship = new Turned(art, 'contempt', 0.72);
+    this.#gunship = new Turned(art, 'contempt', 0.85);
     this.#boat = new Turned(art, 'odo');
     this.view.addChild(this.#gunship.view, this.#boat.view);
   }
 
+  /** What to look at, and how closely. We follow him, until there are two to look at. */
+  get look(): Point & { readonly near: number } {
+    const boat = boatAt(Math.min(this.#age, PARTING.hit)), both = Math.min(1, Math.max(0, (this.#age - 3) / 2.5));
+    return { x: boat.x + 34 * both, y: boat.y + 14 * both, near: nearness(this.#age) };
+  }
   /** `age` is seconds since it cast off. Returns true when the blow falls. */
   draw(age: number, effects: Effects, below: Lights, above: Lights): boolean {
     const before = this.#age, passes = (at: number): boolean => before < at && age >= at, flicker = motion.calm ? 0 : Math.random() * 0.25;
     this.#age = age;
     const far = gunshipAt(age), boat = boatAt(Math.min(age, PARTING.hit));
     this.#gunship.pose(far.x, far.y, far.heading);
-    this.#gunship.burn(below, age < 5.4 ? 0.5 : 1, flicker);
+    this.#gunship.burn(below, age < STAYS ? 0.4 : 1, flicker);
     for (const at of PARTING.shots) {
       const p = (age - at) / FLIES;
       if (passes(at)) effects.flash(far.x - 44, far.y - 8, 60, 0xff5060, 0.2);
@@ -47,7 +56,7 @@ export class Parting {
       above.beam(on(Math.max(0, p - 0.35)), on(p), 16, 0xff3a50, 0.9);
       above.beam(on(Math.max(0, p - 0.35)), on(p), 6, 0xfff3d6, 1);
     }
-    for (const at of PARTING.shots.slice(0, 2)) if (passes(at + FLIES)) { effects.sparks(boat.x, boat.y, 12, 40, 0xffc46a); effects.puff(boat.x, boat.y, 26, 1.2); }
+    for (const at of PARTING.shots.slice(0, 1)) if (passes(at + FLIES)) { effects.sparks(boat.x, boat.y, 12, 40, 0xffc46a); effects.puff(boat.x, boat.y, 26, 1.2); }
     if (age < PARTING.hit) {
       this.#boat.pose(boat.x, boat.y, boat.heading);
       this.#boat.burn(below, Math.min(1, age), flicker);
@@ -77,13 +86,13 @@ export class Parting {
 
   /** The halves float apart and turn slowly. A small lamp on one of them goes on blinking, and nobody says anything about it. */
   #drift({ x, y }: Point, since: number, effects: Effects, above: Lights): void {
-    const out = 1 - Math.exp(-since * 0.7), smokes = since < 3 && since - this.#smoke > 0.22;
+    const out = 1 - Math.exp(-since * 0.4), smokes = since < 3 && since - this.#smoke > 0.22;
     if (smokes) this.#smoke = since;
     this.#halves.forEach((half, n) => {
       const way = n === 0 ? 1 : -1;
-      half.position.set(x + way * 34 * out, y + (n === 0 ? -16 : 12) * out);
+      half.position.set(x + way * 40 * out, y + (n === 0 ? -16 : 12) * out);
       half.rotation = way * 0.55 * out;
-      half.alpha = Math.min(1, Math.max(0, (PARTING.over - PARTING.hit - since) / 1.2));
+      half.alpha = Math.min(1, Math.max(0, (PARTING.over - PARTING.hit - since) / 1.8));
       if (smokes) effects.puff(half.x, half.y, 15, 1.1);
     });
     const [bow] = this.#halves;

@@ -98,4 +98,4 @@ export function flybyPose(state: GameState, part: number): (Pose & { readonly fl
 }
 
 /** Odo's last visit, in seconds: from casting off to the shots, to the blow, and to the end of it. */
-export const PARTING = { shots: [3.5, 3.85, 4.2], hit: 4.5, over: 9.5 } as const;
+export const PARTING = { shots: [6.4, 7.2], hit: 7.6, /** After the blow nobody says anything for a while. */ said: 11, over: 14.5 } as const;

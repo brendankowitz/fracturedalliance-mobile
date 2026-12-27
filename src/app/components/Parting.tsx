@@ -9,9 +9,9 @@ import { faceOf, speakerOf } from '../story/who';
 import { Badge } from './Calling';
 import { Portrait } from './Portrait';
 
-function OnTheLine({ game, said: { who, lines, reply }, go }: { readonly game: Game; readonly said: Said; readonly go: () => void }): ReactElement {
+function OnTheLine({ game, said: { who, words, reply }, go }: { readonly game: Game; readonly said: Said; readonly go: () => void }): ReactElement {
   const { profile } = game, { name, from } = speakerOf(who, profile), face = faceOf(who, profile);
-  const speech = <div className="led speech">{lines.map((line) => <p key={line}>{called(line)}</p>)}</div>, answer = <button type="button" className="go whole" data-testid="answer" autoFocus onClick={go}>{reply}</button>;
+  const speech = <div className="led speech">{Object.values(words).map((line) => <p key={line}>{called(line)}</p>)}</div>, answer = <button type="button" className="go whole" data-testid="answer" autoFocus onClick={go}>{reply}</button>;
   return (
     <div className={`over solid ${face === null ? '' : 'on-screen'}`} role="dialog" aria-modal="true" aria-label={`Call from ${name}`}>
       {face !== null && <Portrait who={face} />}
@@ -28,7 +28,7 @@ export function PartingScreen({ game }: { readonly game: Game }): ReactElement {
   if (parting === 'goodbye') return <OnTheLine game={game} said={GOODBYE} go={() => { game.castOff(); }} />;
   if (parting !== 'news') return (
     <div className="flight" data-testid="parting">
-      <div className="led bound"><p role="status">{parting < PARTING.hit + 1 ? SEEN[0] : SEEN[1]}</p></div>
+      {parting >= PARTING.hit && parting < PARTING.said ? null : <div className="led bound"><p role="status">{Object.values(parting < PARTING.hit ? SEEN.before : SEEN.after)}</p></div>}
       <div className="spacer" />
       <button type="button" className="go dim" data-testid="skip" onClick={() => { game.hearNews(); }}>Skip</button>
     </div>

@@ -400,7 +400,7 @@ export class Game {
     session.looks.board = { kind: null, cell: null, parting: now };
     if (PARTING.shots.some(passes)) this.cue('zap');
     if (passes(PARTING.hit)) this.cue('wreck');
-    if (passes(PARTING.hit + 1) || this.parting === 'news') this.#changed();
+    if (passes(PARTING.hit) || passes(PARTING.said) || this.parting === 'news') this.#changed();
   }
 
   #settle(state: GameState, gaveUp = false): void {

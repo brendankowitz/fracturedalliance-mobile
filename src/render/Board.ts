@@ -197,9 +197,12 @@ export class Board implements Scene<Look> {
     this.#room = { top, bottom };
     const { width, height } = this.#app.screen, free = height - top - bottom, ease = this.#up * this.#up * (3 - 2 * this.#up), close = this.#in * this.#in * (3 - 2 * this.#in), overhead = OVERHEAD + (BATTLE - OVERHEAD) * ease + (AIMING - OVERHEAD) * close * (1 - ease);
     const scale = Math.min(width / WIDE, Math.max(0.6 - 0.08 * ease, free / (overhead + BELOW)));
-    this.#world.scale.set(scale);
-    this.#world.x = width / 2;
+    const { x, y, near } = motion.calm || this.#parting === null ? { x: 0, y: 0, near: 0 } : this.#parting.look, zoom = 1 + near * 0.9;
+    this.#world.scale.set(scale * zoom);
+    this.#world.x = width / 2 - x * scale * zoom * near;
     this.#middle = top + Math.min(Math.max(free / 2, overhead * scale), free - BELOW * scale * (1 - 0.3 * ease));
+    // What we look at comes to the upper middle of what is free.
+    this.#middle += (top + free * 0.42 - y * scale * zoom - this.#middle) * near;
     this.#world.y = this.#middle;
   }
 
@@ -707,6 +710,7 @@ export class Board implements Scene<Look> {
     this.#visitor.view.visible = false;
     if (this.#parting === null) { this.#parting = new Parting(this.#art); this.#guests.addChild(this.#parting.view); }
     if (this.#parting.draw(parting, this.#effects, this.#below, this.#above)) this.#shake = 0.8;
+    if (!motion.calm) this.resize(this.#room.top, this.#room.bottom);
   }
 
   /** Whatever goes by behind the rock while the game is played, and does nothing. */
