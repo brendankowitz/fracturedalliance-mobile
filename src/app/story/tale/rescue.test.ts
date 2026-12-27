@@ -18,7 +18,7 @@ const dock = (rescue: Fetching): void => { Object.assign(rescue.flight.ship, { x
 
 describe('fetching Odo', () => {
   it('lets him finish before he says the next thing, unless it cannot wait', () => {
-    const say = vi.spyOn(speech, 'say').mockImplementation(() => { speech.goesOn = true; return Promise.resolve(); }), { rescue, cue, on } = begin();
+    const say = vi.spyOn(speech, 'say').mockImplementation(() => { speech.goesOn = true; return Promise.resolve(true); }), { rescue, cue, on } = begin();
     rescue.press(1, { x: 200, y: 600 });
     dock(rescue);
     on(4);

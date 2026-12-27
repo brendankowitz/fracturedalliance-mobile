@@ -20,7 +20,7 @@ const QUIET_SECONDS = 15;
 const REDRAW_SECONDS = 0.12;
 /** Kept with the calls that were heard. */
 const READ = '7-read';
-/** The same, with how many steps of the last scene have been heard behind it. */
+/** The same, with how many steps of the last scene have been heard behind it, and how many pages of the next one. */
 const TOLD = '7-told-';
 /** Kept with the calls that were heard, and forgotten with them once the contract is over or begun again. */
 const PLAYS_ON = 'plays-on';
@@ -99,8 +99,8 @@ export class Session {
   get hasRead(): boolean { return this.heard.includes(READ); }
   read(): void { this.heard = [...this.heard, READ]; this.changed(); }
   /** How many steps of the last scene have been heard. Whoever opens the game again in the middle of it goes on from there. */
-  get told(): number { return Number(this.heard.find((id) => id.startsWith(TOLD))?.slice(TOLD.length) ?? 0); }
-  toldOn(steps: number): void { this.heard = [...this.heard.filter((id) => !id.startsWith(TOLD)), `${TOLD}${String(steps)}`]; this.changed(); }
+  get told(): { readonly steps: number; readonly pages: number } { const [steps = 0, pages = 0] = this.heard.find((id) => id.startsWith(TOLD))?.slice(TOLD.length).split('-').map(Number) ?? []; return { steps, pages }; }
+  toldOn(steps: number, pages = 0): void { this.heard = [...this.heard.filter((id) => !id.startsWith(TOLD)), `${TOLD}${String(steps)}-${String(pages)}`]; this.changed(); }
   /** Whether everything has been said after the last act, or null before it is over. */
   get #allSaid(): boolean | null { const { settled, phase } = this.state.harbour; return settled ? phase === 'over' : null; }
   /** While we stand at the harbour gate nothing goes on, nor does it once all is over. Whoever goes back up from the gate to build lets it. */

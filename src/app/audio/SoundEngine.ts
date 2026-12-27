@@ -91,12 +91,15 @@ export class SoundEngine {
     }
   }
 
-  /** Null for a file that is no sound, and while nothing can be heard anyway. */
+  /** Null for a file that is no sound, and while nothing can be heard anyway. After the tap that woke the sound it takes until that is awake. */
   async decode(file: ArrayBuffer): Promise<AudioBuffer | null> {
     const context = this.#context;
-    if (context?.state !== 'running') return null;
-    // Decoding empties what it is given, and the same line may be said again.
-    try { return await context.decodeAudioData(file.slice(0)); } catch { return null; }
+    if (context === null || this.#asleep !== null) return null;
+    try {
+      if (context.state !== 'running') await context.resume();
+      // Decoding empties what it is given, and the same line may be said again.
+      return await context.decodeAudioData(file.slice(0));
+    } catch { return null; }
   }
   /** Somebody speaks, and every noise steps back. It is over at the end of it, or as soon as it is cut off. */
   speak(sound: AudioBuffer): Promise<void> {

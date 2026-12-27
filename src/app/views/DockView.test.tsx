@@ -110,10 +110,10 @@ it.each(['-open', '-over'] as const)('the last scene goes on where it was when t
   cleanup();
   session = await at(where, ALL);
   for (let taps = 0; taps < whole.length; taps += 1) {
-    const panel = show(session), steps = session.told;
+    const panel = show(session), told = (): string => JSON.stringify(session.told), before = told();
     heard.push(panel.text());
-    // A recording is played again from its beginning, so it is heard to its end here.
-    do panel.tap('answer'); while (session.told === steps && screen.queryByTestId('last') === null);
+    // What is said to an answer belongs to its step.
+    do panel.tap('answer'); while (told() === before && screen.queryByTestId('last') === null);
     cleanup();
     session = new Session(session.state, session.heard, true);
     show(session);
@@ -121,7 +121,7 @@ it.each(['-open', '-over'] as const)('the last scene goes on where it was when t
     cleanup();
     if (over) break;
   }
-  expect(heard.length).toBeGreaterThan(5);
+  expect(heard.filter((text) => /\d of 7/.test(text))).toHaveLength(7);
   expect(new Set(heard).size).toBe(heard.length);
   expect(whole.filter((text) => heard.includes(text))).toEqual(heard);
   show(session);

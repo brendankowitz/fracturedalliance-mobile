@@ -12,7 +12,7 @@ it('everybody we know has a sound of their own, and it is short', () => {
     expect(to - from, own).toBeLessThanOrEqual(0.5 + 1e-9);
   }
 });
-it('is not heard twice within a few seconds, and one of them does not silence another', () => {
+it('is not heard twice within a few seconds, whoever calls', () => {
   const limiter = new VoiceLimiter();
-  expect([limiter.admit('ownOdo', 0, 0.6), limiter.admit('ownOdo', 3, 0.6), limiter.admit('ownVex', 3, 0.6), limiter.admit('ownOdo', 4.1, 0.6)]).toEqual([true, false, true, true]);
+  expect([limiter.admit('ownOdo', 0, 0.6), limiter.admit('ownOdo', 3, 0.6), limiter.admit('ownVex', 3.9, 0.6), limiter.admit('ownVex', 4.1, 0.6), limiter.admit('ownOdo', 8, 0.6)]).toEqual([true, false, false, true, false]);
 });
