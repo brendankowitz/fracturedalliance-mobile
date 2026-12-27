@@ -23,6 +23,8 @@ export type Noise = 'roar' | 'siren' | 'grind' | 'touch' | 'crack' | 'fall' | 'b
 const ease = (p: number, from = 0, to = 1): number => { const q = Math.max(0, Math.min(1, (p - from) / (to - from))); return q * q * (3 - 2 * q); };
 /** Nothing here flashes more than three times a second: how fast a lamp flickers before it goes out, in radians a second, and the seconds between two showers of sparks. */
 const FLICKER = 14, SPARKS = 0.35;
+/** The same for how a ship's fire grows and shrinks. */
+export const BURNS = 18;
 const chance = (n: number): number => { const far = Math.sin(n * 127.1 + 311.7) * 43758.5453; return far - Math.floor(far); };
 /** Evening on both rocks, so that every lamp counts. */
 const EVENING = { asked: 0xa9a3c9, pushed: 0x9c93b4 } as const;
@@ -250,7 +252,7 @@ export class Meeting {
   }
 
   #burn(ours: Point, theirs: Point, dt: number): void {
-    const a = this.approach, closing = a.phase === 'closing', slide = 1 - Math.exp(-dt * 2.4), flicker = motion.calm ? 0 : 0.1 * Math.sin(this.#age * 31);
+    const a = this.approach, closing = a.phase === 'closing', slide = 1 - Math.exp(-dt * 2.4), flicker = motion.calm ? 0 : 0.1 * Math.sin(this.#age * BURNS);
     // The three bells push. Held back they go down to a pilot light, and the jets in front push the other way.
     this.#push += ((closing ? (a.held ? 0 : 1) : a.mood === 'pushed' && a.phase === 'pressing' ? 1.15 * a.push : 0) - this.#push) * slide;
     this.#hold += ((closing && a.held ? 1 : 0) - this.#hold) * slide;
@@ -330,7 +332,7 @@ export class Meeting {
       const pace = 0.27 - n * 0.06, turn = this.#age * pace + 2.6 + n * 3.1, wide = 120 + n * 44, p = at(turn, wide), q = at(turn + 0.02, wide), there = ease(this.#age, 1 + n * 3, 3 + n * 3);
       ship.view.alpha = there;
       ship.pose(p.x, p.y, Math.atan2((q.y - p.y) / FLAT, q.x - p.x));
-      ship.burn(this.#above, 0.75 * there, motion.calm ? 0 : 0.12 * Math.sin(this.#age * 27 + n));
+      ship.burn(this.#above, 0.75 * there, motion.calm ? 0 : 0.12 * Math.sin(this.#age * BURNS + n));
       const bow = ship.spot(0.5, 0, 0.1);
       this.#above.spot(bow.x, bow.y, 20, 0xfff0c0, 0.7 * there);
     });
@@ -377,7 +379,7 @@ export class Meeting {
       if (there <= 0) continue;
       ship.view.alpha = there;
       ship.pose(pose.x, pose.y, pose.heading);
-      ship.burn(this.#above, 0.7, motion.calm ? 0 : 0.12 * Math.sin(this.#age * 27));
+      ship.burn(this.#above, 0.7, motion.calm ? 0 : 0.12 * Math.sin(this.#age * BURNS));
       const bow = ship.spot(0.45 / size, 0, 0.15);
       this.#above.spot(bow.x, bow.y, 26, 0xfff0c0, 0.75 * there);
     }
@@ -402,7 +404,7 @@ export class Meeting {
       if (p >= 1) continue;
       ship.view.alpha = ease(p, 0, 0.08);
       ship.pose(pose.x, pose.y, pose.heading);
-      ship.burn(this.#above, 0.5 + 0.5 * Math.min(1, p * 2), motion.calm ? 0 : 0.12 * Math.sin(this.#age * 29));
+      ship.burn(this.#above, 0.5 + 0.5 * Math.min(1, p * 2), motion.calm ? 0 : 0.12 * Math.sin(this.#age * BURNS));
       if (Math.sin(this.#age * 5 + from.x) > 0.2) this.#above.spot(ship.view.x, ship.view.y - 12, 26, 0xff5a48, 0.8);
     }
   }
