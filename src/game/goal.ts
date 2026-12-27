@@ -67,7 +67,7 @@ export function firstGoal(state: GameState): Progress {
     }
     case 'harbour': {
       const { phase, streets } = state.harbour, are = (now: Street): number => streets.filter((street) => street === now).length;
-      return { done: Number(phase === 'over'), of: 1, text: { away: goalLine(goal), gate: 'At the harbour gate', line: `${are('open')} of ${STREETS} streets have opened`, push: `${are('dark')} of ${STREETS} streets are empty`, over: 'It is over' }[phase] };
+      return { done: Number(phase === 'over'), of: 1, text: { away: goalLine(goal), gate: 'At the harbour gate', line: `${are('open')} of ${STREETS} decks have opened`, push: `${are('dark')} of ${STREETS} decks are empty`, over: 'It is over' }[phase] };
     }
     case 'reach': {
       const { phase } = state.court, done = endingDone(state);
