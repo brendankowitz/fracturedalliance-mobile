@@ -256,3 +256,11 @@ it('offers no attack and no ramming to whoever is settled, by a button or by a l
     expect(session.looks.map.pull?.says.startsWith('Attack')).toBe(!settled);
   }
 });
+it('says on a pulled line what the card says: who is with us, and who is gone', async () => {
+  await loadTale();
+  for (const [vex, words] of [['asked', 'Vex lives here. With us.'], ['stormed', 'Vex lived here. Gone.']] as const) {
+    const state = newGame('7', 5, { ...PLAIN, tale: { ...NEW_TALE, vex } }), theirs = rockOf(state, ({ owner }) => owner === 'kryll').id, session = new Session(state, [], true);
+    scanView.drag?.(session, { rockAt: ({ x }: { x: number }) => x } as unknown as BeltMap, { from: { x: 0, y: 0 }, to: { x: theirs, y: 0 }, held: 0, phase: 'move' });
+    expect(session.looks.map.pull?.more).toBe(words);
+  }
+});
