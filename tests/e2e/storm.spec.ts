@@ -96,9 +96,10 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) t
     expect(errors).toEqual([]);
   });
 
-  test('a line round the courthouse may end on the button that lies there', async ({ page }) => {
+  test('a line across a rock may end on the button that lies there', async ({ page }) => {
+    // While it is not decided yet there are two rocks to aim at, and so a button for the other one.
     const run = met('5b'), [anvil] = run.rocks;
-    apply(run, { type: 'stormCourt' });
+    run.barrage.sent = 9;
     for (const [n, kind] of (['solar', 'silo', 'silo'] as const).entries()) { anvil.buildings.push(newBuilding(run.nextId, kind, [30, 31, 32][n] ?? 0, BUILD_TICKS)); run.nextId += 1; }
     run.barrage.stock.blast = 4;
     const errors = await open(page, run);
