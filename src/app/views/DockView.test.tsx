@@ -149,3 +149,17 @@ it('says at the gate why we are there again, and promises only what is so', asyn
   harbour.cutOff = false;
   expect(said()).toMatch(/^We are at the gate again/);
 });
+
+it('keeps on holding while an arrow steers', async () => {
+  const session = await at(''), { push } = session.state.harbour;
+  if (push === undefined) throw new Error('There is nothing to push');
+  session.setSpeed(1);
+  show(session);
+  const button = screen.getByTestId('hold');
+  fireEvent.keyDown(button, { key: ' ' });
+  fireEvent.keyDown(button, { key: 'ArrowLeft' });
+  fireEvent.keyUp(button, { key: 'ArrowLeft' });
+  expect(push.on).toBe(true);
+  fireEvent.keyUp(button, { key: ' ' });
+  expect(push.on).toBe(false);
+});
