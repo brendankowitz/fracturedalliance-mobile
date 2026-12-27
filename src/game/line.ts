@@ -50,6 +50,8 @@ export interface LineState {
   ferries: Ferry[];
   /** Until he pulls another plug, and until his ships come again. */
   plug: number;
+  /** How many he has pulled. There are rather a lot of them, but in the end he has to look for the next one. */
+  pulled: number;
   raid: number;
   raids: number;
   /** He has cut us off once, and we have found a way round. The first time he waits until we have. */
@@ -68,17 +70,19 @@ export type LineEvent =
 const S = TICKS_PER_SECOND;
 /** Seconds between two plugs, for each street that is open, and how long one can be seen coming. */
 const PLUGS = [12, 10, 8, 6.5] as const;
+/** So many he finds at once. Each one after that takes him longer by this part, so that nobody has to hold on for ever. */
+const AT_HAND = 22, LONGER = 0.1;
 export const WARNING = 3 * S;
-const SHIPS = 6 * S, BREATH = 10 * S;
+const SHIPS = 6 * S, BREATH = 12 * S;
 /** So long a lamp stays dark, what is above a cut still glows, a ferry is under way, and one that was hit stays at its pier. */
 export const DARK = 2 * LINE_DAY, FADES = LINE_DAY, SAILS = 2 * S, MENDS = 3 * LINE_DAY;
 const RAIDS = 3 * LINE_DAY;
 /** So long nobody may hear us before he has cut the call for good. */
 export const SILENCE = 3 * LINE_DAY;
 /** The still moment at the end: he stands there, and then the light goes up from deck to deck. */
-export const QUIET = 9 * S;
+export const QUIET = 11 * S;
 /** What a day is worth when only those hear us who believe us already, and what is lost on one when nobody does. */
-const AGAIN = 0.7, FORGETS = 0.15;
+const AGAIN = 0.85, FORGETS = 0.1;
 /** How much of the way what we kept takes off, when they believe all of it. */
 const AHEAD = 0.2;
 const BELIEVED = 0.3;
@@ -87,12 +91,12 @@ const upToLamp = upTo(LAMPS.length - 1), lamps: Check = list(upToLamp);
 export const isLine: Check = (value) => shape<LineState>({
   heard: number, begun: number, rng: count, cord: lamps, loose: lamps, fades: count, dark: (all) => list(count)(all) && (all as unknown[]).length === LAMPS.length,
   threats: list(shape<Threat>({ lamp: upToLamp, by: one('plug', 'ships'), left: count, met: flag })), ferries: list(shape<Ferry>({ state: one('home', 'going', 'there', 'hurt'), lamp: upToLamp, left: count })),
-  plug: count, raid: count, raids: count, taught: flag, silent: count, quiet: orNull(count),
+  plug: count, pulled: count, raid: count, raids: count, taught: flag, silent: count, quiet: orNull(count),
 })(value) && (value as LineState).cord[0] === 0;
 
 export const newLine = ({ seed, harbour: { heard, tries } }: GameState): LineState => ({
   heard: heard * AHEAD, begun: heard, rng: mixSeed(seed, tries + 1), cord: [0], loose: [], fades: 0, dark: LAMPS.map(() => 0), threats: [],
-  ferries: Array.from({ length: 3 }, () => ({ state: 'home', lamp: 0, left: 0 })), plug: 0, raid: RAIDS, raids: 0, taught: false, silent: 0, quiet: null,
+  ferries: Array.from({ length: 3 }, () => ({ state: 'home', lamp: 0, left: 0 })), plug: 0, pulled: 0, raid: RAIDS, raids: 0, taught: false, silent: 0, quiet: null,
 });
 
 /** The streets that are open by what they have heard. The last one waits for the end. */
@@ -159,6 +163,7 @@ function pull(line: LineState, chance: () => number, events: GameEvent[]): void 
     target = round.sort((a, b) => a.long - b.long)[0]?.n;
   }
   if (target === undefined) return;
+  line.pulled += 1;
   line.threats.push({ lamp: target, by: 'plug', left: WARNING, met: false });
   events.push({ type: 'plugSeen', lamp: target });
 }
@@ -216,7 +221,7 @@ export function stepLine(state: GameState, line: LineState, events: GameEvent[])
     if (line.plug === 0 && (!lesson || line.threats.length === 0)) {
       pull(line, chance, events);
       if (open >= 2 && chance() < 0.5) pull(line, chance, events);
-      line.plug = lesson ? S : Math.round((PLUGS[open] ?? 6.5) * (0.8 + 0.4 * chance()) * S);
+      line.plug = lesson ? S : Math.round((PLUGS[open] ?? 6.5) * (0.8 + 0.4 * chance()) * (1 + LONGER * Math.max(0, line.pulled - AT_HAND)) * S);
     }
     if (open >= 1) line.raid -= 1;
     if (line.raid <= 0) { send(state, line, chance, events); line.raid = RAIDS; }
@@ -235,6 +240,8 @@ export function stepLine(state: GameState, line: LineState, events: GameEvent[])
   const doors = state.harbour.streets.filter((street) => street === 'open').length;
   if (doors < opened(line)) { openStreet(state, events); return; }
   if (line.heard < 1) return;
+  // Nobody needs the ferries up there any more.
+  for (const ferry of line.ferries) if (ferry.state !== 'hurt') ferry.state = 'home';
   Object.assign(line, { quiet: 0, threats: [], loose: [] });
   events.push({ type: 'nobodyLeft' });
 }

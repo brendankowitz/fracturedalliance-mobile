@@ -45,6 +45,16 @@ const GUN = gunOf('turret'), GUN_SIZE = 1;
 
 const ease = (p: number, from = 0, to = 1): number => { const q = Math.max(0, Math.min(1, (p - from) / (to - from))); return q * q * (3 - 2 * q); };
 const chance = (n: number): number => { const far = Math.sin(n * 127.1 + 311.7) * 43758.5453; return far - Math.floor(far); };
+/** How both of them fit between the panels: ours low, and the harbour over its left shoulder. */
+function fitBoth(gap: number, width: number, height: number, top: number, bottom: number): { readonly x: number; readonly y: number; readonly scale: number } {
+  const free = Math.max(200, height - top - bottom), scale = Math.min(width / WIDTH, free / (HIGH + 0.45 * gap)), over = Math.max(0, free - (HIGH + gap) * scale);
+  return { x: width / 2 + 140 * scale, y: height - bottom - over / 2 - 226 * scale, scale };
+}
+/** The same for a picture that has the harbour in its middle, while we lie at its gate. */
+export function atTheGate(width: number, height: number, top: number, bottom: number): { readonly x: number; readonly y: number; readonly scale: number } {
+  const { x, y, scale } = fitBoth(AT_THE_GATE, width, height, top, bottom);
+  return { x: x + (TOUCH.x - AT_THE_GATE * 0.1) * scale, y: y + (TOUCH.y - AT_THE_GATE) * scale, scale };
+}
 /** A place on our edge, from its left corner over the far one to its right one. */
 const edge = (lane: number): Point => ({ x: lane * WIDE * 1.1, y: -116 * (1 - Math.abs(lane)) - 2 });
 /** The way that one of his comes down on us: from beyond the harbour, bow first. */
@@ -118,12 +128,11 @@ export class Dock implements Scene<DockLook> {
     this.#sky.x = (width - this.#sky.width) / 2;
     this.#shade.clear().rect(0, 0, width, height).fill({ color: 0x05060d, alpha: 0.34 });
   }
-  /** Keeps both of them between the panels: ours low, and the harbour over its left shoulder. */
   #frame(gap: number, all: readonly Point[]): void {
-    const { width, height } = this.#app.screen, { top, bottom } = this.#room, free = Math.max(200, height - top - bottom), scale = Math.min(width / WIDTH, free / (HIGH + 0.45 * gap)), over = Math.max(0, free - (HIGH + gap) * scale);
+    const { width, height } = this.#app.screen, { top, bottom } = this.#room, near = fitBoth(gap, width, height, top, bottom);
     const fit = fitAll(all, width, height, top, bottom), p = ease(this.#back), mix = (from: number, to: number): number => from + (to - from) * p;
-    this.#world.scale.set(mix(scale, fit.scale));
-    this.#world.position.set(mix(width / 2 + 140 * scale, fit.x), mix(height - bottom - over / 2 - 226 * scale, fit.y));
+    this.#world.scale.set(mix(near.scale, fit.scale));
+    this.#world.position.set(mix(near.x, fit.x), mix(near.y, fit.y));
   }
 
   /** What becomes of whatever he sends, and of whoever leaves. */

@@ -97,7 +97,7 @@ export function Afterwards({ session }: { readonly session: Session }): ReactEle
   if (end === null) return null;
   const { after, lastCall, last } = taleWords().TALE_ENDINGS[end];
   if (!said) return <Told session={session} steps={[...after, lastCall]} done={() => { setSaid(true); }} />;
-  return <div className="join"><div className="led center" role="status" data-testid="last"><h2>{last}</h2></div><button type="button" className="go whole" data-testid="close-story" autoFocus onClick={() => { session.send({ type: 'closeStory' }); }}>Put out the light</button></div>;
+  return <div className="join"><div className="led center" role="status" data-testid="last"><h2>{last}</h2></div><button type="button" className="go whole" data-testid="close-story" autoFocus onClick={() => { session.send({ type: 'closeStory' }); }}>{end === 'choice' ? 'Leave the light on' : 'Put out the light'}</button></div>;
 }
 /** The way back to it, for whoever wanted to build first. */
 export const GateButton = ({ session }: { readonly session: Session }): ReactElement => <button type="button" className="go down" data-testid="gate" onClick={() => { session.open('dock'); }}>Back to the gate<small>Choose how this ends</small></button>;
