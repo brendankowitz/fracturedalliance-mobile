@@ -20,6 +20,7 @@ import { Effects } from './Effects';
 import { gunOf, headOf, muzzlesOf, pointHead, type Gun } from './guns';
 import { Lights } from './Lights';
 import { Missiles } from './Missiles';
+import { Neighbours } from './Neighbours';
 import { landOf } from './Rock';
 import { Shards } from './Shards';
 import { motion } from './motion';
@@ -120,6 +121,7 @@ export class Board implements Scene<Look> {
   #odo: Turned | null = null;
   #parting: Parting | null = null;
   readonly #callers: Callers;
+  #neighbours: Neighbours | null = null;
   /** Whoever passes behind the rock, behind the title, and their flames. */
   readonly #far = new Container();
   readonly #flames: Lights;
@@ -765,6 +767,8 @@ export class Board implements Scene<Look> {
       }
     });
     if (parting !== undefined) { this.#leave(parting); return; }
+    if (this.#neighbours === null && isPatches(state)) { this.#neighbours = new Neighbours(this.#art, state); this.#far.addChildAt(this.#neighbours.view, 0); }
+    this.#neighbours?.update(state, dt);
     this.#callers.view.visible = home;
     if (home) this.#callers.draw(state, part, this.#below);
     const odo = home ? odoPose(state, part) : null;
