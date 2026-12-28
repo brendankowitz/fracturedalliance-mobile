@@ -249,7 +249,7 @@ describe('the call that only we hear', () => {
   });
   describe.each(['./rescue', '@render/Adrift'])('is lost to nobody when %s does not come', (file) => {
     /** A game in which this file fails so many times, and what the page does then. */
-    async function without(fails: number): Promise<{ at: Game; leaves: ReturnType<typeof vi.fn>; saved: () => Profile }> {
+    async function without(fails: number, full = false): Promise<{ at: Game; leaves: ReturnType<typeof vi.fn>; saved: () => Profile }> {
       const real = await vi.importActual<Record<string, unknown>>(file), leaves = vi.fn();
       vi.spyOn(console, 'error').mockReturnValue(undefined);
       vi.stubGlobal('again', leaves);
@@ -260,10 +260,20 @@ describe('the call that only we hear', () => {
       const { Game: Fresh } = await import('../../Game'), { loadTale: load } = await import('../told');
       await load();
       let text = JSON.stringify({ ...third(6), heard: [...third(6).heard, SOS_HEARD] });
-      return { at: new Fresh({ read: () => text, write: (now) => { text = now; } }), leaves, saved: () => parseProfile(text) ?? third(6) };
+      return { at: new Fresh({ read: () => text, write: (now) => { if (!full) text = now; } }), leaves, saved: () => parseProfile(text) ?? third(6) };
     }
     const net = (there: boolean): ReturnType<typeof vi.fn> => { const ask = vi.fn(() => (there ? Promise.resolve(new Response('<div id="entry-failed">')) : Promise.reject(new TypeError('no net')))); vi.stubGlobal('fetch', ask); return ask; };
     afterEach(() => { vi.doUnmock('@render/Stage'); vi.doUnmock(file); vi.resetModules(); vi.restoreAllMocks(); sessionStorage.clear(); });
+    it('and on a phone that keeps nothing it goes on without, rather than lose what was played', async () => {
+      const { at, leaves } = await without(Infinity, true);
+      net(true);
+      act(() => { at.play(); });
+      await vi.waitFor(() => { expect(at.wordless).toBe('failed'); }, SOON);
+      at.profile = { ...at.profile, attempts: at.profile.attempts + 1 };
+      act(() => { at.askAgain(); });
+      await vi.waitFor(() => { expect(at.screen).toBe('play'); }, SOON);
+      expect([leaves.mock.calls, at.rescue, mustFetch(at.profile)]).toEqual([[], null, false]);
+    });
     it('and one press is enough once it can be had', async () => {
       const { at, leaves, saved } = await without(1);
       net(true);

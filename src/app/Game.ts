@@ -254,8 +254,13 @@ export class Game {
     if (next !== null) { next(); return; }
     if (!pressed && !fresh) { this.#say('failed'); return; }
     if (!fresh) { await this.#leaveIfThere(errand, 'failed'); return; }
-    if (await netIsThere()) try { next = await errand.load(true); } catch (error) { console.error(error); }
-    if (!waits()) return;
+    if (await netIsThere()) await this.#doWithout(errand); else if (waits()) this.#say('failed');
+  }
+  /** Goes on without what cannot be had, if the story can. */
+  async #doWithout(errand: Errand): Promise<void> {
+    let next: (() => void) | null = null;
+    try { next = await errand.load(true); } catch (error) { console.error(error); }
+    if (!this.#waits(errand)) return;
     if (next === null) this.#say('failed'); else next();
   }
   #waits(errand: Errand): boolean { return this.screen === 'words' && this.#errand === errand; }
@@ -275,6 +280,8 @@ export class Game {
     // Another tab may be further on, and then this leads to the title.
     this.#save();
     if (!this.#waits(errand)) return;
+    // A phone that keeps nothing would lose what was played since it last did.
+    if (this.kept && this.#store.read() !== JSON.stringify(this.profile)) { if (why === 'failed') await this.#doWithout(errand); else this.#say(why); return; }
     this.#say('leaving');
     rememberBack(errand.back);
     // It was the net that failed, and not this release.
