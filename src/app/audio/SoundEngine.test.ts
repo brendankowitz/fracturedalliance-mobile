@@ -159,3 +159,18 @@ it('tells when the music has come to its end', async () => {
   await vi.advanceTimersByTimeAsync(0);
   expect(over).toHaveBeenCalledOnce();
 });
+it('lets what dies away be cut short, but not be drawn out', () => {
+  const sound = new SoundEngine(() => undefined);
+  sound.unlock();
+  void sound.playMusic({ duration: 60 } as AudioBuffer);
+  sound.stopMusic(3);
+  const tune = made[0]?.sources[0];
+  sound.stopMusic(8);
+  expect(tune?.stop.mock.calls).toEqual([[3]]);
+  if (made[0] !== undefined) made[0].currentTime = 1;
+  sound.stopMusic(0.5);
+  expect(tune?.stop.mock.calls).toEqual([[3], [1.5]]);
+  tune?.onended?.();
+  sound.stopMusic(0);
+  expect(tune?.stop).toHaveBeenCalledTimes(2);
+});

@@ -136,6 +136,22 @@ it('plays the recipe until the pack is there, and needs no other download for a 
   await vi.advanceTimersByTimeAsync(60_000);
   expect([vi.mocked(playCue).mock.calls.length, made[1]?.sources.length, asked]).toEqual([2, 1, 1]);
 });
+it.each(['begins', 'ends'])('asks again when the pack never %s to come', async (how) => {
+  const good = net, sounds = new Sounds('effects.pack');
+  net = (_, { signal } = {}) => {
+    const hangs = new Promise<never>((_there, gone) => { signal?.addEventListener('abort', () => { gone(new Error('enough')); }); });
+    return how === 'begins' ? hangs : Promise.resolve({ ok: true, arrayBuffer: () => hangs } as unknown as Response);
+  };
+  sounds.bring(ear());
+  await vi.advanceTimersByTimeAsync(119_000);
+  net = good;
+  sounds.bring(ear());
+  expect(asked).toBe(1);
+  await vi.advanceTimersByTimeAsync(31_000);
+  sounds.bring(ear());
+  await settle();
+  expect([asked, sounds.pick('tap')]).toEqual([2, expect.anything()]);
+});
 it('is played by its recipe for ever when there is no net, and nothing breaks', async () => {
   const engine = new SoundEngine(() => undefined);
   net = () => Promise.reject(new Error('no net'));

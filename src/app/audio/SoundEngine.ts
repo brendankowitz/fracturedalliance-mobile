@@ -50,6 +50,8 @@ export class SoundEngine {
   #kept: Kept | null = null;
   /** The music. Like the noises it steps back while somebody speaks. */
   #tune: { readonly source: AudioBufferSourceNode; readonly gain: GainNode; readonly sound: AudioBuffer; readonly began: number; readonly over: () => void } | null = null;
+  /** Music that dies away, and when each is gone, by the clock of the context. */
+  readonly #fading = new Map<AudioBufferSourceNode, { readonly gain: GainNode; readonly gone: number }>();
   /** Music whose context was closed, and which goes on from there in the next one. */
   #keptTune: Kept | null = null;
   readonly #waiting = new Set<() => void>();
@@ -201,17 +203,22 @@ export class SoundEngine {
     const source = context.createBufferSource(), gain = context.createGain();
     source.buffer = sound;
     source.connect(gain).connect(noises);
-    source.onended = () => { if (this.#tune?.source === source) { this.#tune = null; over(); } };
+    source.onended = () => { this.#fading.delete(source); if (this.#tune?.source === source) { this.#tune = null; over(); } };
     this.#tune = { source, gain, sound, began: context.currentTime - from, over };
     source.start(0, from);
   }
-  /** The music dies away within so many seconds. */
+  /** The music dies away within so many seconds, and so does what was already dying away more slowly. */
   stopMusic(seconds = DIES_AWAY): void {
     const context = this.#context, tune = this.#tune, kept = this.#keptTune;
     this.#tune = this.#keptTune = null;
-    if (context !== null && tune !== null) {
-      tune.gain.gain.setTargetAtTime(0, context.currentTime, seconds / 4);
-      tune.source.stop(context.currentTime + seconds);
+    if (context !== null) {
+      const gone = context.currentTime + seconds;
+      if (tune !== null) this.#fading.set(tune.source, { gain: tune.gain, gone: Infinity });
+      for (const [source, fade] of this.#fading) if (fade.gone > gone) {
+        fade.gain.gain.setTargetAtTime(0, context.currentTime, seconds / 4);
+        source.stop(gone);
+        this.#fading.set(source, { ...fade, gone });
+      }
     }
     tune?.over();
     kept?.over();
@@ -251,6 +258,7 @@ export class SoundEngine {
     this.#tune = null;
     if (context !== null && tune !== null) this.#keptTune = { sound: tune.sound, from: Math.min(tune.sound.duration, context.currentTime - tune.began), over: tune.over };
     this.#sleeps += 1;
+    this.#fading.clear();
     this.#context = null;
     this.#output = null;
     this.#noises = null;

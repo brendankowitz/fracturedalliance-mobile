@@ -53,8 +53,9 @@ export class Music {
   set on(on: boolean) {
     // Whoever turns it on wants to hear some.
     if (on && !this.#on) { this.#ended.clear(); this.#missed.clear(); this.#quiet = -Infinity; }
+    // It also cuts short what dies away for a scene.
+    if (!on && this.#on) { if (this.#piece !== null) this.#over(); this.#player.stopMusic(0.1); }
     this.#on = on;
-    if (!on) this.#stop(0.1);
   }
 
   /** `spoken` is for a scene with voices that has no screen of its own. */

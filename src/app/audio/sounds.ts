@@ -13,6 +13,8 @@ const FIRST: readonly CueName[] = ['tap', 'answer', 'chime', 'ring', 'place', 'd
 const AT_ONCE = 3;
 /** Milliseconds that decoding may take before it counts as lost, and until what is missing is tried again. */
 const LOST = 10_000, AGAIN = 30_000;
+/** Milliseconds that the pack may take to come, on a slow line too. */
+const TOO_LATE = 120_000;
 /** What could not be decoded so many times is no sound, and what came so many times and was no pack will not be one. */
 const TRIES = 3;
 /** What is quieter than this is silence. */
@@ -80,9 +82,9 @@ export class Sounds {
   async #bring(ear: Ear): Promise<void> {
     if (this.#raw === null) {
       // The browser may have kept what was wrong.
-      const answer = await fetch(this.#url, { priority: 'low', ...(this.#wrong > 0 ? { cache: 'reload' } : {}) });
-      if (!answer.ok) return;
-      const pack = await answer.arrayBuffer();
+      const enough = new AbortController(), clock = setTimeout(() => { enough.abort(); }, TOO_LATE);
+      const pack = await fetch(this.#url, { priority: 'low', signal: enough.signal, ...(this.#wrong > 0 ? { cache: 'reload' } : {}) }).then((answer) => (answer.ok ? answer.arrayBuffer() : null)).finally(() => { clearTimeout(clock); });
+      if (pack === null) return;
       try { this.#raw = unpack(pack); } catch { this.#wrong += 1; return; }
     }
     const due = this.#raw, again: Raw[] = [], asleep = (): boolean => !ear.awake;

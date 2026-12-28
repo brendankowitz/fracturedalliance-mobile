@@ -78,6 +78,24 @@ it('is silent as soon as it is turned off', async () => {
   expect(said.splice(0)).toEqual(['stop']);
   expect(await at('title', 1000)).toEqual([]);
 });
+it('is silent at once also when it is turned off while it dies away', async () => {
+  await at('title');
+  expect(await at('recording')).toEqual(['stop']);
+  music.on = false;
+  expect(said.splice(0)).toEqual(['stop']);
+  music.on = false;
+  expect(said).toEqual([]);
+});
+it('gives a piece its time, however long the game has been on', async () => {
+  await at('title'); await end();
+  await at('play', TOO_LATE * 10);
+  await end();
+  const wait = vi.fn<(url: string, how: { signal: AbortSignal }) => Promise<unknown>>(() => new Promise(() => undefined));
+  vi.stubGlobal('fetch', wait);
+  await at('play', QUIET);
+  await at('play', 1);
+  expect(wait.mock.calls.map(([, { signal }]) => signal.aborted)).toEqual([false]);
+});
 it('plays at once for whoever turns it on again, and is not begun anew by being told so twice', async () => {
   await at('title');
   music.on = false;
@@ -119,9 +137,10 @@ it('asks less and less often for a piece that never comes, and goes on to the ot
   asked.length = 0;
   vi.stubGlobal('fetch', vi.fn((url: string) => { asked.push(url); return Promise.resolve({ ok: false }); }));
   await end();
-  for (let n = 0; n < 60 * 60; n += 1) await at('play', 1);
+  for (let n = 0; n < 5 * 60 * 60; n += 10) await at('play', 10);
   expect(asked).not.toContain('title');
-  expect(asked.length).toBeLessThan(25);
+  expect(asked.length).toBeGreaterThan(30);
+  expect(asked.length).toBeLessThan(100);
   // However long there was no net, it is not long before there is music again.
   vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(url) })));
   expect(await at('play', AT_MOST)).toHaveLength(1);
