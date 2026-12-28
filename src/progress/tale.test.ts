@@ -31,6 +31,16 @@ describe('which story a charter is of', () => {
       expect(saved({ ...old, tale, run }), String(tale)).toMatchObject({ tale: null, run: { contract: '4', tale: null } });
     }
   });
+  it('is that of the contract under way, whatever the save says beside it', () => {
+    const old: Profile = { ...newProfile(5), captain: 'union', contract: '4', path: ['1', '2', '3a'], attempts: 3, plates: [1, 2, 3] }, begun = deal(old), mine = at('tale=4&burned=2'), run = deal(mine);
+    for (const tale of [{}, NEW_TALE, { kept: 'x' }]) expect(saved({ ...old, tale, run: begun }), JSON.stringify(tale)).toMatchObject({ tale: null, path: old.path, run: { contract: '4', tale: null } });
+    for (const tale of [null, undefined, 7]) expect(saved({ ...mine, tale, run }), String(tale)).toMatchObject({ tale: mine.tale, path: mine.path, run: { contract: '4', tale: mine.tale } });
+    // One that does not say it itself decides nothing.
+    expect(saved({ ...mine, run: { ...run, tale: undefined } })).toMatchObject({ tale: mine.tale, run: null });
+    expect(saved({ ...mine, run: { ...run, tale: 7 } })).toMatchObject({ tale: mine.tale, run: null });
+    // A round of the open belt is of no charter.
+    expect(saved({ ...mine, run: { ...begun, mode: 'quick' } })).toMatchObject({ tale: mine.tale, run: null });
+  });
   it('is the new one again after the new one, with nothing settled and nothing of how the old one ended', () => {
     const next = newCharter({ ...at('tale=6&vex=stormed&burned=2'), ending: 'sell' }, 9, 'union');
     expect(next).toMatchObject({ tale: NEW_TALE, contract: '1', path: [], joined: null, before: null, blueprints: [], picks: 0 });
@@ -159,8 +169,7 @@ describe('a save of the new story', () => {
     expect(read({})).toEqual(NEW_TALE);
     expect(read(undefined)).toEqual(ASKED);
     expect(saved({ ...profile, joined: [{ who: 'us', how: 'asked' }] })?.joined).toBeNull();
-    // A run is of the same story as its charter, or it is no run of it.
-    expect(saved({ ...profile, run: { ...run, tale: null } })).toMatchObject({ tale: ASKED, run: null });
+    // A run whose choices cannot be read is no run.
     expect(saved({ ...profile, run: { ...run, tale: { kept: [7] } } })).toMatchObject({ tale: ASKED, run: null });
   });
   it('is left alone on a contract that this game has not got yet', () => {

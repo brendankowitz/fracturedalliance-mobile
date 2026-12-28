@@ -8,7 +8,6 @@ import { newGame } from '@game/newGame';
 import { newBuilding, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { SYSTEMS } from '@game/systems';
-import { NEW_TALE } from '@game/tale';
 import { readRun } from './check';
 import { afterLoss, afterWin, choicesOf, choose, deal, isNewer, lasting, letIn, newCharter, newProfile, openProfile, parseProfile, settle, type Profile, type ProfileStore } from './profile';
 
@@ -75,7 +74,7 @@ describe('a profile', () => {
       ...Object.keys(run).filter((key) => !['result', 'captain', 'condition', 'tale'].includes(key) && !filled.includes(key)).map((key) => ({ [key]: null })),
       ...Object.keys(anvil).filter((key) => key !== 'focus').map((key) => rock({ [key]: null })),
       { rocks: undefined }, { seed: undefined }, { contract: undefined }, rock({ rock: undefined }), rock({ owner: undefined }), rock({ buildings: undefined }),
-      { contract: '7' }, { contract: '1' }, { contract: 2 }, { tale: {} }, { tale: 'x' }, { tale: NEW_TALE }, { result: 'draw' }, { raid: { sent: 4 } }, { raid: { sent: 0, coming: [{}] } }, { rules: { seats: 'x' } }, { relations: { trust: { kryll: 9 } } },
+      { contract: '7' }, { contract: '1' }, { contract: 2 }, { tale: {} }, { tale: 'x' }, { result: 'draw' }, { raid: { sent: 4 } }, { raid: { sent: 0, coming: [{}] } }, { rules: { seats: 'x' } }, { relations: { trust: { kryll: 9 } } },
       { rocks: [] }, { rocks: [anvil, anvil] }, rock({ owner: 'kryll' }), rock({ buildings: [null] }), rock({ buildings: [] }), rock({ buildings: [{ ...command, kind: 'castle' }] }),
       rock({ buildings: [{ ...command, cell: 36 }] }), rock({ buildings: [command, command] }), rock({ ships: [{}] }), rock({ shots: [null] }), rock({ stores: 'x' }), rock({ people: -1 }),
       rock({ site: { ...anvil.site, seams: [] } }), { nextId: 1 }, { prices: { ...run.prices, ember: { level: 1, history: [] } } }, { tick: 0.5 }, { credits: 'lots' },

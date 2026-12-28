@@ -365,6 +365,16 @@ const isPlate = (value: unknown): value is number => isWhole(value, 1, 7);
 const isCell = (value: unknown): value is number => isWhole(value, 0, 35);
 
 /**
+ * Which story a charter of version 4 is of. A contract under way knows best, if it says so itself. Without one only a
+ * null means the old story, and a charter of the new one stays one, however damaged its choices are.
+ */
+function taleOf(told: unknown, run: unknown, whole: GameState | null): Tale | null {
+  const own = whole?.mode === 'contract' && isRecord(run) && (run['tale'] === null || whole.tale !== null) ? whole.tale : undefined;
+  if (own === null || (own === undefined && told === null)) return null;
+  return isRecord(told) ? mendTale(told) : own ?? NEW_TALE;
+}
+
+/**
  * Reads a save, or null when it is missing, unreadable or from some other version. Whatever is damaged in it is put
  * right on its own, so that one bad field never costs the plates. `spare` is the seed for when the saved one is lost.
  */
@@ -377,8 +387,7 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
   if (!isRecord(data) || !isVersion(data['version'])) return null;
   const { seed, charter, licences, contract, attempts, flown, truth, captain, picks, friend, trust, grudge, refused, flagship, quickDay, settings, named, ending, before, ended, rock, joined } = data;
   const whole = readRun(data['run']), belt = readRun(data['quickRun']), fresh = newProfile(isSeed(seed) ? seed : spare), truthsSeen = those(data['truthsSeen'], isTruth);
-  // Since version 4 only a null means the old story, and a charter of the new one stays one, however damaged its choices are. Where nothing is said, a contract under way still knows.
-  const told = data['tale'], tale = told === null || data['version'] !== VERSION ? null : isRecord(told) ? mendTale(told) : whole === null ? NEW_TALE : whole.tale, known = (value: unknown): value is ContractId => isContract(value, tale);
+  const tale = data['version'] === VERSION ? taleOf(data['tale'], data['run'], whole) : null, known = (value: unknown): value is ContractId => isContract(value, tale);
   const plates = those(data['plates'], isPlate), path = those(data['path'], known);
   const by = tale !== null && path.includes('7') && (ended === 'choice' || ended === 'force') ? ended : null;
   const playing = known(contract) ? contract : whole?.contract ?? (plates.length > 0 ? '2' : '1');
