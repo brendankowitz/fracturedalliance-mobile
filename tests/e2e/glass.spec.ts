@@ -49,11 +49,13 @@ for (let part = 0; part < PARTS; part += 1) test(`at 360 by 640 every written ca
     await open();
     if (odo !== undefined) await expect(page.locator('.aside'), id).toContainText(odo);
     await look(id);
-    for (const [n, { text, after = [] }] of replies.entries()) {
+    for (const [n, { text, effects, after = [] }] of replies.entries()) {
       if (after.length === 0) continue;
       // Each answer is given to a call that has only just come.
       if (n > 0) await open();
       await over.getByRole('button', { name: text }).tap();
+      // What costs something asks first.
+      if (effects?.some((effect) => 'crates' in effect || 'credits' in effect) === true) { await look(`${id}, ${text}, really`); await over.getByRole('button', { name: `Really? ${text}` }).tap(); }
       for (const [at, { lines: [first = ''] }] of after.entries()) {
         // The pane goes up again for whoever takes over the line.
         await expect(over.locator('.speech'), id).toContainText(first.slice(0, 20), { timeout: 20_000 });

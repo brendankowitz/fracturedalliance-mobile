@@ -44,6 +44,8 @@ function atWork(contract: ContractId, tale: Tale | null): GameState {
     const open = Array.from({ length: CELLS }, (_, cell) => cell).filter((cell) => fits(state, anvil, kind, cell)), cell = open[(n * 5) % open.length];
     if (cell !== undefined) anvil.buildings.push(newBuilding(100 + n, kind, cell, BUILD_TICKS));
   });
+  // Enough for every answer that costs crates.
+  anvil.stores.ember = 10;
   state.nextId = 200;
   state.tick = 6 * DAY;
   // The last of their trust is what takes the most words to lose.
