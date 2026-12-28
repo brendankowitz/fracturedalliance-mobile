@@ -32,8 +32,8 @@ export const opens = ({ tale, charter, contract, run, flown }: Profile): boolean
 /** Whether the halls are still to be seen in this contract. A charter from before there were scenes may have seen the light in a try that is over, and nobody knows. */
 export const awaitsLight = ({ tale, attempts }: Profile, { mode, contract }: GameState, heard: readonly string[]): boolean =>
   tale !== null && mode === 'contract' && contract === '1' && !heard.includes(SEEN.halls) && (attempts === 0 || heard.includes(HAS_SCENES));
-/** Whether that moment has gone by already. */
-export const isPastLight = ({ tick }: GameState): boolean => tick >= (LIGHT.day - 1) * DAY;
+/** Whether that moment has gone by already: once he has called about it. A raid or another call can keep him waiting beyond the day. A charter from before there were scenes goes by the day alone. */
+export const isPastLight = ({ tick }: GameState, heard: readonly string[]): boolean => (heard.includes(HAS_SCENES) ? heard.includes(LIGHT.call) : tick >= (LIGHT.day - 1) * DAY);
 /** Whether we have just come to the contract in which his ship is lost. It is landed on only once. */
 export const losesOdo = ({ tale, contract, run, flown }: Profile): boolean => tale !== null && (contract === '3a' || contract === '3b') && run === null && !flown;
 

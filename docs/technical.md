@@ -149,7 +149,7 @@ Three scenes of 13 to 14 seconds are drawn live, from the game's own models. The
 
 `tools/models/scenes.py` bakes a thing once in the dark, and then once for each group of its lamps with no other light. `pack.py` puts those pictures of light into one file, `*-lamps.webp`, with their places in `lamps.json`, and `Lamps.ts` lays them over the dark one. So a lamp that goes on in the game lights up the real stone around it.
 
-`src/app/scenes.ts` decides when each is due. What was seen is kept in the save with the calls that were heard, under `captain-scene-`, which lasts for the charter. `captain-has-scenes` marks every charter signed since there are scenes, because in an older one nobody knows what a try that is over has shown. What was seen is written before the scene begins, so whoever leaves in the middle comes back to what follows it. A scene whose pictures do not come within 4 seconds is left out.
+`src/app/scenes.ts` decides when each is due. What was seen is kept in the save with the calls that were heard, under `captain-scene-`, which lasts for the charter. `captain-has-scenes` marks every charter signed since there are scenes, because in an older one nobody knows what a try that is over has shown. What was seen is written before the scene begins, so whoever leaves in the middle comes back to what follows it. The halls count as past once Odo has called about them, and in an older charter from that day on. A scene whose pictures do not come within 4 seconds is left out.
 
 ### Looking at one place
 

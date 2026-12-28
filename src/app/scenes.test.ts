@@ -166,6 +166,22 @@ describe('the new light', () => {
     await staysOnBoard(await played({ text: JSON.stringify({ ...again, run: mark.run, heard: [...mark.heard, ...lasting(again.heard)] }) }));
   });
   it('is not shown late to who was past it before there were scenes', async () => { await staysOnBoard(await played(before({}, LIGHT.day + 3))); });
+  it('still comes to who left on that day before he could call', async () => {
+    // A raid, another call or a finger may have kept him waiting. Nobody has seen the halls yet.
+    const phone = before({ heard: [...kept(before()).heard, HAS_SCENES] }, LIGHT.day - 0.5), game = await on(phone);
+    game.play();
+    expect([game.screen, game.session?.call?.id]).toEqual(['scene', LIGHT.call]);
+    await up('halls');
+    expect(kept(phone).heard).toContain(SEEN.halls);
+    game.skip();
+    expect([game.screen, game.session?.call?.id]).toEqual(['play', LIGHT.call]);
+    game.session?.answer();
+    game.title();
+    // Whoever has heard him is past it, whatever the day.
+    const heard = [...kept(before()).heard, HAS_SCENES, LIGHT.call], after = await on(before({ heard }, LIGHT.day - 0.5));
+    after.play();
+    expect([after.screen, after.session?.heard.includes(SEEN.halls)]).toEqual(['play', true]);
+  });
   it('still waits in a later charter whose first try was lost before that day', async () => {
     const phone: Phone = { text: JSON.stringify({ ...kept(before()), run: null, heard: [], attempts: 5, path: ['1'], contract: '2' }) }, game = await on(phone);
     game.startCharter('smuggler', false);

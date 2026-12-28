@@ -549,13 +549,14 @@ export class Game {
     this.session = session;
     // Whoever is past that moment, as in an old save, does not go back to it.
     const awaits = awaitsLight(this.profile, state, session.heard);
-    if (awaits && isPastLight(state)) session.heard = [...session.heard, SEEN.halls]; else if (awaits) this.#bring('halls');
+    if (awaits && isPastLight(state, session.heard)) session.heard = [...session.heard, SEEN.halls]; else if (awaits) this.#bring('halls');
     this.#touch();
     this.#ending = 0;
     this.#looking = false;
     this.#stage?.show(VIEWS[session.view].scene);
     session.watch(() => { if (this.#finger !== null && (this.#open === null || this.#finger.view !== session.view)) this.#letGo(); });
-    session.watch(() => { if (this.session === session && this.showing === null && session.call?.id === LIGHT.call && awaitsLight(this.profile, session.state, session.heard)) this.#light(session); });
+    const isDue = (): boolean => this.session === session && this.showing === null && session.call?.id === LIGHT.call && awaitsLight(this.profile, session.state, session.heard);
+    session.watch(() => { if (isDue()) this.#light(session); });
     // As soon as his call is over.
     session.watch(() => { if (this.session === session && session.call === null && session.state.mode === 'contract' && mustFetch({ ...this.profile, heard: session.heard })) this.#fetch(); });
     session.listen((events) => {
@@ -567,7 +568,8 @@ export class Game {
       else if (events.some((e) => e.type === 'day')) this.#save();
     });
     this.#save();
-    if (this.session === session) this.#go('play');
+    // He may be calling already, when we come back to a day on which he had been kept waiting.
+    if (isDue()) this.#light(session); else if (this.session === session) this.#go('play');
   }
 
   /** Spares the battery while nothing happens that a player would see. */
