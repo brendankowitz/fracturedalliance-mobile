@@ -20,10 +20,11 @@ const watch = () => {
   for (const n of ['pointerdown', 'pointerup', 'click']) { let from = 0; window.addEventListener(n, () => { from = performance.now(); say(n); }, true); window.addEventListener(n, () => { const took = performance.now() - from; if (took > 50) say('HANDLED', n, Math.round(took)); }); }
   setInterval(() => { const n = performance.now(); if (n - last > 500) say('BLOCK', Math.round(n - last)); last = n; }, 50);
 };
-test('diag', async ({ browser }) => {
+test('diag', async ({ playwright, browserName }) => {
   test.setTimeout(420_000);
   let n = 0;
-  for (const [name, url, off] of [['here', HERE], ['live', LIVE], ['here', HERE], ['live', LIVE], ['nopack', HERE, 'pack'], ['here', HERE], ['live', LIVE], ['nopack', HERE, 'pack']]) {
+  for (const [name, url, off] of [['live', LIVE], ['here', HERE], ['live', LIVE], ['here', HERE], ['nopack', HERE, 'pack'], ['live', LIVE], ['here', HERE], ['nopack', HERE, 'pack']]) {
+    const browser = await playwright[browserName].launch();
     const tag = `DIAG ${++n} ${name}:`, context = await browser.newContext({ ...test.info().project.use, serviceWorkers: 'block' }), page = await context.newPage();
     try {
       if (off) await page.route(`**/*.${off}`, (route) => route.abort());
@@ -32,9 +33,9 @@ test('diag', async ({ browser }) => {
       const from = Date.now();
       await page.getByRole('button', { name: 'Ignore' }).tap();
       console.log(tag, 'tap took', Date.now() - from);
-      await page.waitForTimeout(7000);
+      await page.waitForTimeout(16000);
       console.log((await page.evaluate(() => window.ev)).map((line) => `${tag} ${line}`).join('\n'));
     } catch (e) { console.log(tag, 'FAILED', String(e).slice(0, 300)); }
-    await context.close();
+    await browser.close();
   }
 });
