@@ -8,7 +8,7 @@ import { NEW_TALE, type Tale } from '../../src/game/tale';
 import { ABOARD, newProfile } from '../../src/progress/profile';
 import { TALE_STORY } from '../../src/story/tale/contracts';
 import { touching } from './touching';
-import { again, expectReach, expectWhole, KEY, start } from './between';
+import { again, broken, expectReach, expectWhole, KEY, start } from './between';
 
 /** Nothing is left to be asked about the recordings that came before. */
 const TALE: Tale = { ...NEW_TALE, kept: [1, 2, 3, 4] };
@@ -23,9 +23,8 @@ function met(contract: '5a' | '5b'): GameState {
 }
 /** What rings about the orders themselves. */
 const ORDERS = ['5a-orders', '5-choose', '5-storm-vex', '5-stormed'];
-async function open(page: Page, run: GameState, orders = ORDERS): Promise<string[]> {
-  const errors: string[] = [], { contract } = run, { opening, mid } = TALE_STORY[contract];
-  page.on('pageerror', (error) => errors.push(error.message));
+async function open(page: Page, run: GameState, orders = ORDERS): Promise<readonly string[]> {
+  const errors = broken(page), { contract } = run, { opening, mid } = TALE_STORY[contract];
   // Whatever may ring in this contract has been answered.
   run.relations.calls = [];
   await start(page, { ...newProfile(7), tale: TALE, contract, path: ['1', '2', '3a', '4'], captain: 'smuggler', flown: true, heard: ['captain-marlow', 'captain-vex', 'captain-odo', 'captain-elder', ...ABOARD, ...[...opening, ...mid].map(({ id }) => id).filter((id) => !ORDERS.includes(id)), ...orders], run });

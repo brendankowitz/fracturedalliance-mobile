@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { DAY } from '../../src/game/content';
 import { taleFrom } from '../../src/progress/address';
 import { deal, type Profile } from '../../src/progress/profile';
-import { expectWhole } from './between';
+import { broken, expectWhole } from './between';
 
 const KEY = 'fractured-alliance.tale';
 const saved = (page: Page): Promise<Profile> => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null') as Profile, KEY);
@@ -64,8 +64,7 @@ test('whoever closes the game in the middle of it hears the news on coming back'
 });
 
 test('answering the call for help leads out to the wreck, and back to the contract as it was', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+  const errors = broken(page);
   // Somebody who has flown it in an earlier charter, and may skip it.
   const profile: Profile = { ...taleFrom(new URLSearchParams('tale=3a'), 5), flown: true, captain: 'union', unlocks: ['captain-fetched'] }, run = deal(profile);
   run.tick = 1 * DAY;

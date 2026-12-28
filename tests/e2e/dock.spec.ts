@@ -1,11 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectWhole } from './between';
+import { broken, expectWhole } from './between';
 import { touching } from './touching';
 
 /** Opens the trial of the last contract, on a small phone. */
-async function open(page: Page, trial: string): Promise<string[]> {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+async function open(page: Page, trial: string): Promise<readonly string[]> {
+  const errors = broken(page);
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto(`/?join=dock${trial}`);
   return errors;

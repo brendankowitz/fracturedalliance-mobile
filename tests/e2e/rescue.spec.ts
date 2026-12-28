@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import { broken } from './between';
 
 /** Opens the flight by its address, on a phone of this size. */
-async function open(page: Page, height: number, address = '/?rescue'): Promise<string[]> {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+async function open(page: Page, height: number, address = '/?rescue'): Promise<readonly string[]> {
+  const errors = broken(page);
   await page.setViewportSize({ width: height > 700 ? 390 : 360, height });
   await page.goto(address);
   await expect(page.getByTestId('rescue')).toBeVisible({ timeout: 30_000 });

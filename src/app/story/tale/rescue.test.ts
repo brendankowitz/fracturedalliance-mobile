@@ -46,6 +46,30 @@ describe('fetching Odo', () => {
     on(5);
     expect(rescue.flight.time).toBe(time);
   });
+  it('flies with the arrow keys as well, from the start, and softly enough for the hatch', () => {
+    const { rescue, on } = begin();
+    rescue.steer(0, -1);
+    expect([rescue.waits, rescue.hint, rescue.push]).toEqual([false, null, { x: 0, y: -1 }]);
+    on(2);
+    expect(rescue.flight.ship.y).toBeLessThan(-60);
+    // Clear of the wreckage, straight below the hatch.
+    rescue.steer(1, -1);
+    expect(Math.hypot(rescue.push?.x ?? 0, rescue.push?.y ?? 0)).toBeCloseTo(1);
+    rescue.steer(0, -1);
+    Object.assign(rescue.flight.ship, { x: BOAT.x, y: BOAT.y + 200, speed: 0, heading: -Math.PI / 2 });
+    for (let t = 0; t < 12 && rescue.flight.phase === 'fly'; t += FRAME) rescue.update(FRAME);
+    expect(rescue.flight.phase).toBe('aboard');
+    rescue.steer(0, 0);
+    expect(rescue.push).toBeNull();
+  });
+  it('lets go of the keys when the game is put away, and goes on with them', () => {
+    const { rescue } = begin();
+    rescue.steer(0, -1);
+    rescue.rest();
+    expect([rescue.push, rescue.waits]).toEqual([null, true]);
+    rescue.steer(0, -1);
+    expect(rescue.waits).toBe(false);
+  });
   it('takes the middle along with a thumb that goes far', () => {
     const { rescue } = begin();
     rescue.press(1, { x: 200, y: 600 });

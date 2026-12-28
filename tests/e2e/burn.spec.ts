@@ -5,12 +5,12 @@ import { newProfile } from '../../src/progress/profile';
 import { boxFor, onMap } from '../../src/render/mapLayout';
 import { STEADY, armed, fly, ready } from '../balance/rammer';
 import { touching } from './touching';
+import { broken } from './between';
 
 const KEY = 'fractured-alliance.profile.2';
 /** Opens a game as it stands on a small phone. A reload shows what the game itself saved. */
-async function open(page: Page, run: GameState): Promise<string[]> {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+async function open(page: Page, run: GameState): Promise<readonly string[]> {
+  const errors = broken(page);
   await page.setViewportSize({ width: 360, height: 640 });
   const profile = { ...newProfile(3), flown: true, contract: run.contract, heard: ['3a-hello', '3a-scout', '3a-wave', '3a-found', '3a-settled', '3a-offer', '3a-late', '4-hello', '4-truce', '4-orders', '4-freight', '4-alarm', '4-sign', '5a-hello', '5a-dock'], run };
   await page.addInitScript(([key, save]) => { if (localStorage.getItem(key) === null) localStorage.setItem(key, save); }, [KEY, JSON.stringify(profile)] as const);

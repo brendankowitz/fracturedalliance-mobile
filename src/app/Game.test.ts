@@ -10,8 +10,9 @@ import { apply, step } from '@game/step';
 import { blueprintsFor, browserStore, deal, newProfile, parseProfile, pick, settle, type Profile, type ProfileStore } from '@progress/profile';
 import { ready } from '../../tests/balance/courthouse';
 import { furnish } from '../../tests/balance/rammer';
+import { SoundEngine } from './audio/SoundEngine';
 import { Game } from './Game';
-import { openRescue } from './story/tale/rescue';
+import { openRescue, tryRescue } from './story/tale/rescue';
 import { loadTale } from './story/told';
 
 beforeAll(loadTale);
@@ -65,6 +66,25 @@ it('knows of every finger that is down, also when a session begins under one', (
   window.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerId: 6, isPrimary: true }));
   finger('pointerup', 6);
   expect(touched()).toBe(false);
+});
+
+it('makes no noise when only the voices are on', () => {
+  const play = vi.spyOn(SoundEngine.prototype, 'play'), load = (sound: boolean): number => {
+    const before = nearlyWon(), { game } = playing({ ...before, settings: { ...before.settings, sound, voices: true } });
+    play.mockClear();
+    game.session?.send({ type: 'load', rock: 0, ore: 'ember', crates: 1 });
+    return play.mock.calls.length;
+  };
+  expect([load(true) > 0, load(false)]).toEqual([true, 0]);
+  play.mockRestore();
+});
+
+it('opens the flight of `?rescue` also when the title was up before it had come', async () => {
+  const game = new Game(keep(newProfile(3)));
+  game.title();
+  tryRescue(game);
+  await vi.waitFor(() => { expect(game.screen).toBe('guest'); });
+  expect(game.rescue).not.toBeNull();
 });
 
 describe('the end of a contract', () => {

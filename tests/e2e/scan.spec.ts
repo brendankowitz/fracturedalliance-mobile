@@ -7,13 +7,13 @@ import { apply, step } from '../../src/game/step';
 import { newProfile } from '../../src/progress/profile';
 import { boxFor, boxOver, onMap } from '../../src/render/mapLayout';
 import { touching, type Finger } from './touching';
+import { broken } from './between';
 
 const HEARD = ['3a-hello', '3a-scout', '3a-wave', '3a-found', '3a-settled', '3a-offer', '3a-late'];
 
 /** Opens the third contract as it stands, paused, on the map. */
-async function openMap(page: Page, run: GameState): Promise<string[]> {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+async function openMap(page: Page, run: GameState): Promise<readonly string[]> {
+  const errors = broken(page);
   await page.addInitScript((save) => { localStorage.setItem('fractured-alliance.profile.2', save); }, JSON.stringify({ ...newProfile(3), flown: true, contract: '3a', heard: HEARD, run }));
   await page.goto('/');
   await page.getByRole('button', { name: 'Carry on' }).tap({ timeout: 30_000 });

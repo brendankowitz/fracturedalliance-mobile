@@ -5,7 +5,7 @@ import { canBuild } from '@game/colony';
 import { BUILD_TICKS } from '@game/content';
 import { craftAt, isReady, mendCost, sailors, stuck } from '@game/fleet';
 import { createRng } from '@game/rng';
-import { colonyAt, isEnemy, type Colony, type GameState } from '@game/state';
+import { colonyAt, type Colony, type GameState } from '@game/state';
 import { apply } from '@game/step';
 import { misdrawn } from '@game/storm';
 import { mason } from './captain';
@@ -31,7 +31,7 @@ export const commodore: Player = (state, court, count) => {
   const here = craftAt(state, 0);
   for (const craft of here) if (isReady(state, craft) && craft.whole < 1 && state.credits >= mendCost(craft)) apply(state, { type: 'mendShip', ship: craft.id });
   if (state.fleet.ships.every((craft) => craft.at === 0 && isReady(state, craft) && craft.whole > 0.9)) send(state, court, count);
-  const foes = court.ships.filter((ship) => isEnemy(court, ship) !== (ship.side !== 'us') && ship.y > -400), weak = [...foes].sort((a, b) => a.hp - b.hp)[0];
+  const foes = court.ships.filter((ship) => ship.side !== 'us' && ship.y > -400), weak = [...foes].sort((a, b) => a.hp - b.hp)[0];
   if (weak !== undefined && court.focus === null) apply(state, { type: 'focus', rock: court.rock, ship: weak.id });
   if (foes.length >= 2 && court.ships.some(({ side, racks }) => side === 'us' && racks > 0)) apply(state, { type: 'fireRacks', rock: court.rock });
 };

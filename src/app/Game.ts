@@ -422,7 +422,8 @@ export class Game {
     session.watch(() => { if (this.session === session && session.call === null && session.state.mode === 'contract' && mustFetch({ ...this.profile, heard: session.heard })) void this.#fetch(); });
     session.listen((events) => {
       this.#stage?.scene?.events(session.state, session.rock, events);
-      this.#sound.play(cuesFor(events));
+      // The sound may be awake only for the voices.
+      if (this.profile.settings.sound) this.#sound.play(cuesFor(events));
       // What was won or lost is kept at once. Only the next screen waits for the last explosion, which a rammed courthouse has had by then.
       if (events.some((e) => e.type === 'won' || e.type === 'lost')) { this.#settle(session.state); if (this.session === session) { this.#looking = events.some((e) => e.type === 'joined'); this.#ending = session.state.mode === 'contract' && this.profile.ending === 'ram' ? 0.01 : this.#looking ? LOOK_SECONDS : session.state.harbour.phase === 'over' ? CLOSING_SECONDS : ENDING_SECONDS; } }
       else if (events.some((e) => e.type === 'day')) this.#save();

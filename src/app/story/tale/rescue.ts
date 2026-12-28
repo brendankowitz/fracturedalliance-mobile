@@ -19,6 +19,8 @@ const URGENT: ReadonlySet<RescueLine> = new Set<RescueLine>(['rescue-hard', 'res
 const CUES: Partial<Readonly<Record<RescueEvent, CueName>>> = { seen: 'glare', bump: 'place', hard: 'place', held: 'built', away: 'whoosh', found: 'glare', shot: 'broadside', burst: 'wreck', caught: 'siren', out: 'powerCut' };
 const LINES: Partial<Readonly<Record<RescueEvent, RescueLine>>> = { near: 'rescue-near', hard: 'rescue-hard', aboard: 'rescue-aboard', away: 'rescue-away', burst: 'rescue-burst' };
 const KNOCKS = 3;
+/** How hard a key pushes near the wreck. Keys know no half measures, and the hatch takes nobody who arrives with full power. */
+const KEYS_SOFTLY = 0.7;
 
 /** `skipped` also when it could not be shown. Whoever had it broken off, because the game has gone elsewhere, has yet to fly it. */
 export type HowEnded = 'finished' | 'skipped' | 'brokenOff';
@@ -36,6 +38,8 @@ export class Fetching {
   steered = false;
   /** Where the thumb went down, and where it is now, in pixels of the screen. */
   thumb: { readonly id: number; from: Point; at: Point } | null = null;
+  /** Where the arrow keys push, for whoever has no thumb to put down. */
+  #keys: Point | null = null;
   readonly #seed: number;
   readonly #told: Told;
   readonly #next: RescueLine[] = [];
@@ -80,8 +84,19 @@ export class Fetching {
   }
   lift(id: number): void { if (this.thumb?.id === id) this.thumb = null; }
   /** The game was put away. */
-  rest(): void { this.thumb = null; if (!this.#over && this.flight.phase !== 'done') { this.waits = true; this.#told.changed(); } }
-  get push(): Point | null { const { thumb } = this; return thumb === null ? null : { x: (thumb.at.x - thumb.from.x) / THUMB, y: (thumb.at.y - thumb.from.y) / THUMB }; }
+  rest(): void { this.thumb = null; this.#keys = null; if (!this.#over && this.flight.phase !== 'done') { this.waits = true; this.#told.changed(); } }
+  /** The arrow keys that are down, each way from -1 to 1. */
+  steer(x: number, y: number): void {
+    const far = Math.hypot(x, y);
+    this.#keys = far === 0 ? null : { x: x / far, y: y / far };
+    if (this.#keys === null || (this.steered && !this.waits)) return;
+    this.steered = true;
+    this.waits = false;
+    this.#told.changed();
+  }
+  get push(): Point | null { const { thumb } = this; return thumb === null ? this.#pushed : { x: (thumb.at.x - thumb.from.x) / THUMB, y: (thumb.at.y - thumb.from.y) / THUMB }; }
+
+  get #pushed(): Point | null { const { flight: { near, phase } } = this, keys = this.#keys, hard = near && phase === 'fly' ? KEYS_SOFTLY : 1; return keys === null ? null : { x: keys.x * hard, y: keys.y * hard }; }
 
   /** One line after another, each with time to be spoken, or to be read. */
   #say(line: RescueLine): void {
@@ -145,7 +160,7 @@ export class Fetching {
   #again(): void {
     this.flight = newRescue(this.#seed, kindnessAfter(this.failures));
     this.#knock = 1.2;
-    this.waits = this.thumb === null;
+    this.waits = this.push === null;
     this.#told.changed();
   }
   skip(): void { if (this.seen) this.#end('skipped'); }
@@ -184,9 +199,12 @@ export async function openRescue(game: Game, { seed, seen, done }: { readonly se
 /** For the address `?rescue`: opens it as soon as the title is up, and goes back there. `?rescue=seen` can be skipped. */
 export function tryRescue(game: Game): void {
   const seen = new URLSearchParams(window.location.search).get('rescue') === 'seen';
-  const stop = game.watch(() => {
+  let stop: (() => void) | null = null;
+  const begin = (): void => {
     if (game.screen !== 'title') return;
-    stop();
+    stop?.();
     void openRescue(game, { seed: freshSeed(), seen, done: (how) => { if (how !== 'brokenOff') game.title(); } });
-  });
+  };
+  // The title may be up before this has come.
+  if (game.screen === 'title') begin(); else stop = game.watch(begin);
 }

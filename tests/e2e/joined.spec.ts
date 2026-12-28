@@ -1,11 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectWhole } from './between';
+import { broken, expectWhole } from './between';
 import { touching } from './touching';
 
 /** Opens the trial of two rocks that become one place, on a small phone. */
-async function open(page: Page, trial: string): Promise<string[]> {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+async function open(page: Page, trial: string): Promise<readonly string[]> {
+  const errors = broken(page);
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto(`/?join=${trial}`);
   // A game that is opened stands still until somebody says so.
@@ -69,8 +68,7 @@ test('a thumb held down pushes, a thumb let go rests it, and no button outlives 
 });
 
 test('the Elder’s card says what it takes, and cannot be asked for more than it can give', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+  const errors = broken(page);
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/?tale=6&by=3b,5b&vex=asked');
   await page.getByRole('button', { name: 'Start' }).tap({ timeout: 30_000 });
