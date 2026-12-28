@@ -1,0 +1,77 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import type { Screen } from '../Game';
+import { FIGHT_AGAIN, Music, QUIET, TITLE_AGAIN } from './music';
+
+vi.mock('./tunes', () => ({ tuneUrl: (piece: string) => piece }));
+let ends: (() => void) | null = null;
+const said: string[] = [];
+const player = {
+  awake: true,
+  decode: (file: ArrayBuffer) => Promise.resolve(file as unknown as AudioBuffer),
+  playMusic: (sound: AudioBuffer) => { said.push(sound as unknown as string); return new Promise<void>((over) => { ends = over; }); },
+  stopMusic: () => { said.push('stop'); ends?.(); ends = null; },
+};
+const settle = async (): Promise<void> => { for (let n = 0; n < 12; n += 1) await Promise.resolve(); };
+let music: Music;
+const at = async (screen: Screen, seconds = 0.125, fought = false): Promise<string[]> => { music.step(seconds, screen, fought); await settle(); return said.splice(0); };
+const end = async (): Promise<void> => { ends?.(); ends = null; await settle(); };
+beforeEach(() => {
+  said.length = 0; ends = null; player.awake = true;
+  vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(url) })));
+  music = new Music(player);
+  music.on = true;
+});
+
+it('waits for the first touch, plays the title theme on into the game, and is then quiet for a while', async () => {
+  player.awake = false;
+  expect(await at('title', 500)).toEqual([]);
+  player.awake = true;
+  expect(await at('title')).toEqual(['title']);
+  for (const screen of ['captain', 'name', 'flight', 'play'] as const) expect(await at(screen, 10)).toEqual([]);
+  await end();
+  expect(await at('play', QUIET - 1)).toEqual([]);
+  expect(await at('play', 1)).toEqual(['calm-1']);
+  await end();
+  expect(await at('play', QUIET)).toEqual(['calm-2']);
+  await end();
+  expect(await at('play', QUIET)).toEqual(['calm-1']);
+});
+it('plays the title theme again only after a longer while', async () => {
+  await at('title'); await end();
+  expect(await at('title', TITLE_AGAIN - 1)).toEqual([]);
+  expect(await at('title', 1)).toEqual(['title']);
+});
+it('begins with the title theme for whoever is in the game with the first touch', async () => { expect(await at('play')).toEqual(['title']); });
+it('changes over for a fight, dies away after it, and does not do so for every one', async () => {
+  await at('play');
+  expect(await at('play', 1, true)).toEqual(['stop', 'battle']);
+  expect(await at('play', 20, true)).toEqual([]);
+  expect(await at('play', 1)).toEqual(['stop']);
+  expect(await at('play', 5, true)).toEqual([]);
+  expect(await at('play', FIGHT_AGAIN, true)).toEqual(['battle']);
+});
+it('leaves scenes to the voices, and lets a piece go on after a contract', async () => {
+  await at('title');
+  expect(await at('plate', 1)).toEqual([]);
+  expect(await at('recording')).toEqual(['stop']);
+  expect(await at('recording', 1000)).toEqual([]);
+  expect(await at('lost', 1000)).toEqual([]);
+});
+it('is silent as soon as it is turned off', async () => {
+  await at('title');
+  music.on = false;
+  expect(said.splice(0)).toEqual(['stop']);
+  expect(await at('title', 1000)).toEqual([]);
+});
+it('misses nothing when a piece does not come, or comes too late', async () => {
+  vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no net'))));
+  expect(await at('title')).toEqual([]);
+  expect(await at('play', QUIET)).toEqual([]);
+  let come: (answer: unknown) => void = () => undefined;
+  vi.stubGlobal('fetch', vi.fn(() => new Promise((there) => { come = there; })));
+  await at('play', QUIET);
+  expect(await at('guest')).toEqual(['stop']);
+  come({ ok: true, arrayBuffer: () => Promise.resolve('late') });
+  await settle();
+  expect(said).toEqual([]);
+});

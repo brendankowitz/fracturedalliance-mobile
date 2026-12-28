@@ -131,7 +131,7 @@ no clock and no `Math.random`, and lint stops anyone adding them. The same seed 
 rendered with Blender. Ships are rendered at 24 headings and turrets at 72, under one light, so they always face what they are doing.
 
 **Every sound but the voices is made by the game itself**, with Web Audio, as it plays. The voices of the key scenes are
-recorded with ElevenLabs' synthetic voices.
+recorded with ElevenLabs' synthetic voices. The title theme and the music for a fight were made with Suno, and the calm pieces with ElevenLabs.
 
 **Balance is played, not guessed.** Scripted players run whole contracts on many rocks, some of them careful and some of them
 not. Only building mines loses. Growing a colony wins. Silence mostly loses where talking wins. Every way through the

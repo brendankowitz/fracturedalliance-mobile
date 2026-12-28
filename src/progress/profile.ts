@@ -34,6 +34,8 @@ export interface Settings {
   readonly sound: boolean;
   /** The recorded voices of the new story. Null goes with the sound, so that whoever has turned that off is not spoken to. */
   readonly voices: boolean | null;
+  /** Null goes with the sound here too. */
+  readonly music: boolean | null;
   readonly leftHanded: boolean;
   /** Less movement. Null follows what the phone is set to. */
   readonly calm: boolean | null;
@@ -109,7 +111,7 @@ const freshCharter = (seed: number): Charter => ({
 /** Nothing yet. Whoever has begun no charter is let into the new story by `letIn`, because a save that says nothing of it is of the old one. */
 export const newProfile = (seed: number): Profile => ({
   version: 4, seed, charter: 1, ...freshCharter(seed), cleared: 0, plates: [], truthsSeen: [], endings: [], unlocks: [], best: {}, taleBest: {}, quickBest: {}, quickRun: null, quickDay: null,
-  settings: { sound: true, voices: null, leftHanded: false, calm: null },
+  settings: { sound: true, voices: null, music: null, leftHanded: false, calm: null },
 });
 
 /** Half of all contracts have a quiet sky. An old minefield needs a map to lie on. */
@@ -428,7 +430,7 @@ export function parseProfile(text: string | null, spare = 1): Profile | null {
     quickBest: numbers(data['quickBest'], () => true, 0),
     quickRun: belt?.mode === 'quick' ? belt : null,
     quickDay: isRecord(quickDay) && isWhole(quickDay['day'], 0) && isWhole(quickDay['best'], 0) ? { day: quickDay['day'], best: quickDay['best'] } : null,
-    settings: { sound: flag(settings, 'sound', true), voices: flagOrNull(settings, 'voices'), leftHanded: flag(settings, 'leftHanded', false), calm: flagOrNull(settings, 'calm') },
+    settings: { sound: flag(settings, 'sound', true), voices: flagOrNull(settings, 'voices'), music: flagOrNull(settings, 'music'), leftHanded: flag(settings, 'leftHanded', false), calm: flagOrNull(settings, 'calm') },
   };
   // A save can hold a game that ended and was never banked.
   const banked = profile.quickRun === null ? profile : settle(profile, profile.quickRun);

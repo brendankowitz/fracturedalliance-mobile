@@ -20,3 +20,15 @@ test('a call with a voice fetches it, and it is heard', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => (window as unknown as { heard: number[] }).heard.length)).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
+
+test('the title theme begins with the first touch, and whoever is looked at speaks', async ({ page }) => {
+  const errors = broken(page), came = new Set<string>();
+  page.on('response', (response) => { const sound = /assets\/([\w-]+)-[\w-]{8}\.mp3$/.exec(response.url()); if (sound !== null && response.ok()) came.add(sound[1] ?? ''); });
+  await page.goto('/');
+  await expect(page.getByTestId('start')).toBeVisible();
+  expect([...came]).toEqual([]);
+  await page.getByTestId('start').tap();
+  await expect(page.getByTestId('sign')).toBeVisible();
+  await expect.poll(() => [...came].filter((name) => name === 'title' || name.startsWith('pick-')).length).toBe(4);
+  expect(errors).toEqual([]);
+});

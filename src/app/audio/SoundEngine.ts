@@ -32,18 +32,25 @@ const BEHIND = 0.22, STEPS_BACK = 0.06, WAITS = 0.4, COMES_BACK = 0.3;
 /** Seconds in which a voice that is cut off fades, so that it does not click. */
 const CUT = 0.04;
 
-/** What is said, from which second on, and who is told at its end. */
+/** Seconds in which music that has to stop dies away, when nothing is said about it. */
+const DIES_AWAY = 2;
+
+/** What is said or played, from which second on, and who is told at its end. */
 interface Kept { readonly sound: AudioBuffer; readonly from: number; readonly over: () => void }
 
 export class SoundEngine {
   #context: AudioContext | null = null;
   #output: AudioNode | null = null;
-  /** Every noise goes through here, and no voice does. */
+  /** Every noise and the music go through here, and no voice does. */
   #noises: GainNode | null = null;
   /** Whoever speaks. `began` is when the first word was, or would have been, by the clock of the context. */
   #voice: { readonly source: AudioBufferSourceNode; readonly gain: GainNode; readonly sound: AudioBuffer; readonly began: number; readonly over: () => void } | null = null;
   /** Whoever was cut off with a context that was closed after a long sleep, and goes on from there in the next one. */
   #kept: Kept | null = null;
+  /** The music. Like the noises it steps back while somebody speaks. */
+  #tune: { readonly source: AudioBufferSourceNode; readonly gain: GainNode; readonly sound: AudioBuffer; readonly began: number; readonly over: () => void } | null = null;
+  /** Music whose context was closed, and which goes on from there in the next one. */
+  #keptTune: Kept | null = null;
   readonly #waiting = new Set<() => void>();
   readonly #limiter = new VoiceLimiter();
   readonly #interrupted: () => void;
@@ -82,6 +89,9 @@ export class SoundEngine {
         const kept = this.#kept;
         this.#kept = null;
         if (kept !== null) this.#begin(context, this.#noises, kept);
+        const tune = this.#keptTune;
+        this.#keptTune = null;
+        if (tune !== null) this.#strikeUp(context, this.#noises, tune);
       }
       if (this.#context.state !== 'running') ignore(this.#context.resume());
       this.#wake();
@@ -166,6 +176,35 @@ export class SoundEngine {
     voice?.over();
   }
 
+  /** Plays a piece of music once, in place of any other. It is over at its end, or as soon as it has to stop. */
+  playMusic(sound: AudioBuffer): Promise<void> {
+    this.stopMusic();
+    const context = this.#context, noises = this.#noises;
+    return new Promise((over) => {
+      if (context === null || noises === null) { this.#keptTune = { sound, from: 0, over }; return; }
+      try { this.#strikeUp(context, noises, { sound, from: 0, over }); } catch { this.close(); this.stopMusic(); over(); }
+    });
+  }
+  #strikeUp(context: AudioContext, noises: GainNode, { sound, from, over }: Kept): void {
+    const source = context.createBufferSource(), gain = context.createGain();
+    source.buffer = sound;
+    source.connect(gain).connect(noises);
+    source.onended = () => { if (this.#tune?.source === source) { this.#tune = null; over(); } };
+    this.#tune = { source, gain, sound, began: context.currentTime - from, over };
+    source.start(0, from);
+  }
+  /** The music dies away within so many seconds. */
+  stopMusic(seconds = DIES_AWAY): void {
+    const context = this.#context, tune = this.#tune, kept = this.#keptTune;
+    this.#tune = this.#keptTune = null;
+    if (context !== null && tune !== null) {
+      tune.gain.gain.setTargetAtTime(0, context.currentTime, seconds / 4);
+      tune.source.stop(context.currentTime + seconds);
+    }
+    tune?.over();
+    kept?.over();
+  }
+
   suspend(): void {
     // Told twice, as when the headphones come out in a pocket, it has slept since the first time.
     this.#asleep ??= Date.now();
@@ -186,7 +225,7 @@ export class SoundEngine {
     this.#wake();
   }
 
-  /** Cuts off everything, tails included. The next `unlock` starts afresh. */
+  /** Cuts off everything, tails included. The next `unlock` starts afresh, and only the music goes on from where it was. */
   close(): void {
     const voice = this.#voice, kept = this.#kept;
     this.#voice = this.#kept = null;
@@ -195,7 +234,9 @@ export class SoundEngine {
     kept?.over();
   }
   #shut(): void {
-    const context = this.#context;
+    const context = this.#context, tune = this.#tune;
+    this.#tune = null;
+    if (context !== null && tune !== null) this.#keptTune = { sound: tune.sound, from: Math.min(tune.sound.duration, context.currentTime - tune.began), over: tune.over };
     this.#context = null;
     this.#output = null;
     this.#noises = null;

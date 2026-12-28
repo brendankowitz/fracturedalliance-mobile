@@ -119,3 +119,32 @@ it('says nothing before the first touch, and nothing that is no sound', async ()
   expect(await sound.decode(new ArrayBuffer(0))).toBeNull();
   expect(made[0]?.sources).toEqual([]);
 });
+it('plays music through what steps back for a voice, and lets it die away when it is stopped', () => {
+  const sound = new SoundEngine(() => undefined), over = vi.fn();
+  sound.unlock();
+  void sound.playMusic({ duration: 60 } as AudioBuffer).then(over);
+  const [context] = made, [tune] = context?.sources ?? [];
+  expect(tune?.start).toHaveBeenCalledExactlyOnceWith(0, 0);
+  sound.stopMusic(4);
+  expect(context?.gains[1]?.gain.setTargetAtTime).toHaveBeenCalledExactlyOnceWith(0, 0, 1);
+  expect(tune?.stop).toHaveBeenCalledExactlyOnceWith(4);
+});
+it('goes on with the music where it was after a long time away, and forgets it when it was stopped', async () => {
+  const sound = new SoundEngine(() => undefined), over = vi.fn();
+  sound.unlock();
+  void sound.playMusic({ duration: 60 } as AudioBuffer).then(over);
+  if (made[0] !== undefined) made[0].currentTime = 20;
+  sound.suspend();
+  vi.advanceTimersByTime(3_600_000);
+  sound.resume();
+  sound.unlock();
+  expect(made[1]?.sources[0]?.start).toHaveBeenCalledExactlyOnceWith(0, 20);
+  sound.close();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(over).not.toHaveBeenCalled();
+  sound.stopMusic();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(over).toHaveBeenCalledOnce();
+  sound.unlock();
+  expect(made[2]?.sources).toEqual([]);
+});

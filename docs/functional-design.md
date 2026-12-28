@@ -84,7 +84,7 @@ Nobody loses the last contract at the gate. Whoever is cut off or driven back is
 There are no walls of text. The story arrives as calls of two or three lines, recordings, and what you see on the rocks: a street lamp in a crater, half a stairway, a playground. A player who skips every word still gets a good game.
 
 - **Calls come on the glass:** a pane over the rock, with the colony still at work behind it. The clock waits. Some calls ring until somebody answers.
-- **Voices are optional, and the text always stays.** The lines of the key scenes can have a recorded voice. Everything that is said is also written, a line without a recording is simply read, and "Voices" in the settings turns them off.
+- **Voices are optional, and the text always stays.** The lines of the key scenes, Marlow's first words to each captain, and a few words from each captain when they are looked at can have a recorded voice. Everything that is said is also written, a line without a recording is simply read, and "Voices" in the settings turns them off.
 - **Four scenes have a screen of their own:** Odo's ship leaving, the flight to fetch him, the court, and the harbour. The flight takes about a minute, gets kinder after every second failure, and can never cost you the contract. Whoever has flown it once can **skip** it in every later charter, just as the way to a new contract can always be skipped.
 
 ## The people
