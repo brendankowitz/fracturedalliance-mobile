@@ -12,6 +12,12 @@ export function useSpeech(ids: readonly string[] | null): void {
   useEffect(() => { if (said !== null && said !== last.current) { last.current = said; void speech.say(said === '' ? [] : said.split(' ')); } }, [said]);
   useEffect(() => () => { last.current = ''; speech.hush(); }, []);
 }
+/** Whoever is looked at says who they are, once. Those who were not heard, because their voice came too late or the sound was asleep, get another try the next time. */
+export function useHello(id: string): void {
+  const heard = useRef(new Set<string>());
+  useEffect(() => { const { current } = heard; void speech.say(current.has(id) ? [] : [id])?.then((was) => { if (was) current.add(id); }); }, [id]);
+  useEffect(() => () => { speech.hush(); }, []);
+}
 /** Fetches the voices of a scene as it begins, and stops when it is left. Null while it has not begun. */
 export function useVoicesOf(steps: readonly Step[] | null): void {
   const begun = steps !== null;

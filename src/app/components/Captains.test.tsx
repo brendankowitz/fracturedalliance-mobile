@@ -9,9 +9,9 @@ import { CaptainScreen } from './Captains';
 beforeEach(() => { vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined })); vi.stubGlobal('ResizeObserver', class { observe = vi.fn(); disconnect = vi.fn(); }); });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-it('lets whoever is looked at say who they are, and only them', () => {
+it('lets whoever is looked at say who they are, once, and only them', async () => {
   const said: string[] = [], hush = vi.spyOn(speech, 'hush');
-  const say = vi.spyOn(speech, 'say').mockImplementation((ids) => { said.push(...ids); return null; });
+  const say = vi.spyOn(speech, 'say').mockImplementation((ids) => { said.push(...ids); return Promise.resolve(true); });
   const ready = vi.spyOn(speech, 'ready').mockImplementation(() => undefined);
   const game = new Game({ read: () => null, write: () => undefined });
   game.offer = 5;
@@ -19,9 +19,11 @@ it('lets whoever is looked at say who they are, and only them', () => {
   if (first === undefined || third === undefined) throw new Error('There are three');
   expect(ready).toHaveBeenCalledWith(three.map((id) => `pick-${id}`));
   expect(said).toEqual([`pick-${first}`]);
+  await act(async () => { await Promise.resolve(); });
   fireEvent.click(screen.getByRole('button', { name: CAPTAINS[third].name }));
   expect(said).toEqual([`pick-${first}`, `pick-${third}`]);
   expect(screen.getByText(`“${CAPTAINS[third].says}”`)).toBeTruthy();
+  await act(async () => { await Promise.resolve(); });
   // Whoever has spoken is only looked at the next time, and still nobody speaks over them.
   for (const again of [first, third]) {
     say.mockClear();
