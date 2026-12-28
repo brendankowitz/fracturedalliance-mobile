@@ -1,5 +1,5 @@
 /**
- * Every sound in the game, made on the spot. A recipe is a few layers — a swept oscillator or a
+ * Every sound in the game, made on the spot, for as long as the rendered one has not come (see sounds.ts). A recipe is a few layers — a swept oscillator or a
  * swept band of noise, each with its own quick envelope — written as data so the whole set can be
  * read side by side and rendered offline to check the levels against each other.
  */
@@ -82,6 +82,11 @@ export const RECIPES: Readonly<Record<CueName, readonly Layer[]>> = {
   siren: [
     { wave: 'sawtooth', from: 330, to: 560, seconds: 0.42, attack: 0.05, level: 0.13 },
     { wave: 'sawtooth', at: 0.42, from: 560, to: 330, seconds: 0.42, attack: 0.02, level: 0.13 },
+  ],
+  // The two horns of the harbour, a fifth apart.
+  horn: [
+    { wave: 'sawtooth', from: 147, to: 146, seconds: 1.4, attack: 0.08, level: 0.1 },
+    { wave: 'sawtooth', from: 220, to: 218, seconds: 1.4, attack: 0.1, level: 0.08 },
   ],
   gun: [
     { wave: 'square', from: 520, to: 110, seconds: 0.07, level: 0.14 },

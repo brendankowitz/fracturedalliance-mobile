@@ -5,6 +5,7 @@
  * a context, plays the same game quietly.
  */
 import type { Cue } from './cues';
+import { playTake, Sounds, takeSeconds } from './sounds';
 import { createOutput, cueSeconds, playCue } from './synth';
 import { isAlert, VoiceLimiter } from './VoiceLimiter';
 
@@ -46,6 +47,8 @@ export class SoundEngine {
   #kept: Kept | null = null;
   readonly #waiting = new Set<() => void>();
   readonly #limiter = new VoiceLimiter();
+  /** Kept when the context is not. */
+  readonly #sounds = new Sounds();
   readonly #interrupted: () => void;
   /** Since when, or null while awake. */
   #asleep: number | null = null;
@@ -93,6 +96,7 @@ export class SoundEngine {
   play(cues: readonly Cue[]): void {
     const context = this.#context;
     const output = this.#output;
+    if (context !== null) this.#sounds.bring((file) => this.decode(file));
     // A context that is not running holds its clock still, so anything queued on it now would
     // all arrive at once when it woke.
     if (context === null || output === null || context.state !== 'running') return;
@@ -100,9 +104,9 @@ export class SoundEngine {
     try {
       // Alerts first, so that the ordinary noise of a busy frame cannot take their place.
       for (const cue of [...cues].sort((a, b) => Number(isAlert(b.name)) - Number(isAlert(a.name)))) {
-        if (this.#limiter.admit(cue.name, context.currentTime, cueSeconds(cue.name))) {
-          playCue(context, output, cue, context.currentTime);
-        }
+        const take = this.#sounds.pick(cue.name), now = context.currentTime;
+        if (!this.#limiter.admit(cue.name, now, take === null ? cueSeconds(cue.name) : takeSeconds(take, cue))) continue;
+        if (take === null) playCue(context, output, cue, now); else playTake(context, output, take, cue, now);
       }
     } catch {
       this.close();

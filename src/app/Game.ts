@@ -62,7 +62,7 @@ export interface BeltOutcome { readonly state: GameState; readonly best: number;
 /** Always one that has a belt code. */
 export const freshSeed = (): number => (crypto.getRandomValues(new Uint32Array(1))[0] ?? 1) % CODES;
 /** What is heard while two rocks are brought together. */
-const NOISES: Readonly<Record<Noise, CueName>> = { roar: 'roar', siren: 'siren', grind: 'grind', touch: 'thud', crack: 'thud', fall: 'thud', bridge: 'dock', laid: 'place', done: 'gate', boat: 'whoosh', over: 'built', back: 'refuse', burst: 'boom', round: 'gun', dark: 'powerCut', lit: 'chime' };
+const NOISES: Readonly<Record<Noise, CueName>> = { roar: 'roar', siren: 'siren', horn: 'horn', grind: 'grind', touch: 'thud', crack: 'thud', fall: 'thud', bridge: 'dock', laid: 'place', done: 'gate', boat: 'whoosh', over: 'built', back: 'refuse', burst: 'boom', round: 'gun', dark: 'powerCut', lit: 'chime' };
 const LESS_MOTION = '(prefers-reduced-motion: reduce)';
 const ENDING_SECONDS = 1.8;
 /** After the last button of the new story nothing explodes any more. It only has to be seen to go down. */
