@@ -17,15 +17,19 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "screenshots": "playwright test --config playwright.screenshots.config.ts",
-    "verify": "npm run lint && npm run typecheck && npm run test && npm run build"
+    "verify": "npm run lint && npm run typecheck && npm run test && npm run build",
+    "cap:sync": "npm run build && npx cap sync ios"
   },
   "dependencies": {
+    "@capacitor/core": "^9.2.1",
     "@fontsource/chakra-petch": "^5.2.0",
     "pixi.js": "^8.19.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "1.63.0",
     "@testing-library/jest-dom": "^6.6.3",
