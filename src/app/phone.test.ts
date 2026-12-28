@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { newShip } from '@game/hulls';
 import { deal, newProfile, type Profile } from '@progress/profile';
+import { Music } from './audio/music';
+import { SoundEngine } from './audio/SoundEngine';
 import { Game } from './Game';
 
 /** What happens to a game when the phone has other things to do. */
@@ -80,4 +83,30 @@ it('lets go of the pictures of the show before it flies', async () => {
   game.startCharter('union', false);
   // The words of the story come first.
   await vi.waitFor(() => { expect(stage.did).toEqual(['hold 0', 'flight']); }, 10_000);
+});
+it('tells the music of every frame: where we are, whether there is an enemy over our rock, and whether we are at the harbour', async () => {
+  const step = vi.spyOn(Music.prototype, 'step').mockImplementation(() => undefined), game = await playing(), state = game.session?.state;
+  if (state === undefined) throw new Error('It plays');
+  const told = (): unknown[] | undefined => { stage.frame(0.05); return step.mock.lastCall; };
+  game.session?.setSpeed(0);
+  expect(told()).toEqual([0.05, 'play', false, false]);
+  const [ours] = state.rocks;
+  ours.ships.push(newShip(state, 'hollum', 'raider', { x: 0, y: -400, heading: Math.PI / 2 }));
+  expect(told()).toEqual([0.05, 'play', true, false]);
+  // Then it is our ships that are over a rock of theirs.
+  Object.assign(ours, { owner: 'grund' });
+  expect(told()).toEqual([0.05, 'play', false, false]);
+  Object.assign(ours, { owner: 'us' });
+  state.harbour.phase = 'gate';
+  expect(told()?.[3]).toBe(true);
+});
+it('passes on what is turned on and off before it wakes the sound, and closes it when nothing is left to hear', async () => {
+  const did: string[] = [], game = await playing();
+  vi.spyOn(Music.prototype, 'on', 'set').mockImplementation((on) => { did.push(`music ${String(on)}`); });
+  vi.spyOn(SoundEngine.prototype, 'unlock').mockImplementation(() => { did.push('unlock'); });
+  vi.spyOn(SoundEngine.prototype, 'close').mockImplementation(() => { did.push('close'); });
+  const set = (change: Parameters<Game['set']>[0]): string[] => { did.length = 0; game.set(change); return did; };
+  expect(set({ music: false })).toEqual(['music false', 'unlock']);
+  expect(set({ music: true, sound: false, voices: false })).toEqual(['close', 'music true', 'unlock']);
+  expect(set({ music: false })).toEqual(['music false', 'close']);
 });

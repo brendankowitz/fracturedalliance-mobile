@@ -12,6 +12,10 @@ import { tuneUrl, type Piece } from './tunes';
 export const QUIET = 60, TITLE_AGAIN = 180, FIGHT_AGAIN = 240;
 /** Seconds in which a piece gives way to the next, and in which it dies away for a scene that has none. */
 const GIVES_WAY = 1.5, FOR_A_SCENE = 3;
+/** Seconds without an enemy after which a fight is over. The next wave may be just behind the first. */
+export const FIGHT_OVER = 6;
+/** Seconds that a piece may take to come, and before one that did not come is asked for again. */
+export const TOO_LATE = 30;
 
 /** What each screen is for the music. A scene has its own voices, and none of it. After a contract what plays goes on, and nothing begins. */
 const PLACES: Readonly<Record<Screen, 'title' | 'play' | 'after' | 'scene'>> = {
@@ -30,38 +34,59 @@ export class Music {
   #piece: Piece | null = null;
   /** Since when nothing plays. */
   #quiet = 0;
+  /** When each was last heard, and when it last did not come. */
   readonly #ended = new Map<Piece, number>();
+  readonly #missed = new Map<Piece, number>();
+  /** Whether what is on its way has begun. */
+  #heard = false;
+  /** When there was last an enemy. */
+  #fought = -Infinity;
+  /** Ends the wait for a file. */
+  #enough: AbortController | null = null;
   /** Counts up with every piece, so that one that comes too late is known. */
   #turn = 0;
   #calm: Piece = 'calm-2';
 
   constructor(player: Player) { this.#player = player; }
 
-  set on(on: boolean) { this.#on = on; if (!on) this.#stop(0.1); }
+  set on(on: boolean) {
+    // Whoever turns it on wants to hear some.
+    if (on && !this.#on) { this.#ended.clear(); this.#missed.clear(); this.#quiet = -Infinity; }
+    this.#on = on;
+    if (!on) this.#stop(0.1);
+  }
 
-  step(seconds: number, screen: Screen, fought: boolean): void {
+  /** `spoken` is for a scene with voices that has no screen of its own. */
+  step(seconds: number, screen: Screen, fought: boolean, spoken = false): void {
     if (!this.#on || !this.#player.awake) return;
     this.#now += seconds;
-    const place = PLACES[screen], fight = place === 'play' && fought;
+    if (fought) this.#fought = this.#now;
+    const place = spoken && PLACES[screen] === 'play' ? 'scene' : PLACES[screen], fight = place === 'play' && this.#now - this.#fought < FIGHT_OVER;
     if (place === 'scene' || (this.#piece === 'battle' && !fight && place !== 'after')) { this.#stop(FOR_A_SCENE); return; }
-    if (fight && this.#piece !== 'battle' && this.#rested('battle', FIGHT_AGAIN)) this.#begin('battle');
+    if (fight && fought && this.#piece !== 'battle' && this.#rested('battle', FIGHT_AGAIN)) this.#begin('battle');
     else if (this.#piece !== null || place === 'after') return;
     // Whoever is in the game with the first touch hears it there.
-    else if (place === 'title' ? this.#rested('title', TITLE_AGAIN) : !this.#ended.has('title')) this.#begin('title');
+    else if (place === 'title' ? this.#rested('title', TITLE_AGAIN) : this.#rested('title', Infinity)) this.#begin('title');
     else if (place === 'play' && !fight && this.#now - this.#quiet >= QUIET) this.#begin(this.#calm = this.#calm === 'calm-1' ? 'calm-2' : 'calm-1');
   }
 
-  #rested(piece: Piece, seconds: number): boolean { return this.#now - (this.#ended.get(piece) ?? -Infinity) >= seconds; }
+  #rested(piece: Piece, seconds: number): boolean {
+    const ended = this.#ended.get(piece);
+    return (ended === undefined || this.#now - ended >= seconds) && this.#now - (this.#missed.get(piece) ?? -Infinity) >= TOO_LATE;
+  }
   #begin(piece: Piece): void {
     this.#stop(GIVES_WAY);
     this.#piece = piece;
     void this.#play(piece, this.#turn);
   }
   async #play(piece: Piece, turn: number): Promise<void> {
-    const url = tuneUrl(piece), file = url === undefined ? null : await fetch(url).then((answer) => (answer.ok ? answer.arrayBuffer() : null)).catch(() => null);
+    const url = tuneUrl(piece), enough = this.#enough = new AbortController(), clock = setTimeout(() => { enough.abort(); }, TOO_LATE * 1000);
+    const file = url === undefined ? null : await fetch(url, { signal: enough.signal }).then((answer) => (answer.ok ? answer.arrayBuffer() : null)).catch(() => null);
+    clearTimeout(clock);
     const sound = file === null || turn !== this.#turn ? null : await this.#player.decode(file);
     if (turn !== this.#turn) return;
-    if (sound !== null) await this.#player.playMusic(sound);
+    if (sound === null) this.#missed.set(piece, this.#now);
+    else { this.#heard = true; await this.#player.playMusic(sound); }
     if (turn === this.#turn) this.#over();
   }
   #stop(seconds: number): void {
@@ -71,8 +96,11 @@ export class Music {
   }
   #over(): void {
     this.#turn += 1;
-    if (this.#piece !== null) this.#ended.set(this.#piece, this.#now);
+    this.#enough?.abort();
+    this.#enough = null;
+    if (this.#piece !== null && this.#heard) this.#ended.set(this.#piece, this.#now);
     this.#piece = null;
+    this.#heard = false;
     this.#quiet = this.#now;
   }
 }
