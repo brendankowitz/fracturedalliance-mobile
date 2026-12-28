@@ -2,7 +2,8 @@ import type { Application } from 'pixi.js';
 import { Container, Texture } from 'pixi.js';
 import { expect, it } from 'vitest';
 import type { Art } from './art';
-import { Flight } from './Flight';
+import { BREATH, Flight } from './Flight';
+import { OPENING } from './scenes/Opening';
 
 const app = { stage: new Container(), screen: { width: 390, height: 844 } } as unknown as Application;
 const art = { later: () => Promise.resolve(Texture.EMPTY), still: () => Texture.EMPTY, glow: Texture.EMPTY, flame: [Texture.EMPTY] } as unknown as Art;
@@ -32,4 +33,8 @@ it('burns from the first moment to the last, a breath every second', () => {
   expect(roars.length).toBeGreaterThanOrEqual(8);
   expect([roars[0] ?? 9, Math.max(...roars), roars.at(-1) ?? 9].map((n) => Math.round(n * 2) / 2)).toEqual([0.5, 1, 0.5]);
   flight.destroy();
+});
+it('takes its first breath just when the last one of the opening is over', () => {
+  const last = Math.max(...OPENING.sounds.filter(({ noise }) => noise === 'roar').map(({ at }) => at));
+  expect(OPENING.seconds - last).toBeCloseTo(BREATH);
 });

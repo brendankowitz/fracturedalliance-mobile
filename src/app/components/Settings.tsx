@@ -11,7 +11,7 @@ export function Switches({ game }: { readonly game: Game }): ReactElement {
   const { sound, leftHanded } = game.profile.settings;
   return (
     <>
-      <Switch name="Sound" line={isIphone() ? 'Nothing to hear? Turn off silent mode' : 'Everything you hear can also be seen'} on={sound} flip={() => { game.set({ sound: !sound }); }} />
+      <Switch name="Sound" line={isIphone() ? 'No sound? Turn off silent mode' : 'Everything you hear can also be seen'} on={sound} flip={() => { game.set({ sound: !sound }); }} />
       <Switch name="Music" line="A tune now and then" on={game.music} flip={() => { game.set({ music: !game.music }); }} />
       <Switch name="Voices" line="Every word can also be read" on={game.voices} flip={() => { game.set({ voices: !game.voices }); }} />
       <Switch name="Left-handed" line="Buttons swap sides" on={leftHanded} flip={() => { game.set({ leftHanded: !leftHanded }); }} />

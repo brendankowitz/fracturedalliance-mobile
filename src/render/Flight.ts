@@ -34,7 +34,7 @@ const HOOP = { across: 140, deep: 44, lamps: 10 } as const, SPARE = 44;
 /** How it begins, which is also how the scene before the very first one ends: how large the rock is, how far down the screen its middle, and how hard the engines burn. */
 export const FLIGHT = { rock: 0.52, middle: 0.6, idle: 0.25 } as const;
 /** Seconds from one breath of the engines to the next. Each lasts longer than that, so they never stop. */
-const BREATH = 1;
+export const BREATH = 1;
 /** Seconds in which the rest of the picture comes. */
 const COMES = 0.8;
 /** Two rocks are wider than one. Both are drawn smaller then, and the hoops are larger, so that as much is to spare as before. */

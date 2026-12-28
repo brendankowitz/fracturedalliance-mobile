@@ -4,7 +4,7 @@ import { cellOf, ground, type Point } from '@game/board';
 import { inPicture } from '@game/raid';
 import { sizeOf, type Art } from '../art';
 import { Bells } from '../Bells';
-import { FLIGHT } from '../Flight';
+import { BREATH, FLIGHT } from '../Flight';
 import { Lights } from '../Lights';
 import { along, DOCK } from '../paths';
 import { Turned } from '../Turned';
@@ -94,7 +94,8 @@ function walker(lights: Lights, x: number, y: number, much: number): void {
   lights.spot(x, y, 5, 0xfff4d8, much);
 }
 
+/** The engines breathe in time with the flight, whose first breath follows the last one here. */
 export const OPENING: Telling = {
   needs: ['anvil-lamps'], seconds: AT.over, dawns: 1.1, fades: 0, draw,
-  sounds: [{ at: AT.out, noise: 'dark', strength: 0.5 }, { at: AT.casts, noise: 'bridge' }, { at: AT.comes + 0.3, noise: 'boat', strength: 0.5 }, { at: AT.lands, noise: 'touch', strength: 0.35 }, { at: AT.lit, noise: 'lit' }, ...[0.6, 0.7, 0.8].map((strength, n) => ({ at: AT.engines + n, noise: 'roar', strength }) as const)],
+  sounds: [{ at: AT.out, noise: 'dark', strength: 0.5 }, { at: AT.casts, noise: 'bridge' }, { at: AT.comes + 0.3, noise: 'boat', strength: 0.5 }, { at: AT.lands, noise: 'touch', strength: 0.35 }, { at: AT.lit, noise: 'lit' }, ...[0.6, 0.75].map((strength, n) => ({ at: AT.over + (n - 2) * BREATH, noise: 'roar', strength }) as const)],
 };
