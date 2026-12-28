@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Cue } from './cues';
 import { SoundEngine } from './SoundEngine';
-import { playTake, Sounds, takeSeconds, type Take } from './sounds';
+import { playTake, Sounds, takeSeconds, unpack, type Take } from './sounds';
 import { playCue } from './synth';
 
 const RATE = 1000;
@@ -11,13 +11,16 @@ class Param { value = 1; setValueCurveAtTime = vi.fn<(curve: Float32Array, when:
 class Gain { gain = new Param(); connect = <T>(to: T): T => to; }
 class Source { buffer: unknown = null; playbackRate = new Param(); loop = false; loopStart = 0; loopEnd = 0; connect = <T>(to: T): T => to; start = vi.fn(); stop = vi.fn(); }
 const made: Context[] = [];
+let decoding: (file: ArrayBuffer, by: Context) => Promise<AudioBuffer>;
 class Context {
   state = 'running'; currentTime = 0; destination = {}; onstatechange: (() => void) | null = null;
   readonly sources: Source[] = []; readonly gains: Gain[] = [];
   constructor() { made.push(this); }
   createGain = (): Gain => { const gain = new Gain(); this.gains.push(gain); return gain; };
   createBufferSource = (): Source => { const source = new Source(); this.sources.push(source); return source; };
-  decodeAudioData = (): Promise<AudioBuffer> => Promise.resolve(sounding(0.03, 0.2));
+  decodeAudioData = (file: ArrayBuffer): Promise<AudioBuffer> => decoding(file, this);
+  suspend = (): Promise<void> => { this.state = 'suspended'; this.onstatechange?.(); return Promise.resolve(); };
+  resume = (): Promise<void> => { this.state = 'running'; this.onstatechange?.(); return Promise.resolve(); };
   close = (): Promise<void> => { this.state = 'closed'; return Promise.resolve(); };
 }
 vi.mock('./synth', async (real) => ({ ...await real<typeof import('./synth')>(), createOutput: () => ({}), playCue: vi.fn() }));
@@ -32,25 +35,27 @@ function packed(takes: Readonly<Record<string, readonly number[]>>, magic = 'AAF
   pack.set(head, 8);
   return pack.buffer;
 }
-let asked = 0, net: () => Promise<Response>;
+let asked = 0, net: (url: string, how?: RequestInit) => Promise<Response>;
 const serve = (pack: ArrayBuffer) => (): Promise<Response> => Promise.resolve(new Response(pack));
 beforeEach(() => {
   vi.useFakeTimers();
-  made.length = 0; asked = 0; net = serve(packed({ tap: [1, 2], gun: [3, 4, 5] }));
+  made.length = 0; asked = 0; decoding = decode; net = serve(packed({ tap: [1, 2], gun: [3, 4, 5] }));
   vi.mocked(playCue).mockClear();
   vi.stubGlobal('AudioContext', Context);
-  vi.stubGlobal('fetch', vi.fn(() => { asked += 1; return net(); }));
+  vi.stubGlobal('fetch', vi.fn((url: string, how?: RequestInit) => { asked += 1; return net(url, how); }));
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 const settle = async (): Promise<void> => { await vi.advanceTimersByTimeAsync(0); };
 const decode = (): Promise<AudioBuffer> => Promise.resolve(sounding(0.03, 0.2));
+/** Always awake. */
+const ear = (how: (file: ArrayBuffer) => Promise<AudioBuffer | null> = decode): Parameters<Sounds['bring']>[0] => ({ awake: true, sleeps: 0, whenAwake: () => Promise.resolve(), decode: how });
 
 it('decodes what is likely to be heard first, three at a time, and what is wanted before that', async () => {
   const waiting: (() => void)[] = [], begun: number[] = [], sounds = new Sounds('effects.pack');
   net = serve(packed({ won: [1], dig: [2], boom: [3, 4], thud: [5], tap: [6, 7] }));
   const slow = (file: ArrayBuffer): Promise<AudioBuffer> => { begun.push(file.byteLength); return new Promise((come) => { waiting.push(() => { come(sounding(0, 0.2)); }); }); };
-  sounds.bring(slow);
-  sounds.bring(slow);
+  sounds.bring(ear(slow));
+  sounds.bring(ear(slow));
   await settle();
   expect(begun).toEqual([6, 7, 2]);
   expect(sounds.pick('thud')).toBeNull();
@@ -62,9 +67,9 @@ it('decodes what is likely to be heard first, three at a time, and what is wante
 });
 it('leaves out the silence of the encoder, and never plays the same take twice in a row', async () => {
   const sounds = new Sounds('effects.pack');
-  sounds.bring(decode);
+  sounds.bring(ear());
   await settle();
-  const picked = Array.from({ length: 40 }, () => sounds.pick('gun'));
+  const picked = Array.from({ length: 40 }, () => { const take = sounds.pick('gun'); if (take !== null) sounds.played('gun', take); return take; });
   expect(new Set(picked).size).toBe(3);
   expect(picked.every((take, n) => take !== null && take !== picked[n - 1])).toBe(true);
   expect(picked[0]?.from).toBeCloseTo(0.03);
@@ -73,14 +78,14 @@ it('leaves out the silence of the encoder, and never plays the same take twice i
 it.each<[string, () => Promise<Response>]>([['no net', () => Promise.reject(new Error('no net'))], ['no such file', () => Promise.resolve(new Response(null, { status: 404 }))]])('asks again after a while when there is %s', async (_, none) => {
   const good = net, sounds = new Sounds('effects.pack');
   net = none;
-  sounds.bring(decode);
+  sounds.bring(ear());
   await settle();
   net = good;
-  sounds.bring(decode);
+  sounds.bring(ear());
   await settle();
   expect([asked, sounds.pick('tap')]).toEqual([1, null]);
   await vi.advanceTimersByTimeAsync(30_000);
-  sounds.bring(decode);
+  sounds.bring(ear());
   await settle();
   expect(asked).toBe(2);
   expect(sounds.pick('tap')).not.toBeNull();
@@ -89,25 +94,25 @@ const whole = packed({ tap: [1, 2] }), broken: Readonly<Record<string, ArrayBuff
   empty: new ArrayBuffer(0), 'a page that says something else': new TextEncoder().encode('<!DOCTYPE html><html></html>').buffer, 'of another kind': packed({ tap: [1] }, 'NOPE'),
   'cut off in its index': whole.slice(0, 14), 'without a list': (() => { const pack = whole.slice(0); new Uint8Array(pack).fill(0x20, 8, 12); return pack; })(),
 };
-it.each(Object.keys(broken))('gives up on a pack that is %s', async (how) => {
+it.each(Object.keys(broken))('gives up after three times on a pack that is %s', async (how) => {
   const sounds = new Sounds('effects.pack');
   net = serve(broken[how] ?? whole);
-  for (let n = 0; n < 3; n += 1) { sounds.bring(decode); await vi.advanceTimersByTimeAsync(30_000); }
-  expect([asked, sounds.pick('tap')]).toEqual([1, null]);
+  for (let n = 0; n < 5; n += 1) { sounds.bring(ear()); await vi.advanceTimersByTimeAsync(30_000); }
+  expect([asked, sounds.pick('tap')]).toEqual([3, null]);
 });
 it('leaves out what is no sound, after it has tried three times, and has all the others', async () => {
   const sounds = new Sounds('effects.pack'), bad = vi.fn((file: ArrayBuffer) => (file.byteLength === 1 ? Promise.resolve(null) : file.byteLength === 2 ? Promise.reject(new Error('no sound')) : decode()));
-  for (let n = 0; n < 6; n += 1) { sounds.bring(bad); await vi.advanceTimersByTimeAsync(30_000); }
+  for (let n = 0; n < 6; n += 1) { sounds.bring(ear(bad)); await vi.advanceTimersByTimeAsync(30_000); }
   expect([asked, bad.mock.calls.length, sounds.pick('tap')]).toEqual([1, 3 + 2 * 3, null]);
   expect(sounds.pick('gun')).not.toBeNull();
 });
 it('does not wait for ever for a context that has gone', async () => {
   const sounds = new Sounds('effects.pack');
   net = serve(packed({ tap: [1] }));
-  sounds.bring(() => new Promise(() => undefined));
+  sounds.bring(ear(() => new Promise(() => undefined)));
   await vi.advanceTimersByTimeAsync(10_000);
   await vi.advanceTimersByTimeAsync(30_000);
-  sounds.bring(decode);
+  sounds.bring(ear());
   await settle();
   expect(sounds.pick('tap')).not.toBeNull();
   expect(asked).toBe(1);
@@ -170,4 +175,82 @@ it.each([['roar', 0.73], ['roar', 1], ['grind', 0.85], ['grind', 1.3]] as const)
     expect(Math.min(...power)).toBeGreaterThan(0.9);
     expect(Math.max(...power) / Math.min(...power)).toBeLessThan(2.1);
   }
+});
+
+/** The engine as the game uses it, with every noise it has played. */
+function engine(): { sound: SoundEngine; at: (now: number, cues: readonly Cue[]) => void } {
+  const sound = new SoundEngine(() => undefined);
+  sound.unlock();
+  return { sound, at: (now, cues) => { const context = made.at(-1); if (context !== undefined) context.currentTime = now; sound.play(cues); } };
+}
+it('decodes nothing while the sound is asleep, no more than three at once when it wakes, and loses none of them by it', async () => {
+  const { sound, at } = engine(), coming: (() => void)[] = [];
+  let most = 0, begun = 0;
+  net = serve(packed({ tap: [1, 2, 3, 4], won: [5, 6, 7, 8], gun: [9, 10, 11, 12] }));
+  decoding = () => { begun += 1; return new Promise((come) => { coming.push(() => { come(sounding(0, 0.1)); }); most = Math.max(most, coming.length); }); };
+  at(0, []);
+  sound.suspend();
+  await vi.advanceTimersByTimeAsync(55_000);
+  expect(begun).toBe(0);
+  sound.resume();
+  await settle();
+  while (coming.length > 0) { coming.shift()?.(); await settle(); }
+  expect([begun, most]).toEqual([12, 3]);
+  at(1, [{ name: 'tap' }]);
+  expect(playCue).not.toHaveBeenCalled();
+});
+it('does not count it against a noise when the sound falls asleep, or is made anew, while it is decoded', async () => {
+  const { sound, at } = engine();
+  net = serve(packed({ tap: [1] }));
+  // Nobody hears again from a context that has been closed.
+  decoding = () => new Promise(() => undefined);
+  for (let n = 0; n < 4; n += 1) {
+    at(n, []);
+    await vi.advanceTimersByTimeAsync(1000);
+    sound.suspend();
+    await vi.advanceTimersByTimeAsync(70_000);
+    sound.resume();
+    sound.unlock();
+  }
+  expect(made).toHaveLength(5);
+  decoding = decode;
+  await vi.advanceTimersByTimeAsync(11_000);
+  at(9, [{ name: 'tap' }]);
+  expect([asked, vi.mocked(playCue).mock.calls.length, made.at(-1)?.sources.length]).toEqual([1, 0, 1]);
+});
+it('does not play the same take twice in a row, whatever was refused in between', async () => {
+  const { at } = engine();
+  net = serve(packed({ gun: [1, 2] }));
+  at(0, []);
+  await settle();
+  for (let n = 1; n <= 10; n += 1) { at(n, [{ name: 'gun' }]); at(n + 0.01, [{ name: 'gun' }]); at(n + 0.02, [{ name: 'gun' }, { name: 'gun' }]); at(n + 0.03, [{ name: 'gun' }]); at(n + 0.04, [{ name: 'gun' }]); }
+  const heard = made[0]?.sources.map(({ buffer }) => buffer) ?? [];
+  expect(heard).toHaveLength(10);
+  expect(heard.every((take, n) => take !== heard[n - 1])).toBe(true);
+});
+it.each<[string, (whole: ArrayBuffer) => ArrayBuffer]>([
+  ['cut off within its sounds', (whole) => whole.slice(0, whole.byteLength - 1)],
+  ...([[-1, 2], [0.5, 2], [0, 0], [0, -1], [0, 1.5], [0, 99], ['0', 2], [null, 2]] as const).map(([at, bytes]): [string, () => ArrayBuffer] => [`with ${JSON.stringify([at, bytes])} in its index`, () => {
+    const head = new TextEncoder().encode(JSON.stringify({ tap: [[at, bytes]] })), pack = new Uint8Array(8 + head.length + 5);
+    pack.set(new TextEncoder().encode('AAFX'));
+    new DataView(pack.buffer).setUint32(4, head.length, true);
+    pack.set(head, 8);
+    return pack.buffer;
+  }]),
+])('does not take a pack %s for a good one', (_, spoil) => { expect(() => unpack(spoil(packed({ tap: [2, 3] })))).toThrow(); });
+it('asks for the pack anew when something else came in its place, but only three times', async () => {
+  const { at } = engine(), page = serve(new TextEncoder().encode('<!DOCTYPE html><title>Sign in to the wifi</title>').buffer), hows: (RequestCache | undefined)[] = [], good = net;
+  net = (_, how) => { hows.push(how?.cache); return page(); };
+  for (let n = 0; n < 2; n += 1) { at(n, []); await vi.advanceTimersByTimeAsync(30_000); }
+  expect(hows).toEqual([undefined, 'reload']);
+  net = (url, how) => { hows.push(how?.cache); return good(url); };
+  at(3, []);
+  await settle();
+  at(4, [{ name: 'tap' }]);
+  expect([hows, made[0]?.sources.length]).toEqual([[undefined, 'reload', 'reload'], 1]);
+
+  const another = engine();
+  asked = 0; net = page;
+  for (let n = 0; n < 6; n += 1) { another.at(n, []); await vi.advanceTimersByTimeAsync(30_000); }
+  expect(asked).toBe(3);
 });

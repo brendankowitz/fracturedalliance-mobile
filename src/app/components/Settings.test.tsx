@@ -46,3 +46,11 @@ it('says nothing to whoever had turned the sound off, until they ask for it. The
   game.cue('tap');
   expect(play).not.toHaveBeenCalled();
 });
+it.each<[Partial<Settings>, number]>([[{ sound: true }, 1], [{ sound: false, voices: true, music: false }, 0], [{ sound: false, voices: false, music: true }, 0]])('fetches the noises with the first touch, but only for whoever wants them: %o', (settings, times) => {
+  open(NEW_TALE, settings);
+  vi.stubGlobal('AudioContext', class { state = 'running'; currentTime = 0; destination = {}; createGain = (): unknown => ({ gain: {}, connect: () => undefined }); createDynamicsCompressor = (): unknown => ({ threshold: {}, knee: {}, ratio: {}, attack: {}, release: {}, connect: () => undefined }); });
+  const fetched = vi.fn<(url: string) => Promise<Response>>(() => new Promise(() => undefined));
+  vi.stubGlobal('fetch', fetched);
+  window.dispatchEvent(new Event('pointerup'));
+  expect(fetched.mock.calls.filter(([url]) => url.includes('effects'))).toHaveLength(times);
+});

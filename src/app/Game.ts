@@ -667,7 +667,10 @@ export class Game {
   get music(): boolean { const { music, sound } = this.profile.settings; return music ?? sound; }
   get #audible(): boolean { return this.profile.settings.sound || this.voices || this.music; }
   /** Only ever inside a tap, and only for whoever wants to hear anything. */
-  #unlock(): void { if (this.#audible) this.#sound.unlock(); }
+  #unlock(): void {
+    if (this.#audible) this.#sound.unlock();
+    if (this.profile.settings.sound) this.#sound.bringNoises();
+  }
   /** Passes the settings on to those who cannot ask for them. */
   #settled(): void { speech.on = this.voices; this.#music.on = this.music; motion.calm = this.calm; rockName.is = this.profile.rock; if (this.#demo !== null) this.#demo.calm = this.calm; }
   set(change: Partial<Settings>): void {

@@ -59,6 +59,8 @@ export class SoundEngine {
   readonly #interrupted: () => void;
   /** Since when, or null while awake. */
   #asleep: number | null = null;
+  /** Counts up whenever it falls asleep, or its context is closed. */
+  #sleeps = 0;
 
   /** `interrupted` is told when the phone takes the sound for a call, which can happen without hiding the game. */
   constructor(interrupted: () => void) { this.#interrupted = interrupted; }
@@ -103,10 +105,13 @@ export class SoundEngine {
     }
   }
 
+  /** Fetches the noises, once there is a context. For whoever has them on: the sound may be awake only for the voices or the music. */
+  bringNoises(): void { if (this.#context !== null) this.#sounds.bring(this); }
+
   play(cues: readonly Cue[]): void {
     const context = this.#context;
     const output = this.#output;
-    if (context !== null) this.#sounds.bring((file) => this.decode(file));
+    this.bringNoises();
     // A context that is not running holds its clock still, so anything queued on it now would
     // all arrive at once when it woke.
     if (context === null || output === null || context.state !== 'running') return;
@@ -116,13 +121,16 @@ export class SoundEngine {
       for (const cue of [...cues].sort((a, b) => Number(isAlert(b.name)) - Number(isAlert(a.name)))) {
         const take = this.#sounds.pick(cue.name), now = context.currentTime;
         if (!this.#limiter.admit(cue.name, now, take === null ? cueSeconds(cue.name) : takeSeconds(take, cue))) continue;
-        if (take === null) playCue(context, output, cue, now); else playTake(context, output, take, cue, now);
+        if (take === null) { playCue(context, output, cue, now); continue; }
+        this.#sounds.played(cue.name, take);
+        playTake(context, output, take, cue, now);
       }
     } catch {
       this.close();
     }
   }
 
+  get sleeps(): number { return this.#sleeps; }
   get awake(): boolean { return this.#context?.state === 'running' && this.#asleep === null; }
   /** After the first tap, or after the next one when the phone has taken the sound away. */
   whenAwake(): Promise<void> { return this.awake ? Promise.resolve() : new Promise((wake) => { this.#waiting.add(wake); }); }
@@ -212,6 +220,7 @@ export class SoundEngine {
   suspend(): void {
     // Told twice, as when the headphones come out in a pocket, it has slept since the first time.
     this.#asleep ??= Date.now();
+    this.#sleeps += 1;
     if (this.#context !== null && this.#context.state === 'running') ignore(this.#context.suspend());
   }
 
@@ -241,6 +250,7 @@ export class SoundEngine {
     const context = this.#context, tune = this.#tune;
     this.#tune = null;
     if (context !== null && tune !== null) this.#keptTune = { sound: tune.sound, from: Math.min(tune.sound.duration, context.currentTime - tune.began), over: tune.over };
+    this.#sleeps += 1;
     this.#context = null;
     this.#output = null;
     this.#noises = null;
