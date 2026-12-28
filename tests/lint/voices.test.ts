@@ -33,6 +33,10 @@ function wrongIn(folder: string): string[] {
 }
 
 it('every recorded voice belongs to a line, and is no longer than it should be', () => { expect(wrongIn('design/voices')).toEqual([]); });
+it('they are no more than 7 MB together', () => {
+  const folder = 'design/voices', bytes = (existsSync(folder) ? readdirSync(folder) : []).reduce((sum, file) => sum + statSync(join(folder, file)).size, 0);
+  expect(bytes).toBeLessThan(7_000_000);
+});
 it('finds what is wrong with them', () => {
   const folder = mkdtempSync(join(tmpdir(), 'voices-'));
   try {
