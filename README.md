@@ -3,7 +3,7 @@
 # Asteroid Alliance
 
 **Run a mining colony on an asteroid, in the wreck of a broken world.**
-Dig, trade, keep everyone breathing, and keep the roof on when the Chelk come.
+Dig, trade, keep everyone breathing, and keep the roof on when Magistrate Vex and their ships come.
 
 [**▶ Play it**](https://brendankowitz.github.io/fracturedalliance-mobile/) · TypeScript · React · PixiJS
 
@@ -30,8 +30,8 @@ spare and they pay double rent. Run short of air or water and they leave on the 
 **The hauler comes every 12 days.** Hold an ore to stream crates into its hold. Every crate you sell pushes
 its price down, so it pays to wait, and to sell a mix. Waiting needs vaults, and raiders love vaults.
 
-**Better guns are ordered, not found.** You start with a pop gun. Plans for a twin turret come on the next
-hauler, so order them before you need them.
+**Better guns are ordered, not found.** The first gun you can build is a pop gun. Plans for a twin turret
+come on the next hauler, so order them before you need them.
 
 **Going badly?** Start the same contract again on the same rock. It costs no licence.
 
@@ -49,8 +49,8 @@ you say has a price, and it is always on the button.
 And every contract turns up a **recording**: a few seconds from that night. Your employer would like it in the
 furnace, and pays for it. You can also keep it.
 
-Nine contracts lead from there to what happened, and to what becomes of the belt. **How it ends is up to you, and there is
-more than one way.**
+Seven contracts in one run, out of nine in all, lead to what happened, and to what becomes of the belt. **How it ends is
+up to you, and there is more than one way.**
 
 <img src="docs/screenshots/story.jpg" width="100%" alt="The opening: steering the asteroid through beacons with three engines burning underneath. A call from Magistrate Vex, a red crab in a collar, on a pane of glass over the rock. The second recording, on a scorched piece of metal, with two buttons: keep it, or burn it." />
 
@@ -101,7 +101,7 @@ All of them can be played, to the end.
 | **7. The harbour** | One last journey |
 | **Open belt** | A quick game with a belt of the day, once you have won contract 2 |
 
-A charter that you began before the story changed goes on in the old one, to its end.
+If you played before December 2026, the charter that you began then goes on in the old story, to its end.
 
 After one visit it also plays without a connection. Add it to the home screen, and it fills the whole screen.
 
@@ -130,7 +130,8 @@ no clock and no `Math.random`, and lint stops anyone adding them. The same seed 
 **Every picture is ours, and made in code.** Buildings, ships, rocks and faces are modelled in Python and
 rendered with Blender. Ships are rendered at 24 headings and turrets at 72, under one light, so they always face what they are doing.
 
-**So is every sound.** Web Audio makes them as they play.
+**Every sound but the voices is made by the game itself**, with Web Audio, as it plays. The voices of the key scenes are
+recorded with ElevenLabs' synthetic voices.
 
 **Balance is played, not guessed.** Scripted players run whole contracts on many rocks, some of them careful and some of them
 not. Only building mines loses. Growing a colony wins. Silence mostly loses where talking wins. Every way through the

@@ -616,6 +616,5 @@ All nine contracts, both endings, the open belt and the two belts after the stor
 
 ## Still open
 
-1. **Recorded voices.** The game can play them, and there are none yet.
-2. **Names.** Hollum, Grund and the four ores stand until something better turns up.
-3. **Agents.** They stay for now, and are the first thing to cut if the game feels crowded.
+1. **Names.** Hollum, Grund and the four ores stand until something better turns up.
+2. **Agents.** They stay for now, and are the first thing to cut if the game feels crowded.
