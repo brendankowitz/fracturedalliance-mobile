@@ -22,10 +22,16 @@ for (const size of [{ width: 390, height: 844 }, { width: 393, height: 852 }, { 
     for (const button of await page.locator('.faces button').all()) {
       await button.tap();
       await expect(button).toHaveAttribute('aria-pressed', 'true');
-      // The small one is whole as well, from the top of the hat to the chin.
+      // The small one is whole as well, from the top of the hat to the chin, also while they breathe in and lean closer, which is as large as a head gets.
       await expect.poll(() => button.evaluate((tile) => {
-        const { top, bottom } = tile.getBoundingClientRect(), boxes = [...tile.querySelectorAll('[data-piece="head"], [data-piece="hat"]')].map((piece) => piece.getBoundingClientRect());
-        return boxes.length > 0 && boxes.every((box) => box.top >= top && box.bottom <= bottom);
+        const { top, bottom } = tile.getBoundingClientRect(), bob = tile.querySelector<HTMLElement>('[data-piece="bob"]'), neck = tile.querySelector<HTMLElement>('[data-piece="neck"]');
+        const whole = (): boolean => { const boxes = [...tile.querySelectorAll('[data-piece="head"], [data-piece="hat"]')].map((piece) => piece.getBoundingClientRect()); return boxes.length > 0 && boxes.every((box) => box.top >= top && box.bottom <= bottom); };
+        if (bob === null || neck === null || !whole()) return false;
+        const were = [bob.style.transform, neck.style.transform];
+        bob.style.transform = 'scale(1.05)'; neck.style.transform = 'translateY(-0.6%)';
+        const still = whole();
+        [bob.style.transform, neck.style.transform] = [were[0] ?? '', were[1] ?? ''];
+        return still;
       })).toBe(true);
       await expect.poll(() => page.locator('.bust').evaluate((bust) => {
         const boxes = [...bust.querySelectorAll('[data-piece="head"], [data-piece="hat"]')].map((piece) => piece.getBoundingClientRect()), body = bust.querySelector('[data-piece="body"]')?.getBoundingClientRect(), panel = document.querySelector('.deck > .bottom')?.getBoundingClientRect();
