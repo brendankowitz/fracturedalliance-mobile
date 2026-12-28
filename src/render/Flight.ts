@@ -87,6 +87,8 @@ export class Flight {
       this.#drift.push({ view, light, pace: 0.7 + ((n * 31) % 10) / 12 });
     }
     this.#belt.addChild(...this.#drift.map((d) => d.view));
+    // It may be drawn once before it moves.
+    this.#streaks.alpha = this.#belt.alpha = 0;
     this.#gates = way.gates.map(() => ({ far: new Graphics(), near: new Graphics() }));
     const { beside = null } = way;
     if (beside !== null) this.#rock.addChild(this.#other(beside));
