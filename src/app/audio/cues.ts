@@ -17,3 +17,10 @@ export function cuesFor(events: readonly GameEvent[]): Cue[] {
     return TELLS.flatMap(({ cues }) => cues?.[event.type] ?? []);
   });
 }
+
+/** What a battle that is only looked at sounds like: the weapons, and what they do. Nobody has to be warned of anything. */
+const WEAPONS: ReadonlySet<CueName> = new Set<CueName>(['gun', 'zap', 'boom', 'wreck', 'shield', 'launch', 'racks', 'whoosh', 'falling', 'ripple', 'broadside', 'vents', 'glare']);
+/** How loud it is, beside the music. */
+const AFAR = 0.6;
+/** The battle behind the title. */
+export const fromAfar = (events: readonly GameEvent[]): Cue[] => cuesFor(events).filter(({ name }) => WEAPONS.has(name)).map((cue) => ({ ...cue, strength: AFAR * (cue.strength ?? 1) }));

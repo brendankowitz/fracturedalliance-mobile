@@ -33,6 +33,8 @@ const LIGHTS: Readonly<Partial<Record<ConditionId, readonly number[]>>> = { fest
 const HOOP = { across: 140, deep: 44, lamps: 10 } as const, SPARE = 44;
 /** How it begins, which is also how the scene before the very first one ends: how large the rock is, how far down the screen its middle, and how hard the engines burn. */
 export const FLIGHT = { rock: 0.52, middle: 0.6, idle: 0.25 } as const;
+/** Seconds from one breath of the engines to the next. Each lasts longer than that, so they never stop. */
+const BREATH = 1;
 /** Seconds in which the rest of the picture comes. */
 const COMES = 0.8;
 /** Two rocks are wider than one. Both are drawn smaller then, and the hoops are larger, so that as much is to spare as before. */
@@ -138,8 +140,8 @@ export class Flight {
   /** Where the finger is, as a place across the screen from -1 to 1. */
   steer(across: number): void { this.#aim = Math.max(-130, Math.min(130, across * 195)); }
 
-  /** Returns what has just happened, how many beacons are lit, and whether the flight is over. */
-  update(dt: number): { age: number; lit: number; passed: boolean; missed: boolean; met: boolean; done: boolean } {
+  /** Returns what has just happened, how many beacons are lit, and whether the flight is over. With every breath of the engines it tells how hard they burn, from 0 to 1. */
+  update(dt: number): { age: number; lit: number; passed: boolean; missed: boolean; met: boolean; roar: number | null; done: boolean } {
     const before = this.#age, { gates, over, passer } = this.#way;
     this.#age += dt;
     const easing = Math.min(1, this.#age / 2) * Math.min(1, Math.max(0, over - this.#age) / 3), push = FLIGHT.idle + (1 - FLIGHT.idle) * easing;
@@ -177,7 +179,7 @@ export class Flight {
       this.#drawHoop(hoop.near, n, since, 1);
       hoop.far.visible = hoop.near.visible = y > -640 && y < 460;
     });
-    return { age: this.#age, lit: this.#lit, passed, missed, met: passer !== null && before < passer.at && this.#age >= passer.at, done: this.#age >= over };
+    return { age: this.#age, lit: this.#lit, passed, missed, met: passer !== null && before < passer.at && this.#age >= passer.at, roar: before === 0 || Math.floor(before / BREATH) < Math.floor(this.#age / BREATH) ? push : null, done: this.#age >= over };
   }
   #lit = 0;
   /** Ships cross ahead of us in a wide curve, nose first, and leave on the far side. */

@@ -58,7 +58,7 @@ export class Voyage {
   }
 
   /** A word about each beacon, and then on with what there is to say of the place. Returns whether anything is new. */
-  hear({ age, lit, passed, missed }: ReturnType<Flight['update']>, dt: number): boolean {
+  hear({ age, lit, passed, missed }: Omit<ReturnType<Flight['update']>, 'roar'>, dt: number): boolean {
     const { said } = this, reached = passed || missed;
     this.#praise = reached ? PRAISE_SECONDS : this.#praise - dt;
     if (reached) { this.beacons.push(passed); this.said = passed ? PRAISE[lit - 1] ?? '' : 'Missed one. Nobody saw.'; }

@@ -96,5 +96,5 @@ function walker(lights: Lights, x: number, y: number, much: number): void {
 
 export const OPENING: Telling = {
   needs: ['anvil-lamps'], seconds: AT.over, dawns: 1.1, fades: 0, draw,
-  sounds: [{ at: AT.out, noise: 'dark', strength: 0.5 }, { at: AT.casts, noise: 'bridge' }, { at: AT.comes + 0.3, noise: 'boat', strength: 0.5 }, { at: AT.lands, noise: 'touch', strength: 0.35 }, { at: AT.lit, noise: 'lit' }, { at: AT.engines, noise: 'roar', strength: 0.7 }],
+  sounds: [{ at: AT.out, noise: 'dark', strength: 0.5 }, { at: AT.casts, noise: 'bridge' }, { at: AT.comes + 0.3, noise: 'boat', strength: 0.5 }, { at: AT.lands, noise: 'touch', strength: 0.35 }, { at: AT.lit, noise: 'lit' }, ...[0.6, 0.7, 0.8].map((strength, n) => ({ at: AT.engines + n, noise: 'roar', strength }) as const)],
 };
