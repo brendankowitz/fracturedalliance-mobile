@@ -17,6 +17,8 @@ import { neededFor, type Needed } from './needed';
 import { Pace } from './pace';
 import type { Scene } from './scene';
 
+export { postcard } from './Postcard';
+
 // Plain image elements load everywhere, whatever a page's security policy says about workers and fetches.
 if (loadTextures.config !== undefined) { loadTextures.config.preferWorkers = false; loadTextures.config.preferCreateImageBitmap = false; }
 
