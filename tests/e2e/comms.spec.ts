@@ -178,22 +178,30 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       expect([kept.blueprints.length, kept.picks, kept.path]).toEqual([2, 0, ['1', '2']]);
     });
 
-    test('skipping ahead to contract 4: two blueprints, the flight, and the first call', async ({ page }) => {
+    test('skipping ahead to contract 3: the news of Odo, two blueprints, a job, the flight, and the first calls', async ({ page }) => {
       await start(page, { ...newProfile(3), captain: 'union', contract: '4', path: ['1', '2', '3b'], flown: true, licences: 0 });
       await page.getByTestId('again').tap();
       await expectWhole(page);
-      await page.getByRole('button', { name: /Start at contract 4/ }).tap();
+      await page.getByRole('button', { name: /Start at contract 3/ }).tap();
+      for (const line of ['There were no survivors', 'This court signed no such thing', 'He sold me a clock once']) {
+        await expect(page.getByRole('dialog')).toContainText(line);
+        await page.getByTestId('answer').first().tap();
+      }
       for (const line of ['Then choose one more', 'for the rest of this charter']) {
         await expect(page.getByRole('region', { name: 'Choose a blueprint' })).toContainText(line);
         await expectWhole(page);
         await page.locator('.option').first().tap();
         await page.getByTestId('keep').tap();
       }
-      await expect(page.getByTestId('flight')).toContainText('The Magistrate');
+      await expect(page.getByText('Two jobs on my desk')).toBeVisible();
+      await expectWhole(page);
+      await page.locator('.option').first().tap();
+      await page.getByTestId('route').tap();
+      await expect(page.getByTestId('flight')).toContainText('Unclaimed');
       await page.getByTestId('skip').tap();
-      await expect(page.getByRole('dialog', { name: /Marlow/ })).toBeVisible();
+      await expect(page.getByRole('dialog')).toContainText('He was late for everything');
       await page.getByTestId('answer').first().tap();
-      await expect(page.getByRole('dialog')).toContainText('320 crates');
+      await expect(page.getByRole('dialog', { name: /Marlow/ })).toBeVisible();
     });
 
     test('Old friends: the Elder is picked as the friend, and trusts us in Comms', async ({ page }) => {
