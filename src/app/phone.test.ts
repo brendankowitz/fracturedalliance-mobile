@@ -4,6 +4,7 @@ import { deal, newProfile, type Profile } from '@progress/profile';
 import { Music } from './audio/music';
 import { SoundEngine } from './audio/SoundEngine';
 import { Game } from './Game';
+import { offline } from './offline';
 
 /** What happens to a game when the phone has other things to do. */
 const stage = vi.hoisted((): { haste: string; frame: (seconds: number) => void; did: string[] } => ({ haste: '', frame: () => undefined, did: [] }));
@@ -20,6 +21,7 @@ beforeEach(() => { vi.stubGlobal('matchMedia', () => sideways); Object.definePro
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); Reflect.deleteProperty(navigator, 'mediaDevices'); });
 
 async function playing(): Promise<Game> {
+  if (!vi.isMockFunction(offline.watch)) vi.spyOn(offline, 'watch');
   const profile: Profile = { ...newProfile(3), flown: true, heard: ['hello', 'hauler'] }, text = JSON.stringify({ ...profile, run: deal(profile) });
   const game = new Game({ read: () => text, write: (now) => { saved = JSON.parse(now) as Profile; } });
   game.attach(document.createElement('div'));
@@ -109,4 +111,23 @@ it('passes on what is turned on and off before it wakes the sound, and closes it
   expect(set({ music: false })).toEqual(['music false', 'unlock']);
   expect(set({ music: true, sound: false, voices: false })).toEqual(['close', 'music true', 'unlock']);
   expect(set({ music: false })).toEqual(['music false', 'close']);
+});
+it('fetches no sound with the tap that starts a new release, and wants no more music once that takes over', async () => {
+  const unlock = vi.spyOn(SoundEngine.prototype, 'unlock').mockImplementation(() => undefined), on = vi.spyOn(Music.prototype, 'on', 'set');
+  await playing();
+  const fresh = document.createElement('button'), label = document.createElement('small');
+  fresh.className = 'go fresh';
+  fresh.append(label);
+  document.body.append(fresh);
+  label.dispatchEvent(new Event('pointerup', { bubbles: true }));
+  expect(unlock).not.toHaveBeenCalled();
+  fresh.remove();
+  on.mockClear();
+  // The browser has no worker here, so it only starts afresh.
+  Object.assign(offline, { leaving: true });
+  for (const told of (vi.mocked(offline.watch).mock.calls)) told[0]();
+  expect(on).toHaveBeenLastCalledWith(false);
+  Object.assign(offline, { leaving: false });
+  document.body.dispatchEvent(new Event('pointerup', { bubbles: true }));
+  expect(unlock).toHaveBeenCalled();
 });

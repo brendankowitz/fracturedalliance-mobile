@@ -28,6 +28,7 @@ import { SoundEngine } from './audio/SoundEngine';
 import { speech } from './audio/speech';
 import { Show } from './director';
 import { Voyage } from './flight';
+import { offline } from './offline';
 import { ANVIL, rockName } from './rockName';
 import { Session } from './Session';
 import { lastWord } from './story';
@@ -40,6 +41,8 @@ import type { Drag, ViewId } from './views/view';
 
 /** How long a part of the new story may take before the player is asked whether to try again. */
 const WORDS_MS = 15_000;
+/** The tap that starts a new release must not fetch any sound first: what is still on its way holds on to the old one. */
+const startsRelease = (at: EventTarget | null): boolean => at instanceof Element && at.closest('.fresh') !== null;
 /** Whether there are enemies over any rock of ours. */
 const isFought = ({ rocks }: GameState): boolean => rocks.some((colony) => colony.owner === 'us' && underAttack(colony));
 /** Something that needs files which are not here yet. */
@@ -163,6 +166,7 @@ export class Game {
     window.addEventListener('pagehide', () => { this.#leave(); });
     // Only other tabs are told of a save.
     window.addEventListener('storage', () => { this.#catchUp(); });
+    offline.watch(() => { if (offline.leaving) this.#music.on = false; });
     const turned = window.matchMedia(SIDEWAYS);
     this.sideways = turned.matches;
     turned.addEventListener('change', () => { this.sideways = turned.matches; this.hold(); this.#hasten(); this.#changed(); });
@@ -170,7 +174,7 @@ export class Game {
     window.addEventListener('pointerdown', (event) => { this.#untouched = 0; if (this.#looking) this.#ending = Math.min(this.#ending, LOOKED); if (event.isPrimary) this.#down.clear(); this.#down.add(event.pointerId); this.#touch(); if (event.pointerId === this.#finger?.id) this.#letGo(); }, true);
     // A browser only lets sound start inside a tap.
     window.addEventListener('pointercancel', (event) => { this.#down.delete(event.pointerId); this.#touch(); });
-    window.addEventListener('pointerup', (event) => { this.#down.delete(event.pointerId); this.#touch(); this.#unlock(); });
+    window.addEventListener('pointerup', (event) => { this.#down.delete(event.pointerId); this.#touch(); if (!startsRelease(event.target)) this.#unlock(); });
   }
 
   #touch(): void { if (this.session !== null) this.session.touched = this.#down.size > 0; }
