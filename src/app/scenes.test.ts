@@ -137,25 +137,35 @@ describe('the new light', () => {
     wait(8);
     expect([game.screen, game.session === session, session?.call?.id, stage.did]).toEqual(['play', true, LIGHT.call, ['board', 'dawn']]);
   });
-  it('is shown once: not after a restart, not to who comes back, and not to who was past it before there were scenes', async () => {
+  /** Plays on until he calls, with the chance for a scene to come up at every step, also one that would be over by the time we look. */
+  async function staysOnBoard(game: Game, seen = true): Promise<void> {
+    const many = stage.told.length;
+    for (let n = 0; n < seconds * 20 && game.session?.call?.id !== LIGHT.call; n += 1) { stage.frame(0.05); expect(game.screen).toBe('play'); }
+    expect([game.session?.call?.id, game.showing]).toEqual([LIGHT.call, null]);
+    // A scene is fetched before it is made.
+    await new Promise((done) => { setTimeout(done, 50); });
+    expect([game.screen, stage.told.length, game.session?.heard.includes(SEEN.halls)]).toEqual(['play', many, seen]);
+  }
+  it('is not shown again to who comes back', async () => {
     const phone = before(), game = await played(phone);
     untilScene(game);
     expect(game.screen).toBe('scene');
     await up('halls');
-    const back = await played(phone);
-    wait(seconds);
-    expect(back.screen).toBe('play');
+    await staysOnBoard(await played(phone));
+  });
+  it('is not shown again after a restart', async () => {
+    const phone = before(), game = await played(phone);
+    untilScene(game);
+    await up('halls');
     game.skip();
     expect([game.screen, game.session?.call?.id]).toEqual(['play', LIGHT.call]);
     game.restart();
-    expect(lasting(game.session?.heard ?? [])).toContain(SEEN.halls);
-    const { session } = game;
-    if (session === null) throw new Error('No contract');
-    expect(awaitsLight(game.profile, session.state, session.heard)).toBe(false);
-    const old = await played(before({}, LIGHT.day + 3));
-    wait(seconds);
-    expect([old.screen, old.session?.heard.includes(SEEN.halls)]).toEqual(['play', true]);
+    // The new try, at the same moment as the one before.
+    const again = kept(phone), mark = kept(before());
+    expect(again.run?.tick).toBe(0);
+    await staysOnBoard(await played({ text: JSON.stringify({ ...again, run: mark.run, heard: [...mark.heard, ...lasting(again.heard)] }) }));
   });
+  it('is not shown late to who was past it before there were scenes', async () => { await staysOnBoard(await played(before({}, LIGHT.day + 3))); });
   it('still waits in a later charter whose first try was lost before that day', async () => {
     const phone: Phone = { text: JSON.stringify({ ...kept(before()), run: null, heard: [], attempts: 5, path: ['1'], contract: '2' }) }, game = await on(phone);
     game.startCharter('smuggler', false);
@@ -168,15 +178,13 @@ describe('the new light', () => {
     expect(next.screen).toBe('scene');
     await up('halls');
   });
-  it('is left out where nobody knows whether it was seen, and in the old story', async () => {
+  it('is left out in a try after a lost one, in a charter from before there were scenes', async () => { await staysOnBoard(await played(before({ attempts: 1 })), false); });
+  it('is left out where nobody knows whether it was seen, and in the old story', () => {
     const profile = kept(before()), state = deal(profile);
     expect(awaitsLight(profile, state, [])).toBe(true);
     expect(awaitsLight({ ...profile, attempts: 1 }, state, [])).toBe(false);
     expect(awaitsLight({ ...profile, attempts: 1 }, state, [HAS_SCENES])).toBe(true);
     expect(awaitsLight({ ...profile, tale: null }, state, [])).toBe(false);
-    const lost = await played(before({ attempts: 1 }));
-    wait(seconds);
-    expect(lost.screen).toBe('play');
   });
 });
 
