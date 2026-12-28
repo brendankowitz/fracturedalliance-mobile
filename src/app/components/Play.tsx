@@ -38,8 +38,7 @@ export function Play({ game, session }: { readonly game: Game; readonly session:
     return () => { watcher.disconnect(); };
   }, [game]);
   const { entering } = session;
-  // Only the new story goes in there, so only whoever plays that fetches it.
-  useEffect(() => { if (entering) void import('../story/tale/hall').then(({ openHall }) => openHall(game)).catch((error: unknown) => { console.error(error); session.enter(false); }); }, [game, session, entering]);
+  useEffect(() => { if (entering) game.enterHall(); }, [game, entering]);
   const { views, buildings } = contractOf(state), armed = buildings.includes('popgun'), danger = underAttack(colony), holding = session.looks.board, { covered } = session, tide = isTide(state), care = isCare(state);
   const loading = session.view === 'trade' && state.mode === 'contract' && canLoad(state, colony) && stored(colony) > 0 && !danger;
   // Whoever has just picked something is told where it goes. What only stayed in hand after building must not hide what matters now, nor may anything hide a raid.

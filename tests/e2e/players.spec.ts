@@ -38,10 +38,30 @@ test('a charter under way goes on as it was, and is only ended when the new one 
   await page.getByRole('button', { name: /^End the charter you are in/ }).tap();
   await expect(page.getByText('The story did not come')).toBeVisible();
   await expectWhole(page);
-  expect(await kept(page)).toMatchObject({ version: 4, tale: null, charter: 1, contract: '4', plates: before.plates, run: { contract: '4' } });
+  const untouched = { version: 4, tale: null, charter: 1, contract: '4', plates: before.plates, run: { contract: '4' } };
+  expect(await kept(page)).toMatchObject(untouched);
+  // Without a net the page stays, however often it is asked.
+  await page.evaluate(() => { document.body.dataset['same'] = 'page'; });
+  await page.route('/', (route) => route.abort());
+  for (let n = 0; n < 2; n += 1) {
+    await page.getByTestId('words-again').tap();
+    await expect(page.getByText('The story did not come')).toBeVisible();
+    await expect(page.getByTestId('words-again')).toBeEnabled();
+  }
+  await expect(page.locator('body[data-same]')).toBeVisible();
+  expect(await kept(page)).toMatchObject(untouched);
+  await page.unroute('/');
   await page.unroute(WORDS);
+  // One press is enough. Some browsers never ask again for a file that failed, so there the page starts afresh, and the captains are up again.
   await page.getByTestId('words-again').tap();
-  await expect(page.getByTestId('flight')).toBeVisible();
+  const flight = page.getByTestId('flight'), sign = page.getByTestId('sign');
+  await expect(flight.or(sign)).toBeVisible({ timeout: 30_000 });
+  if (await sign.isVisible()) {
+    expect(await kept(page)).toMatchObject(untouched);
+    await sign.tap();
+    await page.getByRole('button', { name: /^End the charter you are in/ }).tap();
+  }
+  await expect(flight).toBeVisible();
   expect(await kept(page)).toMatchObject({ charter: 2, contract: '1', plates: before.plates, tale: { kept: [] } });
 });
 

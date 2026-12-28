@@ -96,6 +96,24 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) t
     expect(errors).toEqual([]);
   });
 
+  test('one press is enough to get in once the net is back', async ({ page }) => {
+    const run = met('5a'), files = /assets\/(hall|Courthouse)-[^/]+\.js/;
+    apply(run, { type: 'stormCourt' });
+    run.storm.guards = 0;
+    step(run);
+    await page.route(files, (route) => route.abort());
+    const errors = await open(page, run);
+    await page.getByTestId('enter').tap();
+    await expect(page.getByText('The story did not come')).toBeVisible();
+    await expectWhole(page);
+    expect(await saved(page)).toEqual({ vex: null, phase: 'open' });
+    await page.unroute(files);
+    await page.getByTestId('words-again').tap();
+    // Also where the page has to start afresh for it.
+    await expect(page.getByTestId('hall')).toBeVisible({ timeout: 30_000 });
+    expect(errors).toEqual([]);
+  });
+
   test('a line across a rock may end on the button that lies there', async ({ page }) => {
     // While it is not decided yet there are two rocks to aim at, and so a button for the other one.
     const run = met('5b'), [anvil] = run.rocks;

@@ -222,7 +222,6 @@ export class Session {
   #putDown(): void { this.looks.board = { kind: null, cell: null }; this.looks.map = { rock: null, from: null, pull: null, spot: null }; this.changed(); }
   setMenu(open: boolean): void { this.menu = open; this.changed(); }
   weigh(what: Session['weighing']): void { this.weighing = what; this.changed(); }
-  /** False when the door could not be opened after all, so that it can be tried again. */
-  enter(entering = true): void { this.entering = entering; this.changed(); }
+  enter(): void { this.entering = true; this.changed(); }
   setMoney(open: boolean): void { this.money = open; this.changed(); }
 }
