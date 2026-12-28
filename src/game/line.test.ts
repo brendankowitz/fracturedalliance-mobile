@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { harbour, harbourRock } from './harbour';
-import { carried, DARK, FADES, isLine, isOut, laid, LAMPS, LINE_DAY, LINE_DAYS, QUIET, reach, SAILS, SILENCE, WARNING, type LineState } from './line';
+import { BREATH, carried, DARK, FADES, isLine, isOut, laid, LAMPS, LINE_DAY, LINE_DAYS, QUIET, reach, SAILS, SILENCE, WARNING, type LineState } from './line';
 import { newGame } from './newGame';
 import { PLAIN } from './rules';
 import type { GameState } from './state';
@@ -71,7 +71,9 @@ describe('the plugs', () => {
     const { state, line } = called();
     lay(state, 0, 1, 4);
     expect(wait(state, 600).filter(({ type }) => type === 'plugSeen')).toEqual([]);
-    lay(state, 4, 6, 9);
+    expect(lay(state, 4, 6, 9)).toContainEqual({ type: 'deckHears', deck: 2 });
+    // He says two things first.
+    expect(wait(state, BREATH - 1).filter(({ type }) => type === 'plugSeen')).toEqual([]);
     const seen = wait(state, 60).find((event) => event.type === 'plugSeen'), { heard } = line;
     if (seen?.type !== 'plugSeen') throw new Error('He has pulled nothing');
     wait(state, 1200);
@@ -80,6 +82,19 @@ describe('the plugs', () => {
     line.cord = [0, 1, 17, 7, 9];
     wait(state, WARNING + 1);
     expect([line.taught, line.dark[seen.lamp] !== 0]).toEqual([true, true]);
+  });
+  it('the first of them cannot be put off by drawing the line anew', () => {
+    const { state, line } = called();
+    let seen = false;
+    for (let n = 0; n < 4; n += 1) {
+      lay(state, 0, 1, 4, 6, 9);
+      seen ||= wait(state, BREATH / 2).some(({ type }) => type === 'plugSeen');
+      if (seen) break;
+      lay(state, 0, 2);
+      expect(reach(line)).toBe(0);
+      wait(state, 5);
+    }
+    expect(seen).toBe(true);
   });
   it('what is above a cut still glows, can be taken up again, and is gone after a day', () => {
     const { state, line } = held();

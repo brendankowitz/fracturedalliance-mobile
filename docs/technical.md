@@ -135,7 +135,7 @@ Two tabs share one save. Before a tab changes or writes anything, it takes in wh
 
 The words of the new story are 99 kB, 33 kB zipped, and the title does not wait for them. They are fetched when something first needs them: a charter that goes on, a new one, the archive, or one of the two belts after the story. If they do not come, a screen says so and offers to try again, and the save is not touched. Whoever plays without a net has them with the rest of the game.
 
-**Voices are optional, and the text always stays.** Every line of the key scenes has a lasting name, such as `sos-dead`. If `design/voices` holds an `.mp3` of that name, it is heard when the line comes up. If it does not, or the file is late, broken or turned off under "Voices", the line is only read, and nothing waits for it. `tests/lint/voices.test.ts` checks the files that are there. Never rename a line that has a name.
+**Voices are optional, and the text always stays.** Every line of the key scenes has a lasting name, such as `sos-dead`. If `design/voices` holds an `.mp3` of that name, it is heard when the line comes up. If it does not, or the file is late, broken or turned off under "Voices", the line is only read, and nothing waits for it. `tests/lint/voices.test.ts` checks the files that are there. All 181 lines have one, 6.7 MB together, and the limit is 7. They are fetched when somebody speaks and are not kept on the phone, so without a net the lines are only read. Never rename a line that has a name.
 
 ### Looking at one place
 

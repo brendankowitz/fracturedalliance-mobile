@@ -73,7 +73,8 @@ const PLUGS = [12, 10, 8, 6.5] as const;
 /** So many he finds at once. Each one after that takes him longer by this part, so that nobody has to hold on for ever. */
 const AT_HAND = 22, LONGER = 0.1;
 export const WARNING = 3 * S;
-const SHIPS = 6 * S, BREATH = 12 * S;
+const SHIPS = 6 * S;
+export const BREATH = 12 * S;
 /** So long a lamp stays dark, what is above a cut still glows, a ferry is under way, and one that was hit stays at its pier. */
 export const DARK = 2 * LINE_DAY, FADES = LINE_DAY, SAILS = 2 * S, MENDS = 3 * LINE_DAY;
 const RAIDS = 3 * LINE_DAY;
@@ -94,9 +95,10 @@ export const isLine: Check = (value) => shape<LineState>({
   plug: count, pulled: count, raid: count, raids: count, taught: flag, silent: count, quiet: orNull(count),
 })(value) && (value as LineState).cord[0] === 0;
 
-/** Every street that an earlier call has opened is a part of the way behind us. */
+/** How far they are at the start of a call. Every street that an earlier one has opened is a part of the way behind us. */
+const startsAt = (begun: number, open: number): number => Math.max(begun * AHEAD, open / STREETS);
 export const newLine = ({ seed, harbour: { heard, tries, streets } }: GameState): LineState => ({
-  heard: Math.max(heard * AHEAD, streets.filter((street) => street === 'open').length / STREETS), begun: heard, rng: mixSeed(seed, tries + 1), cord: [0], loose: [], fades: 0, dark: LAMPS.map(() => 0), threats: [],
+  heard: startsAt(heard, streets.filter((street) => street === 'open').length), begun: heard, rng: mixSeed(seed, tries + 1), cord: [0], loose: [], fades: 0, dark: LAMPS.map(() => 0), threats: [],
   ferries: Array.from({ length: 3 }, () => ({ state: 'home', lamp: 0, left: 0 })), plug: 0, pulled: 0, raid: RAIDS, raids: 0, taught: false, silent: 0, quiet: null,
 });
 
@@ -269,6 +271,7 @@ export const line: System = {
     if (command.type !== 'lay') return false;
     const now = state.harbour.line, next = now === null || state.harbour.settled ? null : laid(now, command.path), last = command.path.at(-1);
     if (now === null || next === null || last === undefined) return true;
+    const before = reach(now);
     if (next.loose.length > 0 && now.loose.length === 0) now.fades = FADES;
     Object.assign(now, next);
     for (const n of command.path) {
@@ -277,6 +280,11 @@ export const line: System = {
       if (ferry !== undefined) { Object.assign(ferry, { state: 'going', lamp: n, left: SAILS }); events.push({ type: 'ferrySent', lamp: n }); }
     }
     events.push({ type: 'lineLaid', lamp: last });
+    // The step only sees what a ferry or a cut changes.
+    const deck = reach(now);
+    if (deck > before) events.push({ type: 'deckHears', deck });
+    // The first time that anybody hears us he has something to say before he pulls a plug. Only then, or drawing it anew again and again would keep him from it.
+    if (before === 0 && deck > 0 && !now.taught && now.heard <= startsAt(now.begun, opened(now))) now.plug = BREATH;
     return true;
   },
   step() { /* The harbour steps it. */ },

@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Point } from '@game/board';
+import { TICKS_PER_SECOND } from '@game/content';
 import { harbourRock } from '@game/harbour';
 import { carried, DARK, isOut, LAMPS, stepLine, WARNING, type LineState } from '@game/line';
 import { newGame } from '@game/newGame';
@@ -158,6 +159,15 @@ it('everybody who has something to say meanwhile has one moment for it, and only
   if (tale !== null) Object.assign(tale, { vex: 'stormed', elder: 'pushed' });
   line.quiet = null;
   for (const { open, id } of MEANWHILE.filter((each) => 'friend' in each)) { line.heard = open / 4; session.state.harbour.streets.fill('lit').fill('open', 0, open); expect(saidNow(session, line)).not.toBe(id); }
+});
+
+it('Wren says both his lines, one after the other, before he pulls his first plug', () => {
+  const { session, line } = begun(), said: (string | null)[] = [];
+  draw(session, ...[0, 1, 4, 6].map(place));
+  while (line.threats.length === 0 && said.length < 600) { said.push(saidNow(session, line)); step(session.state); }
+  expect(said.filter((id, n) => id !== null && id !== said[n - 1])).toEqual(['choice-cut', 'choice-which']);
+  // Each of them has the time that its voice takes.
+  for (const id of ['choice-cut', 'choice-which']) expect(said.filter((each) => each === id).length).toBeGreaterThan(4 * TICKS_PER_SECOND);
 });
 
 it('every lamp has room for a thumb on the smallest phone, and leads somewhere and back', () => {
