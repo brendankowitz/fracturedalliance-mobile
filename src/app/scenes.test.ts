@@ -6,7 +6,7 @@ import { deal, lasting, newProfile, type Profile } from '@progress/profile';
 import type { Heard, SceneId } from '@render/scenes/tell';
 import { TELLINGS } from '@render/scenes/tellings';
 import { Game } from './Game';
-import { awaitsLight, LIGHT, losesOdo, opens, PATIENCE, sceneIn, SAID, sceneStore, SEEN, Showing } from './scenes';
+import { awaitsLight, HAS_SCENES, LIGHT, losesOdo, opens, PATIENCE, sceneIn, SAID, sceneStore, SEEN, Showing } from './scenes';
 import { taleWords, loadTale } from './story/told';
 
 /** A canvas that only keeps count, and a scene whose clock we wind ourselves. */
@@ -74,7 +74,7 @@ describe('the opening', () => {
     const phone: Phone = { text: null };
     await signed(phone);
     await up('opening');
-    expect(kept(phone)).toMatchObject({ charter: 1, captain: 'union', run: null, flown: false, heard: [SEEN.opening] });
+    expect(kept(phone)).toMatchObject({ charter: 1, captain: 'union', run: null, flown: false, heard: [HAS_SCENES] });
     const later = await on(phone);
     later.play();
     expect(later.screen).toBe('flight');
@@ -156,11 +156,23 @@ describe('the new light', () => {
     wait(seconds);
     expect([old.screen, old.session?.heard.includes(SEEN.halls)]).toEqual(['play', true]);
   });
+  it('still waits in a later charter whose first try was lost before that day', async () => {
+    const phone: Phone = { text: JSON.stringify({ ...kept(before()), run: null, heard: [], attempts: 5, path: ['1'], contract: '2' }) }, game = await on(phone);
+    game.startCharter('smuggler', false);
+    expect([game.profile.charter, game.profile.attempts, game.screen]).toEqual([2, 0, 'flight']);
+    // The try is lost, and with it every call that is not kept for the charter.
+    const signed = kept(phone), lost: Profile = { ...signed, flown: true, attempts: 1, heard: lasting([...signed.heard, '1-odo']) };
+    expect(awaitsLight(lost, deal(lost), lost.heard)).toBe(true);
+    const next = await played(before({ charter: 2, attempts: 1, heard: [...kept(before()).heard, ...lost.heard] }));
+    untilScene(next);
+    expect(next.screen).toBe('scene');
+    await up('halls');
+  });
   it('is left out where nobody knows whether it was seen, and in the old story', async () => {
     const profile = kept(before()), state = deal(profile);
     expect(awaitsLight(profile, state, [])).toBe(true);
     expect(awaitsLight({ ...profile, attempts: 1 }, state, [])).toBe(false);
-    expect(awaitsLight({ ...profile, attempts: 1 }, state, [SEEN.opening])).toBe(true);
+    expect(awaitsLight({ ...profile, attempts: 1 }, state, [HAS_SCENES])).toBe(true);
     expect(awaitsLight({ ...profile, tale: null }, state, [])).toBe(false);
     const lost = await played(before({ attempts: 1 }));
     wait(seconds);

@@ -21,7 +21,9 @@ export const SHOWS: Readonly<Record<SceneId, string>> = {
 export const PATIENCE = 4;
 
 /** Kept with the calls that were heard, for as long as the charter goes on. */
-export const SEEN: Readonly<Record<'opening' | 'halls', string>> = { opening: `${LASTING}scene-opening`, halls: `${LASTING}scene-halls` };
+export const SEEN: Readonly<Record<'halls', string>> = { halls: `${LASTING}scene-halls` };
+/** Kept in the same way, in every charter that was signed since there are scenes: in one of those, a scene that is not marked as seen never was. */
+export const HAS_SCENES = `${LASTING}has-scenes`;
 /** The call that the halls come before, and the day from which it can. */
 export const LIGHT = { call: '1-light', day: 32 } as const;
 
@@ -29,7 +31,7 @@ export const LIGHT = { call: '1-light', day: 32 } as const;
 export const opens = ({ tale, charter, contract, run, flown }: Profile): boolean => tale !== null && charter === 1 && contract === '1' && run === null && !flown;
 /** Whether the halls are still to be seen in this contract. A charter from before there were scenes may have seen the light in a try that is over, and nobody knows. */
 export const awaitsLight = ({ tale, attempts }: Profile, { mode, contract }: GameState, heard: readonly string[]): boolean =>
-  tale !== null && mode === 'contract' && contract === '1' && !heard.includes(SEEN.halls) && (attempts === 0 || heard.includes(SEEN.opening));
+  tale !== null && mode === 'contract' && contract === '1' && !heard.includes(SEEN.halls) && (attempts === 0 || heard.includes(HAS_SCENES));
 /** Whether that moment has gone by already. */
 export const isPastLight = ({ tick }: GameState): boolean => tick >= (LIGHT.day - 1) * DAY;
 /** Whether we have just come to the contract in which his ship is lost. It is landed on only once. */

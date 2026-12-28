@@ -30,7 +30,7 @@ import { speech } from './audio/speech';
 import { Show } from './director';
 import { Voyage } from './flight';
 import { ANVIL, rockName } from './rockName';
-import { awaitsLight, isPastLight, LIGHT, losesOdo, opens, SEEN, Showing } from './scenes';
+import { awaitsLight, HAS_SCENES, isPastLight, LIGHT, losesOdo, opens, SEEN, Showing } from './scenes';
 import { Session } from './Session';
 import { lastWord } from './story';
 import { isTold, loadTale } from './story/told';
@@ -386,12 +386,12 @@ export class Game {
   startCharter(captain: CaptainId, ahead: boolean): void {
     this.#tell(true, `captain ${this.offer}`, () => {
       if (!this.#catchUp()) return;
-      this.profile = newCharter(this.profile, this.offer, captain, ahead);
+      const signed = newCharter(this.profile, this.offer, captain, ahead);
+      this.profile = { ...signed, heard: [...signed.heard, HAS_SCENES] };
       this.named = false;
       this.session = null;
       // Only whoever has just signed sees how it begins. Who comes back later goes on with the flight.
       const first = opens(this.profile);
-      if (first) this.profile = { ...this.profile, heard: [...this.profile.heard, SEEN.opening] };
       this.#save();
       if (first) this.show('opening', () => { this.play(); }); else this.play();
     });
