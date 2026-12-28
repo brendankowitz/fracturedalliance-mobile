@@ -16,12 +16,23 @@ async function captains(page: Page, size: { readonly width: number; readonly hei
 }
 
 for (const size of [{ width: 390, height: 844 }, { width: 393, height: 852 }, { width: 360, height: 640 }]) {
-  test(`at ${size.width} by ${size.height} all of a captain's head is under the clock and over the panel`, async ({ page, browserName }) => {
+  test(`at ${size.width} by ${size.height} all of a captain's head is under the clock and over the panel, and in the small picture`, async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Only Chromium lets a test set the safe area');
     await captains(page, size);
     for (const button of await page.locator('.faces button').all()) {
       await button.tap();
       await expect(button).toHaveAttribute('aria-pressed', 'true');
+      // The small one is whole as well, from the top of the hat to the chin, also while they breathe in and lean closer, which is as large as a head gets.
+      await expect.poll(() => button.evaluate((tile) => {
+        const { top, bottom } = tile.getBoundingClientRect(), bob = tile.querySelector<HTMLElement>('[data-piece="bob"]'), neck = tile.querySelector<HTMLElement>('[data-piece="neck"]');
+        const whole = (): boolean => { const boxes = [...tile.querySelectorAll('[data-piece="head"], [data-piece="hat"]')].map((piece) => piece.getBoundingClientRect()); return boxes.length > 0 && boxes.every((box) => box.top >= top && box.bottom <= bottom); };
+        if (bob === null || neck === null || !whole()) return false;
+        const were = [bob.style.transform, neck.style.transform];
+        bob.style.transform = 'scale(1.05)'; neck.style.transform = 'translateY(-0.6%)';
+        const still = whole();
+        [bob.style.transform, neck.style.transform] = [were[0] ?? '', were[1] ?? ''];
+        return still;
+      })).toBe(true);
       await expect.poll(() => page.locator('.bust').evaluate((bust) => {
         const boxes = [...bust.querySelectorAll('[data-piece="head"], [data-piece="hat"]')].map((piece) => piece.getBoundingClientRect()), body = bust.querySelector('[data-piece="body"]')?.getBoundingClientRect(), panel = document.querySelector('.deck > .bottom')?.getBoundingClientRect();
         return [boxes.length > 0 && boxes.every(({ top, left, right }) => top >= 59 && left >= 0 && right <= innerWidth), Math.abs((body?.bottom ?? 0) - (panel?.top ?? 99)) < 2];

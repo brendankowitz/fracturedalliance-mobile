@@ -24,7 +24,7 @@ import type { EndingId } from '../story/endings';
 import type { Said } from '../story/tale/types';
 import type { TruthId } from '../story/types';
 import { netIsThere, rememberBack, startAfresh, takeBack, type Back } from './afresh';
-import { cuesFor, type Cue, type CueName } from './audio/cues';
+import { cuesFor, fromAfar, type Cue, type CueName } from './audio/cues';
 import { Music } from './audio/music';
 import { SoundEngine } from './audio/SoundEngine';
 import { speech } from './audio/speech';
@@ -597,6 +597,8 @@ export class Game {
     }
     if (stage.flight !== null) {
       const flown = stage.flight.update(dt);
+      // A small speaker hardly has the low notes, so it is louder than the ram's.
+      if (flown.roar !== null) this.cue('roar', { pitch: 3 * flown.roar - 3, strength: 0.6 + 0.9 * flown.roar });
       if (flown.met) this.cue('dock');
       if (flown.passed || flown.missed) this.cue(flown.passed ? 'gate' : 'refuse');
       if (this.voyage?.hear(flown, dt) === true) this.#changed();
@@ -623,7 +625,12 @@ export class Game {
       const show = this.#demo;
       this.#untouched += seconds;
       show.idle = this.#untouched > IDLE;
-      for (this.#owed += dt * TICKS_PER_SECOND; this.#owed >= 1; this.#owed -= 1) stage.scene?.events(show.state, 0, show.step((sheets) => stage.hold(sheets)));
+      for (this.#owed += dt * TICKS_PER_SECOND; this.#owed >= 1; this.#owed -= 1) {
+        const events = show.step((sheets) => stage.hold(sheets));
+        stage.scene?.events(show.state, 0, events);
+        // Behind the other screens it is only a picture.
+        if (this.screen === 'title' && this.profile.settings.sound) this.#sound.play(fromAfar(events));
+      }
       stage.scene?.draw(show.state, 0, { kind: null, cell: null, title: show.look(this.#owed, this.screen === 'title') }, this.#owed, dt);
     }
   }

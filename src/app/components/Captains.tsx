@@ -5,7 +5,7 @@ import { NEW_TALE } from '@game/tale';
 import { canSkipAhead, captainsFor, isUntouched } from '@progress/profile';
 import { CAPTAINS, type CaptainId } from '../../story/captains';
 import { speech } from '../audio/speech';
-import { useLeaving, useSpeech } from '../audio/useSpeech';
+import { useHello, useLeaving } from '../audio/useSpeech';
 import type { Game } from '../Game';
 import { giftOf } from '../names';
 import { rockName } from '../rockName';
@@ -23,8 +23,8 @@ export function CaptainScreen({ game }: { readonly game: Game }): ReactElement {
   useLeaving();
   // All three are fetched, so that whoever is tapped speaks at once.
   useEffect(() => { speech.ready(captainsFor(game.offer).map((each) => `pick-${each}`)); }, [game.offer]);
-  // Whoever is looked at speaks, and whoever spoke before stops.
-  useSpeech([`pick-${id}`]);
+  // Whoever is looked at speaks, but only until they have been heard, and whoever spoke before stops.
+  useHello(`pick-${id}`);
   // Only a charter that could still be won is worth a question.
   const ends = !first && game.profile.licences > 0 && game.profile.ending === null && game.profile.ended === null, unnamed = game.profile.ending === 'ram' && !game.named;
   const sign = (skip: boolean): void => { if (!unnamed || game.callRock(name)) game.startCharter(id, skip); }, go = (skip: boolean): void => { if (ends) ask(skip ? 'ahead' : 'leave', () => { sign(skip); }); else sign(skip); };

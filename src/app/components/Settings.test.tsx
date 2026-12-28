@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { NEW_TALE, type Tale } from '@game/tale';
 import { newProfile, type Settings } from '@progress/profile';
@@ -53,4 +53,12 @@ it.each<[Partial<Settings>, number]>([[{ sound: true }, 1], [{ sound: false, voi
   vi.stubGlobal('fetch', fetched);
   window.dispatchEvent(new Event('pointerup'));
   expect(fetched.mock.calls.filter(([url]) => url.includes('effects'))).toHaveLength(times);
+});
+it('tells whoever has an iPhone about silent mode, which nobody else has to know of', () => {
+  open(null);
+  expect(screen.queryByText(/silent mode/)).toBeNull();
+  cleanup();
+  vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', maxTouchPoints: 5 });
+  open(null);
+  expect(screen.getByRole('switch', { name: /Sound/ }).textContent).toContain('silent mode');
 });
