@@ -30,7 +30,11 @@ export interface Way {
 /** Lights among the loose rocks: lanterns, ore, and old mines. */
 const LIGHTS: Readonly<Partial<Record<ConditionId, readonly number[]>>> = { festival: [0xff7ab0, 0xffd36a, 0x7ff0b4, 0x8fb8ff], rush: [0xffb347, 0xc79bff], minefield: [0xff4a3a] };
 /** A beacon is a hoop lying flat, seen from above. The rock is about 100 to each side at its widest, so it fits with a little to spare. */
-const HOOP = { across: 140, deep: 44, lamps: 10 } as const, ROCK = 0.52, SPARE = 44;
+const HOOP = { across: 140, deep: 44, lamps: 10 } as const, SPARE = 44;
+/** How it begins, which is also how the scene before the very first one ends: how large the rock is, how far down the screen its middle, and how hard the engines burn. */
+export const FLIGHT = { rock: 0.52, middle: 0.6, idle: 0.25 } as const;
+/** Seconds in which the rest of the picture comes. */
+const COMES = 0.8;
 /** Two rocks are wider than one. Both are drawn smaller then, and the hoops are larger, so that as much is to spare as before. */
 const PAIR = { rock: 0.4, hoop: 1.2 } as const;
 const SPEED = 150;
@@ -50,6 +54,8 @@ export class Flight {
   readonly #bells: Bells;
   #joint: Joint | null = null;
   readonly #drift: Drift[] = [];
+  /** Everything that drifts by. */
+  readonly #belt = new Container();
   /** The far half of each hoop goes behind the rock and the near half in front, so the rock flies through it. */
   readonly #gates: { readonly far: Graphics; readonly near: Graphics }[];
   readonly #passers: readonly Turned[];
@@ -80,13 +86,14 @@ export class Flight {
       if (light !== null) { light.anchor.set(0.5); light.tint = tint ?? 0xffffff; light.blendMode = 'add'; light.width = light.height = 62; view.addChild(light); }
       this.#drift.push({ view, light, pace: 0.7 + ((n * 31) % 10) / 12 });
     }
+    this.#belt.addChild(...this.#drift.map((d) => d.view));
     this.#gates = way.gates.map(() => ({ far: new Graphics(), near: new Graphics() }));
     const { beside = null } = way;
     if (beside !== null) this.#rock.addChild(this.#other(beside));
     this.#rock.addChild(this.#still('home'));
     this.#rock.addChild(this.#bells.view);
     this.#rock.addChild(this.#still('command'));
-    this.#rock.scale.set(beside === null ? ROCK : PAIR.rock);
+    this.#rock.scale.set(beside === null ? FLIGHT.rock : PAIR.rock);
     if (beside !== null) {
       this.#joint = new Joint(art, beside.how, beside.at);
       this.#rock.addChild(this.#joint.view);
@@ -97,7 +104,7 @@ export class Flight {
     this.#flames = new Lights(art.glow);
     this.#passers = passer === null ? [] : Array.from({ length: passer.many }, () => new Turned(art, passer.ship, 0.8));
     for (const { view } of this.#passers) view.visible = false;
-    this.#world.addChild(this.#streaks, ...this.#drift.map((d) => d.view), this.#trails, this.#flames.view, ...this.#passers.map((p) => p.view), ...this.#gates.map((g) => g.far), this.#rock, ...this.#gates.map((g) => g.near));
+    this.#world.addChild(this.#streaks, this.#belt, this.#trails, this.#flames.view, ...this.#passers.map((p) => p.view), ...this.#gates.map((g) => g.far), this.#rock, ...this.#gates.map((g) => g.near));
     this.#view.addChild(this.#sky, this.#world);
     app.stage.addChild(this.#view);
     this.resize();
@@ -107,7 +114,7 @@ export class Flight {
     const { width, height } = this.#app.screen, cover = Math.max(width / 390, height / 844);
     this.#sky.width = 390 * cover; this.#sky.height = 844 * cover; this.#sky.x = (width - this.#sky.width) / 2;
     this.#world.scale.set(width / 390);
-    this.#world.position.set(width / 2, height * 0.6);
+    this.#world.position.set(width / 2, height * FLIGHT.middle);
   }
   /** The one beside ours. Its picture may come a moment later. */
   #other({ who, at }: NonNullable<Way['beside']>): Container {
@@ -133,13 +140,14 @@ export class Flight {
   update(dt: number): { age: number; lit: number; passed: boolean; missed: boolean; met: boolean; done: boolean } {
     const before = this.#age, { gates, over, passer } = this.#way;
     this.#age += dt;
-    const easing = Math.min(1, this.#age / 2) * Math.min(1, Math.max(0, over - this.#age) / 3), push = 0.25 + 0.75 * easing;
+    const easing = Math.min(1, this.#age / 2) * Math.min(1, Math.max(0, over - this.#age) / 3), push = FLIGHT.idle + (1 - FLIGHT.idle) * easing;
     this.#x += (this.#aim - this.#x) * Math.min(1, dt * 1.7);
     const shake = motion.calm ? 0 : push;
     this.#rock.position.set(this.#x + Math.sin(this.#age * 31) * shake, Math.sin(this.#age * 1.3) * (motion.calm ? 0 : 5) + Math.cos(this.#age * 37) * shake);
     this.#rock.rotation = (this.#aim - this.#x) * 0.0011;
     this.#bells.burn([{ push }, { push }, { push }], dt);
     this.#joint?.update(dt);
+    this.#streaks.alpha = this.#belt.alpha = Math.min(1, this.#age / COMES);
     this.#streaks.clear();
     for (let n = 0; n < 40; n += 1) {
       const y = ((n * 97 + this.#age * (260 + (n % 7) * 60) * push) % 1000) - 560, x = ((n * 61) % 400) - 200;

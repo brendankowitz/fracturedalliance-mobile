@@ -6,7 +6,7 @@ import { Game } from './Game';
 const stage = vi.hoisted((): { haste: string; frame: (seconds: number) => void; did: string[] } => ({ haste: '', frame: () => undefined, did: [] }));
 vi.mock('@render/Stage', () => ({ Stage: { create: () => Promise.resolve({
   scene: { draw: vi.fn(), events: vi.fn(), destroy: vi.fn() }, flight: null, finale: null, shown: 'board', show: vi.fn(), leave: vi.fn(), onGraphics: vi.fn(), warm: vi.fn(),
-  hold: (sheets: readonly string[]) => { stage.did.push(`hold ${sheets.length}`); }, showFlight: () => { stage.did.push('flight'); },
+  hold: (sheets: readonly string[]) => { stage.did.push(`hold ${sheets.length}`); }, clear: vi.fn(), bring: vi.fn(), showGuest: vi.fn(), showFlight: () => { stage.did.push('flight'); },
   onFrame: (frame: (seconds: number) => void) => { stage.frame = frame; }, hurry: (haste: string) => { stage.haste = haste; },
 }) } }));
 const sideways = Object.assign(new EventTarget(), { matches: false }), devices = new EventTarget();
@@ -79,5 +79,7 @@ it('lets go of the pictures of the show before it flies', async () => {
   expect(game.screen).toBe('captain');
   game.startCharter('union', false);
   // The words of the story come first.
-  await vi.waitFor(() => { expect(stage.did).toEqual(['hold 0', 'flight']); }, 10_000);
+  await vi.waitFor(() => { expect(game.screen).toBe('opening'); }, 10_000);
+  game.skip();
+  expect(stage.did).toEqual(['hold 0', 'hold 0', 'flight']);
 });

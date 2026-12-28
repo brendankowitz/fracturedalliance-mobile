@@ -16,7 +16,7 @@ const GIVES_WAY = 1.5, FOR_A_SCENE = 3;
 /** What each screen is for the music. A scene has its own voices, and none of it. After a contract what plays goes on, and nothing begins. */
 const PLACES: Readonly<Record<Screen, 'title' | 'play' | 'after' | 'scene'>> = {
   loading: 'after', failed: 'after', title: 'title', belt: 'title', archive: 'title', settings: 'title', words: 'title', captain: 'title', name: 'title', flight: 'title', blueprint: 'title', choice: 'title',
-  play: 'play', plate: 'after', lost: 'after', over: 'after', beltOver: 'after', ended: 'after', recording: 'scene', parting: 'scene', finale: 'scene', guest: 'scene',
+  play: 'play', plate: 'after', lost: 'after', over: 'after', beltOver: 'after', ended: 'after', recording: 'scene', parting: 'scene', finale: 'scene', guest: 'scene', opening: 'title', scene: 'scene',
 };
 
 type Player = Pick<SoundEngine, 'awake' | 'decode' | 'playMusic' | 'stopMusic'>;

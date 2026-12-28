@@ -24,5 +24,6 @@ export PY OUT SPP
 128 bake.py glass:glass-foot glass:glass-badge glass:glass-ours glass:glass-wreck
 96 bake.py wrecks:half-boat wrecks:wreck-ribs wrecks:wreck-bell wrecks:wreck-tank
 96 bake.py hall:hall-up hall:hall-down hall:hall-odo-away hall:hall-odo-here hall:hall-odo-sits
+64 bake.py scenes:halls scenes:halls-first scenes:halls-windows scenes:halls-sides scenes:halls-door scenes:halls-steps scenes:halls-crown scenes:anvil-camp scenes:anvil-dock scenes:anvil-engines scenes:half-window scenes:half-torn
 BAKES
 "$PY" figures.py; } | xargs -P "${JOBS:-2}" -L 1 sh -c 'export SPP=${SPP:-$1}; script=$2; shift 2; "$PY" "$script" "$OUT" "$@" || { echo "FAILED $script $*" >&2; exit 1; }' _

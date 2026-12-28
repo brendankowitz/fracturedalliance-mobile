@@ -23,6 +23,12 @@ export async function again(page: Page): Promise<void> {
   await page.reload();
   await page.getByTestId('start').tap();
 }
+/** Past the scene that the first charter begins with, and into the flight after it. */
+export async function skipOpening(page: Page): Promise<void> {
+  await expect(page.getByTestId('scene')).toHaveAttribute('data-scene', 'opening', { timeout: 20_000 });
+  await page.getByTestId('skip').tap();
+  await expect(page.getByTestId('flight')).toBeVisible();
+}
 /** Every button on a screen between contracts is there without scrolling, and big enough for a thumb. */
 export async function expectWhole(page: Page): Promise<void> {
   const bad = await page.locator('.go:visible, .option:visible, .tabs button:visible').evaluateAll((buttons) => buttons.flatMap((button) => {

@@ -50,6 +50,7 @@ tools/models/faces.py       the three ambassadors, Odo with a blanket, and Wren
 tools/models/captains.py    the six captains
 tools/models/figures.py     the pieces that let them all blink, look about and move
 tools/models/finds.py       ten scenes that scouts turn up
+tools/models/scenes.py      the Elder's halls in the dark, and the lamps of the three short scenes
 tools/models/icons.py       pictures for the buttons
 tools/models/fx.py          fire, smoke, exhaust, sky and console metal
 tools/models/pack.py        trims, adds bloom to lamps, writes the small files
@@ -59,7 +60,7 @@ tools/models/pack.py        trims, adds bloom to lamps, writes the small files
 
 `bake-all.sh` renders them with Blender's Cycles engine to transparent sprites. The game loads only the images, so **neither the app nor its players need Blender**. Changing a model means editing a few lines and baking again.
 
-All the art is about 8.1 MB, and the limit is 9. A screen loads only what it shows. `pack.py` refuses a sheet or an icon whose glow or shadow is cut off by its edge.
+All the art is about 8.2 MB, and the limit is 9. A screen loads only what it shows. `pack.py` refuses a sheet or an icon whose glow or shadow is cut off by its edge.
 
 On the phone a frame is one rock image, about 30 building sprites and some effects. That should be light work, but it has **not yet been measured on a device**.
 
@@ -107,6 +108,7 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/app/Session.ts` | One contract: the clock, and what the player is holding |
 | `src/app/Game.ts` | Screens, saves and sound |
 | `src/app/flight.ts`, `src/render/Flight.ts` | The way to each new place: its beacons, who goes by, and what is said |
+| `src/app/scenes.ts`, `src/render/scenes` | The three short scenes of the story: when each is due and what is written over it, and how it is drawn. `Told.ts` shows any of them |
 | `src/app/offline.ts`, `src/offline` | The page's side of the service worker, and the worker |
 | `src/app/install.ts` | Whether the game can go on the home screen, and how |
 | `src/render/pace.ts` | How finely a slow phone draws |
@@ -141,6 +143,14 @@ The words of the new story are 99 kB, 33 kB zipped, and the title does not wait 
 
 `src/app/audio/music.ts` decides what plays, frame by frame, and `design/music` holds the four pieces, 4 MB together. The title theme begins with the first touch, because no browser lets a page make a sound before that, and goes on into whatever comes next. A minute of quiet follows, then the two calm pieces in turn with a minute between them. The one for a fight begins when raiders are over a rock of ours, at most every four minutes, and dies away with them. Scenes with voices of their own have no music, and it steps back whenever somebody speaks. "Music" in the settings goes with "Sound" until it is set. A piece is fetched when it is due and not kept with the game, so without a net there is none.
 
+### Short scenes
+
+Three scenes of 13 to 14 seconds are drawn live, from the game's own models. They are no films, so they weigh 100 kB together, are as sharp as the phone, and play without a net. Each is one file in `src/render/scenes` that draws any moment `age` from nothing but that number, so a scene that was stopped goes on where it was: it stands still while the page is hidden, the phone lies on its side or the graphics are gone.
+
+`tools/models/scenes.py` bakes a thing once in the dark, and then once for each group of its lamps with no other light. `pack.py` puts those pictures of light into one file, `*-lamps.webp`, with their places in `lamps.json`, and `Lamps.ts` lays them over the dark one. So a lamp that goes on in the game lights up the real stone around it.
+
+`src/app/scenes.ts` decides when each is due. What was seen is kept in the save with the calls that were heard, under `captain-scene-`, which lasts for the charter. It is written before the scene begins, so whoever leaves in the middle comes back to what follows it. A scene whose pictures do not come within 4 seconds is left out.
+
 ### Looking at one place
 
 These addresses are for developers. None of them touches the player's save.
@@ -152,6 +162,7 @@ These addresses are for developers. None of them touches the player's save.
 | `?join=dock-gate`, `dock-line`, `dock`, `dock-open`, `dock-over` | The gate of the last contract, its two last acts, and how each leaves it |
 | `?glass=vex` | A call on the glass, by a caller's name or the id of any call |
 | `?rescue` | The rescue flight. With `=seen`, it can be skipped |
+| `?scene=opening`, `halls`, `odo` | One of the three short scenes, and then the title. With `&calm`, as it is with less movement |
 
 ### Balance
 

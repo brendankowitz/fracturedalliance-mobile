@@ -1,6 +1,6 @@
 /** The one canvas of the game, and whichever scene is on it. */
 import 'pixi.js/unsafe-eval';
-import { Application, loadTextures, Texture, WebGLRenderer, type TextureSource } from 'pixi.js';
+import { Application, loadTextures, Texture, WebGLRenderer, type Sprite, type TextureSource } from 'pixi.js';
 import { loadArt, type Art, type Turning } from './art';
 import type { GameState } from '@game/state';
 import { Barrage, type BarrageLook } from './Barrage';
@@ -16,6 +16,7 @@ import { BeltMap, type MapLook } from './Map';
 import { neededFor, type Needed } from './needed';
 import { Pace } from './pace';
 import type { Scene } from './scene';
+import { veil } from './scenes/tell';
 
 export { postcard } from './Postcard';
 
@@ -26,6 +27,8 @@ if (loadTextures.config !== undefined) { loadTextures.config.preferWorkers = fal
 const FINEST = 2;
 /** Pixi waits for whole milliseconds, so that asking for 30 on a screen of 60 would give 20. */
 const HALF = 32;
+/** Seconds in which a picture comes out of the dark. */
+const DAWNS = 0.7;
 /** How often to draw: every frame, half as often to spare the battery, or not at all. */
 export type Haste = 'full' | 'half' | 'none';
 
@@ -53,6 +56,9 @@ export class Stage {
   guest: Guest | null = null;
   #room = { top: 0, bottom: 0 };
   readonly #pace = new Pace();
+  #veil: Sprite | null = null;
+  /** How dark it still is, from 1. */
+  #dark = 0;
   #haste: Haste = 'full';
   /** The sheets that were asked about, and whether the graphics chip is to have them. */
   readonly #warmed = new Map<TextureSource, boolean>();
@@ -83,6 +89,7 @@ export class Stage {
       // The canvas is empty after this, and is drawn again before anybody sees it: Pixi draws at the end of this same frame.
       if (fineness !== null) { const { renderer, screen } = this.#app; renderer.resize(screen.width, screen.height, Math.min(FINEST, window.devicePixelRatio) * fineness); }
       frame(elapsedMS / 1000);
+      this.#lift(elapsedMS / 1000);
     });
   }
   /** Drawing at half speed goes on with everything else at its usual pace, because every frame says how long it took. */
@@ -142,6 +149,19 @@ export class Stage {
   showFlight(way: Way): void { this.clear(); this.flight = new Flight(this.#app, this.#art, way); }
   showFinale(how: EndingId): void { this.clear(); this.finale = new Finale(this.#app, this.#art, how); this.#fit(); }
   showGuest(make: (app: Application, art: Art) => Guest): void { this.clear(); this.guest = make(this.#app, this.#art); this.#fit(); }
+  /** Lets what is up now come out of the dark, after a scene that ended in it. */
+  dawn(): void { this.#dark = 1; this.#veil ??= veil(); this.#app.stage.addChild(this.#veil); this.#lift(0); }
+  #lift(seconds: number): void {
+    const sheet = this.#veil;
+    if (sheet === null || this.#dark === 0) return;
+    this.#dark = Math.max(0, this.#dark - Math.min(0.1, seconds) / DAWNS);
+    const { width, height } = this.#app.screen;
+    sheet.width = width; sheet.height = height;
+    sheet.alpha = this.#dark;
+    if (this.#dark === 0) this.#app.stage.removeChild(sheet);
+  }
+  /** Fetches pictures that are soon to be seen. Whoever shows them sees to it if they do not come. */
+  bring(names: readonly string[]): void { for (const name of names) this.#art.later(name).catch(() => undefined); }
   clear(): void {
     this.flight?.destroy();
     this.finale?.destroy();

@@ -9,7 +9,7 @@ EFFECTS = {'boom': 12, 'smoke': 1, 'flame': 8, 'trail': 8, 'fire': 8, 'bridge': 
 DENSITY = {'turn-fighter': 2, 'turn-odo': 2, 'turn-bastion': 1.7, 'turn-freighter': 1.7, 'turn-grund': 1.7, 'turn-contempt': 1.6, 'turn-helion': 2,
            'turn-ferry': 2, 'turn-blast': 2, 'turn-scatter': 2, 'turn-burner': 2, 'turn-breaker': 2, 'turn-decoy': 2}
 # Pictures as large as the board. They keep their detail at a lower quality, and the game must stay small.
-LARGE = ('rival-', 'tribunal', 'hall-', 'harbour', 'last-')
+LARGE = ('rival-', 'tribunal', 'hall-', 'halls', 'harbour', 'last-')
 
 
 # Missiles are rendered 64 px wide. Their nozzles glow further than that, so each frame is packed 80 px wide.
@@ -217,12 +217,38 @@ def harbour(density=1.5):
     Image.fromarray(a.round().astype('uint8'), 'RGBA').save(dst / 'harbour-welcome.webp', quality=80, alpha_quality=80, method=6)
 
 
+# What the scenes of the story lay over a dark picture, and how many px for each px of its frame. Those were baked with that one lamp and nothing else, so they are light already.
+SCENE_LIGHTS = {'halls': (2, 1.5, ('first', 'windows', 'sides', 'door', 'steps', 'crown')), 'anvil': (2, 1.5, ('camp', 'dock', 'engines')), 'half': (4, 2.5, ('window', 'torn'))}
+SCENE_PARTS = {f'{what}-{name}' for what, (_, _, names) in SCENE_LIGHTS.items() for name in names}
+
+
+def lamps_of(what):
+    """All the lamps of one thing in one file, one below the other, and where each belongs: [x, y, wide, high, y in the file], in px of the file."""
+    baked, density, names = SCENE_LIGHTS[what]
+    cuts, places, y = {}, {}, 0
+    for name in names:
+        a = np.asarray(Image.open(src / f'{what}-{name}.png').convert('RGBA')).astype(float)
+        light = a[..., :3] * a[..., 3:] / 255
+        # A bake is never quite black where it is dark.
+        light = np.clip((light - 3) * 1.012, 0, 255)
+        img = Image.fromarray(light.round().astype('uint8'), 'RGB')
+        img = img.resize((round(img.width * density / baked), round(img.height * density / baked)), Image.LANCZOS)
+        box = Image.fromarray(((np.asarray(img).max(-1) > 3) * 255).astype('uint8')).filter(ImageFilter.MedianFilter(3)).getbbox()
+        cuts[name] = (box, img.crop(box))
+    sheet = Image.new('RGB', (max(i.width for _, i in cuts.values()), sum(i.height + 2 for _, i in cuts.values())))
+    for name, (box, img) in cuts.items():
+        sheet.paste(img, (0, y))
+        places[name], y = (box[0], box[1], *img.size, y), y + img.height + 2
+    sheet.save(dst / f'{what}-lamps.webp', quality=78, method=6)
+    return {'density': density, 'lamps': places}
+
+
 UNCLEANED = ('glue', 'flag')  # rendered without a shadow, and glue is meant to be seen through
-NOT_PICKED = ('turret_base', 'popgun_base', 'catcher_base', 'canteen_dark', 'home', 'rival', 'pebble', 'bell', 'scaffold', 'command', 'map', 'tribunal', 'crater', 'half', 'wreck', 'hall', 'harbour', 'last', *UNCLEANED)
+NOT_PICKED = ('turret_base', 'popgun_base', 'catcher_base', 'canteen_dark', 'home', 'rival', 'pebble', 'bell', 'scaffold', 'command', 'map', 'tribunal', 'crater', 'half', 'wreck', 'hall', 'harbour', 'last', 'halls', *UNCLEANED)
 UNLIT = ('home', 'rival')  # packed before lamps had halos
 
 for f in sorted(src.iterdir()):
-    if f.suffix == '.png' and '@' not in f.stem and not f.stem.startswith('harbour-'):
+    if f.suffix == '.png' and '@' not in f.stem and not f.stem.startswith('harbour-') and f.stem not in SCENE_PARTS:
         img, small = Image.open(f).convert('RGBA'), {'quality': 88, 'method': 6}
         if f.stem.startswith('turn-'):
             img = turning(img, *grid(f.stem), density=DENSITY.get(f.stem, 2.2), margin=MARGIN.get(f.stem, 0))
@@ -257,13 +283,17 @@ for f in sorted(src.iterdir()):
         shutil.copy(f, dst)
 if (src / 'harbour-welcome.png').exists():
     harbour()
+lamps = {what: lamps_of(what) for what, (_, _, names) in SCENE_LIGHTS.items() if all((src / f'{what}-{name}.png').exists() for name in names)}
+if lamps:
+    known = json.loads((dst / 'lamps.json').read_text()) if (dst / 'lamps.json').exists() else {}
+    (dst / 'lamps.json').write_text('{\n' + ',\n'.join(f'  {json.dumps(what)}: {json.dumps(at)}' for what, at in sorted({**known, **lamps}.items())) + '\n}\n')
 figures = {who: figure(who) for who in FIGURES if (src / f'{who}@head.png').exists()}
 if figures:
     known = json.loads((dst / 'figures.json').read_text()) if (dst / 'figures.json').exists() else {}
     (dst / 'figures.json').write_text('{\n' + ',\n'.join(f'  {json.dumps(who)}: {json.dumps(at)}' for who, at in sorted({**known, **figures}.items())) + '\n}\n')
 bad = []
 for f in sorted(src.glob('*.png')):
-    if '@' in f.stem or f.stem.startswith('harbour-'):
+    if '@' in f.stem or f.stem.startswith('harbour-') or f.stem in SCENE_PARTS:
         continue
     sheets = [(f.stem, *grid(f.stem))] if f.stem.startswith('turn-') else [(f.stem, EFFECTS.get(f.stem, 1), 1)] if f.stem in EFFECTS or f.stem.startswith('icon-') else [(f'icon-{f.stem}', 1, 1)]
     bad += [name for name, cols, rows in sheets if (dst / f'{name}.webp').exists() and cut(dst / f'{name}.webp', cols, rows)]

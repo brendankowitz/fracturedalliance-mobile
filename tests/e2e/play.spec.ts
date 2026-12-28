@@ -7,7 +7,7 @@ import { deal, newProfile, type Profile } from '../../src/progress/profile';
 import { step } from '../../src/game/step';
 import { TRUTHS } from '../../src/story/truths';
 import { touching } from './touching';
-import { broken } from './between';
+import { broken, skipOpening } from './between';
 
 const KEY = 'fractured-alliance.profile.2';
 const HEARD = ['hello', 'hauler', 'grow', 'picture', 'notice', 'guard', 'first', 'second'];
@@ -45,7 +45,7 @@ test('the opening: fly, answer the call, build a mine, and find it again after a
   const errors = await open(page);
   await page.getByTestId('start').tap();
   await page.getByTestId('sign').tap();
-  await expect(page.getByTestId('flight')).toBeVisible();
+  await skipOpening(page);
   await page.getByTestId('skip').tap();
   // First about the captain, then about the work.
   await expect(page.getByRole('dialog')).not.toContainText('240 crates');
