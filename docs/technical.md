@@ -149,7 +149,7 @@ Every noise is rendered by `tools/sounds` with numpy alone: `dsp.py` has what th
 
 `pack.py <folder...>` puts them into `design/sounds/effects.pack`, 0.7 MB, and the limit is 1.2. It takes any number of folders, and whatever a later one has of a cue replaces what an earlier one had. The pack is "AAFX", the length of its index, the index as JSON, and then every mp3 end to end.
 
-The game fetches the pack once, after the first tap with the sound on, and decodes three noises at a time, the likeliest first. Decoded, all of them take about 13 MB. Until a noise is there, or if the pack is missing or broken, its recipe in `synth.ts` is played instead. They are mp3 because that is what Safari, Chrome and Firefox all decode. An mp3 begins with a moment of silence, which the game skips wherever the browser has not. `roar` and `grind` go round without a seam, and the game cuts each breath out of them, so that they never stop at any pitch.
+The game fetches the pack once, with the first tap when the sound is on, and decodes three noises at a time, the likeliest first. Decoded, all of them take about 13 MB. Until a noise is there, or if the pack is missing or broken, its recipe in `synth.ts` is played instead. If something else comes in its place, such as a wifi's sign-in page, it is asked for up to three times. They are mp3 because that is what Safari, Chrome and Firefox all decode. An mp3 begins with a moment of silence, which the game skips wherever the browser has not. `roar` and `grind` go round without a seam, and the game cuts each breath out of them, so that they never stop at any pitch.
 
 ### Looking at one place
 

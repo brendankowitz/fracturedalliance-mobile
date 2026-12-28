@@ -665,7 +665,11 @@ export class Game {
   get voices(): boolean { const { voices, sound } = this.profile.settings; return voices ?? sound; }
   get music(): boolean { const { music, sound } = this.profile.settings; return music ?? sound; }
   /** Only ever inside a tap, and only for whoever wants to hear anything. */
-  #unlock(): void { if (this.profile.settings.sound || this.voices || this.music) this.#sound.unlock(); }
+  #unlock(): void {
+    const { sound } = this.profile.settings;
+    if (sound || this.voices || this.music) this.#sound.unlock();
+    if (sound) this.#sound.bringNoises();
+  }
   /** Passes the settings on to those who cannot ask for them. */
   #settled(): void { speech.on = this.voices; this.#music.on = this.music; motion.calm = this.calm; rockName.is = this.profile.rock; if (this.#demo !== null) this.#demo.calm = this.calm; }
   set(change: Partial<Settings>): void {
