@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Screen } from '../Game';
-import { FIGHT_AGAIN, Music, QUIET, TITLE_AGAIN } from './music';
+import { FIGHT_AGAIN, FIGHT_OVER, Music, QUIET, TITLE_AGAIN, TOO_LATE } from './music';
 
 vi.mock('./tunes', () => ({ tuneUrl: (piece: string) => piece }));
 let ends: (() => void) | null = null;
@@ -46,7 +46,10 @@ it('changes over for a fight, dies away after it, and does not do so for every o
   await at('play');
   expect(await at('play', 1, true)).toEqual(['stop', 'battle']);
   expect(await at('play', 20, true)).toEqual([]);
-  expect(await at('play', 1)).toEqual(['stop']);
+  // The next wave is close behind.
+  expect(await at('play', FIGHT_OVER - 1)).toEqual([]);
+  expect(await at('play', 1, true)).toEqual([]);
+  expect(await at('play', FIGHT_OVER)).toEqual(['stop']);
   expect(await at('play', 5, true)).toEqual([]);
   expect(await at('play', FIGHT_AGAIN, true)).toEqual(['battle']);
 });
@@ -57,11 +60,45 @@ it('leaves scenes to the voices, and lets a piece go on after a contract', async
   expect(await at('recording', 1000)).toEqual([]);
   expect(await at('lost', 1000)).toEqual([]);
 });
+it.each(['recording', 'parting', 'finale', 'guest'] as const)('has none in the scene %s', async (screen) => { expect(await at(screen, 1000)).toEqual([]); });
+it('has none where somebody speaks in the middle of the game', async () => {
+  await at('play');
+  music.step(1, 'play', true, true);
+  expect(said.splice(0)).toEqual(['stop']);
+});
 it('is silent as soon as it is turned off', async () => {
   await at('title');
   music.on = false;
   expect(said.splice(0)).toEqual(['stop']);
   expect(await at('title', 1000)).toEqual([]);
+});
+it('plays at once for whoever turns it on again, and is not begun anew by being told so twice', async () => {
+  await at('title');
+  music.on = false;
+  said.length = 0;
+  music.on = true;
+  expect(await at('title')).toEqual(['title']);
+  await end();
+  music.on = true;
+  expect(await at('title')).toEqual([]);
+});
+it('gives up on a piece that takes too long, and asks for it again later', async () => {
+  vi.useFakeTimers();
+  const wait = vi.fn((_: string, { signal }: { signal: AbortSignal }) => new Promise((_there, gone) => { signal.addEventListener('abort', () => { gone(new Error('enough')); }); }));
+  vi.stubGlobal('fetch', wait);
+  await at('title');
+  expect(await at('title', 1000)).toEqual([]);
+  expect(wait).toHaveBeenCalledOnce();
+  vi.advanceTimersByTime(TOO_LATE * 1000);
+  await settle();
+  await at('title', TOO_LATE - 1);
+  expect(wait).toHaveBeenCalledOnce();
+  await at('title', 1);
+  expect(wait).toHaveBeenCalledTimes(2);
+  // A scene does not wait for what it has no use for.
+  await at('guest');
+  expect([wait.mock.calls[1]?.[1].signal.aborted, vi.getTimerCount()]).toEqual([true, 0]);
+  vi.useRealTimers();
 });
 it('misses nothing when a piece does not come, or comes too late', async () => {
   vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no net'))));

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { captainsFor } from '@progress/profile';
 import { CAPTAINS } from '../../story/captains';
@@ -22,6 +22,9 @@ it('lets whoever is looked at say who they are, and only them', () => {
   fireEvent.click(screen.getByRole('button', { name: CAPTAINS[third].name }));
   expect(said).toEqual([`pick-${first}`, `pick-${third}`]);
   expect(screen.getByText(`“${CAPTAINS[third].says}”`)).toBeTruthy();
+  // Other captains are offered, and it is their lines that have to come.
+  act(() => { game.offer = 6; fireEvent.click(screen.getByRole('button', { name: CAPTAINS[first].name })); });
+  expect(ready).toHaveBeenLastCalledWith(captainsFor(6).map((id) => `pick-${id}`));
   hush.mockClear();
   unmount();
   expect(hush).toHaveBeenCalled();

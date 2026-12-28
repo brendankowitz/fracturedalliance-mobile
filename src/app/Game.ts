@@ -7,6 +7,7 @@ import { goalOf, type Progress } from '@game/goal';
 import { newGame } from '@game/newGame';
 import { kindOf, scenarioSetup, setupOf } from '@game/quick';
 import type { BlueprintId, Scenario } from '@game/rules';
+import { isAtHarbour } from '@game/harbour';
 import { dayOf, underAttack, type GameState } from '@game/state';
 import {
   blueprintsFor, choicesOf, choose, deal, decide, fetched, hasFetched, hearNews, isAhead, isNewer, isParting, isUntouched, joined, letIn, mustFetch, lasting, mustName, name, newCharter, newsHeard, newProfile, openProfile, parseOther, pick, settle, undecided,
@@ -515,7 +516,7 @@ export class Game {
   /** What moves is held to a tenth of a second a frame. What only waits, such as the ending and notes, goes by the clock. */
   #frame(seconds: number): void {
     const stage = this.#stage, dt = Math.min(0.1, seconds);
-    this.#music.step(seconds, this.screen, this.session !== null && isFought(this.session.state));
+    this.#music.step(seconds, this.screen, this.session !== null && isFought(this.session.state), this.session !== null && isAtHarbour(this.session.state));
     if (stage === null || this.sideways || this.graphics !== 'fine') return;
     if (stage.flight !== null) {
       const flown = stage.flight.update(dt);
@@ -664,8 +665,9 @@ export class Game {
   get calm(): boolean { return this.profile.settings.calm ?? this.#lessMotion.matches; }
   get voices(): boolean { const { voices, sound } = this.profile.settings; return voices ?? sound; }
   get music(): boolean { const { music, sound } = this.profile.settings; return music ?? sound; }
+  get #audible(): boolean { return this.profile.settings.sound || this.voices || this.music; }
   /** Only ever inside a tap, and only for whoever wants to hear anything. */
-  #unlock(): void { if (this.profile.settings.sound || this.voices || this.music) this.#sound.unlock(); }
+  #unlock(): void { if (this.#audible) this.#sound.unlock(); }
   /** Passes the settings on to those who cannot ask for them. */
   #settled(): void { speech.on = this.voices; this.#music.on = this.music; motion.calm = this.calm; rockName.is = this.profile.rock; if (this.#demo !== null) this.#demo.calm = this.calm; }
   set(change: Partial<Settings>): void {
@@ -674,6 +676,7 @@ export class Game {
     // What is turned off is cut off, tails and all, and what is still on goes on afresh.
     if (change.sound === false || change.voices === false) { speech.hush(); this.#sound.close(); }
     this.#settled();
+    if (!this.#audible) this.#sound.close();
     this.#unlock();
     this.#save();
     this.#changed();

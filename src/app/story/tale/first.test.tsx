@@ -13,6 +13,7 @@ import { taleFrom } from '@progress/address';
 import { afterWin, deal, FETCHED, fetched, hasFetched, LASTING, mustFetch, newCharter, parseProfile, settle, SOS_HEARD, type Profile } from '@progress/profile';
 import { gunshipPose, hallsLight, odoPose } from '@render/paths';
 import { CONTRACT_STORY } from '../../../story/contracts';
+import { CAPTAINS } from '../../../story/captains';
 import { TALE_STORY } from '../../../story/tale/contracts';
 import { ArchiveScreen } from '../../components/Archive';
 import { CaptainScreen } from '../../components/Captains';
@@ -29,6 +30,7 @@ vi.stubGlobal('ResizeObserver', class { observe = vi.fn(); disconnect = vi.fn();
 beforeAll(loadTale);
 /** The flight is loaded when it is needed, which takes a busy machine a while. */
 const SOON = { timeout: 10_000 };
+const ALL = Object.keys(CAPTAINS) as (keyof typeof CAPTAINS)[];
 const NOBODY = { truth: null, path: [], before: null };
 const game = (contract: '1' | '2' | '3b' | '4' | '6', tale: Tale | null, captain: GameState['captain'] = null): GameState => newGame(contract, 4, { ...PLAIN, tale, captain });
 
@@ -47,6 +49,14 @@ function rung(contract: '1' | '2', tale: Tale | null): Map<string, number> {
   }
   return at;
 }
+
+it('has Marlow say aloud what they say first to each captain, and what there is to do', () => {
+  for (const captain of ALL) {
+    const state = game('1', NEW_TALE, captain), hello = nextCall(state, [], NOBODY);
+    expect([hello?.id, hello?.voiced]).toEqual([`${LASTING}marlow`, [`hello-${captain}-1`, `hello-${captain}-2`]]);
+    expect(nextCall(state, [`${LASTING}marlow`], NOBODY)?.voiced).toEqual(['hello-1', 'hello-2']);
+  }
+});
 
 describe('contracts 1 and 2', () => {
   it.each(['1', '2'] as const)('teach the same at the same time as in the old story: %s', (contract) => {

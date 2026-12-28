@@ -173,3 +173,17 @@ it('leaves no clock running once a line is over, or once nobody waits for it any
   await settle();
   expect([over.mock.calls.length, vi.getTimerCount()]).toEqual([2, 0]);
 });
+it('does not let a line that wakes up too late end the wait of the next one', async () => {
+  const { speech, to } = begin(), wakes: (() => void)[] = [];
+  answer = () => new Promise(() => undefined);
+  Object.assign(to, { awake: false, whenAwake: () => new Promise<void>((wake) => { wakes.push(wake); }) });
+  void speech.say(['one']);
+  await vi.advanceTimersByTimeAsync(1200);
+  expect(wakes.length).toBe(1);
+  void speech.say(['two']);
+  wakes[0]?.();
+  await settle();
+  speech.leave();
+  await settle();
+  expect(vi.getTimerCount()).toBe(0);
+});

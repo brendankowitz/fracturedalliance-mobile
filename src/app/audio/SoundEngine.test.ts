@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SoundEngine } from './SoundEngine';
 
 const made: Context[] = [];
-class Gain { gain = { cancelScheduledValues: vi.fn(), setTargetAtTime: vi.fn() }; connect = <T>(to: T): T => to; }
+class Gain { to: unknown = null; gain = { cancelScheduledValues: vi.fn(), setTargetAtTime: vi.fn() }; connect = <T>(to: T): T => { this.to = to; return to; }; }
 class Source { buffer: unknown = null; onended: (() => void) | null = null; connect = <T>(to: T): T => to; start = vi.fn(); stop = vi.fn(); }
 class Context {
   state = 'running';
@@ -125,6 +125,7 @@ it('plays music through what steps back for a voice, and lets it die away when i
   void sound.playMusic({ duration: 60 } as AudioBuffer).then(over);
   const [context] = made, [tune] = context?.sources ?? [];
   expect(tune?.start).toHaveBeenCalledExactlyOnceWith(0, 0);
+  expect(context?.gains[1]?.to).toBe(context?.gains[0]);
   sound.stopMusic(4);
   expect(context?.gains[1]?.gain.setTargetAtTime).toHaveBeenCalledExactlyOnceWith(0, 0, 1);
   expect(tune?.stop).toHaveBeenCalledExactlyOnceWith(4);
@@ -147,4 +148,14 @@ it('goes on with the music where it was after a long time away, and forgets it w
   expect(over).toHaveBeenCalledOnce();
   sound.unlock();
   expect(made[2]?.sources).toEqual([]);
+});
+it('tells when the music has come to its end', async () => {
+  const sound = new SoundEngine(() => undefined), over = vi.fn();
+  sound.unlock();
+  void sound.playMusic({ duration: 60 } as AudioBuffer).then(over);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(over).not.toHaveBeenCalled();
+  made[0]?.sources[0]?.onended?.();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(over).toHaveBeenCalledOnce();
 });

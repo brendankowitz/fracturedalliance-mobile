@@ -97,7 +97,7 @@ export class Speech {
     for (const id of ids) {
       const coming = this.#scene.get(id)?.came.then((file) => (file === null ? null : mouth.decode(file))) ?? null;
       let sound = await this.#within(coming, Math.max(SOON, until - Date.now()));
-      while (sound === 'late' && !mouth.awake && !gone()) { await sleep(); sound = await this.#within(coming, LATE); }
+      while (sound === 'late' && !mouth.awake && !gone()) { await sleep(); if (gone()) break; sound = await this.#within(coming, LATE); }
       if (gone()) break;
       if (sound === null || sound === 'late') continue;
       heard = true;
