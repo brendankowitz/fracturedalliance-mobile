@@ -1,4 +1,5 @@
 /* eslint-disable */
+// @ts-nocheck
 import { test } from '@playwright/test';
 /* Temporary: what the first tap costs in each engine, with and without the sounds. It goes before the merge. */
 for (const [name, off] of [['all', []], ['no music', ['mp3']], ['no noises', ['pack']], ['neither', ['mp3', 'pack']]] as const) test(`diag ${name}`, async ({ page }) => {
