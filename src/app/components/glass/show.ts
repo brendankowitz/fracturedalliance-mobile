@@ -30,7 +30,7 @@ const SAMPLES: Readonly<Partial<Record<GlassLook | 'demand' | 'find', Omit<Call,
   crew: { who: 'crew', lines: ['We are all here, captain. We have put the kettle on.'], replies: [reply('Lovely')] },
   marlow: { who: 'marlow', lines: ['Good news, captain! Head office has noticed you.', 'That is also the bad news.'], replies: [reply('How do they sound?')] },
   news: { who: 'crew', look: 'news', news: { of: 'motkaj', headline: 'Uncle Odo', under: 'Ship destroyed. No survivors.' }, lines: ['The harbour is closed until further notice. Wren asks everybody to stay calm, and to queue on the left.'], replies: [reply('Turn it off')] },
-  sos: { who: 'odo', look: 'sos', rings: true, voiced: ['sos-dead', 'sos-fetch'], lines: ['My friend. I am told I am dead.', 'I would like to be fetched before it is true.'], replies: [reply('I am on my way')] },
+  sos: { who: 'odo', look: 'sos', rings: true, voiced: ['sos-dead', 'sos-fetched'], lines: ['My friend. I am told I am dead.', 'I would like to be fetched before it is true.'], replies: [reply('I am on my way')] },
   somebody: { who: 'somebody', rings: true, lines: ['Hello? We were told, a long time ago, that there was no answer.', 'Is anybody there?'], replies: [reply('Yes. We are here.')] },
   recording: { who: 'crew', look: 'recording', lines: ['“Can we stop? I can stop mine. I cannot stop seven.”', 'Nobody answers.'], replies: [reply('Play it again'), reply('Keep it safe')] },
 };
