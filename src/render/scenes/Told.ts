@@ -32,9 +32,10 @@ export class Told {
       this.#picture = this.#telling.draw(art);
       this.#sky.texture = art.still(this.#picture.sky);
       this.#world.addChild(this.#picture.view);
-      this.age = 0;
       this.resize();
-      this.update(0);
+      // It has begun only once its first picture is there: one that cannot be drawn has failed.
+      this.#show(0);
+      this.age = 0;
     }).catch((error: unknown) => { console.error(error); this.failed = true; });
   }
   get done(): boolean { return this.age !== null && this.age >= this.#telling.seconds; }
@@ -48,14 +49,19 @@ export class Told {
     this.#far = middle / (width / 390);
   }
   update(dt: number): void {
-    const picture = this.#picture, before = this.age;
-    if (picture === null || before === null) return;
-    const { seconds, dawns, fades, sounds } = this.#telling, age = Math.min(seconds, before + dt);
+    const before = this.age, { seconds, sounds } = this.#telling;
+    if (before === null) return;
+    const age = Math.min(seconds, before + dt);
     this.age = age;
+    this.#show(age);
+    for (const sound of sounds) if (sound.at > before && sound.at <= age) this.#hear(sound);
+  }
+  #show(age: number): void {
+    const picture = this.#picture, { seconds, dawns, fades } = this.#telling;
+    if (picture === null) return;
     this.#sky.tint = picture.draw(age, motion.calm, this.#far);
     this.#veil.alpha = Math.max(1 - age / dawns, fades === 0 ? 0 : 1 - (seconds - age) / fades, 0);
     this.#veil.visible = this.#veil.alpha > 0;
-    for (const sound of sounds) if (sound.at > before && sound.at <= age) this.#hear(sound);
   }
   /** Everything here was loaded, and is brought back with the graphics. */
   restored(): void { /* Nothing was made here. */ }
