@@ -101,7 +101,7 @@ All of them can be played, to the end.
 | **7. The harbour** | One last journey |
 | **Open belt** | A quick game with a belt of the day, once you have won contract 2 |
 
-If you played before December 2026, the charter that you began then goes on in the old story, to its end.
+The story was written anew at the end of December 2026. A charter that you began before that goes on in the old story, to its end.
 
 After one visit it also plays without a connection. Add it to the home screen, and it fills the whole screen.
 

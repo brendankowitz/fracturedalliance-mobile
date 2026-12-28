@@ -67,8 +67,9 @@ function Load({ session, aim }: { readonly session: Session; readonly aim: () =>
 }
 
 function Aim({ session, target, back }: { readonly session: Session; readonly target: Colony; readonly back: () => void }): ReactElement {
-  const { state } = session, look = session.looks.barrage, { from, to } = look, use = inUse(session), { asked, ask } = useSure<'launch'>(JSON.stringify([target.rock, from, to, use]));
-  const shots = from === null || to === null ? [] : fallOf(state.barrage.stock, use, from, to), { flat, hurt, soaked } = forecast(state, target.rock, shots), many = use.reduce((sum, kind) => sum + state.barrage.stock[kind], 0), why = grounded(state, target.rock) ?? (from === null || to === null ? null : misdrawn(state, target.rock, from, to));
+  const { state } = session, look = session.looks.barrage, { from, to } = look, use = inUse(session), many = use.reduce((sum, kind) => sum + state.barrage.stock[kind], 0);
+  const { asked, ask } = useSure<'launch'>(JSON.stringify([target.rock, from, to, use, many]));
+  const shots = from === null || to === null ? [] : fallOf(state.barrage.stock, use, from, to), { flat, hurt, soaked } = forecast(state, target.rock, shots), why = grounded(state, target.rock) ?? (from === null || to === null ? null : misdrawn(state, target.rock, from, to));
   return (
     <>
       {/* A line drawn with a finger can go anywhere. These are for keys and screen readers. */}
