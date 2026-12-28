@@ -20,6 +20,8 @@ const DOOR: Point = { x: 6, y: 14 }, HILL: Point = { x: 6, y: -104 };
 const WALK = { crew: 4, takes: 2.6, apart: 0.68, first: -1.45, lifted: 0.8 } as const;
 /** Where the small ship comes from, and where it settles: behind the ridge. */
 const COMES = [{ x: -330, y: -330 }, { x: -210, y: -290 }, { x: -96, y: -236 }, { x: 10, y: -126 }] as const;
+/** With less movement it only hangs there for a while, over the ridge, and then the captain stands on the way down. */
+const HANGS = 0.62;
 
 function draw(art: Art): Picture {
   const view = new Container(), rock = new Container(), behind = new Lights(art.glow), floor = new Lights(art.glow), front = new Lights(art.glow);
@@ -62,20 +64,21 @@ function draw(art: Art): Picture {
         if (since > 0 && up < 1) walker(floor, mix(DOOR.x, HILL.x, since / WALK.takes), up > 0 ? HILL.y - 70 * up * up : mix(DOOR.y, HILL.y, since / WALK.takes), Math.min(1, since * 3) * (1 - up) * (calm ? dock * camp : 1));
       }
       // The small one, nose first, down behind the ridge.
-      const q = 1 - (1 - Math.max(0, Math.min(1, (age - AT.comes) / (AT.lands - AT.comes)))) ** 1.9, come = along(...COMES, calm ? 1 : q), here = age > AT.comes ? 1 - ease(age, AT.lit + 1.2, AT.lit + 2.2) : 0;
-      scout.view.visible = !calm && q > 0 && here > 0;
+      const q = 1 - (1 - Math.max(0, Math.min(1, (age - AT.comes) / (AT.lands - AT.comes)))) ** 1.9, come = along(...COMES, calm ? HANGS : q), here = calm ? ease(age, AT.comes, AT.comes + 0.8) * (1 - ease(age, AT.walks, AT.walks + 0.8)) : age > AT.comes ? 1 - ease(age, AT.lit + 1.2, AT.lit + 2.2) : 0;
+      scout.view.visible = q > 0 && here > 0;
+      scout.view.alpha = calm ? here : 1;
       if (scout.view.visible) {
         scout.pose(come.x, come.y, come.heading);
         scout.body.tint = 0xb8b4d0;
-        scout.burn(behind, (1 - q) ** 0.6, 0);
-        const lamp = scout.spot(0.5, 0, 0.1);
-        behind.spot(lamp.x, lamp.y, 54, 0xffe0b0, 0.5 * (1 - ease(age, AT.lands - 0.8, AT.lands - 0.2)));
-        front.spot(lamp.x, lamp.y, 16, 0xfff6de, (1 - ease(age, AT.lands - 0.9, AT.lands - 0.4)) * 0.9);
+        if (!calm) scout.burn(behind, (1 - q) ** 0.6, 0);
+        const lamp = scout.spot(0.5, 0, 0.1), glows = calm ? here : 1 - ease(age, AT.lands - 0.9, AT.lands - 0.3);
+        behind.spot(lamp.x, lamp.y, 54, 0xffe0b0, 0.5 * glows);
+        front.spot(lamp.x, lamp.y, 16, 0xfff6de, glows * 0.9);
         // What it lights up once it is down.
-        behind.spot(4, -160, 130, 0xffc070, 0.34 * here * ease(age, AT.lands - 0.7, AT.lands));
+        if (!calm) behind.spot(4, -160, 130, 0xffc070, 0.34 * here * ease(age, AT.lands - 0.7, AT.lands));
       }
       const down = (age - AT.walks) / (AT.home - AT.walks);
-      if (!calm && down > 0 && down < 1) walker(floor, mix(HILL.x, DOOR.x, down), mix(HILL.y - 6, DOOR.y, down), Math.min(1, down * 6) * Math.min(1, (1 - down) * 6));
+      if (down > 0 && down < 1) walker(floor, mix(HILL.x, DOOR.x, calm ? 0.5 : down), mix(HILL.y - 6, DOOR.y, calm ? 0.5 : down), Math.min(1, down * 6) * Math.min(1, (1 - down) * 6));
       behind.end();
       floor.end();
       front.end();
