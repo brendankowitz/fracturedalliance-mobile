@@ -16,11 +16,12 @@ const OVERDUE = 1500;
 /** So many files are fetched at a time: the line that is said, and the next two. More of them would only hold up the first. */
 const AT_ONCE = 3;
 
-/** Waits for so many milliseconds in which the game can be seen. While it is put away the sound stands still, and so does this, and the sound may take a moment to wake up again. */
-function late(ms: number): Promise<'late'> {
-  return new Promise((over) => {
+/** Waits for so many milliseconds in which the game can be seen, or until it is told to `end`. While it is put away the sound stands still, and so does this, and the sound may take a moment to wake up again. */
+function late(ms: number): { readonly late: Promise<'late'>; readonly end: () => void } {
+  let end = (): void => undefined;
+  const late = new Promise<'late'>((over) => {
     let left = ms, since = 0, clock: ReturnType<typeof setTimeout> | null = null;
-    const end = (): void => { document.removeEventListener('visibilitychange', turn); over('late'); };
+    end = () => { if (clock !== null) clearTimeout(clock); document.removeEventListener('visibilitychange', turn); over('late'); };
     const run = (): void => { since = Date.now(); clock = setTimeout(end, left); };
     const turn = (): void => {
       if (document.visibilityState !== 'hidden') { if (clock === null) { left += LATE; run(); } return; }
@@ -32,6 +33,7 @@ function late(ms: number): Promise<'late'> {
     document.addEventListener('visibilitychange', turn);
     if (document.visibilityState !== 'hidden') run();
   });
+  return { late, end };
 }
 
 type Mouth = Pick<SoundEngine, 'awake' | 'whenAwake' | 'left' | 'decode' | 'speak' | 'hush'>;
@@ -49,6 +51,8 @@ export class Speech {
   #scene = new Map<string, Line>();
   /** Counts up with every scene part that speaks or falls silent, so that what comes too late is known. */
   #turn = 0;
+  /** Ends the waiting for what is said now. */
+  #enough: (() => void) | null = null;
 
   constructor(urlOf: (id: string) => string | undefined) { this.#urlOf = urlOf; }
 
@@ -73,7 +77,14 @@ export class Speech {
     this.ready(scene);
     return new Promise((over) => { void this.#say(mouth, voiced, this.#turn, over); });
   }
-  hush(): void { this.#turn += 1; this.goesOn = false; this.mouth?.hush(); }
+  hush(): void { this.#turn += 1; this.goesOn = false; this.mouth?.hush(); this.#enough?.(); }
+
+  /** What comes of it, or 'late'. No clock is left running afterwards. */
+  async #within<T>(coming: Promise<T> | null, ms: number): Promise<T | 'late' | null> {
+    const wait = late(ms);
+    this.#enough = wait.end;
+    try { return await Promise.race([coming, wait.late]); } finally { wait.end(); if (this.#enough === wait.end) this.#enough = null; }
+  }
 
   /**
    * Whoever waits is told that it is `over` as soon as nothing can be heard. When the sound is asleep all the same, as after
@@ -85,14 +96,14 @@ export class Speech {
     const sleep = async (): Promise<void> => { this.goesOn = false; over(heard); await mouth.whenAwake(); };
     for (const id of ids) {
       const coming = this.#scene.get(id)?.came.then((file) => (file === null ? null : mouth.decode(file))) ?? null;
-      let sound = await Promise.race([coming, late(Math.max(SOON, until - Date.now()))]);
-      while (sound === 'late' && !mouth.awake && !gone()) { await sleep(); sound = await Promise.race([coming, late(LATE)]); }
+      let sound = await this.#within(coming, Math.max(SOON, until - Date.now()));
+      while (sound === 'late' && !mouth.awake && !gone()) { await sleep(); sound = await this.#within(coming, LATE); }
       if (gone()) break;
       if (sound === null || sound === 'late') continue;
       heard = true;
       this.goesOn = true;
       const ends = mouth.speak(sound);
-      for (let { left } = mouth; await Promise.race([ends, late(left * 1000 + OVERDUE)]) === 'late' && !gone(); { left } = mouth) {
+      for (let { left } = mouth; await this.#within(ends, left * 1000 + OVERDUE) === 'late' && !gone(); { left } = mouth) {
         // It should have been over by now. Unless it has stood still for a while, it is lost.
         if (mouth.awake) { if (mouth.left <= 0 || mouth.left >= left) break; continue; }
         await sleep();

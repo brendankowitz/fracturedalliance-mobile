@@ -158,3 +158,18 @@ it('stops nothing where the words of the new story have not been loaded', () => 
   expect(() => { ours.ready(['sos-dead']); }).not.toThrow();
   expect(ours.say(['sos-dead'])).toBeNull();
 });
+it('leaves no clock running once a line is over, or once nobody waits for it any more', async () => {
+  const { speech, to } = begin(), over = vi.fn();
+  void speech.say(['one'])?.then(over);
+  await settle();
+  to.over();
+  await settle();
+  expect([over.mock.calls.length, vi.getTimerCount()]).toEqual([1, 0]);
+  answer = () => new Promise(() => undefined);
+  void speech.say(['two'])?.then(over);
+  await settle();
+  expect(vi.getTimerCount()).toBe(1);
+  speech.leave();
+  await settle();
+  expect([over.mock.calls.length, vi.getTimerCount()]).toEqual([2, 0]);
+});
