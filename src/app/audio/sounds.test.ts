@@ -218,6 +218,22 @@ it('does not count it against a noise when the sound falls asleep, or is made an
   at(9, [{ name: 'tap' }]);
   expect([asked, vi.mocked(playCue).mock.calls.length, made.at(-1)?.sources.length]).toEqual([1, 0, 1]);
 });
+it('does not count it against a noise either when the sound is turned off and on again at once', async () => {
+  const { sound, at } = engine();
+  decoding = () => new Promise(() => undefined);
+  for (let n = 0; n < 5; n += 1) {
+    at(n, []);
+    await vi.advanceTimersByTimeAsync(1000);
+    sound.close();
+    sound.unlock();
+    // Those that were cut off are given up, and taken up again.
+    if (n < 4) await vi.advanceTimersByTimeAsync(9000);
+  }
+  decoding = decode;
+  await vi.advanceTimersByTimeAsync(11_000);
+  at(9, [{ name: 'tap' }]);
+  expect([asked, vi.mocked(playCue).mock.calls.length, made.at(-1)?.sources.length]).toEqual([1, 0, 1]);
+});
 it('does not play the same take twice in a row, whatever was refused in between', async () => {
   const { at } = engine();
   net = serve(packed({ gun: [1, 2] }));
