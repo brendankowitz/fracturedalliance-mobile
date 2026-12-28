@@ -4,7 +4,7 @@
 
 **This page gives away the whole story, with both endings.** To find it out for yourself, play first.
 
-You run a mining charter in the wreck of a broken world. Dig, trade, talk, fight, and in the end put that world together again, by asking or by force. It is played upright, with one thumb, in contracts of 10 to 20 minutes.
+You run a mining charter in the wreck of a broken world. Dig, trade, talk, fight, and in the end put that world together again, by asking or by force. It is played upright, with one thumb, in contracts of 10 to 15 minutes.
 
 **The four things it must do well:** placing buildings feels good, battles look spectacular, rivals feel like people, and moving your own asteroid feels like the best idea you ever had.
 
@@ -115,7 +115,7 @@ They sound like this:
 | Piece | Length | What it is |
 |---|---|---|
 | **A day** | 6 seconds | The clock. Mines dig, prices move, ships travel |
-| **A contract** | 100 to 180 days, 10 to 20 minutes | One sector of 6 to 9 rocks, one goal and one deadline |
+| **A contract** | 100 to 150 days, 10 to 15 minutes | One sector of 6 to 9 rocks, one goal and one deadline |
 | **A charter** | 7 contracts, about two hours | The story from landing to ending |
 | **The next charter** | As often as you like | New rocks, the other paths, the other ending |
 
@@ -180,7 +180,7 @@ If your credits reach zero, you cannot build, and what upkeep you cannot pay goe
 
 - **Sell** ore to the hauler, or hold it for a better price.
 - **Buy** from the hauler when you are stuck: a tank of water or air lasts 12 people 12 days and costs 60 credits. Ember for engines is sold too.
-- **Standing deals**, from contract 4. Promise a rival a few crates every hauler for a price better than the market. Keeping it builds trust, and missing it costs trust. Vex buys only greyline, with paperwork.
+- **Standing deals**, in contracts 4, 6 and 7. Promise a rival a few crates every hauler for a price better than the market. Keeping it builds trust, and missing it costs trust. Vex buys only greyline, with paperwork.
 - **Freight**, once you own two rocks. A freighter carries ore, water or air between them, and raiders like freighters.
 
 ### Your second rock
@@ -367,7 +367,7 @@ Draw a line across their rock. A short line hits hard, a long line hits wide. La
 
 A call waits until you answer. While Odo is in your store room, he has a remark on most of them. Every reply shows what it costs and what will follow. You are never tricked by the interface, only by the people.
 
-You can also hire **one agent** at a time and send them to a rival to *look* (see every building), *meddle* (their turrets sleep for 10 days) or *frame* (another rival gets the blame for your next attack). A caught agent costs you 2 trust. Agents are for hire from contract 4 on. The Annex can be seen from afar, with the missile catcher that waits for yours, and nobody minds what happens to it, so there they can only meddle.
+You can also hire **one agent** at a time and send them to a rival to *look* (see every building), *meddle* (their turrets sleep for 10 days) or *frame* (another rival gets the blame for your next attack). A caught agent costs you 2 trust. Agents are for hire in contracts 4 and 5 only. The Annex can be seen from afar, with the missile catcher that waits for yours, and nobody minds what happens to it, so there they can only meddle.
 
 ### Burn: fly the rock
 
@@ -500,7 +500,7 @@ A game you can start with one tap and finish in 10 to 15 minutes, in the spirit 
 That kind of game wears thin when every round asks the same question. So each round here changes the question, not only the map:
 
 - **A twist on the rules.** Every round has a captain, a belt shape and often a local condition, and they pull against each other. A dusty belt with little ice is a different game from an ore rush beside Odo.
-- **A middle and an end.** Finds and rivals arrive partway through, and a crisis arrives around the tenth hauler. It never becomes only faster.
+- **A middle and an end.** Finds and rivals arrive partway through, and one crisis. It is announced when the seventh hauler has left, and arrives before the ninth leaves. On the long drift that is the fifth and the seventh. The round never becomes only faster.
 - **A hauler for each shape.** It comes every 10 days, and every 12 on the long drift, where it asks for more and the steep part starts after the fifth.
 - **More than one way to win.** Fill the hauler by mining, by trading, by freight from a second rock, or by taking crates from somebody else.
 - **Something to discover.** Quick games can turn up finds that add to your archive.

@@ -77,8 +77,8 @@ Every charter begins with a choice of three captains, each with a gift and a fla
 blueprint that bends a rule. The rocks and the sky are dealt afresh, and at two forks you can take the other contract.
 
 **The open belt** is a round of about twelve minutes. Every hauler asks for more than the one before, and three that
-leave short end it. Halfway through, something large goes wrong, and you are told in good time. A belt code of three words
-gives a friend the same belt, and everyone gets the same belt of the day.
+leave short end it. Halfway through, something large goes wrong, and you are told in good time. A belt code, two words
+and a number, gives a friend the same belt, and everyone gets the same belt of the day.
 
 <img src="docs/screenshots/crisis.jpg" width="100%" alt="The recall: a white and orange Helion ship hangs over a colony on red alert, with its health bar half empty. The great tide: dust streams past, and an engine under the rock burns bright. The caretakers: two buildings sit under pink glue, and flags stand on two more." />
 
