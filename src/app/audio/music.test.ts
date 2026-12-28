@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Screen } from '../Game';
-import { FIGHT_AGAIN, FIGHT_OVER, Music, QUIET, TITLE_AGAIN, TOO_LATE } from './music';
+import { FIGHT_AGAIN, FIGHT_OVER, Music, QUIET, TITLE_AGAIN, TOO_LATE, TRY_AGAIN } from './music';
 
 vi.mock('./tunes', () => ({ tuneUrl: (piece: string) => piece }));
 let ends: (() => void) | null = null;
@@ -60,11 +60,17 @@ it('leaves scenes to the voices, and lets a piece go on after a contract', async
   expect(await at('recording', 1000)).toEqual([]);
   expect(await at('lost', 1000)).toEqual([]);
 });
-it.each(['recording', 'parting', 'finale', 'guest'] as const)('has none in the scene %s', async (screen) => { expect(await at(screen, 1000)).toEqual([]); });
+it.each(['recording', 'parting', 'finale', 'guest'] as const)('has none in the scene %s', async (screen) => {
+  await at('title');
+  expect(await at(screen)).toEqual(['stop']);
+  expect(await at(screen, 1000)).toEqual([]);
+});
 it('has none where somebody speaks in the middle of the game', async () => {
+  const spoken = async (fought: boolean): Promise<string[]> => { music.step(1000, 'play', fought, true); await settle(); return said.splice(0); };
   await at('play');
-  music.step(1, 'play', true, true);
-  expect(said.splice(0)).toEqual(['stop']);
+  expect(await spoken(false)).toEqual(['stop']);
+  expect(await spoken(false)).toEqual([]);
+  expect(await spoken(true)).toEqual([]);
 });
 it('is silent as soon as it is turned off', async () => {
   await at('title');
@@ -91,7 +97,7 @@ it('gives up on a piece that takes too long, and asks for it again later', async
   expect(wait).toHaveBeenCalledOnce();
   vi.advanceTimersByTime(TOO_LATE * 1000);
   await settle();
-  await at('title', TOO_LATE - 1);
+  await at('title', TRY_AGAIN - 1);
   expect(wait).toHaveBeenCalledOnce();
   await at('title', 1);
   expect(wait).toHaveBeenCalledTimes(2);
@@ -111,4 +117,17 @@ it('misses nothing when a piece does not come, or comes too late', async () => {
   come({ ok: true, arrayBuffer: () => Promise.resolve('late') });
   await settle();
   expect(said).toEqual([]);
+});
+it('asks less and less often for a piece that never comes, and goes on to the others', async () => {
+  const asked: string[] = [];
+  vi.stubGlobal('fetch', vi.fn((url: string) => { asked.push(url); return Promise.resolve(url === 'title' ? { ok: false } : { ok: true, arrayBuffer: () => Promise.resolve(url) }); }));
+  for (let n = 0; n < 20 * 60; n += 1) await at('title', 1);
+  expect(asked).toEqual(Array.from({ length: 6 }, () => 'title'));
+  expect(await at('play', 1)).toEqual(['calm-1']);
+  asked.length = 0;
+  vi.stubGlobal('fetch', vi.fn((url: string) => { asked.push(url); return Promise.resolve({ ok: false }); }));
+  await end();
+  for (let n = 0; n < 60 * 60; n += 1) await at('play', 1);
+  expect(asked).not.toContain('title');
+  expect(asked.length).toBeLessThan(20);
 });

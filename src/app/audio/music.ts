@@ -14,8 +14,8 @@ export const QUIET = 60, TITLE_AGAIN = 180, FIGHT_AGAIN = 240;
 const GIVES_WAY = 1.5, FOR_A_SCENE = 3;
 /** Seconds without an enemy after which a fight is over. The next wave may be just behind the first. */
 export const FIGHT_OVER = 6;
-/** Seconds that a piece may take to come, and before one that did not come is asked for again. */
-export const TOO_LATE = 30;
+/** Seconds that a piece may take to come, on a slow line too, and before one that did not come is asked for again. That doubles each time. */
+export const TOO_LATE = 120, TRY_AGAIN = 30;
 
 /** What each screen is for the music. A scene has its own voices, and none of it. After a contract what plays goes on, and nothing begins. */
 const PLACES: Readonly<Record<Screen, 'title' | 'play' | 'after' | 'scene'>> = {
@@ -34,9 +34,9 @@ export class Music {
   #piece: Piece | null = null;
   /** Since when nothing plays. */
   #quiet = 0;
-  /** When each was last heard, and when it last did not come. */
+  /** When each was last heard, and when it last did not come, and how often in a row. */
   readonly #ended = new Map<Piece, number>();
-  readonly #missed = new Map<Piece, number>();
+  readonly #missed = new Map<Piece, { readonly at: number; readonly times: number }>();
   /** Whether what is on its way has begun. */
   #heard = false;
   /** When there was last an enemy. */
@@ -66,13 +66,16 @@ export class Music {
     if (fight && fought && this.#piece !== 'battle' && this.#rested('battle', FIGHT_AGAIN)) this.#begin('battle');
     else if (this.#piece !== null || place === 'after') return;
     // Whoever is in the game with the first touch hears it there.
-    else if (place === 'title' ? this.#rested('title', TITLE_AGAIN) : this.#rested('title', Infinity)) this.#begin('title');
-    else if (place === 'play' && !fight && this.#now - this.#quiet >= QUIET) this.#begin(this.#calm = this.#calm === 'calm-1' ? 'calm-2' : 'calm-1');
+    else if (place === 'title' ? this.#rested('title', TITLE_AGAIN) : !this.#ended.has('title') && !this.#missed.has('title')) this.#begin('title');
+    else if (place === 'play' && !fight && this.#now - this.#quiet >= QUIET) {
+      this.#calm = this.#calm === 'calm-1' ? 'calm-2' : 'calm-1';
+      if (this.#rested(this.#calm, 0)) this.#begin(this.#calm);
+    }
   }
 
   #rested(piece: Piece, seconds: number): boolean {
-    const ended = this.#ended.get(piece);
-    return (ended === undefined || this.#now - ended >= seconds) && this.#now - (this.#missed.get(piece) ?? -Infinity) >= TOO_LATE;
+    const ended = this.#ended.get(piece), missed = this.#missed.get(piece);
+    return (ended === undefined || this.#now - ended >= seconds) && (missed === undefined || this.#now - missed.at >= TRY_AGAIN * 2 ** (missed.times - 1));
   }
   #begin(piece: Piece): void {
     this.#stop(GIVES_WAY);
@@ -85,8 +88,8 @@ export class Music {
     clearTimeout(clock);
     const sound = file === null || turn !== this.#turn ? null : await this.#player.decode(file);
     if (turn !== this.#turn) return;
-    if (sound === null) this.#missed.set(piece, this.#now);
-    else { this.#heard = true; await this.#player.playMusic(sound); }
+    if (sound === null) this.#missed.set(piece, { at: this.#now, times: (this.#missed.get(piece)?.times ?? 0) + 1 });
+    else { this.#heard = true; this.#missed.delete(piece); await this.#player.playMusic(sound); }
     if (turn === this.#turn) this.#over();
   }
   #stop(seconds: number): void {
