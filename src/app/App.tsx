@@ -13,6 +13,7 @@ import { PartingScreen } from './components/Parting';
 import { Play } from './components/Play';
 import { RecordingScreen } from './components/Recording';
 import { RescueOver } from './components/Rescue';
+import { SceneOver } from './components/Scene';
 import { SettingsScreen } from './components/Settings';
 import { FlightOver, GraphicsLost, LostScreen, PlateScreen, Sideways, Title, WordsScreen } from './components/Screens';
 
@@ -49,6 +50,7 @@ export function App({ game }: { readonly game: Game }): ReactElement {
       {screen === 'words' && <WordsScreen game={game} />}
       {screen === 'title' && <Title game={game} />}
       {screen === 'flight' && <FlightOver game={game} />}
+      {(screen === 'opening' || screen === 'scene') && <SceneOver game={game} />}
       {screen === 'guest' && game.rescue !== null && <RescueOver game={game} rescue={game.rescue} />}
       {screen === 'guest' && game.hall !== null && <HallOver game={game} reading={game.hall} />}
       {screen === 'play' && session !== null && <Play game={game} session={session} />}

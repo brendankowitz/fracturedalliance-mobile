@@ -50,6 +50,7 @@ tools/models/faces.py       the three ambassadors, Odo with a blanket, and Wren
 tools/models/captains.py    the six captains
 tools/models/figures.py     the pieces that let them all blink, look about and move
 tools/models/finds.py       ten scenes that scouts turn up
+tools/models/scenes.py      the Elder's halls in the dark, and the lamps of the three short scenes
 tools/models/icons.py       pictures for the buttons
 tools/models/fx.py          fire, smoke, exhaust, sky and console metal
 tools/models/pack.py        trims, adds bloom to lamps, writes the small files
@@ -59,7 +60,7 @@ tools/models/pack.py        trims, adds bloom to lamps, writes the small files
 
 `bake-all.sh` renders them with Blender's Cycles engine to transparent sprites. The game loads only the images, so **neither the app nor its players need Blender**. Changing a model means editing a few lines and baking again.
 
-All the art is about 8.1 MB, and the limit is 9. A screen loads only what it shows. `pack.py` refuses a sheet or an icon whose glow or shadow is cut off by its edge.
+All the art is about 8.2 MB, and the limit is 9. A screen loads only what it shows. `pack.py` refuses a sheet or an icon whose glow or shadow is cut off by its edge.
 
 On the phone a frame is one rock image, about 30 building sprites and some effects. That should be light work, but it has **not yet been measured on a device**.
 
@@ -108,6 +109,7 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/app/Session.ts` | One contract: the clock, and what the player is holding |
 | `src/app/Game.ts` | Screens, saves and sound |
 | `src/app/flight.ts`, `src/render/Flight.ts` | The way to each new place: its beacons, who goes by, and what is said |
+| `src/app/scenes.ts`, `src/render/scenes` | The three short scenes of the story: when each is due and what is written over it, and how it is drawn. `Told.ts` shows any of them |
 | `src/app/offline.ts`, `src/offline` | The page's side of the service worker, and the worker |
 | `src/app/install.ts` | Whether the game can go on the home screen, and how |
 | `src/render/pace.ts` | How finely a slow phone draws |
@@ -151,6 +153,14 @@ Every noise is rendered by `tools/sounds` with numpy alone: `dsp.py` has what th
 
 The game fetches the pack once, with the first tap when the sound is on, and decodes three noises at a time, the likeliest first. Decoded, all of them take about 13 MB. Until a noise is there, or if the pack is missing or broken, its recipe in `synth.ts` is played instead. If something else comes in its place, such as a wifi's sign-in page, it is asked for up to three times. They are mp3 because that is what Safari, Chrome and Firefox all decode. An mp3 begins with a moment of silence, which the game skips wherever the browser has not. `roar` and `grind` go round without a seam, and the game cuts each breath out of them, so that they never stop at any pitch.
 
+### Short scenes
+
+Three scenes of 13 to 14 seconds are drawn live, from the game's own models. They are no films, so they weigh 100 kB together, are as sharp as the phone, and play without a net. Each is one file in `src/render/scenes` that draws any moment `age` from nothing but that number, so a scene that was stopped goes on where it was: it stands still while the page is hidden, the phone lies on its side or the graphics are gone.
+
+`tools/models/scenes.py` bakes a thing once in the dark, and then once for each group of its lamps with no other light. `pack.py` puts those pictures of light into one file, `*-lamps.webp`, with their places in `lamps.json`, and `Lamps.ts` lays them over the dark one. So a lamp that goes on in the game lights up the real stone around it.
+
+`src/app/scenes.ts` decides when each is due. What was seen is kept in the save with the calls that were heard, under `captain-scene-`, which lasts for the charter. `captain-has-scenes` marks every charter signed since there are scenes, because in an older one nobody knows what a try that is over has shown. What was seen is written before the scene begins, so whoever leaves in the middle comes back to what follows it. The halls count as past once Odo has called about them, and in an older charter from that day on. A scene whose pictures do not come within 4 seconds is left out.
+
 ### Looking at one place
 
 These addresses are for developers. None of them touches the player's save.
@@ -162,6 +172,7 @@ These addresses are for developers. None of them touches the player's save.
 | `?join=dock-gate`, `dock-line`, `dock`, `dock-open`, `dock-over` | The gate of the last contract, its two last acts, and how each leaves it |
 | `?glass=vex` | A call on the glass, by a caller's name or the id of any call |
 | `?rescue` | The rescue flight. With `=seen`, it can be skipped |
+| `?scene=opening`, `halls`, `odo` | One of the three short scenes, and then the title. With `&calm`, as it is with less movement |
 
 ### Balance
 

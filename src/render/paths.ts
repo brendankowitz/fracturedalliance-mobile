@@ -73,12 +73,12 @@ export function gunshipPose(state: GameState, part: number): Pose | null {
   return p < 0 || p > 1 ? null : { ...along({ x: 300, y: -96 }, { x: 110, y: -190 }, { x: -110, y: -190 }, { x: -300, y: -120 }, p), thrust: 0.55 };
 }
 
-/** The day the Elder's halls first shine in our sky, and how many days that takes. */
-const HALLS = { day: 28, takes: 3 } as const;
+/** The day on which the Elder's halls first shine in our sky. Odo calls about them that morning, so by then they do, and it takes them only a moment of the night before. In days. */
+const HALLS = { day: 32, takes: 0.05 } as const;
 /** How bright they are, in the two contracts in which everybody looks up at them. */
 export function hallsLight({ tale, contract, tick }: GameState): number {
   if (tale === null || (contract !== '1' && contract !== '2')) return 0;
-  return contract === '2' ? 1 : Math.max(0, Math.min(1, (tick / DAY - HALLS.day + 1) / HALLS.takes));
+  return contract === '2' ? 1 : Math.max(0, Math.min(1, 1 + (tick / DAY - (HALLS.day - 1)) / HALLS.takes));
 }
 
 /** The Chelk ship that comes, stops, takes a picture and leaves. */
