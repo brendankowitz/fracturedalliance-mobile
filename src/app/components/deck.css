@@ -19,9 +19,9 @@
 
 /* The captains */
 .faces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 0 3px; }
-.fa .faces button { position: relative; height: 74px; padding: 0; overflow: hidden; border-radius: 8px; background: radial-gradient(ellipse at 50% 34%, #2a3654, #0c1019 72%); box-shadow: inset 0 0 0 1.5px #3c4966, 0 0 0 2px #15181f, 0 0 0 3px rgba(255, 255, 255, .18); }
+.fa .faces button { position: relative; height: 88px; padding: 0; overflow: hidden; border-radius: 8px; background: radial-gradient(ellipse at 50% 34%, #2a3654, #0c1019 72%); box-shadow: inset 0 0 0 1.5px #3c4966, 0 0 0 2px #15181f, 0 0 0 3px rgba(255, 255, 255, .18); }
 .fa .faces button.on { background: radial-gradient(ellipse at 50% 34%, #8a5420, #1c0f05 74%); box-shadow: inset 0 0 0 2px #ffb347, 0 0 0 2px #15181f, 0 0 14px rgba(255, 170, 60, .45); }
-.faces .figure { --much: .7; inset: auto; left: 50%; top: 0; height: 160%; aspect-ratio: 1; translate: -50%; }
+.faces .figure { --much: .7; inset: auto; left: 50%; top: -4%; height: 134%; aspect-ratio: 1; translate: -50%; }
 
 /* One of a few things to choose */
 .fa .option {
