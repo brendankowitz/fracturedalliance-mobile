@@ -72,7 +72,9 @@ test('call', async ({ page }) => {
   await open(page, { ...charter('2'), heard: [] });
   await page.getByTestId('start').tap();
   await expect(page.getByRole('dialog', { name: /Vex/ })).toBeVisible();
-  await page.waitForTimeout(600);
+  // The pane of glass has to be put through, and then the picture opens.
+  await expect(page.locator('.glassy.open')).toBeVisible();
+  await page.waitForTimeout(1200);
   await snap(page, 'call');
 });
 
