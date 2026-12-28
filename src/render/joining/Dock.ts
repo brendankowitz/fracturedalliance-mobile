@@ -255,7 +255,7 @@ export class Dock implements Scene<DockLook> {
     this.#due.horn -= dt;
     if (this.#due.horn <= 0) {
       this.#due.horn = HORN;
-      this.#noises.push('siren');
+      this.#noises.push('horn');
       if (!motion.calm) for (const { x, y } of HORNS) this.#effects.ring(at.x + x, at.y + y - 30, 190, 0xffc880, 1.3);
     }
     this.#due.walk -= dt;

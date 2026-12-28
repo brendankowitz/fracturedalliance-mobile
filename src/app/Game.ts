@@ -7,7 +7,8 @@ import { goalOf, type Progress } from '@game/goal';
 import { newGame } from '@game/newGame';
 import { kindOf, scenarioSetup, setupOf } from '@game/quick';
 import type { BlueprintId, Scenario } from '@game/rules';
-import { dayOf, type GameState } from '@game/state';
+import { isAtHarbour } from '@game/harbour';
+import { dayOf, underAttack, type GameState } from '@game/state';
 import {
   blueprintsFor, choicesOf, choose, deal, decide, fetched, hasFetched, hearNews, isAhead, isNewer, isParting, isUntouched, joined, letIn, mustFetch, lasting, mustName, name, newCharter, newsHeard, newProfile, openProfile, parseOther, pick, settle, undecided,
   scenariosFor, type Friend, type Profile, type ProfileStore, type Settings,
@@ -22,10 +23,12 @@ import type { Said } from '../story/tale/types';
 import type { TruthId } from '../story/types';
 import { netIsThere, rememberBack, startAfresh, takeBack, type Back } from './afresh';
 import { cuesFor, type Cue, type CueName } from './audio/cues';
+import { Music } from './audio/music';
 import { SoundEngine } from './audio/SoundEngine';
 import { speech } from './audio/speech';
 import { Show } from './director';
 import { Voyage } from './flight';
+import { offline } from './offline';
 import { ANVIL, rockName } from './rockName';
 import { Session } from './Session';
 import { lastWord } from './story';
@@ -38,6 +41,10 @@ import type { Drag, ViewId } from './views/view';
 
 /** How long a part of the new story may take before the player is asked whether to try again. */
 const WORDS_MS = 15_000;
+/** The tap that starts a new release must not fetch any sound first: what is still on its way holds on to the old one. */
+const startsRelease = (at: EventTarget | null): boolean => at instanceof Element && at.closest('.go.fresh') !== null;
+/** Whether there are enemies over any rock of ours. */
+const isFought = ({ rocks }: GameState): boolean => rocks.some((colony) => colony.owner === 'us' && underAttack(colony));
 /** Something that needs files which are not here yet. */
 interface Errand {
   /** Where to go on if the page has to start afresh for them. */
@@ -62,7 +69,7 @@ export interface BeltOutcome { readonly state: GameState; readonly best: number;
 /** Always one that has a belt code. */
 export const freshSeed = (): number => (crypto.getRandomValues(new Uint32Array(1))[0] ?? 1) % CODES;
 /** What is heard while two rocks are brought together. */
-const NOISES: Readonly<Record<Noise, CueName>> = { roar: 'roar', siren: 'siren', grind: 'grind', touch: 'thud', crack: 'thud', fall: 'thud', bridge: 'dock', laid: 'place', done: 'gate', boat: 'whoosh', over: 'built', back: 'refuse', burst: 'boom', round: 'gun', dark: 'powerCut', lit: 'chime' };
+const NOISES: Readonly<Record<Noise, CueName>> = { roar: 'roar', siren: 'siren', horn: 'horn', grind: 'grind', touch: 'thud', crack: 'thud', fall: 'thud', bridge: 'dock', laid: 'place', done: 'gate', boat: 'whoosh', over: 'built', back: 'refuse', burst: 'boom', round: 'gun', dark: 'powerCut', lit: 'chime' };
 const LESS_MOTION = '(prefers-reduced-motion: reduce)';
 const ENDING_SECONDS = 1.8;
 /** After the last button of the new story nothing explodes any more. It only has to be seen to go down. */
@@ -121,6 +128,7 @@ export class Game {
   /** The save as this tab last saw it. Anything else there is from another one. */
   #seen: string | null;
   readonly #sound = new SoundEngine(() => { this.#leave(); });
+  readonly #music: Music;
   readonly #watchers = new Set<() => void>();
   #stage: Stage | null = null;
   #host: HTMLElement | null = null;
@@ -142,6 +150,7 @@ export class Game {
   constructor(store: ProfileStore) {
     this.#store = store;
     speech.mouth = this.#sound;
+    this.#music = new Music(this.#sound);
     this.#seen = store.read();
     const { profile, writable } = openProfile(store, freshSeed());
     this.profile = profile;
@@ -157,6 +166,7 @@ export class Game {
     window.addEventListener('pagehide', () => { this.#leave(); });
     // Only other tabs are told of a save.
     window.addEventListener('storage', () => { this.#catchUp(); });
+    offline.watch(() => { this.#settled(); });
     const turned = window.matchMedia(SIDEWAYS);
     this.sideways = turned.matches;
     turned.addEventListener('change', () => { this.sideways = turned.matches; this.hold(); this.#hasten(); this.#changed(); });
@@ -164,7 +174,7 @@ export class Game {
     window.addEventListener('pointerdown', (event) => { this.#untouched = 0; if (this.#looking) this.#ending = Math.min(this.#ending, LOOKED); if (event.isPrimary) this.#down.clear(); this.#down.add(event.pointerId); this.#touch(); if (event.pointerId === this.#finger?.id) this.#letGo(); }, true);
     // A browser only lets sound start inside a tap.
     window.addEventListener('pointercancel', (event) => { this.#down.delete(event.pointerId); this.#touch(); });
-    window.addEventListener('pointerup', (event) => { this.#down.delete(event.pointerId); this.#touch(); this.#unlock(); });
+    window.addEventListener('pointerup', (event) => { this.#down.delete(event.pointerId); this.#touch(); if (!startsRelease(event.target)) this.#unlock(); });
   }
 
   #touch(): void { if (this.session !== null) this.session.touched = this.#down.size > 0; }
@@ -510,6 +520,7 @@ export class Game {
   /** What moves is held to a tenth of a second a frame. What only waits, such as the ending and notes, goes by the clock. */
   #frame(seconds: number): void {
     const stage = this.#stage, dt = Math.min(0.1, seconds);
+    this.#music.step(seconds, this.screen, this.session !== null && isFought(this.session.state), this.session !== null && isAtHarbour(this.session.state));
     if (stage === null || this.sideways || this.graphics !== 'fine') return;
     if (stage.flight !== null) {
       const flown = stage.flight.update(dt);
@@ -657,17 +668,24 @@ export class Game {
   cue(name: CueName, how: Omit<Cue, 'name'> = {}): void { if (this.profile.settings.sound) this.#sound.play([{ name, ...how }]); }
   get calm(): boolean { return this.profile.settings.calm ?? this.#lessMotion.matches; }
   get voices(): boolean { const { voices, sound } = this.profile.settings; return voices ?? sound; }
+  get music(): boolean { const { music, sound } = this.profile.settings; return music ?? sound; }
+  get #audible(): boolean { return this.profile.settings.sound || this.voices || this.music; }
   /** Only ever inside a tap, and only for whoever wants to hear anything. */
-  #unlock(): void { if (this.profile.settings.sound || this.voices) this.#sound.unlock(); }
+  #unlock(): void {
+    if (offline.leaving) return;
+    if (this.#audible) this.#sound.unlock();
+    if (this.profile.settings.sound) this.#sound.bringNoises();
+  }
   /** Passes the settings on to those who cannot ask for them. */
-  #settled(): void { speech.on = this.voices; motion.calm = this.calm; rockName.is = this.profile.rock; if (this.#demo !== null) this.#demo.calm = this.calm; }
+  #settled(): void { speech.on = this.voices; this.#music.on = this.music && !offline.leaving; motion.calm = this.calm; rockName.is = this.profile.rock; if (this.#demo !== null) this.#demo.calm = this.calm; }
   set(change: Partial<Settings>): void {
     this.#catchUp();
     this.profile = { ...this.profile, settings: { ...this.profile.settings, ...change } };
     // What is turned off is cut off, tails and all, and what is still on goes on afresh.
     if (change.sound === false || change.voices === false) { speech.hush(); this.#sound.close(); }
-    this.#unlock();
     this.#settled();
+    if (!this.#audible) this.#sound.close();
+    this.#unlock();
     this.#save();
     this.#changed();
   }

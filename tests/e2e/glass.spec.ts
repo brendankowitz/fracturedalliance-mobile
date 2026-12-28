@@ -73,9 +73,20 @@ test('an ordinary call needs no tap but the reply', async ({ page }) => {
 });
 test('an ignored call rings again', async ({ page }) => {
   await page.goto('/?glass=sos');
-  await page.getByRole('button', { name: 'Ignore' }).tap();
-  await expect(page.locator('.glassy')).toHaveCount(0);
-  await expect(page.locator('.glassy.ringing')).toBeVisible({ timeout: 20_000 });
+  const ignore = page.getByRole('button', { name: 'Ignore' });
+  await expect(ignore).toBeVisible();
+  // It is gone for three seconds, and a machine without a graphics chip can take as long to draw what was behind it. So the page itself writes down what it sees.
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(window, { seen });
+    new MutationObserver(() => {
+      const now = document.querySelector('.glassy') === null ? 'gone' : document.querySelector('.glassy.ringing') === null ? 'open' : 'rings';
+      if (now !== (seen.at(-1) ?? 'rings')) seen.push(now);
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  });
+  await ignore.tap();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { seen: string[] }).seen), { timeout: 20_000 }).toEqual(['gone', 'rings']);
+  await expect(page.locator('.glassy.ringing')).toBeVisible();
 });
 test('nothing on the glass moves for whoever asked for less movement', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });

@@ -20,9 +20,13 @@ function open(tale: Tale | null, settings: Partial<Settings> = {}) {
   return { game, flip, isOn, saved: (): Settings => (JSON.parse(text ?? '') as { settings: Settings }).settings };
 }
 
-it('has a switch for the voices only where somebody speaks', () => {
-  open(null);
-  expect(screen.queryByRole('switch', { name: /Voices/ })).toBeNull();
+it('turns the music off by itself, and with the sound until it has been set', () => {
+  const { flip, isOn, saved } = open(null);
+  expect([isOn('Sound'), isOn('Music')]).toEqual([true, true]);
+  flip('Sound');
+  expect([isOn('Sound'), isOn('Music'), isOn('Voices')]).toEqual([false, false, false]);
+  flip('Music');
+  expect(saved()).toMatchObject({ sound: false, music: true, voices: null });
 });
 it('turns the voices off and leaves the sound on, and keeps that', () => {
   const { flip, isOn, saved } = open(NEW_TALE);
@@ -41,4 +45,12 @@ it('says nothing to whoever had turned the sound off, until they ask for it. The
   expect(unlock).toHaveBeenCalled();
   game.cue('tap');
   expect(play).not.toHaveBeenCalled();
+});
+it.each<[Partial<Settings>, number]>([[{ sound: true }, 1], [{ sound: false, voices: true, music: false }, 0], [{ sound: false, voices: false, music: true }, 0]])('fetches the noises with the first touch, but only for whoever wants them: %o', (settings, times) => {
+  open(NEW_TALE, settings);
+  vi.stubGlobal('AudioContext', class { state = 'running'; currentTime = 0; destination = {}; createGain = (): unknown => ({ gain: {}, connect: () => undefined }); createDynamicsCompressor = (): unknown => ({ threshold: {}, knee: {}, ratio: {}, attack: {}, release: {}, connect: () => undefined }); });
+  const fetched = vi.fn<(url: string) => Promise<Response>>(() => new Promise(() => undefined));
+  vi.stubGlobal('fetch', fetched);
+  window.dispatchEvent(new Event('pointerup'));
+  expect(fetched.mock.calls.filter(([url]) => url.includes('effects'))).toHaveLength(times);
 });

@@ -87,6 +87,8 @@ export class Keeper {
     if (method !== 'GET' || origin !== this.#scope.origin || !pathname.startsWith(home)) return null;
     const file = pathname.slice(home.length);
     if (mode === 'navigate') return search !== '?fresh' && (file === '' || file === PAGE) ? PAGE : null;
+    // Voices and music are never kept, and one that is still on its way would hold on to this worker when a new release wants to take over.
+    if (file.endsWith('.mp3')) return null;
     return isFixed(file) || Object.hasOwn(this.#release.files, file) ? file : null;
   }
   async #kept(file: string): Promise<Response | undefined> {

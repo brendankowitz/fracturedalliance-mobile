@@ -75,6 +75,7 @@ The same stack as Body Defense: TypeScript, PixiJS 8, React and Capacitor for iO
 | `src/render` | PixiJS. Reads the simulation, never changes it |
 | `src/app` | The console: React over the canvas |
 | `tools/models` | The art, run by hand. Its output is committed |
+| `tools/sounds` | The noises, run by hand. Only the pack of them is committed |
 
 Code is copied freely from Body Defense, with its owner's agreement: the fixed-step loop, random numbers, sound engine, layer rules and CI.
 
@@ -121,6 +122,7 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/game/patches.ts`, `owned.ts` | The two open belts after the story, one for each ending |
 | `src/app/components/glass` | Calls on a pane of glass over the rock |
 | `src/app/audio/speech.ts` | Recorded voices, for the lines that have one |
+| `src/app/audio/sounds.ts`, `synth.ts` | The noises: out of the pack, or made on the spot for as long as it is not there |
 | `src/progress/profile.ts` | Licences, what was found, and saves. An app can pass in its own store |
 | `src/progress/address.ts`, `src/app/join/place.ts` | Addresses for developers, to look at any place in the story without playing up to it |
 | `src/progress/check.ts` | Checks every field of a save, fills in what is new and drops a run it cannot trust |
@@ -135,7 +137,19 @@ Two tabs share one save. Before a tab changes or writes anything, it takes in wh
 
 The words of the new story are 99 kB, 33 kB zipped, and the title does not wait for them. They are fetched when something first needs them: a charter that goes on, a new one, the archive, or one of the two belts after the story. If they do not come, a screen says so and offers to try again, and the save is not touched. Whoever plays without a net has them with the rest of the game.
 
-**Voices are optional, and the text always stays.** Every line of the key scenes has a lasting name, such as `sos-dead`. If `design/voices` holds an `.mp3` of that name, it is heard when the line comes up. If it does not, or the file is late, broken or turned off under "Voices", the line is only read, and nothing waits for it. `tests/lint/voices.test.ts` checks the files that are there. All 181 lines have one, 6.7 MB together, and the limit is 7. They are fetched when somebody speaks and are not kept on the phone, so without a net the lines are only read. Never rename a line that has a name.
+**Voices are optional, and the text always stays.** Every line of the key scenes has a lasting name, such as `sos-dead`. If `design/voices` holds an `.mp3` of that name, it is heard when the line comes up. If it does not, or the file is late, broken or turned off under "Voices", the line is only read, and nothing waits for it. `tests/lint/voices.test.ts` checks the files that are there. All 201 lines have one, 7.3 MB together, and the limit is 8. They are fetched when somebody speaks and are not kept on the phone, so without a net the lines are only read. Never rename a line that has a name.
+
+### Music
+
+`src/app/audio/music.ts` decides what plays, frame by frame, and `design/music` holds the four pieces, 4 MB together. The title theme begins with the first touch, because no browser lets a page make a sound before that, and goes on into whatever comes next. A minute of quiet follows, then the two calm pieces in turn with a minute between them. The one for a fight begins when raiders are over a rock of ours, at most every four minutes, and dies away a few seconds after the last of them has gone. Scenes with voices of their own, the harbour among them, have no music, and it steps back whenever somebody speaks. "Music" in the settings goes with "Sound" until it is set. A piece is fetched when it is due and not kept with the game, so without a net there is none.
+
+### Noises
+
+Every noise is rendered by `tools/sounds` with numpy alone: `dsp.py` has what they are built from, `cues.py` how each is made and how loud it is, `make.py` writes them as mp3 to `design/sounds/rendered`, which git leaves out, and `check.py` measures and draws them. Each has a seed of its own, so the same code gives the same sound. What is heard most has three or four takes, and the same one never comes twice in a row.
+
+`pack.py <folder...>` puts them into `design/sounds/effects.pack`, 0.7 MB, and the limit is 1.2. It takes any number of folders, and whatever a later one has of a cue replaces what an earlier one had. The pack is "AAFX", the length of its index, the index as JSON, and then every mp3 end to end.
+
+The game fetches the pack once, with the first tap when the sound is on, and decodes three noises at a time, the likeliest first. Decoded, all of them take about 13 MB. Until a noise is there, or if the pack is missing or broken, its recipe in `synth.ts` is played instead. If something else comes in its place, such as a wifi's sign-in page, it is asked for up to three times. They are mp3 because that is what Safari, Chrome and Firefox all decode. An mp3 begins with a moment of silence, which the game skips wherever the browser has not. `roar` and `grind` go round without a seam, and the game cuts each breath out of them, so that they never stop at any pitch.
 
 ### Looking at one place
 
@@ -221,7 +235,7 @@ What has a flag or glue on it can be neither scrapped nor upgraded. Otherwise no
 
 ### Without a net
 
-`src/offline/worker.ts` is the service worker. The build writes it to `sw.js` and puts in the list of every file of the release, each with its hash. There is none in `vite dev`, nor in an app wrapped with Capacitor.
+`src/offline/worker.ts` is the service worker. The build writes it to `sw.js` and puts in the list of every file of the release, each with its hash: the pack of noises too, but no voices. There is none in `vite dev`, nor in an app wrapped with Capacitor.
 
 - **Once the title is up**, it fetches the whole game, three files at a time and at low priority. Only when every file is there and matches its hash does it go to work.
 - **Each release has its own cache**, and a page only gets files of one release. `index.html` comes from the cache too. One fetched from the net could belong to a later release, and an older game would then find a newer save the next time there is no net.

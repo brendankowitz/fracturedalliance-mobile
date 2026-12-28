@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SoundEngine } from './SoundEngine';
 
 const made: Context[] = [];
-class Gain { gain = { cancelScheduledValues: vi.fn(), setTargetAtTime: vi.fn() }; connect = <T>(to: T): T => to; }
+class Gain { to: unknown = null; gain = { cancelScheduledValues: vi.fn(), setTargetAtTime: vi.fn() }; connect = <T>(to: T): T => { this.to = to; return to; }; }
 class Source { buffer: unknown = null; onended: (() => void) | null = null; connect = <T>(to: T): T => to; start = vi.fn(); stop = vi.fn(); }
 class Context {
   state = 'running';
@@ -118,4 +118,61 @@ it('says nothing before the first touch, and nothing that is no sound', async ()
   sound.unlock();
   expect(await sound.decode(new ArrayBuffer(0))).toBeNull();
   expect(made[0]?.sources).toEqual([]);
+});
+it('plays music through what steps back for a voice, and lets it die away when it is stopped', () => {
+  const sound = new SoundEngine(() => undefined), over = vi.fn();
+  sound.unlock();
+  void sound.playMusic({ duration: 60 } as AudioBuffer).then(over);
+  const [context] = made, [tune] = context?.sources ?? [];
+  expect(tune?.start).toHaveBeenCalledExactlyOnceWith(0, 0);
+  expect(context?.gains[1]?.to).toBe(context?.gains[0]);
+  sound.stopMusic(4);
+  expect(context?.gains[1]?.gain.setTargetAtTime).toHaveBeenCalledExactlyOnceWith(0, 0, 1);
+  expect(tune?.stop).toHaveBeenCalledExactlyOnceWith(4);
+});
+it('goes on with the music where it was after a long time away, and forgets it when it was stopped', async () => {
+  const sound = new SoundEngine(() => undefined), over = vi.fn();
+  sound.unlock();
+  void sound.playMusic({ duration: 60 } as AudioBuffer).then(over);
+  if (made[0] !== undefined) made[0].currentTime = 20;
+  sound.suspend();
+  vi.advanceTimersByTime(3_600_000);
+  sound.resume();
+  sound.unlock();
+  expect(made[1]?.sources[0]?.start).toHaveBeenCalledExactlyOnceWith(0, 20);
+  sound.close();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(over).not.toHaveBeenCalled();
+  sound.stopMusic();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(over).toHaveBeenCalledOnce();
+  sound.unlock();
+  expect(made[2]?.sources).toEqual([]);
+});
+it('tells when the music has come to its end', async () => {
+  const sound = new SoundEngine(() => undefined), over = vi.fn();
+  sound.unlock();
+  void sound.playMusic({ duration: 60 } as AudioBuffer).then(over);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(over).not.toHaveBeenCalled();
+  made[0]?.sources[0]?.onended?.();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(over).toHaveBeenCalledOnce();
+});
+it('lets what dies away be cut short, but not be drawn out', () => {
+  const sound = new SoundEngine(() => undefined);
+  sound.unlock();
+  void sound.playMusic({ duration: 60 } as AudioBuffer);
+  sound.stopMusic(3);
+  const tune = made[0]?.sources[0];
+  sound.stopMusic(8);
+  expect(tune?.stop.mock.calls).toEqual([[3]]);
+  if (made[0] !== undefined) made[0].currentTime = 1;
+  sound.stopMusic(0.5);
+  expect(tune?.stop.mock.calls).toEqual([[3], [1.5]]);
+  // Its loudness goes with it, or it would end in a click.
+  expect(made[0]?.gains[1]?.gain.setTargetAtTime.mock.calls).toEqual([[0, 0, 0.75], [0, 1, 0.125]]);
+  tune?.onended?.();
+  sound.stopMusic(0);
+  expect(tune?.stop).toHaveBeenCalledTimes(2);
 });

@@ -4,7 +4,7 @@ import { TELLS } from '../tells';
 
 /** The one short sound that each of them has when they begin to speak. */
 export type Own = 'ownMarlow' | 'ownVex' | 'ownOdo' | 'ownElder' | 'ownWren' | 'ownCrew';
-export type CueName = 'tap' | 'refuse' | 'place' | 'built' | 'dig' | 'sell' | 'dock' | 'call' | 'ring' | 'chime' | 'sos' | 'answer' | 'siren' | 'gun' | 'zap' | 'boom' | 'shield' | 'gate' | 'powerCut' | 'racks' | 'launch' | 'falling' | 'broadside' | 'vents' | 'ripple' | 'wreck' | 'roar' | 'cough' | 'whoosh' | 'impact' | 'thud' | 'grind' | 'hail' | 'pip' | 'knock' | 'glare' | 'click' | 'won' | 'lost' | Own;
+export type CueName = 'tap' | 'refuse' | 'place' | 'built' | 'dig' | 'sell' | 'dock' | 'call' | 'ring' | 'chime' | 'sos' | 'answer' | 'siren' | 'horn' | 'gun' | 'zap' | 'boom' | 'shield' | 'gate' | 'powerCut' | 'racks' | 'launch' | 'falling' | 'broadside' | 'vents' | 'ripple' | 'wreck' | 'roar' | 'cough' | 'whoosh' | 'impact' | 'thud' | 'grind' | 'hail' | 'pip' | 'knock' | 'glare' | 'click' | 'won' | 'lost' | Own;
 export interface Cue { readonly name: CueName; readonly pitch?: number; readonly strength?: number }
 
 export function cuesFor(events: readonly GameEvent[]): Cue[] {

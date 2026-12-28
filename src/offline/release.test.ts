@@ -51,6 +51,8 @@ describe('what the worker answers', () => {
     expect(asked('https://site.test/another-game/', 'navigate')).toBeNull();
     expect(asked(`${HOME}notes.html`, 'navigate')).toBeNull();
     expect(asked(`${HOME}sw.js`)).toBeNull();
+    // Never kept, and it would hold on to an old worker while it is on its way.
+    expect(asked(`${HOME}assets/title-ab12cd34.mp3`)).toBeNull();
     expect(asked(HOME, 'cors', 'POST')).toBeNull();
     expect(asked(`${HOME}?fresh`, 'navigate')).toBeNull();
   });

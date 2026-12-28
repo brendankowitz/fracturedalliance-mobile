@@ -1,9 +1,11 @@
 /** Who the next charter is for. One of three, and the others are other stories. */
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { codeOf, seedOf } from '@game/code';
 import { NEW_TALE } from '@game/tale';
 import { canSkipAhead, captainsFor, isUntouched } from '@progress/profile';
 import { CAPTAINS, type CaptainId } from '../../story/captains';
+import { speech } from '../audio/speech';
+import { useLeaving, useSpeech } from '../audio/useSpeech';
 import type { Game } from '../Game';
 import { giftOf } from '../names';
 import { rockName } from '../rockName';
@@ -18,6 +20,11 @@ const ENDS = <>End the charter you are in?<small>You keep what you have found, a
 export function CaptainScreen({ game }: { readonly game: Game }): ReactElement {
   const three = captainsFor(game.offer), [chosen, setChosen] = useState<CaptainId | null>(null), [typing, setTyping] = useState(false), { asked, ask, forget } = useSure<'leave' | 'ahead'>(), [name, setName] = useState(rockName.is);
   const id = chosen !== null && three.includes(chosen) ? chosen : three[0] ?? 'union', captain = CAPTAINS[id], first = isUntouched(game.profile), old = game.profile.tale === null, ahead = canSkipAhead(game.profile);
+  useLeaving();
+  // All three are fetched, so that whoever is tapped speaks at once.
+  useEffect(() => { speech.ready(captainsFor(game.offer).map((each) => `pick-${each}`)); }, [game.offer]);
+  // Whoever is looked at speaks, and whoever spoke before stops.
+  useSpeech([`pick-${id}`]);
   // Only a charter that could still be won is worth a question.
   const ends = !first && game.profile.licences > 0 && game.profile.ending === null && game.profile.ended === null, unnamed = game.profile.ending === 'ram' && !game.named;
   const sign = (skip: boolean): void => { if (!unnamed || game.callRock(name)) game.startCharter(id, skip); }, go = (skip: boolean): void => { if (ends) ask(skip ? 'ahead' : 'leave', () => { sign(skip); }); else sign(skip); };
@@ -27,6 +34,7 @@ export function CaptainScreen({ game }: { readonly game: Game }): ReactElement {
         <>
           <div className="led about">
             <h2>{captain.name}</h2>
+            <p className="amber">“{captain.says}”</p>
             <p>{captain.about.join(' ')}</p>
             <p className="green">{giftOf(id, NEW_TALE)}</p>
             <p><Flaw captain={id} /></p>

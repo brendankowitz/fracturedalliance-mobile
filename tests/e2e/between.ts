@@ -4,8 +4,8 @@ import type { Profile } from '../../src/progress/profile';
 
 export const KEY = 'fractured-alliance.profile.2';
 
-/** WebKit's word for a voice that was still on its way when the page or the scene was left. Nothing is wrong with it then. */
-const LEFT_BEHIND = /\/assets\/[\w-]+\.mp3 due to access control checks\.$/;
+/** WebKit's word for a voice, or the noises, that was still on its way when the page or the scene was left. Nothing is wrong with it then. */
+const LEFT_BEHIND = /\/assets\/[\w-]+\.(mp3|pack) due to access control checks\.$/;
 /** Whatever breaks on the page from now on. Whether the voices come at all is seen to in voices.spec.ts. */
 export function broken(page: Page): readonly string[] {
   const all: string[] = [];
