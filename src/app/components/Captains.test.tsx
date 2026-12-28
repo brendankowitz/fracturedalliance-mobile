@@ -28,4 +28,5 @@ it('lets whoever is looked at say who they are, and only them', () => {
   hush.mockClear();
   unmount();
   expect(hush).toHaveBeenCalled();
+  expect(ready).toHaveBeenLastCalledWith([]);
 });
