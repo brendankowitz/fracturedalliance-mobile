@@ -3,7 +3,7 @@
 .told-words { min-height: 58px; max-width: 340px; padding: 6px 4px 0; text-align: center; text-wrap: balance; font-size: 21px; line-height: 1.25; color: #f4ead2; pointer-events: none; }
 .told-words span { display: inline-block; text-shadow: 0 0 3px #05060d, 0 0 10px #05060d, 0 1px 18px #05060d; animation: told .7s ease-out both; }
 .told .go { position: relative; }
-/* The flight has its own Skip in the same place. A tap that was meant for the scene must not reach it. */
-.flight:not(.told) > .go { animation: told-over .35s; }
+/* The flight and a scene each have a Skip in the same place, and a scene can come up under the finger. A tap that was meant for what was there before must not reach it. */
+.flight > .go { animation: told-over .35s; }
 @keyframes told-over { from, to { pointer-events: none; } }
 @keyframes told { from { opacity: 0; } }

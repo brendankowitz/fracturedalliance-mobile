@@ -69,6 +69,29 @@ test('the halls light up in the middle of the first contract, and then Odo calls
   expect(errors).toEqual([]);
 });
 
+test('a double tap on the Skip of the flight to contract 3 leaves Odo\'s scene up', async ({ page }) => {
+  await start(page, { ...taleFrom(new URLSearchParams('tale=3b'), 3), captain: 'union', run: null, flown: false, picks: 0 });
+  const skip = page.getByTestId('skip');
+  await expect(page.getByTestId('flight')).toBeVisible();
+  // Until it hears taps itself.
+  await skip.tap({ trial: true });
+  const box = await skip.boundingBox();
+  if (box === null) throw new Error('No way past the flight');
+  // Both in the page, so that nothing but the player's finger lies between them.
+  const second = await page.evaluate(async ({ x, y }) => {
+    const tap = (): string => { const hit = document.elementFromPoint(x, y); if (hit instanceof HTMLElement) hit.click(); return hit?.closest('[data-testid]')?.getAttribute('data-testid') ?? ''; };
+    const first = tap();
+    await new Promise((done) => { setTimeout(done, 150); });
+    return [first, document.querySelector('[data-testid="scene"]') !== null, tap()];
+  }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  expect(second).toEqual(['skip', true, 'scene']);
+  await expect(scene(page)).toHaveAttribute('data-scene', 'odo');
+  // And soon after that it can be skipped like any other.
+  await skip.tap();
+  await expect(scene(page)).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
+
 test('with less movement they are still told, and can still be skipped', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?scene=halls');
