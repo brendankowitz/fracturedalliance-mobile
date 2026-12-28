@@ -54,11 +54,17 @@ test('a thumb held down pushes, a thumb let go rests it, and no button outlives 
   await expect.poll(worked, { timeout: 30_000 }).toBeGreaterThan(10);
   await touch('touchEnd', []);
   await expect(push).toHaveText('Hold to push');
-  // It rolls to a stop, stays there, and does not slide back. A push would move it by ten in that time.
-  await page.waitForTimeout(1500);
-  const rests = await worked();
-  await page.waitForTimeout(800);
-  expect(await worked()).toBeCloseTo(rests, 0);
+  // It rolls to a stop, which takes longer where the game runs slowly, and does not slide back. A push would move it by three each time we look.
+  const lifted = await worked();
+  let rests = lifted;
+  await expect(async () => {
+    const before = rests;
+    await page.waitForTimeout(800);
+    rests = await worked();
+    expect(Math.abs(rests - before)).toBeLessThan(0.1);
+  }).toPass({ timeout: 20_000 });
+  expect(rests).toBeGreaterThanOrEqual(lifted);
+  expect(rests - lifted).toBeLessThan(5);
   await touch('touchStart', [thumb]);
   await expect(page.getByTestId('joined')).toBeVisible({ timeout: 90_000 });
   await touch('touchEnd', []);
