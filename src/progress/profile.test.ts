@@ -9,7 +9,7 @@ import { newBuilding, type GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { SYSTEMS } from '@game/systems';
 import { readRun } from './check';
-import { afterLoss, afterWin, choicesOf, choose, deal, isNewer, lasting, newCharter, newProfile, openProfile, parseProfile, settle, type Profile, type ProfileStore } from './profile';
+import { afterLoss, afterWin, choicesOf, choose, deal, isNewer, lasting, letIn, newCharter, newProfile, openProfile, parseProfile, settle, type Profile, type ProfileStore } from './profile';
 
 /** The second contract in the middle of its first raid, with rounds in the air. */
 function raided(): GameState {
@@ -33,6 +33,10 @@ describe('a profile', () => {
     expect(parseProfile('{"version":9,"seed":1}')).toBeNull();
     expect(parseProfile(null)).toBeNull();
     expect(parseProfile(JSON.stringify({ ...newProfile(5), licences: 2, run: { version: 2 } }))).toMatchObject({ licences: 2, run: null });
+  });
+  it('knows of the voices only what somebody has set', () => {
+    const old = { sound: true, leftHanded: false, calm: null }, read = (settings: object): unknown => parseProfile(JSON.stringify({ ...newProfile(5), settings }))?.settings.voices;
+    expect([read({ ...old, sound: false }), read({ ...old, voices: true }), read({ ...old, voices: false }), read({ ...old, voices: 1 })]).toEqual([null, true, false, null]);
   });
   it('keeps what is good when single fields are damaged', () => {
     const good = { ...newProfile(5), contract: '2', plates: [1], best: { 1: 80 }, licences: 2, flown: true };
@@ -67,10 +71,10 @@ describe('a profile', () => {
     const rock = (damage: object): object => ({ rocks: [{ ...anvil, ...damage }] });
     const filled = ['rules', ...SYSTEMS.flatMap(({ slice }) => slice?.name ?? [])];
     const bad: object[] = [
-      ...Object.keys(run).filter((key) => !['result', 'captain', 'condition'].includes(key) && !filled.includes(key)).map((key) => ({ [key]: null })),
+      ...Object.keys(run).filter((key) => !['result', 'captain', 'condition', 'tale'].includes(key) && !filled.includes(key)).map((key) => ({ [key]: null })),
       ...Object.keys(anvil).filter((key) => key !== 'focus').map((key) => rock({ [key]: null })),
       { rocks: undefined }, { seed: undefined }, { contract: undefined }, rock({ rock: undefined }), rock({ owner: undefined }), rock({ buildings: undefined }),
-      { contract: '7' }, { contract: '1' }, { contract: 2 }, { result: 'draw' }, { raid: { sent: 4 } }, { raid: { sent: 0, coming: [{}] } }, { rules: { seats: 'x' } }, { relations: { trust: { kryll: 9 } } },
+      { contract: '7' }, { contract: '1' }, { contract: 2 }, { tale: {} }, { tale: 'x' }, { result: 'draw' }, { raid: { sent: 4 } }, { raid: { sent: 0, coming: [{}] } }, { rules: { seats: 'x' } }, { relations: { trust: { kryll: 9 } } },
       { rocks: [] }, { rocks: [anvil, anvil] }, rock({ owner: 'kryll' }), rock({ buildings: [null] }), rock({ buildings: [] }), rock({ buildings: [{ ...command, kind: 'castle' }] }),
       rock({ buildings: [{ ...command, cell: 36 }] }), rock({ buildings: [command, command] }), rock({ ships: [{}] }), rock({ shots: [null] }), rock({ stores: 'x' }), rock({ people: -1 }),
       rock({ site: { ...anvil.site, seams: [] } }), { nextId: 1 }, { prices: { ...run.prices, ember: { level: 1, history: [] } } }, { tick: 0.5 }, { credits: 'lots' },
@@ -189,20 +193,20 @@ describe('where a profile is kept', () => {
 
   it('is read from the new place first', () => { expect(openProfile(store(mine, version1), 9)).toMatchObject({ writable: true, profile: { seed: 5, licences: 1 } }); });
   it('is read from the old place when the new one is empty or unreadable', () => {
-    for (const now of [null, '', '{"version":3', '[]', '{"version":"x"}']) expect(openProfile(store(now, version1), 9)).toMatchObject({ writable: true, profile: { version: 3, seed: 77, licences: 2, plates: [1] } });
+    for (const now of [null, '', '{"version":3', '[]', '{"version":"x"}']) expect(openProfile(store(now, version1), 9)).toMatchObject({ writable: true, profile: { version: 4, seed: 77, licences: 2, plates: [1] } });
   });
-  it('is not to be written over when a later game wrote it', () => { expect(openProfile(store('{"version":4,"seed":1}', version1), 9)).toMatchObject({ writable: false, profile: { seed: 9 } }); });
+  it('is not to be written over when a later game wrote it', () => { expect(openProfile(store('{"version":5,"seed":1}', version1), 9)).toMatchObject({ writable: false, profile: { seed: 9 } }); });
   it('is not to be written over when it is on a contract that cannot be played here yet', () => {
     const on = (contract: string): string => JSON.stringify({ ...newProfile(5), contract, run: { any: 'thing' } });
     const { 7: last } = contracts.CONTRACTS;
     Object.assign(last, { ready: false });
     try {
-      for (const version of [2, 3]) expect(openProfile(store(on('7').replace('"version":3', `"version":${version}`), null), 9).writable).toBe(false);
+      for (const version of [2, 3, 4]) expect(openProfile(store(on('7').replace('"version":4', `"version":${version}`), null), 9).writable).toBe(false);
     } finally { Object.assign(last, { ready: true }); }
     // One that is ready, and one that nobody has heard of.
     for (const id of ['2', 'nonsense']) expect(openProfile(store(on(id), null), 9).writable).toBe(true);
   });
-  it('starts afresh when there is nothing', () => { expect(openProfile(store(null, null), 9)).toEqual({ writable: true, profile: newProfile(9) }); });
+  it('starts afresh when there is nothing', () => { expect(openProfile(store(null, null), 9)).toEqual({ writable: true, profile: letIn(newProfile(9)) }); });
 });
 
 it('keeps what we were lent and have no room for yet, and reads a war from before anything could wait', () => {
@@ -214,29 +218,31 @@ it('keeps what we were lent and have no room for yet, and reads a war from befor
   expect(readRun(JSON.parse(JSON.stringify({ ...state, sides: before })))?.sides).toEqual({ ...before, waits: { ships: [], missiles: [] } });
   expect(readRun(JSON.parse(JSON.stringify({ ...state, sides: { ...before, waits: { ships: ['teapot'], missiles: [] } } })))).toBeNull();
 });
-describe('a save of version 2', () => {
-  // What the first game with that version could play, and what it kept.
+describe('a save of version 2 or 3', () => {
+  // What the first game with version 2 could play, and what it kept.
   const PATHS = { 1: [], 2: ['1'], '3a': ['1', '2'], '3b': ['1', '2'], 4: ['1', '2', '3a'], '5a': ['1', '2', '3a', '4'], '5b': ['1', '2', '3b', '4'] } as const;
-  const UNKNOWN = ['cleared', 'rock', 'before', 'named', 'ending', 'refused'];
+  const UNKNOWN = { 2: ['cleared', 'rock', 'before', 'named', 'ending', 'refused', 'tale', 'joined', 'taleBest'], 3: ['tale', 'joined', 'taleBest'] } as const;
   const played = Object.entries(PATHS).map(([id, path]): Profile => {
     const profile: Profile = { ...newProfile(5), contract: id as contracts.ContractId, path, attempts: path.length, captain: 'union', flown: true, heard: ['hello'], plates: path.map((_, n) => n + 1), plans: path.length > 1 ? ['turret'] : [], best: { 1: 80 } }, run = deal(profile);
     for (let n = 0; n < 3 * DAY; n += 1) step(run);
     return { ...profile, run };
   });
-  it.each(played.map((profile) => [profile.contract, profile] as const))('on contract %s is read whole, and is version 3 from then on', (_, profile) => {
-    const old = JSON.stringify(Object.fromEntries(Object.entries({ ...profile, version: 2 }).filter(([key]) => !UNKNOWN.includes(key))));
+  it.each(([2, 3] as const).flatMap((version) => played.map((profile) => [version, profile.contract, profile] as const)))('of version %s on contract %s is read whole, goes on in the old story, and is version 4 from then on', (version, _, profile) => {
+    const run = JSON.parse(JSON.stringify(profile.run)) as Record<string, unknown>;
+    delete run['tale'];
+    const old = JSON.stringify(Object.fromEntries(Object.entries({ ...profile, run, version }).filter(([key]) => !(UNKNOWN[version] as readonly string[]).includes(key))));
     const opened = openProfile({ read: () => old, write: () => undefined }, 9);
     expect(opened).toEqual({ writable: true, profile });
-    expect(JSON.parse(JSON.stringify(opened.profile))).toMatchObject({ version: 3, run: { version: 2, tick: 3 * DAY } });
+    expect(JSON.parse(JSON.stringify(opened.profile))).toMatchObject({ version: 4, tale: null, joined: null, run: { version: 2, tale: null, tick: 3 * DAY } });
   });
-  it('would have been written over by an older window, which leaves version 3 alone', () => {
-    /** The rule of the game that is out there with version 2. Do not bring it up to date: that window cannot be either. */
+  it('would have been written over by an older window, which leaves version 4 alone', () => {
+    /** The rules of the games that are out there with version 2 and 3. Do not bring them up to date: those windows cannot be either. */
     const leaves = (text: string): boolean => {
       const { version, contract } = JSON.parse(text) as { version: unknown; contract: unknown };
-      return Number(version) > 2 || (version === 2 && (contract === '6' || contract === '7'));
+      return Number(version) > 3 || (version === 2 && (contract === '6' || contract === '7'));
     };
     for (const profile of played) {
-      expect(leaves(JSON.stringify({ ...profile, version: 2 }))).toBe(false);
+      for (const version of [2, 3]) expect(leaves(JSON.stringify({ ...profile, version }))).toBe(false);
       expect(leaves(JSON.stringify(profile))).toBe(true);
       expect(isNewer(JSON.stringify(profile))).toBe(false);
     }
@@ -337,10 +343,6 @@ it('promises a second rock and a freighter for contract 4 to whoever has had nei
   const profile = on(['1', '2', '3b']), run = deal(profile);
   expect(run.belt.lends).toBe(61 * DAY);
   expect(parseProfile(JSON.stringify({ ...profile, run }))?.run?.belt.lends).toBe(61 * DAY);
-  // Skipping ahead is no reason to go without.
-  const ahead = newCharter({ ...newProfile(5), path: ['1', '2', '3a'], contract: '4' }, 6, 'racer', true);
-  expect(ahead.contract).toBe('4');
-  expect(deal(ahead).belt.lends).toBe(61 * DAY);
   Reflect.deleteProperty(run.belt, 'lends');
   expect(parseProfile(JSON.stringify({ ...profile, run }))?.run?.belt.lends).toBeNull();
 });

@@ -3,7 +3,7 @@ import { atPeace } from '@game/relations';
 import { dayOf } from '@game/state';
 import type { ContractCalls } from './call';
 
-export const contract5a: ContractCalls = {
+export const contract5a = {
   when: {
     '5a-hello': () => true,
     '5a-dock': () => true,
@@ -13,4 +13,4 @@ export const contract5a: ContractCalls = {
     '5a-racks': (s) => s.fleet.ships.filter((craft) => isReady(s, craft)).length >= 4,
     '5a-half': (s) => (s.fleet.contempt?.dented ?? 0) > 0,
   },
-};
+} satisfies ContractCalls;

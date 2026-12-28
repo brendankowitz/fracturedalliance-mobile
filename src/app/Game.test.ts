@@ -1,15 +1,22 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { DAY, HAULER } from '@game/content';
 import { beltOfDay, dateOf } from '@game/code';
 import { courtRock } from '@game/court';
 import { lieBeside } from '@game/move';
+import { beginJoin } from '@game/joining';
 import { homeOf } from '@game/relations';
 import type { GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { blueprintsFor, browserStore, deal, newProfile, parseProfile, pick, settle, type Profile, type ProfileStore } from '@progress/profile';
+import { Adrift } from '@render/Adrift';
 import { ready } from '../../tests/balance/courthouse';
 import { furnish } from '../../tests/balance/rammer';
+import { SoundEngine } from './audio/SoundEngine';
 import { Game } from './Game';
+import { openRescue, tryRescue } from './story/tale/rescue';
+import { loadTale } from './story/told';
+
+beforeAll(loadTale);
 
 /** jsdom has no media queries. This one says whether the phone is on its side. */
 const phone = Object.assign(new EventTarget(), { matches: false });
@@ -38,6 +45,48 @@ function playing(profile: Profile): { game: Game; store: Kept } {
   game.play();
   return { game, store };
 }
+
+it('knows of every finger that is down, also when a session begins under one', () => {
+  const finger = (type: string, pointerId: number): void => { window.dispatchEvent(Object.assign(new Event(type), { pointerId })); };
+  const { game } = playing(nearlyWon()), touched = (): boolean | undefined => game.session?.touched;
+  finger('pointerdown', 2);
+  finger('pointerdown', 3);
+  finger('pointerup', 3);
+  expect(touched()).toBe(true);
+  game.title();
+  game.play();
+  expect(touched()).toBe(true);
+  finger('pointercancel', 2);
+  expect(touched()).toBe(false);
+  // Whoever leaves with a finger down lifts it without a word to us.
+  finger('pointerdown', 4);
+  window.dispatchEvent(new Event('pagehide'));
+  expect(touched()).toBe(false);
+  // Nor is one down for ever whose lifting was lost: the first finger of the next touch says that there is no other.
+  finger('pointerdown', 5);
+  window.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerId: 6, isPrimary: true }));
+  finger('pointerup', 6);
+  expect(touched()).toBe(false);
+});
+
+it('makes no noise when only the voices are on', () => {
+  const play = vi.spyOn(SoundEngine.prototype, 'play'), load = (sound: boolean): number => {
+    const before = nearlyWon(), { game } = playing({ ...before, settings: { ...before.settings, sound, voices: true } });
+    play.mockClear();
+    game.session?.send({ type: 'load', rock: 0, ore: 'ember', crates: 1 });
+    return play.mock.calls.length;
+  };
+  expect([load(true) > 0, load(false)]).toEqual([true, 0]);
+  play.mockRestore();
+});
+
+it('opens the flight of `?rescue` also when the title was up before it had come', async () => {
+  const game = new Game(keep(newProfile(3)));
+  game.title();
+  await tryRescue(game);
+  expect(game.screen).toBe('guest');
+  expect(game.rescue).not.toBeNull();
+});
 
 describe('the end of a contract', () => {
   it('is saved as won the moment the last crate is loaded, and survives leaving before the plate', () => {
@@ -133,6 +182,19 @@ describe('restarting', () => {
     expect([rung, game.session?.view, game.session?.state.sides.ally]).toEqual([['6-elder', '6-odo', '6-choose'], 'rock', deal(before).sides.ally]);
     expect(store.saved).toMatchObject({ contract: '6', licences: 3, trust: { hollum: 2, grund: 2 } });
   });
+  it.each([[null], [[{ who: 'hollum', how: 'asked' }]]] as const)('undoes a rock that has become one with ours since, and keeps one that was with us before: %j', (joined) => {
+    const before: Profile = { ...newProfile(3), captain: 'smuggler', contract: '6', path: ['1', '2', '3a', '4', '5a'], plates: [1, 2, 3, 4, 5], flown: true, joined, tale: joined === null ? null : { kept: [], burned: [], vex: 'asked', elder: null } }, run = deal(before), first = run.joining.pieces.length, elder = homeOf(run, 'grund')?.rock ?? -1;
+    if (joined === null) {
+      beginJoin(run, elder, 'grund', 'asked', []);
+      for (let n = 0; n < 200 * 30 && run.joining.run !== null; n += 1) { apply(run, { type: 'landed' }); step(run); }
+    } else run.joining.pieces.forEach((piece) => { piece.carts = [{ ore: 'ember', crates: 2, left: 0 }]; });
+    expect([first, run.joining.pieces.length]).toEqual([joined === null ? 0 : 1, 1]);
+    const { game, store } = playing({ ...before, run });
+    game.restart();
+    expect(game.session?.state).toEqual(deal(before, run));
+    expect(store.saved.run?.joining).toEqual(deal(before, run).joining);
+    expect(game.session?.looks.board).not.toHaveProperty('all', true);
+  });
   it('does nothing once the contract is over', () => {
     const { game, store } = playing(nearlyWon());
     game.session?.send({ type: 'load', rock: 0, ore: 'ember', crates: 5 });
@@ -177,7 +239,7 @@ it('turning the phone on its side pauses and saves, and turning it back leaves i
 });
 
 it('never writes over a save from a later version, unless it is asked to clear it', () => {
-  const store = keep(newProfile(3)), later = '{"version":4,"seed":1}';
+  const store = keep(newProfile(3)), later = '{"version":5,"seed":1}';
   store.text = later;
   const game = new Game(store);
   game.title();
@@ -186,11 +248,11 @@ it('never writes over a save from a later version, unless it is asked to clear i
   expect(store.text).toBe(later);
   expect(game.kept).toBe(false);
   game.clear();
-  expect(store.saved.version).toBe(3);
+  expect(store.saved.version).toBe(4);
 });
 
 it('never writes over a later save that appears while it is open', () => {
-  const { game, store } = playing(nearlyWon()), later = '{"version":4,"seed":1}';
+  const { game, store } = playing(nearlyWon()), later = '{"version":5,"seed":1}';
   expect(game.kept).toBe(true);
   store.text = later;
   window.dispatchEvent(new Event('pagehide'));
@@ -198,7 +260,7 @@ it('never writes over a later save that appears while it is open', () => {
   expect(store.text).toBe(later);
   expect(game.kept).toBe(false);
   game.clear();
-  expect(store.saved.version).toBe(3);
+  expect(store.saved.version).toBe(4);
 });
 
 it('leaves the save of the released game where it is', () => {
@@ -209,7 +271,7 @@ it('leaves the save of the released game where it is', () => {
   game.title();
   expect(game.profile.licences).toBe(2);
   expect(localStorage.getItem('fractured-alliance.profile')).toBe(old);
-  expect(JSON.parse(localStorage.getItem('fractured-alliance.profile.2') ?? '{}')).toMatchObject({ version: 3, seed: 77 });
+  expect(JSON.parse(localStorage.getItem('fractured-alliance.profile.2') ?? '{}')).toMatchObject({ version: 4, seed: 77 });
 });
 
 describe('a charter', () => {
@@ -381,7 +443,7 @@ describe('an older tab with the same save', () => {
     tab.startCharter('union', false);
     old.set({ sound: false });
     old.title();
-    expect(store.saved).toMatchObject({ charter: 2, seed: 5, contract: '1', ending: null, before: 'tell', captain: 'union', plates: [1, 2, 3, 4, 5, 6, 7], settings: { sound: false } });
+    expect(store.saved).toMatchObject({ charter: 2, seed: 5, contract: '1', ending: null, before: null, tale: { kept: [] }, captain: 'union', plates: [1, 2, 3, 4, 5, 6, 7], settings: { sound: false } });
     // And it can begin the one after that itself.
     old.offerCharter(6);
     old.startCharter('union', false);
@@ -488,6 +550,25 @@ describe('an older tab with the same save', () => {
     expect(old.screen).toBe('title');
     expect(store.saved.run?.tick).toBe(2 * DAY);
   });
+  it('breaks off the flight for Odo once, when another tab is further on, and does not call it done', () => {
+    const store = keep(before()), old = new Game(store), done = vi.fn();
+    openRescue(old, Adrift, { seed: 3, seen: true, done });
+    expect([old.screen, old.rescue === null, done.mock.calls]).toEqual(['guest', false, []]);
+    store.text = JSON.stringify({ ...before(), run: null, attempts: 7 });
+    old.hold();
+    expect([old.screen, old.rescue, done.mock.calls]).toEqual(['title', null, [['brokenOff']]]);
+    old.title();
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+  it('keeps the contract as it is before the flight for Odo', () => {
+    const store = keep(before()), old = new Game(store), done = vi.fn();
+    old.play();
+    for (let n = 0; n < 40; n += 1) step(old.session?.state ?? ready(1));
+    const tick = old.session?.state.tick ?? 0;
+    expect(store.saved.run?.tick).toBeLessThan(tick);
+    openRescue(old, Adrift, { seed: 3, seen: false, done });
+    expect([old.screen, store.saved.run?.tick]).toEqual(['guest', tick]);
+  });
   it('shows the title, and no belt, when the contract was over elsewhere', () => {
     const store = keep(before()), old = new Game(store);
     old.play();
@@ -537,16 +618,16 @@ describe('an older tab with the same save', () => {
       // It has the same contract, but from a day before, and its own settings.
       store.text = then({ run: { ...run, tick: run.tick - DAY }, settings: { ...now.settings, sound: false } });
       game.title();
-      expect(store.saved).toMatchObject({ version: 3, run: { tick: run.tick }, settings: { sound: false } });
+      expect(store.saved).toMatchObject({ version: 4, run: { tick: run.tick }, settings: { sound: false } });
       // And here it is the one that is further on.
       store.text = then({ run: { ...run, tick: run.tick + DAY } });
       game.title();
-      expect(store.saved).toMatchObject({ version: 3, run: { tick: run.tick + DAY } });
+      expect(store.saved).toMatchObject({ version: 4, run: { tick: run.tick + DAY } });
       // Nor to one from before the contract had begun, or with everything cleared there.
       for (const none of [then({ run: null }), JSON.stringify({ ...newProfile(8), version: 2 })]) {
         store.text = none;
         game.title();
-        expect(store.saved).toMatchObject({ version: 3, seed: 3, contract: '7', run: { tick: run.tick + DAY } });
+        expect(store.saved).toMatchObject({ version: 4, seed: 3, contract: '7', run: { tick: run.tick + DAY } });
       }
     }
   });

@@ -17,7 +17,9 @@ export default defineConfig({
   // Only tests/e2e/offline.spec.ts lets the service worker in. It serves the game itself.
   use: { baseURL: 'http://localhost:4173', trace: 'on-first-retry', serviceWorkers: 'block' },
   projects: [
-    { name: 'phone', use: { ...devices['iPhone 13'], browserName: 'chromium' } },
+    // One pixel to a pixel: without a graphics chip Chromium draws the fullest pictures twice a second at three to one, and the
+    // game goes no faster than its pictures. Every size a test looks at stays the same, and the iPhone's engine keeps all three.
+    { name: 'phone', use: { ...devices['iPhone 13'], browserName: 'chromium', deviceScaleFactor: 1 } },
     { name: 'phone-webkit', use: { ...devices['iPhone 13'] } },
   ],
   // Always builds. A server left running would quietly test whatever it was built from.

@@ -46,9 +46,9 @@ tools/models/rock.py        terrain, ore seams, loose rocks
 tools/models/hulls.py       the ships of both sides, and the missiles in flight
 tools/models/lands.py       the rivals' rocks and the Tribunal
 tools/models/maprocks.py    rocks as the belt map shows them
-tools/models/faces.py       the three ambassadors
+tools/models/faces.py       the three ambassadors, Odo with a blanket, and Wren
 tools/models/captains.py    the six captains
-tools/models/figures.py     the pieces that let those nine blink, look about and move
+tools/models/figures.py     the pieces that let them all blink, look about and move
 tools/models/finds.py       ten scenes that scouts turn up
 tools/models/icons.py       pictures for the buttons
 tools/models/fx.py          fire, smoke, exhaust, sky and console metal
@@ -59,7 +59,7 @@ tools/models/pack.py        trims, adds bloom to lamps, writes the small files
 
 `bake-all.sh` renders them with Blender's Cycles engine to transparent sprites. The game loads only the images, so **neither the app nor its players need Blender**. Changing a model means editing a few lines and baking again.
 
-All the art is about 6.9 MB, and the limit is 7. A screen loads only what it shows. `pack.py` refuses a sheet or an icon whose glow or shadow is cut off by its edge.
+All the art is about 8.1 MB, and the limit is 9. A screen loads only what it shows. `pack.py` refuses a sheet or an icon whose glow or shadow is cut off by its edge.
 
 On the phone a frame is one rock image, about 30 building sprites and some effects. That should be light work, but it has **not yet been measured on a device**.
 
@@ -114,15 +114,40 @@ Code is copied freely from Body Defense, with its owner's agreement: the fixed-s
 | `src/app/tells` | What each system says, sounds like and advises |
 | `src/app/money.ts` | Why the credits go up or down, in words. Its figures come from `daily` in `src/game/colony.ts`, which the rules pay by, and from `src/game/takings.ts`, which loads the next hauler in a copy |
 | `src/app/story` | When each call in `src/story` comes, and what a reply does |
-| `src/story` | Every word people say, as plain data |
-| `src/progress/profile.ts` | Licences, plates and saves. An app can pass in its own store |
+| `src/story` | Every word people say, as plain data. What lies directly in it is the story the game was released with, and whatever both have in common, such as the captains and the finds |
+| `src/story/tale`, `src/app/story/tale`, `src/game/tale.ts` | The story of every new charter: its words, when its calls come, and what it keeps in the save. `src/app/story/told.ts` fetches the words |
+| `src/game/rescue.ts`, `storm.ts`, `approach.ts`, `joining.ts` | Fetching Odo, the way into the court, and two rocks becoming one place |
+| `src/game/harbour.ts`, `line.ts`, `push.ts` | The last contract: the harbour, the call that is held open, and the harbour pushed in |
+| `src/game/patches.ts`, `owned.ts` | The two open belts after the story, one for each ending |
+| `src/app/components/glass` | Calls on a pane of glass over the rock |
+| `src/app/audio/speech.ts` | Recorded voices, for the lines that have one |
+| `src/progress/profile.ts` | Licences, what was found, and saves. An app can pass in its own store |
+| `src/progress/address.ts`, `src/app/join/place.ts` | Addresses for developers, to look at any place in the story without playing up to it |
 | `src/progress/check.ts` | Checks every field of a save, fills in what is new and drops a run it cannot trust |
 
-A day is 180 ticks of a thirtieth of a second. The game saves every day, and when it is put away. Saves are at version 3, under the key `fractured-alliance.profile.2`, which has kept its name from version 2. Version 3 has the same fields as version 2, which is still read: the new number is there so that a window with an older game leaves the save alone. A version 1 save is read once and left as it was, and a save from a newer game is never written over.
+A day is 180 ticks of a thirtieth of a second. The game saves every day, and when it is put away. Saves are at version 4, under the key `fractured-alliance.profile.2`, which has kept its name from version 2. Versions 2 and 3 are still read. Version 3 has the same fields as version 2, and version 4 adds which story a charter is played in (`tale`, null for the one that the game was released with), what its choices have settled, and its best days. Every charter that begins now is of the new story. One that was under way stays in the old story to its end, and so its words, its contracts and its three endings are still in the game. Each new number is there so that a window with an older game leaves the save alone. A version 1 save is read once and left as it was, and a save from a newer game is never written over.
 
 The game was called *Fractured Alliance* until December 2026. The keys and the caches that phones already hold keep `fractured-alliance` in their names, because renaming them would lose people's saves and leave old caches behind. The repository and its address have not changed either. The Chelk are still `kryll` in the code, because saves use that word too.
 
 Two tabs share one save. Before a tab changes or writes anything, it takes in what the other one has saved. The charter that is further on goes on, with everything in it, plans too. If neither is, the save wins over the tab, except for a contract or a belt that is open there. So a tab that only shows its title never undoes anything, and if both play the same contract, the last to save wins. What is kept for ever, such as plates, endings and best days, is joined.
+
+### Words and voices
+
+The words of the new story are 99 kB, 33 kB zipped, and the title does not wait for them. They are fetched when something first needs them: a charter that goes on, a new one, the archive, or one of the two belts after the story. If they do not come, a screen says so and offers to try again, and the save is not touched. Whoever plays without a net has them with the rest of the game.
+
+**Voices are optional, and the text always stays.** Every line of the key scenes has a lasting name, such as `sos-dead`. If `design/voices` holds an `.mp3` of that name, it is heard when the line comes up. If it does not, or the file is late, broken or turned off under "Voices", the line is only read, and nothing waits for it. `tests/lint/voices.test.ts` checks the files that are there. All 181 lines have one, 6.7 MB together, and the limit is 7. They are fetched when somebody speaks and are not kept on the phone, so without a net the lines are only read. Never rename a line that has a name.
+
+### Looking at one place
+
+These addresses are for developers. None of them touches the player's save.
+
+| At the end of the address | Shows |
+|---|---|
+| `?tale=6` | The new story from that contract on, in a save of its own. `&vex=stormed`, `&elder=pushed`, `&burned=1,3` and `&by=3b,5b` say what came before |
+| `?join`, `?join=pushed` | Two rocks becoming one. With `-after`, what comes after it |
+| `?join=dock-gate`, `dock-line`, `dock`, `dock-open`, `dock-over` | The gate of the last contract, its two last acts, and how each leaves it |
+| `?glass=vex` | A call on the glass, by a caller's name or the id of any call |
+| `?rescue` | The rescue flight. With `=seen`, it can be skipped |
 
 ### Balance
 
@@ -133,6 +158,8 @@ Two tabs share one save. Before a tab changes or writes anything, it takes in wh
 | Only builds mines | Loses all | – |
 | Grows a colony, no turrets | Wins all, around day 80 | Loses all |
 | Grows a colony, with pop guns | – | Wins all, around day 104 |
+
+The table is of the first two contracts, which are the same in both stories.
 
 Contract 3, "Unclaimed", is played on 88 belts in each of its conditions. Someone who scouts and settles soon wins them all by day 110 of 130, and someone who never opens the map wins none.
 
@@ -150,6 +177,19 @@ The open belt is played by people with different habits, on 36 belts each. Round
 | Lets rooms, and buys from Odo | 8.4 | 11.9 |
 | Buys all that Odo has | 7.7 | 11.3 |
 | Never repairs or looks after anyone | 5.4 | 8.2 |
+
+The two belts after the story are played on 24 seeds each (`tests/balance/scenarios.ts`), in haulers seen off. One takes about a minute at normal speed:
+
+| Belt | Player | Shortest | Middle | Longest |
+|---|---|---|---|---|
+| All yours | Pays them to stay for as long as there is money | 15 | 18 | 20 |
+| All yours | Closes what they are tired of | 12 | 16 | 22 |
+| All yours | Whichever is cheaper this time | 22 | 25 | 29 |
+| All yours | Closes everything first, and pays only for the last few | 20 | 26 | 37 |
+| All yours | Never pays, and sends whoever it can free to every light | 26 | 32 | 39 |
+| All yours | Does neither | 7 | 9 | 11 |
+
+What they want for staying grows by 16% with every hauler, whether anybody was paid or not. When it only grew with each payment, whoever saved it all up for the last few people lasted for up to 79 haulers. The lights bring one person fewer for every six haulers, but always somebody. When they brought as many as at the start, whoever went to every one of them lasted for up to 60. In patches a careful player lasts 20 to 25 minutes in the middle of the belts, and a careless one less than 12.
 
 After hauler 7 (5 on the long drift) a crisis is announced, and it arrives before hauler 9 (7) leaves. A third of the belts get the recall, a third the great tide, and a third the caretakers. Losing costs one miss, and never the last one. Holding forgives a miss, or counts as a full hauler when there is none, and the next two haulers ask for a third less.
 
@@ -201,6 +241,8 @@ If a published worker is ever broken:
 Neither touches the save, which is not in the cache.
 
 If a published release breaks, "Try again" gets past it. It asks the net for the page, and only if that answers does it drop the worker and the caches and load the newest release. The code is in `index.html`, so it also works when the game's own code fails before it shows anything. Only when the newest release has broken too does the game offer to clear the save.
+
+Some browsers never ask twice for a file of the game that failed. So when a part of the story does not come, "Try again" starts the page afresh if the net is there, and leads back to where the player was. A net that failed is never taken for a release that broke.
 
 `?fresh` cannot help:
 

@@ -5,13 +5,12 @@ import { apply } from '../../src/game/step';
 import { deal, newProfile, type Profile } from '../../src/progress/profile';
 import { CONTRACT_STORY } from '../../src/story/contracts';
 import { TRUTHS } from '../../src/story/truths';
-import { again, expectReach, expectWhole, start } from './between';
+import { again, broken, expectReach, expectWhole, start } from './between';
 
 const MET = ['captain-marlow', 'captain-vex', 'captain-odo', 'captain-elder'], { opening, mid } = CONTRACT_STORY['6'];
 /** Contract 6 after contract 5a, so that it is a silo that they lend. */
-async function open(page: Page, heard: readonly string[], change: (run: GameState) => void = () => undefined, more: Partial<Profile> = {}): Promise<string[]> {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+async function open(page: Page, heard: readonly string[], change: (run: GameState) => void = () => undefined, more: Partial<Profile> = {}): Promise<readonly string[]> {
+  const errors = broken(page);
   const profile: Profile = { ...newProfile(3), captain: 'smuggler', contract: '6', path: ['1', '2', '3a', '4', '5a'], plates: [1, 2, 3, 4, 5], flown: true, heard: [...MET, ...heard], ...more }, run = deal(profile);
   change(run);
   await start(page, { ...profile, run });

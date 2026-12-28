@@ -87,11 +87,11 @@ const LAYOUTS: Readonly<Record<ShapeId, (rng: Rng, count: number, rivals: number
 
 /** How far the courthouse is from Anvil, as near as the belt allows: about two weeks with one engine. At the far end the flight would be the whole contract. */
 const COURT = 75;
-/** The courthouse changes places with a rock on the way to it. The huge one in the middle stays where it is. */
-function nearer(layout: Layout, core: number): Layout {
-  const off = (at: Point): number => Math.abs(distance(at, layout.home) - COURT), [far = MIDDLE, ...rivals] = layout.rivals;
+/** A rival changes places with a rock that is as far from Anvil as they should be. The huge one in the middle stays where it is. */
+function nearer(layout: Layout, core: number, n: number, away: number): Layout {
+  const off = (at: Point): number => Math.abs(distance(at, layout.home) - away), far = layout.rivals[n] ?? MIDDLE;
   const place = layout.wild.filter((_, n) => n !== core).reduce((best, at) => (off(at) < off(best) ? at : best), far);
-  return { ...layout, rivals: [place, ...rivals], wild: layout.wild.map((at) => (at === place ? far : at)) };
+  return { ...layout, rivals: layout.rivals.map((at) => (at === far ? place : at)), wild: layout.wild.map((at) => (at === place ? far : at)) };
 }
 
 function shuffled<T>(rng: Rng, list: readonly T[]): T[] {
@@ -102,7 +102,7 @@ function shuffled<T>(rng: Rng, list: readonly T[]): T[] {
 export function dealMap(seed: number, plan: BeltPlan, rules: Rules): { shape: ShapeId; map: BeltRock[] } {
   const rng = createRng(mixSeed(seed, 0xbe17)), shape = plan.shape ?? SHAPES[Math.floor(rng.next() * SHAPES.length)] ?? 'ring', mirror = rng.next() < 0.5;
   const dealt = LAYOUTS[shape](rng, plan.rocks, plan.rivals.length), core = shape === 'core' ? dealt.wild.length - 1 : -1;
-  const layout = plan.rivals[0]?.court === true ? nearer(dealt, core) : dealt, names = shuffled(rng, NAMES), looks = shuffled(rng, PLAIN_LOOKS);
+  const layout = plan.rivals.reduce((now, { court, away = court === true ? COURT : undefined }, n) => (away === undefined ? now : nearer(now, core, n, away)), dealt), names = shuffled(rng, NAMES), looks = shuffled(rng, PLAIN_LOOKS);
   const put = ({ x, y }: Point): Point => ({ x: mirror ? 100 - x : x, y });
   const { wild } = layout;
 
@@ -121,8 +121,8 @@ export function dealMap(seed: number, plan: BeltPlan, rules: Rules): { shape: Sh
   const map = [
     { ...rock(layout.home, 0, { look: 'map-anvil', owner: 'us', seen: true, rich: [], ice: true, find: false, salvage: 0 }), name: 'Anvil' },
     ...layout.rivals.map((at, n) => {
-      const { who = null, court = false } = plan.rivals[n] ?? {}, theirs = rock(at, n + 1, { look: court ? 'map-tribunal' : looks[n] ?? 'map-rock-1', owner: who, seen: true, rich: [], ice: true, find: false, salvage: 0 });
-      return court ? { ...theirs, name: 'Tribunal' } : theirs;
+      const { who = null, court = false, dock = false } = plan.rivals[n] ?? {}, theirs = rock(at, n + 1, { look: court ? 'map-tribunal' : dock ? 'map-harbour' : looks[n] ?? 'map-rock-1', owner: who, seen: true, rich: [], ice: true, find: false, salvage: 0 });
+      return court ? { ...theirs, name: 'Tribunal' } : dock ? { ...theirs, name: 'The harbour', ice: false } : theirs;
     }),
     ...wild.map((at, n) => {
       const ice = !wrecked.has(n) && wet(n), look = looks[(n + layout.rivals.length) % looks.length] ?? 'map-rock-1';

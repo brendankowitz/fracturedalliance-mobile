@@ -7,6 +7,7 @@
 .mood { display: grid; justify-items: end; gap: 3px; } .mood small { font-size: 13px; color: #aeb6c8; }
 .until { font-size: 14px; }
 .trust { display: inline-flex; align-items: center; gap: 4px; color: #7ff0b4; }
+.bond { font-size: 15px; line-height: 1.2; white-space: nowrap; color: #aeb6c8; } .bond.friend { color: #35d4f5; }
 .trust.mid { color: #ffc877; } .trust.low { color: #ff7a66; }
 .trust small { font-size: 13px; color: #c6cfe4; margin-right: 3px; }
 .trust i { width: 14px; height: 10px; border-radius: 2px; background: #2b3142; box-shadow: inset 0 0 0 1px #4a5266; }
@@ -17,7 +18,7 @@
 /* Dark on a dimmed button could not be read, and this is the one thing there that matters. */
 .lacks { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 5px; background: rgba(6, 8, 13, .86); color: #ff9d8c; font-size: 13px; line-height: 20px; }
 .said { display: grid; grid-template-columns: 76px 1fr; gap: 11px; align-items: center; text-shadow: none; } .said p { font-size: 14px; line-height: 1.25; } .said p + p { margin-top: 5px; }
-.said > .portrait, .said > .face { width: 76px; height: 84px; border-radius: 6px; } .said > .face { height: 76px; }
+.said > .portrait, .said > .face { width: 76px; height: 84px; border-radius: 6px; } .said > .face { height: 76px; } .said.ours b.blue { color: #35d4f5; text-shadow: 0 0 9px #35d4f588; }
 @media (max-height: 700px) {
   .said { padding-block: 6px; } .said p { font-size: 13px; line-height: 1.2; } .on-screen .speech { font-size: 15px; line-height: 1.28; } .fa .over.on-screen .sheet.call { gap: 9px; padding-top: 11px; } }
 .calm .key.rings { animation: none; }

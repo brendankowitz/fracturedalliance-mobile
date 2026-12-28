@@ -40,7 +40,7 @@ export const GUN_HEADINGS = 72;
 const GUN_COLUMNS = 9, GUN_ROWS = 8;
 /** The first five come with the game, and the others when something first asks for them. */
 const AT_ONCE = ['turret', 'raider', 'docking', 'scout', 'gunship'] as const;
-export type Turning = (typeof AT_ONCE)[number] | 'hauler' | 'popgun' | 'catcher' | 'odo' | 'grund' | 'helion' | 'fighter' | 'bastion' | 'freighter' | 'contempt' | 'blast' | 'scatter' | 'burner' | 'breaker' | 'decoy';
+export type Turning = (typeof AT_ONCE)[number] | 'hauler' | 'popgun' | 'catcher' | 'odo' | 'grund' | 'helion' | 'fighter' | 'bastion' | 'freighter' | 'contempt' | 'blast' | 'scatter' | 'burner' | 'breaker' | 'decoy' | 'ferry';
 const GUN: Placed = { width: 88, height: 88, x: 44, y: 58 };
 /** The hauler over our own rock is always on show and turns slowly. It has close steps, but only for the headings it comes and goes on, from bow up to bow down. */
 export const DOCKING = { first: (-37.5 / 360) * TAU, step: (2.5 / 360) * TAU, count: 28 } as const;
@@ -61,6 +61,7 @@ export const TURNING: Readonly<Record<Turning, Placed>> = {
   bastion: { width: 168, height: 168, x: 84, y: 88 },
   freighter: { width: 160, height: 160, x: 80, y: 84 },
   contempt: { width: 204, height: 204, x: 102, y: 106 },
+  ferry: { width: 104, height: 104, x: 52, y: 56 },
   blast: MISSILE, scatter: MISSILE, burner: MISSILE, breaker: MISSILE, decoy: MISSILE,
 };
 

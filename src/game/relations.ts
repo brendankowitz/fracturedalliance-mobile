@@ -4,14 +4,16 @@
  */
 import type { Situation } from '../story/people';
 import { daysTo } from './belt';
-import { count, flag, list, number, one, orNull, shape, upTo, type Check } from './check';
+import { count, flag, isRecord, list, number, one, orNull, shape, upTo, type Check } from './check';
 import { bank, supply } from './colony';
 import { DAY, ORES, TANK, type Ore } from './content';
 import { sendOff } from './journeys';
 import { clearDay, isWar, planRaid, warning, type Coming } from './raid';
+import { isPart } from './pieces';
 import { createRng } from './rng';
 import { isLast } from './court';
 import { enemyOf, refusedBy } from './sides';
+import { isCalm } from './storm';
 import { colonyAt, contractOf, isEnemy, underAttack, type Colony, type GameState, type Owner, type Rival } from './state';
 import type { Command, GameEvent, System } from './systems';
 import { newShip, newWarship } from './hulls';
@@ -61,6 +63,8 @@ export interface Waiting {
   readonly about: Topic;
   /** Which of the ways to say it. The app wraps it round to those there are. */
   readonly line: number;
+  /** The order it is about. A save from before two of one buyer could be open says nothing of it. */
+  readonly order?: number;
 }
 export interface StandingDeal {
   readonly who: Rival;
@@ -92,6 +96,8 @@ export interface RelationsState {
   said: Record<Rival, { readonly about: Situation; readonly line: number } | null>;
   /** How many lines have been said, so that the next is another one. */
   lines: number;
+  /** The same for each of them and each thing that they say. Only the new story keeps it, and says everything once before it says anything twice. */
+  turns?: Record<string, number>;
   /** Who has had the trust that a gift brings. */
   gifted: Rival[];
   /** Demands made and refused, and the tick by which the one that is open must be answered. */
@@ -179,7 +185,17 @@ export function wouldTrust(state: GameState, who: Rival): boolean {
 
 /** Whether a truce holds with them. */
 export const atPeace = (state: GameState, who: Rival): boolean => state.relations.truce[who] !== null;
-export const isBroken = (state: GameState, who: Rival): boolean => state.relations.broken.includes(who);
+/** Whether nobody is left to talk to, or to send ships: their command is gone, or they have become a part of us. */
+export const isBroken = (state: GameState, who: Rival): boolean => state.relations.broken.includes(who) || isPart(state, who);
+/** Whether the court has been opened, in the new story. Whoever was asked is a friend, and one that was stormed is empty: either way no ship of Vex's ever comes for us again. Nor does one while we have an appointment there. */
+export const isSettled = ({ tale, storm }: GameState, who: Rival): boolean => who === 'kryll' && tale !== null && (tale.vex !== null || storm.phase === 'asked');
+/** Whether we stormed them, so that nobody is there any more to sign, buy or be given anything. */
+export const hasLeft = ({ tale }: GameState, who: Rival): boolean => who === 'kryll' && tale?.vex === 'stormed';
+/** What somebody is to us for good, in the new story: a friend, once they have been asked, or gone, once they have been stormed or pushed. Null for as long as their trust still counts. The court is left as soon as the storm begins. */
+export function bondOf({ tale, storm, joining: { pieces }, relations: { broken } }: GameState, who: Rival): 'friend' | 'gone' | null {
+  const how = who === 'kryll' ? tale?.vex ?? (storm.how === 'stormed' ? storm.how : null) : pieces.find((piece) => piece.who === who)?.how ?? (who === 'grund' ? tale?.elder : null);
+  return how == null ? null : how === 'asked' && !broken.includes(who) ? 'friend' : 'gone';
+}
 /** Ticks until a truce runs out. */
 export function truceLeft(state: GameState, who: Rival): number | null {
   const signed = state.relations.truce[who];
@@ -206,24 +222,40 @@ export function provoke(state: GameState, who: Rival, events: GameEvent[]): void
   for (const each of RIVALS) changeTrust(state, each, each === who ? -MOST_TRUST : -1, events);
 }
 
+/** Which of the ways to say it comes next. */
+function nextLine({ relations, tale, seed }: GameState, who: Rival, about: Situation | Topic): number {
+  if (tale === null) return relations.lines;
+  const turns = relations.turns ??= {}, said = `${who} ${about}`, line = turns[said] ?? seed % 7;
+  turns[said] = line + 1;
+  return line;
+}
+
 /** Has them say something that needs no answer. It shows under their name in Comms. */
 export function speak(state: GameState, who: Rival, about: Situation): void {
-  state.relations.said[who] = { about, line: state.relations.lines };
+  state.relations.said[who] = { about, line: nextLine(state, who, about) };
   state.relations.lines += 1;
 }
-/** Has them call. The call waits until it is opened. A new one about the same thing takes the place of the old. */
-export function ring(state: GameState, who: Rival, about: Topic, events: GameEvent[]): void {
+/** Has them call. The call waits until it is opened. A new one about the same thing takes the place of the old. Nobody is there to call for whoever is gone. */
+export function ring(state: GameState, who: Rival, about: Topic, events: GameEvent[], order?: number): void {
+  if (bondOf(state, who) === 'gone') return;
   const { relations } = state, id = relations.lines;
-  forgetCalls(state, who, about);
-  relations.calls.push({ id, who, about, line: id });
+  // Each order has a call of its own.
+  relations.calls = relations.calls.filter((call) => call.who !== who || call.about !== about || call.order !== order);
+  relations.calls.push({ id, who, about, line: nextLine(state, who, about), ...(order === undefined ? {} : { order }) });
   relations.lines += 1;
   events.push({ type: 'calling', who });
 }
+/** The calls that somebody is still there for. A save may hold one of whoever has gone since. */
+export const openCalls = (state: GameState): readonly Waiting[] => state.relations.calls.filter(({ who }) => bondOf(state, who) !== 'gone');
 /** The call to open first. A demand has a deadline, so it never waits behind another. */
 export const firstCall = ({ relations: { calls } }: GameState, who: Rival): Waiting | undefined =>
   calls.find((call) => call.who === who && call.about === 'demand') ?? calls.find((call) => call.who === who);
 export function forgetCalls(state: GameState, who: Rival, ...about: readonly Topic[]): void {
   state.relations.calls = state.relations.calls.filter((call) => call.who !== who || !about.includes(call.about));
+}
+/** The call about an order that is over. */
+export function forgetOrder(state: GameState, id: number, who: Rival): void {
+  state.relations.calls = state.relations.calls.filter((call) => call.about !== 'orderOffer' || call.who !== who || (call.order !== undefined && call.order !== id));
 }
 
 /** How many buildings each ship of a raid goes for: the bigger the raid, the angrier. */
@@ -248,6 +280,7 @@ function nextHunt({ rocks: [anvil], fleet: { contempt }, belt: { journeys }, tic
 
 /** Sends a raid for what they think of us. Under a truce they first break it, and that takes longer. */
 export function comeFor(state: GameState, who: Rival, ships: number, events: GameEvent[]): void {
+  if (isCalm(state) || isSettled(state, who)) return;
   const { relations } = state, days = atPeace(state, who) ? BREAKING_DAYS : ANNOUNCED_DAYS, due = nextDue(state, who, days), before = relations.breaking[who];
   // They are on their way already, and only bring more.
   if (before !== null) { relations.breaking[who] = { ...before, ships: Math.max(ships, before.ships) }; return; }
@@ -288,11 +321,12 @@ export function makeWay(state: GameState, who: Rival, due: number, own: readonly
   }
 }
 
+/** Whether no trust at all is a reason for them to come. The Elder never does. Whoever is at war over us has a timetable, and needs no other reason. Whoever we stand with needs us, however little they like it. A timetable has also everybody on the way to the courthouse, and whoever minds whom we want beside us. */
+export const canAnger = (state: GameState, who: Rival): boolean => !(PEACE_DAYS[who] === Infinity || isSettled(state, who) || isLast(state) || signsNothing(state, who) || who === refusedBy(state) || who === state.sides.ally || (state.sides.ally === 'nobody' && who !== 'kryll'));
 /** At no trust at all they come, again and again. */
 function angers(state: GameState, who: Rival, events: GameEvent[]): void {
   const { sent, last } = state.relations.raids[who];
-  // Whoever is at war over us has a timetable, and needs no other reason. Whoever we stand with needs us, however little they like it. A timetable has also everybody on the way to the courthouse.
-  if (isLast(state) || who === refusedBy(state) || who === state.sides.ally || (state.sides.ally === 'nobody' && who !== 'kryll') || state.relations.trust[who] > 0 || state.tick < (last === null || sent === 0 || who === 'grund' ? PEACE_DAYS[who] * DAY : last + (ANGRY_DAYS - ANNOUNCED_DAYS) * DAY)) return;
+  if (!canAnger(state, who) || state.relations.trust[who] > 0 || state.tick < (last === null || sent === 0 ? PEACE_DAYS[who] * DAY : last + (ANGRY_DAYS - ANNOUNCED_DAYS) * DAY)) return;
   if (!atPeace(state, who)) ring(state, who, 'attack', events);
   comeFor(state, who, 2 + Math.min(3, sent), events);
 }
@@ -340,8 +374,8 @@ function keepTruce(state: GameState, who: Rival, events: GameEvent[]): void {
     if (fullTurns(age) > fullTurns(age - DAY)) { speak(state, who, 'trustUp'); changeTrust(state, who, 1, events); }
     if (age >= TRUCE.days * DAY) { relations.truce[who] = null; events.push({ type: 'truceOver', who }); }
   }
-  // Whoever makes demands has a truce of their own to offer, in the story.
-  if (canSign(state, who) && !relations.offered.includes(who) && contractOf(state).demands?.who !== who) {
+  // Whoever makes demands has a truce of their own to offer, in the story. A friend need not offer to stop.
+  if (canSign(state, who) && !isSettled(state, who) && !relations.offered.includes(who) && contractOf(state).demands?.who !== who) {
     relations.offered.push(who);
     ring(state, who, 'truceOffer', events);
   }
@@ -364,7 +398,9 @@ function breakTruces(state: GameState, events: GameEvent[]): void {
 export const isRaiding = (state: GameState, who: Rival): boolean =>
   raidsBy(state, who).length > 0 || state.rocks.some(({ owner, ships }) => owner === 'us' && ships.some(({ side }) => side === who) && !ships.some(({ side, hull }) => side === who && hull === 'contempt'));
 /** What has been announced still comes. A truce is for afterwards. */
-export const canSign = (state: GameState, who: Rival): boolean => state.relations.trust[who] >= TRUCE_TRUST && !atPeace(state, who) && !isBroken(state, who) && !isRaiding(state, who);
+/** Whoever comes for us because of whom we want beside us signs nothing before that is settled, and whoever has something to hide never does. */
+export const signsNothing = (state: GameState, who: Rival): boolean => { const { joins, harbour } = contractOf(state); return hasLeft(state, who) || harbour?.against.who === who || (joins?.against.who === who && !isPart(state, joins.who)); };
+export const canSign = (state: GameState, who: Rival): boolean => !signsNothing(state, who) && state.relations.trust[who] >= TRUCE_TRUST && !atPeace(state, who) && !isBroken(state, who) && !isRaiding(state, who);
 /** An offer that can no longer be signed is taken back, and may be made again. */
 function takeBack(state: GameState): void {
   for (const who of RIVALS) if (!canSign(state, who)) {
@@ -381,8 +417,9 @@ function sign(state: GameState, who: Rival, events: GameEvent[]): void {
   events.push({ type: 'truceSigned', who });
 }
 
-export const canGift = ({ relations, rocks: [{ stores }] }: GameState, who: Rival, ore: Ore): boolean =>
-  !relations.gifted.includes(who) && !relations.broken.includes(who) && relations.trust[who] < MOST_TRUST && stores[ore] >= GIFT.crates;
+/** In the last contract of the new story he cannot be bought either. */
+export const takesNothing = (state: GameState, who: Rival): boolean => hasLeft(state, who) || contractOf(state).harbour?.against.who === who;
+export const canGift = (state: GameState, who: Rival, ore: Ore): boolean => { const { relations, rocks: [{ stores }] } = state; return !takesNothing(state, who) && !relations.gifted.includes(who) && !relations.broken.includes(who) && relations.trust[who] < MOST_TRUST && stores[ore] >= GIFT.crates; };
 /** What we could send: what they like, or else whatever there is enough of. */
 export const giftFor = (state: GameState, who: Rival): Ore => [GIFT.likes[who], ...ORES].find((ore) => canGift(state, who, ore)) ?? GIFT.likes[who];
 
@@ -392,7 +429,7 @@ export const hasDeals = (state: GameState): boolean => contractOf(state).deals =
 export const hasAgents = (state: GameState): boolean => contractOf(state).agents === true;
 /** Whether their rock can be looked at. Where agents can be hired, one has to have been there, or our own ships. The Annex is in our sights from the start. */
 export const canVisit = (state: GameState, who: Rival): boolean => !hasAgents(state) || state.relations.known.includes(who) || onAnnex(state, who);
-export const canDeal = (state: GameState, who: Rival): boolean => hasDeals(state) && atPeace(state, who) && dealWith(state, who) === undefined;
+export const canDeal = (state: GameState, who: Rival): boolean => hasDeals(state) && (atPeace(state, who) || (bondOf(state, who) === 'friend' && !isBroken(state, who))) && dealWith(state, who) === undefined;
 
 /** Water that our own buildings make and nobody here needs. A hired tank is not ours to give away. */
 export const spareWater = (state: GameState): number => { const [anvil] = state.rocks; return supply(state, anvil).water - (anvil.tanks.water > state.tick ? TANK.people : 0) - anvil.people; };
@@ -470,11 +507,13 @@ function see({ relations }: GameState, who: Rival): void { if (!relations.known.
 function agentArrives(state: GameState, to: number, task: Task, events: GameEvent[]): void {
   const colony = colonyAt(state, to), { relations } = state;
   if (colony === undefined || colony.owner === 'us') return;
-  const who = colony.owner, rng = createRng(state.rng), caught = rng.next() * AGENTS[task].caught < 1 && !isBroken(state, who);
+  const who = colony.owner, rng = createRng(state.rng), gone = bondOf(state, who) === 'gone', caught = rng.next() * AGENTS[task].caught < 1 && !isBroken(state, who) && !gone;
   state.rng = rng.state;
   if (caught) {
     ring(state, who, 'agentCaught', events);
     changeTrust(state, who, -CAUGHT_TRUST, events);
+  } else if (gone) {
+    // Nobody is left to look at, to frame, or to put to sleep.
   } else if (task === 'look') see(state, who);
   else if (task === 'frame') relations.blame = { who, on: scapegoat(state, who), until: null };
   else for (const b of colony.buildings) if (isTurret(b)) b.restUntil = state.tick + SLEEP_DAYS * DAY;
@@ -518,7 +557,7 @@ function payBack(state: GameState, events: GameEvent[]): void {
 
 /** At trust 5 they send help to a raid on us, but never against their own. */
 function sendHelp(state: GameState, colony: Colony, events: GameEvent[]): void {
-  const who = RIVALS.find((each) => state.relations.trust[each] === MOST_TRUST && !isBroken(state, each) && !colony.ships.some((ship) => ship.side === each));
+  const who = RIVALS.find((each) => state.relations.trust[each] === MOST_TRUST && !isBroken(state, each) && !hasLeft(state, each) && !colony.ships.some((ship) => ship.side === each));
   if (who === undefined) return;
   state.relations.helper = who;
   // Over our rock they are ours, and are drawn as theirs.
@@ -608,8 +647,8 @@ function step(state: GameState, events: GameEvent[]): void {
   // Nobody can be talked to before Comms opens, so until then nobody takes offence either.
   if (state.tick % DAY !== 0 || !contractOf(state).views.includes('comms')) return;
   demand(state, events);
-  for (const who of RIVALS) if (!isBroken(state, who)) { keepTruce(state, who, events); angers(state, who, events); }
-  payBack(state, events);
+  for (const who of RIVALS) if (!isBroken(state, who)) { keepTruce(state, who, events); if (!isCalm(state)) angers(state, who, events); }
+  if (!isCalm(state)) payBack(state, events);
 }
 
 /** All that they can have said last. A save with anything else in it is not one of ours. */
@@ -624,8 +663,8 @@ export const relations: System = {
     name: 'relations',
     whole: shape<RelationsState>({
       trust: everyRival(upTo(MOST_TRUST)), grudge: everyRival(count), halfway: everyRival(flag), truce: everyRival(orNull(count)), broken: list(rival),
-      calls: list(shape<Waiting>({ id: count, who: rival, about: one('demand', 'truceOffer', 'breakingWarning', 'attack', 'orderOffer', 'agentCaught'), line: count })),
-      said: everyRival(orNull(shape<{ about: Situation; line: number }>({ about: one(...Object.keys(SITUATIONS)), line: count }))), lines: count, gifted: list(rival), offered: list(rival), known: list(rival),
+      calls: list(shape<Waiting>({ id: count, who: rival, about: one('demand', 'truceOffer', 'breakingWarning', 'attack', 'orderOffer', 'agentCaught'), line: count, order: (id) => id === undefined || count(id) })),
+      said: everyRival(orNull(shape<{ about: Situation; line: number }>({ about: one(...Object.keys(SITUATIONS)), line: count }))), lines: count, turns: (all) => all === undefined || (isRecord(all) && Object.values(all).every(count)), gifted: list(rival), offered: list(rival), known: list(rival),
       demands: shape<RelationsState['demands']>({ made: upTo(DEMAND.ships.length), refused: count, due: orNull(count), row: count }),
       breaking: everyRival(orNull(shape<{ due: number; ships: number }>({ due: count, ships: count }))),
       raids: everyRival(shape<{ sent: number; last: number | null }>({ sent: count, last: orNull(count) })),
@@ -642,12 +681,14 @@ export const relations: System = {
     };
   },
   carryIn(state, { trust, grudge }) {
-    const { relations: now, rules } = state, { demands, mostTrust } = contractOf(state);
+    const { relations: now, rules } = state, { demands, mostTrust, joins } = contractOf(state);
     now.grudge = { ...grudge };
     if (trust !== null) now.trust = { ...trust };
     for (const who of RIVALS) now.trust[who] = Math.min(now.trust[who], mostTrust?.[who] ?? MOST_TRUST);
     now.trust.hollum = Math.max(now.trust.hollum, rules.leastHollum);
     now.trust.grund = Math.max(now.trust.grund, rules.leastGrund);
+    // Whoever is to be won over listens at least, whatever has been.
+    if (joins !== undefined) { now.trust[joins.who] = Math.max(now.trust[joins.who], 1); now.grudge[joins.who] = Math.min(now.grudge[joins.who], 1); }
     if (demands !== undefined) now.trust[demands.who] = Math.min(now.trust[demands.who], demands.mostTrust);
   },
   carryOut: ({ relations: { trust, grudge } }) => ({ trust: { ...trust }, grudge: { ...grudge } }),

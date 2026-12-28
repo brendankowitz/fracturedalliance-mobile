@@ -6,13 +6,12 @@ import { apply, step } from '../../src/game/step';
 import { newBuilding, type GameState } from '../../src/game/state';
 import { deal, newProfile, type Profile } from '../../src/progress/profile';
 import { CONTRACT_STORY } from '../../src/story/contracts';
-import { again, expectReach, expectWhole, KEY, start } from './between';
+import { again, broken, expectReach, expectWhole, KEY, start } from './between';
 import { touching } from './touching';
 
 /** Opens a contract on its first morning, with every call already answered. */
-async function carryOn(page: Page, contract: ContractId, change: (run: GameState) => void): Promise<string[]> {
-  const errors: string[] = [], { opening, mid } = CONTRACT_STORY[contract];
-  page.on('pageerror', (error) => errors.push(error.message));
+async function carryOn(page: Page, contract: ContractId, change: (run: GameState) => void): Promise<readonly string[]> {
+  const errors = broken(page), { opening, mid } = CONTRACT_STORY[contract];
   const profile = { ...newProfile(3), contract, flown: true, heard: [...opening, ...mid].map(({ id }) => id) }, run = deal(profile);
   change(run);
   await page.addInitScript(([key, save]) => { localStorage.setItem(key, save); }, [KEY, JSON.stringify({ ...profile, run })] as const);
@@ -147,8 +146,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) t
 
   for (const [id, name, goal, button] of [['5a', 'Dry dock', /gunship/, 'Fleet'], ['5b', 'Answering fire', /Annex/, 'Comms']] as const) test(`from the end of contract 4 to ${name}: each step once, and each kept`, async ({ page }) => {
     test.slow();
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
+    const errors = broken(page);
     const heard = [...CONTRACT_STORY['4'].opening, ...CONTRACT_STORY['4'].mid].map((call) => call.id);
     const profile: Profile = { ...newProfile(3), captain: 'smuggler', contract: '4', path: ['1', '2', '3a'], blueprints: ['salvage', 'veins', 'hold'], flown: true, heard: ['captain-marlow', 'captain-vex', 'captain-odo', 'captain-elder', ...heard] }, run = deal(profile);
     while (run.tick < (HAULER.first - 1) * DAY + 30) step(run);

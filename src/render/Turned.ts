@@ -1,6 +1,6 @@
 /** Anything baked from every side: ships, haulers and missiles. It points where it is going to a hair, though its picture only turns in steps. */
 import { Container, Sprite, Texture } from 'pixi.js';
-import { FLAT, TAU, type Point } from '@game/board';
+import { FLAT, TAU, turnBetween, type Point } from '@game/board';
 import { DOCKING, frameFor, TURNING, type Art, type Turning } from './art';
 import type { Lights } from './Lights';
 
@@ -15,6 +15,7 @@ const JETS: Partial<Readonly<Record<Turning, readonly (readonly [number, number,
   bastion: [[-1.395, 0.19, 0.26, 1.1], [-1.395, -0.19, 0.26, 1.1], [-1.215, 0.56, 0.18, 0.8], [-1.215, -0.56, 0.18, 0.8]],
   odo: [[-0.855, 0.13, 0.2, 1.1], [-0.835, -0.16, 0.2, 0.6]],
   grund: [[-1.215, 0.24, 0.2, 1.1], [-1.215, -0.24, 0.2, 1.1]],
+  ferry: [[-0.72, 0.33, 0.18, 0.7], [-0.72, -0.33, 0.18, 0.7]],
   helion: [[-0.655, 0.56, 0.17, 0.7], [-0.655, -0.56, 0.17, 0.7], [-0.835, 0.1, 0.19, 0.8], [-0.835, -0.1, 0.19, 0.8]],
   contempt: [[-1.18, 0.26, 0.29, 1.5], [-1.18, -0.26, 0.29, 1.5], [-1.02, 0.5, 0.28, 1], [-1.02, -0.5, 0.28, 1]],
   gunship: [[-1.1, 0.2, 0.2, 1.3], [-1.1, -0.2, 0.2, 1.3]],
@@ -60,9 +61,10 @@ export class Turned {
 
   /** Points it along a heading on the ground, as it looks from where we are. */
   pose(x: number, y: number, heading: number): void { this.point(x, y, Math.atan2(Math.sin(heading) * FLAT, Math.cos(heading))); }
-  /** Points it along an angle in the picture. */
-  point(x: number, y: number, angle: number): void {
-    const size = TURNING[this.name], frames = this.#art.turning(this.name), { frame, taken } = pictureOf(this.name, Math.atan2(Math.sin(angle) / SQUASH, Math.cos(angle)));
+  /** Points it along an angle in the picture. With `slack` it holds on to the picture it has for so much longer, so that one that hardly turns does not flicker between two. */
+  point(x: number, y: number, angle: number, slack = 0): void {
+    const size = TURNING[this.name], frames = this.#art.turning(this.name), heading = Math.atan2(Math.sin(angle) / SQUASH, Math.cos(angle));
+    const { frame, taken } = pictureOf(this.name, slack > 0 && Math.abs(turnBetween(this.#taken, heading)) < STEP / 2 + slack ? this.#taken : heading);
     this.#taken = taken;
     const off = angle - Math.atan2(Math.sin(this.#taken) * SQUASH, Math.cos(this.#taken));
     this.#tilt = Math.atan2(Math.sin(off), Math.cos(off));

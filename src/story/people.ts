@@ -373,7 +373,7 @@ export const PEOPLE: Readonly<Record<Rival, Person>> = {
         ['You could have asked. We would have said nothing, but politely.'],
       ],
       defeated: [
-        ['We have lost a world before. This is smaller.'],
+        ['We have lost an entire world before. This problem seems much smaller.'],
         ['Leave us the graves. Take the rest.'],
         ['It is enough. We are sitting down now.'],
       ],

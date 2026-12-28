@@ -3,8 +3,10 @@ import { readFileSync } from 'node:fs';
 import { test } from '@playwright/test';
 
 const ROWS = {
-  start: ['title', 'build', 'raid'], money: ['trade', 'money', 'plans'], story: ['flight', 'call', 'plate'], belt: ['map', 'second', 'find'],
-  people: ['choice', 'comms', 'demand'], war: ['battle', 'aiming', 'barrage'], last: ['sides', 'ram', 'guard'], again: ['captain', 'round', 'postcard'], crisis: ['recall', 'tide', 'caretakers'],
+  start: ['title', 'build', 'raid'], money: ['trade', 'money', 'plans'], story: ['flight', 'call', 'recording'], belt: ['map', 'second', 'find'],
+  people: ['choice', 'odo', 'elder'], war: ['battle', 'aiming', 'barrage'], again: ['captain', 'round', 'postcard'], crisis: ['recall', 'tide', 'caretakers'],
+  // Only for docs/story, which gives everything away.
+  spoilers: ['court', 'joining', 'harbour'],
 } as const;
 
 test.use({ viewport: { width: 1290, height: 892 }, deviceScaleFactor: 1.25, isMobile: false, hasTouch: false });

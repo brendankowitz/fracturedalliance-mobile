@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { goalOf } from '@game/goal';
 import { newGame } from '@game/newGame';
+import { PLAIN } from '@game/rules';
+import { NEW_TALE } from '@game/tale';
 import { newProfile } from '@progress/profile';
 import { Game } from '../Game';
 import { offline } from '../offline';
@@ -23,7 +25,7 @@ it('says so when nothing will be saved, and only then', () => {
   const { unmount } = render(<Title game={gameWith('null')} />);
   expect(screen.queryByText(/newer version/)).toBeNull();
   unmount();
-  render(<Title game={gameWith('{"version":4}')} />);
+  render(<Title game={gameWith('{"version":5}')} />);
   screen.getByText(/newer version/);
 });
 
@@ -63,10 +65,52 @@ it('calls people by their names when a command of ours is lost to them', () => {
   }
 });
 
+it('counts the walls of a command in a sentence of its own', () => {
+  const game = gameWith(JSON.stringify(newProfile(3))), state = newGame('6', 3);
+  for (const [ally, against, whose] of [['grund', 'hollum', 'Odo’s'], ['hollum', 'grund', 'The Elder’s']] as const) {
+    state.sides.ally = ally;
+    state.sides.walls[against] = 3;
+    const goal = goalOf(state);
+    expect(goal.text).toMatch(/: 3 of \d+ walls left$/);
+    for (const [reason, said] of [['command', `Day 13. ${goal.text}.`], ['late', `${goal.text}.`]] as const) {
+      game.outcome = { contract: '6', day: 13, goal, reason, said: null };
+      const lost = render(<LostScreen game={game} />);
+      screen.getByText(said);
+      expect(said).toContain(`${whose} command: 3 of`);
+      lost.unmount();
+    }
+  }
+});
+
 it.each([['way', 'Day 79. Still to do: reach the courthouse.'], ['door', 'Day 79, at the courthouse.'], ['sell', 'Day 79. Still to do: bring it to Helion’s ship.']] as const)('says in a whole sentence how far Tribunal got: %s', (phase, said) => {
-  const game = gameWith(JSON.stringify(newProfile(3))), state = newGame('7', 3);
+  const game = gameWith(JSON.stringify({ ...newProfile(3), captain: 'union' })), state = newGame('7', 3);
   state.court.phase = phase;
   game.outcome = { contract: '7', day: 79, goal: goalOf(state), reason: 'command', said: null };
   render(<LostScreen game={game} />);
   screen.getByText(said);
+});
+
+it.each([
+  ['7', 'shut', 'Day 16. Still to do: reach the harbour.'], ['6', 'shut', 'Day 16. Trust 2 of 4, raids held off 0 of 3.'], ['5b', 'shut', 'Day 16. Best barrage: 0 of 6 buildings.'],
+  ['5a', 'choice', 'Day 16. Still to do: ask the court, or storm it.'], ['5b', 'asked', 'Day 16. The court would have seen us in 10 days.'], ['5a', 'guard', 'Day 16. Guards beaten: 0 of 8.'],
+] as const)('says in whole sentences how far the new story got: %s %s', (contract, phase, said) => {
+  const game = gameWith(JSON.stringify({ ...newProfile(3), tale: NEW_TALE })), state = newGame(contract, 3, { ...PLAIN, tale: NEW_TALE });
+  state.storm.phase = phase;
+  for (const reason of ['command', 'late'] as const) {
+    game.outcome = { contract, day: reason === 'late' ? 17 : 16, goal: goalOf(state), reason, said: null };
+    const { unmount } = render(<LostScreen game={game} />);
+    screen.getByText(said);
+    unmount();
+  }
+});
+
+it('says what comes along to the next contract, where there is one and something comes', () => {
+  const said = (contract: '4' | '7', brings: number): boolean => {
+    const game = gameWith(JSON.stringify({ ...newProfile(3), tale: { ...NEW_TALE, brings } }));
+    game.outcome = { contract, day: 100, goal: goalOf(newGame('4', 3)), reason: 'late', said: null };
+    const { unmount } = render(<PlateScreen game={game} />), there = screen.queryByText('You bring 312 with you.') !== null;
+    unmount();
+    return there;
+  };
+  expect([said('4', 312), said('4', 0), said('7', 312)]).toEqual([true, false, false]);
 });

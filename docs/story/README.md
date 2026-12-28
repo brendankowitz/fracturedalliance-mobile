@@ -2,7 +2,9 @@
 
 **Spoilers. These documents give away the whole mystery.**
 
-This is where the story is kept. The game does not tell it yet: see [the game's design](../functional-design.md) for what is in the game today.
+This is where the story is kept. The game tells it in every charter that begins from now on: see [the game's design](../functional-design.md) for how it plays.
+
+<img src="../screenshots/spoilers.jpg" width="100%" alt="The empty courtroom, with a lamp burning downstairs. Anvil on its way to the Elder's rock, while a line of ferries crosses in front. At the harbour gate: four decks of homes with their lamps lit, and our two rocks before it." />
 
 **New here? Start with [a short history of Concord](history.md).** It is the belt's own scripture, with a plain summary at the end, and it spoils nothing. **[DECIDED]:** Concord's fifth law (*if it rings, somebody answers*), that each people blames another for the night, the prophecy of the one who was not there, and the clerk who was nine that night.
 

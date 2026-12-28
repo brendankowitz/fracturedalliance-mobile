@@ -4,14 +4,21 @@
 .portrait.close .figure { --much: .7; width: max(122cqw, 117cqh); translate: -50% -43.6%; }
 /* An old screen: faint lines, and light that falls away at the edges. */
 .portrait::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .2) 0 1px, transparent 1px 3px), radial-gradient(ellipse at 50% 42%, transparent 48%, rgba(0, 0, 0, .55)); }
-.of-kryll { background: linear-gradient(180deg, rgba(0, 0, 0, .1), rgba(0, 0, 0, .55)), repeating-linear-gradient(90deg, #2c0408 0, #7a1420 13px, #4b0a12 21px, #2c0408 28px); }
-.of-hollum { background: radial-gradient(ellipse at 50% 30%, rgba(255, 196, 92, .5), transparent 62%), repeating-linear-gradient(0deg, #4a2c0c 0 30px, #2d1905 31px 33px), #4a2c0c; }
-.of-grund { background: radial-gradient(ellipse at 24% 18%, rgba(126, 134, 255, .5), transparent 52%), linear-gradient(200deg, #2b2f66, #0d0f26 70%); }
+.of-vex { background: linear-gradient(180deg, rgba(0, 0, 0, .1), rgba(0, 0, 0, .55)), repeating-linear-gradient(90deg, #2c0408 0, #7a1420 13px, #4b0a12 21px, #2c0408 28px); }
+.of-odo { background: radial-gradient(ellipse at 50% 30%, rgba(255, 196, 92, .5), transparent 62%), repeating-linear-gradient(0deg, #4a2c0c 0 30px, #2d1905 31px 33px), #4a2c0c; }
+.of-elder { background: radial-gradient(ellipse at 24% 18%, rgba(126, 134, 255, .5), transparent 52%), linear-gradient(200deg, #2b2f66, #0d0f26 70%); }
+/* The harbour office after hours: shelves of files, and one green lamp. */
+.of-wren { background: radial-gradient(ellipse at 76% 14%, rgba(158, 232, 190, .4), transparent 48%), linear-gradient(180deg, transparent 55%, rgba(4, 12, 12, .6)), repeating-linear-gradient(180deg, transparent 0 86px, #3b2f22 87px 88px, #1c1510 89px 96px, rgba(0, 0, 0, .5) 97px 104px), repeating-linear-gradient(90deg, #1f3f39 0 13px, #0d1c1a 14px 15px, #2a4a40 16px 25px, #0d1c1a 26px 27px, #1a332f 28px 46px, #0d1c1a 47px 48px, #37463a 49px 56px, #0d1c1a 57px 58px, #22423c 59px 71px, #0d1c1a 72px 73px); }
+/* A store room on Anvil, and the little light that he is allowed. */
+.of-odo-hiding { background: radial-gradient(ellipse at 28% 20%, rgba(255, 190, 110, .34), transparent 46%), repeating-linear-gradient(90deg, #22242c 0 46px, #15171e 47px 50px), #1b1d25; }
+
+/* Switched off: dark glass, and a little of our own light on it. */
+.unlit { background: linear-gradient(118deg, transparent 22%, rgba(174, 190, 220, .17) 23% 37%, transparent 38% 43%, rgba(174, 190, 220, .1) 44% 49%, transparent 50%), radial-gradient(ellipse at 50% 42%, #1d222e, #0b0e15 80%); box-shadow: inset 0 0 0 1px #353d50; }
 
 .sour [data-piece="half"] { opacity: 1; }
 /* The mask slips: the light goes cold, and they lean in. */
 .odd { filter: saturate(.55) brightness(.86) hue-rotate(-14deg); }
 .odd [data-piece="lean"] { transform: scale(1.1); }
 /* Odo looks away, with open eyes, whatever they think of you. */
-.odd.of-hollum [data-piece="right"] { opacity: 1; }
-.odd.of-hollum [data-piece="half"] { opacity: 0; }
+.odd:is(.of-odo, .of-odo-hiding) [data-piece="right"] { opacity: 1; }
+.odd:is(.of-odo, .of-odo-hiding) [data-piece="half"] { opacity: 0; }

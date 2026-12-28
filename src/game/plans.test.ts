@@ -13,7 +13,7 @@ import { apply, step } from './step';
 import { hauler } from './trade';
 import { hasPlans, isTurret, plansCost, TURRETS } from './turrets';
 
-const NOTHING: Carry = { trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: newGame('1', 1).fleet.flagship, craters: [], refused: null, unlocks: [], hints: 0, plans: [], copied: false };
+const NOTHING: Carry = { trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: newGame('1', 1).fleet.flagship, craters: [], refused: null, unlocks: [], hints: 0, plans: [], copied: false, joined: null };
 const FREE = [0, 1, 2, 3].map((n) => n + 6);
 /** A flat rock with money and people for anything, and power for as much as `solar` panels give. */
 function rich(contract: ContractId = '2', solar = 4): GameState {
@@ -161,7 +161,7 @@ describe('Plans', () => {
     // The contract is over before they land.
     const { plans } = carryFrom(state, NOTHING);
     expect(plans).toEqual(['turret', 'catcher']);
-    const next = newGame('3a', 2, { captain: null, blueprints: [], friend: null, condition: null, terms: [], shape: null, carry: { ...NOTHING, plans } });
+    const next = newGame('3a', 2, { captain: null, blueprints: [], friend: null, condition: null, terms: [], shape: null, scenario: null, carry: { ...NOTHING, plans }, tale: null });
     expect(hasPlans(next, 'turret')).toBe(true);
     expect(next.plans).toEqual({ owned: ['turret', 'catcher'], coming: [], copied: null });
   });

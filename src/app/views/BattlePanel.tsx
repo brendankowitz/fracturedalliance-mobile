@@ -19,8 +19,7 @@ function Side({ name, ships, most, blocks, tint }: { readonly name: string; read
 }
 
 export function BattlePanel({ session, colony }: { readonly session: Session; readonly colony: Colony }): ReactElement {
-  const { asked, ask } = useSure<'withdraw'>(), { rock } = colony;
-  const enemies = colony.ships.filter((ship) => (colony.owner === 'us' ? isEnemy(colony, ship) : ship.side !== 'us')), ours = colony.ships.filter((ship) => ship.side === 'us');
+  const { rock } = colony, enemies = colony.ships.filter((ship) => (colony.owner === 'us' ? isEnemy(colony, ship) : ship.side !== 'us')), { asked, ask } = useSure<'withdraw'>(`${rock} ${enemies.length > 0}`), ours = colony.ships.filter((ship) => ship.side === 'us');
   const whole = (ships: readonly Ship[]): number => ships.reduce((sum, ship) => sum + ship.most, 0), boss = enemies.find((ship) => ship.hull === 'contempt'), loaded = ours.filter((ship) => ship.racks > 0 && ship.mode !== 'leave'), racks = loaded.length, twice = loaded.some((ship) => ship.racks > 1);
   const going = ours.length > 0 && ours.every((ship) => ship.mode === 'leave');
   // A tap on the sky does the same. This is for keys and screen readers.

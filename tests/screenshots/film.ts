@@ -14,11 +14,10 @@ const press = (name: string | RegExp) => (page: Page): Promise<void> => page.get
 /** What the thumb does, by frame. */
 const SCENES: Readonly<Record<string, Scene>> = {
   build: { seconds: 6, at: { 16: spot(195, 332), 34: press(/^Build for/), 52: press(/^Solar/), 68: spot(131, 451), 86: press(/^Build for/), 104: press(/^Habitat/), 118: spot(291, 431), 136: press(/^Build for/), 150: press('Go') } },
-  plate: { seconds: 3 },
+  recording: { seconds: 3 },
   battle: { seconds: 5 },
   aiming: { seconds: 2.5, at: { 6: (_, finger) => finger('touchStart', 145, 228), ...Object.fromEntries(Array.from({ length: 24 }, (_, n) => [8 + n * 2, (_page: Page, finger: Finger) => finger('touchMove', 145 + (n + 1) * 7.3, 228 + (n + 1) * 4)])), 58: (_, finger) => finger('touchEnd') } },
   barrage: { seconds: 4 },
-  ram: { seconds: 6 },
 };
 
 /** Called before the page opens, so that its clock can be stopped later. */

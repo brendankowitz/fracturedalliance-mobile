@@ -27,9 +27,24 @@ function ignore(promise: Promise<void>): void {
 /** After this long in the background an iPhone's context may say that it runs, and never be heard again. */
 const STALE_MS = 60_000;
 
+/** How loud everything else is while somebody speaks, and the seconds in which it goes, and waits before it comes back. */
+const BEHIND = 0.22, STEPS_BACK = 0.06, WAITS = 0.4, COMES_BACK = 0.3;
+/** Seconds in which a voice that is cut off fades, so that it does not click. */
+const CUT = 0.04;
+
+/** What is said, from which second on, and who is told at its end. */
+interface Kept { readonly sound: AudioBuffer; readonly from: number; readonly over: () => void }
+
 export class SoundEngine {
   #context: AudioContext | null = null;
   #output: AudioNode | null = null;
+  /** Every noise goes through here, and no voice does. */
+  #noises: GainNode | null = null;
+  /** Whoever speaks. `began` is when the first word was, or would have been, by the clock of the context. */
+  #voice: { readonly source: AudioBufferSourceNode; readonly gain: GainNode; readonly sound: AudioBuffer; readonly began: number; readonly over: () => void } | null = null;
+  /** Whoever was cut off with a context that was closed after a long sleep, and goes on from there in the next one. */
+  #kept: Kept | null = null;
+  readonly #waiting = new Set<() => void>();
   readonly #limiter = new VoiceLimiter();
   readonly #interrupted: () => void;
   /** Since when, or null while awake. */
@@ -53,10 +68,23 @@ export class SoundEngine {
         if (audioSession !== undefined) audioSession.type = 'ambient';
         const context = this.#context = new Context();
         // Only Safari has this state, and the types do not know it.
-        context.onstatechange = () => { if ((context.state as string) === 'interrupted') this.#interrupted(); };
-        this.#output = createOutput(this.#context);
+        context.onstatechange = () => {
+          if ((context.state as string) === 'interrupted') this.#interrupted();
+          // Whoever was away only for a moment may be back before it has fallen asleep.
+          if (context.state === 'suspended' && this.#asleep === null && context === this.#context) ignore(context.resume());
+          // And whoever has gone again while it was still waking up must not leave it awake.
+          if (context.state === 'running' && this.#asleep !== null && context === this.#context) ignore(context.suspend());
+          this.#wake();
+        };
+        this.#noises = context.createGain();
+        this.#noises.connect(context.destination);
+        this.#output = createOutput(context, this.#noises);
+        const kept = this.#kept;
+        this.#kept = null;
+        if (kept !== null) this.#begin(context, this.#noises, kept);
       }
       if (this.#context.state !== 'running') ignore(this.#context.resume());
+      this.#wake();
     } catch {
       this.close();
     }
@@ -81,6 +109,63 @@ export class SoundEngine {
     }
   }
 
+  get awake(): boolean { return this.#context?.state === 'running' && this.#asleep === null; }
+  /** After the first tap, or after the next one when the phone has taken the sound away. */
+  whenAwake(): Promise<void> { return this.awake ? Promise.resolve() : new Promise((wake) => { this.#waiting.add(wake); }); }
+  #wake(): void {
+    if (!this.awake) return;
+    for (const wake of this.#waiting) wake();
+    this.#waiting.clear();
+  }
+
+  /** Null for a file that is no sound. It takes until the sound is awake. */
+  async decode(file: ArrayBuffer): Promise<AudioBuffer | null> {
+    await this.whenAwake();
+    // Decoding empties what it is given, and the same line may be said again.
+    try { return await this.#context?.decodeAudioData(file.slice(0)) ?? null; } catch { return null; }
+  }
+  /** Somebody speaks, and every noise steps back. It is over at the end of it, or as soon as it is cut off. Asleep, it stands still, and goes on with the sound. */
+  speak(sound: AudioBuffer): Promise<void> {
+    this.hush();
+    const context = this.#context, noises = this.#noises;
+    return new Promise((over) => {
+      if (context === null || noises === null) { this.#kept = { sound, from: 0, over }; return; }
+      try { this.#begin(context, noises, { sound, from: 0, over }); } catch { this.close(); over(); }
+    });
+  }
+  #begin(context: AudioContext, noises: GainNode, { sound, from, over }: Kept): void {
+    const source = context.createBufferSource(), gain = context.createGain();
+    source.buffer = sound;
+    source.connect(gain).connect(context.destination);
+    source.onended = () => { if (this.#voice?.source === source) this.#hushed(); };
+    this.#voice = { source, gain, sound, began: context.currentTime - from, over };
+    noises.gain.cancelScheduledValues(context.currentTime);
+    noises.gain.setTargetAtTime(BEHIND, context.currentTime, STEPS_BACK);
+    source.start(0, from);
+  }
+  /** Seconds that whoever speaks has still to say, by the clock of the sound, which stands still while that sleeps. */
+  get left(): number {
+    if (this.#kept !== null) return this.#kept.sound.duration - this.#kept.from;
+    return this.#voice === null ? 0 : this.#voice.sound.duration - ((this.#context?.currentTime ?? 0) - this.#voice.began);
+  }
+  /** Whoever speaks falls silent at once. */
+  hush(): void {
+    const context = this.#context, voice = this.#voice, kept = this.#kept;
+    this.#kept = null;
+    kept?.over();
+    if (context === null || voice === null) return;
+    voice.gain.gain.setTargetAtTime(0, context.currentTime, CUT / 4);
+    voice.source.stop(context.currentTime + CUT);
+    this.#hushed();
+  }
+  /** The noises come back after a moment, unless somebody else goes on speaking. */
+  #hushed(): void {
+    const context = this.#context, voice = this.#voice;
+    this.#voice = null;
+    if (context !== null) this.#noises?.gain.setTargetAtTime(1, context.currentTime + WAITS, COMES_BACK);
+    voice?.over();
+  }
+
   suspend(): void {
     // Told twice, as when the headphones come out in a pocket, it has slept since the first time.
     this.#asleep ??= Date.now();
@@ -90,16 +175,30 @@ export class SoundEngine {
   /** For coming back from the background. Harmless before the first tap: there is nothing to wake. */
   resume(): void {
     // The next touch makes a new one.
-    if (this.#asleep !== null && Date.now() - this.#asleep > STALE_MS) this.close();
+    if (this.#asleep !== null && Date.now() - this.#asleep > STALE_MS) {
+      const context = this.#context, voice = this.#voice;
+      this.#voice = null;
+      if (context !== null && voice !== null) this.#kept = { sound: voice.sound, from: Math.min(voice.sound.duration, context.currentTime - voice.began), over: voice.over };
+      this.#shut();
+    }
     this.#asleep = null;
     if (this.#context !== null && this.#context.state !== 'running') ignore(this.#context.resume());
+    this.#wake();
   }
 
   /** Cuts off everything, tails included. The next `unlock` starts afresh. */
   close(): void {
+    const voice = this.#voice, kept = this.#kept;
+    this.#voice = this.#kept = null;
+    this.#shut();
+    voice?.over();
+    kept?.over();
+  }
+  #shut(): void {
     const context = this.#context;
     this.#context = null;
     this.#output = null;
+    this.#noises = null;
     this.#limiter.reset();
     if (context !== null && context.state !== 'closed') {
       try {

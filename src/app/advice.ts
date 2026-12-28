@@ -6,6 +6,8 @@ import { nextRaid, warning } from '@game/raid';
 import { STANDARD } from '@game/rules';
 import { contractOf, underAttack, type Colony, type GameState } from '@game/state';
 import { TELLS } from './tells';
+import { titleOf } from './tells/belt';
+import { colonyTells } from './tells/colony';
 import { crisisWatch } from './tells/crisis';
 import { days } from './tells/words';
 
@@ -19,6 +21,8 @@ function nextThreat(state: GameState): { readonly what: string; readonly left: n
     if (journey.kind === 'raid' && journey.load.contempt === true) due.push({ what: 'Gunship', left: journey.due - tick, near: true });
   }
   if (state.rocks.some(({ owner, missiles }) => owner === 'us' && missiles.some(({ side }) => side !== 'us'))) due.push({ what: 'Missiles', left: 0, near: true });
+  // Once the way to the court is in question, both of these have done their worst.
+  if (state.storm.phase !== 'shut') return due.sort((a, b) => a.left - b.left)[0] ?? null;
   if (contempt !== null && contempt.next !== null && contempt.hp > 0) due.push({ what: 'Gunship', left: contempt.next - tick, near: false });
   const annex = state.rocks.find(({ rock, owner }) => rock === barrage.annex && owner !== 'us');
   if (annex !== undefined && silos(annex) > 0) due.push({ what: 'Missiles', left: barrage.next + warning(state) - tick, near: false });
@@ -41,9 +45,10 @@ export function raidWatch(state: GameState): RaidWatch | null {
   return { text: `Raid ${planned !== undefined && raid === (planned.day - 1) * DAY - state.tick ? `${sent + 1} ` : ''}in ${days(raid)}`, near: raid <= warning(state) };
 }
 
-/** The one line of advice that matters most just now. */
-export function advice(state: GameState, colony: Colony): string {
-  for (const { urgent } of TELLS) { const line = urgent?.(state, colony); if (typeof line === 'string') return line; }
-  for (const { calm } of TELLS) { const line = calm?.(state, colony); if (typeof line === 'string') return line; }
+/** The one line of advice that matters most just now. `all` is whether more than this rock is on the screen, so that what is said of it needs its name. */
+export function advice(state: GameState, colony: Colony, all = false): string {
+  for (const what of ['urgent', 'calm'] as const) {
+    for (const tells of TELLS) { const line = tells[what]?.(state, colony); if (typeof line === 'string') return all && tells === colonyTells ? `${titleOf(state, colony.rock)}: ${line}` : line; }
+  }
   return '';
 }

@@ -6,9 +6,12 @@ import { atCourt, BROADCAST_DAYS, broadcastDay, courtRock, endingDone, NEAR } fr
 import { BUILD_TICKS, DAY, ORE, type Kind } from './content';
 import { fleetDays } from './fleet';
 import { fastest } from './move';
+import { harbourRock, isAtHarbour, STREETS, type Street } from './harbour';
+import { isPart } from './pieces';
 import { RUN_UP } from './ram';
 import { homeOf, MOST_TRUST, TRUCE, truceLeft } from './relations';
 import { losers, refusedBy } from './sides';
+import { courtGoal } from './storm';
 import { colonyAt, contractOf, dayOf, deadlineOf, finished, type GameState, type Side } from './state';
 
 /** As an instruction, to be followed by "by day 100". */
@@ -23,12 +26,16 @@ export function goalLine(goal: Goal): string {
     case 'barrage': return `Flatten ${goal.buildings} buildings in one barrage`;
     case 'breakOrPeace': return `Break one side, or reach trust ${goal.trust} with both`;
     case 'reach': return `Reach the ${goal.place}`;
+    case 'join': return 'Bring the Elder’s rock to ours';
+    case 'harbour': return 'Reach the harbour';
   }
 }
 
 export interface Progress { readonly done: number; readonly of: number; readonly text: string }
 /** The goal is met when `done` reaches `of`. */
-export function goalOf(state: GameState): Progress {
+export const goalOf = (state: GameState): Progress => courtGoal(state) ?? firstGoal(state);
+/** What the contract itself asks for. Where the court comes after it, that is not all. */
+export function firstGoal(state: GameState): Progress {
   const { goal } = contractOf(state), { relations } = state;
   switch (goal.kind) {
     case 'ship': return { done: state.shipped, of: goal.crates, text: `Shipped ${state.shipped} of ${goal.crates} crates` };
@@ -46,12 +53,21 @@ export function goalOf(state: GameState): Progress {
     case 'barrage': return { done: state.barrage.best, of: goal.buildings, text: `Best barrage: ${state.barrage.best} of ${goal.buildings} buildings` };
     case 'breakOrPeace': {
       const sides = ['hollum', 'grund'] as const, least = Math.min(...sides.map((who) => relations.trust[who]));
-      const broken = losers(state).filter((who) => relations.broken.includes(who));
-      if (broken.length > 0) return { done: goal.trust, of: goal.trust, text: broken.length > 1 ? 'Both commands are broken' : `${broken[0] === 'hollum' ? 'Odo' : 'The Elder'}’s command is broken` };
-      const against = refusedBy(state);
+      const broken = losers(state).filter((who) => relations.broken.includes(who)), harbour = state.tale === null ? 'Odo' : 'Wren';
+      if (broken.length > 0) return { done: goal.trust, of: goal.trust, text: broken.length > 1 ? 'Both commands are broken' : `${broken[0] === 'hollum' ? harbour : 'The Elder'}’s command is broken` };
+      const against = refusedBy(state), whose = against === 'grund' ? 'The Elder’s' : `${harbour}’s`;
       if (against === null || least >= goal.trust) return { done: least, of: goal.trust, text: `Trust with both: ${least} of ${goal.trust}` };
-      const left = state.sides.walls[against], walls = contractOf(state).sides?.walls[against] ?? 0, whose = against === 'hollum' ? 'Odo’s' : 'The Elder’s';
+      const left = state.sides.walls[against], walls = contractOf(state).sides?.walls[against] ?? 0;
       return { done: walls - left, of: walls + 1, text: left === walls ? `${whose} command still stands` : left === 0 ? `${whose} command has no walls left` : `${whose} command: ${left} of ${walls} walls left` };
+    }
+    case 'join': {
+      const { joins } = contractOf(state), won = joins !== undefined && isPart(state, joins.who);
+      if (joins === undefined || won) return { done: 1, of: 1, text: 'The Elder’s rock is one with ours' };
+      return { done: 0, of: 1, text: `Trust ${Math.min(relations.trust[joins.who], joins.trust)} of ${joins.trust}, raids held off ${Math.min(state.joining.held, joins.held)} of ${joins.held}` };
+    }
+    case 'harbour': {
+      const { phase, streets } = state.harbour, are = (now: Street): number => streets.filter((street) => street === now).length;
+      return { done: Number(phase === 'over'), of: 1, text: { away: goalLine(goal), gate: 'At the harbour gate', line: `${are('open')} of ${STREETS} decks have opened`, push: `${are('dark')} of ${STREETS} decks are empty`, over: 'It is over' }[phase] };
     }
     case 'reach': {
       const { phase } = state.court, done = endingDone(state);
@@ -95,19 +111,19 @@ function tooLateToFire(state: GameState, days: number): string | null {
 }
 /** Days until an engine could run: none when one stands, whatever ails it, and no more than it takes to build one. */
 const engineIn = ({ rocks: [anvil] }: GameState): number => Math.min(BUILD_TICKS, ...anvil.buildings.flatMap(({ kind, built }) => (kind === 'engine' ? [Math.max(0, BUILD_TICKS - built)] : []))) / DAY;
-/** Whether the courthouse is further than three engines could take us, once the first of them can run. On slow orbits it may be coming nearer by itself, so nothing is said there. */
+/** Whether the courthouse, or the harbour, is further than three engines could take us, once the first of them can run. On slow orbits it may be coming nearer by itself, so nothing is said there. */
 function tooFar(state: GameState, days: number): string | null {
-  const court = courtRock(state);
-  if (state.court.phase !== 'way' || court === undefined || state.belt.shape === 'orbit') return null;
+  const court = contractOf(state).harbour === undefined ? courtRock(state) : harbourRock(state);
+  if (state.court.phase !== 'way' || isAtHarbour(state) || court === undefined || state.belt.shape === 'orbit') return null;
   const need = (daysTo(state, 0, court.id, 1) - NEAR) / fastest(state) + engineIn(state);
-  return need <= days ? null : `Tribunal is ${Math.ceil(need)} days away with three engines, and there ${days <= 1 ? 'is 1 day' : `are ${Math.ceil(days)}`} left.`;
+  return need <= days ? null : `${court.name} is ${Math.ceil(need)} days away with three engines, and there ${days <= 1 ? 'is 1 day' : `are ${Math.ceil(days)}`} left.`;
 }
 /** Why the contract cannot be won any more, in words for the player. Null while it can, or while nobody can tell. A kind of goal that can run out of road has its own case here. */
 export function outOfReach(state: GameState): string | null {
   const { goal } = contractOf(state), days = deadlineOf(state) - (state.tick / DAY);
-  if (state.mode !== 'contract' || days >= (goal.kind === 'reach' ? FAR_DAYS : enough())) return null;
+  if (state.mode !== 'contract' || days >= (goal.kind === 'reach' || goal.kind === 'harbour' ? FAR_DAYS : enough())) return null;
   if (goal.kind === 'barrage') return tooLateToFire(state, days);
-  if (goal.kind === 'reach') return tooFar(state, days);
+  if (goal.kind === 'reach' || goal.kind === 'harbour') return tooFar(state, days);
   if (goal.kind !== 'breakOrPeace') return null;
   const both = ['hollum', 'grund'] as const, { trust } = state.relations;
   if (losers(state).flatMap((who) => homeOf(state, who) ?? []).some(({ rock }) => canStrike(state, rock, days))) return null;

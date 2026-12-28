@@ -24,7 +24,7 @@ export const CLUES: Readonly<Record<string, When>> = {
 /** Whatever of it was heard, in the order it is written, for the notes that the crew keep. */
 export const oddThings = (heard: readonly string[]): readonly Written[] => TRUTHS.flatMap(({ tell, falseTrail }) => [...tell.calls, ...falseTrail.calls]).filter(({ id }) => heard.includes(id));
 export function clueCall(state: GameState, heard: readonly string[], charter: Charter): Call | null {
-  const truth = state.mode === 'quick' ? undefined : TRUTHS.find(({ id }) => id === charter.truth);
+  const truth = state.mode === 'quick' || state.tale !== null ? undefined : TRUTHS.find(({ id }) => id === charter.truth);
   if (truth === undefined) return null;
   const due = [...truth.tell.calls, ...truth.falseTrail.calls].find(({ id, who }) => !heard.includes(id) && !isSilent(state, who) && CLUES[id]?.(state, charter) === true);
   return due === undefined ? null : toCall(state, due);

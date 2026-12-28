@@ -7,14 +7,14 @@ import { deal, newProfile, type Profile } from '../../src/progress/profile';
 import { step } from '../../src/game/step';
 import { TRUTHS } from '../../src/story/truths';
 import { touching } from './touching';
+import { broken } from './between';
 
 const KEY = 'fractured-alliance.profile.2';
 const HEARD = ['hello', 'hauler', 'grow', 'picture', 'notice', 'guard', 'first', 'second'];
 
 /** Starts from a save, but only the first time, so that a reload shows what the game itself saved. */
-async function open(page: Page, profile?: Profile): Promise<string[]> {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+async function open(page: Page, profile?: Profile): Promise<readonly string[]> {
+  const errors = broken(page);
   if (profile !== undefined) {
     await page.addInitScript(([key, save]) => { if (localStorage.getItem(key) === null) localStorage.setItem(key, save); }, [KEY, JSON.stringify(profile)] as const);
   }

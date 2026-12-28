@@ -1,0 +1,114 @@
+/* A pane of clear glass on a brass foot, in the light of whoever is calling. `--light` is all that a caller changes here. */
+.fa .over.glassy { padding: calc(8px + env(safe-area-inset-top)) 0 0; background: linear-gradient(180deg, rgba(3, 4, 9, .3), rgba(3, 4, 9, .5)); overflow-x: hidden; }
+/* The rock is seen through the glass. What the dock says is not, because it would be read. */
+.play:has(> .glassy) > .bottom { visibility: hidden; }
+/* With four buttons under it the pane reaches over the readouts, and they would be read through it as well. */
+.play:has(> .glassy .go + .go + .go + .go) > :not(.glassy, .footprint) { visibility: hidden; }
+.glassy .standing { flex: 1 1 auto; min-height: 250px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; animation: glass-stands .26s cubic-bezier(.2, .9, .3, 1.12); }
+@keyframes glass-stands { from { transform: translateY(46px); opacity: 0; } }
+/* The body of the glass. Its rim is left clear, and is as thick as a finger. */
+.glassy .pane { position: relative; flex: 0 1 424px; min-height: 0; width: calc(100% - 16px); border-radius: 32px; background: linear-gradient(135deg, rgba(210, 235, 255, .2), rgba(150, 190, 230, .05) 30% 70%, rgba(210, 235, 255, .16)); box-shadow: 0 18px 36px rgba(0, 0, 0, .5); }
+/* The edge, seen at a slant: white where it catches the light, on the top left and again low on the right, and between them only as bright as the caller. */
+.glassy .pane::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 7px; pointer-events: none;
+  background: linear-gradient(126deg, #fff, rgba(240, 249, 255, .92) 8%, color-mix(in srgb, var(--light) 62%, rgba(255, 255, 255, .5)) 19%, color-mix(in srgb, var(--light) 34%, transparent) 40%, color-mix(in srgb, var(--light) 18%, transparent) 60%, color-mix(in srgb, var(--light) 62%, rgba(255, 255, 255, .5)) 80%, rgba(240, 249, 255, .92) 92%, #fff);
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); opacity: .82;
+}
+/* The caller's light, which runs along both sides of the edge and out into the room. */
+.glassy .pane::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1.5px var(--light), inset 0 0 0 7px transparent, inset 0 0 0 8px color-mix(in srgb, var(--light) 75%, transparent), inset 0 0 22px var(--light), 0 0 22px -1px var(--light), 0 0 60px -12px var(--light); opacity: .9; }
+.glassy.ringing .pane::after { animation: glass-glows 1.3s infinite alternate ease-in-out; }
+@keyframes glass-glows { from { opacity: .4; } to { opacity: 1; } }
+/* The picture floats inside, and is a little soft where it stops. */
+.glassy .picture { position: absolute; inset: 19px; border-radius: 17px; overflow: hidden; isolation: isolate; }
+.glassy.open .picture { box-shadow: 0 0 18px -4px var(--light), 0 0 0 1px rgba(0, 0, 0, .35); animation: glass-tunes .34s cubic-bezier(.3, .8, .3, 1); }
+.glassy .picture > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+@keyframes glass-tunes { from { clip-path: inset(49% 4% round 17px); opacity: .5; } 45% { clip-path: inset(47% 0 round 17px); } }
+.glassy.open .picture::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 22px rgba(0, 0, 0, .55); background: linear-gradient(180deg, rgba(4, 6, 12, .72), transparent 54px), repeating-linear-gradient(0deg, rgba(0, 0, 0, .12) 0 1px, transparent 1px 3px); }
+/* What the glass throws back, over everything in it and over the rim. */
+.glassy .shine { position: absolute; inset: 1px; border-radius: inherit; pointer-events: none; background: linear-gradient(118deg, transparent 8%, rgba(255, 255, 255, .17) 8.4% 17%, rgba(255, 255, 255, .02) 17.4% 20%, rgba(255, 255, 255, .1) 20.4% 23%, transparent 23.4% 84%, rgba(255, 255, 255, .07) 84.4% 90%, transparent 90.4%); }
+
+/* Written on the glass, in light. */
+.glassy .pane :is(.who, .status, .plaque) { position: absolute; left: 34px; right: 34px; color: #fff; text-shadow: 0 1px 3px #000, 0 0 10px var(--light); }
+.glassy .pane :is(.status, .who small) { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; }
+.glassy .status { top: 30px; display: flex; align-items: center; gap: 8px; }
+.glassy .lamp { width: 9px; height: 9px; border-radius: 50%; background: var(--light); box-shadow: 0 0 9px 1px var(--light); }
+.glassy .pane .plaque { left: 19px; right: 19px; bottom: 19px; padding: 34px 15px 11px; border-radius: 0 0 17px 17px; display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; background: linear-gradient(0deg, rgba(4, 6, 12, .93), rgba(4, 6, 12, .74) 56%, transparent); }
+.fa .glassy .plaque h2 { white-space: nowrap; font-size: 21px; color: #fff; } .glassy .plaque p, .glassy .who p { color: color-mix(in srgb, var(--light) 52%, #fff); } .glassy .plaque .mood { text-shadow: 0 1px 3px #000; } .glassy .plaque .mood small { font-size: 13px; color: #fff; }
+.glassy .weak { align-items: center; } .glassy .weak p { font-size: 15px; } .glassy .weak b { display: flex; align-items: center; gap: 9px; font-size: 25px; line-height: 1; white-space: nowrap; }
+.glassy .weak b i { width: 46px; height: 15px; border-radius: 4px; background: linear-gradient(90deg, var(--light) 10%, rgba(0, 0, 0, .5) 0); box-shadow: 0 0 0 2px #fff; }
+.glassy .who { bottom: 32px; text-align: center; } .fa .glassy .who h2 { font-size: 27px; margin: 3px 0 1px; }
+.glassy .meter { margin-left: auto; display: flex; align-items: center; gap: 3px; height: 16px; } .glassy .meter i { width: 3px; height: 100%; border-radius: 2px; background: color-mix(in srgb, var(--light) 60%, #fff); transform: scaleY(.18); }
+.glassy.talking .meter i { animation: glass-speaks .83s infinite steps(5) alternate; } .glassy .meter i:nth-child(2) { animation-delay: -.6s; } .glassy .meter i:nth-child(3) { animation-delay: -.25s; animation-duration: .6s; } .glassy .meter i:nth-child(4) { animation-delay: -.9s; } .glassy .meter i:nth-child(5) { animation-delay: -.4s; animation-duration: .7s; }
+@keyframes glass-speaks { 0% { transform: scaleY(.2); } 40% { transform: scaleY(.95); } 70% { transform: scaleY(.45); } 100% { transform: scaleY(.8); } }
+
+/* Ringing: circles that go out from the caller's sign. */
+.glassy .rings { position: absolute; inset: 10px 0 94px; display: grid; place-items: center; }
+.glassy .rings > * { grid-area: 1 / 1; }
+.glassy .rings i { width: 122px; aspect-ratio: 1; border-radius: 50%; border: 2.5px solid var(--light); opacity: 0; animation: glass-goes-out 2.4s infinite linear; } .glassy .rings i:nth-child(2) { animation-delay: -.8s; } .glassy .rings i:nth-child(3) { animation-delay: -1.6s; }
+@keyframes glass-goes-out { from { transform: scale(.9); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
+.glassy .rings::before { content: ""; grid-area: 1 / 1; width: 112px; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(4, 6, 12, .82), rgba(4, 6, 12, .55)); }
+.glassy .emblem { position: relative; width: 78px; height: 78px; fill: none; stroke: #fff; stroke-width: 4.4; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 7px var(--light)); }
+.glassy .sos { position: relative; font-size: 46px; line-height: 1; letter-spacing: .03em; color: #fff; text-shadow: 0 0 16px var(--light), 0 0 4px var(--light); }
+.glassy.ringing .who { padding-block: 9px; border-radius: 14px; background: radial-gradient(ellipse closest-side, rgba(4, 6, 12, .8), transparent); }
+
+/* The foot, and the three lamps in it. */
+.glassy .brass { position: relative; flex: none; width: 240px; height: 62px; margin: -28px 0 -11px; background-size: 100% 100%; display: flex; justify-content: center; gap: 11px; padding-top: 32px; }
+.glassy .brass i { width: 7px; height: 7px; border-radius: 50%; background: var(--light); box-shadow: 0 0 8px 1px var(--light); }
+
+/* The words, on the console it stands on. */
+.fa .over.glassy .sheet.call { flex: none; margin: 0; padding: 14px 12px calc(14px + env(safe-area-inset-bottom)); } .glassy .sheet::before { border-radius: 0; }
+/* He is not on the line, so it stands apart, in his own light. */
+.glassy .speech .aside { margin-top: 3px; padding-top: 7px; border-top: 1px solid #ffffff1f; color: #ffcf8f; font-size: 14px; font-style: italic; } .glassy .aside b { display: block; font-size: 12px; font-style: normal; color: #ffb347; }
+.glassy .says { display: flex; flex-direction: column; gap: 11px; } .glassy.ringing .says .go { filter: brightness(.42) saturate(.5); } .glassy.ringing .says .go > *, .glassy.ringing .says .speech > * { visibility: hidden; } .fa .glassy.ringing .says .go { color: transparent; }
+.glassy .pick { display: grid; grid-template-columns: 1fr 1.5fr; gap: 13px; } .glassy .pick .go { min-height: 60px; font-size: 19px; }
+.lefty .glassy .pick { grid-template-columns: 1.5fr 1fr; } .lefty .glassy .pick .take { order: -1; }
+.glassy .go.take { background: linear-gradient(180deg, #a4f5bf, #3fbf78 46%, #26985a 52%, #1c7a47); box-shadow: inset 0 1px 0 #e6ffef, inset 0 0 0 1px rgba(0, 50, 20, .55), 0 0 0 2px #1a1c22, 0 0 0 3px rgba(255, 255, 255, .24), 0 0 20px rgba(80, 255, 160, .45); }
+
+/* Where they are. */
+.glassy .portrait { background-size: cover; background-position: 50% 100%; } .glassy .portrait::after { display: none; }
+.glassy .portrait .figure { width: max(94cqw, 96cqh); translate: -50% -45.5%; }
+.glassy .room-court { background: linear-gradient(180deg, rgba(0, 0, 0, .1), rgba(0, 0, 0, .55)), repeating-linear-gradient(90deg, #26030c 0, #6e0f26 13px, #430716 21px, #26030c 28px); }
+.glassy .room-galley { background: radial-gradient(ellipse at 50% 30%, rgba(255, 196, 92, .5), transparent 62%), repeating-linear-gradient(0deg, #4a2c0c 0 30px, #2d1905 31px 33px); }
+.glassy .room-store { background: radial-gradient(ellipse at 74% 12%, rgba(255, 190, 100, .42), transparent 46%), repeating-linear-gradient(90deg, #232a36 0 46px, #161b25 47px 50px); }
+.glassy .room-halls { background: radial-gradient(ellipse at 24% 18%, rgba(126, 134, 255, .5), transparent 52%), linear-gradient(200deg, #2b2f66, #0d0f26 70%); }
+.glassy .room-harbour { background: radial-gradient(ellipse at 76% 16%, rgba(150, 240, 210, .4), transparent 50%), linear-gradient(200deg, #1f4a4c, #0b1c24 74%); }
+
+/* Half a cold boat. The light at the edge of the glass is broken too. */
+.glassy.of-wreck .pane::after { -webkit-mask: conic-gradient(#000 0 31deg, transparent 33deg 38deg, #000 40deg 142deg, transparent 145deg 149deg, #000 151deg 157deg, transparent 159deg 171deg, #000 174deg 262deg, transparent 264deg 266deg, #000 268deg 301deg, transparent 304deg 317deg, #000 320deg 326deg, transparent 328deg 333deg, #000 335deg); mask: conic-gradient(#000 0 31deg, transparent 33deg 38deg, #000 40deg 142deg, transparent 145deg 149deg, #000 151deg 157deg, transparent 159deg 171deg, #000 174deg 262deg, transparent 264deg 266deg, #000 268deg 301deg, transparent 304deg 317deg, #000 320deg 326deg, transparent 328deg 333deg, #000 335deg); }
+.glassy .room-wreck .figure { filter: saturate(.55) brightness(.68) contrast(1.12) hue-rotate(-8deg); }
+.glassy .breath { position: absolute; left: 48%; top: 60%; width: 90px; height: 54px; border-radius: 50%; background: radial-gradient(closest-side, rgba(200, 222, 245, .5), transparent); opacity: 0; animation: glass-breathes 4.4s infinite ease-out; }
+@keyframes glass-breathes { 0%, 22% { transform: translate(-10px, 0) scale(.3); opacity: 0; } 36% { opacity: .8; } 100% { transform: translate(52px, -34px) scale(1.7); opacity: 0; } }
+/* A strip of the picture, held for four poses at a time. */
+.glassy .torn { opacity: 0; } .glassy .torn > .portrait { position: absolute; inset: 0; }
+.glassy .torn.high { clip-path: inset(27% 0 64% 0); transform: translateX(15px); animation: glass-tears 5.3s infinite step-end; } .glassy .torn.low { clip-path: inset(66% 0 29% 0); transform: translateX(-20px); animation: glass-tears 7.1s -3s infinite step-end; }
+@keyframes glass-tears { 0% { opacity: 0; } 71% { opacity: 1; } 77% { opacity: 0; } 84% { opacity: 1; } 88% { opacity: 0; } }
+.glassy .snow { position: absolute; inset: 0; width: 100%; height: 100%; }
+.glassy.of-recording .picture { background: #140c03; }
+
+/* Something found, instead of a caller. */
+.glassy .scene { object-fit: cover; }
+
+/* A voice, and nothing else. */
+.glassy .voice { display: grid; place-items: center; background: radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--light) 30%, transparent), color-mix(in srgb, color-mix(in srgb, var(--light) 12%, #05060a) 82%, transparent) 50%, rgba(8, 8, 14, .92)); }
+.glassy .voice > * { grid-area: 1 / 1; margin-bottom: 26px; } .glassy .voice > i { width: 5px; height: 236px; } .glassy .voice > i b { display: block; width: 5px; height: 28px; border-radius: 3px; background: var(--light); transform-origin: 50% 100%; transform: scaleY(.16); }
+/* A small moth, round the light. */
+.glassy .voice > .moth { width: 20px; height: 190px; animation: glass-circles 13s infinite linear; } .glassy .moth svg { width: 26px; height: 26px; rotate: 90deg; animation: glass-strays 5.7s infinite alternate ease-in-out; } .glassy .moth path { fill: #fff1cf; stroke: #6b4a20; stroke-width: .8; } .glassy .moth path:nth-child(-n + 2) { animation: glass-flaps .5s infinite steps(3) alternate; }
+@keyframes glass-circles { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+@keyframes glass-strays { from { transform: translateX(-9px); } to { transform: translateX(13px); } }
+@keyframes glass-flaps { to { transform: scaleX(.35); } }
+.glassy .voice img { width: 146px; height: 146px; } .glassy .voice .emblem { width: 118px; height: 118px; stroke-width: 3; }
+.glassy.talking .voice > i b { animation: glass-speaks .9s infinite steps(5) alternate; animation-delay: inherit; }
+
+.glassy .news { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 14px 16px; text-align: center; background: linear-gradient(180deg, rgba(16, 34, 48, .95), rgba(6, 12, 20, .97)); }
+.glassy .photo { position: relative; flex: 1; width: 62%; margin: 42px 0 9px; overflow: hidden; container-type: size; background: #80868c; box-shadow: 0 0 0 4px #d8e2e6; filter: grayscale(1) contrast(1.1); }
+.glassy .photo .figure { inset: auto; left: 50%; top: 50%; width: max(100cqw, 102.7cqh); aspect-ratio: 13 / 14; translate: -50% -48.8%; }
+.fa .glassy .news h2 { font-size: 25px; text-transform: uppercase; } .glassy .news p { color: var(--light); }
+
+@media (max-height: 700px) {
+  /* The pane reaches over the readouts here, and they would be read through it. */
+  .play:has(> .glassy) > :not(.glassy, .footprint) { visibility: hidden; }
+  .glassy .standing { min-height: 200px; } .fa .over.glassy .sheet.call { padding-top: 11px; } .glassy .says { gap: 9px; } .glassy .speech { font-size: 15px; line-height: 1.28; }
+  .glassy .rings { inset: 4px 0 84px; } .glassy .rings i { width: 88px; } .glassy .rings::before { width: 82px; } .glassy .emblem { width: 58px; height: 58px; } .glassy .sos { font-size: 34px; } .glassy .who { bottom: 24px; } .fa .glassy .who h2 { font-size: 23px; }
+  .glassy .pane .plaque { padding: 26px 12px 8px; } .fa .glassy .plaque h2 { font-size: 19px; } .glassy .weak b { font-size: 21px; } .glassy .voice > i { height: 168px; } .glassy .voice > .moth { height: 138px; } .glassy .voice > i b { height: 20px; } .glassy .voice img { width: 104px; height: 104px; } .glassy .voice .emblem { width: 80px; height: 80px; }
+}
+.calm .glassy :is(.standing, .picture, .rings i, .meter i, .voice i b, .breath, .moth, .moth *), .calm .glassy .pane::after { animation: none; } .calm .glassy .rings i:first-child { opacity: .8; } .calm .glassy .rings i:nth-child(2) { opacity: .4; transform: scale(1.4); } .calm .glassy.ringing .pane::after { opacity: 1; }

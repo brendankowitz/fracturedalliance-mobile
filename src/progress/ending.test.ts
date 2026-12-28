@@ -34,11 +34,11 @@ describe('an ending', () => {
     expect(twice.endings).toHaveLength(1);
     expect(parseProfile(JSON.stringify(once))).toEqual(once);
   });
-  it('is what the next charter begins with, and is over with it', () => {
+  it('is over with the charter it was in, and the next one, of the new story, has only the name of the rock', () => {
     const next = newCharter({ ...ended('ram'), rock: 'Teapot' }, 9, 'union');
-    expect(next).toMatchObject({ ending: null, before: 'ram', named: null, rock: 'Teapot' });
+    expect(next).toMatchObject({ ending: null, before: null, named: null, rock: 'Teapot' });
     const state = deal(next);
-    expect(state.court.before).toBe('ram');
+    expect(state.court.before).toBeNull();
     expect(state.belt.map[0]?.name ?? 'Teapot').toBe('Teapot');
   });
   const flown = { kryll: 1, hollum: 2, grund: 2 };
@@ -55,20 +55,18 @@ describe('an ending', () => {
     const first = (before: EndingId | null): number => deal({ ...newProfile(9), captain: 'union', flown: true, before }).credits;
     expect(first('sell')).toBe(first(null) + 400);
   });
-  it('brings it again each time that contract is lost, and nowhere after it is won, wherever the charter starts', () => {
-    const from = (ahead: boolean, before: EndingId | null): Profile => ({ ...newCharter({ ...seventh, ending: before }, 9, 'union', ahead), flown: true });
+  it('brings it again each time that contract is lost, and nowhere after it is won', () => {
+    const from = (before: EndingId | null): Profile => ({ ...newProfile(9), captain: 'union', charter: 2, flown: true, before });
     const over = (profile: Profile, result: 'won' | 'lost'): Profile => { const run = deal(profile); run.result = result; return settle(profile, run); };
     /** What there is to start with after all this, more than after a charter that ended in no way at all. */
-    const more = (ahead: boolean, ...past: readonly ('won' | 'lost')[]): number => {
-      const [sold, usual] = (['sell', null] as const).map((before) => deal(past.reduce(over, from(ahead, before))).credits);
+    const more = (...past: readonly ('won' | 'lost')[]): number => {
+      const [sold, usual] = (['sell', null] as const).map((before) => deal(past.reduce(over, from(before))).credits);
       return (sold ?? 0) - (usual ?? 0);
     };
-    for (const ahead of [false, true]) {
-      expect([more(ahead), more(ahead, 'lost'), more(ahead, 'lost', 'lost')], String(ahead)).toEqual([400, 400, 400]);
-      expect([more(ahead, 'won'), more(ahead, 'lost', 'won'), more(ahead, 'won', 'lost')], String(ahead)).toEqual([0, 0, 0]);
-    }
+    expect([more(), more('lost'), more('lost', 'lost')]).toEqual([400, 400, 400]);
+    expect([more('won'), more('lost', 'won'), more('won', 'lost')]).toEqual([0, 0, 0]);
     // Whoever flew all the way to contract 4 got theirs at the first one.
-    const there: Profile = { ...from(false, 'sell'), contract: '4', path: ['1', '2', '3b'], attempts: 3, trust: flown };
+    const there: Profile = { ...from('sell'), contract: '4', path: ['1', '2', '3b'], attempts: 3, trust: flown };
     expect(deal(there).credits).toBe(deal({ ...there, before: null }).credits);
   });
   it.each(['ram', 'tell', 'sell'] as const)('is nowhere in the save until it is over, so the contract can be begun again in the middle of it: %s', (how) => {

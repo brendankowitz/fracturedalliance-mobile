@@ -2,9 +2,11 @@
 
 <!-- hero -->
 
-You run a mining charter in the wreck of a broken world. Dig, trade, talk, fight, and in the end decide what happens to the truth about who broke it. It is played upright, with one thumb, in contracts of 10 to 20 minutes.
+**This page gives away the whole story, with both endings.** To find it out for yourself, play first.
 
-**The four things it must do well:** placing buildings feels good, battles look spectacular, rivals feel like people, and flying your own asteroid into someone feels like the best idea you ever had.
+You run a mining charter in the wreck of a broken world. Dig, trade, talk, fight, and in the end put that world together again, by asking or by force. It is played upright, with one thumb, in contracts of 10 to 15 minutes.
+
+**The four things it must do well:** placing buildings feels good, battles look spectacular, rivals feel like people, and moving your own asteroid feels like the best idea you ever had.
 
 ## The story
 
@@ -18,89 +20,104 @@ Nobody has ever admitted what happened. Each people blames another. The Alliance
 
 You are the newest charter captain of **Helion**, the last big company still working the belt. Helion gives you a small rock called **Anvil**, a battered scout called *Late Fee*, a few credits and three licences.
 
-Officially the job is ore. In truth Helion picks your sites because pieces of Concord's flight recorder fell there, and it wants them found and burned by someone too new to know what they are.
+The job is ore. Every piece of old metal that you dig up goes in the furnace, please: a client pays for each one. Marlow, who tells you so, does not know who the client is.
 
-### The mystery
+### What happened that night
 
-Every contract turns up one **plate**: a scorched piece of that recorder, holding a few seconds of the last night. Some of it is the same every time:
+The four peoples were moving the whole planet to a richer orbit, on eight engines. Everybody had been asked, and everybody had said yes. When one engine pulled wide, the engine desk rang the harbour switchboard, to be put through to the leaders' room, because only they could stop the other seven.
 
-- Concord had engines, and Helion built them. It was being *moved*, to reach a richer orbit.
-- Four leaders announced that their peoples had voted yes.
-- The engines pulled unevenly. An engineer asked to stop. **Somebody kept them burning.**
+**Wren**, who was twenty and alone at the switchboard, held that call back. He wanted two minutes for the cheering, no more. The planet broke. Then he was afraid that somebody would find out, and he held back every other call for help as well. All night he gave the same answer: *"Somebody else is already coming."*
 
-Who did it, and why, changes with every charter.
+So each people rang, was told that help was on its way, and saw nobody come. Each has blamed the others ever since. Marlow was the engineer at that desk, and believes that it was how they asked. The Elder's people rang until morning. Vex stamped the order to carry on, and has never dared to read the record. Odo found Wren at his desk the next day, gave him soup, and brought him up.
 
-### Six truths
+### What happens to you
 
-The game picks one in secret when a charter begins, and you do not get the same one again until you have seen them all.
+1. **You settle in.** Odo is the first neighbour to call, and plans a supper for all four peoples. Wren, his right hand, corrects your delivery times.
+2. **Odo is murdered,** as everybody believes. His ship is blown up as it leaves your dock, on an order with Vex's seal. Wren takes over the harbour, a great space dock with four decks of homes, and closes it.
+3. **Odo is alive.** He rings on the old rescue channel, and nobody else hears it. You fetch him, and hide him behind the flour. He is sure that it was Vex, and has an opinion on every decision.
+4. **He is wrong.** The orders are forged, and came by way of the harbour. Whether you ask Vex about them or storm the court, you end up in front of the record of that night. Odo hears the words that Wren said to him in the wreck. The client who pays for the old metal is Wren, too, and Marlow resigns on the spot.
+5. **You put Concord together again,** piece by piece: first the Elder's rock, then the harbour.
 
-| Truth | What really happened | The clue in how they talk | At Tribunal |
-|---|---|---|---|
-| **The engineer** | Marlow rang to ask if they might stop the engines. Nobody answered, so they left the stop handle alone, and took Helion's money to keep quiet | "Lovely" is their word for everything. The engineer says it too | Marlow opens Helion's codes to you |
-| **The clerk** | Vex stamped the order to carry on without reading it | Vex makes you read every document twice | Vex's guard stands down halfway |
-| **The ticket seller** | Odo knew it would fail, told nobody, and kept the engines going while the last seats sold | "Sit near the door" | Odo's hired raiders change sides for a price |
-| **The false vote** | The Grund voted no. The Elder told the others yes | The Elder says "we" about everything except the vote | The Grund come to fight beside you |
-| **The prospectus** | Helion priced the ore in Concord's core a year before it broke | Helion's own messages keep mentioning page forty. Marlow knowing what is in a seam is the false trail | Helion's fleet arrives, and your rivals turn on it together |
-| **The family name** | The pilot who would not stop was your parent. Helion hired you for your name | Everyone goes quiet when you introduce yourself | Vex's guard lets you through, out of pity |
+### Asking and pushing
 
-**Everyone was there, and everyone kept quiet.** That stays true whichever truth you get. Nobody is simply the villain, and each has a reason you can understand.
+Twice you decide how to deal with somebody. The game says beforehand what each way costs, and neither is a trap.
 
-### Solving it
-
-- Plates 1 to 4 set the scene. **Plates 5 and 6 are evidence**, and each one clears two suspects.
-- What people say is a clue too. Every charter also has one false trail, so a clue in how someone talks is never proof alone.
-- Before the last contract you lay the plates out and **name who you think it was**. You can also say nothing.
-- Name the right one and the last column happens at the start of the battle, not near the end. Name the wrong one and they lose 2 trust in you. Marlow and Helion keep no trust score, so a wrong name costs 200 credits.
-- Nobody ever answers the engine desk that night, whichever truth you get.
-- You can always finish without solving it. The last plate tells you everything.
-
-The whole record lies under Vex's courthouse on **Tribunal**, the largest piece of Concord left. Vex could have destroyed it years ago, but a magistrate does not destroy evidence, even against themselves.
-
-### Three endings
-
-You fight your way to the courthouse first. Then you choose, and each choice has its own last act.
-
-| Ending | The last act | What it means |
+| | Ask | Push |
 |---|---|---|
-| **Ram it** | Fly Anvil into Tribunal while everyone fires at you | The record is dust. So is Anvil, the rock you brought all this way. Your crew leave first |
-| **Tell everyone** | Broadcast for 20 days while those with most to lose try to stop you | The Alliance starts talking again, badly |
-| **Sell it** | Carry the record to Helion's ship through everyone you have crossed | You are rich, and every rival knows what you did |
+| **Vex**, in contract 5 | A hearing: 120 credits and 10 days. Vex is cleared, finds a friend again, and flies beside you later | Storm the court, with ships or with missiles. You get the record and 500 credits, and Vex never helps you again |
+| **The Elder**, in contract 6 | Trust of 4, and three raids of the harbour held off. They bring their rock to yours, with everybody in it, and will say whose voice they heard | Two engines, some ember, and stone against stone. Their people leave in their ships, and nobody speaks for you at the harbour |
 
-Marlow has a last call in each. Until then they have only ever told you to burn it.
+**We never show anybody hurt.** A push is slow, with sirens, and with lamps going out one by one as the last ship leaves.
 
-Each ending changes how your next charter begins, so the belt remembers you.
+### The recordings
+
+Every contract turns up one recording from that night. What they prove is called evidence.
+
+| Recording | What is on it |
+|---|---|
+| **1** | A crowd, and a voice counting down |
+| **2** | The count reaches zero, and engines start under the ground |
+| **3** | Four leaders say that their peoples agree. Somebody drops a spoon |
+| **4** | "Can we stop? I can stop mine. I cannot stop seven." Nobody answers |
+| **5** | The same call, and then a click. Somebody picked up |
+| **6** | The Elder's people, calling for ships all night, and one polite young voice |
+| **7** | The whole night, from the harbour switchboard |
+
+**Burn or keep.** Each of the first four can go in the furnace for 250 credits, paid when the next contract begins, or be kept. Kept ones make Wren's own people believe you sooner at the end. Whoever burns all four has a harder time of it, and can still have either ending. After the fourth there is nobody left who pays, so the other three are always kept.
+
+### Two endings
+
+| | **Ring Wren** | **Light the engines** |
+|---|---|---|
+| **The last act** | Hold his line open for 20 days, so that his own people can hear. He pulls one plug after another, and you draw the line round the dark lamps | Push the harbour in, one deck after another, each only once its ferries are out, while he throws everything at you |
+| **Wren** | His own people open the doors without him. Odo walks to the court with him, and holds his coat | "Nobody asked them. You did it my way" |
+| **Odo** | Goes home, and talks for an hour | Has his harbour back, with your flag on it, and calls you "captain" |
+| **Concord** | In patches, noisy, everybody's | Whole, quiet, yours |
+| **The last call** | Somebody rings. You pick up | Somebody rings. You hang up |
+
+**Which are open:** both, unless you pushed Vex as well as the Elder. Whoever did that has nobody left to make the call with, so only force is open. Marlow says so before the second push.
+
+Nobody loses the last contract at the gate. Whoever is cut off or driven back is at the gate again with the choice still to make, and what has opened stays open.
 
 ### How it is told
 
-There are no cutscenes and no walls of text. The story arrives as calls of two or three lines, plates you can replay, and what you see on the rocks: a street lamp in a crater, half a stairway, a playground. A player who skips every word still gets a good game.
+There are no walls of text. The story arrives as calls of two or three lines, recordings, and what you see on the rocks: a street lamp in a crater, half a stairway, a playground. A player who skips every word still gets a good game.
+
+- **Calls come on the glass:** a pane over the rock, with the colony still at work behind it. The clock waits. Some calls ring until somebody answers.
+- **Voices are optional, and the text always stays.** The lines of the key scenes can have a recorded voice. Everything that is said is also written, a line without a recording is simply read, and "Voices" in the settings turns them off.
+- **Four scenes have a screen of their own:** Odo's ship leaving, the flight to fetch him, the court, and the harbour. The flight takes about a minute, gets kinder after every second failure, and can never cost you the contract. Whoever has flown it once can **skip** it in every later charter, just as the way to a new contract can always be skipped.
 
 ## The people
 
 | Who | What they are like | What they want | How they fight |
 |---|---|---|---|
-| **Magistrate Vex**, the Chelk | A crab in a judge's collar. Accuses first, attacks second | Order, fines, and nobody digging near Tribunal | Announced raids, then a gunship |
-| **Uncle Odo**, the Hollum | A walrus with a monocle. Everything is a favour | A cut of whatever you have | Hired raiders, and never admits it |
-| **The Elder**, the Grund | Living stone. Speaks rarely, forgets nothing | To be left alone with Concord's dead | Never first. Hits back twice as hard |
-| **Marlow**, Helion | Your cheerful handler. A voice, never a face | Ore on time, and no questions | Takes your licence |
+| **Uncle Odo**, the Hollum | A walrus with a monocle, who ran the harbour. Everything is a favour. Generous, proud, and wrong about Wren | To go home, and to give his supper | He does not. He knocks |
+| **Wren**, the Hollum | Quiet, exact, polite. Always knows what day it is, and uses more words when he is in trouble | That nobody ever finds out | Orders with somebody else's seal, and people who believe him |
+| **Magistrate Vex**, the Chelk | A crab in a judge's collar. Accuses first, attacks second, always in writing | Order, fines, and to know what the record says | Announced raids |
+| **The Elder**, the Grund | Living stone. Speaks rarely, forgets nothing, never lies | To know why nobody came | Never first |
+| **Marlow** | Helion's cheerful handler, and later your own. A voice, never a face | Until they resign: ore on time, and no questions | Takes your licence, and is sorry |
+| **Your crew** | Mirrel from the dock, Quill from stores, and a cook | Soup, and to be told things | At their posts |
 
 They sound like this:
 
 > **Vex:** "Your refinery has been weighed and found loud."
 >
-> **Odo:** "I would never sell you out, my friend. Not at that price."
+> **Odo:** "My friend. I am told I am dead. I would like to be fetched before it is true."
 >
-> **The Elder:** "You built on my mother's house. Dig more quietly."
+> **Wren:** "Good morning, captain. This is Wren, at the harbour. Uncle Odo has told you Thursday. He means Tuesday."
 >
-> **Marlow:** "Lovely work, captain! If you find anything with writing on it, just pop it in the furnace."
+> **The Elder:** "We called for help once. We do not do it twice. So this is not a call. We are only telling you."
+>
+> **Marlow:** "I have resigned. I was not asked to. It was lovely."
 
 ## How a game is shaped
 
 | Piece | Length | What it is |
 |---|---|---|
 | **A day** | 6 seconds | The clock. Mines dig, prices move, ships travel |
-| **A contract** | 100 to 180 days, 10 to 20 minutes | One sector of 6 to 9 rocks, one goal and one deadline |
+| **A contract** | 100 to 150 days, 10 to 15 minutes | One sector of 6 to 9 rocks, one goal and one deadline |
 | **A charter** | 7 contracts, about two hours | The story from landing to ending |
-| **The next charter** | As often as you like | New rocks, untaken paths, harder terms |
+| **The next charter** | As often as you like | New rocks, the other paths, the other ending |
 
 Play at normal or double speed, or pause and give orders while paused. The game saves every day, and always reopens paused.
 
@@ -118,9 +135,11 @@ Play at normal or double speed, or pause and give orders while paused. The game 
 - **Your flagship.** *Late Fee* is with you from the start and joins every fight, but it is in one place at a time: while it is out scouting, home has only its turrets. After a win you can refit it onto a bigger hull. It keeps its name, scars and medals. Lose it and Helion sends a plain replacement.
 - **Plans you have ordered**, landed or not, also after a lost contract. A new charter starts without any.
 - **What rivals think of you.** Trust and grudges follow you.
-- **The plates** you have found.
+- **The recordings** you have kept.
+- **A fifth of your credits,** at most 400, so that what is left on the last day is not for nothing.
+- **Whoever has joined you.** From contract 7 on the Elder's rock lies beside Anvil, with all that stands on it.
 
-Credits and ore stay behind, and Helion takes the buildings back as its cut. The flight shakes new seams to the surface, so each contract is a fresh puzzle.
+Ore stays behind, and Helion takes the buildings on Anvil back as its cut. The flight shakes new seams to the surface, so each contract is a fresh puzzle.
 
 ## Running a colony
 
@@ -137,7 +156,7 @@ They need four things, always shown at the top of the screen:
 | **Housing** | Habitats | Nobody new arrives |
 | **Air** | Life domes | A 5-day reserve, then people leave |
 | **Water** | Waterworks on an ice seam | A 5-day reserve, then people leave |
-| **Power** | Solar and reactors | The newest buildings switch off |
+| **Power** | Solar | The newest buildings switch off |
 
 **Your colony can only be as big as the smallest of housing, air and water.** The game always shows which one is holding you back, and tapping it shows what would fix it.
 
@@ -155,13 +174,13 @@ One line shows what you gain or lose each day. Tap it to see why.
 | Rent, 1 credit a person each day, or 2 when comfortable | Upkeep, 1 credit a building each day |
 | Standing deals and special orders | Ships, warheads, agents and fines |
 
-If your credits reach zero, upkeep stops being charged but you cannot build. You never slide into debt.
+If your credits reach zero, you cannot build, and what upkeep you cannot pay goes on Helion's tab, which holds 60. It is paid off with half of what you earn. When it is full, the crew works unpaid, and rent is halved until it is down to 30. You never slide further into debt than that.
 
 ### Your trade
 
 - **Sell** ore to the hauler, or hold it for a better price.
 - **Buy** from the hauler when you are stuck: a tank of water or air lasts 12 people 12 days and costs 60 credits. Ember for engines is sold too.
-- **Standing deals**, from contract 4. Promise a rival a few crates every hauler for a price better than the market. Keeping it builds trust, and missing it costs trust. The Elder's people are short of water, Odo resells anything, and Vex buys only greyline, with paperwork.
+- **Standing deals**, in contracts 4, 6 and 7. Promise a rival a few crates every hauler for a price better than the market. Keeping it builds trust, and missing it costs trust. Vex buys only greyline, with paperwork.
 - **Freight**, once you own two rocks. A freighter carries ore, water or air between them, and raiders like freighters.
 
 ### Your second rock
@@ -176,14 +195,15 @@ There are nine contracts. You play seven, because twice you choose between two. 
 
 ### 1. First rock
 
-*Marlow: "Dig a bit, sell a bit. Nobody ever got hurt selling a bit."*
+*Marlow: "Dig a bit, sell a bit. Let's get this mining operation back online."*
 
 - **Opening:** you steer Anvil into place yourself, engines roaring. The first minute shows you the best toy in the game, then Helion switches it off.
 - **Goal:** ship 240 crates by day 100.
 - **New:** building, the hauler, ore prices, and then your people's four needs, one at a time.
 - **The catch:** mines alone will not get you there. You need more people, and they need somewhere to live, breathe and drink.
 - **A hint of trouble:** around day 70 a red ship flies over, stops, takes your picture and leaves.
-- **Plate:** a voice counting down.
+- **The neighbours:** Odo calls first, with a present that is mostly his own old stock. A new light in the sky is the Elder's halls, back after thirty-one years, and he plans a supper for everybody.
+- **Recording 1.**
 
 ### 2. Company
 
@@ -192,15 +212,20 @@ There are nine contracts. You play seven, because twice you choose between two. 
 - **Goal:** ship 240 crates by day 120, with three raids on the way.
 - **New:** pop guns, plans for a twin turret, shields, red alert, repairs.
 - **The catch:** red alert doubles your guns and stops your mines. You cannot hide behind it. A hit on the waterworks hurts more than a hit on a mine.
-- **Plate:** the count reaches zero, and engines start under the ground.
+- **Vex means it well:** nobody asked the court before you were given this rock, so Vex is enforcing the law, with a notice before every raid. The gunship *Contempt of Court* is only seen to go by.
+- **At the end** Odo's ship leaves your dock, and is destroyed.
+- **Recording 2.**
 
 ### 3. Choose: Unclaimed or The long haul
 
-**Unclaimed.** Goal: find and settle a rock with nightglass, then ship 20 crates of it by day 130. New: scouting, settling a second rock, freight. The catch: Odo's scouts are looking too, and Odo waves.
+**Unclaimed.** Goal: find and settle a rock with nightglass, then ship 20 crates of it by day 130. New: scouting, settling a second rock, freight. The catch: the harbour's scouts are looking too.
 
 **The long haul.** Goal: fill three special orders before they expire. New: orders, from rivals who pay more than the hauler. The catch: every buyer wants a different ore, nobody can dig enough of them all, and the losers remember.
 
-- **Plate:** the announcement. Four leaders say their people voted yes.
+**On both,** the harbour closes and its prices go up. On day 2 Odo rings, and you fly out to fetch him: up through wreckage, from shadow to shadow, while a warship sweeps it with a searchlight and his air runs down. It costs nothing to fail. Whoever does not pick up is rung again, also in contract 4, and contract 5 does not begin without him.
+
+- **From here on** Wren does what Odo used to do, and trust with the harbour is trust with Wren.
+- **Recording 3.**
 
 ### 4. The Magistrate
 
@@ -209,7 +234,9 @@ There are nine contracts. You play seven, because twice you choose between two. 
 - **Goal:** ship 320 crates by day 140, while Vex sends a new demand every 12 days.
 - **New:** calls, trust, truces, standing deals.
 - **The catch:** each demand is worse than the last. Obey and you may miss the deadline. Refuse and the raids begin. Pay twice in a row and Vex comes to see what else you have, with twice the ships and after saying so; a refusal, that raid or a truce starts the count again. However friendly you were before, Vex starts with trust 2 at most. You choose when peace costs too much.
-- **Plate:** a frightened engineer asks to stop the engines. Nobody answers.
+- **Odo's advice** is to refuse everything. It is bad advice, and only Vex's trust says so.
+- **A clue:** the Chelk keep a copy of everything, and nobody has one of the order against Odo.
+- **Recording 4.**
 
 ### 5. Choose: Dry dock or Answering fire
 
@@ -217,37 +244,46 @@ There are nine contracts. You play seven, because twice you choose between two. 
 
 **Answering fire.** Goal: flatten six buildings in one barrage by day 150. New: silos, five warheads, drawing a strike. The catch: they have silos too. The Annex fires by timetable, truce or not, and firing back breaks no truce. Its great shield stops the first missiles of every barrage, and fewer each time it has fired.
 
-- **Plate:** the first evidence. It clears two suspects.
+**Then the court.** Whichever it was, it had been getting two sets of orders with the same seal, by way of the harbour. Odo wants to take the court's door off. You decide, and may take your time over it:
+
+- **Ask Vex.** 120 credits and 10 days, and any truce holds.
+- **Storm it, in Dry dock with ships.** A guard of eight comes up in two halves. After every battle that you leave, two of them have had enough.
+- **Storm it, in Answering fire with missiles.** Four posts have to go: two shields, a turret and a missile catcher. No line may cross the courthouse, because the record is under it. After a barrage that flattens none, the clerks pack one up themselves.
+
+Nobody can lose the contract from there on. It is won when the record has been read.
+
+- **Recording 5,** and Marlow resigns.
 
 ### 6. Crossfire
 
-*The Elder and Odo each blame the other for Concord. Both call you at once.*
+*The harbour and the Elder are close to war. Odo rings home, and is told that he ought to be ashamed.*
 
-- **Goal:** by day 150, break the losing side's command, or make peace by reaching trust 4 with both.
-- **New:** asteroid engines of your own from day 8, and ramming. Your ally lends you ships or missiles, whichever you have not used yet. If you take no side, the crew find you some.
-- **The war:** refusing a side costs 1 trust with them, and their ships come from day 24, about every 22 days. If you take no side, whoever trusts you less comes, until they sign a truce. Nobody attacks within 8 days of anybody else. Trust starts at 2 at most with Odo and the Elder, so peace is never won on the first day.
-- **Walls:** 16 walls stand round Odo's command and 8 round the Elder's, whose ships are the tougher ones. For the same reason the Elder sends fewer of them, one at first, and pays back what we did to them with two ships at most, in one visit for everything up to then. Each of them has one ship more than usual to meet an attack. Every hit from a ship or a missile takes one down, and they are not put up again, so a second attack goes on where the first one stopped. The Elder's rock is the hard one to take with ships: whoever plans well does it, and whoever does not has missiles, the rock itself and peace left. The choice of sides says so. A rock flown into them does not notice walls.
-- **The catch:** whoever you refuse will be waiting at Tribunal. What you give to one costs as much trust with the other, so peace is the hardest path. It brings both as friends.
-- **Plate:** the second evidence. It clears two more. Now you can make an accusation.
+- **Goal:** by day 110, bring the Elder's rock together with yours, by asking or by pushing.
+- **New:** engines of your own from day 8, and joining. Nobody employs you any more. Vex pays for the engines, or the court's cash box does.
+- **The harbour** believes that Odo is somebody's prisoner, and comes to free him from day 24, every 18 days, with two ships at first and six in the end. It is far too strong to be broken, and signs nothing until the two rocks are one.
+- **Asking:** the Elder comes at trust 4, once three raids have been held off. A raid counts when nothing of yours was destroyed in it. They send four orders, and show you a roof that wants mending. When they trust you, you play them recording 6.
+- **Pushing:** two engines that run, some ember, and your rock beside theirs. Everybody trusts you less for it, and the Elder not at all.
+- **The way together** takes about a minute, and you fly it with one thumb: straight, and slowly. Those you asked send ferries across in front of you. A crooked or a fast arrival costs a building or two, and never the contract. Those you push only move while you push, and a seam that gets too hot costs what stands beside it.
+- **After it,** the two are one place. Carts bring over what is dug there, people can move across for nothing, and the turrets of both meet a raid on either.
+- **The catch:** asking takes goods and time, and pushing leaves you without a witness.
+- **Recording 6.**
 
-### 7. Tribunal
+### 7. The harbour
 
-*Marlow: "About that writing. Burn it, please."*
+*Wren: "You are approaching a closed harbour with a very large rock. I must ask you to turn round."*
 
-- **Goal:** reach the courthouse by day 120, then choose an ending and survive it. The rock itself has to go there, on engines of its own.
-- **New:** nothing. This one asks for everything you have learned.
-- **On the way:** patrols set out for you from day 24, every 20 days.
-- **At the courthouse:** the clock stops, and the guard rises in two halves. Friends who trust you 3 or more bring ships of their own. So do the enemies, and whoever you refused in Crossfire is one of them.
-- **At the door:** nobody attacks, so there is time to build before you choose. A choice can be taken back until it is confirmed.
-- **Ram it:** the ending comes however well the last run is flown, because nobody else is on board to be lost. It needs no engine: this close, the rock falls in by itself. So whoever got through the guard can always finish. Veering off leads back to the door.
-- **Tell everyone:** 20 days on the air, with four raids that can all be seen coming. The rock cannot move meanwhile.
-- **Sell it:** Helion's ship waits as far away as there is room, and two ships come after you every 5 days.
-- **The catch:** friends you made come to help. So do the enemies.
-- **Plate:** the whole night, start to finish, and the truth.
+- **Goal:** reach the harbour by day 120, then choose an ending and finish it. The rock has to go there, on engines of its own.
+- **On the way:** the harbour's ships come from day 16, every 17 days. Everybody you asked flies beside you and sends something three times: Vex 350 credits, the Elder 12 crates. The more of them there are, the more ships the harbour sends.
+- **At the gate:** the clock no longer matters. You play them what you have kept, and the Elder says whose voice it is, if they came. That decides how far they believe you when it begins.
+- **Ring Wren:** a line of light runs from your ship up through four decks of homes, from lamp to lamp. He puts lamps out, and each can be seen coming. Three ferries can hold the line where there is no way round. Only days on which somebody hears you count. If nobody does for three days, he has cut the call: you ring again, and the decks that opened stay open. It takes four or five minutes.
+- **Light the engines:** sound the siren, wait until the ferries are out of a deck, and push. Your guns point where your thumb is. A seam that gets too hot costs buildings. When your edge has had enough you are back at the gate, and know better where to stand.
+- **Recording 7,** and one last call, which rings until you answer it.
 
 ## What you do, view by view
 
 ![The ten screens](screens.jpg)
+
+*Drawn before the game was built, to show the look. The README has pictures of the game itself.*
 
 Five buttons sit under your thumb: **Scan, Rock, Fleet, Trade, Comms**. A view appears when the story first needs it, so contract 1 shows only Rock and Trade.
 
@@ -262,20 +298,20 @@ Most buildings care where they stand. That is the puzzle. You begin with 1,000 c
 | Command | – | – | Runs the colony. Gives 4 power, housing for 4, air and water for 8, and room for 12 crates | Lose it and you lose the contract |
 | Mine | 260 | 2 power, 2 workers | 1 crate a day | On a seam |
 | Solar | 140 | – | 4 power | Anywhere |
-| Habitat | 220 | 1 power | Housing for 6 | Only 3 if it touches a mine, refinery or reactor |
-| Life dome | 260 | 1 power, 1 worker | Air for 12 | Anywhere |
-| Waterworks | 240 | 1 power, 1 worker | Water for 12 | On an ice seam |
+| Habitat | 220 | 1 power | Housing for 6 | Only 3 if it touches a mine or a refinery |
+| Life dome | 260 | 1 power | Air for 12 | Anywhere |
+| Waterworks | 240 | 1 power | Water for 12 | On an ice seam |
 | Refinery | 420 | 3 power, 2 workers | Doubles up to 2 mines | Only mines it touches |
 | Vault | 180 | – | Room for 20 more crates | Raiders go for it first |
 | Pop gun | 150 | 1 power, 1 worker | Shoots ships and missiles, slowly | Anywhere. Every turret reaches the whole sky |
 | Twin turret | 300, and plans for 300 | 2 power, 1 worker | The same, twice as fast, and each round hurts the gunship twice as much | Anywhere, or on top of a pop gun for the difference |
 | Missile catcher | 260, and plans for 250 | 2 power, 1 worker | Shoots down missiles, very fast. No use against ships | Anywhere. Only where missiles come: "Missiles" |
 | Shield | 450 | 3 power | Takes hits for others | Covers the 8 cells around it |
-| Reactor | 520 | 2 workers | 12 power | If destroyed, damages all it touches |
+| Canteen | 200, from contract 3 on | 1 power, 1 worker | Earns 3 credits a day from each habitat it feeds | Feeds 2 habitats that it touches, if they are quiet |
 | Silo | 420 | 2 power, 1 worker | Holds 6 warheads | Anywhere |
 | Engine | 600 | 2 power, 1 worker | Moves Anvil, burning 1 ember a day | Above one of the three engine bells on the front rim. At most three, and only on Anvil |
 
-**Plans** are ordered once, in the middle of a contract, and they last for the whole charter. They are paid for at once, and they land with the next hauler. If one is tied up here when they are ordered, it is the one after. A hauler that a raid keeps out, or that finds the rock under way, brings them later. The card shows what they cost, in how many days they land, and what each turret costs after that. A second tap, on another place, pays, so that drumming on the card buys nothing. No ground lights up until the plans are here. An order cannot be cancelled. Wherever Odo can be called and trusts us at all, he sells a copy for half as much again, and that can be used at once. He offers none while an order is on its way. Both kinds can be on their way at once. If the contract ends first, the plans are there when the next one begins, except in the open belt, where everything ends with the round. With the plans, a pop gun can be made into a twin turret where it stands. It does not shoot for the day that this takes.
+**Plans** are ordered once, in the middle of a contract, and they last for the whole charter. They are paid for at once, and they land with the next hauler. If one is tied up here when they are ordered, it is the one after. A hauler that a raid keeps out, or that finds the rock under way, brings them later. The card shows what they cost, in how many days they land, and what each turret costs after that. A second tap, on another place, pays, so that drumming on the card buys nothing. No ground lights up until the plans are here. An order cannot be cancelled. Wherever the harbour can be called and trusts us at all, it sells a copy for half as much again, and that can be used at once. It offers none while an order is on its way. Both kinds can be on their way at once. If the contract ends first, the plans are there when the next one begins, except in the open belt, where everything ends with the round. With the plans, a pop gun can be made into a twin turret where it stands. It does not shoot for the day that this takes.
 
 No turret is the best one everywhere. Two pop guns shoot as much as one twin turret for the same money and power, and need no plans, but take twice the ground and people. A missile catcher gets as many missiles as two twin turrets and never looks at a ship. Turrets alone never beat the gunship.
 
@@ -329,15 +365,15 @@ Draw a line across their rock. A short line hits hard, a long line hits wide. La
 
 ### Comms: talk
 
-A call waits until you answer. Every reply shows what it costs and what will follow. You are never tricked by the interface, only by the people.
+A call waits until you answer. While Odo is in your store room, he has a remark on most of them. Every reply shows what it costs and what will follow. You are never tricked by the interface, only by the people.
 
-You can also hire **one agent** at a time and send them to a rival to *look* (see every building), *meddle* (their turrets sleep for 10 days) or *frame* (another rival gets the blame for your next attack). A caught agent costs you 2 trust. Agents are for hire from contract 4 on. The Annex can be seen from afar, with the missile catcher that waits for yours, and nobody minds what happens to it, so there they can only meddle.
+You can also hire **one agent** at a time and send them to a rival to *look* (see every building), *meddle* (their turrets sleep for 10 days) or *frame* (another rival gets the blame for your next attack). A caught agent costs you 2 trust. Agents are for hire in contracts 4 and 5 only. The Annex can be seen from afar, with the missile catcher that waits for yours, and nobody minds what happens to it, so there they can only meddle.
 
 ### Burn: fly the rock
 
-Engines push your asteroid across the map. Use them to escape a raid, reach richer ground, or ram. They are Helion's to use between contracts, and yours to build from contract 6.
+Engines push your asteroid across the map. Use them to escape a raid, reach richer ground, or ram. They are Helion's to use between contracts, and yours to build from contract 6, where they also join rocks ("Asking and pushing").
 
-A ramming run lasts about a minute. They throw everything at you. You can **overburn** for speed, which wrecks your own engines, or **veer off** until the last few seconds. The harder and heavier you hit, the less of your own rock you lose.
+A ramming run lasts about a minute. The Elder's rock and the harbour cannot be rammed: there are people in there, and we want them beside us. Vex's rock can, by whoever insists. They throw everything at you. You can **overburn** for speed, which wrecks your own engines, or **veer off** until the last few seconds. The harder and heavier you hit, the less of your own rock you lose.
 
 ## The rules, stated exactly
 
@@ -366,12 +402,12 @@ These words mean the same thing everywhere in the game.
 | **Won** | The goal is met, even if a raid is overhead |
 | **Lost** | Command destroyed, or the deadline passed. It costs one licence |
 | **Licence** | You have three. After a loss you replay the same contract with the seams moved |
-| **Charter over** | No licences left. You keep unlocks and plates. If you had reached contract 4, the next charter may start there with two blueprints |
+| **Charter over** | No licences left. You keep what you have unlocked and found. Whoever has ever reached contract 4 may start the next charter at contract 3, with two blueprints, and with recordings 1 and 2 |
 
 ### Being fair
 
 - No damage without warning. Every raid, missile and ram is visible before it lands.
-- Money is never spent on the first tap.
+- Money is never spent on the first tap, and nothing that cannot be taken back is done on one.
 - Every ore has its own shape as well as its colour, every sound has something to see, and the buttons can swap sides for left hands.
 - Any building can be taken down for half its price.
 - A contract or a belt can be restarted from the menu at any time: the same rock from day 1, and no licence lost.
@@ -389,7 +425,7 @@ Small things make this world believable, so these are requirements, not polish.
 - **Damage** shows on the thing that was hit, on the side it was hit from.
 - **Crates** go from the store into the hold, and the hold visibly fills.
 - **Light** comes from the same side on everything, whichever way it faces.
-- **People** look at you when they lie. Except Odo, who looks away.
+- **People** blink, look about, and have a habit each. Whoever has something to hide stares.
 
 ## Blueprints
 
@@ -423,7 +459,7 @@ At the start of a charter you choose one of three captains. Each has a gift and 
 |---|---|---|
 | **The racer** | Ships and engines are a quarter faster | Repairs cost half as much again |
 | **The union rep** | Up to 9 people arrive at a time | Red alert halves rent for 10 days |
-| **The smuggler** | Can sell to Odo at any time, without a hauler | Vex starts at trust 0 |
+| **The smuggler** | Can sell to the harbour at any time, without a hauler | Vex starts at trust 0 |
 | **The botanist** | Life domes supply 18 | Will not fire burner missiles |
 | **The cartographer** | Begins each contract with three rocks scanned | Starts with 200 fewer credits |
 | **The debtor** | Starts with 600 more credits | Every tenth crate goes to Helion unpaid |
@@ -439,11 +475,11 @@ Scouts turn up things nobody expected. Each find is two or three lines and a cho
 - **A sealed vault with four locks.** Each people holds one key. You will need to be on speaking terms.
 - **Someone else's distress call.** It is thirty-one years old. It is also in your ship's own voice.
 
-A charter shows about eight of them. The aim is at least 40, so three charters in a row need not repeat one.
+A charter shows about eight. There are 44 that can turn up, and 20 more that follow from a choice, so several charters in a row need not repeat one. Where they mention the harbour, it is Wren who answers.
 
 ### Crises
 
-Late in a quick game, or in a charter with harder terms, something arrives that threatens everyone. Old enemies will sign a truce to face it.
+Late in a quick game something arrives that threatens everyone. Old enemies will sign a truce to face it.
 
 - **The caretakers.** Concord's repair machines wake up and start putting the planet back together, with your rock in it.
 - **The great tide.** The belt begins to fall inward, and every rock must burn its engines or be lost.
@@ -464,10 +500,31 @@ A game you can start with one tap and finish in 10 to 15 minutes, in the spirit 
 That kind of game wears thin when every round asks the same question. So each round here changes the question, not only the map:
 
 - **A twist on the rules.** Every round has a captain, a belt shape and often a local condition, and they pull against each other. A dusty belt with little ice is a different game from an ore rush beside Odo.
-- **A middle and an end.** Finds and rivals arrive partway through, and a crisis arrives around the tenth hauler. It never becomes only faster.
+- **A middle and an end.** Finds and rivals arrive partway through, and one crisis. It is announced when the seventh hauler has left, and arrives before the ninth leaves. On the long drift that is the fifth and the seventh. The round never becomes only faster.
 - **A hauler for each shape.** It comes every 10 days, and every 12 on the long drift, where it asks for more and the steep part starts after the fifth.
 - **More than one way to win.** Fill the hauler by mining, by trading, by freight from a second rock, or by taking crates from somebody else.
 - **Something to discover.** Quick games can turn up finds that add to your archive.
+
+### The two belts after the story
+
+Each ending leaves a belt of its own behind, for whoever has seen it. There is no captain, no code and no condition in either, and each keeps its own best.
+
+**In patches,** after ringing Wren. All four peoples trade, and no hauler comes.
+
+- Two ships dock together. Each wants its own ore, and there is seldom enough for both.
+- A ship that is filled pays, and helps: the Chelk guard you in the next raid, the Hollum bring up to six people, the Grund fill up a seam, and our own people put up a building.
+- Whoever is left short twice running stays at home. They send a dearer order, and come again once it is filled.
+- Every fifth visit is supper, for which all four want verdite. Whoever holds it is forgiven everything.
+- It ends when two peoples stay at home at once. A careful player lasts 20 to 25 minutes.
+
+**All yours,** after lighting the engines. You start with 3,000 credits, every plan and a fine colony, and nobody wants to live there.
+
+- Nobody ever moves in, and every hauler takes some of your people away. It is always the crew of one building that has had enough, and you are told which.
+- **Pay them** to stay. Half of them ask again with the next hauler, and staying gets dearer with every hauler that comes, paid or not.
+- **Close what they work in,** for good. Most of them then find something else to do.
+- **Or let them go.** Now and then there is a light on a rock that was thought empty. People without work can go and look, and come back with more people, or with money. The later it is, the fewer people they find.
+- Any building can be shut for a while and opened again, for nothing. Then it needs no workers and no power.
+- It ends when nobody is left. The score is how many haulers you saw off. Paying and closing work equally well, and best together: 22 to 29 haulers. Whoever saves everything up for the last few people may last longer, and so may whoever goes to every light, with luck up to 39.
 
 ## No two charters alike
 
@@ -475,7 +532,6 @@ The contracts and their goals keep their order, so you always know what you are 
 
 | What changes | How much |
 |---|---|
-| The truth | One of six |
 | Your captain | One of three offered, from six |
 | Finds | About eight, from at least 40 |
 | Your route | Two of nine contracts are left unplayed |
@@ -512,16 +568,21 @@ The contracts and their goals keep their order, so you always know what you are 
 - Your first rock always has ice, and a spot where a refinery can reach two mines.
 - Everything a goal needs can be found and reached in time.
 - Contract 1 of your very first charter is always the same gentle layout, with no local condition.
-- Every charter has a short **belt code**. Give it to a friend and they get the same truth, maps and rocks.
+- Every charter has a short **belt code**. Give it to a friend and they get the same maps and rocks.
 
 ### After an ending
 
-- **The belt remembers.** After *Ram it* the Chelk are scattered raiders who come with one ship fewer, and you name your new rock. After *Tell everyone* you start with a truce with everybody. After *Sell it* you start with 400 credits more, and everybody trusts you 1 less.
-- **The archive** keeps every truth and ending you have found: six truths, three endings, eighteen to collect.
-- **Harder terms.** After your first finished charter you may sign extra clauses, such as shorter deadlines or no pausing. Each one unlocks something: a hull, a warhead, a blueprint or a paint scheme.
+- **The other ending.** What happened that night is the same in every charter. What you can do differently is ask or push, burn or keep, and take the other contract in stages 3 and 5.
+- **A new charter** can start at the beginning, or at contract 3, past what teaches the game.
+- **An open belt** that follows from the ending, for good.
+- **The archive** keeps the recordings you have now, and the endings and finds of every charter. What has not been found is only counted.
 - **Nothing makes you stronger outright.** Unlocks add choices, not power.
 
 There are no adverts, no timers to pay past and no online account.
+
+### Charters from before this story
+
+Until December 2026 the game told another story: one of six culprits, drawn in secret for each charter, plates in place of recordings, and three endings at Tribunal. Nobody loses it halfway. A charter that was under way goes on in it to its end, with its own words and its own contracts 6 and 7. Every new charter is of the story on this page. Plates and endings from before stay in the archive, under "Old talk".
 
 ## Names
 
@@ -547,22 +608,13 @@ On 25 December 2026 I searched the web for the names in this game. That is not a
 
 I found no other game with *Hollum*, *Grund*, *Greyline*, *verdite* or *nightglass* in the same role. For *Helion* there is a small game called *Helion Strike*. None of the invented names is in what I could read about the 1996 game and *K240*, the game before it, but I could not read either manual. *Scatter* and the missile silo are in *K240* too, as ordinary words.
 
-## Order of work
+## How far along it is
 
-Each step ends with something you can play on your phone.
+All nine contracts, both endings, the open belt and the two belts after the story can be played. The numbers here were tuned by playing, and by scripted players that run hundreds of contracts.
 
-1. **The rock and the raid.** Contracts 1 and 2, with the opening flight, people, needs and money.
-2. **Open belt, first version.** Rising demand, belt shapes, captains and the belt of the day. It is the quickest way to learn whether the game is fun again and again.
-3. **The belt.** Scanning, settling, freight, orders and finds. Contract 3, both paths.
-4. **The people.** Calls, truces and agents. Contract 4.
-5. **The war.** Fleets, barrages and asteroid engines. Contracts 5 and 6.
-6. **The end.** Accusations, ramming and the three endings. Contract 7.
-7. **The charter.** Blueprints, flagship, all six truths, crises, sound and balance across a whole run.
-
-All costs, prices and day counts here are starting values. They will be tuned by playing, and by a robot player that runs hundreds of contracts.
+**Only an idea so far:** harder terms for later charters, such as shorter deadlines or no pausing. Each would unlock something.
 
 ## Still open
 
 1. **Names.** Hollum, Grund and the four ores stand until something better turns up.
 2. **Agents.** They stay for now, and are the first thing to cut if the game feels crowded.
-3. **Balance.** Contract 1's goal, rent and upkeep have been tested with a scripted player. Mines alone ship 176 crates, a balanced colony 322, and the best run found 485, against a goal of 240. Every other number is a starting value.

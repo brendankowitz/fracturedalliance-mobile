@@ -24,7 +24,7 @@ const gameWith = (change: Partial<Profile>): Game => { const game = new Game({ r
 const tapAgain = (name: RegExp): void => { vi.advanceTimersByTime(400); fireEvent.click(screen.getByRole('button', { name })); };
 
 it('asks before a charter that could still be won is ended, by either of the two ways', () => {
-  for (const name of [/^Sign on/, /^Start at contract 4/]) {
+  for (const name of [/^Sign on/, /^Start at contract 3/]) {
     const game = gameWith({ contract: '2', path: ['1'], plates: [1, 2, 3, 4] }), begin = vi.spyOn(game, 'startCharter').mockReturnValue();
     game.offer = 3;
     const { unmount } = render(<CaptainScreen game={game} />);

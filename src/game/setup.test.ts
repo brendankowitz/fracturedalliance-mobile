@@ -12,7 +12,7 @@ import { apply, step } from './step';
 import type { GameEvent } from './systems';
 import { buyer, priceOf } from './trade';
 
-const CARRY = { trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: PLAIN_FLAGSHIP, craters: [], refused: null, plans: [], copied: false, unlocks: [], hints: 0 };
+const CARRY = { trust: null, grudge: { kryll: 0, hollum: 0, grund: 0 }, flagship: PLAIN_FLAGSHIP, craters: [], refused: null, plans: [], copied: false, joined: null, unlocks: [], hints: 0 };
 /** Contract 1, where no raid spoils the counting. */
 const game = (setup: Partial<Setup> = {}): GameState => { const state = newGame('1', 4, { ...PLAIN, ...setup }); state.credits = 5000; return state; };
 /** Puts one up on the first ground that takes it, already finished. */
@@ -67,7 +67,7 @@ describe('blueprints', () => {
     expect(digging(state, anvil)).toBe(2);
     expect(daysLeft(state, anvil, cell)).toBe(40);
     const events = Array.from({ length: 40 }, () => { anvil.stores.ember = 0; return run(state, DAY); }).flat();
-    expect(events).toContainEqual({ type: 'dry', rock: 0, cell });
+    expect(events).toContainEqual({ type: 'dry', rock: 0, cell, ore: 'ember' });
     expect(anvil.site.seams[cell]).toBeNull();
     expect(digging(state, anvil)).toBe(0);
     expect(run(state, 3 * DAY).some((e) => e.type === 'dug')).toBe(false);

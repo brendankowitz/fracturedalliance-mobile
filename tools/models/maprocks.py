@@ -3,6 +3,7 @@
 Anvil and Tribunal are the real rocks, engines and courthouse and all, seen from further off. The rest are built here.
 """
 from lands import *
+from harbour import small
 from forge import _hex, _mix, _ramp, _noise, _new, _obj
 
 def skin(blobs, k=9.0):
@@ -164,10 +165,10 @@ def concord():
     for _ in range(46): a = q.random() * math.tau; s = q.random(); d = Vector((math.cos(a), math.sin(a), 0)) * q.uniform(.2, 2.3) * (1 - .5 * s); boulder((d.x, d.y, -2.6 - 1.2 * s), .04 + .1 * q.random() ** 3, r, q.random() * 99, 3, .45)
 
 # name: (model, frame in board px, px per unit, how far below the middle of the frame the model's origin lies)
-MAP = {'map-anvil': (None, 96, 0, 0), 'map-tribunal': (lambda: tribunal(True), 112, 0, 0), 'map-ice': (ice, 96, 27, 0), 'map-core': (core, 144, 33, 0), 'map-wreck': (wreck, 104, 29, 0), 'map-concord': (concord, 180, 32, -34), **{f'map-rock-{i}': (globals()[f'rock{i}'], 96, 28.5, 0) for i in range(1, 7)}}
+MAP = {'map-anvil': (None, 96, 0, 0), 'map-tribunal': (lambda: tribunal(True), 112, 0, 0), 'map-harbour': (small, 112, 0, 0), 'map-ice': (ice, 96, 27, 0), 'map-core': (core, 144, 33, 0), 'map-wreck': (wreck, 104, 29, 0), 'map-concord': (concord, 180, 32, -34), **{f'map-rock-{i}': (globals()[f'rock{i}'], 96, 28.5, 0) for i in range(1, 7)}}
 def setup(name):
     make, size, px, drop = MAP[name]
     if name == 'map-anvil': land(*ROCKS['home']); thrusters(); before = set(bpy.data.objects); import buildings; buildings.command(); bpy.context.view_layer.update(); [setattr(o, 'matrix_world', Matrix.Translation((-.2, .2, .0)) @ Matrix.Scale(2.3, 4) @ o.matrix_world) for o in set(bpy.data.objects) - before]; return daylight(size, size, 48, 42, PX * .212, 3)
     make()
-    if name == 'map-tribunal': return daylight(size, size, 56, 52, PX * .208, 3)
+    if name in ('map-tribunal', 'map-harbour'): return daylight(size, size, 56, 52, PX * .208, 3)
     stage(size, size, size / 2, size / 2 + drop, samples=int(os.environ.get('SPP', 96)), scale=float(os.environ.get('SCALE', 3)), ground=False, sun=4.4, exposure=.4, px=px)

@@ -48,6 +48,18 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       expect(Number((await page.getByTestId('credits').innerText()).replace(/,/g, ''))).toBeGreaterThan(before + 200);
     });
 
+    test('somebody waits: the key that rings can still be read', async ({ page }) => {
+      await comms(page, '4', 10, ['4-hello', '4-truce', '4-orders'], () => undefined);
+      await page.getByRole('button', { name: 'Rock', exact: true }).tap();
+      const key = page.locator('.key.rings');
+      await expect(key).toHaveText('Comms');
+      // Nothing is drawn over it, and it stands like its neighbour, but for its light.
+      expect(await key.evaluate((ringing) => {
+        const beside = ringing.previousElementSibling ?? ringing.nextElementSibling, stands = (one: Element | null): (string | number)[] => (one instanceof HTMLElement ? [one.offsetHeight, one.offsetTop, one.querySelector('svg')?.clientWidth ?? 0, getComputedStyle(one).display] : []);
+        return { over: getComputedStyle(ringing, '::before').content, asBeside: String(stands(ringing)) === String(stands(beside)), icon: (ringing.querySelector('svg')?.clientWidth ?? 0) > 15 };
+      })).toEqual({ over: 'none', asBeside: true, icon: true });
+    });
+
     test('a demand: put it off, then pay, and nothing is spent at the first tap on a gift', async ({ page }) => {
       await comms(page, '4', 10, ['4-hello', '4-truce', '4-orders'], (state) => { state.credits = 500; state.rocks[0].stores.greyline = 12; });
       await page.getByRole('button', { name: 'Answer' }).tap();
@@ -166,22 +178,30 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       expect([kept.blueprints.length, kept.picks, kept.path]).toEqual([2, 0, ['1', '2']]);
     });
 
-    test('skipping ahead to contract 4: two blueprints, the flight, and the first call', async ({ page }) => {
+    test('skipping ahead to contract 3: the news of Odo, two blueprints, a job, the flight, and the first calls', async ({ page }) => {
       await start(page, { ...newProfile(3), captain: 'union', contract: '4', path: ['1', '2', '3b'], flown: true, licences: 0 });
       await page.getByTestId('again').tap();
       await expectWhole(page);
-      await page.getByRole('button', { name: /Start at contract 4/ }).tap();
+      await page.getByRole('button', { name: /Start at contract 3/ }).tap();
+      for (const line of ['There were no survivors', 'This court signed no such thing', 'He sold me a clock once']) {
+        await expect(page.getByRole('dialog')).toContainText(line);
+        await page.getByTestId('answer').first().tap();
+      }
       for (const line of ['Then choose one more', 'for the rest of this charter']) {
         await expect(page.getByRole('region', { name: 'Choose a blueprint' })).toContainText(line);
         await expectWhole(page);
         await page.locator('.option').first().tap();
         await page.getByTestId('keep').tap();
       }
-      await expect(page.getByTestId('flight')).toContainText('The Magistrate');
+      await expect(page.getByText('Two jobs on my desk')).toBeVisible();
+      await expectWhole(page);
+      await page.locator('.option').first().tap();
+      await page.getByTestId('route').tap();
+      await expect(page.getByTestId('flight')).toContainText('Unclaimed');
       await page.getByTestId('skip').tap();
-      await expect(page.getByRole('dialog', { name: /Marlow/ })).toBeVisible();
+      await expect(page.getByRole('dialog')).toContainText('He was late for everything');
       await page.getByTestId('answer').first().tap();
-      await expect(page.getByRole('dialog')).toContainText('320 crates');
+      await expect(page.getByRole('dialog', { name: /Marlow/ })).toBeVisible();
     });
 
     test('Old friends: the Elder is picked as the friend, and trusts us in Comms', async ({ page }) => {

@@ -7,12 +7,11 @@ import { apply } from '../../src/game/step';
 import { newProfile, type Profile } from '../../src/progress/profile';
 import { ENDINGS, type EndingId } from '../../src/story/endings';
 import { ready } from '../balance/courthouse';
-import { again, expectWhole, KEY, start } from './between';
+import { again, broken, expectWhole, KEY, start } from './between';
 
 const MET = ['captain-marlow', 'captain-vex', 'captain-odo', 'captain-elder', '7-hello', '7-vex', '7-crew', '7-helion', '7-late', '7-steps'];
-async function open(page: Page, run: GameState | null, more: Partial<Profile> = {}): Promise<string[]> {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+async function open(page: Page, run: GameState | null, more: Partial<Profile> = {}): Promise<readonly string[]> {
+  const errors = broken(page);
   await start(page, { ...newProfile(3), truth: 'clerk', captain: 'smuggler', contract: '7', path: ['1', '2', '3a', '4', '5b', '6'], plates: [1, 2, 3, 4, 5, 6], flown: true, named: 'nobody', heard: MET, run, ...more });
   return errors;
 }

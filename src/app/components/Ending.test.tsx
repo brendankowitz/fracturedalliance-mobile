@@ -1,11 +1,12 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { newGame } from '@game/newGame';
 import { isTurret } from '@game/turrets';
 import { newCharter, newProfile, type Profile } from '@progress/profile';
 import type { EndingId } from '../../story/endings';
 import { Game } from '../Game';
 import { Session } from '../Session';
+import { loadTale } from '../story/told';
 import { CaptainScreen } from './Captains';
 import { DoorSheet } from './Door';
 import { FinaleScreen } from './Ending';
@@ -13,6 +14,7 @@ import { FinaleScreen } from './Ending';
 vi.stubGlobal('matchMedia', () => new EventTarget());
 vi.stubGlobal('ResizeObserver', class { observe = vi.fn(); disconnect = vi.fn(); });
 afterEach(cleanup);
+beforeAll(loadTale);
 
 it.each([[0, 'No engine runs, but from here we fall in by ourselves.'], [1, 'An engine gets us there sooner, but from here we would fall in without one.']])('says that the courthouse can be rammed with %i engines', (engines, said) => {
   const state = newGame('7', 3), session = new Session(state, [], false), [anvil] = state.rocks;
@@ -50,7 +52,7 @@ it('asks for the name of the next rock wherever a charter begins after a ram, an
   fireEvent.change(box, { target: { value: 'Kettle' } });
   // A charter that has ended is not worth a question.
   fireEvent.click(screen.getByTestId('sign'));
-  expect(game.profile).toMatchObject({ charter: 2, ending: null, before: 'ram', rock: 'Kettle' });
+  expect(game.profile).toMatchObject({ charter: 2, ending: null, tale: { kept: [] }, rock: 'Kettle' });
   unmount();
   const named = choosing('ram');
   named.callRock('Marlow');

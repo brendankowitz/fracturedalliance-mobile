@@ -1,8 +1,11 @@
 /** The nine contracts as data. What people say in them is in src/story, and when they say it in src/app/story. */
 import type { BeltPlan } from './belt';
 import type { Kind, Ore } from './content';
+import type { HarbourPlan } from './harbour';
+import type { JoinPlan } from './joining';
 import type { OrderPlan } from './orders';
 import type { Rival } from './state';
+import type { Tale } from './tale';
 
 export type ContractId = '1' | '2' | '3a' | '3b' | '4' | '5a' | '5b' | '6' | '7';
 /** The five buttons under the thumb. */
@@ -20,7 +23,11 @@ export type Goal =
   | { readonly kind: 'barrage'; readonly buildings: number }
   /** Break the command of either of the two, or reach this much trust with both. */
   | { readonly kind: 'breakOrPeace'; readonly trust: number }
-  | { readonly kind: 'reach'; readonly place: string };
+  | { readonly kind: 'reach'; readonly place: string }
+  /** Make somebody's rock a part of ours. Who, and what it takes, is in `joins`. */
+  | { readonly kind: 'join' }
+  /** Get to the harbour, and live through one of the two endings there. */
+  | { readonly kind: 'harbour' };
 
 export interface Raid {
   readonly day: number;
@@ -39,10 +46,16 @@ export interface ContractDef {
   readonly raids: readonly Raid[];
   /** The day a Chelk ship comes to look, and only looks. */
   readonly flyby?: number;
+  /** The day Vex's own gunship goes by. It is only seen. */
+  readonly gunship?: number;
+  /** The day Odo's boat comes to our dock, and stays. */
+  readonly guest?: number;
   /** Its map. Without one there is no belt to see. */
   readonly belt?: BeltPlan;
   /** Special orders, in the order they arrive. */
   readonly orders?: readonly OrderPlan[];
+  /** Whether the neighbours also ask for something small whenever it has been quiet for a while. */
+  readonly small?: true;
   /** Who makes demands, from which day, and how many days apart. What they ask is in src/story/people.ts. However well we parted, they start with `mostTrust` at most. */
   readonly demands?: { readonly who: Rival; readonly first: number; readonly every: number; readonly mostTrust: number };
   /** Whether rivals at peace with us offer standing deals. */
@@ -60,6 +73,10 @@ export interface ContractDef {
     /** The hits that the walls round each command take before it feels one. */
     readonly walls: Readonly<Record<'hollum' | 'grund', number>>;
   };
+  readonly joins?: JoinPlan;
+  readonly harbour?: HarbourPlan;
+  /** Where the new story goes to the court once the goal is met: what it is stormed with, if it is stormed. */
+  readonly storm?: 'ships' | 'missiles';
   /** The most trust that they start with, however well we parted. Whoever was made a friend by a blueprint is one all the same. */
   readonly mostTrust?: Readonly<Partial<Record<Rival, number>>>;
   /** Buildings that cannot be built from the first day, and the day from which they can. */
@@ -163,5 +180,51 @@ export const OPEN_BELT: ContractDef = {
 /** The same with the great tide on its way, or here. What holds the rock comes first. */
 export const FALLING_BELT: ContractDef = { ...OPEN_BELT, buildings: ['engine', ...OPEN_BELT.buildings] };
 
+// The contracts of the new story, each by itself. One that is still the old one is written so.
+
+const TALE_1: ContractDef = CONTRACTS['1'];
+
+const TALE_2: ContractDef = { ...CONTRACTS['2'], gunship: 52, guest: 70 };
+
+const TALE_3A: ContractDef = CONTRACTS['3a'];
+
+const TALE_3B: ContractDef = CONTRACTS['3b'];
+
+const TALE_4: ContractDef = CONTRACTS['4'];
+
+/** Vex's rock comes first, so that whatever looks for their home finds that, and not the court. One rock more makes room for it. */
+const WITH_COURT: BeltPlan = { rocks: 9, rivals: [{ who: 'kryll', strength: 3 }, { who: 'kryll', strength: 1, court: true }] };
+const TALE_5A: ContractDef = { ...CONTRACTS['5a'], storm: 'ships', belt: WITH_COURT, small: true };
+
+const TALE_5B: ContractDef = { ...CONTRACTS['5b'], storm: 'missiles', belt: WITH_COURT, small: true };
+
+// Won by bringing the Elder's rock to ours. The harbour comes for that again and again, and will sign nothing until it is done.
+const TALE_6: ContractDef = {
+  name: 'Crossfire', grant: 1800, goal: { kind: 'join' }, deadline: 110, plate: 6, next: ['7'], ready: true,
+  views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine'], raids: [], deals: true,
+  later: { engine: 8 }, mostTrust: { kryll: 3, hollum: 2, grund: 2 },
+  joins: { who: 'grund', trust: 4, held: 3, engines: 2, against: { who: 'hollum', first: 24, every: 18, ships: [2, 3, 4, 5, 6] } },
+  small: true,
+  orders: [
+    { day: 12, who: 'grund', ore: 'greyline', crates: 26, days: 26 },
+    { day: 36, who: 'grund', ore: 'verdite', crates: 26, days: 26 },
+    { day: 60, who: 'grund', ore: 'ember', crates: 26, days: 26 },
+    { day: 80, who: 'grund', ore: 'verdite', crates: 26, days: 26 },
+  ],
+  belt: { rocks: 9, rivals: [{ who: 'hollum', strength: 3 }, { who: 'grund', strength: 3, away: 55 }] },
+};
+
+// It can be begun by a test, and nothing leads to it before it can be played to its end.
+const TALE_7: ContractDef = {
+  name: 'The harbour', grant: 1800, goal: { kind: 'harbour' }, deadline: 120, plate: 7, next: [], ready: true,
+  views: ['scan', 'rock', 'fleet', 'trade', 'comms'], buildings: [...ARMED, 'engine'], raids: [], deals: true,
+  harbour: { against: { who: 'hollum', first: 16, every: 17 }, ships: [[2, 2, 3, 4, 4], [2, 3, 4, 5, 5], [3, 4, 5, 6, 6]], gives: [4, 40, 76] },
+  small: true,
+  belt: { rocks: 9, rivals: [{ who: 'hollum', strength: 5, away: 80, dock: true }, { who: 'kryll', strength: 3 }] },
+};
+
+const TALE_CONTRACTS: typeof CONTRACTS = { '1': TALE_1, '2': TALE_2, '3a': TALE_3A, '3b': TALE_3B, '4': TALE_4, '5a': TALE_5A, '5b': TALE_5B, '6': TALE_6, '7': TALE_7 };
+/** The contracts of the story that is being played. Whoever wants to know anything of one asks here. */
+export const contractsOf = (tale: Tale | null): typeof CONTRACTS => (tale === null ? CONTRACTS : TALE_CONTRACTS);
 /** What can really be played after a contract. */
-export const nextContracts = (id: ContractId): readonly ContractId[] => CONTRACTS[id].next.filter((next) => CONTRACTS[next].ready);
+export const nextContracts = (id: ContractId, tale: Tale | null): readonly ContractId[] => contractsOf(tale)[id].next.filter((next) => contractsOf(tale)[next].ready);

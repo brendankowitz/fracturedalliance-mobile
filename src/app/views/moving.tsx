@@ -3,21 +3,23 @@ import type { ReactElement } from 'react';
 import { beltRock, daysTo, drifted, SETTLERS } from '@game/belt';
 import { distance, type Point } from '@game/board';
 import { DAY } from '@game/content';
+import { isAtHarbour } from '@game/harbour';
 import { landsIn } from '@game/plans';
 import { burnsADay, enginesOn, flightLeft, flightPlan, type FlightPlan } from '@game/move';
 import { forecast, ramCosts, runLacks } from '@game/ram';
-import { RIVALS } from '@game/relations';
+import { bondOf, RIVALS } from '@game/relations';
 import { colonyAt, type Colony, type GameState } from '@game/state';
 import { useSure } from '../components/useSure';
 import { rockName } from '../rockName';
 import type { Session } from '../Session';
-import { atStart, SHORT } from '../story/people';
+import { atStart } from '../story/people';
+import { shortOf } from '../story/who';
 import { nameOf } from '../tells/belt';
 import { days } from '../tells/words';
 import { Card } from './Card';
 
 /** Whether it is worth talking of moving the rock at all. */
-export const canMove = (state: GameState): boolean => enginesOn(state) > 0 && state.burn.flight === null;
+export const canMove = (state: GameState): boolean => enginesOn(state) > 0 && state.burn.flight === null && !isAtHarbour(state);
 /** Opens the card for a flight to a place, or beside a rock. */
 export function planMove(session: Session, to: Point, beside: number | null): void {
   session.looks.map = { rock: beside, from: 0, pull: null, spot: { x: to.x, y: to.y, beside } };
@@ -37,7 +39,7 @@ function reach(state: GameState, { ends, flown }: FlightPlan, beside: number | n
 
 /** Everything that a flight costs and brings, before anything is burned. */
 export function MoveCard({ session, spot, back, gone }: { readonly session: Session; readonly spot: Point & { readonly beside: number | null }; readonly back: () => void; readonly gone: () => void }): ReactElement {
-  const { state } = session, { asked, ask } = useSure<'fly'>(), plan = flightPlan(state, spot, spot.beside), { ember } = state.rocks[0].stores, short = plan.lasts < plan.days;
+  const { state } = session, plan = flightPlan(state, spot, spot.beside), { ember } = state.rocks[0].stores, short = plan.lasts < plan.days, { asked, ask } = useSure<'fly'>(`${spot.x} ${spot.y} ${spot.beside} ${plan.ember} ${short}`);
   const late = plan.missed > 0 && state.plans.coming.some(({ kind }) => landsIn(state, kind) <= plan.flown);
   const cost = plan.ember === 0 ? 'no ember' : `${plan.ember} ember`, has = `we have ${ember}`;
   return (
@@ -77,9 +79,9 @@ export function UnderWay({ session, close }: { readonly session: Session; readon
 
 /** What it does to us in the eyes of all three, whether their command breaks or not. */
 function grief(state: GameState, { rock, owner }: Colony): string {
-  const { lost, truce, blamed } = ramCosts(state, rock), others = RIVALS.filter((who) => who !== owner && lost[who] > 0).map((who) => `, ${SHORT[who]} −${lost[who]}`);
-  if (blamed !== null) return `${atStart(SHORT[blamed])} gets the blame, so it costs no trust.`;
-  return `${truce ? 'Truce over. ' : ''}Trust: ${owner === 'us' ? '' : SHORT[owner]} 0 and a grudge${others.join('')}.`;
+  const { lost, truce, blamed } = ramCosts(state, rock), others = RIVALS.filter((who) => who !== owner && lost[who] > 0 && bondOf(state, who) === null).map((who) => `, ${shortOf(who, state)} −${lost[who]}`);
+  if (blamed !== null) return `${atStart(shortOf(blamed, state))} gets the blame, so it costs no trust.`;
+  return `${truce ? 'Truce over. ' : ''}Trust: ${owner === 'us' ? '' : shortOf(owner, state)} 0 and a grudge${others.join('')}.`;
 }
 
 /** Flying into somebody. The first tap says what it will cost, and what is likely to be left. */

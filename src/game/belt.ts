@@ -11,6 +11,7 @@ import { DAY, ORES, RESERVE_DAYS, type Ore, type Seam } from './content';
 import { lateFeeOf, lateFeeStays } from './fleet';
 import { ambush, freightTrip, halve, newRoute, resale, route, runFreight, type Ambush, type Cargo, type Route } from './freight';
 import { journey, moveJourneys, sendOff, type Journey } from './journeys';
+import { pieceOf, wayBetween } from './pieces';
 import { newRival, rebuild } from './rival';
 import { mixSeed } from './rng';
 import { seek, seeker, type Seeker } from './seeker';
@@ -23,7 +24,7 @@ export interface BeltPlan {
   /** How many, with Anvil and the rivals'. A wreck field has some wrecks besides. */
   readonly rocks: number;
   /** How well built each of them is, from 1 to 5. */
-  readonly rivals: readonly { readonly who: Rival; readonly strength: number; /** Whether the courthouse stands on it. */ readonly court?: true }[];
+  readonly rivals: readonly { readonly who: Rival; readonly strength: number; /** Whether the courthouse stands on it. */ readonly court?: true; /** Whether it is the harbour, where nobody has ever dug. */ readonly dock?: true; /** About how far from Anvil they live, where it matters. */ readonly away?: number }[];
   /** Left to the seed when it is not given. */
   readonly shape?: ShapeId;
   /** An ore that Anvil has none of, so that it has to be found. */
@@ -33,7 +34,7 @@ export interface BeltPlan {
 }
 
 /** Rocks on the map as they are drawn. Each is a picture in design/art. */
-const LOOKS = ['map-anvil', 'map-rock-1', 'map-rock-2', 'map-rock-3', 'map-rock-4', 'map-rock-5', 'map-rock-6', 'map-ice', 'map-core', 'map-wreck', 'map-tribunal', 'map-helion'] as const;
+const LOOKS = ['map-anvil', 'map-rock-1', 'map-rock-2', 'map-rock-3', 'map-rock-4', 'map-rock-5', 'map-rock-6', 'map-ice', 'map-core', 'map-wreck', 'map-tribunal', 'map-helion', 'map-harbour'] as const;
 export type RockLook = (typeof LOOKS)[number];
 
 export interface BeltRock extends Point {
@@ -139,7 +140,7 @@ export function siteOf(state: GameState, { id, rich, ice }: BeltRock): Site {
 /** The minefields on a straight way from one rock to another. */
 export function minesBetween(state: GameState, from: number, to: number): Point[] {
   const a = beltRock(state, from), b = beltRock(state, to);
-  if (a === undefined || b === undefined) return [];
+  if (a === undefined || b === undefined || wayBetween(state, from, to) !== null) return [];
   const x = b.x - a.x, y = b.y - a.y, long = x * x + y * y;
   return state.belt.mines.filter((mine) => {
     const along = Math.max(0, Math.min(1, ((mine.x - a.x) * x + (mine.y - a.y) * y) / long));
@@ -149,13 +150,13 @@ export function minesBetween(state: GameState, from: number, to: number): Point[
 
 /** What to say of mines on the way. On a slow orbit the way moves while a ship is on it, so nobody can be sure. */
 export const mineRisk = (state: GameState, from: number, to: number, cost: string): string | null =>
-  state.belt.mines.length === 0 ? null : state.belt.shape === 'orbit' ? 'There may be mines on the way' : minesBetween(state, from, to).length > 0 ? `Mines on the way: ${cost}` : null;
+  state.belt.mines.length === 0 || wayBetween(state, from, to) !== null ? null : state.belt.shape === 'orbit' ? 'There may be mines on the way' : minesBetween(state, from, to).length > 0 ? `Mines on the way: ${cost}` : null;
 
 /** The rock in the middle of a long drift, when it is somebody's and lies between these two. It stays the same one when Anvil moves. */
 function gate(state: GameState, from: number, to: number): BeltRock | null {
   const { shape: kind, map } = state.belt, a = beltRock(state, from), b = beltRock(state, to);
-  if (kind !== 'drift' || a === undefined || b === undefined) return null;
-  const middle = map.filter(({ id }) => id !== 0).sort((one, other) => one.y - other.y)[Math.floor(map.length / 2)];
+  if (kind !== 'drift' || a === undefined || b === undefined || wayBetween(state, from, to) !== null) return null;
+  const others = map.filter(({ id }) => id !== 0 && pieceOf(state, id) === undefined).sort((one, other) => one.y - other.y), middle = others[Math.floor((others.length + 1) / 2)];
   return middle === undefined || middle.owner === null || (middle.y - a.y) * (middle.y - b.y) >= 0 ? null : middle;
 }
 
@@ -212,13 +213,15 @@ export function settleTrip(state: GameState, from: number, to: number): Trip {
     : home.people < people + stay ? `Needs ${people + stay - home.people} more people here first` : short(state, credits);
   return { days: inDays(ticksTo(state, from, to, SETTLERS.speed)), credits, people, trouble, risk: mineRisk(state, from, to, 'we will lose 1') };
 }
+/** What can be in the way of moving people, besides money. */
+export const NO_ROOM = 'No room for more people there', NONE_SPARE = 'Too few people here to spare any';
 /** Moving people between two rocks of ours: as many as there is room for, up to a shipload. */
 export function moveTrip(state: GameState, from: number, to: number): Trip {
   const home = colonyAt(state, from), there = colonyAt(state, to), toll = tollFor(state, from, to);
   const spare = Math.max(0, (home?.people ?? 0) - SETTLERS.stay), room = there === undefined ? 0 : Math.max(0, roomIn(supply(state, there)) - there.people - coming(state, to));
   return {
     days: inDays(ticksTo(state, from, to, SETTLERS.speed)), credits: toll, people: Math.min(SETTLERS.people, spare, room), risk: mineRisk(state, from, to, 'we will lose 1'),
-    trouble: there?.owner !== 'us' || home?.owner !== 'us' ? 'Not our rock' : room === 0 ? 'No room for more people there' : spare === 0 ? 'Too few people here to spare any' : short(state, toll),
+    trouble: there?.owner !== 'us' || home?.owner !== 'us' ? 'Not our rock' : room === 0 ? NO_ROOM : spare === 0 ? NONE_SPARE : short(state, toll),
   };
 }
 
@@ -331,6 +334,8 @@ function giveUp(state: GameState, events: GameEvent[]): void {
     for (const mine of state.belt.routes) mine.sold ||= mine.from === colony.rock || mine.to === colony.rock;
     const rock = beltRock(state, colony.rock);
     if (rock !== undefined) rock.owner = null;
+    // It lies beside us as before, but it is no part of our place any more.
+    state.joining.pieces = state.joining.pieces.filter((piece) => piece.rock !== colony.rock);
     events.push({ type: 'given up', rock: colony.rock });
     if (colony.people > 0) goBack(state, 'settlers', colony.rock, 0, events, colony.people);
   }

@@ -117,6 +117,17 @@ it('fills in every blank of every line about an order', () => {
   }
 });
 
+it('speaks in each call of the order that it is about, while two of one buyer are open', () => {
+  const state = on('3b', 23), older = orderOf(state, 'grund');
+  if (older === undefined) throw new Error('The Elder wants nothing');
+  state.orders.open.push({ ...older, id: 99, crates: 77, due: older.due + 20 * DAY });
+  ring(state, 'grund', 'orderOffer', [], 99);
+  const words = (): string => waitingCall(state, 'grund')?.lines.join(' ') ?? '';
+  expect(words()).toContain(String(older.crates));
+  state.relations.calls = state.relations.calls.filter(({ order }) => order !== older.id);
+  expect(words()).toContain('77');
+});
+
 describe('a clue', () => {
   it('has a day for every call of contracts 3 to 6, and for no call that does not exist', () => {
     const all = TRUTHS.flatMap(({ tell, falseTrail }) => [...tell.calls, ...falseTrail.calls]), ids = all.map(({ id }) => id);

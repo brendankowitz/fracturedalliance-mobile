@@ -10,6 +10,7 @@ import { count, flag, list, number, one, orNull, shape } from './check';
 import { TICKS_PER_SECOND } from './content';
 import { CONTEMPT } from './contempt';
 import { isHome } from './fleet';
+import { barred } from './joining';
 import { burnsADay, lieBeside, skyOver } from './move';
 import { inPicture, strike } from './raid';
 import { changeTrust, isBlamed, MOST_TRUST, provoke, RIVALS, silence, whatIf } from './relations';
@@ -167,7 +168,9 @@ export const RUN_UP = 24;
 export function runLacks(state: GameState, target: number): string | null {
   const need = burnsADay(state), left = hauler(state), [anvil] = state.rocks, there = colonyAt(state, target), ours = ({ side }: { readonly side: Side }): boolean => side === 'us';
   if (there === undefined || inPieces(state, target)) return 'Nobody lives there';
+  if (there.owner === 'us') return 'That rock is ours';
   if (onOurSide(state, target)) return OUR_SIDE;
+  if (barred(state, target) !== null) return barred(state, target);
   if (guardsRecord(state, target)) return RECORD;
   // What flies over either rock would hang in the air for the whole run, and come down on whatever is left.
   return enginesOf(anvil).length === 0 ? 'Needs a working engine' : state.burn.flight !== null ? 'We are under way' : skyOver(anvil) !== null ? skyOver(anvil)
@@ -201,7 +204,7 @@ export function ramCosts(state: GameState, rock: number): { readonly lost: Reado
 
 /** The player's own way into a run. An ending that calls for one can go straight to `beginRun`, which asks for nothing. */
 export function askRun(state: GameState, target: number, events: GameEvent[]): void {
-  if (runLacks(state, target) !== null || colonyAt(state, target)?.owner === 'us') return;
+  if (runLacks(state, target) !== null) return;
   state.rocks[0].stores.ember -= burnsADay(state);
   beginRun(state, target, events);
 }

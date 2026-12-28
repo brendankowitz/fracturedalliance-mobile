@@ -3,6 +3,8 @@ import { expect, it } from 'vitest';
 import { step } from '@game/step';
 import { newWarship } from '@game/hulls';
 import { newGame } from '@game/newGame';
+import { PLAIN } from '@game/rules';
+import { NEW_TALE } from '@game/tale';
 import { ALTITUDE, inPicture } from '@game/raid';
 import { newBuilding, type Colony } from '@game/state';
 import { ground } from '@game/board';
@@ -74,4 +76,37 @@ it('takes a tap on the cloth of a flag for the building it stands at, and not fo
   state.crisis.marks = [];
   draw();
   expect(tap(-8, -36)).toEqual({ type: 'cell', cell: back.cell });
+});
+
+/** Every picture that can be seen, for whoever looks for one of them. */
+const seen = (view: Container): Container[] => (view.visible && view.alpha > 0 ? [view, ...view.children.flatMap(seen)] : []);
+const wearing = (view: Container, tint: number): number => seen(view).filter((each) => 'tint' in each && each.tint === tint).length;
+
+it('keeps the light of the halls away from the title', () => {
+  const state = newGame('1', 4, { ...PLAIN, tale: NEW_TALE }), stage = new Container(), board = new Board({ screen: { width: 390, height: 844 }, stage } as unknown as Application, ART);
+  state.tick = 60 * DAY;
+  board.draw(state, 0, { kind: null, cell: null, title: { hauler: null, wide: false, dusk: 0, passers: [] } }, 0, 0.016);
+  expect(wearing(stage, 0xffc988)).toBe(0);
+  board.draw(state, 0, { kind: null, cell: null }, 0, 0.016);
+  expect(wearing(stage, 0xffc988)).toBeGreaterThan(0);
+});
+
+it('has no hauler at the dock while the last visitor of contract 2 leaves', () => {
+  const docking = new Texture({ source: Texture.WHITE.source }), art: Art = { ...ART, turning: (name) => (name === 'docking' ? Array<Texture>(40).fill(docking) : []) };
+  const state = newGame('2', 4, { ...PLAIN, tale: NEW_TALE }), stage = new Container(), board = new Board({ screen: { width: 390, height: 844 }, stage } as unknown as Application, art);
+  state.tick = 10 * DAY;
+  const haulers = (parting?: number): number => { for (let n = 0; n < 60; n += 1) board.draw(state, 0, { kind: null, cell: null, ...(parting === undefined ? {} : { parting }) }, 0, 0.016); return seen(stage).filter((each) => 'texture' in each && each.texture === docking).length; };
+  expect(haulers()).toBe(1);
+  expect(haulers(0)).toBe(0);
+});
+
+it('fetches the ships that leave the court only for whoever sees the court', () => {
+  const asked: string[] = [], art: Art = { ...ART, turning: (name) => { asked.push(name); return []; } };
+  const draw = (state: ReturnType<typeof newGame>, rock: number): void => { new Board({ screen: { width: 390, height: 844 }, stage: new Container() } as unknown as Application, art).draw(state, rock, { kind: null, cell: null }, 0, 0.016); };
+  const old = newGame('5a', 4), tale = newGame('5a', 4, { ...PLAIN, tale: NEW_TALE });
+  for (const { rock } of old.rocks) draw(old, rock);
+  draw(tale, 0);
+  expect(asked).not.toContain('freighter');
+  draw(tale, tale.storm.rock ?? NaN);
+  expect(asked).toContain('freighter');
 });

@@ -5,7 +5,8 @@ import { breaksTruce } from './fleet';
 import { lookOf, WAR } from './hulls';
 import { newGame } from './newGame';
 import { launch, planRaid, strike, warning } from './raid';
-import { agentDays, AGENTS, atPeace, canSend, canSign, canVisit, DEMAND, dealWith, GIFT, giftFor, homeOf, ifMet, isRaiding, provoke, raidsBy, relations, RIVALS, shipsIfMet, TRUCE, truceLeft } from './relations';
+import { NEW_TALE } from './tale';
+import { agentDays, AGENTS, atPeace, canAnger, canGift, canSend, canSign, canVisit, DEMAND, dealWith, GIFT, giftFor, homeOf, ifMet, isRaiding, provoke, raidsBy, relations, ring, RIVALS, shipsIfMet, speak, TRUCE, truceLeft } from './relations';
 import { PLAIN, STANDARD } from './rules';
 import { newBuilding, type GameState, type Rival } from './state';
 import { isTurret } from './turrets';
@@ -27,6 +28,16 @@ function calm(trust = 3, contract: '4' | '5a' = '5a'): GameState {
   return state;
 }
 const about = (state: GameState, who: Rival): string[] => state.relations.calls.filter((call) => call.who === who).map((call) => call.about);
+
+it('says everything once before anything twice in the new story, and as ever in the old one', () => {
+  const lines = (tale: typeof NEW_TALE | null): readonly number[] => {
+    const state = newGame('6', 8, { ...PLAIN, tale });
+    return Array.from({ length: 6 }, () => { ring(state, 'hollum', 'attack', []); speak(state, 'grund', 'greeting'); expect(relations.slice?.whole(state.relations)).toBe(true); return state.relations.calls.at(-1)?.line ?? -1; });
+  };
+  const told = lines(NEW_TALE), [first = 0, ...later] = lines(null);
+  expect(new Set(told.map((line) => line % 6)).size).toBe(6);
+  expect(later).toEqual([2, 4, 6, 8, 10].map((n) => first + n));
+});
 
 describe('a truce', () => {
   it('is offered once at trust 3, and can be signed then and not before', () => {
@@ -569,5 +580,28 @@ describe('in a war', () => {
     const help = state.rocks[0].ships.filter(({ side, hull }) => side === 'us' && hull === 'raider');
     expect(help.map((ship) => [ship.most, lookOf(ship, state.relations.helper)])).toEqual([[WAR.raider.hp, 'grund'], [WAR.raider.hp, 'grund']]);
     expect(state.fleet.ships).toHaveLength(1);
+  });
+});
+
+describe('once the court has been opened', () => {
+  const after = (vex: 'asked' | 'stormed' | null, contract: '6' | '7' = '6'): GameState => {
+    const state = newGame(contract, 8, { ...PLAIN, tale: { kept: [], burned: [], vex, elder: contract === '7' ? 'asked' : null } });
+    state.relations.trust.kryll = 0;
+    return state;
+  };
+  const comes = (state: GameState): boolean => days(state, 60).some((event) => event.type === 'raid' && event.who === 'kryll');
+  it('Vex never comes for us again, whatever they think of us', () => {
+    expect(comes(after(null))).toBe(true);
+    for (const vex of ['asked', 'stormed'] as const) for (const contract of ['6', '7'] as const) {
+      const state = after(vex, contract);
+      expect(canAnger(state, 'kryll')).toBe(false);
+      expect(comes(state)).toBe(false);
+      expect(about(state, 'kryll')).not.toContain('attack');
+    }
+  });
+  it('a friend still signs and takes gifts, and an empty court does neither', () => {
+    const [friend, empty] = [after('asked'), after('stormed')];
+    for (const state of [friend, empty]) { state.relations.trust.kryll = 3; state.rocks[0].stores.greyline = GIFT.crates; }
+    expect([friend, empty].map((state) => [canSign(state, 'kryll'), canGift(state, 'kryll', 'greyline')])).toEqual([[true, true], [false, false]]);
   });
 });

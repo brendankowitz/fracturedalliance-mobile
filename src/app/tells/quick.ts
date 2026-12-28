@@ -15,7 +15,8 @@ export const quickTells: Tells = {
   },
   cues: { drilled: { name: 'built', pitch: -5 }, haulerFull: { name: 'gate' }, haulerShort: { name: 'powerCut' }, giftsOffered: { name: 'call' }, giftTaken: { name: 'built' } },
   urgent(state) {
-    if (state.mode !== 'quick' || state.quick.full) return null;
+    // The two belts after the new story ask for no amount.
+    if (state.mode !== 'quick' || state.quick.scenario !== null || state.quick.full) return null;
     const clock = hauler(state), ask = askOf(state, state.quick.hauler), hold = aboard(state), left = staysFor(state);
     if (!clock.docked || left > 2 * DAY) return null;
     const short = ask.crates - hold.all;

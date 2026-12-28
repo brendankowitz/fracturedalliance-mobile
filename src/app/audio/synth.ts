@@ -57,6 +57,28 @@ export const RECIPES: Readonly<Record<CueName, readonly Layer[]>> = {
     { wave: 'sine', at: 0.12, from: 1175, to: 1175, seconds: 0.09, level: 0.13 },
     { wave: 'sine', at: 0.24, from: 880, to: 880, seconds: 0.12, level: 0.13 },
   ],
+  // The pane of glass is what rings: struck softly, a third and a fifth, and left to ring out.
+  ring: [[0, 659], [0.17, 831], [0.34, 988], [0.8, 831], [0.97, 988]].flatMap(([at = 0, pitch = 0]) => [
+    { wave: 'sine', at, from: pitch, to: pitch, seconds: 0.85, attack: 0.012, level: 0.095 },
+    { wave: 'sine', at, from: pitch * 2.76, to: pitch * 2.76, seconds: 0.22, attack: 0.006, level: 0.02 },
+  ] as const),
+  // The same glass, touched twice.
+  chime: [[0, 831], [0.13, 1109]].flatMap(([at = 0, pitch = 0]) => [
+    { wave: 'sine', at, from: pitch, to: pitch, seconds: 0.5, attack: 0.012, level: 0.07 },
+    { wave: 'sine', at, from: pitch * 2.76, to: pitch * 2.76, seconds: 0.14, attack: 0.006, level: 0.012 },
+  ] as const),
+  // Three short, three long, three short, through a bad line.
+  sos: [
+    ...([[0, 0.07], [0.14, 0.07], [0.28, 0.07], [0.5, 0.2], [0.78, 0.2], [1.06, 0.2], [1.38, 0.07], [1.52, 0.07], [1.66, 0.07]] as const).map(([at, seconds]) => ({ wave: 'triangle', at, from: 740, to: 734, seconds: seconds + 0.05, attack: 0.012, level: 0.12 } as const)),
+    { wave: 'noise', filter: 'bandpass', q: 0.8, from: 2300, to: 1500, seconds: 1.9, attack: 0.1, level: 0.045 },
+    ...[0.11, 0.43, 0.7, 1.29, 1.6].map((at) => ({ wave: 'noise', filter: 'highpass', q: 1, at, from: 3000, to: 2200, seconds: 0.035, attack: 0.003, level: 0.09 } as const)),
+  ],
+  // The line opens: a small click, and air.
+  answer: [
+    { wave: 'triangle', from: 300, to: 180, seconds: 0.04, attack: 0.003, level: 0.16 },
+    { wave: 'sine', at: 0.03, from: 520, to: 880, seconds: 0.16, attack: 0.03, level: 0.07 },
+    { wave: 'noise', filter: 'bandpass', q: 1, at: 0.02, from: 1200, to: 2600, seconds: 0.22, attack: 0.05, level: 0.06 },
+  ],
   siren: [
     { wave: 'sawtooth', from: 330, to: 560, seconds: 0.42, attack: 0.05, level: 0.13 },
     { wave: 'sawtooth', at: 0.42, from: 560, to: 330, seconds: 0.42, attack: 0.02, level: 0.13 },
@@ -133,6 +155,80 @@ export const RECIPES: Readonly<Record<CueName, readonly Layer[]>> = {
     { wave: 'noise', filter: 'lowpass', q: 0.7, at: 1.05, from: 4200, to: 90, seconds: 3.4, attack: 0.004, level: 0.7 },
     { wave: 'noise', filter: 'lowpass', q: 0.7, at: 1.9, from: 420, to: 60, seconds: 4, attack: 0.6, level: 0.4 },
   ],
+  // Something very heavy is set down, and settles.
+  thud: [
+    { wave: 'sine', from: 82, to: 27, seconds: 1.3, level: 0.55 },
+    { wave: 'noise', filter: 'lowpass', q: 0.8, from: 620, to: 70, seconds: 1.6, attack: 0.02, level: 0.4 },
+  ],
+  // One turn of stone against stone. They come one over the other, so that it never stops.
+  grind: [
+    { wave: 'noise', filter: 'bandpass', q: 2.6, from: 150, to: 340, seconds: 2, attack: 0.7, level: 0.5 },
+    { wave: 'noise', filter: 'bandpass', q: 8, at: 0.3, from: 760, to: 540, seconds: 1.5, attack: 0.6, level: 0.16 },
+    { wave: 'sawtooth', from: 37, to: 31, seconds: 2, attack: 0.6, level: 0.14 },
+  ],
+  // Somebody comes on the old channel: a breath of static, and a click.
+  hail: [
+    { wave: 'noise', filter: 'bandpass', q: 1.2, from: 1900, to: 1300, seconds: 0.16, attack: 0.03, level: 0.07 },
+    { wave: 'sine', at: 0.13, from: 620, to: 560, seconds: 0.07, level: 0.08 },
+  ],
+  // One turn of a small pump that gives somebody air. It is played lower and more faintly as the air runs out.
+  pip: [
+    { wave: 'sine', from: 392, to: 370, seconds: 0.34, attack: 0.05, level: 0.13 },
+    { wave: 'noise', filter: 'bandpass', q: 1.6, from: 520, to: 900, seconds: 0.5, attack: 0.2, level: 0.09 },
+  ],
+  // Knuckles on a hull from the inside: twice, and once more.
+  knock: [0, 0.2, 0.56].flatMap((at) => [
+    { wave: 'sine', at, from: 210, to: 118, seconds: 0.16, attack: 0.002, level: 0.4 },
+    { wave: 'triangle', at, from: 640, to: 590, seconds: 0.24, attack: 0.002, level: 0.09 },
+    { wave: 'noise', filter: 'lowpass', q: 1, at, from: 1500, to: 300, seconds: 0.05, attack: 0.002, level: 0.3 },
+  ] as const),
+  // Somebody a long time ago puts down a switch on a line that is open.
+  click: [
+    { wave: 'noise', filter: 'highpass', q: 1, from: 2600, to: 2100, seconds: 0.03, attack: 0.001, level: 0.32 },
+    { wave: 'sine', at: 0.012, from: 340, to: 180, seconds: 0.07, attack: 0.002, level: 0.26 },
+    { wave: 'noise', filter: 'lowpass', q: 0.6, at: 0.1, from: 900, to: 700, seconds: 1.5, attack: 0.3, level: 0.035 },
+  ],
+  // The light falls on us.
+  glare: [
+    { wave: 'sawtooth', from: 98, to: 104, seconds: 0.9, attack: 0.05, level: 0.12 },
+    { wave: 'sine', from: 1240, to: 1310, seconds: 0.7, attack: 0.03, level: 0.07 },
+  ],
+  // Each begins once the line has opened, and is over half a second later.
+  // A small desk bell, very politely, and a sigh.
+  ownMarlow: [
+    { wave: 'sine', at: 0.16, from: 1568, to: 1568, seconds: 0.3, attack: 0.004, level: 0.07 },
+    { wave: 'sine', at: 0.16, from: 4320, to: 4320, seconds: 0.09, attack: 0.002, level: 0.018 },
+    { wave: 'noise', filter: 'bandpass', q: 1.2, at: 0.3, from: 1100, to: 480, seconds: 0.3, attack: 0.09, level: 0.06 },
+  ],
+  // The gavel, twice.
+  ownVex: [0.16, 0.34].flatMap((at) => [
+    { wave: 'sine', at, from: 235, to: 128, seconds: 0.13, attack: 0.002, level: 0.19 },
+    { wave: 'triangle', at, from: 810, to: 700, seconds: 0.05, attack: 0.002, level: 0.09 },
+    { wave: 'noise', filter: 'lowpass', q: 1, at, from: 2400, to: 500, seconds: 0.03, attack: 0.001, level: 0.13 },
+  ] as const),
+  // A wooden spoon on the edge of the pot, and one bubble.
+  ownOdo: [
+    { wave: 'triangle', at: 0.16, from: 612, to: 604, seconds: 0.24, attack: 0.002, level: 0.13 },
+    { wave: 'sine', at: 0.16, from: 1655, to: 1640, seconds: 0.12, attack: 0.002, level: 0.045 },
+    { wave: 'sine', at: 0.38, from: 210, to: 560, seconds: 0.11, attack: 0.02, level: 0.15 },
+  ],
+  // Stone that hums. A small speaker leaves the lowest out, so there is a fifth and an octave above it.
+  ownElder: [
+    { wave: 'sine', at: 0.16, from: 98, to: 94, seconds: 0.5, attack: 0.14, level: 0.1 },
+    { wave: 'triangle', at: 0.16, from: 196, to: 188, seconds: 0.5, attack: 0.17, level: 0.08 },
+    { wave: 'sine', at: 0.2, from: 294, to: 282, seconds: 0.44, attack: 0.17, level: 0.045 },
+  ],
+  // A plug goes in, and the switchboard says so, a little too quickly.
+  ownWren: [
+    { wave: 'noise', filter: 'highpass', q: 1, at: 0.16, from: 2500, to: 2000, seconds: 0.03, attack: 0.001, level: 0.12 },
+    ...[0.24, 0.32, 0.4].map((at) => ({ wave: 'sine', at, from: 1046, to: 1040, seconds: 0.055, attack: 0.008, level: 0.08 } as const)),
+  ],
+  // Our own handset: it crackles, and somebody lets go of the button.
+  ownCrew: [
+    { wave: 'noise', filter: 'bandpass', q: 1.6, at: 0.16, from: 1700, to: 2300, seconds: 0.12, attack: 0.006, level: 0.13 },
+    { wave: 'triangle', at: 0.29, from: 698, to: 698, seconds: 0.09, attack: 0.006, level: 0.1 },
+    { wave: 'triangle', at: 0.39, from: 932, to: 932, seconds: 0.12, attack: 0.006, level: 0.1 },
+  ],
   won: [
     { wave: 'triangle', from: 392, to: 392, seconds: 0.16, level: 0.15 },
     { wave: 'triangle', at: 0.15, from: 523, to: 523, seconds: 0.16, level: 0.15 },
@@ -168,14 +264,14 @@ function noiseOf(context: BaseAudioContext): AudioBuffer {
 }
 
 /** The last stage everything passes through, so that several cues at once squash rather than clip. */
-export function createOutput(context: BaseAudioContext): AudioNode {
+export function createOutput(context: BaseAudioContext, into: AudioNode): AudioNode {
   const compressor = context.createDynamicsCompressor();
   compressor.threshold.value = -14;
   compressor.knee.value = 8;
   compressor.ratio.value = 8;
   compressor.attack.value = 0.003;
   compressor.release.value = 0.2;
-  compressor.connect(context.destination);
+  compressor.connect(into);
   return compressor;
 }
 
