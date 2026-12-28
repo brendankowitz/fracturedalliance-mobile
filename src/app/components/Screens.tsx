@@ -83,7 +83,8 @@ function waiting(profile: Profile): { readonly line: string; readonly button: st
   if (licences <= 0) return { line: 'Your charter is over. There is always another.', button: 'See how it ended' };
   if (run !== null) return { line: `${goalOf(run).text}, day ${dayOf(run)}.`, button: 'Carry on' };
   if (ending !== null) return { line: `${ENDINGS[ending].name}: that is how it ended.`, button: 'See it again' };
-  if (ended !== null) return { line: `${taleWords().AFTER[ended].name}: that is how it ended.`, button: 'See it again' };
+  // The title does without the words of the new story.
+  if (ended !== null) return { line: 'This charter has come to its end.', button: 'See it again' };
   if (undecided(profile) !== null) return { line: 'Your miners have found a recording.', button: 'Listen to it' };
   if (isParting(profile)) return { line: 'Somebody is on the line.', button: 'Answer' };
   if (blueprintsFor(profile).length > 0) return { line: 'A blueprint is waiting to be chosen.', button: 'Choose it' };
@@ -198,9 +199,27 @@ export function LostScreen({ game }: { readonly game: Game }): ReactElement {
         {talk !== null && <Said talk={talk} at={{ tale, contract: outcome?.contract ?? profile.contract }} />}
         <p className="aside">
           {!over ? 'The next rock has its ore in different places. Your blueprints come with you.'
-            : `You keep ${known === 0 ? 'all you have learned' : known === 1 ? 'your plate' : `your ${known} plates`}. The next charter has other captains${tale === null ? ', other rocks and another truth' : ' and other rocks'}.${canSkipAhead(profile) ? ` It may even start at contract ${tale === null ? 4 : 3}, with two blueprints.` : ''}`}
+            : `You keep ${known === 0 ? 'all you have learned' : known === 1 ? 'your plate' : `your ${known} plates`}. The next charter has other captains${tale === null ? ', other rocks and a new story' : ' and other rocks'}.${canSkipAhead(profile) ? ' It may even start at contract 3, with two blueprints.' : ''}`}
         </p>
         <button type="button" className="go whole" data-testid="again" autoFocus onClick={() => { if (over) game.offerCharter(); else game.play(); }}>{over ? 'Choose a new captain' : 'Try again'}</button>
+        <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Title</button>
+      </div>
+    </div>
+  );
+}
+
+/** While the words of the new story are fetched. Mostly they are here before anybody could read this, so it comes late. */
+export function WordsScreen({ game }: { readonly game: Game }): ReactElement {
+  const [again, setAgain] = useState(false), [going, setGoing] = useState(false), { wordless } = game;
+  const retry = (): void => {
+    // What fails twice may be the release that is kept.
+    if (again || wordless === 'silent') { setGoing(true); game.leaveForNewest(); } else { setAgain(true); void game.fetchWords(); }
+  };
+  return (
+    <div className={`over solid ${wordless === null ? 'late' : ''}`} role={wordless === null ? 'status' : 'alert'}>
+      <div className="metal sheet">
+        <div className="led center">{wordless === null ? <><h2>Fetching the story</h2><p>This can take a moment.</p></> : <><h2 className="red">The story did not come</h2><p>Check your connection and try again. Your save is as you left it.</p></>}</div>
+        {wordless !== null && <button type="button" className="go whole" data-testid="words-again" disabled={going} onClick={retry}>{going ? 'One moment' : 'Try again'}</button>}
         <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Title</button>
       </div>
     </div>

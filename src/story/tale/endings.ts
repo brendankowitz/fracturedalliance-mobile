@@ -116,7 +116,10 @@ const FORCE: TaleEnding = {
     note: 'Concord is whole, and quiet, and yours. Nobody trusts you.',
     calls: [
       { who: 'marlow', look: 'advisor', lines: ['Good morning, Your Majesty. There are no messages.', 'There are never any messages. I did check that the glass was working.'] },
-      { who: 'vex', lines: ['Your permit to exist has been granted. You granted it. I have filed it under "awkward".'] },
+      { ...VEX, who: 'vex', lines: ['Your permit to exist has been granted. You granted it. I have filed it under "awkward".'] },
+      // Nobody whom we forced rings. They write, and our crew bring it.
+      { ...NO_VEX, who: 'crew', lines: ['There is a form from Vex, captain. Your permit to exist has been granted. It says that you granted it.', 'It is filed under "awkward". There is a copy for us.'] },
+      { ...NO_ELDER, who: 'crew', lines: ['There is a stone from the Elder, captain, with a note tied to it. The note says "Another day".', 'Nobody saw who brought it.'] },
     ],
   },
 };

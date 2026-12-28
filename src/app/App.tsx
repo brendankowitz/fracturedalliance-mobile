@@ -15,7 +15,7 @@ import { Play } from './components/Play';
 import { RecordingScreen } from './components/Recording';
 import { RescueOver } from './components/Rescue';
 import { SettingsScreen } from './components/Settings';
-import { FlightOver, GraphicsLost, LostScreen, PlateScreen, Sideways, Title } from './components/Screens';
+import { FlightOver, GraphicsLost, LostScreen, PlateScreen, Sideways, Title, WordsScreen } from './components/Screens';
 
 /** Where on the picture a finger is. */
 function where(event: PointerEvent): Point {
@@ -48,6 +48,7 @@ export function App({ game }: { readonly game: Game }): ReactElement {
           <button type="button" className="go whole" onClick={() => { if (failed) startAfresh(true); else { setFailed(true); void game.start(); } }}>Try again</button>
         </div></div>
       )}
+      {screen === 'words' && <WordsScreen game={game} />}
       {screen === 'title' && <Title game={game} />}
       {screen === 'flight' && <FlightOver game={game} />}
       {screen === 'guest' && game.rescue !== null && <RescueOver game={game} rescue={game.rescue} />}

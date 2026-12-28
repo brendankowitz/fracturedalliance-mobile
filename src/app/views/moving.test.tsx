@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { flightPlan } from '@game/move';
 import type { GameState } from '@game/state';
@@ -28,6 +29,17 @@ it('says how many haulers a flight misses', () => {
   state.plans.coming = [{ kind: 'turret', after: null }];
   expect(card(state, 122)).toContain('The hauler finds us');
   expect(card(state, 90)).toContain('We miss the next hauler, and the plans. The one after brings them.');
+});
+
+it('asks again when another place is picked after the first tap', () => {
+  const state = ready(3, { strength: 4, engines: 1 }), session = new Session(state, [], true), to = (y: number): ReactElement => <MoveCard session={session} spot={{ x: 20, y, beside: null }} back={() => undefined} gone={() => undefined} />;
+  const { rerender } = render(to(122)), fly = (): string | null => screen.getByTestId('fly').textContent;
+  state.rocks[0].stores.ember = 90;
+  rerender(to(122));
+  fireEvent.click(screen.getByTestId('fly'));
+  expect(fly()).toMatch(/^Really/);
+  rerender(to(90));
+  expect(fly()).toBe('Light the engines');
 });
 
 it('says before the second tap what ramming somebody does to all their trust', () => {

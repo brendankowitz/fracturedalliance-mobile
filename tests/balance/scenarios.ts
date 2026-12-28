@@ -73,20 +73,35 @@ function inPatches(state: GameState, careful: boolean): void {
 
 /** What it can do without, the first first. What keeps the others breathing is not on it. */
 const SHUTS: readonly Kind[] = ['refinery', 'canteen', 'mine', 'popgun', 'turret'];
-/** Three ways of taking care: pay them for as long as there is money, close whatever they are tired of, or whichever of the two is cheaper this time. The fourth looks for a way never to lose: it closes every time, and puts up a pop gun where that stood. */
-export type Way = 'pays' | 'shuts' | 'both' | 'guns';
+/**
+ * Three ways of taking care: pay them for as long as there is money, close whatever they are tired of, or whichever of the
+ * two is cheaper this time. The other three look for a way never to lose. One closes every time, and puts up a pop gun where
+ * that stood. The second closes everything first, behind shields, and saves all its money for the last few people. The last
+ * never pays anybody: it closes every time, and frees whoever it takes to go to every light.
+ */
+export type Way = 'pays' | 'shuts' | 'both' | 'guns' | 'late' | 'light';
+const FEW = 5;
+/** Some shut even what is still at work, so that enough people are free to go to the light, and opens it again after. */
+function freeForLight(state: GameState): void {
+  const [anvil] = state.rocks, { light } = state.owned;
+  if (light === null || light.back !== null) { for (const b of anvil.buildings) if (b.shut === true && !isClosed(state, b)) apply(state, { type: 'shut', rock: 0, cell: b.cell }); return; }
+  if (anvil.people < light.needs) return;
+  for (const b of anvil.buildings) if (idleOn(state) < light.needs && b.shut !== true && BUILDINGS[b.kind].workers > 0) apply(state, { type: 'shut', rock: 0, cell: b.cell });
+}
 function inOwned(state: GameState, careful: boolean, way: Way): void {
   const [anvil] = state.rocks, clock = hauler(state), store = storeSize(anvil), { owned } = state;
   if (clock.docked) for (const ore of ORES) apply(state, { type: 'load', rock: 0, ore, crates: 99 });
   if (!careful) { if (state.tick % (3 * DAY) === 0 && !build(state, 'mine', 0)) build(state, 'vault', 0); return; }
   mend(state);
-  if (way === 'guns') {
+  if (way === 'guns' || way === 'light') {
+    if (way === 'light') { freeForLight(state); apply(state, { type: 'sendOut' }); }
     if (clock.docked) apply(state, { type: 'closeDown' });
     const closed = anvil.buildings.find((b) => isClosed(state, b));
     if (closed !== undefined) apply(state, { type: 'scrap', rock: 0, cell: closed.cell });
     if (anvil.buildings.filter((b) => isTurret(b) && b.shut !== true).length < Math.max(1, anvil.people)) build(state, 'popgun', 0);
     return;
   }
+  if (way === 'late') freeForLight(state);
   // Whoever has no work can go and look.
   if (owned.light !== null && owned.light.back === null) {
     if (idleOn(state) >= owned.light.needs) apply(state, { type: 'sendOut' });
@@ -95,16 +110,17 @@ function inOwned(state: GameState, careful: boolean, way: Way): void {
   if (clock.docked && staysFor(state) <= DAY && owned.answer === null) {
     const guns = anvil.buildings.filter((b) => isTurret(b) && b.on).length, dear = crew !== undefined && isTurret(crew) && guns <= 1 + owned.seen / 4;
     // Together: money while it is cheap for how many it keeps, and never the last guns.
-    const pay = way === 'pays' || (way === 'both' && (dear || cost < 0.55 * state.credits));
+    const pay = way === 'pays' || (way === 'late' && (anvil.people <= FEW || dear || crew === undefined)) || (way === 'both' && (dear || cost < 0.55 * state.credits));
     if (pay && pays) apply(state, { type: 'keepPeople' });
     else if (way !== 'pays' && !dear && goAnyway(wantOut(state)) < wantOut(state)) apply(state, { type: 'closeDown' });
   }
   const plan = supply(state, anvil, true);
   // Guns first: whoever is short of workers shuts what matters least.
   if (plan.workersUsed > anvil.people) { for (const kind of SHUTS) { const b = anvil.buildings.find((one) => one.kind === kind && one.shut !== true && finished(one)); if (b !== undefined) { apply(state, { type: 'shut', rock: 0, cell: b.cell }); return; } } }
-  const guns = anvil.buildings.filter((b) => isTurret(b) && b.shut !== true).length, wantGuns = Math.min(8, 1 + owned.seen / 2), keep = way === 'shuts' ? 100 : cost * 0.6;
+  const guns = anvil.buildings.filter((b) => isTurret(b) && b.shut !== true).length, wantGuns = Math.min(8, 1 + owned.seen / 2), keep = way === 'shuts' || way === 'late' ? 100 : cost * 0.6;
+  if (way === 'late' && owned.seen > 3 && have(state, 'shield') < 2 && state.credits > 2000 && build(state, 'shield', 1000)) return;
   // Money is no use to whoever shuts things: it buys work for those who stay, and room for it.
-  if (way === 'shuts' && anvil.buildings.filter((b) => BUILDINGS[b.kind].workers > 0 && b.on).length < 5) {
+  if ((way === 'shuts' || way === 'late') && anvil.buildings.filter((b) => BUILDINGS[b.kind].workers > 0 && b.on).length < 5) {
     if (build(state, 'mine', 100) || build(state, 'turret', 100)) return;
     const closed = anvil.buildings.find((b) => isClosed(state, b));
     if (closed !== undefined) apply(state, { type: 'scrap', rock: 0, cell: closed.cell });

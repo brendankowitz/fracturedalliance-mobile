@@ -422,7 +422,7 @@ describe('an older tab with the same save', () => {
     tab.startCharter('union', false);
     old.set({ sound: false });
     old.title();
-    expect(store.saved).toMatchObject({ charter: 2, seed: 5, contract: '1', ending: null, before: 'tell', captain: 'union', plates: [1, 2, 3, 4, 5, 6, 7], settings: { sound: false } });
+    expect(store.saved).toMatchObject({ charter: 2, seed: 5, contract: '1', ending: null, before: null, tale: { kept: [] }, captain: 'union', plates: [1, 2, 3, 4, 5, 6, 7], settings: { sound: false } });
     // And it can begin the one after that itself.
     old.offerCharter(6);
     old.startCharter('union', false);

@@ -83,7 +83,7 @@ it('counts the walls of a command in a sentence of its own', () => {
 });
 
 it.each([['way', 'Day 79. Still to do: reach the courthouse.'], ['door', 'Day 79, at the courthouse.'], ['sell', 'Day 79. Still to do: bring it to Helion’s ship.']] as const)('says in a whole sentence how far Tribunal got: %s', (phase, said) => {
-  const game = gameWith(JSON.stringify(newProfile(3))), state = newGame('7', 3);
+  const game = gameWith(JSON.stringify({ ...newProfile(3), captain: 'union' })), state = newGame('7', 3);
   state.court.phase = phase;
   game.outcome = { contract: '7', day: 79, goal: goalOf(state), reason: 'command', said: null };
   render(<LostScreen game={game} />);

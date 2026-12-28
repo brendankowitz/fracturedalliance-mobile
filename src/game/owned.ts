@@ -25,8 +25,7 @@ export interface OwnedState {
   crew: number | null;
   /** What was done about them. */
   answer: 'paid' | 'closed' | null;
-  /** How often anybody was paid, and how many of those who were still want to go. */
-  stays: number;
+  /** How many of those who were paid still want to go. */
   kept: number;
   /** Buildings that were closed for good. */
   closed: number[];
@@ -68,10 +67,13 @@ export function goingOf(state: GameState): { readonly lack: number; readonly of:
   const { air, water } = supply(state, anvil);
   return { lack, of: air < water ? 'air' : 'water', crew: goersOf({ ...state, rocks: [{ ...anvil, people: anvil.people - lack }, ...state.rocks.slice(1)] }) };
 }
-/** What they want for staying. */
+/**
+ * What they want for staying. Every hauler makes it dearer, whether anybody was paid before it or not. If it only grew
+ * with each time they are paid, whoever closes everything first could keep the last few for hours with what that saved.
+ */
 export function stayCost(state: GameState): number {
   let each = 120;
-  for (let n = 0; n < state.owned.stays; n += 1) each *= 1.2;
+  for (let n = 0; n < state.owned.seen; n += 1) each *= 1.16;
   return Math.round((wantOut(state) * each) / 10) * 10;
 }
 /** The building whose crew leaves next, while it still stands. */
@@ -98,6 +100,8 @@ function nextCrew(state: GameState): void {
   const able = state.rocks[0].buildings.filter((b) => BUILDINGS[b.kind].workers > 0 && b.on);
   state.owned.crew = able[rollFor(state, 32)(able.length)]?.id ?? null;
 }
+/** Fewer and fewer still live out there as time goes by, or whoever goes to every light would hold out for hours. */
+const found = (roll: number, seen: number): number => Math.max(1, roll - Math.floor(seen / 6));
 /** The first light is seen after five haulers or seven, and the others after six more each. No raid sets out in those days. */
 const LIGHTS = { from: 5, every: 6 } as const;
 function lookAround(state: GameState, events: GameEvent[]): void {
@@ -106,7 +110,7 @@ function lookAround(state: GameState, events: GameEvent[]): void {
   owned.light = null;
   if (owned.seen < first || (owned.seen - first) % LIGHTS.every !== 0) return;
   const is = roll(2) === 0 ? 'people' : 'money', needs = 3 + roll(4);
-  owned.light = { is, needs, brings: is === 'people' ? needs + 1 + roll(3) : 100 * (6 + 2 * owned.seen + roll(5)), back: null };
+  owned.light = { is, needs, brings: is === 'people' ? found(needs + 1 + roll(3), owned.seen) : 100 * (6 + 2 * owned.seen + roll(5)), back: null };
   events.push({ type: 'lightSeen' });
 }
 /** Whoever was sent is back, with what they have found. */
@@ -123,11 +127,11 @@ export const owned: System = {
   slice: {
     name: 'owned',
     whole: shape<OwnedState>({
-      seen: count, crew: orNull(count), answer: one(null, 'paid', 'closed'), stays: count, kept: count, closed: list(count),
+      seen: count, crew: orNull(count), answer: one(null, 'paid', 'closed'), kept: count, closed: list(count),
       light: orNull(shape<Light>({ is: one('people', 'money'), needs: count, brings: count, back: orNull(count) })),
     }),
   },
-  start(state) { state.owned = { seen: 0, crew: null, answer: null, stays: 0, kept: 0, closed: [], light: null }; },
+  start(state) { state.owned = { seen: 0, crew: null, answer: null, kept: 0, closed: [], light: null }; },
   apply(state, command: Command, events) {
     const { owned: now, rocks: [anvil] } = state;
     switch (command.type) {
@@ -181,7 +185,7 @@ export const owned: System = {
     const people = goersOf(state), kept = now.answer === 'paid' ? Math.ceil(wantOut(state) / 2) : 0;
     anvil.people -= people;
     if (people > 0) events.push({ type: 'left', rock: 0, people });
-    Object.assign(now, { seen: seen + 1, stays: now.stays + Number(now.answer === 'paid'), kept, answer: null });
+    Object.assign(now, { seen: seen + 1, kept, answer: null });
     comeBack(state, events);
     if (anvil.people <= 0 && now.light?.back == null) { state.result = 'lost'; events.push({ type: 'lost' }); return; }
     nextCrew(state);

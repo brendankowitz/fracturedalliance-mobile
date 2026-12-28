@@ -312,7 +312,7 @@ function RockPanel({ session }: { readonly session: Session }): ReactElement {
 
 /** People for a rock that is a part of our place, whenever the advice asks for them. */
 function Movers({ session }: { readonly session: Session }): ReactElement | null {
-  const { asked, ask } = useSure<'move'>(), { state, colony, rock } = session, best = sendersTo(state, rock);
+  const { state, colony, rock } = session, best = sendersTo(state, rock), { asked, ask } = useSure<'move'>(`${rock} ${best?.from} ${best?.trip.credits}`);
   // Whoever would have to come from far away is sent in Scan, which shows the way.
   if (best === null || !wantsPeople(state, colony) || !isBeside(state, best.from, rock)) return null;
   const { from, trip, refused } = best, coming = areComing(state, rock) ? 'On their way' : refused;

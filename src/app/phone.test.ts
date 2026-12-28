@@ -78,5 +78,6 @@ it('lets go of the pictures of the show before it flies', async () => {
   game.play();
   expect(game.screen).toBe('captain');
   game.startCharter('union', false);
-  expect(stage.did).toEqual(['hold 0', 'flight']);
+  // The words of the story come first.
+  await vi.waitFor(() => { expect(stage.did).toEqual(['hold 0', 'flight']); }, 10_000);
 });

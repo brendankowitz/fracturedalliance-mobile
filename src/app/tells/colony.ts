@@ -69,7 +69,8 @@ export const colonyTells: Tells = {
     const glued = (kind: Kind): boolean => colony.buildings.some((b) => b.kind === kind && markOn(state, b) === 'glue'), first = (kind: Kind): string => `Tap the glued ${BUILDINGS[kind].name.toLowerCase()}, and our people go there first.`;
     if (colony.people > Math.min(now.air, now.water)) {
       const need = now.air < now.water ? 'air' : 'water';
-      return `Not enough ${need}. ${glued(MAKES[need]) ? first(MAKES[need]) : `People will leave on the next ${lander(state)}.`}`;
+      // The hauler only lands on the first of our rocks. From the others people leave without it.
+      return `Not enough ${need}. ${glued(MAKES[need]) ? first(MAKES[need]) : colony.rock === 0 ? `People will leave on the next ${lander(state)}.` : 'People will leave if this goes on.'}`;
     }
     if (colony.rock !== 0 && colony.people === 0) return areComing(state, colony.rock) ? peopleFor(state, colony) : `Nobody lives here. ${peopleFor(state, colony)}`;
     if (idle(state, colony)) {

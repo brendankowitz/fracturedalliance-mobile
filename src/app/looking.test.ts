@@ -1,11 +1,13 @@
-import { expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import { beginJoin } from '@game/joining';
 import { homeOf } from '@game/relations';
 import { apply, step } from '@game/step';
 import { taleFrom } from '@progress/address';
 import { deal } from '@progress/profile';
 import { Game } from './Game';
+import { loadTale } from './story/told';
 
+beforeAll(loadTale);
 vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: false }));
 const shown: { frame: (seconds: number) => void } = { frame: () => undefined };
 vi.mock('@render/Stage', () => ({
