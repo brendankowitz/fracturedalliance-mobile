@@ -1,10 +1,12 @@
 /** What is said in contract 1 of the new story. Whatever teaches the game is as it always was. The neighbours are new. */
-import { CONTRACT_STORY, type ContractStory } from '../contracts';
+import { CONTRACT_STORY } from '../contracts';
+import type { TaleContract } from './types';
 
 const { '1': old } = CONTRACT_STORY;
 
-export const contract1: ContractStory = {
+export const contract1: TaleContract = {
   ...old,
+  opening: old.opening.map((call) => (call.id === 'hello' ? { ...call, voiced: ['hello-1', 'hello-2'] } : call)),
   mid: [
     ...old.mid,
     {
@@ -28,5 +30,6 @@ export const contract1: ContractStory = {
       replies: [{ text: 'That is kind of you' }],
     },
   ],
-  won: { who: 'marlow', lines: ['240 crates! Head office has rung a bell. I did not know we had a bell.', 'Did your miners find a scrap of old metal, by any chance? You paused, captain.'] },
+  won: [{ who: 'marlow', lines: ['240 crates! Head office has rung a bell. I did not know we had a bell.', 'Did your miners find a scrap of old metal, by any chance? You paused, captain.'] }],
+  lost: { deadline: [old.lost.deadline], command: [old.lost.command] },
 };

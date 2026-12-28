@@ -20,9 +20,13 @@ function open(tale: Tale | null, settings: Partial<Settings> = {}) {
   return { game, flip, isOn, saved: (): Settings => (JSON.parse(text ?? '') as { settings: Settings }).settings };
 }
 
-it('has a switch for the voices only where somebody speaks', () => {
-  open(null);
-  expect(screen.queryByRole('switch', { name: /Voices/ })).toBeNull();
+it('turns the music off by itself, and with the sound until it has been set', () => {
+  const { flip, isOn, saved } = open(null);
+  expect([isOn('Sound'), isOn('Music')]).toEqual([true, true]);
+  flip('Sound');
+  expect([isOn('Sound'), isOn('Music'), isOn('Voices')]).toEqual([false, false, false]);
+  flip('Music');
+  expect(saved()).toMatchObject({ sound: false, music: true, voices: null });
 });
 it('turns the voices off and leaves the sound on, and keeps that', () => {
   const { flip, isOn, saved } = open(NEW_TALE);

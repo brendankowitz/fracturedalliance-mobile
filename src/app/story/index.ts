@@ -45,7 +45,9 @@ function helloFrom(who: TaleSpeaker, state: GameState, heard: readonly string[])
   const { captain } = state;
   // Nobody has met Odo for the first time since his ship was lost.
   if (captain === null || heard.includes(LASTING + who) || (who === 'odo' && isWrens(state)) || !(who === 'marlow' || who === 'vex' || who === 'odo' || who === 'elder')) return null;
-  return { id: LASTING + who, who, lines: CAPTAINS[captain].hello[who], replies: [{ text: 'Hello', then: [] }] };
+  const lines = CAPTAINS[captain].hello[who];
+  // Marlow is the first to speak to anybody, and is heard.
+  return { id: LASTING + who, who, lines, ...(who === 'marlow' ? { voiced: lines.map((_, n) => `hello-${captain}-${String(n + 1)}`) } : {}), replies: [{ text: 'Hello', then: [] }] };
 }
 /** A call that waited under Comms, after their hello when they have never spoken to this captain. */
 export function greeted(state: GameState, heard: readonly string[], call: Call): Call {

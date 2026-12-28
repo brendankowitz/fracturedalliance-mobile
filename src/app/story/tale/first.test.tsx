@@ -54,7 +54,7 @@ describe('contracts 1 and 2', () => {
     expect(all.filter(({ id }) => before.has(id)).length).toBeGreaterThan(2);
     for (const call of all) {
       expect(now.get(call.id), call.id).toBe(before.get(call.id));
-      expect([...TALE_STORY[contract].opening, ...TALE_STORY[contract].mid]).toContain(call);
+      expect([...TALE_STORY[contract].opening, ...TALE_STORY[contract].mid]).toContainEqual(expect.objectContaining(call));
     }
     // And everybody new has their say as well.
     for (const { id } of TALE_STORY[contract].mid) if (!all.some((old) => old.id === id)) expect(now.has(id), id).toBe(true);

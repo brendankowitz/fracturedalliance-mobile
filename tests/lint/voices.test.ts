@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { spokenIn } from '../../src/app/audio/speech';
+import { CAPTAINS } from '../../src/story/captains';
+import * as contract1 from '../../src/story/tale/contract-1';
 import * as contract2 from '../../src/story/tale/contract-2';
 import * as contract3 from '../../src/story/tale/contract-3';
 import * as contract6 from '../../src/story/tale/contract-6';
@@ -23,7 +25,7 @@ function named(thing: unknown, found: Map<string, string>): Map<string, string> 
   for (const each of Object.values(thing)) named(each, found);
   return found;
 }
-const LINES = named([contract2, contract3, contract6, contract7, COURT, TALE_ENDINGS, RECORDINGS], new Map(Object.entries(RESCUE_LINES)));
+const LINES = named([contract1, contract2, contract3, contract6, contract7, COURT, TALE_ENDINGS, RECORDINGS], new Map([...Object.entries(RESCUE_LINES), ...Object.entries(CAPTAINS).flatMap(([captain, { says, hello }]): [string, string][] => [[`pick-${captain}`, says], ...hello.marlow.map((line, n): [string, string] => [`hello-${captain}-${String(n + 1)}`, line])])]));
 function wrongIn(folder: string): string[] {
   return (existsSync(folder) ? readdirSync(folder) : []).flatMap((file) => {
     const text = LINES.get(file.replace(/\.mp3$/, ''));
@@ -33,9 +35,9 @@ function wrongIn(folder: string): string[] {
 }
 
 it('every recorded voice belongs to a line, and is no longer than it should be', () => { expect(wrongIn('design/voices')).toEqual([]); });
-it('they are no more than 7 MB together', () => {
+it('they are no more than 8 MB together', () => {
   const folder = 'design/voices', bytes = (existsSync(folder) ? readdirSync(folder) : []).reduce((sum, file) => sum + statSync(join(folder, file)).size, 0);
-  expect(bytes).toBeLessThan(7_000_000);
+  expect(bytes).toBeLessThan(8_000_000);
 });
 it('finds what is wrong with them', () => {
   const folder = mkdtempSync(join(tmpdir(), 'voices-'));
@@ -45,3 +47,7 @@ it('finds what is wrong with them', () => {
   } finally { rmSync(folder, { recursive: true }); }
 });
 it('knows the lines that are to be recorded', () => { expect(LINES.size).toBeGreaterThan(170); });
+it('every piece of music is there, and is no bigger than a phone should have to fetch for it', () => {
+  const sizes = readdirSync('design/music').sort().map((file) => [file, statSync(join('design/music', file)).size < 1_500_000]);
+  expect(sizes).toEqual([['battle.mp3', true], ['calm-1.mp3', true], ['calm-2.mp3', true], ['title.mp3', true]]);
+});

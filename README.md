@@ -132,7 +132,8 @@ rendered with Blender. Ships are rendered at 24 headings and turrets at 72, unde
 
 **Every noise is ours too, and made in code.** Clay, stone, metal and glass are struck, scraped and blown up in Python, and packed
 into one small file. Until it has come, the game makes each noise itself, with Web Audio. The voices of the key scenes are
-recorded with ElevenLabs' synthetic voices.
+recorded with ElevenLabs' synthetic voices. The title theme and
+the music for a fight were made with Suno, and the calm pieces with ElevenLabs.
 
 **Balance is played, not guessed.** Scripted players run whole contracts on many rocks, some of them careful and some of them
 not. Only building mines loses. Growing a colony wins. Silence mostly loses where talking wins. Every way through the
