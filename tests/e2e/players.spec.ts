@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import type { Profile } from '../../src/progress/profile';
-import { expectWhole, KEY, start } from './between';
+import { expectWhole, KEY, skipOpening, start } from './between';
 
 const SAVES = JSON.parse(readFileSync('tests/saves/version-3.json', 'utf8')) as Record<string, Profile>, WORDS = /assets\/tale-[^/]+\.js/;
 const save = (name: string): Profile => { const found = SAVES[name]; if (found === undefined) throw new Error(`No save ${name}`); return found; };
@@ -19,7 +19,7 @@ test('the title fetches nothing of the new story, and the first charter does', a
   await expect(page.getByTestId('sign')).toBeVisible();
   expect(words).toEqual([]);
   await page.getByTestId('sign').tap();
-  await expect(page.getByTestId('flight')).toBeVisible();
+  await skipOpening(page);
   expect(words).toHaveLength(1);
 });
 

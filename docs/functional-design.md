@@ -85,6 +85,10 @@ There are no walls of text. The story arrives as calls of two or three lines, re
 
 - **Calls come on the glass:** a pane over the rock, with the colony still at work behind it. The clock waits. Some calls ring until somebody answers.
 - **Voices are optional, and the text always stays.** The lines of the key scenes, Marlow's first words to each captain, and a few words from each captain when they are looked at can have a recorded voice. Everything that is said is also written, a line without a recording is simply read, and "Voices" in the settings turns them off.
+- **Three short scenes** take 13 to 14 seconds each, with hardly a word, and a Skip button from the start. Each is seen once in a charter, and never again after a restart. With less movement they are still pictures that fade.
+  - **The opening** comes before the first flight of your first charter. The last crew of Anvil walks up to the hauler with lanterns, and one of them turns off the lights. The rock lies dark. Then *Late Fee* comes, a single lantern walks down, and the lamps and the engines come on. The flight goes on from that very picture.
+  - **The new light** comes in contract 1, on day 32, just before Odo calls about it. In the Elder's halls one window lights up, then all the others, the great hall, the steps, and the lamp on the top. We go back and back, until it is a new star over Anvil.
+  - **Odo's ship goes dark** comes after the flight to contract 3, just before the news of him. Half of his ship drifts far out in the belt. Its last two lamps go out, one after the other. Nobody is seen, and nothing says who did it. Only the small green lamp still blinks.
 - **Four scenes have a screen of their own:** Odo's ship leaving, the flight to fetch him, the court, and the harbour. The flight takes about a minute, gets kinder after every second failure, and can never cost you the contract. Whoever has flown it once can **skip** it in every later charter, just as the way to a new contract can always be skipped.
 
 ## The people

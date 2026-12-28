@@ -22,6 +22,7 @@ import { BALANCED, besides, GUARDED, play } from '../balance/player';
 import { HABITS, playBelt } from '../balance/quick';
 import { SENSIBLE, settle } from '../balance/settler';
 import { film, readyToFilm } from './film';
+import { skipOpening } from '../e2e/between';
 
 const KEY = 'fractured-alliance.profile.2';
 /** Somebody who has got this far, and has kept every recording on the way. */
@@ -64,6 +65,7 @@ test('flight', async ({ page }) => {
   await open(page);
   await page.getByTestId('start').tap();
   await page.getByTestId('sign').tap();
+  await skipOpening(page);
   await page.waitForTimeout(4600);
   await snap(page, 'flight');
 });

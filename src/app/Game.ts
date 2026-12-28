@@ -16,6 +16,8 @@ import {
 import type { Noise } from '@render/joining/Meeting';
 import { motion } from '@render/motion';
 import { PARTING } from '@render/paths';
+import type { SceneId } from '@render/scenes/tell';
+import type { Told } from '@render/scenes/Told';
 import type { SceneName, Scenes, Stage } from '@render/Stage';
 import type { CaptainId } from '../story/captains';
 import type { EndingId } from '../story/endings';
@@ -30,6 +32,7 @@ import { Show } from './director';
 import { Voyage } from './flight';
 import { offline } from './offline';
 import { ANVIL, rockName } from './rockName';
+import { awaitsLight, HAS_SCENES, isPastLight, LIGHT, losesOdo, opens, SEEN, Showing } from './scenes';
 import { Session } from './Session';
 import { lastWord } from './story';
 import { isTold, loadTale } from './story/told';
@@ -53,7 +56,9 @@ interface Errand {
   load(bare: boolean): Promise<() => void>;
 }
 export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'recording' | 'parting' | 'lost' | 'over' | 'choice'
-  | 'words' | 'captain' | 'name' | 'finale' | 'blueprint' | 'belt' | 'beltOver' | 'archive' | 'settings' | 'guest' | 'ended';
+  | 'words' | 'captain' | 'name' | 'finale' | 'blueprint' | 'belt' | 'beltOver' | 'archive' | 'settings' | 'guest' | 'ended'
+  /** A short scene of the story. The first of all keeps the music of the title, and the others have none. */
+  | 'opening' | 'scene';
 /** What the last contract came to, for the screens after it. */
 export interface Outcome { readonly contract: ContractId; readonly day: number; readonly goal: Progress; readonly reason: 'late' | 'command' | 'gaveUp';
   /** Somebody's last word on it. Nobody has one for a captain who gave up. */
@@ -88,7 +93,7 @@ const SIDEWAYS = '(pointer: coarse) and (orientation: landscape) and (min-width:
 
 /** The screens that ask something, and whether a charter still waits for the answer. */
 const ASKED: Partial<Record<Screen, (profile: Profile) => boolean>> = {
-  captain: isUntouched, recording: (profile) => undecided(profile) !== null, parting: isParting, blueprint: (profile) => blueprintsFor(profile).length > 0, choice: (profile) => choicesOf(profile).length > 0, name: mustName, flight: ({ run, flown }) => run === null && !flown,
+  captain: isUntouched, recording: (profile) => undecided(profile) !== null, parting: isParting, blueprint: (profile) => blueprintsFor(profile).length > 0, choice: (profile) => choicesOf(profile).length > 0, name: mustName, flight: ({ run, flown }) => run === null && !flown, opening: ({ run, flown }) => run === null && !flown,
 };
 
 export class Game {
@@ -106,6 +111,10 @@ export class Game {
   rescue: Fetching | null = null;
   /** The courthouse, while we are inside. See `openHall`. */
   hall: Reading | null = null;
+  /** The short scene of the story that is up. */
+  showing: Showing | null = null;
+  /** The same on the canvas, as soon as it is there. */
+  #told: Told | null = null;
   profile: Profile;
   session: Session | null = null;
   outcome: Outcome | null = null;
@@ -182,7 +191,7 @@ export class Game {
   /** For whoever is a guest here, and has something new to show. */
   redraw(): void { this.#changed(); }
   #changed(): void { this.version += 1; for (const watcher of this.#watchers) watcher(); }
-  #go(screen: Screen): void { this.#letGo(); this.screen = screen; if (screen !== 'guest') { this.rescue?.breakOff(); this.hall?.breakOff(); } this.#changed(); }
+  #go(screen: Screen): void { this.#letGo(); this.screen = screen; if (screen !== 'guest') { this.rescue?.breakOff(); this.hall?.breakOff(); } if (screen !== 'opening' && screen !== 'scene') { this.showing = null; this.#told = null; } this.#changed(); }
 
   attach(host: HTMLElement): void {
     if (this.#host !== null) return;
@@ -378,15 +387,18 @@ export class Game {
     if (run === null && !flown) this.#fly(); else this.#begin(run ?? deal(profile), run !== null);
   }
   /** Shows the captains for a new charter. The one being played goes on until one of them is chosen. */
-  offerCharter(seed = freshSeed()): void { this.offer = seed; this.#go('captain'); }
+  offerCharter(seed = freshSeed()): void { this.offer = seed; if (this.profile.charter === 1 && isUntouched(this.profile)) this.#bring('opening'); this.#go('captain'); }
   startCharter(captain: CaptainId, ahead: boolean): void {
     this.#tell(true, `captain ${this.offer}`, () => {
       if (!this.#catchUp()) return;
-      this.profile = newCharter(this.profile, this.offer, captain, ahead);
+      const signed = newCharter(this.profile, this.offer, captain, ahead);
+      this.profile = { ...signed, heard: [...signed.heard, HAS_SCENES] };
       this.named = false;
       this.session = null;
+      // Only whoever has just signed sees how it begins. Who comes back later goes on with the flight.
+      const first = opens(this.profile);
       this.#save();
-      this.play();
+      if (first) this.show('opening', () => { this.play(); }); else this.play();
     });
   }
   pick(id: BlueprintId, friend: Friend | null): void { if (!this.#catchUp()) return; this.profile = pick(this.profile, id, friend); this.#save(); this.play(); }
@@ -473,7 +485,47 @@ export class Game {
     this.#begin(newGame('2', this.offer, scenario === null ? setupOf(this.offer) : scenarioSetup(scenario), 'quick'), false);
   }
 
+  // The short scenes of the story
+  /** Gets one ready, so that nobody waits for it when it is due. */
+  #bring(id: SceneId): void { void import('@render/scenes/tellings').then(({ TELLINGS }) => { this.#stage?.bring(TELLINGS[id].needs); }, () => undefined); }
+  /** Shows one, and then goes on with `then`. Without a canvas there is nothing to show it on. */
+  show(id: SceneId, then: () => void): void {
+    const stage = this.#stage;
+    if (stage === null) { then(); return; }
+    const showing = new Showing(id, then), isUp = (): boolean => this.showing === showing;
+    this.#demo = null;
+    stage.hold([]);
+    stage.clear();
+    this.showing = showing;
+    this.#told = null;
+    this.#go(id === 'opening' ? 'opening' : 'scene');
+    import('@render/scenes/Told').then(({ Told: Scene }) => {
+      if (isUp()) stage.showGuest((app, art) => this.#told = new Scene(app, art, id, ({ noise, ...how }) => { this.cue(NOISES[noise], how); }));
+    }).catch((error: unknown) => { console.error(error); if (isUp()) this.skip(); });
+  }
+  /** Goes on with what comes after the scene. */
+  skip(): void {
+    const { showing } = this;
+    if (showing === null) return;
+    this.showing = null;
+    this.#told = null;
+    showing.then();
+  }
+  /** The halls light up just before somebody calls about them, over the contract as it is. What was seen is kept at once. */
+  #light(session: Session): void {
+    session.heard = [...session.heard, SEEN.halls];
+    this.#save();
+    if (this.session !== session) return;
+    this.show('halls', () => {
+      if (!this.#catchUp() || this.session !== session) return;
+      this.#stage?.show(VIEWS[session.view].scene);
+      this.#stage?.dawn();
+      this.#go('play');
+    });
+  }
+
   #fly(): void {
+    if (losesOdo(this.profile)) this.#bring('odo');
     this.#demo = null;
     this.voyage = new Voyage(this.profile);
     this.#stage?.hold([]);
@@ -485,17 +537,31 @@ export class Game {
     if (this.voyage !== null) this.voyage.steered = true;
     this.#changed();
   }
-  landed(): void { if (!this.#catchUp()) return; this.profile = { ...this.profile, flown: true }; this.#begin(deal(this.profile), false); }
+  landed(): void {
+    if (!this.#catchUp()) return;
+    const lost = losesOdo(this.profile), begin = (): void => { this.#begin(deal(this.profile), false); };
+    this.profile = { ...this.profile, flown: true };
+    if (!lost) { begin(); return; }
+    // Kept before it is shown, so that whoever leaves in the middle comes back to the news of it.
+    this.voyage = null;
+    this.#save();
+    this.show('odo', () => { if (!this.#catchUp()) return; begin(); this.#stage?.dawn(); });
+  }
 
   #begin(state: GameState, paused: boolean): void {
     const session = new Session(state, this.profile.heard, paused, this.profile);
     this.#demo = null;
     this.session = session;
+    // Whoever is past that moment, as in an old save, does not go back to it.
+    const awaits = awaitsLight(this.profile, state, session.heard);
+    if (awaits && isPastLight(state, session.heard)) session.heard = [...session.heard, SEEN.halls]; else if (awaits) this.#bring('halls');
     this.#touch();
     this.#ending = 0;
     this.#looking = false;
     this.#stage?.show(VIEWS[session.view].scene);
     session.watch(() => { if (this.#finger !== null && (this.#open === null || this.#finger.view !== session.view)) this.#letGo(); });
+    const isDue = (): boolean => this.session === session && this.showing === null && session.call?.id === LIGHT.call && awaitsLight(this.profile, session.state, session.heard);
+    session.watch(() => { if (isDue()) this.#light(session); });
     // As soon as his call is over.
     session.watch(() => { if (this.session === session && session.call === null && session.state.mode === 'contract' && mustFetch({ ...this.profile, heard: session.heard })) this.#fetch(); });
     session.listen((events) => {
@@ -507,13 +573,14 @@ export class Game {
       else if (events.some((e) => e.type === 'day')) this.#save();
     });
     this.#save();
-    if (this.session === session) this.#go('play');
+    // He may be calling already, when we come back to a day on which he had been kept waiting.
+    if (isDue()) this.#light(session); else if (this.session === session) this.#go('play');
   }
 
   /** Spares the battery while nothing happens that a player would see. */
   #hasten(): void {
     const { session, screen } = this, unseen = this.#broken || this.sideways || document.visibilityState === 'hidden';
-    const busy = this.#finger !== null || this.#ending > 0 || screen === 'flight' || screen === 'finale' || screen === 'guest' || screen === 'title' || screen === 'parting' || (screen === 'play' && session?.stopped === false);
+    const busy = this.#finger !== null || this.#ending > 0 || screen === 'flight' || screen === 'finale' || screen === 'guest' || screen === 'opening' || screen === 'scene' || screen === 'title' || screen === 'parting' || (screen === 'play' && session?.stopped === false);
     this.#stage?.hurry(unseen ? 'none' : busy ? 'full' : 'half');
   }
 
@@ -522,6 +589,12 @@ export class Game {
     const stage = this.#stage, dt = Math.min(0.1, seconds);
     this.#music.step(seconds, this.screen, this.session !== null && isFought(this.session.state), this.session !== null && isAtHarbour(this.session.state));
     if (stage === null || this.sideways || this.graphics !== 'fine') return;
+    if (this.showing !== null) {
+      this.#told?.update(dt);
+      const { news, over } = this.showing.step(this.#told, seconds);
+      if (over) this.skip(); else if (news) this.#changed();
+      return;
+    }
     if (stage.flight !== null) {
       const flown = stage.flight.update(dt);
       if (flown.met) this.cue('dock');
@@ -536,8 +609,8 @@ export class Game {
     if (session !== null) {
       session.advance(seconds);
       if (this.screen === 'parting') this.#sail(session, dt);
-      // Another tab has gone further.
-      if (this.session !== session) return;
+      // Another tab has gone further, or a scene has just begun.
+      if (this.session !== session || this.#isShowing) return;
       stage.warm(session.state);
       const { scene } = VIEWS[session.view];
       if (stage.shown !== scene) stage.show(scene);
@@ -554,6 +627,8 @@ export class Game {
       stage.scene?.draw(show.state, 0, { kind: null, cell: null, title: show.look(this.#owed, this.screen === 'title') }, this.#owed, dt);
     }
   }
+
+  get #isShowing(): boolean { return this.showing !== null; }
 
   /** His boat goes on, and the interface hears of it when there is something else to say. */
   #sail(session: Session, dt: number): void {

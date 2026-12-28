@@ -199,6 +199,8 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await page.getByTestId('route').tap();
       await expect(page.getByTestId('flight')).toContainText('Unclaimed');
       await page.getByTestId('skip').tap();
+      await expect(page.getByTestId('scene')).toHaveAttribute('data-scene', 'odo');
+      await page.getByTestId('skip').tap();
       await expect(page.getByRole('dialog')).toContainText('He was late for everything');
       await page.getByTestId('answer').first().tap();
       await expect(page.getByRole('dialog', { name: /Marlow/ })).toBeVisible();

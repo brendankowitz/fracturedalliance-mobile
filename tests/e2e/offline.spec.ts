@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect, test as base, type Page } from '@playwright/test';
+import { skipOpening } from './between';
 
 const HOME = '/fracturedalliance-mobile/', TYPES: Readonly<Record<string, string>> = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png', woff2: 'font/woff2', webmanifest: 'application/manifest+json' };
 const sha = (text: string): string => `sha256-${createHash('sha256').update(text).digest('base64')}`;
@@ -75,6 +76,7 @@ test('after one visit the whole game starts and plays without a net', async ({ p
   await title(again);
   await again.getByTestId('start').tap();
   await again.getByTestId('sign').tap();
+  await skipOpening(again);
   await again.getByTestId('skip').tap();
   await expect(again.getByRole('dialog')).toBeVisible();
   // A picture that nothing had shown before.
@@ -102,6 +104,7 @@ test('a new version waits until the player taps, and keeps the save', async ({ p
   await kept(page);
   await page.getByTestId('start').tap();
   await page.getByTestId('sign').tap();
+  await skipOpening(page);
   await page.getByTestId('skip').tap();
   const save = await page.evaluate(() => (JSON.parse(localStorage.getItem('fractured-alliance.profile.2') ?? '{}') as { seed: number }).seed);
 

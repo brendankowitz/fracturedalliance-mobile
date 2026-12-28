@@ -20,11 +20,13 @@ async function carryOn(page: Page, contract: ContractId, change: (run: GameState
   return errors;
 }
 
-/** Drags one finger across the page. */
+/** Drags one finger across the page, and lets it rest before it lifts, as whoever puts something down does. Chrome takes a finger that lifts at full speed for a flick, and swallows a tap that comes right after one. */
 async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }): Promise<void> {
   const touch = await touching(page), at = (p: number): [{ id: number; x: number; y: number }] => [{ id: 1, x: from.x + (to.x - from.x) * p, y: from.y + (to.y - from.y) * p }];
   await touch('touchStart', at(0));
   for (let n = 1; n <= 8; n += 1) await touch('touchMove', at(n / 8));
+  await page.waitForTimeout(150);
+  await touch('touchMove', at(1));
   await touch('touchEnd', []);
 }
 const middle = async (page: Page, selector: string): Promise<{ x: number; y: number }> => {
