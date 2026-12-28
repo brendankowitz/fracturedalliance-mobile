@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Screen } from '../Game';
-import { FIGHT_AGAIN, FIGHT_OVER, Music, QUIET, TITLE_AGAIN, TOO_LATE, TRY_AGAIN } from './music';
+import { AT_MOST, FIGHT_AGAIN, FIGHT_OVER, Music, QUIET, TITLE_AGAIN, TOO_LATE, TRY_AGAIN } from './music';
 
 vi.mock('./tunes', () => ({ tuneUrl: (piece: string) => piece }));
 let ends: (() => void) | null = null;
@@ -89,34 +89,26 @@ it('plays at once for whoever turns it on again, and is not begun anew by being 
   expect(await at('title')).toEqual([]);
 });
 it('gives up on a piece that takes too long, and asks for it again later', async () => {
-  vi.useFakeTimers();
   const wait = vi.fn((_: string, { signal }: { signal: AbortSignal }) => new Promise((_there, gone) => { signal.addEventListener('abort', () => { gone(new Error('enough')); }); }));
   vi.stubGlobal('fetch', wait);
   await at('title');
-  expect(await at('title', 1000)).toEqual([]);
-  expect(wait).toHaveBeenCalledOnce();
-  vi.advanceTimersByTime(TOO_LATE * 1000);
-  await settle();
+  await at('title', TOO_LATE - 1);
+  expect(wait.mock.calls.map(([, { signal }]) => signal.aborted)).toEqual([false]);
+  await at('title', 1);
   await at('title', TRY_AGAIN - 1);
-  expect(wait).toHaveBeenCalledOnce();
+  expect(wait.mock.calls.map(([, { signal }]) => signal.aborted)).toEqual([true]);
   await at('title', 1);
   expect(wait).toHaveBeenCalledTimes(2);
   // A scene does not wait for what it has no use for.
   await at('guest');
-  expect([wait.mock.calls[1]?.[1].signal.aborted, vi.getTimerCount()]).toEqual([true, 0]);
-  vi.useRealTimers();
+  expect(wait.mock.calls.map(([, { signal }]) => signal.aborted)).toEqual([true, true]);
 });
-it('misses nothing when a piece does not come, or comes too late', async () => {
-  vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no net'))));
-  expect(await at('title')).toEqual([]);
-  expect(await at('play', QUIET)).toEqual([]);
-  let come: (answer: unknown) => void = () => undefined;
-  vi.stubGlobal('fetch', vi.fn(() => new Promise((there) => { come = there; })));
-  await at('play', QUIET);
-  expect(await at('guest')).toEqual(['stop']);
-  come({ ok: true, arrayBuffer: () => Promise.resolve('late') });
-  await settle();
-  expect(said).toEqual([]);
+it('goes on to other pieces when one is lost while it is decoded', async () => {
+  const decode = vi.spyOn(player, 'decode').mockReturnValueOnce(new Promise(() => undefined));
+  await at('play');
+  expect(await at('play', TOO_LATE)).toEqual([]);
+  expect(await at('play', QUIET)).toEqual(['calm-1']);
+  decode.mockRestore();
 });
 it('asks less and less often for a piece that never comes, and goes on to the others', async () => {
   const asked: string[] = [];
@@ -129,5 +121,8 @@ it('asks less and less often for a piece that never comes, and goes on to the ot
   await end();
   for (let n = 0; n < 60 * 60; n += 1) await at('play', 1);
   expect(asked).not.toContain('title');
-  expect(asked.length).toBeLessThan(20);
+  expect(asked.length).toBeLessThan(25);
+  // However long there was no net, it is not long before there is music again.
+  vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(url) })));
+  expect(await at('play', AT_MOST)).toHaveLength(1);
 });

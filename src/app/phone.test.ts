@@ -121,12 +121,19 @@ it('fetches no sound with the tap that starts a new release, and wants no more m
   document.body.append(fresh);
   label.dispatchEvent(new Event('pointerup', { bubbles: true }));
   expect(unlock).not.toHaveBeenCalled();
+  // The card of a building that is new here is no such thing.
+  fresh.className = 'card fresh';
+  label.dispatchEvent(new Event('pointerup', { bubbles: true }));
+  expect(unlock).toHaveBeenCalled();
+  unlock.mockClear();
   fresh.remove();
   on.mockClear();
   // The browser has no worker here, so it only starts afresh.
   Object.assign(offline, { leaving: true });
   for (const told of (vi.mocked(offline.watch).mock.calls)) told[0]();
   expect(on).toHaveBeenLastCalledWith(false);
+  document.body.dispatchEvent(new Event('pointerup', { bubbles: true }));
+  expect(unlock).not.toHaveBeenCalled();
   Object.assign(offline, { leaving: false });
   document.body.dispatchEvent(new Event('pointerup', { bubbles: true }));
   expect(unlock).toHaveBeenCalled();

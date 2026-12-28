@@ -42,7 +42,7 @@ import type { Drag, ViewId } from './views/view';
 /** How long a part of the new story may take before the player is asked whether to try again. */
 const WORDS_MS = 15_000;
 /** The tap that starts a new release must not fetch any sound first: what is still on its way holds on to the old one. */
-const startsRelease = (at: EventTarget | null): boolean => at instanceof Element && at.closest('.fresh') !== null;
+const startsRelease = (at: EventTarget | null): boolean => at instanceof Element && at.closest('.go.fresh') !== null;
 /** Whether there are enemies over any rock of ours. */
 const isFought = ({ rocks }: GameState): boolean => rocks.some((colony) => colony.owner === 'us' && underAttack(colony));
 /** Something that needs files which are not here yet. */
@@ -166,7 +166,7 @@ export class Game {
     window.addEventListener('pagehide', () => { this.#leave(); });
     // Only other tabs are told of a save.
     window.addEventListener('storage', () => { this.#catchUp(); });
-    offline.watch(() => { if (offline.leaving) this.#music.on = false; });
+    offline.watch(() => { this.#settled(); });
     const turned = window.matchMedia(SIDEWAYS);
     this.sideways = turned.matches;
     turned.addEventListener('change', () => { this.sideways = turned.matches; this.hold(); this.#hasten(); this.#changed(); });
@@ -672,11 +672,12 @@ export class Game {
   get #audible(): boolean { return this.profile.settings.sound || this.voices || this.music; }
   /** Only ever inside a tap, and only for whoever wants to hear anything. */
   #unlock(): void {
+    if (offline.leaving) return;
     if (this.#audible) this.#sound.unlock();
     if (this.profile.settings.sound) this.#sound.bringNoises();
   }
   /** Passes the settings on to those who cannot ask for them. */
-  #settled(): void { speech.on = this.voices; this.#music.on = this.music; motion.calm = this.calm; rockName.is = this.profile.rock; if (this.#demo !== null) this.#demo.calm = this.calm; }
+  #settled(): void { speech.on = this.voices; this.#music.on = this.music && !offline.leaving; motion.calm = this.calm; rockName.is = this.profile.rock; if (this.#demo !== null) this.#demo.calm = this.calm; }
   set(change: Partial<Settings>): void {
     this.#catchUp();
     this.profile = { ...this.profile, settings: { ...this.profile.settings, ...change } };
