@@ -14,11 +14,14 @@
     <meta name="theme-color" content="#05060d" />
     <!-- Shows #entry-failed when the game's own code or styles do not arrive, or fail before there is anything to see. Nothing inside the game can report that. -->
     <script>
+      // Whether the game itself broke, and not only a file did not come. Only then can the save be to blame. See `again`.
+      var broke = false;
       addEventListener('error', function (event) {
         var file = event.target;
+        if (file === window) broke = true;
         if (file === window || file.tagName === 'SCRIPT' || (file.tagName === 'LINK' && file.rel === 'stylesheet')) failed();
       }, true);
-      addEventListener('unhandledrejection', failed);
+      addEventListener('unhandledrejection', function () { broke = true; failed(); });
       function failed() {
         if (document.readyState !== 'loading') show(); else addEventListener('DOMContentLoaded', show);
       }
@@ -59,7 +62,7 @@
       <div style="position: fixed; inset: 0 0 auto; height: var(--screen, 100%); box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; justify-content: center; gap: 12px; font-family: system-ui, sans-serif; background: #05060d; color: #f4ead2">
         <h2 style="margin: 0; font-size: 28px">Could not load.</h2>
         <p style="margin: 0">Try again, and the game picks up from your last save.</p>
-        <button type="button" onclick="this.disabled = true; this.textContent = 'One moment'; again(true)" style="height: 54px; border: 0; border-radius: 10px; font: 700 17px system-ui, sans-serif; background: #e79a36; color: #1d0f04">Try again</button>
+        <button type="button" onclick="this.disabled = true; this.textContent = 'One moment'; again(broke)" style="height: 54px; border: 0; border-radius: 10px; font: 700 17px system-ui, sans-serif; background: #e79a36; color: #1d0f04">Try again</button>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

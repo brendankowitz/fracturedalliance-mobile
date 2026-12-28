@@ -1,6 +1,6 @@
 /** The first two contracts of the new story: that they teach what they always did, and what comes at the end of each. */
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { contractsOf } from '@game/contracts';
 import { DAY, HAULER } from '@game/content';
 import { goalOf } from '@game/goal';
@@ -241,11 +241,55 @@ describe('the call that only we hear', () => {
       vi.resetModules();
       complaint.mockRestore();
     }
-    it('does not load', () => answered(() => { throw new Error('no connection'); }));
     it('cannot be shown', async () => {
-      const open = vi.fn((_: unknown, { done }: { readonly done: (how: string) => void }) => { done('skipped'); return Promise.resolve(); });
+      const open = vi.fn((_: unknown, __: unknown, { done }: { readonly done: (how: string) => void }) => { done('skipped'); return Promise.resolve(); });
       await answered(() => ({ openRescue: open }));
       expect(open).toHaveBeenCalledTimes(1);
+    });
+  });
+  describe.each(['./rescue', '@render/Adrift'])('is lost to nobody when %s does not come', (file) => {
+    /** A game in which this file fails so many times, and what the page does then. */
+    async function without(fails: number): Promise<{ at: Game; leaves: ReturnType<typeof vi.fn>; saved: () => Profile }> {
+      const real = await vi.importActual<Record<string, unknown>>(file), leaves = vi.fn();
+      vi.spyOn(console, 'error').mockReturnValue(undefined);
+      vi.stubGlobal('again', leaves);
+      let left = fails;
+      vi.doMock('@render/Stage', () => ({ Stage: { create: () => Promise.resolve({ onFrame: vi.fn(), onGraphics: vi.fn(), show: vi.fn(), leave: vi.fn() }) } }));
+      vi.doMock(file, () => { if (left > 0) { left -= 1; throw new Error('no connection'); } return { ...real }; });
+      vi.resetModules();
+      const { Game: Fresh } = await import('../../Game'), { loadTale: load } = await import('../told');
+      await load();
+      let text = JSON.stringify({ ...third(6), heard: [...third(6).heard, SOS_HEARD] });
+      return { at: new Fresh({ read: () => text, write: (now) => { text = now; } }), leaves, saved: () => parseProfile(text) ?? third(6) };
+    }
+    const net = (there: boolean): ReturnType<typeof vi.fn> => { const ask = vi.fn(() => (there ? Promise.resolve(new Response('<div id="entry-failed">')) : Promise.reject(new TypeError('no net')))); vi.stubGlobal('fetch', ask); return ask; };
+    afterEach(() => { vi.doUnmock('@render/Stage'); vi.doUnmock(file); vi.resetModules(); vi.restoreAllMocks(); sessionStorage.clear(); });
+    it('and one press is enough once it can be had', async () => {
+      const { at, leaves, saved } = await without(1);
+      net(true);
+      act(() => { at.play(); });
+      await vi.waitFor(() => { expect([at.screen, at.wordless]).toEqual(['words', 'failed']); }, SOON);
+      expect(mustFetch(saved())).toBe(true);
+      act(() => { at.askAgain(); });
+      await vi.waitFor(() => { expect(at.screen).toBe('guest'); }, SOON);
+      expect(leaves).not.toHaveBeenCalled();
+    });
+    it('also in a browser that never asks for it again, where the page starts afresh for it, and in the end it goes on without', async () => {
+      const { at, leaves, saved } = await without(Infinity);
+      const looked = net(false);
+      act(() => { at.play(); });
+      await vi.waitFor(() => { expect(at.wordless).toBe('failed'); }, SOON);
+      act(() => { at.askAgain(); });
+      await vi.waitFor(() => { expect([looked.mock.calls.length, at.wordless]).toEqual([1, 'failed']); }, SOON);
+      expect(leaves).not.toHaveBeenCalled();
+      net(true);
+      act(() => { at.askAgain(); });
+      await vi.waitFor(() => { expect(leaves).toHaveBeenCalledExactlyOnceWith(false); }, SOON);
+      expect([at.wordless, sessionStorage.getItem('fractured-alliance.back'), mustFetch(saved())]).toEqual(['leaving', 'rescue', true]);
+      // The fresh page goes there by itself, and even there it does not come.
+      act(() => { at.attach(document.createElement('div')); });
+      await vi.waitFor(() => { expect(at.screen).toBe('play'); }, SOON);
+      expect([mustFetch(saved()), hasFetched(saved()), sessionStorage.length]).toEqual([false, false, 0]);
     });
   });
   it.each(['./rescue', '@render/Adrift'])('opens by itself for whoever has left and asked for it again while %s was loading', async (file) => {
@@ -260,7 +304,7 @@ describe('the call that only we hear', () => {
     act(() => { at.play(); });
     await vi.waitFor(() => { expect(asked).toHaveBeenCalled(); }, SOON);
     act(() => { at.archive(); at.title(); at.play(); at.play(); });
-    expect(at.screen).toBe('title');
+    expect([at.screen, at.session]).toEqual(['words', null]);
     act(() => { arrive(); });
     await vi.waitFor(() => { expect(at.screen).toBe('guest'); }, SOON);
     expect(hasFetched(at.profile)).toBe(false);

@@ -8,6 +8,7 @@ import { homeOf } from '@game/relations';
 import type { GameState } from '@game/state';
 import { apply, step } from '@game/step';
 import { blueprintsFor, browserStore, deal, newProfile, parseProfile, pick, settle, type Profile, type ProfileStore } from '@progress/profile';
+import { Adrift } from '@render/Adrift';
 import { ready } from '../../tests/balance/courthouse';
 import { furnish } from '../../tests/balance/rammer';
 import { SoundEngine } from './audio/SoundEngine';
@@ -82,8 +83,8 @@ it('makes no noise when only the voices are on', () => {
 it('opens the flight of `?rescue` also when the title was up before it had come', async () => {
   const game = new Game(keep(newProfile(3)));
   game.title();
-  tryRescue(game);
-  await vi.waitFor(() => { expect(game.screen).toBe('guest'); });
+  await tryRescue(game);
+  expect(game.screen).toBe('guest');
   expect(game.rescue).not.toBeNull();
 });
 
@@ -549,9 +550,9 @@ describe('an older tab with the same save', () => {
     expect(old.screen).toBe('title');
     expect(store.saved.run?.tick).toBe(2 * DAY);
   });
-  it('breaks off the flight for Odo once, when another tab is further on, and does not call it done', async () => {
+  it('breaks off the flight for Odo once, when another tab is further on, and does not call it done', () => {
     const store = keep(before()), old = new Game(store), done = vi.fn();
-    await openRescue(old, { seed: 3, seen: true, done });
+    openRescue(old, Adrift, { seed: 3, seen: true, done });
     expect([old.screen, old.rescue === null, done.mock.calls]).toEqual(['guest', false, []]);
     store.text = JSON.stringify({ ...before(), run: null, attempts: 7 });
     old.hold();
@@ -559,20 +560,14 @@ describe('an older tab with the same save', () => {
     old.title();
     expect(done).toHaveBeenCalledTimes(1);
   });
-  it('keeps the contract as it is before the flight for Odo, and does not open that over another screen', async () => {
+  it('keeps the contract as it is before the flight for Odo', () => {
     const store = keep(before()), old = new Game(store), done = vi.fn();
     old.play();
     for (let n = 0; n < 40; n += 1) step(old.session?.state ?? ready(1));
     const tick = old.session?.state.tick ?? 0;
     expect(store.saved.run?.tick).toBeLessThan(tick);
-    await openRescue(old, { seed: 3, seen: false, done });
+    openRescue(old, Adrift, { seed: 3, seen: false, done });
     expect([old.screen, store.saved.run?.tick]).toEqual(['guest', tick]);
-
-    const other = new Game(keep(before()));
-    const opening = openRescue(other, { seed: 3, seen: false, done });
-    other.settings();
-    await opening;
-    expect([other.screen, other.rescue, done.mock.calls]).toEqual(['settings', null, [['brokenOff']]]);
   });
   it('shows the title, and no belt, when the contract was over elsewhere', () => {
     const store = keep(before()), old = new Game(store);

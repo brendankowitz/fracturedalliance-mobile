@@ -172,7 +172,7 @@ for (const [broken, says] of [['breaking', 'Something broke'], ['blind', 'The ga
     site.down = false;
     site.release = 'second';
     await expect(async () => {
-      // The first tap on the one that is blind only starts the same game again.
+      // The page goes under the finger while it taps.
       await page.getByRole('button', { name: 'Try again' }).tap({ timeout: 2000 }).catch(() => undefined);
       expect(await release(page)).toBe('second');
     }).toPass();

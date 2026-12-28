@@ -174,37 +174,33 @@ export class Fetching {
  * because another tab is further on. Whoever opens it keeps in the save that it is done, but not after it was broken off:
  * then another screen is up already, and the flight starts from the beginning the next time.
  */
-export async function openRescue(game: Game, { seed, seen, done }: { readonly seed: number; readonly seen: boolean; readonly done: (how: HowEnded) => void }): Promise<void> {
-  const end = (how: HowEnded): void => { game.rescue = null; done(how); }, { screen, session } = game, elsewhere = (): boolean => game.screen !== screen || game.session !== session;
+export function openRescue(game: Game, Picture: typeof Adrift, { seed, seen, done }: { readonly seed: number; readonly seen: boolean; readonly done: (how: HowEnded) => void }): void {
+  const end = (how: HowEnded): void => { game.rescue = null; done(how); };
   try {
-    const [{ Adrift }] = await Promise.all([import('@render/Adrift'), loadTale()]);
-    // Whoever has gone elsewhere while it was loading is not fetched back.
-    if (elsewhere()) { end('brokenOff'); return; }
     const rescue = new Fetching(mixSeed(seed, 303), seen, { cue: (name, how) => { game.cue(name, how); }, changed: () => { game.redraw(); }, done: end });
     game.rescue = rescue;
     const shown = game.receive((app, art) => {
-      const picture = new Adrift(app, art);
+      const picture = new Picture(app, art);
       rescue.show(picture);
       return { resize: (top) => { picture.resize(top); }, update: (dt) => { rescue.update(dt); }, restored: () => { picture.restored(); }, destroy: () => { picture.destroy(); } };
     });
     if (!shown) rescue.breakOff();
   } catch (error) {
-    // Without the picture nobody can fly, and nobody may be kept from the rest of the story by that. Once the flight is
-    // there to be shown, the contract has been put away for it, and not by somebody who went elsewhere.
+    // What cannot be drawn cannot be flown, and nobody may be kept from the rest of the story by that.
     console.error(error);
-    end(game.rescue === null && elsewhere() ? 'brokenOff' : 'skipped');
+    end('skipped');
   }
 }
 
 /** For the address `?rescue`: opens it as soon as the title is up, and goes back there. `?rescue=seen` can be skipped. */
-export function tryRescue(game: Game): void {
+export async function tryRescue(game: Game): Promise<void> {
+  const [{ Adrift: Picture }] = await Promise.all([import('@render/Adrift'), loadTale()]);
   const seen = new URLSearchParams(window.location.search).get('rescue') === 'seen';
-  let stop: (() => void) | null = null;
-  const begin = (): void => {
+  const open = (): void => {
     if (game.screen !== 'title') return;
-    stop?.();
-    void openRescue(game, { seed: freshSeed(), seen, done: (how) => { if (how !== 'brokenOff') game.title(); } });
+    stop();
+    openRescue(game, Picture, { seed: freshSeed(), seen, done: (how) => { if (how !== 'brokenOff') game.title(); } });
   };
-  // The title may be up before this has come.
-  if (game.screen === 'title') begin(); else stop = game.watch(begin);
+  const stop = game.watch(open);
+  open();
 }

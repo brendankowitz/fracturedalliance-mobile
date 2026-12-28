@@ -208,19 +208,15 @@ export function LostScreen({ game }: { readonly game: Game }): ReactElement {
   );
 }
 
-/** While the words of the new story are fetched. Mostly they are here before anybody could read this, so it comes late. */
+/** While a part of the new story is fetched. Mostly it is here before anybody could read this, so it comes late. */
 export function WordsScreen({ game }: { readonly game: Game }): ReactElement {
-  const [again, setAgain] = useState(false), [going, setGoing] = useState(false), { wordless } = game;
-  const retry = (): void => {
-    // What fails twice may be the release that is kept.
-    if (again || wordless === 'silent') { setGoing(true); game.leaveForNewest(); } else { setAgain(true); void game.fetchWords(); }
-  };
+  const { wordless } = game, missing = wordless === 'failed' || wordless === 'silent';
   return (
-    <div className={`over solid ${wordless === null ? 'late' : ''}`} role={wordless === null ? 'status' : 'alert'}>
+    <div className={`over solid ${wordless === null ? 'late' : ''}`} role={missing ? 'alert' : 'status'}>
       <div className="metal sheet">
-        <div className="led center">{wordless === null ? <><h2>Fetching the story</h2><p>This can take a moment.</p></> : <><h2 className="red">The story did not come</h2><p>Check your connection and try again. Your save is as you left it.</p></>}</div>
-        {wordless !== null && <button type="button" className="go whole" data-testid="words-again" disabled={going} onClick={retry}>{going ? 'One moment' : 'Try again'}</button>}
-        <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Title</button>
+        <div className="led center">{missing ? <><h2 className="red">The story did not come</h2><p>Check your connection and try again. Your save is as you left it.</p></> : <><h2>Fetching the story</h2><p>This can take a moment.</p></>}</div>
+        {wordless !== null && <button type="button" className="go whole" data-testid="words-again" disabled={!missing} onClick={() => { game.askAgain(); }}>{missing ? 'Try again' : 'One moment'}</button>}
+        {wordless !== 'leaving' && <button type="button" className="go dim whole" onClick={() => { game.title(); }}>Title</button>}
       </div>
     </div>
   );

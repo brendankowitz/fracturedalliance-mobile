@@ -242,6 +242,8 @@ Neither touches the save, which is not in the cache.
 
 If a published release breaks, "Try again" gets past it. It asks the net for the page, and only if that answers does it drop the worker and the caches and load the newest release. The code is in `index.html`, so it also works when the game's own code fails before it shows anything. Only when the newest release has broken too does the game offer to clear the save.
 
+Some browsers never ask twice for a file of the game that failed. So when a part of the story does not come, "Try again" starts the page afresh if the net is there, and leads back to where the player was. A net that failed is never taken for a release that broke.
+
 `?fresh` cannot help:
 
 - without a net, or behind a wifi's sign-in page. Then it changes nothing, and the kept game starts;

@@ -20,7 +20,7 @@ import type { CaptainId } from '../story/captains';
 import type { EndingId } from '../story/endings';
 import type { Said } from '../story/tale/types';
 import type { TruthId } from '../story/types';
-import { startAfresh } from './afresh';
+import { netIsThere, rememberBack, startAfresh, takeBack, type Back } from './afresh';
 import { cuesFor, type Cue, type CueName } from './audio/cues';
 import { SoundEngine } from './audio/SoundEngine';
 import { speech } from './audio/speech';
@@ -36,8 +36,15 @@ import { VIEWS } from './views';
 import { whyLost } from './why';
 import type { Drag, ViewId } from './views/view';
 
-/** How long the words of the new story may take before the player is asked whether to try again. */
+/** How long a part of the new story may take before the player is asked whether to try again. */
 const WORDS_MS = 15_000;
+/** Something that needs files which are not here yet. */
+interface Errand {
+  /** Where to go on if the page has to start afresh for them. */
+  readonly back: Back;
+  /** Fetches them, and gives what to do then. `bare` when a file does not come though the net is there and the page is fresh: then it goes on without it, if it can. */
+  load(bare: boolean): Promise<() => void>;
+}
 export type Screen = 'loading' | 'failed' | 'title' | 'flight' | 'play' | 'plate' | 'recording' | 'parting' | 'lost' | 'over' | 'choice'
   | 'words' | 'captain' | 'name' | 'finale' | 'blueprint' | 'belt' | 'beltOver' | 'archive' | 'settings' | 'guest' | 'ended';
 /** What the last contract came to, for the screens after it. */
@@ -82,14 +89,14 @@ export class Game {
   loaded = 0;
   /** The way to the next place, while we are on it. */
   voyage: Voyage | null = null;
-  /** What needs the words of the new story, while they are fetched, and why they are not here: the request failed, or nothing has answered it. */
-  #told: (() => void) | null = null;
-  wordless: 'failed' | 'silent' | null = null;
+  /** What waits for a part of the new story, while that is fetched. */
+  #errand: Errand | null = null;
+  /** Why it is not here: the request failed, or nothing has answered it. Or we are looking whether the net is there, or the page is about to go. */
+  wordless: 'failed' | 'silent' | 'looking' | 'leaving' | null = null;
+  /** What the page was started afresh for, until that is settled. */
+  #came: Back | null = null;
   /** The flight to somebody who called for help, while we are on it. See `openRescue`. */
   rescue: Fetching | null = null;
-  #fetching = false;
-  /** Where somebody who had left was when they asked for it again, while it was still loading. */
-  #wanted: { readonly screen: Screen; readonly session: Session | null } | null = null;
   /** The courthouse, while we are inside. See `openHall`. */
   hall: Reading | null = null;
   profile: Profile;
@@ -186,7 +193,23 @@ export class Game {
     } catch (error) {
       console.error(error);
       this.#go('failed');
+      return;
     }
+    this.#comeBack(takeBack());
+  }
+  /** Tries again, and starts the page afresh if that is no use though the net is there: some browsers never ask twice for a file of the game that did not come. True when the page is about to go. */
+  async startAgain(): Promise<boolean> {
+    await this.start();
+    if (this.screen !== 'failed' || !await netIsThere()) return false;
+    startAfresh(false);
+    return true;
+  }
+  /** Goes on where the page had to start afresh. Whatever has to be signed or chosen is asked again. */
+  #comeBack(back: Back | null): void {
+    this.#came = back;
+    if (back === null) return;
+    if (back === 'archive') this.archive(); else if (back === 'belt') this.offerBelt(); else if (back === 'hall') this.enterHall();
+    else if (back === 'play' || back === 'rescue') this.play(); else this.offerCharter(Number(back.slice('captain '.length)));
   }
 
   title(): void {
@@ -205,30 +228,58 @@ export class Game {
     this.#go('guest');
     return true;
   }
-  archive(): void { this.#tell(this.profile.tale !== null, () => { this.#go('archive'); }); }
-  /** Does something as soon as the words of the new story are here, if it needs them. Until then nothing is begun, ended or saved, so whoever turns back has lost nothing. */
-  #tell(needed: boolean, what: () => void): void {
+  archive(): void { this.#tell(this.profile.tale !== null, 'archive', () => { this.#go('archive'); }); }
+  /** Does something as soon as the words of the new story are here, if it needs them. */
+  #tell(needed: boolean, back: Back, what: () => void): void {
     if (!needed || isTold()) { what(); return; }
-    this.#told = what;
+    this.#send({ back, load: async () => { await loadTale(); return what; } });
+  }
+  /** Until everything is here nothing is begun, ended or saved, so whoever turns back has lost nothing. */
+  #send(errand: Errand): void {
+    this.#errand = errand;
     this.#go('words');
-    void this.fetchWords();
+    void this.#ask(errand, false);
   }
-  async fetchWords(): Promise<void> {
-    const what = this.#told, waits = (): boolean => this.screen === 'words' && this.#told === what;
-    const gone = (why: 'failed' | 'silent'): void => { if (waits()) { this.wordless = why; this.#changed(); } };
-    this.wordless = null;
-    this.#changed();
+  /** `pressed` when the player has asked for it again, and must not have to do so twice. */
+  async #ask(errand: Errand, pressed: boolean): Promise<void> {
+    const waits = (): boolean => this.#waits(errand) && this.wordless !== 'leaving';
+    this.#say(null);
     // Whatever comes after that is still taken.
-    const silent = setTimeout(() => { gone('silent'); }, WORDS_MS);
-    try { await loadTale(); } catch (error) {
-      console.error(error);
-      gone('failed');
-      return;
-    } finally { clearTimeout(silent); }
-    if (waits()) what?.();
+    const silent = setTimeout(() => { if (waits()) this.#say('silent'); }, WORDS_MS);
+    let next: (() => void) | null = null;
+    try { next = await errand.load(false); } catch (error) { console.error(error); } finally { clearTimeout(silent); }
+    if (!waits()) return;
+    const fresh = this.#came === errand.back;
+    if (fresh) this.#came = null;
+    if (next !== null) { next(); return; }
+    if (!pressed && !fresh) { this.#say('failed'); return; }
+    if (!fresh) { await this.#leaveIfThere(errand, 'failed'); return; }
+    if (await netIsThere()) try { next = await errand.load(true); } catch (error) { console.error(error); }
+    if (!waits()) return;
+    if (next === null) this.#say('failed'); else next();
   }
-  /** For when asking again is no use: a request that was never answered would only be waited for once more. The save is written first, because the page goes. */
-  leaveForNewest(): void { this.#save(); startAfresh(this.wordless === 'failed'); }
+  #waits(errand: Errand): boolean { return this.screen === 'words' && this.#errand === errand; }
+  #say(why: Game['wordless']): void { this.wordless = why; this.#changed(); }
+  /** One more try. A request that was never answered would only be waited for once more, so there the page is what starts again. */
+  askAgain(): void {
+    const errand = this.#errand;
+    if (errand === null) return;
+    if (this.wordless === 'silent') void this.#leaveIfThere(errand, 'silent'); else void this.#ask(errand, true);
+  }
+  /** Some browsers never ask again for a file of the game that once failed, until the page goes. But without a net the page has to stay, because nothing would come in its place. */
+  async #leaveIfThere(errand: Errand, why: 'failed' | 'silent'): Promise<void> {
+    this.#say('looking');
+    const there = await netIsThere();
+    if (!this.#waits(errand)) return;
+    if (!there) { this.#say(why); return; }
+    // Another tab may be further on, and then this leads to the title.
+    this.#save();
+    if (!this.#waits(errand)) return;
+    this.#say('leaving');
+    rememberBack(errand.back);
+    // It was the net that failed, and not this release.
+    startAfresh(false);
+  }
   settings(): void { this.#go('settings'); }
 
   /**
@@ -293,7 +344,7 @@ export class Game {
   }
 
   /** Goes on with the charter, by way of whatever has to be answered first. */
-  play(): void { this.#catchUp(); this.#tell(this.profile.tale !== null && !isUntouched(this.profile), () => { this.#onward(); }); }
+  play(): void { this.#catchUp(); this.#tell(this.profile.tale !== null && !isUntouched(this.profile), 'play', () => { this.#onward(); }); }
   #onward(): void {
     const { profile } = this, { run, flown } = profile;
     if (profile.licences <= 0) { this.#go('over'); return; }
@@ -303,7 +354,7 @@ export class Game {
     if (undecided(profile) !== null) { this.#go('recording'); return; }
     // Whoever has just won it still has the colony to see his boat leave from.
     if (isParting(profile)) { this.#part(); return; }
-    if (mustFetch(profile)) { void this.#fetch(); return; }
+    if (mustFetch(profile)) { this.#fetch(); return; }
     if (run === null && blueprintsFor(profile).length > 0) { this.#go('blueprint'); return; }
     if (choicesOf(profile).length > 0) { this.#go('choice'); return; }
     if (mustName(profile)) { this.#go('name'); return; }
@@ -312,7 +363,7 @@ export class Game {
   /** Shows the captains for a new charter. The one being played goes on until one of them is chosen. */
   offerCharter(seed = freshSeed()): void { this.offer = seed; this.#go('captain'); }
   startCharter(captain: CaptainId, ahead: boolean): void {
-    this.#tell(true, () => {
+    this.#tell(true, `captain ${this.offer}`, () => {
       if (!this.#catchUp()) return;
       this.profile = newCharter(this.profile, this.offer, captain, ahead);
       this.named = false;
@@ -334,34 +385,44 @@ export class Game {
   hearNews(): void { this.parting = 'news'; this.#changed(); }
   /** One more of those who call with the news has been heard, of so many. */
   heardNews(of: number): void { if (!this.#catchUp()) return; this.profile = hearNews(this.profile, of); this.#save(); if (isParting(this.profile)) this.#changed(); else this.play(); }
+  /** Puts the contract away in the save. False when another tab is further on, and the title is up instead. */
+  #putAway(): boolean {
+    if (!this.#catchUp()) return false;
+    this.#save();
+    this.session = null;
+    return true;
+  }
   /** Flies out to Odo, and then goes on with the contract as it was left. */
-  async #fetch(): Promise<void> {
-    if (this.#fetching) { this.#wanted = { screen: this.screen, session: this.session }; return; }
-    this.#fetching = true;
-    this.#wanted = null;
-    this.hold();
-    const { screen, session } = this, elsewhere = (): boolean => this.screen !== screen || this.session !== session, done = (how: HowEnded): void => {
-      this.#fetching = false;
-      // Another screen is up already. The flight comes again when the charter is resumed, or now, for whoever has asked for that and is still waiting.
-      if (how === 'brokenOff') { if (this.#wanted?.screen === this.screen && this.#wanted.session === this.session) this.play(); return; }
-      if (!this.#catchUp()) return;
-      // A contract that is still open would be saved over this, with only what was heard in it.
-      this.#save();
-      this.session = null;
+  #fetch(): void {
+    if (!this.#putAway()) return;
+    const done = (how: HowEnded): void => {
+      // Another screen is up already. The flight comes again when the charter is resumed.
+      if (how === 'brokenOff' || !this.#catchUp()) return;
       this.profile = fetched(this.profile, how === 'finished');
       this.#save();
       this.play();
     };
-    try {
-      const { openRescue } = await import('./story/tale/rescue');
-      // Whoever has gone elsewhere while it was loading is not fetched back.
-      if (elsewhere()) { done('brokenOff'); return; }
-      await openRescue(this, { seed: this.profile.seed, seen: hasFetched(this.profile), done });
-    } catch (error) {
-      // Nobody may be kept from the rest of the story by a file that did not come, nor fetched back by it.
-      console.error(error);
-      done(elsewhere() ? 'brokenOff' : 'skipped');
-    }
+    this.#send({
+      back: 'rescue',
+      load: async (bare) => {
+        // Nobody may be kept from the rest of the story by a file that cannot be had.
+        if (bare) return () => { done('skipped'); };
+        const [{ openRescue }, { Adrift }] = await Promise.all([import('./story/tale/rescue'), import('@render/Adrift'), loadTale()]);
+        return () => { openRescue(this, Adrift, { seed: this.profile.seed, seen: hasFetched(this.profile), done }); };
+      },
+    });
+  }
+  /** Goes into the courthouse, where the record is read. */
+  enterHall(): void {
+    if (!this.#putAway()) return;
+    this.#send({
+      back: 'hall',
+      load: async (bare) => {
+        // Without its picture it is told in the dark.
+        const [{ openHall }, picture] = await Promise.all([import('./story/tale/hall'), bare ? null : import('@render/Courthouse'), loadTale()]);
+        return () => { this.play(); openHall(this, picture?.Courthouse ?? null); };
+      },
+    });
   }
   /** Names the rock of the next charter. False when that one has begun in another tab, and the title is here instead. */
   callRock(name: string): boolean { if (!this.#catchUp()) return false; this.named = true; this.profile = { ...this.profile, rock: name.trim() === '' ? ANVIL : name.trim() }; this.#settled(); this.#save(); return true; }
@@ -377,7 +438,7 @@ export class Game {
     const { quickRun } = this.profile, scenario = quickRun?.quick.scenario ?? null;
     this.offer = seed ?? quickRun?.seed ?? freshSeed();
     this.scenario = seed === undefined ? scenario : null;
-    this.#tell(scenario !== null || scenariosFor(this.profile).length > 0, () => { this.#go('belt'); });
+    this.#tell(scenario !== null || scenariosFor(this.profile).length > 0, 'belt', () => { this.#go('belt'); });
   }
   /** One of the belts after the new story, or with null, the others. No code leads to them, and each is dealt anew. */
   offerScenario(scenario: Scenario | null): void {
@@ -419,7 +480,7 @@ export class Game {
     this.#stage?.show(VIEWS[session.view].scene);
     session.watch(() => { if (this.#finger !== null && (this.#open === null || this.#finger.view !== session.view)) this.#letGo(); });
     // As soon as his call is over.
-    session.watch(() => { if (this.session === session && session.call === null && session.state.mode === 'contract' && mustFetch({ ...this.profile, heard: session.heard })) void this.#fetch(); });
+    session.watch(() => { if (this.session === session && session.call === null && session.state.mode === 'contract' && mustFetch({ ...this.profile, heard: session.heard })) this.#fetch(); });
     session.listen((events) => {
       this.#stage?.scene?.events(session.state, session.rock, events);
       // The sound may be awake only for the voices.

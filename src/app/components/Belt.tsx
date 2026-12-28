@@ -101,8 +101,8 @@ function AnyOver({ game, belt }: { readonly game: Game; readonly belt: BeltOutco
   useEffect(() => {
     const { now, over } = belt.state.crisis;
     let url: string | null = null, gone = false;
-    // The drawing comes with the renderer, which is here by now.
-    import('@render/Postcard').then(({ postcard }) => postcard(belt.state, { captain: belt.state.captain ?? 'union', shape: SHAPES[belt.state.quick.shape].name, day: belt.day, held: now !== null && over === 'held' ? stoodUpTo(now) : null })).then((file) => {
+    // It is a part of the renderer, which is here by now, so no file of the game has to come for it.
+    import('@render/Stage').then(({ postcard }) => postcard(belt.state, { captain: belt.state.captain ?? 'union', shape: SHAPES[belt.state.quick.shape].name, day: belt.day, held: now !== null && over === 'held' ? stoodUpTo(now) : null })).then((file) => {
       if (gone) return;
       url = URL.createObjectURL(file);
       setPicture({ file, url });

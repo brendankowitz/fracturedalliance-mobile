@@ -8,7 +8,7 @@ import type { TaleTalk } from '../../../story/tale/types';
 import type { CueName } from '../../audio/cues';
 import { speech, spokenIn } from '../../audio/speech';
 import type { Game } from '../../Game';
-import { loadTale, taleWords } from '../told';
+import { taleWords } from '../told';
 
 /** Seconds that a noise lasts on the recording, and the quiet before the first. */
 const NOISE = 1.8, QUIET = 0.8;
@@ -105,18 +105,11 @@ export class Reading {
 }
 
 /** Goes in. The contract waits in the save meanwhile, and is won with the command that says that we have read the record. */
-export async function openHall(game: Game): Promise<void> {
+export function openHall(game: Game, Picture: typeof Courthouse | null): void {
   const { session } = game;
-  if (session === null) return;
+  if (session === null || game.screen !== 'play') return;
   const { storm: { how, phase }, tale } = session.state;
   if (phase !== 'open' || tale === null) return;
-  const loaded = await Promise.all([
-    // Without its picture it is told in the dark, because nobody may be kept from the rest of the story.
-    import('@render/Courthouse').then(({ Courthouse }) => Courthouse, () => null), loadTale(),
-  ]).catch((error: unknown) => { console.error(error); return null; });
-  if (loaded === null) { session.enter(false); return; }
-  const [Picture] = loaded;
-  if (game.screen !== 'play' || game.session !== session) return;
   const { COURT, RECORDINGS, voicesIn } = taleWords(), steps = sceneFor(COURT, how, tale, [session.state.contract], session.heard);
   speech.ready(voicesIn(steps));
   const reading = new Reading(steps, RECORDINGS[5], {

@@ -26,6 +26,6 @@ function begin(host: HTMLElement, game: Game): void {
   }
   if (trial !== null) { const quiet = game.watch(() => { if (game.screen === 'title') { quiet(); game.play(); } }); }
   // And one flight by itself, before there is a story that leads to it.
-  if (asked.has('rescue')) void import('./app/story/tale/rescue').then(({ tryRescue }) => { tryRescue(game); }).catch((error: unknown) => { console.error(error); });
+  if (asked.has('rescue')) void import('./app/story/tale/rescue').then(({ tryRescue }) => tryRescue(game)).catch((error: unknown) => { console.error(error); });
   createRoot(host).render(<Boundary broke={() => { game.broke(); }} clear={() => { game.clear(); }}><App game={game} /></Boundary>);
 }
