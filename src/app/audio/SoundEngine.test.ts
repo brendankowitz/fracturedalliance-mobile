@@ -170,6 +170,8 @@ it('lets what dies away be cut short, but not be drawn out', () => {
   if (made[0] !== undefined) made[0].currentTime = 1;
   sound.stopMusic(0.5);
   expect(tune?.stop.mock.calls).toEqual([[3], [1.5]]);
+  // Its loudness goes with it, or it would end in a click.
+  expect(made[0]?.gains[1]?.gain.setTargetAtTime.mock.calls).toEqual([[0, 0, 0.75], [0, 1, 0.125]]);
   tune?.onended?.();
   sound.stopMusic(0);
   expect(tune?.stop).toHaveBeenCalledTimes(2);
