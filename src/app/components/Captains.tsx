@@ -18,19 +18,20 @@ import { useSure } from './useSure';
 const ENDS = <>End the charter you are in?<small>You keep what you have found, and lose the way you have come</small></>;
 
 export function CaptainScreen({ game }: { readonly game: Game }): ReactElement {
-  const three = captainsFor(game.offer), [chosen, setChosen] = useState<CaptainId | null>(null), [typing, setTyping] = useState(false), { asked, ask, forget } = useSure<'leave' | 'ahead'>(), [name, setName] = useState(rockName.is);
+  const three = captainsFor(game.offer), [chosen, setChosen] = useState<CaptainId | null>(null), [met, setMet] = useState<readonly CaptainId[]>([]), [typing, setTyping] = useState(false), { asked, ask, forget } = useSure<'leave' | 'ahead'>(), [name, setName] = useState(rockName.is);
   const id = chosen !== null && three.includes(chosen) ? chosen : three[0] ?? 'union', captain = CAPTAINS[id], first = isUntouched(game.profile), old = game.profile.tale === null, ahead = canSkipAhead(game.profile);
   useLeaving();
   // All three are fetched, so that whoever is tapped speaks at once.
   useEffect(() => { speech.ready(captainsFor(game.offer).map((each) => `pick-${each}`)); }, [game.offer]);
-  // Whoever is looked at speaks, and whoever spoke before stops.
-  useSpeech([`pick-${id}`]);
+  // Whoever is looked at for the first time speaks, and whoever spoke before stops, also for one who has spoken already.
+  useSpeech(met.includes(id) ? [] : [`pick-${id}`]);
+  const look = (next: CaptainId | null): void => { if (next !== id) setMet([...met, id]); setChosen(next); };
   // Only a charter that could still be won is worth a question.
   const ends = !first && game.profile.licences > 0 && game.profile.ending === null && game.profile.ended === null, unnamed = game.profile.ending === 'ram' && !game.named;
   const sign = (skip: boolean): void => { if (!unnamed || game.callRock(name)) game.startCharter(id, skip); }, go = (skip: boolean): void => { if (ends) ask(skip ? 'ahead' : 'leave', () => { sign(skip); }); else sign(skip); };
   return (
     <Deck game={game} label="Choose your captain" hero={<div className="room"><div key={id} className="bust"><Figure who={id} /></div></div>}>
-      {typing ? <CodeEntry read={seedOf} use={(seed) => { game.offerCharter(seed); setTyping(false); setChosen(null); }} close={() => { setTyping(false); }} /> : (
+      {typing ? <CodeEntry read={seedOf} use={(seed) => { game.offerCharter(seed); setTyping(false); look(null); }} close={() => { setTyping(false); }} /> : (
         <>
           <div className="led about">
             <h2>{captain.name}</h2>
@@ -41,7 +42,7 @@ export function CaptainScreen({ game }: { readonly game: Game }): ReactElement {
           </div>
           <div className="faces" role="group" aria-label="Captains">
             {three.map((other) => (
-              <button type="button" key={other} className={other === id ? 'on' : ''} aria-pressed={other === id} aria-label={CAPTAINS[other].name} onClick={() => { setChosen(other); forget(); }}><Figure who={other} habit={other === id} name={CAPTAINS[other].name} /></button>
+              <button type="button" key={other} className={other === id ? 'on' : ''} aria-pressed={other === id} aria-label={CAPTAINS[other].name} onClick={() => { look(other); forget(); }}><Figure who={other} habit={other === id} name={CAPTAINS[other].name} /></button>
             ))}
           </div>
           {old && <p className="aside">{ends ? 'A new charter tells a new story and ends the old one for good.' : 'A new charter tells a new story.'} What you found is kept.</p>}
