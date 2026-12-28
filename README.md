@@ -130,8 +130,10 @@ no clock and no `Math.random`, and lint stops anyone adding them. The same seed 
 **Every picture is ours, and made in code.** Buildings, ships, rocks and faces are modelled in Python and
 rendered with Blender. Ships are rendered at 24 headings and turrets at 72, under one light, so they always face what they are doing.
 
-**Every sound but the voices is made by the game itself**, with Web Audio, as it plays. The voices of the key scenes are
-recorded with ElevenLabs' synthetic voices. The title theme and the music for a fight were made with Suno, and the calm pieces with ElevenLabs.
+**Every noise is ours too, and made in code.** Clay, stone, metal and glass are struck, scraped and blown up in Python, and packed
+into one small file. Until it has come, the game makes each noise itself, with Web Audio. The voices of the key scenes are
+recorded with ElevenLabs' synthetic voices. The title theme and
+the music for a fight were made with Suno, and the calm pieces with ElevenLabs.
 
 **Balance is played, not guessed.** Scripted players run whole contracts on many rocks, some of them careful and some of them
 not. Only building mines loses. Growing a colony wins. Silence mostly loses where talking wins. Every way through the
@@ -145,6 +147,8 @@ story can be won. The numbers are in [`docs/technical.md`](docs/technical.md).
 | [`src/progress`](src/progress) | Licences, what was found, and saves |
 | [`tools/models`](tools/models) | Every model in the game |
 | [`design/art`](design/art) | The rendered pictures |
+| [`tools/sounds`](tools/sounds) | Every noise in the game |
+| [`design/sounds`](design/sounds) | The pack of them that the game loads |
 | [`docs/technical.md`](docs/technical.md) | More on all of this |
 
 ### Rendering the art
@@ -155,6 +159,15 @@ Only needed to change a model.
 python3.13 -m venv .venv && .venv/bin/pip install bpy numpy pillow
 tools/models/bake-all.sh "$PWD/.venv/bin/python" "$PWD/bake"
 .venv/bin/python tools/models/pack.py bake design/art
+```
+
+### Rendering the sounds
+
+Only needed to change a noise. It takes numpy and ffmpeg.
+
+```bash
+.venv/bin/python tools/sounds/make.py design/sounds/rendered
+.venv/bin/python tools/sounds/pack.py design/sounds/rendered
 ```
 
 ### Putting it online

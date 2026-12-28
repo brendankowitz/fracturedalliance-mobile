@@ -449,3 +449,6 @@ FodyWeavers.xsd
 /promo/media/cut
 /promo/media/poses
 *.trailer.mp4
+
+# The game's noises one by one, made again by tools/sounds/make.py. Only the pack of them is kept
+/design/sounds/rendered/

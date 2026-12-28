@@ -9,7 +9,7 @@ export const MAX_VOICES = 6;
 /** Room kept above that for the things a player must not miss. */
 export const MAX_VOICES_WITH_ALERTS = 9;
 
-const ALERTS: ReadonlySet<CueName> = new Set<CueName>(['siren', 'call', 'ring', 'chime', 'sos', 'answer', 'boom', 'powerCut', 'broadside', 'launch', 'won', 'lost', 'roar', 'cough', 'impact', 'thud', 'grind', 'knock', 'glare', 'click', 'ownMarlow', 'ownVex', 'ownOdo', 'ownElder', 'ownWren', 'ownCrew']);
+const ALERTS: ReadonlySet<CueName> = new Set<CueName>(['siren', 'horn', 'call', 'ring', 'chime', 'sos', 'answer', 'boom', 'powerCut', 'broadside', 'launch', 'won', 'lost', 'roar', 'cough', 'impact', 'thud', 'grind', 'knock', 'glare', 'click', 'ownMarlow', 'ownVex', 'ownOdo', 'ownElder', 'ownWren', 'ownCrew']);
 
 /** The short sounds of whoever calls count as one, so that two callers in a row do not make a tune. */
 const familyOf = (name: CueName): CueName | 'own' => (name.startsWith('own') ? 'own' : name);
