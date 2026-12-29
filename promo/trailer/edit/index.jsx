@@ -70,6 +70,17 @@ const Shot = ({ shot, len }) => { const f = useCurrentFrame() * 30 / FPS, low = 
     {shot.img !== 'black' && <AbsoluteFill style={{ boxShadow: 'inset 0 0 150px #000b' }} />}
     {shot.card && <div style={{ position: 'absolute', textShadow: '0 2px 14px #000,0 0 3px #000', opacity: go(f, 10, 22, 0, 1) * go(f, len - 10, len - 2, 1, 0), ...(low ? { left: 0, right: 0, top: '14%', textAlign: 'center', fontSize: 52, fontWeight: 500 } : { left: 50, top: BAR + 22, fontSize: 40, fontWeight: 700 }) }}>{shot.card}</div>}</AbsoluteFill>; };
 
+/** When, in frames, there is something to see that is not in the game. Play says nothing, and neither do the black and the titles, which show no game at all. */
+const staged = (shots) => { let t = 0; const spans = [];
+  for (const { n, d, img } of shots) {
+    const start = at(t), end = at(t += d), from = img === 'g:ram' ? start + at(RUSH[0][0] / 30) : start, to = img === 'g:ram' ? start + at(RUSH.at(-1)[0] / 30) : end;
+    if ((img.startsWith('g:') && img !== 'g:ram') || ['black', 'title', 'cta', 'end'].includes(img)) continue;
+    // One that goes on in the next shot is not taken away between the two.
+    if (spans.at(-1)?.to === from) spans.at(-1).to = to; else spans.push({ n, from, to });
+  }
+  return spans; };
+const Label = () => <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: BAR, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, fontWeight: 500, opacity: 0.8 }}>Not in-game footage</div>;
+
 const Tagline = () => <div style={{ position: 'absolute', left: 0, right: 0, bottom: 14, textAlign: 'center', fontSize: 32, fontWeight: 500, opacity: go(useCurrentFrame(), 58, 67, 0, 1) }}>Everyone was there. Everyone kept quiet.</div>;
 
 /** What is being said, a sentence or two at a time (`turn` in mix.json: when, in seconds, the second is heard), for whoever watches without sound. */
@@ -92,6 +103,7 @@ const Trailer = ({ shots, mix, spoken, poses }) => {
   return <AbsoluteFill style={{ background: '#000', color: '#f4ead2', fontFamily: 'Chakra' }}>
     {shots.map((s) => <Sequence key={s.n} from={at(starts[s.n])} durationInFrames={at(s.d)}><Shot shot={s} len={s.d * 30} /></Sequence>)}
     {[{ top: 0 }, { bottom: 0 }].map((side, i) => <div key={i} style={{ position: 'absolute', left: 0, right: 0, height: BAR, background: '#000', ...side }} />)}
+    {staged(shots).map(({ n, from, to }) => <Sequence key={n} from={from} durationInFrames={to - from}><Label /></Sequence>)}
     <Sequence from={at(starts[27])} durationInFrames={at(shots.find((s) => s.n === 27).d)}><Tagline /></Sequence>
     {voices.map((v) => <React.Fragment key={v.file}><Cue cue={v} /><Sequence from={at(v.from)} durationInFrames={Math.min(at(v.to) + 6, ...voices.filter((o) => o.from > v.from).map((o) => at(o.from))) - at(v.from)}><Words line={v.line} turn={v.turn} len={at(v.to) - at(v.from)} /></Sequence></React.Fragment>)}
     {mix.music.map((m, i) => <Cue key={i} cue={m} quiet={voices.map((v) => [v.from, v.to])} />)}
